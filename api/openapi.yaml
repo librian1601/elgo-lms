@@ -1,0 +1,72 @@
+openapi: 3.0.3
+info:
+  title: elgo-lms API
+  version: 0.1.0
+  description: Contract-first REST API specification for elgo-lms.
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+tags:
+  - name: System
+    description: System health and operational endpoints
+
+paths:
+  /api/v1/health:
+    get:
+      tags:
+        - System
+      operationId: getHealth
+      summary: Health check
+      description: Returns server health status along with PostgreSQL and Redis connectivity checks.
+      responses:
+        "200":
+          description: Server and all dependencies are healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Server is running, but one or more dependencies are unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+components:
+  schemas:
+    HealthStatus:
+      type: string
+      enum:
+        - ok
+        - degraded
+      description: Overall status of the API server.
+
+    DependencyStatus:
+      type: string
+      enum:
+        - up
+        - down
+      description: Connectivity status of a backing dependency.
+
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - database
+        - redis
+        - timestamp
+      properties:
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        database:
+          $ref: "#/components/schemas/DependencyStatus"
+        redis:
+          $ref: "#/components/schemas/DependencyStatus"
+        timestamp:
+          type: string
+          format: date-time
+          description: Server UTC timestamp in RFC 3339 format.
+          example: "2026-12-06T15:00:00Z"
