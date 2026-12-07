@@ -24,12 +24,20 @@ var internalProblem = Problem{
 	Code: "internal", Message: "internal server error", status: http.StatusInternalServerError,
 }
 
-// problemFor maps a domain error to a client-safe response. Error text is never
-// forwarded, so SQL and internal details cannot leak.
-func problemFor(err error) Problem {
+// ProblemFor maps a domain error to a client-safe response. Error text is never
+// forwarded, so SQL and internal details cannot leak. Only the field reasons of
+// an apperr.ValidationError are passed through.
+func ProblemFor(err error) Problem {
 	switch {
 	case errors.Is(err, apperr.ErrValidation):
-		return Problem{Code: "validation_failed", Message: "request is invalid", status: http.StatusBadRequest}
+		problem := Problem{Code: "validation_failed", Message: "request is invalid", status: http.StatusBadRequest}
+		var invalid *apperr.ValidationError
+		if errors.As(err, &invalid) {
+			problem.Details = invalid.Fields
+		}
+		return problem
+	case errors.Is(err, apperr.ErrUnauthorized):
+		return Problem{Code: "unauthorized", Message: "authentication failed or is required", status: http.StatusUnauthorized}
 	case errors.Is(err, apperr.ErrForbidden):
 		return Problem{Code: "forbidden", Message: "you are not allowed to do this", status: http.StatusForbidden}
 	case errors.Is(err, apperr.ErrNotFound):
@@ -46,17 +54,19 @@ func RequestErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.Re
 	return func(w http.ResponseWriter, r *http.Request, err error) {
 		logger.InfoContext(r.Context(), "invalid request",
 			slog.String("request_id", middleware.GetReqID(r.Context())), slog.Any("error", err))
-		writeProblem(logger, w, r, problemFor(apperr.ErrValidation))
+		writeProblem(logger, w, r, ProblemFor(apperr.ErrValidation))
 	}
 }
 
 // ResponseErrorHandler responds to errors returned by strict server handlers.
 func ResponseErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.Request, error) {
 	return func(w http.ResponseWriter, r *http.Request, err error) {
-		problem := problemFor(err)
+		problem := ProblemFor(err)
 		if problem.status >= http.StatusInternalServerError {
 			logger.ErrorContext(r.Context(), "request failed",
-				slog.String("request_id", middleware.GetReqID(r.Context())), slog.Any("error", err))
+				slog.String("request_id", middleware.GetReqID(r.Context())),
+				slog.String("user_id", logUserID(r.Context())),
+				slog.Any("error", err))
 		}
 		writeProblem(logger, w, r, problem)
 	}

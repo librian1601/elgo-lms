@@ -8,13 +8,13 @@
 - [x] **M0-03:** Implement `backend/internal/platform/config`, `db` (`pgxpool`), `redis`, and `eventbus` (in-memory pub/sub).
 - [x] **M0-04:** Wire `backend/cmd/server/main.go` using `chi` router, CORS middleware, structured `slog` logging, and graceful shutdown.
 - [x] **M0-05:** Configure frontend foundation: Tailwind CSS + semantic CSS Design Tokens (`src/styles/tokens.css`), `ThemeProvider`, empty `ExtensionSlot` component, and typed API fetch wrapper consuming `src/api/generated/schema.d.ts`.
-- [ ] **M0-06:** Verify end-to-end: `make gen`, `make migrate-up`, `make check`, and frontend displaying live `/api/v1/health` status.
+- [x] **M0-06:** Verify end-to-end: `make gen`, `make migrate-up`, `make check`, and frontend displaying live `/api/v1/health` status.
 
 ## Milestone 1: IAM & Context-Based RBAC (Weeks 2–4)
 - [x] **M1-01:** Migration `00001_init_iam.sql`: `users`, `refresh_tokens`, `roles`, `capabilities`, `role_capabilities`, `role_assignments` (with `context_type`, `context_id`, and `metadata JSONB`).
 - [x] **M1-02:** Seed default roles (`system_admin`, `course_creator`, `teacher`, `student`) and base capability matrix.
-- [ ] **M1-03:** Implement `modules/iam`: password hashing (`argon2id`), login, refresh token rotation, logout, `/me` endpoint, and auth middleware.
-- [ ] **M1-04:** Implement `platform/rbac`: `Can(ctx, userID, capability, contextType, contextID)` with Redis short-TTL caching + invalidation on role update.
+- [x] **M1-03:** Implement `modules/iam`: password hashing (`argon2id`), login, refresh token rotation, logout, `/me` endpoint, and auth middleware.
+- [x] **M1-04:** Implement `platform/rbac`: `Can(ctx, userID, capability, contextType, contextID)` with Redis short-TTL caching + invalidation on role update.
 - [ ] **M1-05:** Integration tests for auth flows & hierarchical permission checks (`System -> Category -> Course`).
 - [ ] **M1-06:** Frontend Login page, Auth context/store, Protected Routes, and basic Admin User CRUD table.
 

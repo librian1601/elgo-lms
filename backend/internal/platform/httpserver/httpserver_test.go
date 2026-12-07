@@ -45,6 +45,13 @@ func TestCORS(t *testing.T) {
 			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != tt.want {
 				t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, tt.want)
 			}
+			wantCredentials := ""
+			if tt.want != "" {
+				wantCredentials = "true"
+			}
+			if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != wantCredentials {
+				t.Errorf("Access-Control-Allow-Credentials = %q, want %q", got, wantCredentials)
+			}
 		})
 	}
 }
@@ -93,6 +100,7 @@ func TestResponseErrorHandler(t *testing.T) {
 		code   string
 	}{
 		{apperr.ErrValidation, http.StatusBadRequest, "validation_failed"},
+		{apperr.ErrUnauthorized, http.StatusUnauthorized, "unauthorized"},
 		{apperr.ErrForbidden, http.StatusForbidden, "forbidden"},
 		{apperr.ErrNotFound, http.StatusNotFound, "not_found"},
 		{apperr.ErrConflict, http.StatusConflict, "conflict"},
