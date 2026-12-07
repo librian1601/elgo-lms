@@ -11,8 +11,8 @@
 - [ ] **M0-06:** Verify end-to-end: `make gen`, `make migrate-up`, `make check`, and frontend displaying live `/api/v1/health` status.
 
 ## Milestone 1: IAM & Context-Based RBAC (Weeks 2–4)
-- [ ] **M1-01:** Migration `00001_init_iam.sql`: `users`, `refresh_tokens`, `roles`, `capabilities`, `role_capabilities`, `role_assignments` (with `context_type`, `context_id`, and `metadata JSONB`).
-- [ ] **M1-02:** Seed default roles (`system_admin`, `course_creator`, `teacher`, `student`) and base capability matrix.
+- [x] **M1-01:** Migration `00001_init_iam.sql`: `users`, `refresh_tokens`, `roles`, `capabilities`, `role_capabilities`, `role_assignments` (with `context_type`, `context_id`, and `metadata JSONB`).
+- [x] **M1-02:** Seed default roles (`system_admin`, `course_creator`, `teacher`, `student`) and base capability matrix.
 - [ ] **M1-03:** Implement `modules/iam`: password hashing (`argon2id`), login, refresh token rotation, logout, `/me` endpoint, and auth middleware.
 - [ ] **M1-04:** Implement `platform/rbac`: `Can(ctx, userID, capability, contextType, contextID)` with Redis short-TTL caching + invalidation on role update.
 - [ ] **M1-05:** Integration tests for auth flows & hierarchical permission checks (`System -> Category -> Course`).
