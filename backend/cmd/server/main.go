@@ -1,0 +1,160 @@
+// Command server runs the elgo-lms HTTP API.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
+	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
+)
+
+const (
+	startupPingTimeout = 3 * time.Second
+	shutdownTimeout    = 15 * time.Second
+
+	readHeaderTimeout = 5 * time.Second
+	readTimeout       = 30 * time.Second
+	writeTimeout      = 30 * time.Second
+	idleTimeout       = 120 * time.Second
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	// After the first signal, restore the default so a second one kills at once.
+	context.AfterFunc(ctx, stop)
+
+	err := run(ctx)
+	stop()
+	if err != nil {
+		slog.Error("server stopped", slog.Any("error", err))
+		os.Exit(1)
+	}
+}
+
+// run serves until ctx is cancelled, then shuts down: HTTP server first, then the
+// event bus, Redis and PostgreSQL, so nothing outlives what it depends on.
+func run(ctx context.Context) error {
+	// The server is started from the repository root or from backend/.
+	cfg, err := config.Load(".env", "../.env")
+	if err != nil {
+		return err
+	}
+
+	logger := newLogger(cfg.AppEnv)
+	slog.SetDefault(logger)
+	redis.SetLogger(logger)
+
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		pool.Close()
+		logger.Info("postgres pool closed")
+	}()
+
+	redisClient := redis.New(redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DB: cfg.RedisDB})
+	defer func() {
+		if closeErr := redisClient.Close(); closeErr != nil {
+			logger.Error("close redis", slog.Any("error", closeErr))
+			return
+		}
+		logger.Info("redis client closed")
+	}()
+
+	// Unreachable dependencies do not stop startup: /api/v1/health reports them
+	// and both clients reconnect on their own.
+	pingCtx, cancelPing := context.WithTimeout(ctx, startupPingTimeout)
+	defer cancelPing()
+	if pingErr := db.Ping(pingCtx, pool); pingErr != nil {
+		logger.Warn("postgres is unreachable", slog.Any("error", pingErr))
+	}
+	if pingErr := redisClient.HealthCheck(pingCtx); pingErr != nil {
+		logger.Warn("redis is unreachable", slog.Any("error", pingErr))
+	}
+
+	bus := eventbus.New(logger)
+
+	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
+	api := generated.NewStrictHandlerWithOptions(
+		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
+		nil,
+		generated.StrictHTTPServerOptions{
+			RequestErrorHandlerFunc:  httpserver.RequestErrorHandler(logger),
+			ResponseErrorHandlerFunc: httpserver.ResponseErrorHandler(logger),
+		},
+	)
+	generated.HandlerWithOptions(api, generated.ChiServerOptions{
+		BaseRouter:       router,
+		ErrorHandlerFunc: httpserver.RequestErrorHandler(logger),
+	})
+
+	server := &http.Server{
+		Handler:           router,
+		ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:       readTimeout,
+		WriteTimeout:      writeTimeout,
+		IdleTimeout:       idleTimeout,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
+	}
+
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(ctx, "tcp", fmt.Sprintf(":%d", cfg.AppPort))
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+	logger.Info("server listening", slog.String("addr", listener.Addr().String()), slog.String("env", cfg.AppEnv))
+
+	return serve(ctx, logger, server, listener, bus)
+}
+
+func serve(ctx context.Context, logger *slog.Logger, server *http.Server, listener net.Listener, bus *eventbus.Bus) error {
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- server.Serve(listener) }()
+
+	var result error
+	select {
+	case err := <-serveErr:
+		result = fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+		logger.Info("shutting down")
+	}
+
+	// ctx is already cancelled here, so shutdown needs its own deadline.
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		// Drop the remaining connections to release their database connections.
+		result = errors.Join(result, fmt.Errorf("shutdown http server: %w", err), server.Close())
+	} else {
+		logger.Info("http server stopped")
+	}
+	if err := bus.Close(shutdownCtx); err != nil {
+		result = errors.Join(result, err)
+	}
+	return result
+}
+
+// newLogger writes JSON in production and text otherwise.
+func newLogger(env string) *slog.Logger {
+	if env == config.EnvProduction {
+		return slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	}
+	return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
+}

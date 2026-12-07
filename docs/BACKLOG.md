@@ -5,8 +5,8 @@
 ## Milestone 0: Walking Skeleton & Tooling Verification (Week 1)
 - [x] **M0-01:** Add `backend/sqlc.yaml`, `backend/oapi-codegen.yaml`, `backend/.golangci.yml`, and `backend/.air.toml`.
 - [x] **M0-02:** Define initial `api/openapi.yaml` with `GET /api/v1/health` (checks DB & Redis connectivity).
-- [ ] **M0-03:** Implement `backend/internal/platform/config`, `db` (`pgxpool`), `redis`, and `eventbus` (in-memory pub/sub).
-- [ ] **M0-04:** Wire `backend/cmd/server/main.go` using `chi` router, CORS middleware, structured `slog` logging, and graceful shutdown.
+- [x] **M0-03:** Implement `backend/internal/platform/config`, `db` (`pgxpool`), `redis`, and `eventbus` (in-memory pub/sub).
+- [x] **M0-04:** Wire `backend/cmd/server/main.go` using `chi` router, CORS middleware, structured `slog` logging, and graceful shutdown.
 - [ ] **M0-05:** Configure frontend foundation: Tailwind CSS + semantic CSS Design Tokens (`src/styles/tokens.css`), `ThemeProvider`, empty `ExtensionSlot` component, and typed API fetch wrapper consuming `src/api/generated/schema.d.ts`.
 - [ ] **M0-06:** Verify end-to-end: `make gen`, `make migrate-up`, `make check`, and frontend displaying live `/api/v1/health` status.
 

@@ -1,0 +1,123 @@
+package httpserver
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+)
+
+const origin = "http://localhost:5173"
+
+func TestCORS(t *testing.T) {
+	t.Parallel()
+
+	router := NewRouter(slog.New(slog.DiscardHandler), origin)
+	router.Get("/x", func(http.ResponseWriter, *http.Request) {})
+
+	tests := []struct {
+		name, method, origin, want string
+	}{
+		{name: "allowed origin", method: http.MethodGet, origin: origin, want: origin},
+		{name: "allowed preflight", method: http.MethodOptions, origin: origin, want: origin},
+		{name: "other origin", method: http.MethodGet, origin: "https://evil.example", want: ""},
+		{name: "other preflight", method: http.MethodOptions, origin: "https://evil.example", want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequestWithContext(t.Context(), tt.method, "/x", nil)
+			req.Header.Set("Origin", tt.origin)
+			if tt.method == http.MethodOptions {
+				req.Header.Set("Access-Control-Request-Method", http.MethodGet)
+			}
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != tt.want {
+				t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPanicBecomesLoggedProblem(t *testing.T) {
+	t.Parallel()
+
+	var logs strings.Builder
+	router := NewRouter(slog.New(slog.NewJSONHandler(&logs, nil)), origin)
+	router.Get("/panic", func(http.ResponseWriter, *http.Request) { panic("secret detail") })
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/panic?token=abc", nil)
+	req.Header.Set("X-Request-Id", "req-42")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	var problem Problem
+	if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if problem.Code != "internal" || strings.Contains(rec.Body.String(), "secret") {
+		t.Errorf("body = %s", rec.Body)
+	}
+	if got := rec.Header().Get("X-Request-Id"); got != "req-42" {
+		t.Errorf("X-Request-Id = %q", got)
+	}
+	for _, want := range []string{`"request_id":"req-42"`, `"status":500`, "panic recovered"} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("logs miss %s: %s", want, logs.String())
+		}
+	}
+	if strings.Contains(logs.String(), "token=abc") {
+		t.Error("query string was logged")
+	}
+}
+
+func TestResponseErrorHandler(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{apperr.ErrValidation, http.StatusBadRequest, "validation_failed"},
+		{apperr.ErrForbidden, http.StatusForbidden, "forbidden"},
+		{apperr.ErrNotFound, http.StatusNotFound, "not_found"},
+		{apperr.ErrConflict, http.StatusConflict, "conflict"},
+		{errors.New("pq: relation users does not exist"), http.StatusInternalServerError, "internal"},
+	}
+
+	handle := ResponseErrorHandler(slog.New(slog.DiscardHandler))
+	for _, tt := range tests {
+		t.Run(tt.code, func(t *testing.T) {
+			t.Parallel()
+
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+			handle(rec, req, fmt.Errorf("module.Op: %w", tt.err))
+
+			var problem Problem
+			if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if rec.Code != tt.status || problem.Code != tt.code {
+				t.Errorf("got %d %q, want %d %q", rec.Code, problem.Code, tt.status, tt.code)
+			}
+			if strings.Contains(rec.Body.String(), "module.Op") || strings.Contains(rec.Body.String(), "relation") {
+				t.Errorf("internal error text leaked: %s", rec.Body)
+			}
+		})
+	}
+}
