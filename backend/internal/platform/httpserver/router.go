@@ -2,6 +2,7 @@
 package httpserver
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -31,10 +32,33 @@ func NewRouter(logger *slog.Logger, frontendOrigin string) *chi.Mux {
 			},
 			AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", middleware.RequestIDHeader},
 			ExposedHeaders: []string{middleware.RequestIDHeader},
-			MaxAge:         corsMaxAgeSeconds,
+			// Lets the SPA send the refresh cookie. Safe only because the
+			// origin is a single explicit value, never a wildcard.
+			AllowCredentials: true,
+			MaxAge:           corsMaxAgeSeconds,
 		}),
 	)
 	return r
+}
+
+type logFieldsKey struct{}
+
+// logFields collects values that inner middleware learns about a request, for
+// the access log written by the outermost one.
+type logFields struct{ userID string }
+
+// SetLogUserID adds the authenticated user to the log lines of this request.
+func SetLogUserID(ctx context.Context, userID string) {
+	if fields, ok := ctx.Value(logFieldsKey{}).(*logFields); ok {
+		fields.userID = userID
+	}
+}
+
+func logUserID(ctx context.Context) string {
+	if fields, ok := ctx.Value(logFieldsKey{}).(*logFields); ok {
+		return fields.userID
+	}
+	return ""
 }
 
 // requestLogger writes one structured line per request and echoes the request ID.
@@ -46,8 +70,10 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			requestID := middleware.GetReqID(r.Context())
 			w.Header().Set(middleware.RequestIDHeader, requestID)
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+			fields := &logFields{}
+			ctx := context.WithValue(r.Context(), logFieldsKey{}, fields)
 
-			defer func() {
+			defer func() { //nolint:contextcheck // false positive: the context comes from r
 				status := ww.Status()
 				if status == 0 {
 					status = http.StatusOK
@@ -56,17 +82,21 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 				if status >= http.StatusInternalServerError {
 					level = slog.LevelError
 				}
-				logger.LogAttrs(r.Context(), level, "http request",
+				attrs := []slog.Attr{
 					slog.String("request_id", requestID),
 					slog.String("method", r.Method),
 					slog.String("path", r.URL.Path),
 					slog.Int("status", status),
 					slog.Int("bytes", ww.BytesWritten()),
 					slog.Duration("duration", time.Since(start)),
-				)
+				}
+				if fields.userID != "" {
+					attrs = append(attrs, slog.String("user_id", fields.userID))
+				}
+				logger.LogAttrs(r.Context(), level, "http request", attrs...)
 			}()
 
-			next.ServeHTTP(ww, r)
+			next.ServeHTTP(ww, r.WithContext(ctx))
 		})
 	}
 }
@@ -75,7 +105,7 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 func recoverer(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			defer func() {
+			defer func() { //nolint:contextcheck // false positive: the context comes from r
 				rec := recover()
 				if rec == nil {
 					return

@@ -6,10 +6,40 @@ package db
 
 import (
 	"context"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 type Querier interface {
+	CountUsers(ctx context.Context, searchPattern string) (int64, error)
+	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
+	CreateRoleAssignment(ctx context.Context, arg CreateRoleAssignmentParams) (time.Time, error)
+	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
+	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
+	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (GetRefreshTokenByHashRow, error)
+	GetRoleAssignment(ctx context.Context, id uuid.UUID) (GetRoleAssignmentRow, error)
+	GetRoleBySlug(ctx context.Context, slug string) (GetRoleBySlugRow, error)
+	// Queries owned by modules/iam: users, refresh_tokens, roles, capabilities,
+	// role_capabilities and role_assignments.
+	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
+	// Usernames cannot contain '@', so at most one row matches.
+	GetUserByLogin(ctx context.Context, login string) (GetUserByLoginRow, error)
 	HealthCheck(ctx context.Context) (int32, error)
+	ListRoles(ctx context.Context) ([]ListRolesRow, error)
+	// The contexts in which a user holds a capability. Inactive and deleted users
+	// hold none.
+	ListUserCapabilityScopes(ctx context.Context, arg ListUserCapabilityScopesParams) ([]ListUserCapabilityScopesRow, error)
+	ListUserRoleAssignments(ctx context.Context, userID uuid.UUID) ([]ListUserRoleAssignmentsRow, error)
+	ListUserSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
+	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
+	// Serializes every change to a user's sessions until the transaction ends.
+	LockUserByID(ctx context.Context, id uuid.UUID) (LockUserByIDRow, error)
+	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
+	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
+	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
+	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
+	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

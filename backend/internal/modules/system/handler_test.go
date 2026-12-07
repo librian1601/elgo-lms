@@ -63,8 +63,13 @@ func TestGetHealth(t *testing.T) {
 			h.now = func() time.Time { return local }
 
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/health", nil)
-			generated.Handler(generated.NewStrictHandler(h, nil)).ServeHTTP(rec, req)
+			response, err := h.GetHealth(t.Context(), generated.GetHealthRequestObject{})
+			if err != nil {
+				t.Fatalf("GetHealth: %v", err)
+			}
+			if err := response.VisitGetHealthResponse(rec); err != nil {
+				t.Fatalf("write response: %v", err)
+			}
 
 			if rec.Code != tt.wantCode {
 				t.Errorf("code = %d, want %d", rec.Code, tt.wantCode)

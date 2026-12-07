@@ -1,0 +1,224 @@
+package iam
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+)
+
+const uniqueViolation = "23505"
+
+// Repository persists the IAM tables. It translates driver errors into apperr
+// sentinels.
+type Repository struct {
+	queries
+	pool *pgxpool.Pool
+}
+
+var (
+	_ Store      = (*Repository)(nil)
+	_ rbac.Store = (*Repository)(nil)
+)
+
+// NewRepository creates a Repository on pool.
+func NewRepository(pool *pgxpool.Pool) *Repository {
+	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool}
+}
+
+// InTx runs fn in one transaction. A nil result means it was committed.
+func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
+	return db.WithTx(ctx, r.pool, func(tx pgx.Tx) error {
+		return fn(queries{q: sqlcdb.New(tx)})
+	})
+}
+
+// queries implements Querier on either the pool or a transaction.
+type queries struct {
+	q *sqlcdb.Queries
+}
+
+func translate(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("iam.%s: %w", operation, apperr.ErrNotFound)
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+		return fmt.Errorf("iam.%s: %s: %w", operation, pgErr.ConstraintName, apperr.ErrConflict)
+	}
+	return fmt.Errorf("iam.%s: %w", operation, err)
+}
+
+func (s queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
+	row, err := s.q.GetUserByID(ctx, id)
+	return User(row), translate("GetUser", err)
+}
+
+func (s queries) GetUserByLogin(ctx context.Context, login string) (User, error) {
+	row, err := s.q.GetUserByLogin(ctx, login)
+	return User(row), translate("GetUserByLogin", err)
+}
+
+func (s queries) LockUser(ctx context.Context, id uuid.UUID) (User, error) {
+	row, err := s.q.LockUserByID(ctx, id)
+	return User(row), translate("LockUser", err)
+}
+
+func (s queries) ListUsers(ctx context.Context, pattern string, limit, offset int32) ([]User, int64, error) {
+	rows, err := s.q.ListUsers(ctx, sqlcdb.ListUsersParams{SearchPattern: pattern, PageLimit: limit, PageOffset: offset})
+	if err != nil {
+		return nil, 0, translate("ListUsers", err)
+	}
+	total, err := s.q.CountUsers(ctx, pattern)
+	if err != nil {
+		return nil, 0, translate("ListUsers", err)
+	}
+	users := make([]User, len(rows))
+	for i, row := range rows {
+		users[i] = User(row)
+	}
+	return users, total, nil
+}
+
+func (s queries) CreateUser(ctx context.Context, user User) (User, error) {
+	row, err := s.q.CreateUser(ctx, sqlcdb.CreateUserParams{
+		ID: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
+		PasswordHash: user.PasswordHash, IsActive: user.IsActive,
+	})
+	return User(row), translate("CreateUser", err)
+}
+
+func (s queries) UpdateUser(ctx context.Context, user User) (User, error) {
+	row, err := s.q.UpdateUser(ctx, sqlcdb.UpdateUserParams{
+		ID: user.ID, Email: user.Email, FullName: user.FullName,
+		PasswordHash: user.PasswordHash, IsActive: user.IsActive,
+	})
+	return User(row), translate("UpdateUser", err)
+}
+
+func (s queries) SoftDeleteUser(ctx context.Context, id uuid.UUID) error {
+	affected, err := s.q.SoftDeleteUser(ctx, id)
+	if err == nil && affected == 0 {
+		err = pgx.ErrNoRows
+	}
+	return translate("SoftDeleteUser", err)
+}
+
+func (s queries) CreateRefreshToken(ctx context.Context, token RefreshToken) error {
+	return translate("CreateRefreshToken", s.q.CreateRefreshToken(ctx, sqlcdb.CreateRefreshTokenParams{
+		ID: token.ID, UserID: token.UserID, FamilyID: token.FamilyID, TokenHash: token.TokenHash,
+		UserAgent: token.UserAgent, IpAddress: token.IPAddress, ExpiresAt: token.ExpiresAt,
+	}))
+}
+
+func (s queries) GetRefreshToken(ctx context.Context, tokenHash string) (RefreshToken, error) {
+	row, err := s.q.GetRefreshTokenByHash(ctx, tokenHash)
+	return RefreshToken{
+		ID: row.ID, UserID: row.UserID, FamilyID: row.FamilyID, TokenHash: tokenHash,
+		ExpiresAt: row.ExpiresAt, RevokedAt: row.RevokedAt, ReplacedByID: row.ReplacedByID,
+	}, translate("GetRefreshToken", err)
+}
+
+func (s queries) MarkRefreshTokenReplaced(ctx context.Context, id, replacedByID uuid.UUID) error {
+	return translate("MarkRefreshTokenReplaced", s.q.MarkRefreshTokenReplaced(ctx,
+		sqlcdb.MarkRefreshTokenReplacedParams{ID: id, ReplacedByID: &replacedByID}))
+}
+
+func (s queries) RevokeTokenFamily(ctx context.Context, familyID uuid.UUID) error {
+	return translate("RevokeTokenFamily", s.q.RevokeRefreshTokenFamily(ctx, familyID))
+}
+
+func (s queries) RevokeUserTokens(ctx context.Context, userID uuid.UUID) error {
+	return translate("RevokeUserTokens", s.q.RevokeUserRefreshTokens(ctx, userID))
+}
+
+func (s queries) ListRoles(ctx context.Context) ([]Role, error) {
+	rows, err := s.q.ListRoles(ctx)
+	if err != nil {
+		return nil, translate("ListRoles", err)
+	}
+	roles := make([]Role, len(rows))
+	for i, row := range rows {
+		roles[i] = Role(row)
+	}
+	return roles, nil
+}
+
+func (s queries) GetRoleBySlug(ctx context.Context, slug string) (Role, error) {
+	row, err := s.q.GetRoleBySlug(ctx, slug)
+	return Role(row), translate("GetRoleBySlug", err)
+}
+
+func (s queries) CreateRoleAssignment(ctx context.Context, assignment RoleAssignment) (RoleAssignment, error) {
+	createdAt, err := s.q.CreateRoleAssignment(ctx, sqlcdb.CreateRoleAssignmentParams{
+		ID: assignment.ID, UserID: assignment.UserID, RoleID: assignment.RoleID,
+		ContextType: string(assignment.ContextType), ContextID: assignment.ContextID,
+	})
+	assignment.CreatedAt = createdAt
+	return assignment, translate("CreateRoleAssignment", err)
+}
+
+func (s queries) GetRoleAssignment(ctx context.Context, id uuid.UUID) (RoleAssignment, error) {
+	row, err := s.q.GetRoleAssignment(ctx, id)
+	return assignmentFrom(sqlcdb.ListUserRoleAssignmentsRow(row)), translate("GetRoleAssignment", err)
+}
+
+func (s queries) ListRoleAssignments(ctx context.Context, userID uuid.UUID) ([]RoleAssignment, error) {
+	rows, err := s.q.ListUserRoleAssignments(ctx, userID)
+	if err != nil {
+		return nil, translate("ListRoleAssignments", err)
+	}
+	assignments := make([]RoleAssignment, len(rows))
+	for i, row := range rows {
+		assignments[i] = assignmentFrom(row)
+	}
+	return assignments, nil
+}
+
+func assignmentFrom(row sqlcdb.ListUserRoleAssignmentsRow) RoleAssignment {
+	return RoleAssignment{
+		ID: row.ID, UserID: row.UserID, RoleID: row.RoleID, RoleSlug: row.RoleSlug, RoleName: row.RoleName,
+		ContextType: rbac.ContextType(row.ContextType), ContextID: row.ContextID, CreatedAt: row.CreatedAt,
+	}
+}
+
+func (s queries) DeleteRoleAssignment(ctx context.Context, id uuid.UUID) error {
+	affected, err := s.q.DeleteRoleAssignment(ctx, id)
+	if err == nil && affected == 0 {
+		err = pgx.ErrNoRows
+	}
+	return translate("DeleteRoleAssignment", err)
+}
+
+func (s queries) ListSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	keys, err := s.q.ListUserSystemCapabilities(ctx, userID)
+	return keys, translate("ListSystemCapabilities", err)
+}
+
+// ListCapabilityScopes implements rbac.Store.
+func (s queries) ListCapabilityScopes(ctx context.Context, userID uuid.UUID, capability string) ([]rbac.ContextRef, error) {
+	rows, err := s.q.ListUserCapabilityScopes(ctx, sqlcdb.ListUserCapabilityScopesParams{UserID: userID, Capability: capability})
+	if err != nil {
+		return nil, translate("ListCapabilityScopes", err)
+	}
+	scopes := make([]rbac.ContextRef, len(rows))
+	for i, row := range rows {
+		scopes[i] = rbac.ContextRef{Type: rbac.ContextType(row.ContextType)}
+		if row.ContextID != nil {
+			scopes[i].ID = *row.ContextID
+		}
+	}
+	return scopes, nil
+}

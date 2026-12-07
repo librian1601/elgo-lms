@@ -24,7 +24,8 @@ type Redis interface {
 	HealthCheck(ctx context.Context) error
 }
 
-// Handler implements the system operations of the strict server interface.
+// Handler implements the system operations of the strict server interface, which
+// internal/api composes.
 type Handler struct {
 	database Database
 	redis    Redis
@@ -32,8 +33,6 @@ type Handler struct {
 	timeout  time.Duration
 	now      func() time.Time
 }
-
-var _ generated.StrictServerInterface = (*Handler)(nil)
 
 // NewHandler creates a Handler.
 func NewHandler(database Database, redis Redis, logger *slog.Logger) *Handler {

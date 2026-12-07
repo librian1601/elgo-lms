@@ -13,13 +13,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
+	"github.com/librian1601/elgo-lms/backend/internal/api"
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
 )
 
@@ -90,19 +92,20 @@ func run(ctx context.Context) error {
 
 	bus := eventbus.New(logger)
 
+	// No module owns a context hierarchy yet, hence the nil resolver.
+	iamRepository := iam.NewRepository(pool)
+	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), nil, logger)
+	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)
+	iamService, err := iam.NewService(ctx, iamRepository, checker, bus, tokens, cfg.JWTRefreshTTL, logger)
+	if err != nil {
+		return err
+	}
+
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
-	api := generated.NewStrictHandlerWithOptions(
+	api.Mount(router, api.NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
-		nil,
-		generated.StrictHTTPServerOptions{
-			RequestErrorHandlerFunc:  httpserver.RequestErrorHandler(logger),
-			ResponseErrorHandlerFunc: httpserver.ResponseErrorHandler(logger),
-		},
-	)
-	generated.HandlerWithOptions(api, generated.ChiServerOptions{
-		BaseRouter:       router,
-		ErrorHandlerFunc: httpserver.RequestErrorHandler(logger),
-	})
+		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
+	), tokens, logger)
 
 	server := &http.Server{
 		Handler:           router,

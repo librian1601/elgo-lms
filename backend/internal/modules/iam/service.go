@@ -1,0 +1,323 @@
+// Package iam owns accounts, sessions, roles and role assignments.
+package iam
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+)
+
+const maxUserAgentLen = 512
+
+// Querier is the persistence the service needs.
+type Querier interface {
+	GetUser(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserByLogin(ctx context.Context, login string) (User, error)
+	// LockUser also serializes session changes of the user until commit.
+	LockUser(ctx context.Context, id uuid.UUID) (User, error)
+	ListUsers(ctx context.Context, pattern string, limit, offset int32) ([]User, int64, error)
+	CreateUser(ctx context.Context, user User) (User, error)
+	UpdateUser(ctx context.Context, user User) (User, error)
+	SoftDeleteUser(ctx context.Context, id uuid.UUID) error
+
+	CreateRefreshToken(ctx context.Context, token RefreshToken) error
+	GetRefreshToken(ctx context.Context, tokenHash string) (RefreshToken, error)
+	MarkRefreshTokenReplaced(ctx context.Context, id, replacedByID uuid.UUID) error
+	RevokeTokenFamily(ctx context.Context, familyID uuid.UUID) error
+	RevokeUserTokens(ctx context.Context, userID uuid.UUID) error
+
+	ListRoles(ctx context.Context) ([]Role, error)
+	GetRoleBySlug(ctx context.Context, slug string) (Role, error)
+	CreateRoleAssignment(ctx context.Context, assignment RoleAssignment) (RoleAssignment, error)
+	GetRoleAssignment(ctx context.Context, id uuid.UUID) (RoleAssignment, error)
+	ListRoleAssignments(ctx context.Context, userID uuid.UUID) ([]RoleAssignment, error)
+	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) error
+	ListSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
+}
+
+// Store is a Querier that can also run transactions.
+type Store interface {
+	Querier
+	InTx(ctx context.Context, fn func(Querier) error) error
+}
+
+// Authorizer is satisfied by *rbac.Checker.
+type Authorizer interface {
+	Require(ctx context.Context, userID uuid.UUID, capability string, contextType rbac.ContextType, contextID *uuid.UUID) error
+	InvalidateUser(ctx context.Context, userID uuid.UUID) error
+}
+
+// Publisher is satisfied by *eventbus.Bus.
+type Publisher interface {
+	PublishAsync(ctx context.Context, event eventbus.Event) error
+}
+
+// ClientInfo describes the device behind a session.
+type ClientInfo struct {
+	UserAgent string
+	IPAddress string
+}
+
+// Session is the result of a login or refresh.
+type Session struct {
+	AccessToken      string
+	ExpiresIn        time.Duration
+	RefreshToken     string
+	RefreshExpiresAt time.Time
+	User             User
+}
+
+// Profile is a user with their roles and system capabilities.
+type Profile struct {
+	User         User
+	Roles        []RoleAssignment
+	Capabilities []string
+}
+
+// Service holds the IAM business rules and permission checks.
+type Service struct {
+	store      Store
+	authorizer Authorizer
+	publisher  Publisher
+	tokens     *TokenIssuer
+	refreshTTL time.Duration
+	logger     *slog.Logger
+	now        func() time.Time
+	// decoyHash is verified for unknown logins, so that response times do not
+	// reveal which accounts exist.
+	decoyHash string
+}
+
+// NewService creates a Service.
+func NewService(ctx context.Context, store Store, authorizer Authorizer, publisher Publisher,
+	tokens *TokenIssuer, refreshTTL time.Duration, logger *slog.Logger,
+) (*Service, error) {
+	decoyHash, err := HashPassword(ctx, uuid.NewString())
+	if err != nil {
+		return nil, fmt.Errorf("iam.NewService: %w", err)
+	}
+	return &Service{
+		store: store, authorizer: authorizer, publisher: publisher, tokens: tokens,
+		refreshTTL: refreshTTL, logger: logger, now: time.Now, decoyHash: decoyHash,
+	}, nil
+}
+
+// Login starts a new token family for valid credentials of an active user.
+func (s *Service) Login(ctx context.Context, login, password string, client ClientInfo) (Session, error) {
+	login = strings.TrimSpace(login)
+	if !validText(login) || password == "" || utf8.RuneCountInString(password) > maxPasswordLen {
+		return Session{}, fmt.Errorf("iam.Login: %w", apperr.ErrUnauthorized)
+	}
+
+	user, err := s.store.GetUserByLogin(ctx, login)
+	found := err == nil
+	if err != nil && !errors.Is(err, apperr.ErrNotFound) {
+		return Session{}, fmt.Errorf("iam.Login: %w", err)
+	}
+	hash := s.decoyHash
+	if found {
+		hash = user.PasswordHash
+	}
+	matches, err := VerifyPassword(ctx, password, hash)
+	if err != nil {
+		return Session{}, fmt.Errorf("iam.Login: %w", err)
+	}
+	if !found || !matches || !user.IsActive {
+		return Session{}, fmt.Errorf("iam.Login: %w", apperr.ErrUnauthorized)
+	}
+
+	familyID, err := uuid.NewV7()
+	if err != nil {
+		return Session{}, fmt.Errorf("iam.Login: %w", err)
+	}
+	var session Session
+	err = s.store.InTx(ctx, func(q Querier) error {
+		// A password change or deactivation may have happened while hashing.
+		locked, lockErr := q.LockUser(ctx, user.ID)
+		if errors.Is(lockErr, apperr.ErrNotFound) {
+			return apperr.ErrUnauthorized
+		}
+		if lockErr != nil {
+			return lockErr
+		}
+		if !locked.IsActive || locked.PasswordHash != user.PasswordHash {
+			return apperr.ErrUnauthorized
+		}
+		issued, _, issueErr := s.issueSession(ctx, q, locked, familyID, client)
+		session = issued
+		return issueErr
+	})
+	if err != nil {
+		return Session{}, fmt.Errorf("iam.Login: %w", err)
+	}
+	return session, nil
+}
+
+// Refresh exchanges a refresh token for a new one. Presenting a token that was
+// already rotated or revoked means it may have been stolen, so the whole family
+// is revoked.
+func (s *Service) Refresh(ctx context.Context, raw string, client ClientInfo) (Session, error) {
+	if raw == "" {
+		return Session{}, fmt.Errorf("iam.Refresh: %w", apperr.ErrUnauthorized)
+	}
+	hash := hashRefreshToken(raw)
+
+	var session Session
+	var rejected bool
+	var reused *RefreshToken
+	// Rejections that revoke tokens return nil so that the revocation commits.
+	err := s.store.InTx(ctx, func(q Querier) error {
+		token, err := q.GetRefreshToken(ctx, hash)
+		if errors.Is(err, apperr.ErrNotFound) {
+			return apperr.ErrUnauthorized
+		}
+		if err != nil {
+			return err
+		}
+
+		user, err := q.LockUser(ctx, token.UserID)
+		if errors.Is(err, apperr.ErrNotFound) {
+			rejected = true
+			return q.RevokeTokenFamily(ctx, token.FamilyID)
+		}
+		if err != nil {
+			return err
+		}
+		// Read again: a concurrent request may have rotated it before the lock.
+		if token, err = q.GetRefreshToken(ctx, hash); err != nil {
+			return err
+		}
+
+		switch {
+		case token.RevokedAt != nil || token.ReplacedByID != nil:
+			rejected, reused = true, &token
+			return q.RevokeTokenFamily(ctx, token.FamilyID)
+		case !s.now().Before(token.ExpiresAt):
+			return apperr.ErrUnauthorized
+		case !user.IsActive:
+			rejected = true
+			return q.RevokeTokenFamily(ctx, token.FamilyID)
+		}
+
+		next, nextID, err := s.issueSession(ctx, q, user, token.FamilyID, client)
+		if err != nil {
+			return err
+		}
+		session = next
+		return q.MarkRefreshTokenReplaced(ctx, token.ID, nextID)
+	})
+	if err != nil {
+		return Session{}, fmt.Errorf("iam.Refresh: %w", err)
+	}
+	if reused != nil {
+		s.logger.WarnContext(ctx, "refresh token reuse detected, family revoked",
+			slog.String("user_id", reused.UserID.String()), slog.String("family_id", reused.FamilyID.String()))
+	}
+	if rejected {
+		return Session{}, fmt.Errorf("iam.Refresh: %w", apperr.ErrUnauthorized)
+	}
+	return session, nil
+}
+
+// issueSession stores a new refresh token and signs an access token.
+func (s *Service) issueSession(ctx context.Context, q Querier, user User, familyID uuid.UUID, client ClientInfo) (Session, uuid.UUID, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return Session{}, uuid.Nil, err
+	}
+	raw, hash, err := newRefreshToken()
+	if err != nil {
+		return Session{}, uuid.Nil, err
+	}
+	access, err := s.tokens.Issue(user.ID)
+	if err != nil {
+		return Session{}, uuid.Nil, err
+	}
+	expiresAt := s.now().UTC().Add(s.refreshTTL)
+	err = q.CreateRefreshToken(ctx, RefreshToken{
+		ID: id, UserID: user.ID, FamilyID: familyID, TokenHash: hash,
+		UserAgent: sanitize(client.UserAgent, maxUserAgentLen), IPAddress: client.IPAddress,
+		ExpiresAt: expiresAt,
+	})
+	if err != nil {
+		return Session{}, uuid.Nil, err
+	}
+	return Session{
+		AccessToken: access, ExpiresIn: s.tokens.TTL(),
+		RefreshToken: raw, RefreshExpiresAt: expiresAt, User: user,
+	}, id, nil
+}
+
+// Logout revokes the session the token belongs to. Unknown tokens are ignored.
+func (s *Service) Logout(ctx context.Context, raw string) error {
+	if raw == "" {
+		return nil
+	}
+	err := s.store.InTx(ctx, func(q Querier) error {
+		token, err := q.GetRefreshToken(ctx, hashRefreshToken(raw))
+		if errors.Is(err, apperr.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		// Wait for a rotation in flight, so that its new token is revoked too.
+		if _, err := q.LockUser(ctx, token.UserID); err != nil && !errors.Is(err, apperr.ErrNotFound) {
+			return err
+		}
+		return q.RevokeTokenFamily(ctx, token.FamilyID)
+	})
+	if err != nil {
+		return fmt.Errorf("iam.Logout: %w", err)
+	}
+	return nil
+}
+
+// Me returns the profile of the caller.
+func (s *Service) Me(ctx context.Context, userID uuid.UUID) (Profile, error) {
+	user, err := s.store.GetUser(ctx, userID)
+	// A valid token of a removed or deactivated account is no longer accepted.
+	if errors.Is(err, apperr.ErrNotFound) || (err == nil && !user.IsActive) {
+		return Profile{}, fmt.Errorf("iam.Me: %w", apperr.ErrUnauthorized)
+	}
+	if err != nil {
+		return Profile{}, fmt.Errorf("iam.Me: %w", err)
+	}
+	roles, err := s.store.ListRoleAssignments(ctx, userID)
+	if err != nil {
+		return Profile{}, fmt.Errorf("iam.Me: %w", err)
+	}
+	capabilities, err := s.store.ListSystemCapabilities(ctx, userID)
+	if err != nil {
+		return Profile{}, fmt.Errorf("iam.Me: %w", err)
+	}
+	return Profile{User: user, Roles: roles, Capabilities: capabilities}, nil
+}
+
+// publish is called only after a successful commit. Failures are logged because
+// the change itself already happened.
+func (s *Service) publish(ctx context.Context, event eventbus.Event) {
+	if err := s.publisher.PublishAsync(ctx, event); err != nil {
+		s.logger.ErrorContext(ctx, "publish event",
+			slog.String("event", event.EventName()), slog.Any("error", err))
+	}
+}
+
+// invalidate drops cached permissions after a committed change. If it fails the
+// cache stays stale for at most rbac.CacheTTL.
+func (s *Service) invalidate(ctx context.Context, userID uuid.UUID) {
+	if err := s.authorizer.InvalidateUser(ctx, userID); err != nil {
+		s.logger.WarnContext(ctx, "invalidate permissions",
+			slog.String("user_id", userID.String()), slog.Any("error", err))
+	}
+}

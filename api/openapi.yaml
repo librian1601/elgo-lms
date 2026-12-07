@@ -11,6 +11,12 @@ servers:
 tags:
   - name: System
     description: System health and operational endpoints
+  - name: Auth
+    description: Sessions and the current user
+  - name: Users
+    description: User administration
+  - name: Roles
+    description: Roles and role assignments
 
 paths:
   /api/v1/health:
@@ -34,7 +40,429 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
 
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Auth
+      operationId: login
+      summary: Log in
+      description: Verifies the credentials, returns an access token and sets the refresh token cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Logged in
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/auth/refresh:
+    post:
+      tags:
+        - Auth
+      operationId: refreshSession
+      summary: Rotate the refresh token
+      description: Reads the refresh token cookie and rotates it. Presenting a token that was already rotated or revoked revokes its whole token family.
+      parameters:
+        - $ref: "#/components/parameters/RefreshTokenCookie"
+      responses:
+        "200":
+          description: Session renewed
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+        "401":
+          description: The refresh token is missing, invalid, expired or reused. The cookie is cleared.
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/auth/logout:
+    post:
+      tags:
+        - Auth
+      operationId: logout
+      summary: Log out
+      description: Revokes the session of the refresh token cookie and clears the cookie. Succeeds without a cookie.
+      parameters:
+        - $ref: "#/components/parameters/RefreshTokenCookie"
+      responses:
+        "204":
+          description: Logged out
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/auth/me:
+    get:
+      tags:
+        - Auth
+      operationId: getMe
+      summary: Current user
+      description: Returns the profile, role assignments and system capabilities of the caller.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users:
+    get:
+      tags:
+        - Users
+      operationId: listUsers
+      summary: List users
+      description: Requires the `user:read` capability.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: search
+          in: query
+          required: false
+          description: Case-insensitive substring of email, username or full name.
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: A page of users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Users
+      operationId: createUser
+      summary: Create a user
+      description: Requires `user:manage`; `role_slug` additionally requires `role:assign`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags:
+        - Users
+      operationId: getUser
+      summary: Get a user
+      description: Requires the `user:read` capability.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Users
+      operationId: updateUser
+      summary: Update a user
+      description: Requires `user:manage`. Changing the password or deactivating the user ends their sessions.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: User updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Users
+      operationId: deleteUser
+      summary: Delete a user
+      description: Soft deletes the user and ends their sessions. Requires `user:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: User deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/roles:
+    get:
+      tags:
+        - Roles
+      operationId: listRoles
+      summary: List roles
+      description: Requires `user:read` or `role:assign`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: All roles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/{id}/roles:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    post:
+      tags:
+        - Roles
+      operationId: assignRole
+      summary: Assign a role
+      description: Requires `role:assign` in the target context.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignRoleRequest"
+      responses:
+        "201":
+          description: Role assigned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleAssignment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/{id}/roles/{assignmentId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+      - name: assignmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Roles
+      operationId: revokeRole
+      summary: Revoke a role assignment
+      description: Requires `role:assign` in the context of the assignment.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Role revoked
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RefreshTokenCookie:
+      name: elgo_refresh_token
+      in: cookie
+      required: false
+      schema:
+        type: string
+
+  headers:
+    RefreshCookie:
+      description: >-
+        The `elgo_refresh_token` cookie: HttpOnly, SameSite=Lax, Path=/api/v1/auth,
+        and Secure in production.
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: The request is invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Unauthorized:
+      description: Authentication is missing or invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Forbidden:
+      description: The caller lacks the required capability
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    NotFound:
+      description: The resource does not exist
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Conflict:
+      description: The request clashes with the current state
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    UnexpectedError:
+      description: Unexpected error
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+
   schemas:
     HealthStatus:
       type: string
@@ -70,3 +498,271 @@ components:
           format: date-time
           description: Server UTC timestamp in RFC 3339 format.
           example: "2026-12-06T15:00:00Z"
+
+    ProblemDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          description: Stable machine-readable error code.
+          example: validation_failed
+        message:
+          type: string
+        details:
+          type: object
+          description: Per-field explanations, keyed by field name.
+          additionalProperties:
+            type: string
+
+    ContextType:
+      type: string
+      enum:
+        - system
+        - category
+        - course
+        - activity
+      x-enum-varnames:
+        - ContextTypeSystem
+        - ContextTypeCategory
+        - ContextTypeCourse
+        - ContextTypeActivity
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - login
+        - password
+      properties:
+        login:
+          type: string
+          description: Email address or username.
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          maxLength: 128
+
+    SessionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - access_token
+        - expires_in
+        - user
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+          description: Lifetime of the access token in seconds.
+        user:
+          $ref: "#/components/schemas/User"
+
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - username
+        - full_name
+        - is_active
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        username:
+          type: string
+        full_name:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UserDetail:
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          required:
+            - roles
+          properties:
+            roles:
+              type: array
+              items:
+                $ref: "#/components/schemas/RoleAssignment"
+
+    MeResponse:
+      allOf:
+        - $ref: "#/components/schemas/UserDetail"
+        - type: object
+          required:
+            - capabilities
+          properties:
+            capabilities:
+              type: array
+              description: Capability keys granted in the system context.
+              items:
+                type: string
+
+    UserList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateUserRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - username
+        - full_name
+        - password
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        username:
+          type: string
+          description: Stored in lower case. Letters, digits, dot, underscore and hyphen.
+          minLength: 3
+          maxLength: 64
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+        role_slug:
+          type: string
+          description: Role to assign in the system context.
+
+    UpdateUserRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        is_active:
+          type: boolean
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+
+    Role:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - slug
+        - name
+        - description
+        - is_system
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        is_system:
+          type: boolean
+
+    RoleList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Role"
+
+    RoleAssignment:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - role_id
+        - role_slug
+        - role_name
+        - context_type
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        role_id:
+          type: string
+          format: uuid
+        role_slug:
+          type: string
+        role_name:
+          type: string
+        context_type:
+          $ref: "#/components/schemas/ContextType"
+        context_id:
+          type: string
+          format: uuid
+          description: Absent for the system context.
+        created_at:
+          type: string
+          format: date-time
+
+    AssignRoleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - role_slug
+      properties:
+        role_slug:
+          type: string
+        context_type:
+          $ref: "#/components/schemas/ContextType"
+        context_id:
+          type: string
+          format: uuid
+          description: Required unless context_type is system (the default).
