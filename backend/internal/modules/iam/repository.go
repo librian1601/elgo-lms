@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -142,6 +143,11 @@ func (s queries) RevokeTokenFamily(ctx context.Context, familyID uuid.UUID) erro
 
 func (s queries) RevokeUserTokens(ctx context.Context, userID uuid.UUID) error {
 	return translate("RevokeUserTokens", s.q.RevokeUserRefreshTokens(ctx, userID))
+}
+
+func (s queries) SessionActive(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (bool, error) {
+	active, err := s.q.IsSessionActive(ctx, sqlcdb.IsSessionActiveParams{UserID: userID, FamilyID: familyID, Now: now})
+	return active, translate("SessionActive", err)
 }
 
 func (s queries) ListRoles(ctx context.Context) ([]Role, error) {

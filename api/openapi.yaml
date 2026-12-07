@@ -401,6 +401,10 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: >-
+        Access token from login or refresh. It is rejected as soon as its session
+        ends (logout, refresh token reuse, password change, deactivation or
+        deletion), even before it expires.
 
   parameters:
     UserId:

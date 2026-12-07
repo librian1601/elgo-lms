@@ -73,6 +73,19 @@ SELECT id, user_id, family_id, expires_at, revoked_at, replaced_by_id
 FROM refresh_tokens
 WHERE token_hash = @token_hash;
 
+-- name: IsSessionActive :one
+-- Run on every authenticated request. A session is a token family; rotation
+-- leaves it exactly one unrevoked token, and ending it leaves none.
+SELECT EXISTS (
+    SELECT 1
+    FROM refresh_tokens rt
+    JOIN users u ON u.id = rt.user_id AND u.is_active AND u.deleted_at IS NULL
+    WHERE rt.family_id = @family_id
+      AND rt.user_id = @user_id
+      AND rt.revoked_at IS NULL
+      AND rt.expires_at > @now::timestamptz
+);
+
 -- name: MarkRefreshTokenReplaced :exec
 UPDATE refresh_tokens
 SET revoked_at = NOW(), replaced_by_id = @replaced_by_id

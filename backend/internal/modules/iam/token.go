@@ -34,14 +34,30 @@ func NewTokenIssuer(secret string, ttl time.Duration) *TokenIssuer {
 // TTL is the lifetime of the issued access tokens.
 func (i *TokenIssuer) TTL() time.Duration { return i.ttl }
 
-// Issue returns a signed access token for userID.
-func (i *TokenIssuer) Issue(userID uuid.UUID) (string, error) {
+// Claims identify the user and the session behind an access token.
+type Claims struct {
+	UserID uuid.UUID
+	// SessionID is the refresh token family, so that ending the session also
+	// ends its access tokens.
+	SessionID uuid.UUID
+}
+
+type accessClaims struct {
+	jwt.RegisteredClaims
+	SessionID string `json:"sid"`
+}
+
+// Issue returns a signed access token.
+func (i *TokenIssuer) Issue(claims Claims) (string, error) {
 	now := i.now().UTC()
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-		Issuer:    jwtIssuer,
-		Subject:   userID.String(),
-		IssuedAt:  jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(now.Add(i.ttl)),
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, accessClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    jwtIssuer,
+			Subject:   claims.UserID.String(),
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(i.ttl)),
+		},
+		SessionID: claims.SessionID.String(),
 	})
 	signed, err := token.SignedString(i.secret)
 	if err != nil {
@@ -50,10 +66,10 @@ func (i *TokenIssuer) Issue(userID uuid.UUID) (string, error) {
 	return signed, nil
 }
 
-// Verify returns the user of a valid access token. Every failure is an
-// apperr.ErrUnauthorized.
-func (i *TokenIssuer) Verify(raw string) (uuid.UUID, error) {
-	var claims jwt.RegisteredClaims
+// Verify checks the signature and expiry of an access token; it does not know
+// whether the session still exists. Every failure is an apperr.ErrUnauthorized.
+func (i *TokenIssuer) Verify(raw string) (Claims, error) {
+	var claims accessClaims
 	_, err := jwt.ParseWithClaims(raw, &claims,
 		func(*jwt.Token) (any, error) { return i.secret, nil },
 		// Pinning the method rejects "none" and algorithm substitution.
@@ -63,13 +79,17 @@ func (i *TokenIssuer) Verify(raw string) (uuid.UUID, error) {
 		jwt.WithTimeFunc(i.now),
 	)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("iam.TokenIssuer.Verify: %w: %w", apperr.ErrUnauthorized, err)
+		return Claims{}, fmt.Errorf("iam.TokenIssuer.Verify: %w: %w", apperr.ErrUnauthorized, err)
 	}
 	userID, err := uuid.Parse(claims.Subject)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("iam.TokenIssuer.Verify: subject: %w", apperr.ErrUnauthorized)
+		return Claims{}, fmt.Errorf("iam.TokenIssuer.Verify: subject: %w", apperr.ErrUnauthorized)
 	}
-	return userID, nil
+	sessionID, err := uuid.Parse(claims.SessionID)
+	if err != nil {
+		return Claims{}, fmt.Errorf("iam.TokenIssuer.Verify: session: %w", apperr.ErrUnauthorized)
+	}
+	return Claims{UserID: userID, SessionID: sessionID}, nil
 }
 
 // newRefreshToken returns a random opaque token and the hash to store. Only the

@@ -35,6 +35,9 @@ type Querier interface {
 	MarkRefreshTokenReplaced(ctx context.Context, id, replacedByID uuid.UUID) error
 	RevokeTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeUserTokens(ctx context.Context, userID uuid.UUID) error
+	// SessionActive reports whether an active user still has a usable token in
+	// the family.
+	SessionActive(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (bool, error)
 
 	ListRoles(ctx context.Context) ([]Role, error)
 	GetRoleBySlug(ctx context.Context, slug string) (Role, error)
@@ -239,7 +242,7 @@ func (s *Service) issueSession(ctx context.Context, q Querier, user User, family
 	if err != nil {
 		return Session{}, uuid.Nil, err
 	}
-	access, err := s.tokens.Issue(user.ID)
+	access, err := s.tokens.Issue(Claims{UserID: user.ID, SessionID: familyID})
 	if err != nil {
 		return Session{}, uuid.Nil, err
 	}
@@ -281,6 +284,23 @@ func (s *Service) Logout(ctx context.Context, raw string) error {
 		return fmt.Errorf("iam.Logout: %w", err)
 	}
 	return nil
+}
+
+// Authenticate returns the user of an access token whose session has not ended.
+// It reads the database on every call, so that revocation takes effect at once.
+func (s *Service) Authenticate(ctx context.Context, accessToken string) (uuid.UUID, error) {
+	claims, err := s.tokens.Verify(accessToken)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("iam.Authenticate: %w", err)
+	}
+	active, err := s.store.SessionActive(ctx, claims.UserID, claims.SessionID, s.now().UTC())
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("iam.Authenticate: %w", err)
+	}
+	if !active {
+		return uuid.Nil, fmt.Errorf("iam.Authenticate: session ended: %w", apperr.ErrUnauthorized)
+	}
+	return claims.UserID, nil
 }
 
 // Me returns the profile of the caller.

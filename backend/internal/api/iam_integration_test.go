@@ -1,0 +1,1182 @@
+package api
+
+// Integration tests of the HTTP, service and repository layers against a real
+// PostgreSQL (TEST_DATABASE_URL, migrated) and Redis (REDIS_ADDR). They are
+// skipped when TEST_DATABASE_URL is not set. Every test creates its own users
+// and removes them again; the seeded roles and capabilities are only read.
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/joho/godotenv"
+
+	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
+	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
+)
+
+const (
+	integrationSecret   = "integration-test-secret-of-32-chars!"
+	integrationPassword = "integration-password"
+	refreshCookie       = "elgo_refresh_token"
+	cleanupTimeout      = 10 * time.Second
+)
+
+// ---- harness ----
+
+type integration struct {
+	pool    *pgxpool.Pool
+	redis   *redis.Client
+	repo    *iam.Repository
+	checker *rbac.Checker
+	service *iam.Service
+	server  *httptest.Server
+}
+
+// testSetting reads key from the environment or the nearest .env file. Tests run
+// in the package directory, so the repository root is three levels up.
+func testSetting(t *testing.T, key string) string {
+	t.Helper()
+	if value, ok := os.LookupEnv(key); ok {
+		return value
+	}
+	for _, path := range []string{".env", "../.env", "../../.env", "../../../.env"} {
+		values, err := godotenv.Read(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		return values[key]
+	}
+	return ""
+}
+
+// newIntegration wires the application as cmd/server does.
+func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
+	t.Helper()
+
+	databaseURL := testSetting(t, "TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	redisAddr := testSetting(t, "REDIS_ADDR")
+	if redisAddr == "" {
+		redisAddr = "127.0.0.1:6379"
+	}
+	redisDB := 0
+	if raw := testSetting(t, "REDIS_DB"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil {
+			t.Fatalf("REDIS_DB: %v", err)
+		}
+		redisDB = parsed
+	}
+
+	pool, err := db.Open(t.Context(), databaseURL)
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	t.Cleanup(pool.Close)
+
+	// These tests write and delete rows, so refuse anything but a test database.
+	var database string
+	var seededRoles int
+	if err = pool.QueryRow(t.Context(), "SELECT current_database()").Scan(&database); err != nil {
+		t.Fatalf("TEST_DATABASE_URL is unreachable: %v", err)
+	}
+	if !strings.HasSuffix(database, "_test") {
+		t.Fatalf("TEST_DATABASE_URL points at %q; its name must end in _test", database)
+	}
+	err = pool.QueryRow(t.Context(),
+		"SELECT COUNT(*) FROM roles WHERE slug IN ('system_admin', 'course_creator', 'teacher', 'student')",
+	).Scan(&seededRoles)
+	if err != nil || seededRoles != 4 {
+		t.Fatalf("%s is not migrated (seeded roles = %d, err = %v): run goose up on it", database, seededRoles, err)
+	}
+
+	redisClient := redis.New(redis.Options{Addr: redisAddr, Password: testSetting(t, "REDIS_PASSWORD"), DB: redisDB})
+	t.Cleanup(func() {
+		if closeErr := redisClient.Close(); closeErr != nil {
+			t.Errorf("close redis: %v", closeErr)
+		}
+	})
+	// The checker would silently fall back to PostgreSQL, so insist on Redis.
+	if err = redisClient.HealthCheck(t.Context()); err != nil {
+		t.Fatalf("redis at %s: %v", redisAddr, err)
+	}
+
+	logger := slog.New(slog.NewTextHandler(t.Output(), &slog.HandlerOptions{Level: slog.LevelError}))
+	bus := eventbus.New(logger)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+		if closeErr := bus.Close(ctx); closeErr != nil {
+			t.Errorf("close event bus: %v", closeErr)
+		}
+	})
+
+	repo := iam.NewRepository(pool)
+	checker := rbac.NewChecker(repo, rbac.NewRedisCache(redisClient), resolver, logger)
+	tokens := iam.NewTokenIssuer(integrationSecret, 15*time.Minute)
+	service, err := iam.NewService(t.Context(), repo, checker, bus, tokens, time.Hour, logger)
+	if err != nil {
+		t.Fatalf("iam.NewService: %v", err)
+	}
+
+	router := httpserver.NewRouter(logger, "http://localhost:5173")
+	Mount(router, NewServer(
+		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
+		iam.NewHandler(service, false),
+	), service, logger)
+	// httptest listens on a random loopback port.
+	server := httptest.NewServer(router)
+	t.Cleanup(server.Close)
+
+	return &integration{pool: pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server}
+}
+
+type account struct {
+	ID       uuid.UUID
+	Email    string
+	Username string
+}
+
+// uniqueName is safe to use as a username and as a search tag.
+func uniqueName() string {
+	return "it" + strings.ReplaceAll(uuid.NewString(), "-", "")
+}
+
+// createAccount stores a user with integrationPassword and, if roleSlug is set,
+// that role in the system context.
+func (it *integration) createAccount(t *testing.T, roleSlug string) account {
+	t.Helper()
+
+	id, err := uuid.NewV7()
+	if err != nil {
+		t.Fatalf("uuid: %v", err)
+	}
+	name := uniqueName()
+	created := account{ID: id, Email: name + "@Example.test", Username: name}
+	hash, err := iam.HashPassword(t.Context(), integrationPassword)
+	if err != nil {
+		t.Fatalf("hash: %v", err)
+	}
+	it.removeAfterTest(t, id)
+	_, err = it.repo.CreateUser(t.Context(), iam.User{
+		ID: id, Email: created.Email, Username: name, FullName: "Integration " + name,
+		PasswordHash: hash, IsActive: true,
+	})
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	if roleSlug == "" {
+		return created
+	}
+
+	role, err := it.repo.GetRoleBySlug(t.Context(), roleSlug)
+	if err != nil {
+		t.Fatalf("role %s: %v", roleSlug, err)
+	}
+	assignmentID, err := uuid.NewV7()
+	if err != nil {
+		t.Fatalf("uuid: %v", err)
+	}
+	_, err = it.repo.CreateRoleAssignment(t.Context(), iam.RoleAssignment{
+		ID: assignmentID, UserID: id, RoleID: role.ID, ContextType: rbac.ContextSystem,
+	})
+	if err != nil {
+		t.Fatalf("assign %s: %v", roleSlug, err)
+	}
+	return created
+}
+
+// removeAfterTest deletes the user, cascading to tokens and role assignments,
+// and the user's cached permissions.
+func (it *integration) removeAfterTest(t *testing.T, userID uuid.UUID) {
+	t.Helper()
+	t.Cleanup(func() {
+		// t.Context is already cancelled during cleanup.
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+
+		if _, err := it.pool.Exec(ctx, "DELETE FROM users WHERE id = $1", userID); err != nil {
+			t.Errorf("delete user %s: %v", userID, err)
+		}
+		keys := append(it.cacheKeys(ctx, t, userID), "rbac:v:"+userID.String())
+		if err := it.redis.Del(ctx, keys...).Err(); err != nil {
+			t.Errorf("delete cache of %s: %v", userID, err)
+		}
+	})
+}
+
+func (it *integration) cacheKeys(ctx context.Context, t *testing.T, userID uuid.UUID) []string {
+	t.Helper()
+	var keys []string
+	iterator := it.redis.Scan(ctx, 0, "rbac:s:"+userID.String()+":*", 100).Iterator()
+	for key := range iterator.Vals(ctx) {
+		keys = append(keys, key)
+	}
+	if err := iterator.Err(); err != nil {
+		t.Errorf("scan cache of %s: %v", userID, err)
+	}
+	return keys
+}
+
+// ---- HTTP helpers ----
+
+type call struct {
+	method, path string
+	token        string // Bearer access token
+	refresh      string // refresh token cookie
+	body         any
+}
+
+type reply struct {
+	status  int
+	header  http.Header
+	cookies []*http.Cookie
+	body    []byte
+}
+
+// send is safe to use from any goroutine.
+func (it *integration) send(ctx context.Context, c call) (result reply, err error) {
+	var body io.Reader
+	if c.body != nil {
+		raw, marshalErr := json.Marshal(c.body)
+		if marshalErr != nil {
+			return reply{}, marshalErr
+		}
+		body = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(ctx, c.method, it.server.URL+c.path, body)
+	if err != nil {
+		return reply{}, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	if c.refresh != "" {
+		req.AddCookie(&http.Cookie{Name: refreshCookie, Value: c.refresh})
+	}
+
+	res, err := it.server.Client().Do(req)
+	if err != nil {
+		return reply{}, err
+	}
+	defer func() { err = errors.Join(err, res.Body.Close()) }()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		return reply{}, err
+	}
+	return reply{status: res.StatusCode, header: res.Header, cookies: res.Cookies(), body: raw}, nil
+}
+
+// expect performs the call and stops the test unless it answers with status.
+func (it *integration) expect(t *testing.T, status int, c call) reply {
+	t.Helper()
+	result, err := it.send(t.Context(), c)
+	if err != nil {
+		t.Fatalf("%s %s: %v", c.method, c.path, err)
+	}
+	if result.status != status {
+		t.Fatalf("%s %s = %d %s, want %d", c.method, c.path, result.status, result.body, status)
+	}
+	return result
+}
+
+func decode[T any](t *testing.T, r reply) T {
+	t.Helper()
+	var value T
+	if err := json.Unmarshal(r.body, &value); err != nil {
+		t.Fatalf("decode %q: %v", r.body, err)
+	}
+	return value
+}
+
+func (r reply) cookie(t *testing.T) *http.Cookie {
+	t.Helper()
+	if len(r.cookies) != 1 || r.cookies[0].Name != refreshCookie {
+		t.Fatalf("cookies = %v, want only %s", r.cookies, refreshCookie)
+	}
+	return r.cookies[0]
+}
+
+func assertSessionCookie(t *testing.T, r reply) {
+	t.Helper()
+	cookie := r.cookie(t)
+	// Secure is off because the handler is built for a non-production APP_ENV.
+	if cookie.Value == "" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode ||
+		cookie.Path != "/api/v1/auth" || cookie.MaxAge <= 0 || cookie.Secure {
+		t.Errorf("session cookie = %s", cookie)
+	}
+}
+
+func assertClearedCookie(t *testing.T, r reply) {
+	t.Helper()
+	if cookie := r.cookie(t); cookie.Value != "" || cookie.MaxAge >= 0 || cookie.Path != "/api/v1/auth" {
+		t.Errorf("cookie was not cleared: %s", cookie)
+	}
+}
+
+type session struct{ access, refresh string }
+
+func sessionFrom(t *testing.T, r reply) session {
+	t.Helper()
+	body := decode[generated.SessionResponse](t, r)
+	return session{access: body.AccessToken, refresh: r.cookie(t).Value}
+}
+
+func loginCall(login, password string) call {
+	return call{method: http.MethodPost, path: "/api/v1/auth/login", body: generated.LoginRequest{Login: login, Password: password}}
+}
+
+func (it *integration) login(t *testing.T, login string) session {
+	t.Helper()
+	return sessionFrom(t, it.expect(t, http.StatusOK, loginCall(login, integrationPassword)))
+}
+
+func refreshCall(token string) call {
+	return call{method: http.MethodPost, path: "/api/v1/auth/refresh", refresh: token}
+}
+
+func meCall(token string) call {
+	return call{method: http.MethodGet, path: "/api/v1/auth/me", token: token}
+}
+
+func userPath(id uuid.UUID) string { return "/api/v1/users/" + id.String() }
+
+// familyTokens counts the refresh tokens in the family of raw, and how many of
+// them are not revoked.
+func (it *integration) familyTokens(t *testing.T, raw string) (total, active int) {
+	t.Helper()
+	sum := sha256.Sum256([]byte(raw))
+	err := it.pool.QueryRow(t.Context(), `
+		SELECT COUNT(*), COUNT(*) FILTER (WHERE revoked_at IS NULL)
+		FROM refresh_tokens
+		WHERE family_id = (SELECT family_id FROM refresh_tokens WHERE token_hash = $1)`,
+		hex.EncodeToString(sum[:]),
+	).Scan(&total, &active)
+	if err != nil {
+		t.Fatalf("count family: %v", err)
+	}
+	return total, active
+}
+
+// ---- auth flows ----
+
+func TestIntegrationLogin(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	user := it.createAccount(t, "student")
+
+	tests := []struct {
+		name, login, password string
+		status                int
+	}{
+		{"email", user.Email, integrationPassword, http.StatusOK},
+		{"email in another case", strings.ToUpper(user.Email), integrationPassword, http.StatusOK},
+		{"username", user.Username, integrationPassword, http.StatusOK},
+		{"wrong password", user.Username, "not-the-password", http.StatusUnauthorized},
+		{"unknown account", uniqueName(), integrationPassword, http.StatusUnauthorized},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := it.expect(t, tt.status, loginCall(tt.login, tt.password))
+			if tt.status != http.StatusOK {
+				if len(result.cookies) != 0 {
+					t.Errorf("a failed login set cookies: %v", result.cookies)
+				}
+				return
+			}
+			assertSessionCookie(t, result)
+			body := decode[generated.SessionResponse](t, result)
+			if body.AccessToken == "" || body.ExpiresIn != 900 || body.User.Id != user.ID {
+				t.Errorf("session = %+v", body)
+			}
+			if total, active := it.familyTokens(t, result.cookie(t).Value); total != 1 || active != 1 {
+				t.Errorf("stored family = %d tokens, %d active", total, active)
+			}
+		})
+	}
+}
+
+func TestIntegrationMe(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+
+	for _, tt := range []struct {
+		role, has, lacks string
+	}{
+		{"system_admin", "user:manage", ""},
+		{"student", "course:read", "user:read"},
+	} {
+		t.Run(tt.role, func(t *testing.T) {
+			user := it.createAccount(t, tt.role)
+			me := decode[generated.MeResponse](t, it.expect(t, http.StatusOK, meCall(it.login(t, user.Username).access)))
+
+			if me.Id != user.ID || me.Email != user.Email || me.Username != user.Username || !me.IsActive {
+				t.Errorf("profile = %+v", me)
+			}
+			if len(me.Roles) != 1 || me.Roles[0].RoleSlug != tt.role || me.Roles[0].ContextType != generated.ContextTypeSystem {
+				t.Errorf("roles = %+v", me.Roles)
+			}
+			if !slices.Contains(me.Capabilities, tt.has) || slices.Contains(me.Capabilities, tt.lacks) {
+				t.Errorf("capabilities = %v", me.Capabilities)
+			}
+		})
+	}
+
+	t.Run("rejected tokens", func(t *testing.T) {
+		user := it.createAccount(t, "")
+		valid := it.login(t, user.Username).access
+		live := iam.Claims{UserID: user.ID, SessionID: sessionID(t, valid)}
+		otherUser := it.createAccount(t, "")
+
+		issue := func(secret string, ttl time.Duration, claims iam.Claims) string {
+			t.Helper()
+			token, err := iam.NewTokenIssuer(secret, ttl).Issue(claims)
+			if err != nil {
+				t.Fatalf("issue: %v", err)
+			}
+			return token
+		}
+		// A control: the same claims signed properly are accepted.
+		it.expect(t, http.StatusOK, meCall(issue(integrationSecret, time.Minute, live)))
+
+		for name, token := range map[string]string{
+			"none":         "",
+			"garbage":      "not-a-token",
+			"truncated":    valid[:len(valid)-5],
+			"expired":      issue(integrationSecret, -time.Minute, live),
+			"wrong secret": issue("some-other-secret-of-32-characters", time.Minute, live),
+			"unknown session": issue(integrationSecret, time.Minute,
+				iam.Claims{UserID: user.ID, SessionID: uuid.New()}),
+			"session of another user": issue(integrationSecret, time.Minute,
+				iam.Claims{UserID: otherUser.ID, SessionID: live.SessionID}),
+		} {
+			result, err := it.send(t.Context(), meCall(token))
+			if err != nil || result.status != http.StatusUnauthorized {
+				t.Errorf("%s token = %d, %v", name, result.status, err)
+			}
+		}
+	})
+}
+
+// sessionID reads the sid claim without verifying the token.
+func sessionID(t *testing.T, accessToken string) uuid.UUID {
+	t.Helper()
+	parts := strings.Split(accessToken, ".")
+	if len(parts) != 3 {
+		t.Fatalf("not a JWT: %q", accessToken)
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		t.Fatalf("decode payload: %v", err)
+	}
+	var claims struct {
+		SessionID uuid.UUID `json:"sid"`
+	}
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		t.Fatalf("decode claims: %v", err)
+	}
+	return claims.SessionID
+}
+
+func TestIntegrationRefreshRotationAndReuse(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	user := it.createAccount(t, "student")
+
+	first := it.login(t, user.Username)
+	otherDevice := it.login(t, user.Username)
+
+	// JWT timestamps have whole seconds: within one second the new access token
+	// would be identical to the old one.
+	time.Sleep(time.Until(time.Now().Truncate(time.Second).Add(time.Second)))
+
+	rotated := it.expect(t, http.StatusOK, refreshCall(first.refresh))
+	assertSessionCookie(t, rotated)
+	second := sessionFrom(t, rotated)
+	if second.refresh == first.refresh || second.access == first.access {
+		t.Fatal("refresh did not rotate the cookie and the access token")
+	}
+	// Rotation continues the session, so both access tokens work.
+	it.expect(t, http.StatusOK, meCall(first.access))
+	it.expect(t, http.StatusOK, meCall(second.access))
+	latest := sessionFrom(t, it.expect(t, http.StatusOK, refreshCall(second.refresh)))
+	if total, active := it.familyTokens(t, first.refresh); total != 3 || active != 1 {
+		t.Errorf("before reuse: %d tokens, %d active", total, active)
+	}
+
+	assertClearedCookie(t, it.expect(t, http.StatusUnauthorized, refreshCall(first.refresh)))
+	if total, active := it.familyTokens(t, first.refresh); total != 3 || active != 0 {
+		t.Errorf("after reuse: %d tokens, %d active; want the family revoked", total, active)
+	}
+	it.expect(t, http.StatusUnauthorized, refreshCall(latest.refresh))
+	it.expect(t, http.StatusUnauthorized, meCall(latest.access))
+
+	it.expect(t, http.StatusOK, meCall(otherDevice.access))
+	it.expect(t, http.StatusOK, refreshCall(otherDevice.refresh))
+
+	it.expect(t, http.StatusUnauthorized, refreshCall(""))
+	it.expect(t, http.StatusUnauthorized, refreshCall("never-issued"))
+}
+
+func TestIntegrationParallelRefresh(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	user := it.createAccount(t, "student")
+	original := it.login(t, user.Username)
+
+	const requests = 8
+	// Open the connections up front, so that the transactions really overlap.
+	var connections []*pgxpool.Conn
+	for range min(requests, int(it.pool.Config().MaxConns)) {
+		connection, err := it.pool.Acquire(t.Context())
+		if err != nil {
+			t.Fatalf("acquire: %v", err)
+		}
+		connections = append(connections, connection)
+	}
+	for _, connection := range connections {
+		connection.Release()
+	}
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	replies := make([]reply, requests)
+	failures := make([]error, requests)
+	for i := range requests {
+		wg.Go(func() {
+			<-start
+			replies[i], failures[i] = it.send(t.Context(), refreshCall(original.refresh))
+		})
+	}
+	close(start)
+	wg.Wait()
+
+	var winners []reply
+	rejected := 0
+	for i, result := range replies {
+		if failures[i] != nil {
+			t.Fatalf("request %d: %v", i, failures[i])
+		}
+		switch result.status {
+		case http.StatusOK:
+			winners = append(winners, result)
+		case http.StatusUnauthorized:
+			rejected++
+		default:
+			t.Errorf("request %d = %d %s", i, result.status, result.body)
+		}
+	}
+	if len(winners) != 1 || rejected != requests-1 {
+		t.Fatalf("200 = %d, 401 = %d; want 1 and %d", len(winners), rejected, requests-1)
+	}
+
+	// Exactly one rotation happened, and the losers revoked its result.
+	if total, active := it.familyTokens(t, original.refresh); total != 2 || active != 0 {
+		t.Errorf("family = %d tokens, %d active; want 2 and 0", total, active)
+	}
+	it.expect(t, http.StatusUnauthorized, refreshCall(winners[0].cookie(t).Value))
+	it.expect(t, http.StatusUnauthorized, meCall(sessionFrom(t, winners[0]).access))
+}
+
+func TestIntegrationLogout(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	user := it.createAccount(t, "student")
+
+	otherDevice := it.login(t, user.Username)
+	first := it.login(t, user.Username)
+	current := sessionFrom(t, it.expect(t, http.StatusOK, refreshCall(first.refresh)))
+
+	logout := call{method: http.MethodPost, path: "/api/v1/auth/logout", refresh: current.refresh}
+	assertClearedCookie(t, it.expect(t, http.StatusNoContent, logout))
+	if _, active := it.familyTokens(t, first.refresh); active != 0 {
+		t.Errorf("%d tokens of the family survived logout", active)
+	}
+	it.expect(t, http.StatusUnauthorized, refreshCall(current.refresh))
+	// The access tokens of the session end with it, on every endpoint.
+	it.expect(t, http.StatusUnauthorized, meCall(current.access))
+	it.expect(t, http.StatusUnauthorized, meCall(first.access))
+	it.expect(t, http.StatusUnauthorized, call{method: http.MethodGet, path: "/api/v1/roles", token: current.access})
+	it.expect(t, http.StatusOK, meCall(otherDevice.access))
+	it.expect(t, http.StatusOK, refreshCall(otherDevice.refresh))
+
+	// Logging out again, or without a cookie, is not an error.
+	it.expect(t, http.StatusNoContent, logout)
+	it.expect(t, http.StatusNoContent, call{method: http.MethodPost, path: "/api/v1/auth/logout"})
+}
+
+func TestIntegrationAccountChangesEndSessions(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	admin := it.login(t, it.createAccount(t, "system_admin").Username)
+
+	newPassword, inactive := "a-replacement-password", false
+	tests := []struct {
+		name         string
+		method       string
+		body         any
+		status       int
+		loginStatus  int
+		nextPassword string
+	}{
+		{
+			"password change", http.MethodPatch, generated.UpdateUserRequest{Password: &newPassword},
+			http.StatusOK, http.StatusOK, newPassword,
+		},
+		{
+			"deactivation", http.MethodPatch, generated.UpdateUserRequest{IsActive: &inactive},
+			http.StatusOK, http.StatusUnauthorized, integrationPassword,
+		},
+		{
+			"soft delete", http.MethodDelete, nil,
+			http.StatusNoContent, http.StatusUnauthorized, integrationPassword,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			user := it.createAccount(t, "student")
+			devices := []session{it.login(t, user.Username), it.login(t, user.Username)}
+			it.expect(t, http.StatusOK, meCall(devices[0].access))
+
+			it.expect(t, tt.status, call{method: tt.method, path: userPath(user.ID), token: admin.access, body: tt.body})
+
+			for i, device := range devices {
+				for name, c := range map[string]call{"/me": meCall(device.access), "/refresh": refreshCall(device.refresh)} {
+					result, err := it.send(t.Context(), c)
+					if err != nil || result.status != http.StatusUnauthorized {
+						t.Errorf("device %d %s = %d, %v; want 401", i, name, result.status, err)
+					}
+				}
+			}
+			it.expect(t, tt.loginStatus, loginCall(user.Username, tt.nextPassword))
+			// The administrator's own session is unaffected.
+			it.expect(t, http.StatusOK, meCall(admin.access))
+		})
+	}
+}
+
+// ---- user and role administration ----
+
+// createViaAPI posts a user and makes sure it is removed after the test.
+func (it *integration) createViaAPI(t *testing.T, status int, token string, body generated.CreateUserRequest) reply {
+	t.Helper()
+	result, err := it.send(t.Context(), call{method: http.MethodPost, path: "/api/v1/users", token: token, body: body})
+	if err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	// Registered before the assertion, so an unexpected success is cleaned up too.
+	if result.status == http.StatusCreated {
+		it.removeAfterTest(t, decode[generated.UserDetail](t, result).Id)
+	}
+	if result.status != status {
+		t.Fatalf("create user = %d %s, want %d", result.status, result.body, status)
+	}
+	return result
+}
+
+func newUserRequest(fullName string) generated.CreateUserRequest {
+	name := uniqueName()
+	return generated.CreateUserRequest{
+		Email: name + "@example.test", Username: name, FullName: fullName, Password: integrationPassword,
+	}
+}
+
+func (it *integration) listUsers(t *testing.T, token string, query url.Values) generated.UserList {
+	t.Helper()
+	return decode[generated.UserList](t, it.expect(t, http.StatusOK,
+		call{method: http.MethodGet, path: "/api/v1/users?" + query.Encode(), token: token}))
+}
+
+func TestIntegrationUserCRUD(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	admin := it.login(t, it.createAccount(t, "system_admin").Username).access
+
+	request := newUserRequest("Created Through API")
+	role := "student"
+	request.RoleSlug = &role
+	created := decode[generated.UserDetail](t, it.createViaAPI(t, http.StatusCreated, admin, request))
+	if created.Username != request.Username || !created.IsActive || created.Id.Version() != 7 ||
+		len(created.Roles) != 1 || created.Roles[0].RoleSlug != role {
+		t.Fatalf("created = %+v", created)
+	}
+	it.login(t, request.Username)
+
+	var hash string
+	if err := it.pool.QueryRow(t.Context(), "SELECT password_hash FROM users WHERE id = $1", created.Id).Scan(&hash); err != nil {
+		t.Fatalf("read hash: %v", err)
+	}
+	if !strings.HasPrefix(hash, "$argon2id$") {
+		t.Errorf("password is not stored as argon2id: %.12s", hash)
+	}
+
+	fetched := decode[generated.UserDetail](t, it.expect(t, http.StatusOK,
+		call{method: http.MethodGet, path: userPath(created.Id), token: admin}))
+	if fetched.Email != request.Email || len(fetched.Roles) != 1 {
+		t.Errorf("fetched = %+v", fetched)
+	}
+
+	email, fullName := uniqueName()+"@example.test", "Renamed"
+	updated := decode[generated.UserDetail](t, it.expect(t, http.StatusOK, call{
+		method: http.MethodPatch, path: userPath(created.Id), token: admin,
+		body: generated.UpdateUserRequest{Email: &email, FullName: &fullName},
+	}))
+	if updated.Email != email || updated.FullName != fullName || updated.Username != request.Username ||
+		!updated.IsActive || !updated.UpdatedAt.After(created.UpdatedAt) {
+		t.Errorf("updated = %+v", updated)
+	}
+	// Fields left out of a PATCH keep their value, including the password.
+	it.login(t, email)
+
+	it.expect(t, http.StatusNoContent, call{method: http.MethodDelete, path: userPath(created.Id), token: admin})
+	it.expect(t, http.StatusNotFound, call{method: http.MethodGet, path: userPath(created.Id), token: admin})
+	it.expect(t, http.StatusNotFound, call{method: http.MethodDelete, path: userPath(created.Id), token: admin})
+	if page := it.listUsers(t, admin, url.Values{"search": {request.Username}}); page.Total != 0 || len(page.Items) != 0 {
+		t.Errorf("deleted user is listed: %+v", page)
+	}
+	var softDeleted bool
+	if err := it.pool.QueryRow(t.Context(), "SELECT deleted_at IS NOT NULL FROM users WHERE id = $1", created.Id).Scan(&softDeleted); err != nil || !softDeleted {
+		t.Errorf("row must remain with deleted_at set: %v, %v", softDeleted, err)
+	}
+
+	it.expect(t, http.StatusNotFound, call{method: http.MethodGet, path: userPath(uuid.New()), token: admin})
+}
+
+func TestIntegrationUserSearchAndPagination(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	admin := it.login(t, it.createAccount(t, "system_admin").Username).access
+
+	// The tag keeps users of other tests out of the results.
+	tag := uniqueName()
+	suffixes := []string{"100% sure", "100X sure", "a_b", "aXb", `c\d`}
+	ids := make([]uuid.UUID, len(suffixes))
+	for i, suffix := range suffixes {
+		result := it.createViaAPI(t, http.StatusCreated, admin, newUserRequest(tag+" "+suffix))
+		ids[i] = decode[generated.UserDetail](t, result).Id
+	}
+
+	idsOf := func(users []generated.User) []uuid.UUID {
+		found := make([]uuid.UUID, len(users))
+		for i, user := range users {
+			found[i] = user.Id
+		}
+		return found
+	}
+
+	t.Run("pagination, newest first", func(t *testing.T) {
+		var seen []uuid.UUID
+		for i, size := range []int{2, 2, 1, 0} {
+			offset := i * 2
+			page := it.listUsers(t, admin, url.Values{"search": {tag}, "limit": {"2"}, "offset": {strconv.Itoa(offset)}})
+			if page.Total != 5 || page.Limit != 2 || page.Offset != offset || len(page.Items) != size {
+				t.Errorf("offset %d: total = %d, items = %d", offset, page.Total, len(page.Items))
+			}
+			seen = append(seen, idsOf(page.Items)...)
+		}
+		want := slices.Clone(ids)
+		slices.Reverse(want)
+		if !slices.Equal(seen, want) {
+			t.Errorf("pages = %v, want %v", seen, want)
+		}
+	})
+
+	t.Run("wildcards are literal", func(t *testing.T) {
+		for search, index := range map[string]int{tag + " 100%": 0, tag + " a_b": 2, tag + ` c\d`: 4} {
+			page := it.listUsers(t, admin, url.Values{"search": {search}})
+			if page.Total != 1 || !slices.Equal(idsOf(page.Items), []uuid.UUID{ids[index]}) {
+				t.Errorf("search %q = %v (total %d)", search, idsOf(page.Items), page.Total)
+			}
+		}
+		for _, search := range []string{tag + "%sure", tag + " ___", "%" + tag} {
+			if page := it.listUsers(t, admin, url.Values{"search": {search}}); page.Total != 0 {
+				t.Errorf("search %q matched %d users", search, page.Total)
+			}
+		}
+	})
+
+	t.Run("case and fields", func(t *testing.T) {
+		if page := it.listUsers(t, admin, url.Values{"search": {strings.ToUpper(tag)}}); page.Total != 5 {
+			t.Errorf("full name in upper case: %d", page.Total)
+		}
+		user := it.createAccount(t, "")
+		for _, search := range []string{user.Username, user.Email} {
+			page := it.listUsers(t, admin, url.Values{"search": {search}})
+			if !slices.Equal(idsOf(page.Items), []uuid.UUID{user.ID}) {
+				t.Errorf("search %q = %v", search, idsOf(page.Items))
+			}
+		}
+	})
+
+	t.Run("invalid page", func(t *testing.T) {
+		for _, query := range []string{"limit=0", "limit=101", "offset=-1", "limit=abc"} {
+			it.expect(t, http.StatusBadRequest, call{method: http.MethodGet, path: "/api/v1/users?" + query, token: admin})
+		}
+	})
+}
+
+func TestIntegrationRoleAssignments(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	admin := it.login(t, it.createAccount(t, "system_admin").Username).access
+	user := it.createAccount(t, "student")
+	userToken := it.login(t, user.Username).access
+
+	roles := decode[generated.RoleList](t, it.expect(t, http.StatusOK, call{method: http.MethodGet, path: "/api/v1/roles", token: admin}))
+	slugs := make([]string, len(roles.Items))
+	for i, role := range roles.Items {
+		slugs[i] = role.Slug
+	}
+	for _, slug := range []string{"system_admin", "course_creator", "teacher", "student"} {
+		if !slices.Contains(slugs, slug) {
+			t.Errorf("roles = %v, missing %s", slugs, slug)
+		}
+	}
+
+	list := call{method: http.MethodGet, path: "/api/v1/users", token: userToken}
+	rolesPath := userPath(user.ID) + "/roles"
+	it.expect(t, http.StatusForbidden, list)
+
+	// The permission change applies to the very next request, despite the cache.
+	assigned := decode[generated.RoleAssignment](t, it.expect(t, http.StatusCreated, call{
+		method: http.MethodPost, path: rolesPath, token: admin, body: generated.AssignRoleRequest{RoleSlug: "teacher"},
+	}))
+	if assigned.ContextType != generated.ContextTypeSystem || assigned.ContextId != nil || assigned.RoleSlug != "teacher" {
+		t.Errorf("assignment = %+v", assigned)
+	}
+	it.expect(t, http.StatusOK, list)
+
+	courseType, courseID := generated.ContextTypeCourse, uuid.New()
+	scoped := decode[generated.RoleAssignment](t, it.expect(t, http.StatusCreated, call{
+		method: http.MethodPost, path: rolesPath, token: admin,
+		body: generated.AssignRoleRequest{RoleSlug: "teacher", ContextType: &courseType, ContextId: &courseID},
+	}))
+	if scoped.ContextType != courseType || scoped.ContextId == nil || *scoped.ContextId != courseID {
+		t.Errorf("scoped assignment = %+v", scoped)
+	}
+
+	detail := decode[generated.UserDetail](t, it.expect(t, http.StatusOK, call{method: http.MethodGet, path: userPath(user.ID), token: admin}))
+	if len(detail.Roles) != 3 {
+		t.Errorf("roles = %+v", detail.Roles)
+	}
+
+	revoke := call{method: http.MethodDelete, path: rolesPath + "/" + assigned.Id.String(), token: admin}
+	it.expect(t, http.StatusNoContent, revoke)
+	// The remaining course role must not grant access to the system context.
+	it.expect(t, http.StatusForbidden, list)
+	it.expect(t, http.StatusNotFound, revoke)
+
+	for name, body := range map[string]generated.AssignRoleRequest{
+		"unknown role":              {RoleSlug: "wizard"},
+		"course without context_id": {RoleSlug: "teacher", ContextType: &courseType},
+		"system with a context_id":  {RoleSlug: "teacher", ContextId: &courseID},
+	} {
+		result, err := it.send(t.Context(), call{method: http.MethodPost, path: rolesPath, token: admin, body: body})
+		if err != nil || result.status != http.StatusBadRequest {
+			t.Errorf("%s = %d %s, %v", name, result.status, result.body, err)
+		}
+	}
+	it.expect(t, http.StatusNotFound, call{
+		method: http.MethodPost, path: userPath(uuid.New()) + "/roles", token: admin,
+		body: generated.AssignRoleRequest{RoleSlug: "teacher"},
+	})
+}
+
+func TestIntegrationGuardrails(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	adminAccount := it.createAccount(t, "system_admin")
+	admin := it.login(t, adminAccount.Username).access
+	student := it.login(t, it.createAccount(t, "student").Username).access
+	target := it.createAccount(t, "student")
+
+	targetDetail := func(t *testing.T) generated.UserDetail {
+		t.Helper()
+		return decode[generated.UserDetail](t, it.expect(t, http.StatusOK,
+			call{method: http.MethodGet, path: userPath(target.ID), token: admin}))
+	}
+	before := targetDetail(t)
+
+	t.Run("student is forbidden", func(t *testing.T) {
+		name, inactive := "Hijacked", false
+		forbidden := newUserRequest("Never Created")
+		for _, c := range []call{
+			{method: http.MethodGet, path: "/api/v1/users"},
+			{method: http.MethodPost, path: "/api/v1/users", body: forbidden},
+			{method: http.MethodGet, path: userPath(target.ID)},
+			{method: http.MethodPatch, path: userPath(target.ID), body: generated.UpdateUserRequest{FullName: &name, IsActive: &inactive}},
+			{method: http.MethodDelete, path: userPath(target.ID)},
+			{method: http.MethodGet, path: "/api/v1/roles"},
+			{method: http.MethodPost, path: userPath(target.ID) + "/roles", body: generated.AssignRoleRequest{RoleSlug: "system_admin"}},
+			{method: http.MethodDelete, path: userPath(target.ID) + "/roles/" + before.Roles[0].Id.String()},
+		} {
+			c.token = student
+			it.expect(t, http.StatusForbidden, c)
+		}
+		after := targetDetail(t)
+		if after.FullName != before.FullName || !after.IsActive || len(after.Roles) != 1 || after.Roles[0].RoleSlug != "student" {
+			t.Errorf("a forbidden request changed the target: %+v", after)
+		}
+		if page := it.listUsers(t, admin, url.Values{"search": {forbidden.Username}}); page.Total != 0 {
+			t.Error("a forbidden request created a user")
+		}
+	})
+
+	t.Run("duplicates conflict", func(t *testing.T) {
+		sameEmail := newUserRequest("Duplicate Email")
+		sameEmail.Email = strings.ToUpper(target.Email)
+		it.createViaAPI(t, http.StatusConflict, admin, sameEmail)
+
+		sameUsername := newUserRequest("Duplicate Username")
+		sameUsername.Username = strings.ToUpper(target.Username)
+		it.createViaAPI(t, http.StatusConflict, admin, sameUsername)
+
+		email := strings.ToLower(adminAccount.Email)
+		it.expect(t, http.StatusConflict, call{
+			method: http.MethodPatch, path: userPath(target.ID), token: admin,
+			body: generated.UpdateUserRequest{Email: &email},
+		})
+		it.expect(t, http.StatusConflict, call{
+			method: http.MethodPost, path: userPath(target.ID) + "/roles", token: admin,
+			body: generated.AssignRoleRequest{RoleSlug: "student"},
+		})
+
+		categoryType, categoryID := generated.ContextTypeCategory, uuid.New()
+		scoped := call{
+			method: http.MethodPost, path: userPath(target.ID) + "/roles", token: admin,
+			body: generated.AssignRoleRequest{RoleSlug: "teacher", ContextType: &categoryType, ContextId: &categoryID},
+		}
+		it.expect(t, http.StatusCreated, scoped)
+		it.expect(t, http.StatusConflict, scoped)
+	})
+
+	t.Run("admin cannot remove themselves", func(t *testing.T) {
+		inactive := false
+		it.expect(t, http.StatusConflict, call{
+			method: http.MethodPatch, path: userPath(adminAccount.ID), token: admin,
+			body: generated.UpdateUserRequest{IsActive: &inactive},
+		})
+		it.expect(t, http.StatusConflict, call{method: http.MethodDelete, path: userPath(adminAccount.ID), token: admin})
+		it.expect(t, http.StatusOK, meCall(admin))
+	})
+}
+
+// ---- hierarchical RBAC ----
+
+// courseEdit is held by course_creator and teacher, but not by student.
+const courseEdit = "course:edit"
+
+// contextTree is a stub hierarchy: each context maps to its ancestors.
+type contextTree map[rbac.ContextRef][]rbac.ContextRef
+
+func (tree contextTree) ResolveAncestors(_ context.Context, contextType rbac.ContextType, id uuid.UUID) ([]rbac.ContextRef, error) {
+	return tree[rbac.ContextRef{Type: contextType, ID: id}], nil
+}
+
+type hierarchy struct {
+	system, category, course, activity, siblingCourse rbac.ContextRef
+	tree                                              contextTree
+}
+
+// newHierarchy builds category -> course -> activity, and a sibling course that
+// belongs to another category.
+func newHierarchy() hierarchy {
+	ref := func(contextType rbac.ContextType) rbac.ContextRef {
+		return rbac.ContextRef{Type: contextType, ID: uuid.New()}
+	}
+	h := hierarchy{
+		system:   rbac.ContextRef{Type: rbac.ContextSystem},
+		category: ref(rbac.ContextCategory), course: ref(rbac.ContextCourse),
+		activity: ref(rbac.ContextActivity), siblingCourse: ref(rbac.ContextCourse),
+	}
+	h.tree = contextTree{
+		h.course:        {h.category},
+		h.activity:      {h.course, h.category},
+		h.siblingCourse: {ref(rbac.ContextCategory)},
+	}
+	return h
+}
+
+func contextID(ref rbac.ContextRef) *uuid.UUID {
+	if ref.Type == rbac.ContextSystem {
+		return nil
+	}
+	return &ref.ID
+}
+
+func (it *integration) canEditCourse(t *testing.T, userID uuid.UUID, ref rbac.ContextRef) bool {
+	t.Helper()
+	allowed, err := it.checker.Can(t.Context(), userID, courseEdit, ref.Type, contextID(ref))
+	if err != nil {
+		t.Fatalf("Can(%s, %s): %v", courseEdit, ref.Type, err)
+	}
+	return allowed
+}
+
+func TestIntegrationRBACHierarchy(t *testing.T) {
+	t.Parallel()
+	h := newHierarchy()
+	it := newIntegration(t, h.tree)
+	admin := it.createAccount(t, "system_admin")
+
+	targets := []struct {
+		name string
+		ref  rbac.ContextRef
+	}{
+		{"system", h.system},
+		{"category", h.category},
+		{"course", h.course},
+		{"activity", h.activity},
+		{"siblingCourse", h.siblingCourse},
+	}
+
+	tests := []struct {
+		name string
+		role string
+		at   rbac.ContextRef
+		want []string // targets where course:edit is allowed
+	}{
+		{"teacher at system", "teacher", h.system, []string{"system", "category", "course", "activity", "siblingCourse"}},
+		{"course_creator at category", "course_creator", h.category, []string{"category", "course", "activity"}},
+		{"teacher at category", "teacher", h.category, []string{"category", "course", "activity"}},
+		{"teacher at course", "teacher", h.course, []string{"course", "activity"}},
+		{"teacher at activity", "teacher", h.activity, []string{"activity"}},
+		{"student at system lacks the capability", "student", h.system, nil},
+		{"no role", "", h.system, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			user := it.createAccount(t, "")
+			if tt.role != "" {
+				_, err := it.service.AssignRole(t.Context(), admin.ID, user.ID, tt.role, tt.at.Type, contextID(tt.at))
+				if err != nil {
+					t.Fatalf("AssignRole: %v", err)
+				}
+			}
+			// The first round reads PostgreSQL, the second one Redis.
+			for _, round := range []string{"cold", "cached"} {
+				for _, target := range targets {
+					want := slices.Contains(tt.want, target.name)
+					if got := it.canEditCourse(t, user.ID, target.ref); got != want {
+						t.Errorf("%s: course:edit in %s = %v, want %v", round, target.name, got, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestIntegrationRBACCacheInvalidation(t *testing.T) {
+	t.Parallel()
+	h := newHierarchy()
+	it := newIntegration(t, h.tree)
+	admin := it.createAccount(t, "system_admin")
+	user := it.createAccount(t, "")
+
+	generation := func() string {
+		t.Helper()
+		value, found, err := rbac.NewRedisCache(it.redis).Get(t.Context(), "rbac:v:"+user.ID.String())
+		if err != nil {
+			t.Fatalf("read generation: %v", err)
+		}
+		if !found {
+			return ""
+		}
+		return value
+	}
+	assertCached := func(generation string) {
+		t.Helper()
+		key := "rbac:s:" + user.ID.String() + ":" + generation + ":" + courseEdit
+		ttl, err := it.redis.TTL(t.Context(), key).Result()
+		if err != nil || ttl <= 0 || ttl > rbac.CacheTTL {
+			t.Errorf("%s: ttl = %v, %v; keys = %v", key, ttl, err, it.cacheKeys(t.Context(), t, user.ID))
+		}
+	}
+
+	if it.canEditCourse(t, user.ID, h.course) {
+		t.Fatal("a user without roles is allowed")
+	}
+	assertCached("0")
+
+	assignment, err := it.service.AssignRole(t.Context(), admin.ID, user.ID, "teacher", h.course.Type, &h.course.ID)
+	if err != nil {
+		t.Fatalf("AssignRole: %v", err)
+	}
+	if got := generation(); got != "1" {
+		t.Errorf("generation after assign = %q, want 1", got)
+	}
+	if !it.canEditCourse(t, user.ID, h.course) || !it.canEditCourse(t, user.ID, h.activity) {
+		t.Fatal("the assigned role is not visible immediately")
+	}
+	assertCached("1")
+
+	if err = it.service.RevokeRole(t.Context(), admin.ID, user.ID, assignment.ID); err != nil {
+		t.Fatalf("RevokeRole: %v", err)
+	}
+	if got := generation(); got != "2" {
+		t.Errorf("generation after revoke = %q, want 2", got)
+	}
+	if it.canEditCourse(t, user.ID, h.course) {
+		t.Fatal("the revoked role is still effective")
+	}
+
+	// Prove that answers really come from Redis: a change that bypasses the
+	// service stays invisible until the user is invalidated.
+	assignment, err = it.service.AssignRole(t.Context(), admin.ID, user.ID, "teacher", h.course.Type, &h.course.ID)
+	if err != nil {
+		t.Fatalf("AssignRole: %v", err)
+	}
+	if !it.canEditCourse(t, user.ID, h.course) {
+		t.Fatal("the role was not assigned")
+	}
+	if err = it.repo.DeleteRoleAssignment(t.Context(), assignment.ID); err != nil {
+		t.Fatalf("delete assignment: %v", err)
+	}
+	if !it.canEditCourse(t, user.ID, h.course) {
+		t.Fatal("the answer was not served from the cache")
+	}
+	if err = it.checker.InvalidateUser(t.Context(), user.ID); err != nil {
+		t.Fatalf("InvalidateUser: %v", err)
+	}
+	if it.canEditCourse(t, user.ID, h.course) {
+		t.Fatal("invalidation did not discard the cached grant")
+	}
+}

@@ -26,6 +26,9 @@ type Querier interface {
 	// Usernames cannot contain '@', so at most one row matches.
 	GetUserByLogin(ctx context.Context, login string) (GetUserByLoginRow, error)
 	HealthCheck(ctx context.Context) (int32, error)
+	// Run on every authenticated request. A session is a token family; rotation
+	// leaves it exactly one unrevoked token, and ending it leaves none.
+	IsSessionActive(ctx context.Context, arg IsSessionActiveParams) (bool, error)
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
 	// The contexts in which a user holds a capability. Inactive and deleted users
 	// hold none.

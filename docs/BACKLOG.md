@@ -15,7 +15,7 @@
 - [x] **M1-02:** Seed default roles (`system_admin`, `course_creator`, `teacher`, `student`) and base capability matrix.
 - [x] **M1-03:** Implement `modules/iam`: password hashing (`argon2id`), login, refresh token rotation, logout, `/me` endpoint, and auth middleware.
 - [x] **M1-04:** Implement `platform/rbac`: `Can(ctx, userID, capability, contextType, contextID)` with Redis short-TTL caching + invalidation on role update.
-- [ ] **M1-05:** Integration tests for auth flows & hierarchical permission checks (`System -> Category -> Course`).
+- [x] **M1-05:** Integration tests for auth flows & hierarchical permission checks (`System -> Category -> Course`).
 - [ ] **M1-06:** Frontend Login page, Auth context/store, Protected Routes, and basic Admin User CRUD table.
 
 ## Milestone 2: Course Structure & Enrolment (Weeks 5–8)
