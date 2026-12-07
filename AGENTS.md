@@ -38,3 +38,6 @@
 3. Unit/integration tests added and passing with `-race`.
 4. `make check` exits with status `0` (NEVER claim done without running it).
 5. Mark `[x]` on the completed task in `docs/BACKLOG.md`.
+## Third-Party Agent Skills Precedence
+Installed skills under `.agents/skills/` (symlinked to `.claude/skills/` and `.agent/skills/`) provide design craft, React performance, and PostgreSQL optimization guidance.
+If ANY third-party skill conflicts with repository contracts (`AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/STYLE_GO.md`, or `docs/STYLE_TS.md`—such as raw Tailwind palette colors, hardcoded hex values, bypassing semantic CSS tokens, or cross-module SQL joins), **repository documents ALWAYS win**.
