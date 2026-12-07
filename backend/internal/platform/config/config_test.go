@@ -1,0 +1,141 @@
+package config
+
+import (
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+)
+
+const testSecret = "unit-test-secret-with-32-characters!"
+
+func TestParse(t *testing.T) {
+	t.Parallel()
+
+	base := map[string]string{
+		"DATABASE_URL": "postgres://postgres@127.0.0.1:5432/db",
+		"JWT_SECRET":   testSecret,
+	}
+
+	tests := []struct {
+		name      string
+		overrides map[string]string
+		wantErr   []string
+		check     func(t *testing.T, cfg Config)
+	}{
+		{
+			name: "defaults",
+			check: func(t *testing.T, cfg Config) {
+				t.Helper()
+				if cfg.AppEnv != EnvDevelopment || cfg.AppPort != 8080 {
+					t.Errorf("app = %q:%d", cfg.AppEnv, cfg.AppPort)
+				}
+				if cfg.FrontendOrigin != "http://localhost:5173" || cfg.RedisAddr != "127.0.0.1:6379" {
+					t.Errorf("origin = %q, redis = %q", cfg.FrontendOrigin, cfg.RedisAddr)
+				}
+				if cfg.JWTAccessTTL != 15*time.Minute || cfg.JWTRefreshTTL != 168*time.Hour {
+					t.Errorf("ttl = %s / %s", cfg.JWTAccessTTL, cfg.JWTRefreshTTL)
+				}
+			},
+		},
+		{
+			name: "explicit values",
+			overrides: map[string]string{
+				"APP_ENV": "production", "APP_PORT": "9000", "FRONTEND_ORIGIN": "https://lms.example.com",
+				"REDIS_PASSWORD": "pw", "REDIS_DB": "3", "JWT_ACCESS_TTL": "5m",
+				"TEST_DATABASE_URL": "postgres://postgres@127.0.0.1:5432/db_test",
+			},
+			check: func(t *testing.T, cfg Config) {
+				t.Helper()
+				if cfg.AppPort != 9000 || cfg.RedisDB != 3 || cfg.RedisPassword != "pw" {
+					t.Errorf("port = %d, redis db = %d", cfg.AppPort, cfg.RedisDB)
+				}
+				if cfg.JWTAccessTTL != 5*time.Minute || cfg.TestDatabaseURL == "" {
+					t.Errorf("ttl = %s, test db = %q", cfg.JWTAccessTTL, cfg.TestDatabaseURL)
+				}
+			},
+		},
+		{
+			name:      "reports all problems",
+			overrides: map[string]string{"DATABASE_URL": "", "APP_PORT": "abc", "APP_ENV": "staging", "REDIS_DB": "-1"},
+			wantErr:   []string{"DATABASE_URL", "APP_PORT", "APP_ENV", "REDIS_DB"},
+		},
+		{name: "short secret", overrides: map[string]string{"JWT_SECRET": "short"}, wantErr: []string{"JWT_SECRET"}},
+		{name: "bad duration", overrides: map[string]string{"JWT_REFRESH_TTL": "-1h"}, wantErr: []string{"JWT_REFRESH_TTL"}},
+		{name: "wildcard origin", overrides: map[string]string{"FRONTEND_ORIGIN": "*"}, wantErr: []string{"FRONTEND_ORIGIN"}},
+		{name: "wildcard subdomain", overrides: map[string]string{"FRONTEND_ORIGIN": "https://*.example.com"}, wantErr: []string{"FRONTEND_ORIGIN"}},
+		{name: "origin with slash", overrides: map[string]string{"FRONTEND_ORIGIN": "http://localhost:5173/"}, wantErr: []string{"FRONTEND_ORIGIN"}},
+		{
+			name:      "example secret in production",
+			overrides: map[string]string{"APP_ENV": "production", "JWT_SECRET": devJWTSecret},
+			wantErr:   []string{"JWT_SECRET"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := maps.Clone(base)
+			maps.Copy(env, tt.overrides)
+
+			cfg, err := parse(func(key string) (string, bool) {
+				v, ok := env[key]
+				return v, ok
+			})
+
+			if len(tt.wantErr) == 0 {
+				if err != nil {
+					t.Fatalf("parse: %v", err)
+				}
+				tt.check(t, cfg)
+				return
+			}
+			if !errors.Is(err, apperr.ErrValidation) {
+				t.Fatalf("err = %v, want ErrValidation", err)
+			}
+			for _, key := range tt.wantErr {
+				if !strings.Contains(err.Error(), key) {
+					t.Errorf("error %q does not mention %s", err, key)
+				}
+			}
+		})
+	}
+}
+
+// Not parallel: it changes the process environment.
+func TestLoadEnvOverridesFile(t *testing.T) {
+	for _, key := range []string{"APP_ENV", "APP_PORT", "DATABASE_URL", "JWT_SECRET", "REDIS_ADDR"} {
+		t.Setenv(key, "") // registers restoration of the original value
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatalf("unsetenv %s: %v", key, err)
+		}
+	}
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, ".env")
+	content := "APP_PORT=7000\nREDIS_ADDR=redis.file:6379\nDATABASE_URL=postgres://file/db\nJWT_SECRET=" + testSecret + "\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatalf("write .env: %v", err)
+	}
+	t.Setenv("APP_PORT", "7001")
+
+	cfg, err := Load(filepath.Join(dir, "missing.env"), path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.AppPort != 7001 {
+		t.Errorf("AppPort = %d, want the environment value 7001", cfg.AppPort)
+	}
+	if cfg.RedisAddr != "redis.file:6379" {
+		t.Errorf("RedisAddr = %q, want the file value", cfg.RedisAddr)
+	}
+	if _, ok := os.LookupEnv("REDIS_ADDR"); ok {
+		t.Error("Load must not modify the process environment")
+	}
+}

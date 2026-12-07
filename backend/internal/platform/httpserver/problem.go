@@ -1,0 +1,72 @@
+package httpserver
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+)
+
+// Problem is the JSON body of every error response.
+type Problem struct {
+	Code    string            `json:"code"`
+	Message string            `json:"message"`
+	Details map[string]string `json:"details,omitempty"`
+
+	status int
+}
+
+var internalProblem = Problem{
+	Code: "internal", Message: "internal server error", status: http.StatusInternalServerError,
+}
+
+// problemFor maps a domain error to a client-safe response. Error text is never
+// forwarded, so SQL and internal details cannot leak.
+func problemFor(err error) Problem {
+	switch {
+	case errors.Is(err, apperr.ErrValidation):
+		return Problem{Code: "validation_failed", Message: "request is invalid", status: http.StatusBadRequest}
+	case errors.Is(err, apperr.ErrForbidden):
+		return Problem{Code: "forbidden", Message: "you are not allowed to do this", status: http.StatusForbidden}
+	case errors.Is(err, apperr.ErrNotFound):
+		return Problem{Code: "not_found", Message: "resource not found", status: http.StatusNotFound}
+	case errors.Is(err, apperr.ErrConflict):
+		return Problem{Code: "conflict", Message: "resource conflict", status: http.StatusConflict}
+	default:
+		return internalProblem
+	}
+}
+
+// RequestErrorHandler responds to requests the generated code cannot decode.
+func RequestErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.Request, error) {
+	return func(w http.ResponseWriter, r *http.Request, err error) {
+		logger.InfoContext(r.Context(), "invalid request",
+			slog.String("request_id", middleware.GetReqID(r.Context())), slog.Any("error", err))
+		writeProblem(logger, w, r, problemFor(apperr.ErrValidation))
+	}
+}
+
+// ResponseErrorHandler responds to errors returned by strict server handlers.
+func ResponseErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.Request, error) {
+	return func(w http.ResponseWriter, r *http.Request, err error) {
+		problem := problemFor(err)
+		if problem.status >= http.StatusInternalServerError {
+			logger.ErrorContext(r.Context(), "request failed",
+				slog.String("request_id", middleware.GetReqID(r.Context())), slog.Any("error", err))
+		}
+		writeProblem(logger, w, r, problem)
+	}
+}
+
+func writeProblem(logger *slog.Logger, w http.ResponseWriter, r *http.Request, problem Problem) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(problem.status)
+	if err := json.NewEncoder(w).Encode(problem); err != nil {
+		logger.WarnContext(r.Context(), "write problem response",
+			slog.String("request_id", middleware.GetReqID(r.Context())), slog.Any("error", err))
+	}
+}
