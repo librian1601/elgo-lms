@@ -73,7 +73,7 @@ function DeleteUserDialogContent({ user, onClose, onDeleted }: DeleteUserDialogC
           <dl className="space-y-1 border-y border-border py-3 text-xs">
             <div className="flex items-center justify-between gap-4">
               <dt className="text-text-muted">Username</dt>
-              <dd className="font-mono text-foreground">@{user.username}</dd>
+              <dd className="text-foreground">@{user.username}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
               <dt className="text-text-muted">Email</dt>

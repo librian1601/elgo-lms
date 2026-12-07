@@ -44,7 +44,7 @@ export function TableHeaderCell({ className, children, ...props }: ThHTMLAttribu
     <th
       scope="col"
       className={cn(
-        'px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted',
+        'px-4 py-2.5 text-xs font-semibold text-text-muted',
         className,
       )}
       {...props}

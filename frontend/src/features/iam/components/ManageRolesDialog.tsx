@@ -23,7 +23,11 @@ import {
   useRolesQuery,
   useUserDetailQuery,
 } from '../hooks/useIamQueries.ts'
-import { extractProblemError, formatUtcDate } from '../utils/formatters.ts'
+import {
+  extractProblemError,
+  formatContextTypeLabel,
+  formatReadableDate,
+} from '../utils/formatters.ts'
 
 export interface ManageRolesDialogProps {
   readonly user: User | null
@@ -161,10 +165,10 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
 
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+            <h3 className="text-sm font-semibold text-foreground">
               Current assignments
             </h3>
-            <span className="font-mono text-xs tabular-nums text-text-muted">
+            <span className="text-xs tabular-nums text-text-muted">
               {assignments.length} {assignments.length === 1 ? 'role' : 'roles'}
             </span>
           </div>
@@ -199,16 +203,18 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
                     <TableRow key={assignment.id}>
                       <TableCell>
                         <div className="font-medium text-foreground">{assignment.role_name}</div>
-                        <div className="font-mono text-xs text-text-muted">{assignment.role_slug}</div>
+                        <div className="text-xs text-text-muted">{assignment.role_slug}</div>
                       </TableCell>
-                      <TableCell mono>
-                        <span>{assignment.context_type}</span>
+                      <TableCell>
+                        <span>{formatContextTypeLabel(assignment.context_type)}</span>
                         {assignment.context_id !== undefined && (
-                          <span className="block text-text-muted">{assignment.context_id}</span>
+                          <span className="block text-xs text-text-muted">
+                            {assignment.context_id}
+                          </span>
                         )}
                       </TableCell>
-                      <TableCell mono className="text-text-muted">
-                        {formatUtcDate(assignment.created_at)}
+                      <TableCell className="text-text-muted">
+                        {formatReadableDate(assignment.created_at)}
                       </TableCell>
                       {canAssignRoles && (
                         <TableCell className="text-right">
@@ -237,7 +243,7 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
         {canAssignRoles && (
           <section className="space-y-4 border-t border-border pt-5">
             <div className="space-y-1">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+              <h3 className="text-sm font-semibold text-foreground">
                 Assign new role
               </h3>
               {isSelf && (
@@ -290,10 +296,10 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
                   name="context_id"
                   value={contextId}
                   onChange={(event) => setContextId(event.target.value)}
-                  placeholder="01900000-0000-7000-8000-000000000000"
+                  placeholder="01900000-0000-7000-8000-000000000000…"
                   hint={`Target ${contextType} identifier (UUID).`}
                   error={fieldErrors['context_id']}
-                  mono
+                  spellCheck={false}
                   required
                 />
               )}

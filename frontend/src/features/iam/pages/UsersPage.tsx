@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import type { User } from '../../../api/types.ts'
 import {
@@ -19,7 +20,7 @@ import { EditUserDialog } from '../components/EditUserDialog.tsx'
 import { ManageRolesDialog } from '../components/ManageRolesDialog.tsx'
 import { useDebouncedValue } from '../hooks/useDebouncedValue.ts'
 import { useUsersQuery } from '../hooks/useIamQueries.ts'
-import { extractProblemError, formatUtcDate } from '../utils/formatters.ts'
+import { extractProblemError, formatReadableDate } from '../utils/formatters.ts'
 
 const PAGE_SIZE = 20
 
@@ -66,22 +67,25 @@ export function UsersPage() {
     <div className="space-y-6">
       <header className="flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-end">
         <div className="space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-text-muted">
-            Administration
-          </p>
           <div className="flex items-baseline gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Users</h1>
+            <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+              Users
+            </h1>
             {usersQuery.data !== undefined && (
-              <span className="font-mono text-xs tabular-nums text-text-muted">
+              <span className="text-xs tabular-nums text-text-muted">
                 {total} {total === 1 ? 'account' : 'accounts'}
               </span>
             )}
           </div>
+          <p className="text-sm text-text-muted">
+            Manage institutional accounts, active status, and role assignments.
+          </p>
         </div>
 
         {canManageUsers && (
           <Button variant="primary" onClick={() => setCreateOpen(true)}>
-            Create user
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            <span>Create user</span>
           </Button>
         )}
       </header>
@@ -90,10 +94,12 @@ export function UsersPage() {
         <div className="w-full sm:max-w-sm">
           <Input
             type="search"
+            name="user-search"
             aria-label="Search users"
             value={searchInput}
             onChange={(event) => handleSearchChange(event.target.value)}
             placeholder="Search by name, username, or email…"
+            spellCheck={false}
           />
         </div>
 
@@ -130,7 +136,7 @@ export function UsersPage() {
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell>Full Name</TableHeaderCell>
+            <TableHeaderCell>Full name</TableHeaderCell>
             <TableHeaderCell>Username</TableHeaderCell>
             <TableHeaderCell>Email</TableHeaderCell>
             <TableHeaderCell>Status</TableHeaderCell>
@@ -157,13 +163,9 @@ export function UsersPage() {
                 <TableRow key={row.id}>
                   <TableCell>
                     <span className="font-medium text-foreground">{row.full_name}</span>
-                    {isSelf && (
-                      <span className="ml-2 font-mono text-xs text-text-muted">(you)</span>
-                    )}
+                    {isSelf && <span className="ml-2 text-xs text-text-muted">(you)</span>}
                   </TableCell>
-                  <TableCell mono className="text-text-muted">
-                    @{row.username}
-                  </TableCell>
+                  <TableCell className="text-text-muted">@{row.username}</TableCell>
                   <TableCell className="text-text-muted">{row.email}</TableCell>
                   <TableCell>
                     <StatusIndicator
@@ -172,8 +174,8 @@ export function UsersPage() {
                       variant="quiet"
                     />
                   </TableCell>
-                  <TableCell mono className="text-text-muted">
-                    {formatUtcDate(row.created_at)}
+                  <TableCell className="text-text-muted">
+                    {formatReadableDate(row.created_at)}
                   </TableCell>
                   {showActionsColumn && (
                     <TableCell className="text-right">
@@ -215,10 +217,8 @@ export function UsersPage() {
       </Table>
 
       <div className="flex flex-col items-center justify-between gap-3 pt-1 text-xs text-text-muted sm:flex-row">
-        <p className="font-mono tabular-nums">
-          {total === 0
-            ? 'Showing 0 of 0'
-            : `Showing ${rangeStart}–${rangeEnd} of ${total}`}
+        <p className="tabular-nums">
+          {total === 0 ? 'Showing 0 of 0' : `Showing ${rangeStart}–${rangeEnd} of ${total}`}
         </p>
 
         <div className="flex items-center gap-2">
@@ -228,7 +228,8 @@ export function UsersPage() {
             disabled={!hasPrevious || usersQuery.isFetching}
             onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
           >
-            Previous
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Previous</span>
           </Button>
           <Button
             variant="secondary"
@@ -236,7 +237,8 @@ export function UsersPage() {
             disabled={!hasNext || usersQuery.isFetching}
             onClick={() => setOffset((current) => current + PAGE_SIZE)}
           >
-            Next
+            <span>Next</span>
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         </div>
       </div>

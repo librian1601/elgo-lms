@@ -144,6 +144,7 @@ function EditUserDialogContent({ user, onClose }: EditUserDialogContentProps) {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           error={fieldErrors['email']}
+          spellCheck={false}
           required
           autoComplete="email"
         />

@@ -119,10 +119,10 @@ function CreateUserDialogContent({ onClose, onCreated }: CreateUserDialogContent
           name="username"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
-          placeholder="nadira.santoso"
+          placeholder="nadira.santoso…"
           hint="3–64 characters: letters, digits, dots, underscores, or hyphens."
           error={fieldErrors['username']}
-          mono
+          spellCheck={false}
           required
           autoComplete="username"
         />
@@ -133,8 +133,9 @@ function CreateUserDialogContent({ onClose, onCreated }: CreateUserDialogContent
           type="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="nadira@university.edu"
+          placeholder="nadira@university.edu…"
           error={fieldErrors['email']}
+          spellCheck={false}
           required
           autoComplete="email"
         />

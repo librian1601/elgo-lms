@@ -10,6 +10,10 @@
   --color-primary: #1F4E46;
   --color-primary-hover: #183D37;
   --color-primary-foreground: #FAF9F6;
+  --color-accent: #D97736;
+  --color-accent-soft: #FBF0E6;
+  --color-accent-foreground: #8F4716;
+  --color-accent-contrast: #1C1B18;
   --color-success: #2D6A4F;
   --color-success-soft: #E9F2EC;
   --color-success-foreground: #1B4332;
@@ -28,7 +32,8 @@
   --shadow-sm: 0 1px 2px 0 rgb(28 27 24 / 0.04);
   --shadow-md: 0 8px 20px -8px rgb(28 27 24 / 0.14);
 
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -49,6 +54,10 @@
   --color-primary: #1F4E46;
   --color-primary-hover: #183D37;
   --color-primary-foreground: #FAF9F6;
+  --color-accent: #D97736;
+  --color-accent-soft: #FBF0E6;
+  --color-accent-foreground: #8F4716;
+  --color-accent-contrast: #1C1B18;
   --color-success: #2D6A4F;
   --color-success-soft: #E9F2EC;
   --color-success-foreground: #1B4332;
@@ -67,7 +76,8 @@
   --shadow-sm: 0 1px 2px 0 rgb(28 27 24 / 0.04);
   --shadow-md: 0 8px 20px -8px rgb(28 27 24 / 0.14);
 
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -82,6 +92,10 @@
   --color-primary: #4F9A8B;
   --color-primary-hover: #5EAB9C;
   --color-primary-foreground: #151513;
+  --color-accent: #E5945A;
+  --color-accent-soft: #2E231B;
+  --color-accent-foreground: #F4BA8D;
+  --color-accent-contrast: #151513;
   --color-success: #5DA17F;
   --color-success-soft: rgb(93 161 127 / 0.16);
   --color-success-foreground: #B8DCC8;

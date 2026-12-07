@@ -1,13 +1,16 @@
+import { Users } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router'
-import { useHealthQuery } from '../../../api/client.ts'
-import { Button, StatusIndicator } from '../../../components/ui/index.ts'
+import { WelcomeDeskDoodle } from '../../../components/illustrations/index.ts'
+import { StatusIndicator } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
 import {
-  formatUtcDate,
-  formatUtcTimestamp,
+  formatCapabilityLabel,
+  formatContextTypeLabel,
+  formatDomainLabel,
+  formatReadableDate,
   groupCapabilitiesByDomain,
 } from '../utils/formatters.ts'
 
@@ -15,7 +18,6 @@ export function DashboardPage() {
   const user = useAuthStore((state) => state.user)
   const canReadUsers = useHasCapability('user:read')
   const { mode } = useTheme()
-  const healthQuery = useHealthQuery()
 
   const capabilityGroups = useMemo(
     () => groupCapabilitiesByDomain(user?.capabilities ?? []),
@@ -27,77 +29,97 @@ export function DashboardPage() {
       page: 'dashboard',
       themeMode: mode,
       userId: user?.id ?? null,
-      healthStatus: healthQuery.data?.status ?? null,
     }),
-    [healthQuery.data?.status, mode, user?.id],
+    [mode, user?.id],
   )
 
   if (user === null) {
     return null
   }
 
-  const health = healthQuery.data
-
   return (
     <div className="space-y-10">
-      <header className="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-end">
-        <div className="space-y-1.5">
-          <p className="text-xs font-medium uppercase tracking-wider text-text-muted">Workspace</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            {user.full_name}
-          </h1>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-muted">
-            <span className="font-mono text-xs">@{user.username}</span>
-            <span aria-hidden="true">·</span>
-            <span>{user.email}</span>
-            <span aria-hidden="true">·</span>
-            <StatusIndicator
-              label={user.is_active ? 'Active' : 'Inactive'}
-              tone={user.is_active ? 'success' : 'neutral'}
-              variant="quiet"
-            />
+      {/* Editorial Welcome Banner */}
+      <section className="rounded-md border border-border bg-surface px-6 py-6 sm:px-8 sm:py-7">
+        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+          <div className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-text-muted">
+              <StatusIndicator
+                label={user.is_active ? 'Active account' : 'Inactive account'}
+                tone={user.is_active ? 'success' : 'neutral'}
+                variant="quiet"
+              />
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <span>Semester Ganjil 2026/2027</span>
+            </div>
+
+            <div className="space-y-1">
+              <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+                Welcome back, {user.full_name}
+              </h1>
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-muted">
+                <span>@{user.username}</span>
+                <span>{user.email}</span>
+              </p>
+            </div>
+
+            {canReadUsers && (
+              <div className="pt-1">
+                <Link
+                  to="/admin/users"
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-sm border border-border bg-bg px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <Users className="h-4 w-4 text-primary" aria-hidden="true" />
+                  <span>Manage users</span>
+                </Link>
+              </div>
+            )}
           </div>
+
+          <WelcomeDeskDoodle className="hidden w-44 shrink-0 sm:block lg:w-52" />
         </div>
+      </section>
 
-        {canReadUsers && (
-          <Link
-            to="/admin/users"
-            className="inline-flex h-9 items-center justify-center rounded-sm border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-surface-muted"
-          >
-            Manage users
-          </Link>
-        )}
-      </header>
+      {/* Extension Slot ready for My Courses in M2-04 */}
+      <ExtensionSlot
+        name="app.dashboard.widgets"
+        context={extensionContext}
+        className="grid grid-cols-1 gap-6 md:grid-cols-2"
+      />
 
-      <section className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+      {/* Roles & Access overview — Paper & Ink hairline layout, no console monospace */}
+      <section className="grid grid-cols-1 gap-10 border-t border-border pt-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-5">
-          <div className="flex items-baseline justify-between border-b border-border pb-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+          <div className="flex items-baseline justify-between border-b border-border pb-2.5">
+            <h2 className="font-display text-xl font-medium tracking-tight text-foreground">
               Assigned roles
             </h2>
-            <span className="font-mono text-xs tabular-nums text-text-muted">
-              {user.roles.length}
+            <span className="text-xs tabular-nums text-text-muted">
+              {user.roles.length} {user.roles.length === 1 ? 'role' : 'roles'}
             </span>
           </div>
 
           {user.roles.length === 0 ? (
-            <p className="text-sm text-text-muted">No roles are currently assigned to this account.</p>
+            <p className="text-sm text-text-muted">
+              No roles are currently assigned to this account.
+            </p>
           ) : (
             <ul className="divide-y divide-border">
               {user.roles.map((assignment) => (
-                <li key={assignment.id} className="flex items-start justify-between gap-4 py-3">
-                  <div className="min-w-0">
+                <li
+                  key={assignment.id}
+                  className="flex items-start justify-between gap-4 py-3.5 first:pt-1"
+                >
+                  <div className="min-w-0 space-y-0.5">
                     <p className="text-sm font-medium text-foreground">{assignment.role_name}</p>
-                    <p className="font-mono text-xs text-text-muted">{assignment.role_slug}</p>
+                    <p className="text-xs text-text-muted">
+                      {formatContextTypeLabel(assignment.context_type)}
+                    </p>
                   </div>
-                  <div className="shrink-0 text-right font-mono text-xs tabular-nums text-text-muted">
-                    <p>{assignment.context_type}</p>
-                    {assignment.context_id !== undefined && (
-                      <p className="max-w-36 truncate" title={assignment.context_id}>
-                        {assignment.context_id}
-                      </p>
-                    )}
-                    <p className="text-text-muted">{formatUtcDate(assignment.created_at)}</p>
+                  <div className="shrink-0 text-right text-xs text-text-muted">
+                    <p>Assigned {formatReadableDate(assignment.created_at)}</p>
                   </div>
                 </li>
               ))}
@@ -106,32 +128,34 @@ export function DashboardPage() {
         </div>
 
         <div className="space-y-4 lg:col-span-7">
-          <div className="flex items-baseline justify-between border-b border-border pb-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-              System capabilities
+          <div className="flex items-baseline justify-between border-b border-border pb-2.5">
+            <h2 className="font-display text-xl font-medium tracking-tight text-foreground">
+              Access permissions
             </h2>
-            <span className="font-mono text-xs tabular-nums text-text-muted">
+            <span className="text-xs tabular-nums text-text-muted">
               {user.capabilities.length} granted
             </span>
           </div>
 
           {capabilityGroups.length === 0 ? (
             <p className="text-sm text-text-muted">
-              No system-context capabilities are granted to this account.
+              No system-context permissions are granted to this account.
             </p>
           ) : (
             <dl className="divide-y divide-border">
               {capabilityGroups.map((group) => (
                 <div
                   key={group.domain}
-                  className="grid grid-cols-1 gap-1.5 py-2.5 sm:grid-cols-12 sm:gap-4"
+                  className="grid grid-cols-1 gap-1.5 py-3 first:pt-1 sm:grid-cols-12 sm:gap-4"
                 >
-                  <dt className="text-xs font-medium uppercase tracking-wide text-text-muted sm:col-span-3">
-                    {group.domain}
+                  <dt className="text-sm font-medium text-foreground sm:col-span-3">
+                    {formatDomainLabel(group.domain)}
                   </dt>
-                  <dd className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-foreground sm:col-span-9">
+                  <dd className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-muted sm:col-span-9">
                     {group.capabilities.map((cap) => (
-                      <span key={cap}>{cap}</span>
+                      <span key={cap} title={cap}>
+                        {formatCapabilityLabel(cap)}
+                      </span>
                     ))}
                   </dd>
                 </div>
@@ -140,74 +164,6 @@ export function DashboardPage() {
           )}
         </div>
       </section>
-
-      <ExtensionSlot
-        name="app.dashboard.widgets"
-        context={extensionContext}
-        className="grid grid-cols-1 gap-6 border-t border-border pt-6 md:grid-cols-2"
-      />
-
-      <footer
-        aria-live="polite"
-        className="border-t border-border pt-5 text-xs text-text-muted"
-      >
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span className="font-medium uppercase tracking-wider text-text-muted">System</span>
-
-            {healthQuery.isPending ? (
-              <StatusIndicator label="Checking health…" tone="neutral" variant="quiet" />
-            ) : healthQuery.isError ? (
-              <StatusIndicator label="API unreachable" tone="danger" variant="badge" />
-            ) : health !== undefined ? (
-              <>
-                <StatusIndicator
-                  label={health.status === 'ok' ? 'Operational' : 'Degraded'}
-                  tone={health.status === 'ok' ? 'success' : 'warning'}
-                  variant={health.status === 'ok' ? 'quiet' : 'badge'}
-                />
-                <span aria-hidden="true" className="text-border">
-                  |
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span>PostgreSQL</span>
-                  <StatusIndicator
-                    label={health.database}
-                    tone={health.database === 'up' ? 'success' : 'danger'}
-                    variant={health.database === 'up' ? 'quiet' : 'badge'}
-                  />
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span>Redis</span>
-                  <StatusIndicator
-                    label={health.redis}
-                    tone={health.redis === 'up' ? 'success' : 'danger'}
-                    variant={health.redis === 'up' ? 'quiet' : 'badge'}
-                  />
-                </span>
-              </>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-3">
-            {health !== undefined && (
-              <time dateTime={health.timestamp} className="font-mono tabular-nums text-text-muted">
-                {formatUtcTimestamp(health.timestamp)}
-              </time>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={healthQuery.isFetching}
-              onClick={() => {
-                void healthQuery.refetch()
-              }}
-            >
-              {healthQuery.isFetching ? 'Checking…' : 'Refresh'}
-            </Button>
-          </div>
-        </div>
-      </footer>
     </div>
   )
 }

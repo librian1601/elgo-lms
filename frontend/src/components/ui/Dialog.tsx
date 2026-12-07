@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -88,7 +89,7 @@ export function Dialog({
       >
         <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
           <div className="space-y-1">
-            <h2 id={titleId} className="text-base font-semibold tracking-tight text-foreground">
+            <h2 id={titleId} className="font-display text-lg font-medium tracking-tight text-foreground">
               {title}
             </h2>
             {description !== undefined && (
@@ -105,11 +106,11 @@ export function Dialog({
             aria-label="Close dialog"
             className="shrink-0 px-2"
           >
-            ✕
+            <X className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
 
-        <div className="overflow-y-auto px-6 py-5">{children}</div>
+        <div className="overflow-y-auto overscroll-contain px-6 py-5">{children}</div>
 
         {footer !== undefined && (
           <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-3.5">

@@ -158,10 +158,17 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   })
 }
 
-export function useHealthQuery(): UseQueryResult<HealthResponse, Error> {
+export interface UseHealthQueryOptions {
+  readonly enabled?: boolean
+}
+
+export function useHealthQuery(
+  options?: UseHealthQueryOptions,
+): UseQueryResult<HealthResponse, Error> {
   return useQuery<HealthResponse, Error>({
     queryKey: healthQueryKey,
     queryFn: ({ signal }) => getHealth(signal),
+    enabled: options?.enabled ?? true,
     refetchInterval: 15_000,
     retry: false,
   })
