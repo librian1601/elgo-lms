@@ -34,23 +34,12 @@ function readStoredMode(storageKey: string): ThemeMode | null {
   }
 }
 
-function readSystemMode(): ThemeMode {
-  if (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches
-  ) {
-    return 'dark'
-  }
-  return 'light'
-}
-
 function resolveInitialMode(
   storageKey: string,
   initialConfigMode?: ThemeMode,
   defaultMode?: ThemeMode,
 ): ThemeMode {
-  return readStoredMode(storageKey) ?? initialConfigMode ?? defaultMode ?? readSystemMode()
+  return readStoredMode(storageKey) ?? initialConfigMode ?? defaultMode ?? 'light'
 }
 
 export function ThemeProvider({

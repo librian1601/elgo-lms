@@ -16,7 +16,7 @@
 - [x] **M1-03:** Implement `modules/iam`: password hashing (`argon2id`), login, refresh token rotation, logout, `/me` endpoint, and auth middleware.
 - [x] **M1-04:** Implement `platform/rbac`: `Can(ctx, userID, capability, contextType, contextID)` with Redis short-TTL caching + invalidation on role update.
 - [x] **M1-05:** Integration tests for auth flows & hierarchical permission checks (`System -> Category -> Course`).
-- [ ] **M1-06:** Frontend Login page, Auth context/store, Protected Routes, and basic Admin User CRUD table.
+- [x] **M1-06:** Frontend Login page, Auth context/store, Protected Routes, and basic Admin User CRUD table.
 
 ## Milestone 2: Course Structure & Enrolment (Weeks 5–8)
 - [ ] **M2-01:** Migration for `categories`, `courses`, `course_sections`, `enrollments` (all with `metadata JSONB`).

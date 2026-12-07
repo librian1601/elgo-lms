@@ -21,6 +21,7 @@ export const THEME_TOKEN_NAMES = [
   '--color-danger',
   '--color-danger-soft',
   '--color-danger-foreground',
+  '--color-overlay',
   '--radius-sm',
   '--radius-md',
   '--radius-lg',

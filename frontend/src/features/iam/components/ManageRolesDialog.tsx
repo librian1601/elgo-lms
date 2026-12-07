@@ -1,0 +1,328 @@
+import { useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
+import type { AssignRoleRequest, ContextType, User } from '../../../api/types.ts'
+import {
+  Button,
+  Dialog,
+  Input,
+  Select,
+  Table,
+  TableBody,
+  TableCell,
+  TableEmpty,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '../../../components/ui/index.ts'
+import type { SelectOption } from '../../../components/ui/index.ts'
+import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
+import { getMeApi } from '../api.ts'
+import {
+  useAssignRoleMutation,
+  useRevokeRoleMutation,
+  useRolesQuery,
+  useUserDetailQuery,
+} from '../hooks/useIamQueries.ts'
+import { extractProblemError, formatUtcDate } from '../utils/formatters.ts'
+
+export interface ManageRolesDialogProps {
+  readonly user: User | null
+  readonly onClose: () => void
+}
+
+interface ManageRolesDialogContentProps {
+  readonly user: User
+  readonly onClose: () => void
+}
+
+const CONTEXT_TYPE_OPTIONS: readonly SelectOption[] = [
+  { value: 'system', label: 'System (platform-wide)' },
+  { value: 'category', label: 'Category' },
+  { value: 'course', label: 'Course' },
+  { value: 'activity', label: 'Activity' },
+]
+
+function isContextTypeValue(value: string): value is ContextType {
+  return value === 'system' || value === 'category' || value === 'course' || value === 'activity'
+}
+
+function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentProps) {
+  const canAssignRoles = useHasCapability('role:assign')
+  const currentUser = useAuthStore((state) => state.user)
+  const setCurrentUser = useAuthStore((state) => state.setUser)
+
+  const isSelf = currentUser !== null && user.id === currentUser.id
+
+  const detailQuery = useUserDetailQuery(user.id, true)
+  const rolesQuery = useRolesQuery(canAssignRoles)
+  const assignMutation = useAssignRoleMutation(user.id)
+  const revokeMutation = useRevokeRoleMutation(user.id)
+
+  const [roleSlug, setRoleSlug] = useState('')
+  const [contextType, setContextType] = useState<ContextType>('system')
+  const [contextId, setContextId] = useState('')
+  const [revokingId, setRevokingId] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({})
+
+  const roleOptions = useMemo<readonly SelectOption[]>(() => {
+    const items = rolesQuery.data?.items ?? []
+    return items.map((role) => ({
+      value: role.slug,
+      label: `${role.name} (${role.slug})`,
+    }))
+  }, [rolesQuery.data])
+
+  const syncSelfIfNeeded = async (): Promise<void> => {
+    if (!isSelf) {
+      return
+    }
+    try {
+      const freshMe = await getMeApi()
+      setCurrentUser(freshMe)
+    } catch {
+      // Non-fatal: capabilities will update on next refresh.
+    }
+  }
+
+  const handleAssign = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault()
+    if (!canAssignRoles) {
+      return
+    }
+
+    setFormError(null)
+    setFieldErrors({})
+
+    const trimmedContextId = contextId.trim()
+    const payload: AssignRoleRequest = {
+      role_slug: roleSlug,
+      context_type: contextType,
+      ...(contextType !== 'system' ? { context_id: trimmedContextId } : {}),
+    }
+
+    try {
+      await assignMutation.mutateAsync(payload)
+      setRoleSlug('')
+      setContextType('system')
+      setContextId('')
+      await syncSelfIfNeeded()
+    } catch (error: unknown) {
+      const parsed = extractProblemError(error, 'Unable to assign role.')
+      setFormError(parsed.message)
+      setFieldErrors(parsed.details)
+    }
+  }
+
+  const handleRevoke = async (assignmentId: string): Promise<void> => {
+    if (!canAssignRoles) {
+      return
+    }
+    setFormError(null)
+    setFieldErrors({})
+    setRevokingId(assignmentId)
+    try {
+      await revokeMutation.mutateAsync(assignmentId)
+      await syncSelfIfNeeded()
+    } catch (error: unknown) {
+      const parsed = extractProblemError(error, 'Unable to revoke role assignment.')
+      setFormError(parsed.message)
+    } finally {
+      setRevokingId(null)
+    }
+  }
+
+  const assignments = detailQuery.data?.roles ?? []
+  const isBusy = assignMutation.isPending || revokeMutation.isPending
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Manage roles"
+      description={`Role assignments for ${user.full_name} (@${user.username}).`}
+      size="lg"
+      preventClose={isBusy}
+      footer={
+        <Button variant="secondary" onClick={onClose} disabled={isBusy}>
+          Done
+        </Button>
+      }
+    >
+      <div className="space-y-6">
+        {formError !== null && (
+          <div
+            role="alert"
+            className="rounded-sm border border-danger bg-danger-soft px-3.5 py-2.5 text-sm text-danger-foreground"
+          >
+            {formError}
+          </div>
+        )}
+
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+              Current assignments
+            </h3>
+            <span className="font-mono text-xs tabular-nums text-text-muted">
+              {assignments.length} {assignments.length === 1 ? 'role' : 'roles'}
+            </span>
+          </div>
+
+          {detailQuery.isPending ? (
+            <p className="py-4 text-sm text-text-muted">Loading role assignments…</p>
+          ) : detailQuery.isError ? (
+            <div
+              role="alert"
+              className="rounded-sm border border-danger bg-danger-soft px-3.5 py-2.5 text-sm text-danger-foreground"
+            >
+              {extractProblemError(detailQuery.error, 'Could not load user role assignments.').message}
+            </div>
+          ) : (
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Role</TableHeaderCell>
+                  <TableHeaderCell>Scope</TableHeaderCell>
+                  <TableHeaderCell>Assigned</TableHeaderCell>
+                  {canAssignRoles && <TableHeaderCell className="text-right">Action</TableHeaderCell>}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {assignments.length === 0 ? (
+                  <TableEmpty
+                    colSpan={canAssignRoles ? 4 : 3}
+                    message="No roles assigned to this user."
+                  />
+                ) : (
+                  assignments.map((assignment) => (
+                    <TableRow key={assignment.id}>
+                      <TableCell>
+                        <div className="font-medium text-foreground">{assignment.role_name}</div>
+                        <div className="font-mono text-xs text-text-muted">{assignment.role_slug}</div>
+                      </TableCell>
+                      <TableCell mono>
+                        <span>{assignment.context_type}</span>
+                        {assignment.context_id !== undefined && (
+                          <span className="block text-text-muted">{assignment.context_id}</span>
+                        )}
+                      </TableCell>
+                      <TableCell mono className="text-text-muted">
+                        {formatUtcDate(assignment.created_at)}
+                      </TableCell>
+                      {canAssignRoles && (
+                        <TableCell className="text-right">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={isBusy}
+                            loading={revokingId === assignment.id}
+                            onClick={() => {
+                              void handleRevoke(assignment.id)
+                            }}
+                            className="text-danger hover:bg-danger-soft hover:text-danger-foreground"
+                          >
+                            {revokingId === assignment.id ? 'Revoking…' : 'Revoke'}
+                          </Button>
+                        </TableCell>
+                      )}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          )}
+        </section>
+
+        {canAssignRoles && (
+          <section className="space-y-4 border-t border-border pt-5">
+            <div className="space-y-1">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                Assign new role
+              </h3>
+              {isSelf && (
+                <p className="text-xs text-text-muted">
+                  Modifying your own system roles updates your active capabilities immediately.
+                </p>
+              )}
+            </div>
+
+            <form
+              onSubmit={(event) => {
+                void handleAssign(event)
+              }}
+              className="space-y-4"
+              noValidate
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Select
+                  label="Role"
+                  name="role_slug"
+                  value={roleSlug}
+                  onChange={(event) => setRoleSlug(event.target.value)}
+                  options={roleOptions}
+                  placeholder={rolesQuery.isPending ? 'Loading roles…' : 'Select a role'}
+                  disabled={rolesQuery.isPending || rolesQuery.isError}
+                  error={fieldErrors['role_slug']}
+                  required
+                />
+
+                <Select
+                  label="Context scope"
+                  name="context_type"
+                  value={contextType}
+                  onChange={(event) => {
+                    if (isContextTypeValue(event.target.value)) {
+                      setContextType(event.target.value)
+                      if (event.target.value === 'system') {
+                        setContextId('')
+                      }
+                    }
+                  }}
+                  options={CONTEXT_TYPE_OPTIONS}
+                  error={fieldErrors['context_type']}
+                />
+              </div>
+
+              {contextType !== 'system' && (
+                <Input
+                  label="Context UUID"
+                  name="context_id"
+                  value={contextId}
+                  onChange={(event) => setContextId(event.target.value)}
+                  placeholder="01900000-0000-7000-8000-000000000000"
+                  hint={`Target ${contextType} identifier (UUID).`}
+                  error={fieldErrors['context_id']}
+                  mono
+                  required
+                />
+              )}
+
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  loading={assignMutation.isPending}
+                  disabled={
+                    roleSlug.length === 0 ||
+                    (contextType !== 'system' && contextId.trim().length === 0)
+                  }
+                >
+                  {assignMutation.isPending ? 'Assigning…' : 'Assign role'}
+                </Button>
+              </div>
+            </form>
+          </section>
+        )}
+      </div>
+    </Dialog>
+  )
+}
+
+export function ManageRolesDialog({ user, onClose }: ManageRolesDialogProps) {
+  if (user === null) {
+    return null
+  }
+  return <ManageRolesDialogContent key={user.id} user={user} onClose={onClose} />
+}
