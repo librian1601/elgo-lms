@@ -28,3 +28,29 @@
 
 ## 6. Extensibility Readiness
 - Wrap key layout regions (sidebar items, course navigation tabs, dashboard widgets) with `<ExtensionSlot name="..." context={...} />` so future 3rd-party plugins can inject UI cleanly without modifying core pages.
+
+## 7. Visual Design Language: "Paper & Ink" (Editorial Academic)
+All Core UI and default theme tokens MUST follow the **Paper & Ink** aesthetic—calm, legible, high-craft, and free of generic dark-navy "AI slop" templates.
+
+### Theme Defaults & Palette Tokens (`src/styles/tokens.css`)
+- **Light Mode is the Default:**
+  - `--color-bg`: Warm paper (`#FAF9F6`)
+  - `--color-surface`: Pure crisp paper (`#FFFFFF`)
+  - `--color-surface-muted`: Warm stone (`#F2F0EB`)
+  - `--color-border`: Hairline warm gray (`#E5E2DC`)
+  - `--color-text`: Deep ink (`#1C1B18`)
+  - `--color-text-muted`: Muted graphite (`#62605B`)
+  - `--color-primary`: Restrained academic deep forest (`#1F4E46`, hover `#183D37`) with `#FAF9F6` foreground
+  - Semantic status colors (`success`, `warning`, `danger`) MUST be earthy and legible, never neon.
+- **Dark Mode (Warm Charcoal, NEVER Navy/Slate Blue):**
+  - `--color-bg`: `#151513`, `--color-surface`: `#1D1D1A`, `--color-surface-muted`: `#262622`, `--color-border`: `#32322D`, `--color-text`: `#F1EFEA`, `--color-primary`: `#4F9A8B`.
+
+### Typography & Rhythm
+- Primary UI font: clean humanist sans (`Plus Jakarta Sans` or system sans fallback) with generous line-height (`1.5`–`1.65`) for reading comfort.
+- Monospace font (`IBM Plex Mono` / `ui-monospace`) with `tabular-nums` strictly for exam timers, grades, course codes, and timestamps.
+
+### Strict Anti-Slop Layout Rules
+1. **No Card-in-Card Nesting:** Never nest bordered rounded cards inside another bordered card. Separate content using whitespace, clear typographic hierarchy, and `1px` hairline dividers (`border-border`).
+2. **Disciplined Geometry:** Keep container radii subtle (`4px`–`6px`, `--radius-md: 0.375rem`). Zero decorative gradients, zero colored glow shadows.
+3. **No Badge/Pill Spam:** Display routine states as quiet text or a small inline status dot. Reserve bordered badges strictly for actionable/critical states (e.g., `Exam Live`, `Late`, `Needs Grading`).
+4. **Shared UI Primitives First:** Build core controls (`Button`, `Input`, `Table`, `Dialog`, `Select`) once in `src/components/ui/` and reuse them across all `features/`. Feature pages MUST NOT invent ad-hoc button or table styles.
