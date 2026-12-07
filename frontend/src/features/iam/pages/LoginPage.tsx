@@ -1,7 +1,9 @@
+import { ArrowLeft, Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { isRecord } from '../../../api/types.ts'
+import { BrandLogo } from '../../../components/layout/BrandLogo.tsx'
 import { Button, Input } from '../../../components/ui/index.ts'
 import { loginWithCredentials, useAuthStore } from '../../../core/auth/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
@@ -9,18 +11,18 @@ import { extractProblemError } from '../utils/formatters.ts'
 
 function resolveRedirectTarget(state: unknown): string {
   if (!isRecord(state)) {
-    return '/'
+    return '/dashboard'
   }
   const from = state['from']
   if (!isRecord(from)) {
-    return '/'
+    return '/dashboard'
   }
   const pathname = from['pathname']
   if (typeof pathname !== 'string' || !pathname.startsWith('/') || pathname.startsWith('//')) {
-    return '/'
+    return '/dashboard'
   }
-  if (pathname === '/login') {
-    return '/'
+  if (pathname === '/login' || pathname === '/') {
+    return '/dashboard'
   }
   const search = typeof from['search'] === 'string' ? from['search'] : ''
   const hash = typeof from['hash'] === 'string' ? from['hash'] : ''
@@ -77,31 +79,45 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-foreground">
-      <header className="flex items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-primary font-mono text-xs font-medium text-primary-foreground"
-          >
-            EL
-          </span>
-          <span className="text-sm font-semibold tracking-tight text-foreground">elgo-lms</span>
-        </div>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={toggleMode}
-          aria-label={`Switch to ${mode === 'dark' ? 'light' : 'dark'} theme`}
+      <header className="flex items-center justify-between border-b border-border bg-bg px-6 py-3.5">
+        <Link
+          to="/"
+          className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          {mode === 'dark' ? 'Light mode' : 'Dark mode'}
-        </Button>
+          <BrandLogo compact />
+        </Link>
+
+        <div className="flex items-center gap-2">
+          <Link
+            to="/"
+            className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium text-text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Portal</span>
+          </Link>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggleMode}
+            aria-label={`Switch to ${mode === 'dark' ? 'light' : 'dark'} theme`}
+          >
+            {mode === 'dark' ? (
+              <Sun className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Moon className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline">{mode === 'dark' ? 'Light' : 'Dark'}</span>
+          </Button>
+        </div>
       </header>
 
       <main className="flex flex-1 items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm rounded-md border border-border bg-surface p-8">
           <div className="space-y-1.5 border-b border-border pb-5">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">Sign in</h1>
+            <h1 className="font-display text-2xl font-medium tracking-tight text-foreground">
+              Sign in
+            </h1>
             <p className="text-sm text-text-muted">
               Enter your institutional email or username to continue.
             </p>
@@ -117,6 +133,7 @@ export function LoginPage() {
             {sessionNotice !== null && (
               <div
                 role="status"
+                aria-live="polite"
                 className="rounded-sm border border-warning bg-warning-soft px-3.5 py-2.5 text-sm text-warning-foreground"
               >
                 {sessionNotice}
@@ -138,8 +155,9 @@ export function LoginPage() {
               type="text"
               value={login}
               onChange={(event) => setLogin(event.target.value)}
-              placeholder="admin@institution.edu"
+              placeholder="name@institution.edu…"
               error={fieldErrors['login']}
+              spellCheck={false}
               required
               autoComplete="username"
               autoFocus
@@ -151,7 +169,7 @@ export function LoginPage() {
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter your password"
+              placeholder="Enter your password…"
               error={fieldErrors['password']}
               required
               autoComplete="current-password"

@@ -1,5 +1,34 @@
 import { ApiError } from '../../../api/types.ts'
 
+const READABLE_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+
+const READABLE_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
+})
+
+export function formatReadableDate(timestamp: string): string {
+  const parsed = new Date(timestamp)
+  if (Number.isNaN(parsed.getTime())) {
+    return timestamp
+  }
+  return READABLE_DATE_FORMATTER.format(parsed)
+}
+
+export function formatReadableTime(timestamp: string): string {
+  const parsed = new Date(timestamp)
+  if (Number.isNaN(parsed.getTime())) {
+    return timestamp
+  }
+  return READABLE_TIME_FORMATTER.format(parsed)
+}
+
 export function formatUtcTimestamp(timestamp: string): string {
   const parsed = new Date(timestamp)
   if (Number.isNaN(parsed.getTime())) {
@@ -45,6 +74,57 @@ export function extractProblemError(error: unknown, fallbackMessage: string): Pa
 export interface CapabilityGroup {
   readonly domain: string
   readonly capabilities: readonly string[]
+}
+
+const DOMAIN_LABELS: Readonly<Record<string, string>> = {
+  user: 'Users',
+  role: 'Roles',
+  course: 'Courses',
+  category: 'Categories',
+  enrolment: 'Enrolments',
+  enrollment: 'Enrolments',
+  quiz: 'Quizzes',
+  assignment: 'Assignments',
+  grade: 'Gradebook',
+  gradebook: 'Gradebook',
+  system: 'System',
+  general: 'General',
+}
+
+const CONTEXT_TYPE_LABELS: Readonly<Record<string, string>> = {
+  system: 'System-wide',
+  category: 'Category',
+  course: 'Course',
+  activity: 'Activity',
+}
+
+function capitalizeWord(word: string): string {
+  if (word.length === 0) {
+    return word
+  }
+  return word.charAt(0).toUpperCase() + word.slice(1)
+}
+
+export function formatDomainLabel(domain: string): string {
+  const mapped = DOMAIN_LABELS[domain.toLowerCase()]
+  if (mapped !== undefined) {
+    return mapped
+  }
+  return capitalizeWord(domain.replace(/[_-]+/g, ' '))
+}
+
+export function formatContextTypeLabel(contextType: string): string {
+  return CONTEXT_TYPE_LABELS[contextType.toLowerCase()] ?? capitalizeWord(contextType)
+}
+
+export function formatCapabilityLabel(capability: string): string {
+  const colonIndex = capability.indexOf(':')
+  if (colonIndex <= 0) {
+    return capitalizeWord(capability.replace(/[_-]+/g, ' '))
+  }
+  const domain = capability.slice(0, colonIndex).replace(/[_-]+/g, ' ')
+  const action = capability.slice(colonIndex + 1).replace(/[_-]+/g, ' ')
+  return `${capitalizeWord(action)} ${domain}`
 }
 
 export function groupCapabilitiesByDomain(

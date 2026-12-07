@@ -8,6 +8,13 @@
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
   }
 
   body {
@@ -18,11 +25,24 @@
     line-height: 1.6;
   }
 
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  [id] {
+    scroll-margin-top: 4.5rem;
+  }
+
   code,
   kbd,
   pre,
-  samp,
-  time {
+  samp {
     font-variant-numeric: tabular-nums;
   }
 }

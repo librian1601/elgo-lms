@@ -12,6 +12,10 @@ export const THEME_TOKEN_NAMES = [
   '--color-primary',
   '--color-primary-hover',
   '--color-primary-foreground',
+  '--color-accent',
+  '--color-accent-soft',
+  '--color-accent-foreground',
+  '--color-accent-contrast',
   '--color-success',
   '--color-success-soft',
   '--color-success-foreground',
@@ -27,6 +31,7 @@ export const THEME_TOKEN_NAMES = [
   '--radius-lg',
   '--shadow-sm',
   '--shadow-md',
+  '--font-display',
   '--font-sans',
   '--font-mono',
 ] as const
