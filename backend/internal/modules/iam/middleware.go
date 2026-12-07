@@ -2,9 +2,12 @@ package iam
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"strings"
+
+	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/authctx"
@@ -13,9 +16,14 @@ import (
 
 type clientInfoKey struct{}
 
-// Authenticate requires a valid Bearer access token on every request that
-// isPublic does not exempt, and records the caller in the request context.
-func Authenticate(tokens *TokenIssuer, isPublic func(*http.Request) bool,
+// Authenticator resolves an access token to its user. *Service implements it.
+type Authenticator interface {
+	Authenticate(ctx context.Context, accessToken string) (uuid.UUID, error)
+}
+
+// Authenticate requires a Bearer access token of a live session on every request
+// that isPublic does not exempt, and records the caller in the request context.
+func Authenticate(authenticator Authenticator, isPublic func(*http.Request) bool,
 	onError func(http.ResponseWriter, *http.Request, error),
 ) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -31,9 +39,13 @@ func Authenticate(tokens *TokenIssuer, isPublic func(*http.Request) bool,
 					onError(w, r, apperr.ErrUnauthorized)
 					return
 				}
-				userID, err := tokens.Verify(strings.TrimSpace(raw))
+				userID, err := authenticator.Authenticate(ctx, strings.TrimSpace(raw))
 				if err != nil {
-					w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
+					// Other errors, such as a database outage, are not the
+					// token's fault and must not look like a logout.
+					if errors.Is(err, apperr.ErrUnauthorized) {
+						w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
+					}
 					onError(w, r, err)
 					return
 				}

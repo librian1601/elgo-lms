@@ -51,7 +51,7 @@ func TestLogin(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Login: %v", err)
 			}
-			if got, err := f.service.tokens.Verify(session.AccessToken); err != nil || got != f.userID {
+			if got, err := f.service.Authenticate(t.Context(), session.AccessToken); err != nil || got != f.userID {
 				t.Errorf("access token = %v, %v", got, err)
 			}
 			for _, token := range f.store.tokens {
@@ -187,10 +187,46 @@ func TestRefreshRejections(t *testing.T) {
 			f := newFixture(t)
 			session := f.login(t)
 			tt.sabotage(t, f, &session)
+			// Cases that leave the session itself alone keep the access token.
+			wantEnded := !slices.Contains([]string{"missing", "unknown"}, tt.name)
+			_, authErr := f.service.Authenticate(t.Context(), session.AccessToken)
+			if ended := errors.Is(authErr, apperr.ErrUnauthorized); ended != wantEnded {
+				t.Errorf("Authenticate: %v, want ended = %v", authErr, wantEnded)
+			}
 			if _, err := f.refresh(t, session.RefreshToken); !errors.Is(err, apperr.ErrUnauthorized) {
 				t.Errorf("err = %v", err)
 			}
 		})
+	}
+}
+
+func TestAuthenticateFollowsTheSession(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	first := f.login(t)
+	otherDevice := f.login(t)
+	ok := func(session Session) bool {
+		t.Helper()
+		_, err := f.service.Authenticate(t.Context(), session.AccessToken)
+		if err != nil && !errors.Is(err, apperr.ErrUnauthorized) {
+			t.Fatalf("Authenticate: %v", err)
+		}
+		return err == nil
+	}
+
+	second, err := f.refresh(t, first.RefreshToken)
+	if err != nil {
+		t.Fatalf("refresh: %v", err)
+	}
+	if !ok(first) || !ok(second) {
+		t.Error("rotation must not end the access tokens of the session")
+	}
+	if _, err := f.refresh(t, first.RefreshToken); err == nil {
+		t.Fatal("reuse was accepted")
+	}
+	if ok(first) || ok(second) || !ok(otherDevice) {
+		t.Error("reuse must end exactly the sessions of that family")
 	}
 }
 

@@ -20,28 +20,32 @@ func TestAccessToken(t *testing.T) {
 	issuer := NewTokenIssuer(testSecret, 15*time.Minute)
 	issuer.now = func() time.Time { return now }
 	userID := uuid.New()
+	want := Claims{UserID: userID, SessionID: uuid.New()}
 
-	valid, err := issuer.Issue(userID)
+	valid, err := issuer.Issue(want)
 	if err != nil {
 		t.Fatalf("Issue: %v", err)
 	}
 
-	claims := func(mutate func(*jwt.RegisteredClaims)) jwt.RegisteredClaims {
-		c := jwt.RegisteredClaims{
-			Issuer: jwtIssuer, Subject: userID.String(),
-			ExpiresAt: jwt.NewNumericDate(now.Add(time.Minute)),
+	claims := func(mutate func(*accessClaims)) accessClaims {
+		c := accessClaims{
+			RegisteredClaims: jwt.RegisteredClaims{
+				Issuer: jwtIssuer, Subject: userID.String(),
+				ExpiresAt: jwt.NewNumericDate(now.Add(time.Minute)),
+			},
+			SessionID: want.SessionID.String(),
 		}
 		mutate(&c)
 		return c
 	}
-	sign := func(method jwt.SigningMethod, key any, c jwt.RegisteredClaims) string {
+	sign := func(method jwt.SigningMethod, key any, c accessClaims) string {
 		raw, err := jwt.NewWithClaims(method, c).SignedString(key)
 		if err != nil {
 			t.Fatalf("sign: %v", err)
 		}
 		return raw
 	}
-	same := func(*jwt.RegisteredClaims) {}
+	same := func(*accessClaims) {}
 	secret := []byte(testSecret)
 
 	tests := []struct {
@@ -59,9 +63,10 @@ func TestAccessToken(t *testing.T) {
 		{name: "other secret", token: sign(jwt.SigningMethodHS256, []byte("another-secret-of-32-characters!!"), claims(same))},
 		{name: "other algorithm", token: sign(jwt.SigningMethodHS512, secret, claims(same))},
 		{name: "unsigned", token: sign(jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, claims(same))},
-		{name: "no expiry", token: sign(jwt.SigningMethodHS256, secret, claims(func(c *jwt.RegisteredClaims) { c.ExpiresAt = nil }))},
-		{name: "other issuer", token: sign(jwt.SigningMethodHS256, secret, claims(func(c *jwt.RegisteredClaims) { c.Issuer = "x" }))},
-		{name: "bad subject", token: sign(jwt.SigningMethodHS256, secret, claims(func(c *jwt.RegisteredClaims) { c.Subject = "42" }))},
+		{name: "no expiry", token: sign(jwt.SigningMethodHS256, secret, claims(func(c *accessClaims) { c.ExpiresAt = nil }))},
+		{name: "other issuer", token: sign(jwt.SigningMethodHS256, secret, claims(func(c *accessClaims) { c.Issuer = "x" }))},
+		{name: "bad subject", token: sign(jwt.SigningMethodHS256, secret, claims(func(c *accessClaims) { c.Subject = "42" }))},
+		{name: "no session", token: sign(jwt.SigningMethodHS256, secret, claims(func(c *accessClaims) { c.SessionID = "" }))},
 	}
 
 	for _, tt := range tests {
@@ -72,12 +77,12 @@ func TestAccessToken(t *testing.T) {
 			verifier.now = func() time.Time { return now.Add(tt.after) }
 			got, err := verifier.Verify(tt.token)
 			if tt.ok {
-				if err != nil || got != userID {
+				if err != nil || got != want {
 					t.Errorf("Verify = %v, %v", got, err)
 				}
 				return
 			}
-			if !errors.Is(err, apperr.ErrUnauthorized) || got != uuid.Nil {
+			if !errors.Is(err, apperr.ErrUnauthorized) || got != (Claims{}) {
 				t.Errorf("Verify = %v, %v; want unauthorized", got, err)
 			}
 		})

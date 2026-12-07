@@ -45,7 +45,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler) *Server {
 }
 
 // Mount registers all API routes on router.
-func Mount(router chi.Router, server *Server, tokens *iam.TokenIssuer, logger *slog.Logger) {
+func Mount(router chi.Router, server *Server, authenticator iam.Authenticator, logger *slog.Logger) {
 	strict := generated.NewStrictHandlerWithOptions(server, nil, generated.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpserver.RequestErrorHandler(logger),
 		ResponseErrorHandlerFunc: httpserver.ResponseErrorHandler(logger),
@@ -54,7 +54,7 @@ func Mount(router chi.Router, server *Server, tokens *iam.TokenIssuer, logger *s
 		BaseRouter:       router,
 		ErrorHandlerFunc: httpserver.RequestErrorHandler(logger),
 		Middlewares: []generated.MiddlewareFunc{
-			iam.Authenticate(tokens, isPublic, httpserver.ResponseErrorHandler(logger)),
+			iam.Authenticate(authenticator, isPublic, httpserver.ResponseErrorHandler(logger)),
 			limitBody,
 		},
 	})

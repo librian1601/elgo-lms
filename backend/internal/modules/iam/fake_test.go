@@ -148,6 +148,18 @@ func (d *fakeData) RevokeUserTokens(_ context.Context, userID uuid.UUID) error {
 	return nil
 }
 
+func (d *fakeData) SessionActive(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (bool, error) {
+	if user, err := d.GetUser(ctx, userID); err != nil || !user.IsActive {
+		return false, nil //nolint:nilerr // like the query, an unknown user has no session
+	}
+	for _, token := range d.tokens {
+		if token.UserID == userID && token.FamilyID == familyID && token.RevokedAt == nil && now.Before(token.ExpiresAt) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (d *fakeData) GetRoleBySlug(_ context.Context, slug string) (Role, error) {
 	if !slices.Contains([]string{RoleSystemAdmin, "teacher", "student"}, slug) {
 		return Role{}, apperr.ErrNotFound

@@ -1,19 +1,27 @@
 package api
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 )
+
+// rejectAll accepts no token, so no request can reach a protected handler.
+type rejectAll struct{}
+
+func (rejectAll) Authenticate(context.Context, string) (uuid.UUID, error) {
+	return uuid.Nil, apperr.ErrUnauthorized
+}
 
 var pathParam = regexp.MustCompile(`\{[^}]+\}`)
 
@@ -24,8 +32,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 	router := chi.NewRouter()
-	tokens := iam.NewTokenIssuer("test-secret-that-is-at-least-32-chars", time.Minute)
-	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false)), tokens, logger)
+	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false)), rejectAll{}, logger)
 
 	registered := map[string]bool{}
 	protected := 0

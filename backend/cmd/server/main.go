@@ -105,7 +105,7 @@ func run(ctx context.Context) error {
 	api.Mount(router, api.NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
-	), tokens, logger)
+	), iamService, logger)
 
 	server := &http.Server{
 		Handler:           router,

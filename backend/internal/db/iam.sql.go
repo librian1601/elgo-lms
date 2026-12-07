@@ -310,6 +310,33 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (GetUserByLo
 	return i, err
 }
 
+const isSessionActive = `-- name: IsSessionActive :one
+SELECT EXISTS (
+    SELECT 1
+    FROM refresh_tokens rt
+    JOIN users u ON u.id = rt.user_id AND u.is_active AND u.deleted_at IS NULL
+    WHERE rt.family_id = $1
+      AND rt.user_id = $2
+      AND rt.revoked_at IS NULL
+      AND rt.expires_at > $3::timestamptz
+)
+`
+
+type IsSessionActiveParams struct {
+	FamilyID uuid.UUID `json:"family_id"`
+	UserID   uuid.UUID `json:"user_id"`
+	Now      time.Time `json:"now"`
+}
+
+// Run on every authenticated request. A session is a token family; rotation
+// leaves it exactly one unrevoked token, and ending it leaves none.
+func (q *Queries) IsSessionActive(ctx context.Context, arg IsSessionActiveParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isSessionActive, arg.FamilyID, arg.UserID, arg.Now)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listRoles = `-- name: ListRoles :many
 SELECT id, slug, name, description, is_system
 FROM roles
