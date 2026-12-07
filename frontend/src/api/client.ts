@@ -1,151 +1,130 @@
 import { useQuery } from '@tanstack/react-query'
 import type { UseQueryResult } from '@tanstack/react-query'
-import type { components, operations, paths } from './generated/schema.d.ts'
+import { useAuthStore } from '../core/auth/authStore.ts'
+import {
+  clearSessionAndBroadcast,
+  refreshSessionSingleFlight,
+} from '../core/auth/sessionManager.ts'
+import {
+  API_BASE_URL,
+  ApiError,
+  isHealthResponse,
+  readJsonSafely,
+  toApiError,
+} from './types.ts'
+import type { HealthResponse } from './types.ts'
 
-export type ApiPath = keyof paths
-export type HealthResponse = components['schemas']['HealthResponse']
-export type HealthStatus = components['schemas']['HealthStatus']
-export type DependencyStatus = components['schemas']['DependencyStatus']
-export type GetHealthResponse =
-  | operations['getHealth']['responses'][200]['content']['application/json']
-  | operations['getHealth']['responses'][503]['content']['application/json']
-
-export interface ApiProblem {
-  readonly code: string
-  readonly message: string
-  readonly details?: Readonly<Record<string, string>>
-}
-
-export class ApiError extends Error {
-  readonly status: number
-  readonly code: string
-  readonly details?: Readonly<Record<string, string>>
-
-  constructor(
-    status: number,
-    code: string,
-    message: string,
-    details?: Readonly<Record<string, string>>,
-  ) {
-    super(message)
-    this.name = 'ApiError'
-    this.status = status
-    this.code = code
-    if (details !== undefined) {
-      this.details = details
-    }
-  }
-}
-
-const DEFAULT_API_BASE_URL = 'http://localhost:8080'
-
-function resolveApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL?.trim()
-  const baseUrl = configured && configured.length > 0 ? configured : DEFAULT_API_BASE_URL
-  return baseUrl.replace(/\/+$/, '')
-}
-
-export const API_BASE_URL: string = resolveApiBaseUrl()
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function parseApiProblem(payload: unknown): ApiProblem | null {
-  if (!isRecord(payload)) {
-    return null
-  }
-  const code = payload['code']
-  const message = payload['message']
-  if (typeof code !== 'string' || typeof message !== 'string') {
-    return null
-  }
-
-  const rawDetails = payload['details']
-  let details: Record<string, string> | undefined
-  if (isRecord(rawDetails)) {
-    const parsed: Record<string, string> = {}
-    for (const [key, value] of Object.entries(rawDetails)) {
-      if (typeof value === 'string') {
-        parsed[key] = value
-      }
-    }
-    if (Object.keys(parsed).length > 0) {
-      details = parsed
-    }
-  }
-
-  return {
-    code,
-    message,
-    ...(details !== undefined ? { details } : {}),
-  }
-}
-
-function isHealthStatus(value: unknown): value is HealthStatus {
-  return value === 'ok' || value === 'degraded'
-}
-
-function isDependencyStatus(value: unknown): value is DependencyStatus {
-  return value === 'up' || value === 'down'
-}
-
-function isHealthResponse(value: unknown): value is GetHealthResponse {
-  if (!isRecord(value)) {
-    return false
-  }
-  return (
-    isHealthStatus(value['status']) &&
-    isDependencyStatus(value['database']) &&
-    isDependencyStatus(value['redis']) &&
-    typeof value['timestamp'] === 'string'
-  )
-}
+export { API_BASE_URL, ApiError } from './types.ts'
+export type {
+  ApiPath,
+  AssignRoleRequest,
+  ContextType,
+  CreateUserRequest,
+  DependencyStatus,
+  GetHealthResponse,
+  HealthResponse,
+  HealthStatus,
+  LoginRequest,
+  MeResponse,
+  ProblemDetail,
+  Role,
+  RoleAssignment,
+  RoleList,
+  SessionResponse,
+  UpdateUserRequest,
+  User,
+  UserDetail,
+  UserList,
+} from './types.ts'
 
 export interface ApiRequestOptions<T> {
   readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   readonly headers?: HeadersInit
   readonly body?: BodyInit | null
+  readonly jsonBody?: unknown
   readonly signal?: AbortSignal
+  readonly auth?: boolean
+  readonly credentials?: RequestCredentials
   readonly acceptedStatuses?: readonly number[]
   readonly validate: (payload: unknown) => payload is T
 }
 
-async function readJsonSafely(response: Response): Promise<unknown> {
-  const text = await response.text()
-  if (text.trim().length === 0) {
-    return null
-  }
-  try {
-    return JSON.parse(text) as unknown
-  } catch {
-    return null
-  }
+async function executeFetch(
+  path: string,
+  options: {
+    readonly method: string
+    readonly headers: Headers
+    readonly body: BodyInit | null | undefined
+    readonly credentials: RequestCredentials | undefined
+    readonly signal: AbortSignal | undefined
+  },
+): Promise<Response> {
+  return fetch(`${API_BASE_URL}${path}`, {
+    method: options.method,
+    headers: options.headers,
+    body: options.body,
+    credentials: options.credentials,
+    signal: options.signal,
+  })
 }
 
 export async function apiRequest<T>(
-  path: ApiPath,
+  path: string,
   options: ApiRequestOptions<T>,
 ): Promise<T> {
-  const headers = new Headers(options.headers)
-  if (!headers.has('Accept')) {
-    headers.set('Accept', 'application/json')
-  }
-  if (
-    options.body !== undefined &&
-    options.body !== null &&
-    !(options.body instanceof FormData) &&
-    !headers.has('Content-Type')
-  ) {
-    headers.set('Content-Type', 'application/json')
+  const isAuthEndpoint = path.startsWith('/api/v1/auth/')
+  const requiresAuth = options.auth ?? false
+  const credentials: RequestCredentials | undefined =
+    options.credentials ?? (isAuthEndpoint ? 'include' : undefined)
+
+  const body: BodyInit | null | undefined =
+    options.jsonBody !== undefined ? JSON.stringify(options.jsonBody) : options.body
+
+  const buildHeaders = (token: string | null): Headers => {
+    const headers = new Headers(options.headers)
+    if (!headers.has('Accept')) {
+      headers.set('Accept', 'application/json')
+    }
+    if (
+      body !== undefined &&
+      body !== null &&
+      !(body instanceof FormData) &&
+      !headers.has('Content-Type')
+    ) {
+      headers.set('Content-Type', 'application/json')
+    }
+    if (requiresAuth && token !== null && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
+    return headers
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const initialToken = requiresAuth ? useAuthStore.getState().accessToken : null
+  let response = await executeFetch(path, {
     method: options.method ?? 'GET',
-    headers,
-    body: options.body,
+    headers: buildHeaders(initialToken),
+    body,
+    credentials,
     signal: options.signal,
   })
+
+  if (requiresAuth && response.status === 401) {
+    // Attempt a single coordinated refresh; only 401 clears auth state.
+    const nextToken = await refreshSessionSingleFlight(initialToken)
+    response = await executeFetch(path, {
+      method: options.method ?? 'GET',
+      headers: buildHeaders(nextToken),
+      body,
+      credentials,
+      signal: options.signal,
+    })
+
+    if (response.status === 401) {
+      const retryPayload = await readJsonSafely(response)
+      clearSessionAndBroadcast('Your session has ended. Please sign in again.')
+      throw toApiError(response.status, retryPayload)
+    }
+  }
 
   const payload = await readJsonSafely(response)
   const isAccepted =
@@ -154,15 +133,7 @@ export async function apiRequest<T>(
       : response.ok
 
   if (!isAccepted) {
-    const problem = parseApiProblem(payload)
-    if (problem !== null) {
-      throw new ApiError(response.status, problem.code, problem.message, problem.details)
-    }
-    throw new ApiError(
-      response.status,
-      'http_error',
-      `Request failed with HTTP ${response.status}`,
-    )
+    throw toApiError(response.status, payload)
   }
 
   if (!options.validate(payload)) {

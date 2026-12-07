@@ -1,0 +1,235 @@
+import type { components, operations, paths } from './generated/schema.d.ts'
+
+export type ApiPath = keyof paths
+export type HealthResponse = components['schemas']['HealthResponse']
+export type HealthStatus = components['schemas']['HealthStatus']
+export type DependencyStatus = components['schemas']['DependencyStatus']
+export type GetHealthResponse =
+  | operations['getHealth']['responses'][200]['content']['application/json']
+  | operations['getHealth']['responses'][503]['content']['application/json']
+
+export type ProblemDetail = components['schemas']['ProblemDetail']
+export type ContextType = components['schemas']['ContextType']
+export type LoginRequest = components['schemas']['LoginRequest']
+export type SessionResponse = components['schemas']['SessionResponse']
+export type User = components['schemas']['User']
+export type UserDetail = components['schemas']['UserDetail']
+export type MeResponse = components['schemas']['MeResponse']
+export type UserList = components['schemas']['UserList']
+export type CreateUserRequest = components['schemas']['CreateUserRequest']
+export type UpdateUserRequest = components['schemas']['UpdateUserRequest']
+export type Role = components['schemas']['Role']
+export type RoleList = components['schemas']['RoleList']
+export type RoleAssignment = components['schemas']['RoleAssignment']
+export type AssignRoleRequest = components['schemas']['AssignRoleRequest']
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly code: string
+  readonly details?: Readonly<Record<string, string>>
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details?: Readonly<Record<string, string>>,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    if (details !== undefined) {
+      this.details = details
+    }
+  }
+}
+
+const DEFAULT_API_BASE_URL = 'http://localhost:8080'
+
+function resolveApiBaseUrl(): string {
+  const configured = import.meta.env.VITE_API_BASE_URL?.trim()
+  const baseUrl = configured && configured.length > 0 ? configured : DEFAULT_API_BASE_URL
+  return baseUrl.replace(/\/+$/, '')
+}
+
+export const API_BASE_URL: string = resolveApiBaseUrl()
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function parseProblemDetail(payload: unknown): ProblemDetail | null {
+  if (!isRecord(payload)) {
+    return null
+  }
+  const code = payload['code']
+  const message = payload['message']
+  if (typeof code !== 'string' || typeof message !== 'string') {
+    return null
+  }
+
+  const rawDetails = payload['details']
+  let details: Record<string, string> | undefined
+  if (isRecord(rawDetails)) {
+    const parsed: Record<string, string> = {}
+    for (const [key, value] of Object.entries(rawDetails)) {
+      if (typeof value === 'string') {
+        parsed[key] = value
+      }
+    }
+    if (Object.keys(parsed).length > 0) {
+      details = parsed
+    }
+  }
+
+  return {
+    code,
+    message,
+    ...(details !== undefined ? { details } : {}),
+  }
+}
+
+export function isHealthStatus(value: unknown): value is HealthStatus {
+  return value === 'ok' || value === 'degraded'
+}
+
+export function isDependencyStatus(value: unknown): value is DependencyStatus {
+  return value === 'up' || value === 'down'
+}
+
+export function isHealthResponse(value: unknown): value is GetHealthResponse {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    isHealthStatus(value['status']) &&
+    isDependencyStatus(value['database']) &&
+    isDependencyStatus(value['redis']) &&
+    typeof value['timestamp'] === 'string'
+  )
+}
+
+export function isContextType(value: unknown): value is ContextType {
+  return value === 'system' || value === 'category' || value === 'course' || value === 'activity'
+}
+
+export function isUser(value: unknown): value is User {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    typeof value['id'] === 'string' &&
+    typeof value['email'] === 'string' &&
+    typeof value['username'] === 'string' &&
+    typeof value['full_name'] === 'string' &&
+    typeof value['is_active'] === 'boolean' &&
+    typeof value['created_at'] === 'string' &&
+    typeof value['updated_at'] === 'string'
+  )
+}
+
+export function isRole(value: unknown): value is Role {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    typeof value['id'] === 'string' &&
+    typeof value['slug'] === 'string' &&
+    typeof value['name'] === 'string' &&
+    typeof value['description'] === 'string' &&
+    typeof value['is_system'] === 'boolean'
+  )
+}
+
+export function isRoleList(value: unknown): value is RoleList {
+  if (!isRecord(value)) {
+    return false
+  }
+  return Array.isArray(value['items']) && value['items'].every(isRole)
+}
+
+export function isRoleAssignment(value: unknown): value is RoleAssignment {
+  if (!isRecord(value)) {
+    return false
+  }
+  const contextId = value['context_id']
+  return (
+    typeof value['id'] === 'string' &&
+    typeof value['role_id'] === 'string' &&
+    typeof value['role_slug'] === 'string' &&
+    typeof value['role_name'] === 'string' &&
+    isContextType(value['context_type']) &&
+    (contextId === undefined || typeof contextId === 'string') &&
+    typeof value['created_at'] === 'string'
+  )
+}
+
+export function isUserDetail(value: unknown): value is UserDetail {
+  if (!isUser(value)) {
+    return false
+  }
+  const record = value as Record<string, unknown>
+  return Array.isArray(record['roles']) && record['roles'].every(isRoleAssignment)
+}
+
+export function isMeResponse(value: unknown): value is MeResponse {
+  if (!isUserDetail(value)) {
+    return false
+  }
+  const record = value as Record<string, unknown>
+  return (
+    Array.isArray(record['capabilities']) &&
+    record['capabilities'].every((item): item is string => typeof item === 'string')
+  )
+}
+
+export function isSessionResponse(value: unknown): value is SessionResponse {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    typeof value['access_token'] === 'string' &&
+    typeof value['expires_in'] === 'number' &&
+    isUser(value['user'])
+  )
+}
+
+export function isUserList(value: unknown): value is UserList {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    Array.isArray(value['items']) &&
+    value['items'].every(isUser) &&
+    typeof value['total'] === 'number' &&
+    typeof value['limit'] === 'number' &&
+    typeof value['offset'] === 'number'
+  )
+}
+
+export function isEmptyPayload(value: unknown): value is undefined {
+  return value === null || value === undefined
+}
+
+export async function readJsonSafely(response: Response): Promise<unknown> {
+  if (response.status === 204 || response.status === 205) {
+    return undefined
+  }
+  const text = await response.text()
+  if (text.trim().length === 0) {
+    return undefined
+  }
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+export function toApiError(status: number, payload: unknown): ApiError {
+  const problem = parseProblemDetail(payload)
+  if (problem !== null) {
+    return new ApiError(status, problem.code, problem.message, problem.details)
+  }
+  return new ApiError(status, 'http_error', `Request failed with HTTP ${status}`)
+}
