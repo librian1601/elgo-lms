@@ -26,6 +26,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
@@ -54,7 +55,8 @@ func main() {
 }
 
 // run serves until ctx is cancelled, then shuts down: HTTP server first, then the
-// event bus, Redis and PostgreSQL, so nothing outlives what it depends on.
+// WebSocket hub, event bus, Redis and PostgreSQL, so nothing outlives what it
+// depends on.
 func run(ctx context.Context) error {
 	// The server is started from the repository root or from backend/.
 	cfg, err := config.Load(".env", "../.env")
@@ -114,6 +116,18 @@ func run(ctx context.Context) error {
 	logger.Info("storage ready", slog.String("driver", cfg.StorageDriver), slog.Bool("self_served", selfServed))
 
 	bus := eventbus.New(logger)
+	broker := realtime.NewRedisBroker(redisClient, logger)
+	// The hub is stopped by Close, not by ctx, so that shutdown stays ordered.
+	hub := realtime.NewHub(broker, logger, realtime.Options{}) //nolint:contextcheck // see above
+	// serve closes the hub; this covers the startup errors before it. Closing
+	// twice is harmless.
+	defer func() {
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+		defer cancel()
+		if closeErr := hub.Close(closeCtx); closeErr != nil {
+			logger.Error("close realtime hub", slog.Any("error", closeErr))
+		}
+	}()
 
 	iamRepository := iam.NewRepository(pool)
 	// The course and activity modules own the hierarchy of the contexts.
@@ -168,10 +182,12 @@ func run(ctx context.Context) error {
 	}
 	logger.Info("server listening", slog.String("addr", listener.Addr().String()), slog.String("env", cfg.AppEnv))
 
-	return serve(ctx, logger, server, listener, bus)
+	return serve(ctx, logger, server, listener, hub, bus)
 }
 
-func serve(ctx context.Context, logger *slog.Logger, server *http.Server, listener net.Listener, bus *eventbus.Bus) error {
+func serve(ctx context.Context, logger *slog.Logger, server *http.Server, listener net.Listener,
+	hub *realtime.Hub, bus *eventbus.Bus,
+) error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
 
@@ -192,6 +208,13 @@ func serve(ctx context.Context, logger *slog.Logger, server *http.Server, listen
 		result = errors.Join(result, fmt.Errorf("shutdown http server: %w", err), server.Close())
 	} else {
 		logger.Info("http server stopped")
+	}
+	// Shutdown does not touch hijacked connections: the hub closes them, and
+	// waits for running hooks, which may still publish events.
+	if err := hub.Close(shutdownCtx); err != nil {
+		result = errors.Join(result, err)
+	} else {
+		logger.Info("realtime hub closed")
 	}
 	if err := bus.Close(shutdownCtx); err != nil {
 		result = errors.Join(result, err)

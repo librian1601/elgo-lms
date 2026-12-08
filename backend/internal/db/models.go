@@ -143,6 +143,80 @@ type Enrollment struct {
 	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
+type Question struct {
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	Metadata      []byte     `json:"metadata"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	DeletedAt     *time.Time `json:"deleted_at"`
+}
+
+type Quiz struct {
+	ActivityID       uuid.UUID  `json:"activity_id"`
+	Instructions     string     `json:"instructions"`
+	TimeLimitSeconds *int32     `json:"time_limit_seconds"`
+	OpenAt           *time.Time `json:"open_at"`
+	CloseAt          *time.Time `json:"close_at"`
+	MaxAttempts      int32      `json:"max_attempts"`
+	ShuffleQuestions bool       `json:"shuffle_questions"`
+	ShuffleOptions   bool       `json:"shuffle_options"`
+	ShowResultsMode  string     `json:"show_results_mode"`
+	MaxScore         float64    `json:"max_score"`
+	Metadata         []byte     `json:"metadata"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+type QuizAttempt struct {
+	ID            uuid.UUID  `json:"id"`
+	QuizID        uuid.UUID  `json:"quiz_id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Status        string     `json:"status"`
+	StartedAt     time.Time  `json:"started_at"`
+	DeadlineAt    *time.Time `json:"deadline_at"`
+	SubmittedAt   *time.Time `json:"submitted_at"`
+	QuestionOrder []byte     `json:"question_order"`
+	Score         *float64   `json:"score"`
+	MaxScore      float64    `json:"max_score"`
+	GradedAt      *time.Time `json:"graded_at"`
+	Metadata      []byte     `json:"metadata"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+type QuizQuestion struct {
+	ID         uuid.UUID `json:"id"`
+	QuizID     uuid.UUID `json:"quiz_id"`
+	QuestionID uuid.UUID `json:"question_id"`
+	Position   int32     `json:"position"`
+	Points     float64   `json:"points"`
+	Metadata   []byte    `json:"metadata"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type QuizResponse struct {
+	ID            uuid.UUID  `json:"id"`
+	AttemptID     uuid.UUID  `json:"attempt_id"`
+	QuestionID    uuid.UUID  `json:"question_id"`
+	Seq           int64      `json:"seq"`
+	AnswerPayload []byte     `json:"answer_payload"`
+	IsCorrect     *bool      `json:"is_correct"`
+	PointsAwarded *float64   `json:"points_awarded"`
+	Feedback      string     `json:"feedback"`
+	GradedBy      *uuid.UUID `json:"graded_by"`
+	GradedAt      *time.Time `json:"graded_at"`
+	Metadata      []byte     `json:"metadata"`
+	AnsweredAt    time.Time  `json:"answered_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
 type RefreshToken struct {
 	ID           uuid.UUID  `json:"id"`
 	UserID       uuid.UUID  `json:"user_id"`
