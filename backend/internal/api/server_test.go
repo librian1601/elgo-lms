@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -36,7 +37,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	router := chi.NewRouter()
 	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false), course.NewHandler(nil),
-		activity.NewHandler(nil, logger), nil), rejectAll{}, logger)
+		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), nil), rejectAll{}, logger)
 
 	registered := map[string]bool{}
 	protected := 0
@@ -69,8 +70,8 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk: %v", err)
 	}
-	if protected != 34 {
-		t.Errorf("protected routes = %d, want 34", protected)
+	if protected != 41 {
+		t.Errorf("protected routes = %d, want 41", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

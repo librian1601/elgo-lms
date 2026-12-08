@@ -27,7 +27,7 @@
 ## Milestone 3: Core Activities & File Storage (Weeks 9–12)
 - [x] **M3-01:** Implement `platform/storage` interface (local disk driver for dev, S3-compatible driver ready for prod) + signed download URLs.
 - [x] **M3-02:** Migration & module for `activities` polymorphic base + `resource` (file/URL) and `page` (rich text/markdown).
-- [ ] **M3-03:** Implement `modules/assignment`: create assignment, student file/text submission, late submission tracking, teacher grading & feedback.
+- [x] **M3-03:** Implement `modules/assignment`: create assignment, student file/text submission, late submission tracking, teacher grading & feedback.
 - [ ] **M3-04:** Frontend Course Builder (add/reorder sections & activities) + Assignment submission & grading UI.
 
 ## Milestone 4: Realtime Anti-Down Quiz Engine (Months 4–5)

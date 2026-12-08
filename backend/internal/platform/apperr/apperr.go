@@ -38,3 +38,21 @@ func (e *ValidationError) Error() string {
 }
 
 func (e *ValidationError) Unwrap() error { return ErrValidation }
+
+// ConflictError is an ErrConflict that tells clients which rule was broken. Code
+// and Message are shown to them, so they must not contain internal details.
+type ConflictError struct {
+	Code    string
+	Message string
+}
+
+// Conflict returns a ConflictError.
+func Conflict(code, message string) error {
+	return &ConflictError{Code: code, Message: message}
+}
+
+func (e *ConflictError) Error() string {
+	return fmt.Sprintf("%v: %s", ErrConflict, e.Code)
+}
+
+func (e *ConflictError) Unwrap() error { return ErrConflict }

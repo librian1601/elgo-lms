@@ -12,6 +12,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -22,14 +23,20 @@ import (
 const (
 	maxBodyBytes = 1 << 20
 	// maxUploadBytes leaves room for the other form fields and the boundaries.
-	maxUploadBytes = activity.MaxFileSize + maxBodyBytes
+	maxUploadBytes = max(activity.MaxFileSize, assignment.MaxFileSizeLimit) + maxBodyBytes
 	// transferTimeout replaces the server's timeouts, which are too short for
 	// moving a file over a slow connection.
 	transferTimeout = 5 * time.Minute
 
-	uploadRoute   = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
-	downloadRoute = "GET " + storage.DownloadPath
+	uploadRoute     = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
+	submissionRoute = "PUT /api/v1/assignments/{id}/submissions/me"
+	downloadRoute   = "GET " + storage.DownloadPath
 )
+
+// acceptsFile reports whether the route receives an uploaded file.
+func acceptsFile(route string) bool {
+	return route == uploadRoute || route == submissionRoute
+}
 
 // routeAccess lists the operations of api/openapi.yaml that anonymous callers may
 // use: public ones have no `security`, optional ones also allow the empty
@@ -49,10 +56,11 @@ var routeAccess = map[string]iam.Access{
 
 // The aliases give the embedded handlers distinct field names.
 type (
-	systemHandler   = system.Handler
-	iamHandler      = iam.Handler
-	courseHandler   = course.Handler
-	activityHandler = activity.Handler
+	systemHandler     = system.Handler
+	iamHandler        = iam.Handler
+	courseHandler     = course.Handler
+	activityHandler   = activity.Handler
+	assignmentHandler = assignment.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -61,6 +69,7 @@ type Server struct {
 	*iamHandler
 	*courseHandler
 	*activityHandler
+	*assignmentHandler
 	downloadHandler
 }
 
@@ -69,10 +78,11 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 // NewServer composes the module handlers. downloads is nil when the object store
 // serves its own signed URLs.
 func NewServer(systemModule *system.Handler, iamModule *iam.Handler, courseModule *course.Handler,
-	activityModule *activity.Handler, downloads storage.SelfServed) *Server {
+	activityModule *activity.Handler, assignmentModule *assignment.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, courseHandler: courseModule,
-		activityHandler: activityModule, downloadHandler: downloadHandler{files: downloads},
+		activityHandler: activityModule, assignmentHandler: assignmentModule,
+		downloadHandler: downloadHandler{files: downloads},
 	}
 }
 
@@ -105,7 +115,7 @@ func accessOf(r *http.Request) iam.Access {
 func limitBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		limit := int64(maxBodyBytes)
-		if routeOf(r) == uploadRoute {
+		if acceptsFile(routeOf(r)) {
 			limit = maxUploadBytes
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
@@ -118,7 +128,7 @@ func limitBody(next http.Handler) http.Handler {
 func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if route := routeOf(r); route == uploadRoute || route == downloadRoute {
+			if route := routeOf(r); acceptsFile(route) || route == downloadRoute {
 				controller := http.NewResponseController(w)
 				deadline := time.Now().Add(transferTimeout)
 				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))

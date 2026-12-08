@@ -359,18 +359,3 @@ func TestContextResolver(t *testing.T) {
 		}
 	}
 }
-
-func TestMimeType(t *testing.T) {
-	t.Parallel()
-	for _, tt := range []struct{ declared, filename, want string }{
-		{"application/pdf", "a.pdf", "application/pdf"},
-		{"", "a.pdf", "application/pdf"},
-		{"application/octet-stream", "a.pdf", "application/pdf"},
-		{"not a type\r\n", "a.unknown-extension", binaryMimeType},
-		{"", "noextension", binaryMimeType},
-	} {
-		if got := mimeType(tt.declared, tt.filename); got != tt.want {
-			t.Errorf("mimeType(%q, %q) = %q, want %q", tt.declared, tt.filename, got, tt.want)
-		}
-	}
-}

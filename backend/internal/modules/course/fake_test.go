@@ -27,7 +27,8 @@ type fakeStore struct {
 	courses     map[uuid.UUID]Course
 	sections    map[uuid.UUID]Section
 	enrollments map[uuid.UUID]Enrollment
-	roles       map[string]bool // userID + courseID + role
+	roles       map[string]bool    // userID + courseID + role
+	occupied    map[uuid.UUID]bool // sections that hold activities
 
 	commitErr error
 }
@@ -36,7 +37,7 @@ func newFakeStore() *fakeStore {
 	return &fakeStore{
 		categories: map[uuid.UUID]Category{}, courses: map[uuid.UUID]Course{},
 		sections: map[uuid.UUID]Section{}, enrollments: map[uuid.UUID]Enrollment{},
-		roles: map[string]bool{},
+		roles: map[string]bool{}, occupied: map[uuid.UUID]bool{},
 	}
 }
 
@@ -165,6 +166,10 @@ func (f *fakeStore) CreateSection(ctx context.Context, section Section) (Section
 func (f *fakeStore) DeleteSection(_ context.Context, _, sectionID uuid.UUID) error {
 	delete(f.sections, sectionID)
 	return nil
+}
+
+func (f *fakeStore) HasActiveActivities(_ context.Context, sectionID uuid.UUID) (bool, error) {
+	return f.occupied[sectionID], nil
 }
 
 func (f *fakeStore) CloseSectionGap(_ context.Context, courseID uuid.UUID, removed int32) error {

@@ -43,6 +43,45 @@ func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
 	})
 }
 
+// The methods below are for other modules, which work in their own transaction
+// and must not touch the activities table themselves.
+
+// HasActiveActivities reports whether a section holds activities that were not
+// deleted.
+func (r *Repository) HasActiveActivities(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) (bool, error) {
+	found, err := sqlcdb.New(tx).HasActiveSectionActivities(ctx, sectionID)
+	return found, translate("HasActiveActivities", err)
+}
+
+// CreateInTx validates an activity and appends it to its section. The caller
+// checks the permission and that the section exists, writes the detail rows in
+// the same transaction and announces the activity after committing.
+func (r *Repository) CreateInTx(ctx context.Context, tx pgx.Tx, activity Activity) (Activity, error) {
+	activity, err := normalizeActivity(activity)
+	if err != nil {
+		return Activity{}, err
+	}
+	created, err := insert(ctx, queries{q: sqlcdb.New(tx)}, activity, nil, nil)
+	return created.Activity, err
+}
+
+// UpdateInTx changes the title, summary and visibility of an activity; the other
+// fields of changes are ignored. It locks the row until the transaction ends.
+func (r *Repository) UpdateInTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, changes Changes) (Activity, error) {
+	q := queries{q: sqlcdb.New(tx)}
+	activity, err := q.LockActivity(ctx, id)
+	if err != nil {
+		return Activity{}, err
+	}
+	apply(&activity.Title, changes.Title)
+	apply(&activity.Summary, changes.Summary)
+	apply(&activity.IsVisible, changes.IsVisible)
+	if activity, err = normalizeActivity(activity); err != nil {
+		return Activity{}, err
+	}
+	return q.UpdateActivity(ctx, activity)
+}
+
 // queries implements Querier on either the pool or a transaction.
 type queries struct {
 	q *sqlcdb.Queries

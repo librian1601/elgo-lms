@@ -67,12 +67,24 @@ func (s *Service) UpdateSection(ctx context.Context, actorID, courseID, sectionI
 	return updated, nil
 }
 
-// DeleteSection removes a section and closes the gap in the ordering.
+// DeleteSection removes an empty section and closes the gap in the ordering. A
+// section that still has activities is refused, because they would be deleted
+// with it.
+//
+// The check cannot be outrun: adding an activity needs a key share lock on the
+// course row for its foreign key, which waits for the lock editCourse holds.
 func (s *Service) DeleteSection(ctx context.Context, actorID, courseID, sectionID uuid.UUID) error {
 	err := s.editCourse(ctx, actorID, courseID, func(q Querier, _ Course) error {
 		section, err := q.GetSection(ctx, courseID, sectionID)
 		if err != nil {
 			return err
+		}
+		occupied, err := q.HasActiveActivities(ctx, sectionID)
+		if err != nil {
+			return err
+		}
+		if occupied {
+			return apperr.Conflict("section_not_empty", "delete the activities of this section first")
 		}
 		if err := q.DeleteSection(ctx, courseID, sectionID); err != nil {
 			return err

@@ -221,6 +221,28 @@ func TestDeleteSectionClosesGap(t *testing.T) {
 	}
 }
 
+func TestDeleteSectionWithActivities(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	courseID := f.store.addCourse(Course{})
+	ids := addSections(t, f, courseID, "one", "two")
+	f.store.occupied[ids[0]] = true
+
+	err := f.service.DeleteSection(t.Context(), uuid.New(), courseID, ids[0])
+	var conflict *apperr.ConflictError
+	if !errors.As(err, &conflict) || conflict.Code != "section_not_empty" || !errors.Is(err, apperr.ErrConflict) {
+		t.Fatalf("DeleteSection = %v, want section_not_empty", err)
+	}
+	if got := sectionOrder(t, f, courseID); !slices.Equal(got, ids) {
+		t.Errorf("order = %v, want both sections", got)
+	}
+
+	delete(f.store.occupied, ids[0])
+	if err = f.service.DeleteSection(t.Context(), uuid.New(), courseID, ids[0]); err != nil {
+		t.Fatalf("DeleteSection of an empty section: %v", err)
+	}
+}
+
 func openForSelfEnrol(key string, maxStudents int32) Course {
 	course := Course{Status: StatusPublished, Visibility: VisibilityPublic, SelfEnrolEnabled: true}
 	if key != "" {
