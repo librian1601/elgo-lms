@@ -38,11 +38,21 @@ type RoomAuthorizer interface {
 	AuthorizeRoom(ctx context.Context, userID uuid.UUID, room string) error
 }
 
+// RoomResolver chooses the rooms of a connection from its request, for endpoints
+// whose URL names what to follow, such as /ws/quiz-attempts/{id}. It runs after
+// authentication and returns apperr errors to refuse.
+type RoomResolver interface {
+	ResolveRooms(ctx context.Context, userID uuid.UUID, r *http.Request) ([]string, error)
+}
+
 // HandlerConfig configures the upgrade endpoint.
 type HandlerConfig struct {
 	// AllowedOrigin is the one browser origin accepted, e.g. cfg.FrontendOrigin.
 	AllowedOrigin string
-	Rooms         RoomAuthorizer
+	// Exactly one of Rooms and Resolver is required. With Rooms, clients list the
+	// rooms in the query string; with Resolver, the server picks them.
+	Rooms    RoomAuthorizer
+	Resolver RoomResolver
 	// Tokens accepts Bearer headers and Tickets accepts subprotocol tickets. At
 	// least one is required.
 	Tokens  Authenticator
@@ -62,8 +72,8 @@ func NewHandler(hub *Hub, cfg HandlerConfig) (http.Handler, error) {
 	if cfg.AllowedOrigin == "" || strings.Contains(cfg.AllowedOrigin, "*") {
 		return nil, errors.New("realtime.NewHandler: AllowedOrigin must be one explicit origin")
 	}
-	if cfg.Rooms == nil {
-		return nil, errors.New("realtime.NewHandler: Rooms is required")
+	if (cfg.Rooms == nil) == (cfg.Resolver == nil) {
+		return nil, errors.New("realtime.NewHandler: exactly one of Rooms and Resolver is required")
 	}
 	if cfg.Tokens == nil && cfg.Tickets == nil {
 		return nil, errors.New("realtime.NewHandler: Tokens or Tickets is required")
@@ -91,7 +101,12 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	httpserver.SetLogUserID(ctx, userID.String())
 
-	rooms, err := h.authorize(ctx, userID, r.URL.Query()[roomParam])
+	var rooms []string
+	if h.cfg.Resolver != nil {
+		rooms, err = h.resolve(ctx, userID, r)
+	} else {
+		rooms, err = h.authorize(ctx, userID, r.URL.Query()[roomParam])
+	}
 	if err != nil {
 		fail(w, r, err)
 		return
@@ -174,6 +189,33 @@ func (h *handler) authenticate(r *http.Request, fromBrowser bool) (uuid.UUID, er
 
 // authorize returns the distinct requested rooms, if the user may join them all.
 func (h *handler) authorize(ctx context.Context, userID uuid.UUID, requested []string) ([]string, error) {
+	rooms, err := distinctRooms(requested)
+	if err != nil {
+		return nil, err
+	}
+	for _, room := range rooms {
+		if err := h.cfg.Rooms.AuthorizeRoom(ctx, userID, room); err != nil {
+			return nil, fmt.Errorf("realtime: authorize room: %w", err)
+		}
+	}
+	return rooms, nil
+}
+
+// resolve asks the resolver which rooms the user joins.
+func (h *handler) resolve(ctx context.Context, userID uuid.UUID, r *http.Request) ([]string, error) {
+	resolved, err := h.cfg.Resolver.ResolveRooms(ctx, userID, r)
+	if err != nil {
+		return nil, fmt.Errorf("realtime: resolve rooms: %w", err)
+	}
+	rooms, err := distinctRooms(resolved)
+	if err != nil {
+		// Not the client's fault: the resolver is server code.
+		return nil, fmt.Errorf("realtime: resolver returned invalid rooms %q", resolved)
+	}
+	return rooms, nil
+}
+
+func distinctRooms(requested []string) ([]string, error) {
 	rooms := slices.Clone(requested)
 	slices.Sort(rooms)
 	rooms = slices.Compact(rooms)
@@ -183,9 +225,6 @@ func (h *handler) authorize(ctx context.Context, userID uuid.UUID, requested []s
 	for _, room := range rooms {
 		if !ValidRoom(room) {
 			return nil, apperr.Invalid(roomParam, "is not a valid room name")
-		}
-		if err := h.cfg.Rooms.AuthorizeRoom(ctx, userID, room); err != nil {
-			return nil, fmt.Errorf("realtime: authorize room: %w", err)
 		}
 	}
 	return rooms, nil

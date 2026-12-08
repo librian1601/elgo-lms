@@ -778,6 +778,292 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the question bank of a course
+         * @description Requires `quiz:manage` on the course. Newest first. Deleted questions are not listed. Answer keys are included: this is the authoring view.
+         */
+        get: operations["listQuestions"];
+        put?: never;
+        /**
+         * Add a question to the bank
+         * @description Requires `quiz:manage` on the course. `payload` is checked against `kind`; see `QuestionPayload`.
+         */
+        post: operations["createQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a question
+         * @description Requires `quiz:manage` on the course of the question.
+         */
+        get: operations["getQuestion"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a question
+         * @description Requires `quiz:manage` on the course of the question. The question is hidden from the bank but kept for the attempts that used it. 409 with code `question_in_use` while a quiz that was not deleted lists it.
+         */
+        delete: operations["deleteQuestion"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a question
+         * @description Requires `quiz:manage` on the course of the question. The kind cannot change. A new `payload` replaces the old one whole. Attempts already submitted are not regraded; open attempts are graded with the key as it is when they are submitted.
+         */
+        patch: operations["updateQuestion"];
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/quizzes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a quiz
+         * @description Requires `quiz:manage` and `activity:manage` on the course. Appends an activity of kind `quiz` to the section, without questions. It is deleted and reordered like any other activity.
+         */
+        post: operations["createQuiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a quiz
+         * @description For participants and staff of the course, and holders of `activity:read` on the activity. Includes the caller's own attempts. Holders of `quiz:manage` also get the questions with their answer keys.
+         */
+        get: operations["getQuiz"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a quiz
+         * @description Requires `quiz:manage` on the activity, and `activity:manage` to change the title, summary or visibility. Attempts already started keep their deadline and maximum score.
+         */
+        patch: operations["updateQuiz"];
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the questions of a quiz
+         * @description Requires `quiz:manage` on the activity. The list replaces the old one in one transaction, in the order given. Every question must belong to the course of the quiz and not be deleted. 409 with code `quiz_has_attempts` once anyone has started the quiz, and `question_removed` if a question disappeared while saving.
+         */
+        put: operations["setQuizQuestions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the attempts of a quiz
+         * @description Requires `quiz:grade` on the activity. Oldest first. Filter with `status=grading` for the attempts whose essays wait for a grade.
+         */
+        get: operations["listQuizAttempts"];
+        put?: never;
+        /**
+         * Start or resume my attempt
+         * @description Requires read access to the quiz, `quiz:attempt` on the activity and an active enrolment in the course. Returns the caller's open attempt if there is one (200), or starts a new one (201). The server fixes the deadline and the order of questions and options when it starts. 409 with code `quiz_not_open`, `quiz_closed`, `no_attempts_left` or `quiz_empty`.
+         */
+        post: operations["startQuizAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/force-submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close open attempts now
+         * @description Requires `quiz:grade` on the activity. Submits and grades the open attempts, all of them or those listed, as `instructor`. Each attempt is closed in the database before its students are told over the WebSocket, so a student who is offline finds it closed on reconnect. Attempts that are not open are skipped.
+         */
+        post: operations["forceSubmitQuiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quiz-attempts/{attemptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an attempt
+         * @description For the student who owns the attempt and holders of `quiz:grade` on the quiz. Questions come in the order of the attempt, with their saved answers and the `seq` of each. Students never get answer keys while the attempt is open, and afterwards only as `show_results_mode` allows.
+         */
+        get: operations["getQuizAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quiz-attempts/{attemptId}/responses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save answers
+         * @description The HTTP fallback of the WebSocket `autosave` message; both save the same way. Only the owner, while the attempt is open: until `deadline_at` plus a grace period of 3 seconds. An answer is stored only if its `seq` is higher than the stored one; an older one is ignored without error, and `seq` in the result is then the newer stored value. Clients may drop every queued answer whose `seq` is at most the returned one. 409 with code `attempt_closed` once the attempt is closed or its time is up.
+         */
+        put: operations["saveQuizResponses"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quiz-attempts/{attemptId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit my attempt
+         * @description Only the owner. Grades the objective questions at once. Without essays the attempt ends `graded`; otherwise it waits in `grading` until every answered essay is graded. Unanswered questions score 0. Submitting again returns the attempt unchanged.
+         */
+        post: operations["submitQuizAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quiz-attempts/{attemptId}/responses/{questionId}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Grade an essay answer
+         * @description Requires `quiz:grade` on the quiz. Only essay questions are graded by hand. Once every essay of the attempt has a grade, the attempt becomes `graded`; grading again recomputes the score. 409 with code `attempt_not_submitted` while the attempt is open.
+         */
+        put: operations["gradeQuizResponse"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quiz-attempts/{attemptId}/ws-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a ticket for the live exam socket
+         * @description For the owner of an open attempt and holders of `quiz:grade` on the quiz. The ticket opens the WebSocket at `path` once, within 30 seconds, from the frontend origin. Offer `subprotocols` as given, for example `new WebSocket(origin + path, subprotocols)`; fetch a new ticket before every reconnect. The socket joins the rooms of the attempt and of the quiz, sends `timer.sync` when it opens and then periodically, and `exam.force_submit` once the attempt is closed or its time is up. Its `autosave` messages carry `{question_id, seq, answer_payload}` and are answered with `autosave.ack`. 409 with code `attempt_closed` if the attempt is not open.
+         */
+        post: operations["issueQuizAttemptTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/storage/download": {
         parameters: {
             query?: never;
@@ -1365,6 +1651,344 @@ export interface components {
              * @description The `submitted_at` of the work that was reviewed. When given, a newer submission is not graded.
              */
             submitted_at?: string;
+        };
+        /** @enum {string} */
+        QuestionKind: "mcq" | "multi_select" | "true_false" | "short_answer" | "essay";
+        /**
+         * @description `all_or_nothing` awards the points only for exactly the correct set. `partial` awards points × (right choices − wrong choices) / correct options, never below 0.
+         * @enum {string}
+         */
+        MultiSelectScoring: "all_or_nothing" | "partial";
+        QuestionOption: {
+            /** @description Unique within the question. */
+            id: string;
+            /** @description Untrusted markdown. Sanitize before rendering. */
+            text: string;
+        };
+        /** @description The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt. */
+        QuestionPayload: {
+            options?: components["schemas"]["QuestionOption"][];
+            correct_option_id?: string;
+            correct_option_ids?: string[];
+            scoring?: components["schemas"]["MultiSelectScoring"];
+            correct_answer?: boolean;
+            accepted_answers?: string[];
+            case_sensitive?: boolean;
+            guidance?: string;
+            rubric?: string;
+        };
+        Question: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            kind: components["schemas"]["QuestionKind"];
+            /** @description Untrusted markdown. Sanitize before rendering. */
+            prompt: string;
+            payload: components["schemas"]["QuestionPayload"];
+            /** Format: double */
+            default_points: number;
+            tags: string[];
+            /** Format: uuid */
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        QuestionList: {
+            items: components["schemas"]["Question"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateQuestionRequest: {
+            kind: components["schemas"]["QuestionKind"];
+            prompt: string;
+            payload: components["schemas"]["QuestionPayload"];
+            /**
+             * Format: double
+             * @description Above 0, at most 9999.99, with two decimals. Defaults to 1.
+             */
+            default_points?: number;
+            /** @description Trimmed, lower-cased and de-duplicated. */
+            tags?: string[];
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateQuestionRequest: {
+            prompt?: string;
+            payload?: components["schemas"]["QuestionPayload"];
+            /** Format: double */
+            default_points?: number;
+            tags?: string[];
+        };
+        /**
+         * @description When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
+         * @enum {string}
+         */
+        ShowResultsMode: "immediately" | "after_close" | "never";
+        Quiz: {
+            /**
+             * Format: uuid
+             * @description The id of the activity.
+             */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            /** Format: uuid */
+            section_id: string;
+            title: string;
+            summary: string;
+            position: number;
+            is_visible: boolean;
+            /** @description Untrusted markdown. Sanitize before rendering. */
+            instructions: string;
+            /** @description Absent for no time limit. */
+            time_limit_seconds?: number;
+            /** Format: date-time */
+            open_at?: string;
+            /**
+             * Format: date-time
+             * @description No attempt can start, or run, past this time.
+             */
+            close_at?: string;
+            max_attempts: number;
+            shuffle_questions: boolean;
+            shuffle_options: boolean;
+            show_results_mode: components["schemas"]["ShowResultsMode"];
+            /**
+             * Format: double
+             * @description Attempt scores are on this scale: the points earned divided by `total_points`, times `max_score`, rounded to two decimals.
+             */
+            max_score: number;
+            question_count: number;
+            /** Format: double */
+            total_points: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        QuizQuestion: {
+            /** Format: uuid */
+            question_id: string;
+            position: number;
+            /** Format: double */
+            points: number;
+            question: components["schemas"]["Question"];
+        };
+        QuizDetail: components["schemas"]["Quiz"] & {
+            my_attempts: components["schemas"]["AttemptSummary"][];
+            /** @description For holders of `quiz:manage` only. */
+            questions?: components["schemas"]["QuizQuestion"][];
+        };
+        CreateQuizRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            instructions?: string;
+            time_limit_seconds?: number;
+            /** Format: date-time */
+            open_at?: string;
+            /**
+             * Format: date-time
+             * @description Must not be before `open_at`.
+             */
+            close_at?: string;
+            /** @default 1 */
+            max_attempts: number;
+            /** @default false */
+            shuffle_questions: boolean;
+            /** @default false */
+            shuffle_options: boolean;
+            show_results_mode?: components["schemas"]["ShowResultsMode"];
+            /**
+             * Format: double
+             * @description Above 0, at most 9999.99, with two decimals. Defaults to 100.
+             */
+            max_score?: number;
+        };
+        /** @description Omitted fields are left unchanged. `time_limit_seconds`, `open_at` and `close_at` are removed with null. */
+        UpdateQuizRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            instructions?: string;
+            time_limit_seconds?: number | null;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+            max_attempts?: number;
+            shuffle_questions?: boolean;
+            shuffle_options?: boolean;
+            show_results_mode?: components["schemas"]["ShowResultsMode"];
+            /** Format: double */
+            max_score?: number;
+        };
+        SetQuizQuestionsRequest: {
+            questions: {
+                /** Format: uuid */
+                question_id: string;
+                /**
+                 * Format: double
+                 * @description Defaults to the `default_points` of the question.
+                 */
+                points?: number;
+            }[];
+        };
+        /** @enum {string} */
+        AttemptStatus: "in_progress" | "submitted" | "auto_submitted" | "grading" | "graded";
+        /**
+         * @description Who ended the attempt: the student, the timer (`time_expired`, also when the student submits after the deadline) or an instructor.
+         * @enum {string}
+         */
+        SubmitReason: "student" | "time_expired" | "instructor";
+        AttemptSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            quiz_id: string;
+            /** Format: uuid */
+            user_id: string;
+            user?: components["schemas"]["Participant"];
+            attempt_number: number;
+            status: components["schemas"]["AttemptStatus"];
+            submit_reason?: components["schemas"]["SubmitReason"];
+            /** Format: date-time */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description Authoritative. Absent when the attempt has no time limit.
+             */
+            deadline_at?: string;
+            /** Format: date-time */
+            submitted_at?: string;
+            /** Format: double */
+            max_score: number;
+            /**
+             * Format: double
+             * @description Once graded, and for students only if the results are visible.
+             */
+            score?: number;
+            /** Format: date-time */
+            graded_at?: string;
+        };
+        AttemptQuestion: {
+            /** Format: uuid */
+            question_id: string;
+            kind: components["schemas"]["QuestionKind"];
+            /** @description Untrusted markdown. Sanitize before rendering. */
+            prompt: string;
+            /** Format: double */
+            points: number;
+            /** @description In the order fixed for this attempt. */
+            options?: components["schemas"]["QuestionOption"][];
+            guidance?: string;
+            answer_key?: components["schemas"]["QuestionPayload"];
+        };
+        /** @description By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer. */
+        AnswerPayload: {
+            option_id?: string;
+            option_ids?: string[];
+            value?: boolean;
+            text?: string;
+        };
+        AttemptResponse: {
+            /** Format: uuid */
+            question_id: string;
+            /**
+             * Format: int64
+             * @description 0 for a question that was never answered.
+             */
+            seq: number;
+            answer_payload: components["schemas"]["AnswerPayload"];
+            /** Format: date-time */
+            answered_at: string;
+            is_correct?: boolean;
+            /** Format: double */
+            points_awarded?: number;
+            feedback?: string;
+            /** Format: uuid */
+            graded_by?: string;
+            /** Format: date-time */
+            graded_at?: string;
+        };
+        Attempt: components["schemas"]["AttemptSummary"] & {
+            /** Format: date-time */
+            server_time: string;
+            /**
+             * Format: int64
+             * @description Time left at `server_time`, for an open attempt with a deadline.
+             */
+            remaining_ms?: number;
+            /** @description Whether scores, correctness, feedback and answer keys are included. */
+            results_visible: boolean;
+            questions: components["schemas"]["AttemptQuestion"][];
+            responses: components["schemas"]["AttemptResponse"][];
+        };
+        AttemptList: {
+            items: components["schemas"]["AttemptSummary"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        AnswerInput: {
+            /** Format: uuid */
+            question_id: string;
+            /**
+             * Format: int64
+             * @description Increases with every change of the answer to this question.
+             */
+            seq: number;
+            answer_payload: components["schemas"]["AnswerPayload"];
+        };
+        SaveResponsesRequest: {
+            responses: components["schemas"]["AnswerInput"][];
+        };
+        SavedResponse: {
+            /** Format: uuid */
+            question_id: string;
+            /**
+             * Format: int64
+             * @description The stored `seq`, which may be newer than the one sent.
+             */
+            seq: number;
+            /** Format: date-time */
+            saved_at: string;
+            /** @description False when a newer answer was already stored. */
+            applied: boolean;
+        };
+        SaveResponsesResult: {
+            saved: components["schemas"]["SavedResponse"][];
+            /** Format: date-time */
+            server_time: string;
+        };
+        GradeResponseRequest: {
+            /**
+             * Format: double
+             * @description From 0 to the points of the question, with two decimals.
+             */
+            points_awarded: number;
+            feedback?: string;
+        };
+        ForceSubmitRequest: {
+            /** @description Omit to close every open attempt of the quiz. */
+            attempt_ids?: string[];
+        };
+        ForceSubmitResult: {
+            attempt_ids: string[];
+        };
+        RealtimeTicket: {
+            ticket: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description The WebSocket path on the API server. */
+            path: string;
+            subprotocols: string[];
         };
     };
     responses: {
@@ -2818,6 +3442,524 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Submission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listQuestions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                kind?: components["schemas"]["QuestionKind"];
+                /** @description Only questions carrying this tag. Tags are compared in lower case. */
+                tag?: string;
+                /** @description Case-insensitive substring of the prompt. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of questions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Question created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The question */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Question deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Question updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuizRequest"];
+            };
+        };
+        responses: {
+            /** @description Quiz created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The quiz */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQuizRequest"];
+            };
+        };
+        responses: {
+            /** @description Quiz updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setQuizQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetQuizQuestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description The quiz with its new questions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listQuizAttempts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                status?: components["schemas"]["AttemptStatus"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of attempts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startQuizAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open attempt, resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            /** @description A new attempt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    forceSubmitQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ForceSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description The attempts that were closed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForceSubmitResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getQuizAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    saveQuizResponses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveResponsesRequest"];
+            };
+        };
+        responses: {
+            /** @description What is stored now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveResponsesResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    submitQuizAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The submitted attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    gradeQuizResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradeResponseRequest"];
+            };
+        };
+        responses: {
+            /** @description The attempt with the new grade */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    issueQuizAttemptTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A single-use ticket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealtimeTicket"];
                 };
             };
             400: components["responses"]["BadRequest"];

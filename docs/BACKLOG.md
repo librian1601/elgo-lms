@@ -34,7 +34,7 @@
 - [x] **M4-01:** Question Bank schema (`questions` with `payload JSONB` for MCQ/Multi/TF/Short/Essay, tags, course scoping).
 - [x] **M4-02:** Quiz & Attempt schema (`quizzes`, `quiz_questions`, `quiz_attempts`, `quiz_responses`) with idempotency sequence numbers.
 - [x] **M4-03:** Implement `platform/realtime` WebSocket hub backed by Redis Pub/Sub (timer heartbeat, force-submit signal, connection state).
-- [ ] **M4-04:** Implement Quiz auto-grader (objective types) + manual grading queue (essay) + publish `quiz.graded` event.
+- [x] **M4-04:** Implement Quiz auto-grader (objective types) + manual grading queue (essay) + publish `quiz.graded` event.
 - [ ] **M4-05:** Frontend Offline-First Exam Runner: IndexedDB local queue, debounced autosave, network status banner, timer sync.
 - [ ] **M4-06:** Load test exam submission endpoint (simulate 1,000+ concurrent attempts locally via `k6` or Go benchmark).
 

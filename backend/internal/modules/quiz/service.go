@@ -1,0 +1,660 @@
+package quiz
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+)
+
+// Querier is the persistence the service needs.
+type Querier interface {
+	CreateQuestion(ctx context.Context, question Question) (Question, error)
+	// GetQuestion and LockQuestion find live questions only.
+	GetQuestion(ctx context.Context, id uuid.UUID) (Question, error)
+	LockQuestion(ctx context.Context, id uuid.UUID) (Question, error)
+	UpdateQuestion(ctx context.Context, question Question) (Question, error)
+	DeleteQuestion(ctx context.Context, id uuid.UUID) error
+	ListQuestions(ctx context.Context, courseID uuid.UUID, filter QuestionFilter, page Page) ([]Question, int64, error)
+	// QuizzesUsingQuestion lists live and deleted quizzes alike.
+	QuizzesUsingQuestion(ctx context.Context, questionID uuid.UUID) ([]uuid.UUID, error)
+	// LockCourseQuestions returns the live questions of the course among ids and
+	// keeps them from being deleted until commit.
+	LockCourseQuestions(ctx context.Context, courseID uuid.UUID, ids []uuid.UUID) ([]Question, error)
+	// QuestionsByID includes deleted questions.
+	QuestionsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Question, error)
+
+	CreateQuiz(ctx context.Context, settings Settings) (Settings, error)
+	GetQuiz(ctx context.Context, quizID uuid.UUID) (Settings, error)
+	// LockQuizForShare keeps the settings and the question list unchanged until
+	// commit; LockQuizForUpdate is taken to change them.
+	LockQuizForShare(ctx context.Context, quizID uuid.UUID) (Settings, error)
+	LockQuizForUpdate(ctx context.Context, quizID uuid.UUID) (Settings, error)
+	UpdateQuiz(ctx context.Context, settings Settings) (Settings, error)
+	ListQuizQuestions(ctx context.Context, quizID uuid.UUID) ([]QuizQuestion, error)
+	ReplaceQuizQuestions(ctx context.Context, quizID uuid.UUID, listed []QuizQuestion) error
+	QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error)
+
+	// LockAttemptSlot serializes the starts of one user in one quiz until commit.
+	LockAttemptSlot(ctx context.Context, quizID, userID uuid.UUID) error
+	GetOpenAttempt(ctx context.Context, quizID, userID uuid.UUID) (Attempt, error)
+	// LastAttemptNumber is 0 before the first attempt.
+	LastAttemptNumber(ctx context.Context, quizID, userID uuid.UUID) (int32, error)
+	CreateAttempt(ctx context.Context, attempt Attempt) (Attempt, error)
+	GetAttempt(ctx context.Context, id uuid.UUID) (Attempt, error)
+	// LockAttemptForShare lets answers be saved in parallel, but not while the
+	// attempt is closed or graded, which takes LockAttemptForUpdate.
+	LockAttemptForShare(ctx context.Context, id uuid.UUID) (Attempt, error)
+	LockAttemptForUpdate(ctx context.Context, id uuid.UUID) (Attempt, error)
+	// ClaimExpiredAttempt locks the open attempt whose deadline passed before
+	// cutoff the longest ago, skipping locked ones. apperr.ErrNotFound if none.
+	ClaimExpiredAttempt(ctx context.Context, cutoff time.Time) (Attempt, error)
+	// OpenAttemptIDs lists the open attempts of the quiz among ids, or all of
+	// them for empty ids.
+	OpenAttemptIDs(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
+	ListUserAttempts(ctx context.Context, quizID, userID uuid.UUID) ([]Attempt, error)
+	// ListQuizAttempts returns every status when status is empty.
+	ListQuizAttempts(ctx context.Context, quizID uuid.UUID, status string, page Page) ([]Attempt, int64, error)
+	AttemptTimers(ctx context.Context, ids []uuid.UUID) ([]Timer, error)
+	CloseAttempt(ctx context.Context, attempt Attempt) (Attempt, error)
+	GradeAttempt(ctx context.Context, id uuid.UUID, score float64, gradedAt time.Time) (Attempt, error)
+
+	SaveResponse(ctx context.Context, attemptID uuid.UUID, input AnswerInput) (Saved, error)
+	ListResponses(ctx context.Context, attemptID uuid.UUID) ([]Response, error)
+	AddBlankResponses(ctx context.Context, attemptID uuid.UUID, questionIDs []uuid.UUID) error
+	AutoGrade(ctx context.Context, attemptID uuid.UUID, gradedAt time.Time, grades []AutoGrade) error
+	GradeResponse(ctx context.Context, attemptID, questionID uuid.UUID, grade ManualGrade) (Response, error)
+
+	// CreateActivity and UpdateActivity are carried out by the activity module
+	// and work inside InTx only.
+	CreateActivity(ctx context.Context, activity Activity) (Activity, error)
+	UpdateActivity(ctx context.Context, id uuid.UUID, changes ActivityChanges) (Activity, error)
+}
+
+// Store is a Querier that can also run transactions.
+type Store interface {
+	Querier
+	InTx(ctx context.Context, fn func(Querier) error) error
+}
+
+// Activities answers for the activity module outside of transactions.
+type Activities interface {
+	// Find returns a live activity of a live course.
+	Find(ctx context.Context, activityID uuid.UUID) (Activity, error)
+	// View is Find for a reader: apperr.ErrForbidden without access to the
+	// content, apperr.ErrNotFound if it is hidden from the user.
+	View(ctx context.Context, userID, activityID uuid.UUID) (Activity, error)
+	// AuthorizeSection checks that the user may add activities to the section.
+	AuthorizeSection(ctx context.Context, actorID, courseID, sectionID uuid.UUID) error
+	// AnnounceCreated and AnnounceUpdated publish the activity events, after the
+	// commit.
+	AnnounceCreated(ctx context.Context, activity Activity, actorID uuid.UUID)
+	AnnounceUpdated(ctx context.Context, activity Activity, actorID uuid.UUID)
+}
+
+// Courses answers for the course module.
+type Courses interface {
+	// Live is apperr.ErrNotFound for a course that does not exist or was deleted.
+	Live(ctx context.Context, courseID uuid.UUID) error
+}
+
+// Enrolments answers for the course module.
+type Enrolments interface {
+	// ActivelyEnrolled reports whether the user has an active enrolment.
+	ActivelyEnrolled(ctx context.Context, courseID, userID uuid.UUID) (bool, error)
+}
+
+// Directory looks users up. Unknown and deleted users are absent from the result.
+type Directory interface {
+	Participants(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Participant, error)
+}
+
+// Authorizer is satisfied by *rbac.Checker.
+type Authorizer interface {
+	Can(ctx context.Context, userID uuid.UUID, capability string, contextType rbac.ContextType, contextID *uuid.UUID) (bool, error)
+}
+
+// Publisher is satisfied by *eventbus.Bus.
+type Publisher interface {
+	PublishAsync(ctx context.Context, event eventbus.Event) error
+}
+
+// Signals reaches the clients connected to a room; *realtime.Hub satisfies it.
+// Delivery is best effort: whatever it announces is already stored.
+type Signals interface {
+	ForceSubmit(ctx context.Context, room string, attemptID uuid.UUID, reason string) error
+}
+
+// Tickets issues the credentials that open the live exam WebSocket;
+// *realtime.RedisTicketStore satisfies it.
+type Tickets interface {
+	Issue(ctx context.Context, userID uuid.UUID) (string, error)
+}
+
+// Dependencies are what a Service works with. All are required.
+type Dependencies struct {
+	Store      Store
+	Activities Activities
+	Courses    Courses
+	Enrolments Enrolments
+	Directory  Directory
+	Authorizer Authorizer
+	Publisher  Publisher
+	Signals    Signals
+	Tickets    Tickets
+	Logger     *slog.Logger
+}
+
+// Service holds the quiz business rules and permission checks.
+type Service struct {
+	store      Store
+	activities Activities
+	courses    Courses
+	enrolments Enrolments
+	directory  Directory
+	authorizer Authorizer
+	publisher  Publisher
+	signals    Signals
+	tickets    Tickets
+	logger     *slog.Logger
+	now        func() time.Time
+	shuffle    shuffleFunc
+}
+
+// NewService creates a Service.
+func NewService(deps Dependencies) *Service {
+	return &Service{
+		store: deps.Store, activities: deps.Activities, courses: deps.Courses,
+		enrolments: deps.Enrolments, directory: deps.Directory, authorizer: deps.Authorizer,
+		publisher: deps.Publisher, signals: deps.Signals, tickets: deps.Tickets,
+		logger: deps.Logger, now: time.Now, shuffle: cryptoShuffle,
+	}
+}
+
+// clock is the current time as the database stores it.
+func (s *Service) clock() time.Time {
+	return s.now().UTC().Truncate(time.Microsecond)
+}
+
+// ---- permissions ----
+
+func (s *Service) can(ctx context.Context, userID uuid.UUID, capability string, contextType rbac.ContextType, id uuid.UUID) (bool, error) {
+	return s.authorizer.Can(ctx, userID, capability, contextType, &id)
+}
+
+func (s *Service) require(ctx context.Context, userID uuid.UUID, capability string, contextType rbac.ContextType, id uuid.UUID) error {
+	allowed, err := s.can(ctx, userID, capability, contextType, id)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return fmt.Errorf("quiz: missing %s: %w", capability, apperr.ErrForbidden)
+	}
+	return nil
+}
+
+// manageBank checks that the user may edit the question bank of a live course.
+func (s *Service) manageBank(ctx context.Context, userID, courseID uuid.UUID) error {
+	if err := s.courses.Live(ctx, courseID); err != nil {
+		return err
+	}
+	return s.require(ctx, userID, CapManage, rbac.ContextCourse, courseID)
+}
+
+// isStaff reports whether the user sees every result of the quiz.
+func (s *Service) isStaff(ctx context.Context, userID, quizID uuid.UUID) (bool, error) {
+	for _, capability := range []string{CapGrade, CapManage} {
+		allowed, err := s.can(ctx, userID, capability, rbac.ContextActivity, quizID)
+		if err != nil || allowed {
+			return allowed, err
+		}
+	}
+	return false, nil
+}
+
+// isQuiz turns an activity of another kind into apperr.ErrNotFound.
+func isQuiz(activity Activity) error {
+	if activity.Kind != kindQuiz {
+		return fmt.Errorf("quiz: activity is a %s: %w", activity.Kind, apperr.ErrNotFound)
+	}
+	return nil
+}
+
+// readable loads a quiz for a user who may read it.
+func (s *Service) readable(ctx context.Context, userID, quizID uuid.UUID) (Quiz, error) {
+	activity, err := s.activities.View(ctx, userID, quizID)
+	if err != nil {
+		return Quiz{}, err
+	}
+	return s.load(ctx, activity)
+}
+
+// privileged loads a quiz for a user holding the capability on it.
+func (s *Service) privileged(ctx context.Context, userID, quizID uuid.UUID, capability string) (Quiz, error) {
+	activity, err := s.activities.Find(ctx, quizID)
+	if err != nil {
+		return Quiz{}, err
+	}
+	if err = isQuiz(activity); err != nil {
+		return Quiz{}, err
+	}
+	if err = s.require(ctx, userID, capability, rbac.ContextActivity, activity.ID); err != nil {
+		return Quiz{}, err
+	}
+	return s.load(ctx, activity)
+}
+
+func (s *Service) load(ctx context.Context, activity Activity) (Quiz, error) {
+	if err := isQuiz(activity); err != nil {
+		return Quiz{}, err
+	}
+	settings, err := s.store.GetQuiz(ctx, activity.ID)
+	if err != nil {
+		return Quiz{}, err
+	}
+	return Quiz{Activity: activity, Settings: settings}, nil
+}
+
+// ---- question bank ----
+
+// CreateQuestion adds a question to the bank of a course.
+func (s *Service) CreateQuestion(ctx context.Context, actorID, courseID uuid.UUID, input NewQuestion) (Question, error) {
+	question, err := normalizeQuestion(Question{
+		CourseID: courseID, Kind: input.Kind, Prompt: input.Prompt, Payload: input.Payload,
+		DefaultPoints: valueOr(input.DefaultPoints, DefaultPoints), Tags: input.Tags, CreatedBy: actorID,
+	})
+	if err != nil {
+		return Question{}, err
+	}
+	if err = s.manageBank(ctx, actorID, courseID); err != nil {
+		return Question{}, fmt.Errorf("quiz.CreateQuestion: %w", err)
+	}
+	if question.ID, err = uuid.NewV7(); err != nil {
+		return Question{}, fmt.Errorf("quiz.CreateQuestion: %w", err)
+	}
+	created, err := s.store.CreateQuestion(ctx, question)
+	if err != nil {
+		return Question{}, fmt.Errorf("quiz.CreateQuestion: %w", err)
+	}
+	return created, nil
+}
+
+// bankQuestion loads a live question for a user who may edit its bank.
+func (s *Service) bankQuestion(ctx context.Context, actorID, questionID uuid.UUID) (Question, error) {
+	question, err := s.store.GetQuestion(ctx, questionID)
+	if err != nil {
+		return Question{}, err
+	}
+	if err = s.manageBank(ctx, actorID, question.CourseID); err != nil {
+		return Question{}, err
+	}
+	return question, nil
+}
+
+// GetQuestion returns a question with its answer key.
+func (s *Service) GetQuestion(ctx context.Context, actorID, questionID uuid.UUID) (Question, error) {
+	question, err := s.bankQuestion(ctx, actorID, questionID)
+	if err != nil {
+		return Question{}, fmt.Errorf("quiz.GetQuestion: %w", err)
+	}
+	return question, nil
+}
+
+// ListQuestions returns a page of the bank of a course, newest first.
+func (s *Service) ListQuestions(ctx context.Context, actorID, courseID uuid.UUID, filter QuestionFilter, page Page) (QuestionPage, error) {
+	filter, err := normalizeFilter(filter)
+	if err != nil {
+		return QuestionPage{}, err
+	}
+	if err = s.manageBank(ctx, actorID, courseID); err != nil {
+		return QuestionPage{}, fmt.Errorf("quiz.ListQuestions: %w", err)
+	}
+	questions, total, err := s.store.ListQuestions(ctx, courseID, filter, page)
+	if err != nil {
+		return QuestionPage{}, fmt.Errorf("quiz.ListQuestions: %w", err)
+	}
+	return QuestionPage{Items: questions, Total: total, Page: page}, nil
+}
+
+// UpdateQuestion changes a question. The kind is fixed. Attempts already graded
+// keep their grades; attempts graded later use the question as it is then.
+func (s *Service) UpdateQuestion(ctx context.Context, actorID, questionID uuid.UUID, changes QuestionChanges) (Question, error) {
+	if _, err := s.bankQuestion(ctx, actorID, questionID); err != nil {
+		return Question{}, fmt.Errorf("quiz.UpdateQuestion: %w", err)
+	}
+	var updated Question
+	err := s.store.InTx(ctx, func(q Querier) error {
+		question, txErr := q.LockQuestion(ctx, questionID)
+		if txErr != nil {
+			return txErr
+		}
+		apply(&question.Prompt, changes.Prompt)
+		apply(&question.Payload, changes.Payload)
+		apply(&question.DefaultPoints, changes.DefaultPoints)
+		apply(&question.Tags, changes.Tags)
+		if question, txErr = normalizeQuestion(question); txErr != nil {
+			return txErr
+		}
+		updated, txErr = q.UpdateQuestion(ctx, question)
+		return txErr
+	})
+	if err != nil {
+		return Question{}, fmt.Errorf("quiz.UpdateQuestion: %w", err)
+	}
+	return updated, nil
+}
+
+// DeleteQuestion removes a question from the bank, unless a live quiz lists it.
+// Attempts keep the questions they were given.
+func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID uuid.UUID) error {
+	if _, err := s.bankQuestion(ctx, actorID, questionID); err != nil {
+		return fmt.Errorf("quiz.DeleteQuestion: %w", err)
+	}
+	// Which quizzes are live is answered by the activity module, outside of the
+	// transaction; a quiz deleted once stays deleted.
+	checked, err := s.store.QuizzesUsingQuestion(ctx, questionID)
+	if err != nil {
+		return fmt.Errorf("quiz.DeleteQuestion: %w", err)
+	}
+	for _, quizID := range checked {
+		_, findErr := s.activities.Find(ctx, quizID)
+		if findErr == nil {
+			return apperr.Conflict(CodeQuestionInUse, "a quiz uses this question, remove it from the quiz first")
+		}
+		if !errors.Is(findErr, apperr.ErrNotFound) {
+			return fmt.Errorf("quiz.DeleteQuestion: %w", findErr)
+		}
+	}
+
+	err = s.store.InTx(ctx, func(q Querier) error {
+		// The row lock keeps quizzes from adding the question until commit.
+		if _, txErr := q.LockQuestion(ctx, questionID); txErr != nil {
+			return txErr
+		}
+		using, txErr := q.QuizzesUsingQuestion(ctx, questionID)
+		if txErr != nil {
+			return txErr
+		}
+		for _, quizID := range using {
+			if !slices.Contains(checked, quizID) {
+				return apperr.Conflict(CodeQuestionInUse, "a quiz uses this question, remove it from the quiz first")
+			}
+		}
+		return q.DeleteQuestion(ctx, questionID)
+	})
+	if err != nil {
+		return fmt.Errorf("quiz.DeleteQuestion: %w", err)
+	}
+	return nil
+}
+
+// ---- quizzes ----
+
+// CreateQuiz appends a quiz to a section. The activity and its settings are
+// written in one transaction.
+func (s *Service) CreateQuiz(ctx context.Context, actorID, courseID, sectionID uuid.UUID, input NewQuiz) (QuizDetail, error) {
+	settings, err := normalizeSettings(Settings{
+		Instructions: input.Instructions, TimeLimitSeconds: input.TimeLimitSeconds,
+		OpenAt: input.OpenAt, CloseAt: input.CloseAt,
+		MaxAttempts:      valueOr(input.MaxAttempts, DefaultMaxAttempts),
+		ShuffleQuestions: input.ShuffleQuestions, ShuffleOptions: input.ShuffleOptions,
+		ShowResultsMode: valueOr(input.ShowResultsMode, ResultsAfterClose),
+		MaxScore:        valueOr(input.MaxScore, DefaultMaxScore),
+	})
+	if err != nil {
+		return QuizDetail{}, err
+	}
+	// activity:manage on the section, then quiz:manage on the course.
+	if err = s.activities.AuthorizeSection(ctx, actorID, courseID, sectionID); err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.CreateQuiz: %w", err)
+	}
+	if err = s.require(ctx, actorID, CapManage, rbac.ContextCourse, courseID); err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.CreateQuiz: %w", err)
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.CreateQuiz: %w", err)
+	}
+
+	var created Quiz
+	err = s.store.InTx(ctx, func(q Querier) (txErr error) {
+		created.Activity, txErr = q.CreateActivity(ctx, Activity{
+			ID: id, CourseID: courseID, SectionID: sectionID, Kind: kindQuiz,
+			Title: input.Title, Summary: input.Summary, IsVisible: input.IsVisible, CreatedBy: actorID,
+		})
+		if txErr != nil {
+			return txErr
+		}
+		settings.ActivityID = created.Activity.ID
+		created.Settings, txErr = q.CreateQuiz(ctx, settings)
+		return txErr
+	})
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.CreateQuiz: %w", err)
+	}
+
+	s.activities.AnnounceCreated(ctx, created.Activity, actorID)
+	return QuizDetail{Quiz: created, MyAttempts: []Attempt{}, Questions: []QuizQuestionDetail{}}, nil
+}
+
+// GetQuiz returns a quiz with the caller's attempts, and its questions for the
+// holders of quiz:manage.
+func (s *Service) GetQuiz(ctx context.Context, userID, quizID uuid.UUID) (QuizDetail, error) {
+	found, err := s.readable(ctx, userID, quizID)
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.GetQuiz: %w", err)
+	}
+	detail, err := s.detail(ctx, userID, found)
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.GetQuiz: %w", err)
+	}
+	return detail, nil
+}
+
+func (s *Service) detail(ctx context.Context, userID uuid.UUID, found Quiz) (QuizDetail, error) {
+	detail := QuizDetail{Quiz: found}
+	listed, err := s.store.ListQuizQuestions(ctx, found.Activity.ID)
+	if err != nil {
+		return QuizDetail{}, err
+	}
+	detail.QuestionCount = len(listed)
+	for _, entry := range listed {
+		detail.TotalPoints += entry.Points
+	}
+	detail.TotalPoints = round2(detail.TotalPoints)
+
+	if detail.MyAttempts, err = s.store.ListUserAttempts(ctx, found.Activity.ID, userID); err != nil {
+		return QuizDetail{}, err
+	}
+	staff, err := s.isStaff(ctx, userID, found.Activity.ID)
+	if err != nil {
+		return QuizDetail{}, err
+	}
+	now := s.clock()
+	for i, attempt := range detail.MyAttempts {
+		if !staff && !resultsVisible(found.Settings.ShowResultsMode, found.Settings.CloseAt, attempt.Status, now) {
+			detail.MyAttempts[i].Score = nil
+		}
+	}
+
+	manager, err := s.can(ctx, userID, CapManage, rbac.ContextActivity, found.Activity.ID)
+	if err != nil || !manager {
+		return detail, err
+	}
+	ids := make([]uuid.UUID, len(listed))
+	for i, entry := range listed {
+		ids[i] = entry.QuestionID
+	}
+	questions, err := s.store.QuestionsByID(ctx, ids)
+	if err != nil {
+		return QuizDetail{}, err
+	}
+	detail.Questions = make([]QuizQuestionDetail, 0, len(listed))
+	for _, entry := range listed {
+		if question, ok := questions[entry.QuestionID]; ok {
+			detail.Questions = append(detail.Questions, QuizQuestionDetail{QuizQuestion: entry, Question: question})
+		}
+	}
+	return detail, nil
+}
+
+// UpdateQuiz changes a quiz. Running attempts keep the deadline, points and
+// maximum score they started with.
+func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, changes QuizChanges) (QuizDetail, error) {
+	current, err := s.privileged(ctx, actorID, quizID, CapManage)
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.UpdateQuiz: %w", err)
+	}
+	// The title, summary and visibility belong to the activity.
+	if !changes.Activity.empty() {
+		if err = s.require(ctx, actorID, CapActivityManage, rbac.ContextActivity, quizID); err != nil {
+			return QuizDetail{}, fmt.Errorf("quiz.UpdateQuiz: %w", err)
+		}
+	}
+
+	updated := Quiz{Activity: current.Activity}
+	err = s.store.InTx(ctx, func(q Querier) (txErr error) {
+		// The activity row is locked before the quiz row.
+		if !changes.Activity.empty() {
+			if updated.Activity, txErr = q.UpdateActivity(ctx, quizID, changes.Activity); txErr != nil {
+				return txErr
+			}
+		}
+		settings, txErr := q.LockQuizForUpdate(ctx, quizID)
+		if txErr != nil {
+			return txErr
+		}
+		apply(&settings.Instructions, changes.Instructions)
+		apply(&settings.MaxAttempts, changes.MaxAttempts)
+		apply(&settings.ShuffleQuestions, changes.ShuffleQuestions)
+		apply(&settings.ShuffleOptions, changes.ShuffleOptions)
+		apply(&settings.ShowResultsMode, changes.ShowResultsMode)
+		apply(&settings.MaxScore, changes.MaxScore)
+		if changes.TimeLimitSeconds.Set {
+			settings.TimeLimitSeconds = changes.TimeLimitSeconds.Value
+		}
+		if changes.OpenAt.Set {
+			settings.OpenAt = changes.OpenAt.Value
+		}
+		if changes.CloseAt.Set {
+			settings.CloseAt = changes.CloseAt.Value
+		}
+		if settings, txErr = normalizeSettings(settings); txErr != nil {
+			return txErr
+		}
+		updated.Settings, txErr = q.UpdateQuiz(ctx, settings)
+		return txErr
+	})
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.UpdateQuiz: %w", err)
+	}
+
+	if !changes.Activity.empty() {
+		s.activities.AnnounceUpdated(ctx, updated.Activity, actorID)
+	}
+	detail, err := s.detail(ctx, actorID, updated)
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.UpdateQuiz: %w", err)
+	}
+	return detail, nil
+}
+
+// SetQuizQuestions replaces the questions of a quiz, in the order given. They
+// must be live questions of the quiz's course, and the quiz must not have been
+// attempted yet: attempts are graded against the list they started with.
+func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUID, choices []QuestionChoice) (QuizDetail, error) {
+	if len(choices) > maxQuizQuestions {
+		return QuizDetail{}, apperr.Invalid("questions", "at most 500 questions")
+	}
+	ids := make([]uuid.UUID, len(choices))
+	for i, choice := range choices {
+		if slices.Contains(ids[:i], choice.QuestionID) {
+			return QuizDetail{}, apperr.Invalid("questions", "lists a question twice")
+		}
+		if choice.Points != nil {
+			if err := checkPoints("points", *choice.Points); err != nil {
+				return QuizDetail{}, err
+			}
+		}
+		ids[i] = choice.QuestionID
+	}
+	found, err := s.privileged(ctx, actorID, quizID, CapManage)
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.SetQuizQuestions: %w", err)
+	}
+
+	err = s.store.InTx(ctx, func(q Querier) error {
+		if _, txErr := q.LockQuizForUpdate(ctx, quizID); txErr != nil {
+			return txErr
+		}
+		attempted, txErr := q.QuizHasAttempts(ctx, quizID)
+		if txErr != nil {
+			return txErr
+		}
+		if attempted {
+			return apperr.Conflict(CodeQuizHasAttempts, "the quiz has attempts, its questions can no longer change")
+		}
+		live, txErr := q.LockCourseQuestions(ctx, found.Activity.CourseID, ids)
+		if txErr != nil {
+			return txErr
+		}
+		byID := make(map[uuid.UUID]Question, len(live))
+		for _, question := range live {
+			byID[question.ID] = question
+		}
+		listed := make([]QuizQuestion, len(choices))
+		for i, choice := range choices {
+			question, ok := byID[choice.QuestionID]
+			if !ok {
+				return apperr.Invalid("questions", "question "+choice.QuestionID.String()+
+					" is not in the question bank of this course")
+			}
+			listed[i] = QuizQuestion{
+				QuestionID: question.ID, Position: int32(i), // #nosec G115 -- at most maxQuizQuestions
+				Points: valueOr(choice.Points, question.DefaultPoints),
+			}
+		}
+		return q.ReplaceQuizQuestions(ctx, quizID, listed)
+	})
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.SetQuizQuestions: %w", err)
+	}
+
+	detail, err := s.detail(ctx, actorID, found)
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.SetQuizQuestions: %w", err)
+	}
+	return detail, nil
+}
+
+// ---- helpers ----
+
+// publish is called only after a successful commit. Failures are logged because
+// the change itself already happened.
+func (s *Service) publish(ctx context.Context, event eventbus.Event) {
+	if err := s.publisher.PublishAsync(ctx, event); err != nil {
+		s.logger.ErrorContext(ctx, "publish event",
+			slog.String("event", event.EventName()), slog.Any("error", err))
+	}
+}
+
+func apply[T any](target, value *T) {
+	if value != nil {
+		*target = *value
+	}
+}
+
+func valueOr[T any](value *T, fallback T) T {
+	if value != nil {
+		return *value
+	}
+	return fallback
+}

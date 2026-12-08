@@ -29,6 +29,12 @@ tags:
     description: Learning materials inside course sections
   - name: Assignments
     description: Assignments, submissions and grading
+  - name: Questions
+    description: Question banks of courses
+  - name: Quizzes
+    description: Quizzes and their questions
+  - name: Quiz attempts
+    description: Timed attempts, autosave, submission and grading
   - name: Storage
     description: Signed file downloads
 
@@ -1670,6 +1676,713 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/questions:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Questions
+      operationId: listQuestions
+      summary: List the question bank of a course
+      description: >-
+        Requires `quiz:manage` on the course. Newest first. Deleted questions
+        are not listed. Answer keys are included: this is the authoring view.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/QuestionKind"
+        - name: tag
+          in: query
+          required: false
+          description: Only questions carrying this tag. Tags are compared in lower case.
+          schema:
+            type: string
+            maxLength: 50
+        - name: search
+          in: query
+          required: false
+          description: Case-insensitive substring of the prompt.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        "200":
+          description: A page of questions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Questions
+      operationId: createQuestion
+      summary: Add a question to the bank
+      description: >-
+        Requires `quiz:manage` on the course. `payload` is checked against
+        `kind`; see `QuestionPayload`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateQuestionRequest"
+      responses:
+        "201":
+          description: Question created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/questions/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Questions
+      operationId: getQuestion
+      summary: Get a question
+      description: Requires `quiz:manage` on the course of the question.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The question
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Questions
+      operationId: updateQuestion
+      summary: Update a question
+      description: >-
+        Requires `quiz:manage` on the course of the question. The kind cannot
+        change. A new `payload` replaces the old one whole. Attempts already
+        submitted are not regraded; open attempts are graded with the key as
+        it is when they are submitted.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateQuestionRequest"
+      responses:
+        "200":
+          description: Question updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Questions
+      operationId: deleteQuestion
+      summary: Delete a question
+      description: >-
+        Requires `quiz:manage` on the course of the question. The question is
+        hidden from the bank but kept for the attempts that used it. 409 with
+        code `question_in_use` while a quiz that was not deleted lists it.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Question deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/quizzes:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quizzes
+      operationId: createQuiz
+      summary: Add a quiz
+      description: >-
+        Requires `quiz:manage` and `activity:manage` on the course. Appends
+        an activity of kind `quiz` to the section, without questions. It is
+        deleted and reordered like any other activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateQuizRequest"
+      responses:
+        "201":
+          description: Quiz created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Quizzes
+      operationId: getQuiz
+      summary: Get a quiz
+      description: >-
+        For participants and staff of the course, and holders of
+        `activity:read` on the activity. Includes the caller's own attempts.
+        Holders of `quiz:manage` also get the questions with their answer keys.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The quiz
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Quizzes
+      operationId: updateQuiz
+      summary: Update a quiz
+      description: >-
+        Requires `quiz:manage` on the activity, and `activity:manage` to
+        change the title, summary or visibility. Attempts already started
+        keep their deadline and maximum score.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateQuizRequest"
+      responses:
+        "200":
+          description: Quiz updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/questions:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Quizzes
+      operationId: setQuizQuestions
+      summary: Replace the questions of a quiz
+      description: >-
+        Requires `quiz:manage` on the activity. The list replaces the old one
+        in one transaction, in the order given. Every question must belong to
+        the course of the quiz and not be deleted. 409 with code
+        `quiz_has_attempts` once anyone has started the quiz, and
+        `question_removed` if a question disappeared while saving.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetQuizQuestionsRequest"
+      responses:
+        "200":
+          description: The quiz with its new questions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/attempts:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Quiz attempts
+      operationId: listQuizAttempts
+      summary: List the attempts of a quiz
+      description: >-
+        Requires `quiz:grade` on the activity. Oldest first. Filter with
+        `status=grading` for the attempts whose essays wait for a grade.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/AttemptStatus"
+      responses:
+        "200":
+          description: A page of attempts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttemptList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Quiz attempts
+      operationId: startQuizAttempt
+      summary: Start or resume my attempt
+      description: >-
+        Requires read access to the quiz, `quiz:attempt` on the activity and
+        an active enrolment in the course. Returns the caller's open attempt
+        if there is one (200), or starts a new one (201). The server fixes the
+        deadline and the order of questions and options when it starts.
+        409 with code `quiz_not_open`, `quiz_closed`, `no_attempts_left` or
+        `quiz_empty`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The open attempt, resumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "201":
+          description: A new attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/force-submit:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz attempts
+      operationId: forceSubmitQuiz
+      summary: Close open attempts now
+      description: >-
+        Requires `quiz:grade` on the activity. Submits and grades the open
+        attempts, all of them or those listed, as `instructor`. Each attempt
+        is closed in the database before its students are told over the
+        WebSocket, so a student who is offline finds it closed on reconnect.
+        Attempts that are not open are skipped.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForceSubmitRequest"
+      responses:
+        "200":
+          description: The attempts that were closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForceSubmitResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quiz-attempts/{attemptId}:
+    parameters:
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Quiz attempts
+      operationId: getQuizAttempt
+      summary: Get an attempt
+      description: >-
+        For the student who owns the attempt and holders of `quiz:grade` on
+        the quiz. Questions come in the order of the attempt, with their
+        saved answers and the `seq` of each. Students never get answer keys
+        while the attempt is open, and afterwards only as `show_results_mode`
+        allows.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quiz-attempts/{attemptId}/responses:
+    parameters:
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Quiz attempts
+      operationId: saveQuizResponses
+      summary: Save answers
+      description: >-
+        The HTTP fallback of the WebSocket `autosave` message; both save the
+        same way. Only the owner, while the attempt is open: until
+        `deadline_at` plus a grace period of 3 seconds. An answer is stored
+        only if its `seq` is higher than the stored one; an older one is
+        ignored without error, and `seq` in the result is then the newer
+        stored value. Clients may drop every queued answer whose `seq` is at
+        most the returned one. 409 with code `attempt_closed` once the attempt
+        is closed or its time is up.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveResponsesRequest"
+      responses:
+        "200":
+          description: What is stored now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaveResponsesResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quiz-attempts/{attemptId}/submit:
+    parameters:
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz attempts
+      operationId: submitQuizAttempt
+      summary: Submit my attempt
+      description: >-
+        Only the owner. Grades the objective questions at once. Without
+        essays the attempt ends `graded`; otherwise it waits in `grading`
+        until every answered essay is graded. Unanswered questions score 0.
+        Submitting again returns the attempt unchanged.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The submitted attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quiz-attempts/{attemptId}/responses/{questionId}/grade:
+    parameters:
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: questionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Quiz attempts
+      operationId: gradeQuizResponse
+      summary: Grade an essay answer
+      description: >-
+        Requires `quiz:grade` on the quiz. Only essay questions are graded by
+        hand. Once every essay of the attempt has a grade, the attempt becomes
+        `graded`; grading again recomputes the score. 409 with code
+        `attempt_not_submitted` while the attempt is open.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GradeResponseRequest"
+      responses:
+        "200":
+          description: The attempt with the new grade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quiz-attempts/{attemptId}/ws-ticket:
+    parameters:
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz attempts
+      operationId: issueQuizAttemptTicket
+      summary: Get a ticket for the live exam socket
+      description: >-
+        For the owner of an open attempt and holders of `quiz:grade` on the
+        quiz. The ticket opens the WebSocket at `path` once, within 30
+        seconds, from the frontend origin. Offer `subprotocols` as given,
+        for example `new WebSocket(origin + path, subprotocols)`; fetch a new
+        ticket before every reconnect. The socket joins the rooms of the
+        attempt and of the quiz, sends `timer.sync` when it opens and then
+        periodically, and `exam.force_submit` once the attempt is closed or
+        its time is up. Its `autosave` messages carry
+        `{question_id, seq, answer_payload}` and are answered with
+        `autosave.ack`. 409 with code `attempt_closed` if the attempt is
+        not open.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: A single-use ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeTicket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/storage/download:
     get:
       tags:
@@ -3189,3 +3902,810 @@ components:
           description: >-
             The `submitted_at` of the work that was reviewed. When given, a newer
             submission is not graded.
+
+    QuestionKind:
+      type: string
+      enum:
+        - mcq
+        - multi_select
+        - true_false
+        - short_answer
+        - essay
+      x-enum-varnames:
+        - QuestionKindMcq
+        - QuestionKindMultiSelect
+        - QuestionKindTrueFalse
+        - QuestionKindShortAnswer
+        - QuestionKindEssay
+
+    MultiSelectScoring:
+      type: string
+      description: >-
+        `all_or_nothing` awards the points only for exactly the correct set.
+        `partial` awards points × (right choices − wrong choices) / correct
+        options, never below 0.
+      enum:
+        - all_or_nothing
+        - partial
+      x-enum-varnames:
+        - MultiSelectScoringAllOrNothing
+        - MultiSelectScoringPartial
+
+    QuestionOption:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - text
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_-]+$"
+          description: Unique within the question.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Untrusted markdown. Sanitize before rendering.
+
+    QuestionPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        The fields depend on the kind, and fields of another kind are refused.
+        `mcq`: `options` (2 to 50) and `correct_option_id`.
+        `multi_select`: `options`, `correct_option_ids` (at least one) and
+        `scoring` (default `all_or_nothing`).
+        `true_false`: `correct_answer`.
+        `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive`
+        (default false); surrounding white space is ignored and inner runs
+        count as one space.
+        `essay`: optional `guidance`, shown to students, and `rubric`, shown
+        to graders only. Answer keys and rubrics never reach a student during
+        an attempt.
+      properties:
+        options:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/QuestionOption"
+        correct_option_id:
+          type: string
+        correct_option_ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+        scoring:
+          $ref: "#/components/schemas/MultiSelectScoring"
+        correct_answer:
+          type: boolean
+        accepted_answers:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 500
+        case_sensitive:
+          type: boolean
+        guidance:
+          type: string
+          maxLength: 20000
+        rubric:
+          type: string
+          maxLength: 20000
+
+    Question:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - kind
+        - prompt
+        - payload
+        - default_points
+        - tags
+        - created_by
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/QuestionKind"
+        prompt:
+          type: string
+          description: Untrusted markdown. Sanitize before rendering.
+        payload:
+          $ref: "#/components/schemas/QuestionPayload"
+        default_points:
+          type: number
+          format: double
+        tags:
+          type: array
+          items:
+            type: string
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    QuestionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Question"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateQuestionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - prompt
+        - payload
+      properties:
+        kind:
+          $ref: "#/components/schemas/QuestionKind"
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        payload:
+          $ref: "#/components/schemas/QuestionPayload"
+        default_points:
+          type: number
+          format: double
+          description: Above 0, at most 9999.99, with two decimals. Defaults to 1.
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+          description: Trimmed, lower-cased and de-duplicated.
+
+    UpdateQuestionRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        payload:
+          $ref: "#/components/schemas/QuestionPayload"
+        default_points:
+          type: number
+          format: double
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+
+    ShowResultsMode:
+      type: string
+      description: >-
+        When students see their score, which answers were right and the
+        answer keys. `immediately`: once the attempt is submitted.
+        `after_close`: once `close_at` has passed, so never without a
+        `close_at`. `never`: not at all. Staff always see everything.
+      enum:
+        - immediately
+        - after_close
+        - never
+      x-enum-varnames:
+        - ShowResultsImmediately
+        - ShowResultsAfterClose
+        - ShowResultsNever
+
+    Quiz:
+      type: object
+      required:
+        - id
+        - course_id
+        - section_id
+        - title
+        - summary
+        - position
+        - is_visible
+        - instructions
+        - max_attempts
+        - shuffle_questions
+        - shuffle_options
+        - show_results_mode
+        - max_score
+        - question_count
+        - total_points
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The id of the activity.
+        course_id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        summary:
+          type: string
+        position:
+          type: integer
+        is_visible:
+          type: boolean
+        instructions:
+          type: string
+          description: Untrusted markdown. Sanitize before rendering.
+        time_limit_seconds:
+          type: integer
+          description: Absent for no time limit.
+        open_at:
+          type: string
+          format: date-time
+        close_at:
+          type: string
+          format: date-time
+          description: No attempt can start, or run, past this time.
+        max_attempts:
+          type: integer
+        shuffle_questions:
+          type: boolean
+        shuffle_options:
+          type: boolean
+        show_results_mode:
+          $ref: "#/components/schemas/ShowResultsMode"
+        max_score:
+          type: number
+          format: double
+          description: >-
+            Attempt scores are on this scale: the points earned divided by
+            `total_points`, times `max_score`, rounded to two decimals.
+        question_count:
+          type: integer
+        total_points:
+          type: number
+          format: double
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    QuizQuestion:
+      type: object
+      additionalProperties: false
+      required:
+        - question_id
+        - position
+        - points
+        - question
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        points:
+          type: number
+          format: double
+        question:
+          $ref: "#/components/schemas/Question"
+
+    QuizDetail:
+      allOf:
+        - $ref: "#/components/schemas/Quiz"
+        - type: object
+          required:
+            - my_attempts
+          properties:
+            my_attempts:
+              type: array
+              items:
+                $ref: "#/components/schemas/AttemptSummary"
+            questions:
+              type: array
+              description: For holders of `quiz:manage` only.
+              items:
+                $ref: "#/components/schemas/QuizQuestion"
+
+    CreateQuizRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+        instructions:
+          type: string
+          maxLength: 100000
+        time_limit_seconds:
+          type: integer
+          minimum: 1
+          maximum: 31536000
+        open_at:
+          type: string
+          format: date-time
+        close_at:
+          type: string
+          format: date-time
+          description: Must not be before `open_at`.
+        max_attempts:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 1
+        shuffle_questions:
+          type: boolean
+          default: false
+        shuffle_options:
+          type: boolean
+          default: false
+        show_results_mode:
+          $ref: "#/components/schemas/ShowResultsMode"
+        max_score:
+          type: number
+          format: double
+          description: Above 0, at most 9999.99, with two decimals. Defaults to 100.
+
+    UpdateQuizRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `time_limit_seconds`, `open_at`
+        and `close_at` are removed with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        instructions:
+          type: string
+          maxLength: 100000
+        time_limit_seconds:
+          type: integer
+          minimum: 1
+          maximum: 31536000
+          nullable: true
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_attempts:
+          type: integer
+          minimum: 1
+          maximum: 100
+        shuffle_questions:
+          type: boolean
+        shuffle_options:
+          type: boolean
+        show_results_mode:
+          $ref: "#/components/schemas/ShowResultsMode"
+        max_score:
+          type: number
+          format: double
+
+    SetQuizQuestionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - questions
+      properties:
+        questions:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - question_id
+            properties:
+              question_id:
+                type: string
+                format: uuid
+              points:
+                type: number
+                format: double
+                description: Defaults to the `default_points` of the question.
+
+    AttemptStatus:
+      type: string
+      enum:
+        - in_progress
+        - submitted
+        - auto_submitted
+        - grading
+        - graded
+      x-enum-varnames:
+        - AttemptInProgress
+        - AttemptSubmitted
+        - AttemptAutoSubmitted
+        - AttemptGrading
+        - AttemptGraded
+
+    SubmitReason:
+      type: string
+      description: >-
+        Who ended the attempt: the student, the timer (`time_expired`, also
+        when the student submits after the deadline) or an instructor.
+      enum:
+        - student
+        - time_expired
+        - instructor
+      x-enum-varnames:
+        - SubmitReasonStudent
+        - SubmitReasonTimeExpired
+        - SubmitReasonInstructor
+
+    AttemptSummary:
+      type: object
+      required:
+        - id
+        - quiz_id
+        - user_id
+        - attempt_number
+        - status
+        - started_at
+        - max_score
+      properties:
+        id:
+          type: string
+          format: uuid
+        quiz_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        user:
+          $ref: "#/components/schemas/Participant"
+        attempt_number:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AttemptStatus"
+        submit_reason:
+          $ref: "#/components/schemas/SubmitReason"
+        started_at:
+          type: string
+          format: date-time
+        deadline_at:
+          type: string
+          format: date-time
+          description: Authoritative. Absent when the attempt has no time limit.
+        submitted_at:
+          type: string
+          format: date-time
+        max_score:
+          type: number
+          format: double
+        score:
+          type: number
+          format: double
+          description: Once graded, and for students only if the results are visible.
+        graded_at:
+          type: string
+          format: date-time
+
+    AttemptQuestion:
+      type: object
+      additionalProperties: false
+      required:
+        - question_id
+        - kind
+        - prompt
+        - points
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/QuestionKind"
+        prompt:
+          type: string
+          description: Untrusted markdown. Sanitize before rendering.
+        points:
+          type: number
+          format: double
+        options:
+          type: array
+          description: In the order fixed for this attempt.
+          items:
+            $ref: "#/components/schemas/QuestionOption"
+        guidance:
+          type: string
+        answer_key:
+          $ref: "#/components/schemas/QuestionPayload"
+
+    AnswerPayload:
+      type: object
+      additionalProperties: false
+      description: >-
+        By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false`
+        `value`; `short_answer` (at most 500 characters) and `essay` (at most
+        50000) `text`. An empty object clears the answer.
+      properties:
+        option_id:
+          type: string
+        option_ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+        value:
+          type: boolean
+        text:
+          type: string
+          maxLength: 50000
+
+    AttemptResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - question_id
+        - seq
+        - answer_payload
+        - answered_at
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          format: int64
+          description: 0 for a question that was never answered.
+        answer_payload:
+          $ref: "#/components/schemas/AnswerPayload"
+        answered_at:
+          type: string
+          format: date-time
+        is_correct:
+          type: boolean
+        points_awarded:
+          type: number
+          format: double
+        feedback:
+          type: string
+        graded_by:
+          type: string
+          format: uuid
+        graded_at:
+          type: string
+          format: date-time
+
+    Attempt:
+      allOf:
+        - $ref: "#/components/schemas/AttemptSummary"
+        - type: object
+          required:
+            - server_time
+            - results_visible
+            - questions
+            - responses
+          properties:
+            server_time:
+              type: string
+              format: date-time
+            remaining_ms:
+              type: integer
+              format: int64
+              description: Time left at `server_time`, for an open attempt with a deadline.
+            results_visible:
+              type: boolean
+              description: >-
+                Whether scores, correctness, feedback and answer keys are
+                included.
+            questions:
+              type: array
+              items:
+                $ref: "#/components/schemas/AttemptQuestion"
+            responses:
+              type: array
+              items:
+                $ref: "#/components/schemas/AttemptResponse"
+
+    AttemptList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttemptSummary"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    AnswerInput:
+      type: object
+      additionalProperties: false
+      required:
+        - question_id
+        - seq
+        - answer_payload
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Increases with every change of the answer to this question.
+        answer_payload:
+          $ref: "#/components/schemas/AnswerPayload"
+
+    SaveResponsesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - responses
+      properties:
+        responses:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/AnswerInput"
+
+    SavedResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - question_id
+        - seq
+        - saved_at
+        - applied
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          format: int64
+          description: The stored `seq`, which may be newer than the one sent.
+        saved_at:
+          type: string
+          format: date-time
+        applied:
+          type: boolean
+          description: False when a newer answer was already stored.
+
+    SaveResponsesResult:
+      type: object
+      additionalProperties: false
+      required:
+        - saved
+        - server_time
+      properties:
+        saved:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedResponse"
+        server_time:
+          type: string
+          format: date-time
+
+    GradeResponseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - points_awarded
+      properties:
+        points_awarded:
+          type: number
+          format: double
+          description: From 0 to the points of the question, with two decimals.
+          # A pointer, so that missing points are refused instead of becoming 0.
+          x-go-type: "*float64"
+        feedback:
+          type: string
+          maxLength: 20000
+
+    ForceSubmitRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        attempt_ids:
+          type: array
+          maxItems: 1000
+          description: Omit to close every open attempt of the quiz.
+          items:
+            type: string
+            format: uuid
+
+    ForceSubmitResult:
+      type: object
+      additionalProperties: false
+      required:
+        - attempt_ids
+      properties:
+        attempt_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    RealtimeTicket:
+      type: object
+      additionalProperties: false
+      required:
+        - ticket
+        - expires_at
+        - path
+        - subprotocols
+      properties:
+        ticket:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        path:
+          type: string
+          description: The WebSocket path on the API server.
+        subprotocols:
+          type: array
+          items:
+            type: string

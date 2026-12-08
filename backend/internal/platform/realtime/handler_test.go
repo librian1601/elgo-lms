@@ -4,11 +4,14 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 )
 
@@ -134,6 +137,56 @@ func TestBehindApplicationRouter(t *testing.T) {
 	expect(t, conn, TypePong)
 }
 
+// pathRooms joins the attempt named by the last path segment, and its quiz.
+type pathRooms struct{}
+
+func (pathRooms) ResolveRooms(_ context.Context, _ uuid.UUID, r *http.Request) ([]string, error) {
+	id := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
+	switch id {
+	case "forbidden":
+		return nil, apperr.ErrForbidden
+	case "broken":
+		return []string{"not a room"}, nil
+	}
+	return []string{AttemptRoom(uuid.MustParse(id)), "quiz:q", AttemptRoom(uuid.MustParse(id))}, nil
+}
+
+func TestRoomResolver(t *testing.T) {
+	t.Parallel()
+	hub := NewHub(NewInMemoryBroker(), discard, Options{})
+	handler, err := NewHandler(hub, HandlerConfig{AllowedOrigin: testOrigin, Resolver: pathRooms{}, Tokens: fakeAuth{}})
+	if err != nil {
+		t.Fatalf("NewHandler: %v", err)
+	}
+	server := httptest.NewServer(handler)
+	t.Cleanup(func() {
+		if closeErr := hub.Close(context.Background()); closeErr != nil {
+			t.Errorf("close hub: %v", closeErr)
+		}
+		server.Close()
+	})
+
+	attemptID := uuid.New()
+	// A room parameter is ignored: the server picks the rooms.
+	conn, _, err := dial(t, server.URL+"/ws/"+attemptID.String()+"?room=quiz:other", bearer(uuid.New()))
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	connected := payload[ConnectedPayload](t, expect(t, conn, TypeConnected))
+	if want := []string{AttemptRoom(attemptID), "quiz:q"}; !slices.Equal(connected.Rooms, want) {
+		t.Errorf("rooms = %v, want %v", connected.Rooms, want)
+	}
+	if got := hub.ConnectionCount("quiz:other"); got != 0 {
+		t.Errorf("joined a room from the query string")
+	}
+
+	for path, want := range map[string]int{"forbidden": http.StatusForbidden, "broken": http.StatusInternalServerError} {
+		if _, status, err := dial(t, server.URL+"/ws/"+path, bearer(uuid.New())); err == nil || status != want {
+			t.Errorf("%s: status = %d (%v), want %d", path, status, err, want)
+		}
+	}
+}
+
 func TestConnectionLimitPerUser(t *testing.T) {
 	t.Parallel()
 	s := startServer(t, NewInMemoryBroker(), Options{MaxConnectionsPerUser: 2}, nil)
@@ -174,6 +227,7 @@ func TestNewHandlerRejectsUnsafeConfig(t *testing.T) {
 		{name: "empty origin", change: func(c *HandlerConfig) { c.AllowedOrigin = "" }},
 		{name: "wildcard origin", change: func(c *HandlerConfig) { c.AllowedOrigin = "*" }},
 		{name: "no room authorizer", change: func(c *HandlerConfig) { c.Rooms = nil }},
+		{name: "authorizer and resolver", change: func(c *HandlerConfig) { c.Resolver = pathRooms{} }},
 		{name: "no authentication", change: func(c *HandlerConfig) { c.Tokens = nil }},
 	}
 	for _, tt := range tests {

@@ -20,6 +20,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
@@ -34,6 +35,10 @@ import (
 const (
 	startupPingTimeout = 3 * time.Second
 	shutdownTimeout    = 15 * time.Second
+
+	// timerSyncInterval is how often exam clients are sent the authoritative
+	// time left.
+	timerSyncInterval = 10 * time.Second
 
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 30 * time.Second
@@ -55,8 +60,8 @@ func main() {
 }
 
 // run serves until ctx is cancelled, then shuts down: HTTP server first, then the
-// WebSocket hub, event bus, Redis and PostgreSQL, so nothing outlives what it
-// depends on.
+// quiz sweeper, the WebSocket hub, event bus, Redis and PostgreSQL, so nothing
+// outlives what it depends on.
 func run(ctx context.Context) error {
 	// The server is started from the repository root or from backend/.
 	cfg, err := config.Load(".env", "../.env")
@@ -155,6 +160,33 @@ func run(ctx context.Context) error {
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	tickets := realtime.NewRedisTicketStore(redisClient)
+	quizService := quiz.NewService(quiz.Dependencies{
+		Store:      quiz.NewRepository(pool, api.NewQuizActivityWriter(activityRepository)),
+		Activities: api.NewQuizActivities(activityService),
+		Courses:    api.NewQuizCourses(courseRepository),
+		Enrolments: api.NewQuizEnrolments(courseRepository),
+		Directory:  api.NewQuizDirectory(iamRepository),
+		Authorizer: checker,
+		Publisher:  bus,
+		Signals:    hub,
+		Tickets:    tickets,
+		Logger:     logger,
+	})
+
+	live := quiz.NewLive(quizService)
+	hub.SetHooks(live.Hooks())
+	examSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: cfg.FrontendOrigin, Resolver: live, Tokens: iamService, Tickets: tickets,
+	})
+	if err != nil {
+		return err
+	}
+	// Like the hub, the heartbeat ends when the hub is closed.
+	err = hub.StartTimerHeartbeat(context.WithoutCancel(ctx), timerSyncInterval, live)
+	if err != nil {
+		return err
+	}
 
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
 	api.Mount(router, api.NewServer(
@@ -163,8 +195,10 @@ func run(ctx context.Context) error {
 		course.NewHandler(courseService),
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
+		quiz.NewHandler(quizService),
 		downloads,
 	), iamService, logger)
+	api.MountExamSocket(router, examSocket)
 
 	server := &http.Server{
 		Handler:           router,
@@ -182,11 +216,25 @@ func run(ctx context.Context) error {
 	}
 	logger.Info("server listening", slog.String("addr", listener.Addr().String()), slog.String("env", cfg.AppEnv))
 
-	return serve(ctx, logger, server, listener, hub, bus)
+	// The sweeper closes the attempts of students who left before their time
+	// ran out. serve stops it after the HTTP server.
+	sweepCtx, cancelSweep := context.WithCancel(context.WithoutCancel(ctx))
+	sweeping := make(chan struct{})
+	go func() {
+		defer close(sweeping)
+		quiz.NewSweeper(quizService, quiz.SweepInterval, logger).Run(sweepCtx)
+	}()
+	stopSweeper := func() {
+		cancelSweep()
+		<-sweeping
+	}
+	defer stopSweeper()
+
+	return serve(ctx, logger, server, listener, stopSweeper, hub, bus)
 }
 
 func serve(ctx context.Context, logger *slog.Logger, server *http.Server, listener net.Listener,
-	hub *realtime.Hub, bus *eventbus.Bus,
+	stopSweeper func(), hub *realtime.Hub, bus *eventbus.Bus,
 ) error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
@@ -209,6 +257,10 @@ func serve(ctx context.Context, logger *slog.Logger, server *http.Server, listen
 	} else {
 		logger.Info("http server stopped")
 	}
+	// A sweep that is cut short rolls back and is redone by the next instance to
+	// run. It stops before the hub and the bus, which announce what it closed.
+	stopSweeper()
+	logger.Info("quiz sweeper stopped")
 	// Shutdown does not touch hijacked connections: the hub closes them, and
 	// waits for running hooks, which may still publish events.
 	if err := hub.Close(shutdownCtx); err != nil {
