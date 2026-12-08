@@ -10,6 +10,40 @@ import (
 	"github.com/google/uuid"
 )
 
+type Activity struct {
+	ID        uuid.UUID  `json:"id"`
+	CourseID  uuid.UUID  `json:"course_id"`
+	SectionID uuid.UUID  `json:"section_id"`
+	Kind      string     `json:"kind"`
+	Title     string     `json:"title"`
+	Summary   string     `json:"summary"`
+	Position  int32      `json:"position"`
+	IsVisible bool       `json:"is_visible"`
+	CreatedBy uuid.UUID  `json:"created_by"`
+	Metadata  []byte     `json:"metadata"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	DeletedAt *time.Time `json:"deleted_at"`
+}
+
+type ActivityPage struct {
+	ActivityID    uuid.UUID `json:"activity_id"`
+	ContentFormat string    `json:"content_format"`
+	Body          string    `json:"body"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type ActivityResource struct {
+	ActivityID   uuid.UUID `json:"activity_id"`
+	ResourceType string    `json:"resource_type"`
+	ExternalUrl  *string   `json:"external_url"`
+	StorageKey   *string   `json:"storage_key"`
+	FileName     *string   `json:"file_name"`
+	MimeType     *string   `json:"mime_type"`
+	FileSize     *int64    `json:"file_size"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
 type Capability struct {
 	ID          uuid.UUID `json:"id"`
 	Key         string    `json:"key"`

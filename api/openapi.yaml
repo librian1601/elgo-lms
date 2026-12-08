@@ -25,6 +25,10 @@ tags:
     description: Ordering of content inside a course
   - name: Enrolments
     description: Course participants
+  - name: Activities
+    description: Learning materials inside course sections
+  - name: Storage
+    description: Signed file downloads
 
 paths:
   /api/v1/health:
@@ -1099,6 +1103,341 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/activities:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Activities
+      operationId: listActivities
+      summary: List the activities of a course
+      description: >-
+        For participants and staff of the course. Ordered by section, then by position.
+        Callers without `activity:manage` do not get hidden activities or those of
+        hidden sections.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Activities of the course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/activities:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Activities
+      operationId: createActivity
+      summary: Add a page or a link
+      description: >-
+        Requires `activity:manage` on the course. Appends to the section. Files are
+        added with the `/file` operation.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateActivityRequest"
+      responses:
+        "201":
+          description: Activity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/activities/file:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Activities
+      operationId: createFileActivity
+      summary: Upload a file resource
+      description: >-
+        Requires `activity:manage` on the course. The file may be at most 25 MiB.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreateFileActivityRequest"
+      responses:
+        "201":
+          description: Activity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/activities/reorder:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Activities
+      operationId: reorderActivities
+      summary: Reorder the activities of a section
+      description: >-
+        Requires `activity:manage` on the course. `activity_ids` must list every
+        activity of the section exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderActivitiesRequest"
+      responses:
+        "200":
+          description: Activities in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Activities
+      operationId: getActivity
+      summary: Get an activity
+      description: >-
+        For participants and staff of the course, and holders of `activity:read` on
+        the activity. Hidden activities are reported as missing to callers without
+        `activity:manage`. A file resource carries a short-lived `download_url`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Activities
+      operationId: updateActivity
+      summary: Update an activity
+      description: >-
+        Requires `activity:manage` on the activity. `external_url` applies to link
+        resources, `content_format` and `body` to pages.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateActivityRequest"
+      responses:
+        "200":
+          description: Activity updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Activities
+      operationId: deleteActivity
+      summary: Delete an activity
+      description: >-
+        Requires `activity:manage` on the activity. Soft delete; later activities of
+        the section move up.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Activity deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/storage/download:
+    get:
+      tags:
+        - Storage
+      operationId: downloadFile
+      summary: Download a file with a signed URL
+      description: >-
+        Takes no Bearer token: the signature in the URL is the authorization, and
+        it expires. Obtain URLs from `download_url`; do not build them. The file
+        is always served as an attachment.
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: filename
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: expires
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: signature
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2016,3 +2355,230 @@ components:
         enrollment_key:
           type: string
           maxLength: 128
+
+    ActivityKind:
+      type: string
+      enum:
+        - resource
+        - page
+        - assignment
+        - quiz
+      x-enum-varnames:
+        - ActivityKindResource
+        - ActivityKindPage
+        - ActivityKindAssignment
+        - ActivityKindQuiz
+
+    ResourceType:
+      type: string
+      enum:
+        - file
+        - url
+      x-enum-varnames:
+        - ResourceTypeFile
+        - ResourceTypeUrl
+
+    ContentFormat:
+      type: string
+      enum:
+        - markdown
+        - html
+      x-enum-varnames:
+        - ContentFormatMarkdown
+        - ContentFormatHtml
+
+    ActivityResource:
+      type: object
+      required:
+        - resource_type
+      properties:
+        resource_type:
+          $ref: "#/components/schemas/ResourceType"
+        external_url:
+          type: string
+          description: Set for `url` resources.
+        file_name:
+          type: string
+          description: Set for `file` resources, as are `mime_type` and `file_size`.
+        mime_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+
+    ActivityPage:
+      type: object
+      required:
+        - content_format
+        - body
+      properties:
+        content_format:
+          $ref: "#/components/schemas/ContentFormat"
+        body:
+          type: string
+          description: >-
+            Stored exactly as the author wrote it. It is NOT sanitized: clients
+            must sanitize before rendering it, for HTML and Markdown alike.
+
+    Activity:
+      type: object
+      required:
+        - id
+        - course_id
+        - section_id
+        - kind
+        - title
+        - summary
+        - position
+        - is_visible
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ActivityKind"
+        title:
+          type: string
+        summary:
+          type: string
+        position:
+          type: integer
+          description: Zero-based order within the section.
+        is_visible:
+          type: boolean
+        resource:
+          $ref: "#/components/schemas/ActivityResource"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ActivityDetail:
+      allOf:
+        - $ref: "#/components/schemas/Activity"
+        - type: object
+          properties:
+            page:
+              $ref: "#/components/schemas/ActivityPage"
+            download_url:
+              type: string
+              description: >-
+                For `file` resources: a signed URL, relative to the API server
+                when it starts with `/`.
+            download_expires_at:
+              type: string
+              format: date-time
+
+    ActivityList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Activity"
+
+    CreateActivityRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        A `resource` requires `external_url` and takes no page fields; a `page`
+        takes no `external_url`.
+      required:
+        - kind
+        - title
+      properties:
+        kind:
+          type: string
+          enum:
+            - page
+            - resource
+          x-enum-varnames:
+            - CreateActivityKindPage
+            - CreateActivityKindResource
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+        external_url:
+          type: string
+          maxLength: 2048
+          description: An absolute http or https URL.
+        content_format:
+          $ref: "#/components/schemas/ContentFormat"
+        body:
+          type: string
+          maxLength: 100000
+
+    CreateFileActivityRequest:
+      type: object
+      required:
+        - title
+        - file
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+        file:
+          type: string
+          format: binary
+
+    UpdateActivityRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        external_url:
+          type: string
+          maxLength: 2048
+        content_format:
+          $ref: "#/components/schemas/ContentFormat"
+        body:
+          type: string
+          maxLength: 100000
+
+    ReorderActivitiesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_ids
+      properties:
+        activity_ids:
+          type: array
+          items:
+            type: string
+            format: uuid

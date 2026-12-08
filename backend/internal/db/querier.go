@@ -12,6 +12,7 @@ import (
 )
 
 type Querier interface {
+	CloseActivityGap(ctx context.Context, arg CloseActivityGapParams) error
 	CloseSectionGap(ctx context.Context, arg CloseSectionGapParams) error
 	CountActiveCoursesInCategory(ctx context.Context, categoryID uuid.UUID) (int64, error)
 	CountActiveSubcategories(ctx context.Context, categoryID uuid.UUID) (int64, error)
@@ -21,6 +22,10 @@ type Querier interface {
 	// Students who hold a seat against max_students. Call it under LockCourse.
 	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
 	CountUsers(ctx context.Context, searchPattern string) (int64, error)
+	// Appends. The caller holds LockSectionActivities, so positions cannot collide.
+	CreateActivity(ctx context.Context, arg CreateActivityParams) (CreateActivityRow, error)
+	CreateActivityPage(ctx context.Context, arg CreateActivityPageParams) (ActivityPage, error)
+	CreateActivityResource(ctx context.Context, arg CreateActivityResourceParams) (ActivityResource, error)
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (CreateCategoryRow, error)
 	CreateCourse(ctx context.Context, arg CreateCourseParams) (CreateCourseRow, error)
 	CreateEnrollment(ctx context.Context, arg CreateEnrollmentParams) (CreateEnrollmentRow, error)
@@ -32,6 +37,10 @@ type Querier interface {
 	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteSection(ctx context.Context, arg DeleteSectionParams) (int64, error)
+	GetActivity(ctx context.Context, id uuid.UUID) (GetActivityRow, error)
+	GetActivityCourseID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	GetActivityPage(ctx context.Context, activityID uuid.UUID) (ActivityPage, error)
+	GetActivityResource(ctx context.Context, activityID uuid.UUID) (ActivityResource, error)
 	GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error)
 	// Number of levels below the category; 0 for a leaf.
 	GetCategorySubtreeHeight(ctx context.Context, arg GetCategorySubtreeHeightParams) (int32, error)
@@ -71,6 +80,8 @@ type Querier interface {
 	ListCategoryAncestorIDs(ctx context.Context, arg ListCategoryAncestorIDsParams) ([]uuid.UUID, error)
 	// The given categories and everything below them.
 	ListCategorySubtreeIDs(ctx context.Context, arg ListCategorySubtreeIDsParams) ([]uuid.UUID, error)
+	ListCourseActivities(ctx context.Context, courseID uuid.UUID) ([]ListCourseActivitiesRow, error)
+	ListCourseResources(ctx context.Context, courseID uuid.UUID) ([]ActivityResource, error)
 	// A course is listed if it is public and published, or if the viewer may see it
 	// anyway. The nil viewer_id and empty arrays describe an anonymous caller.
 	ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error)
@@ -78,6 +89,7 @@ type Querier interface {
 	ListEnrollments(ctx context.Context, arg ListEnrollmentsParams) ([]ListEnrollmentsRow, error)
 	ListMyCourses(ctx context.Context, arg ListMyCoursesParams) ([]ListMyCoursesRow, error)
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
+	ListSectionActivities(ctx context.Context, sectionID uuid.UUID) ([]ListSectionActivitiesRow, error)
 	// Sections --------------------------------------------------------------------
 	ListSections(ctx context.Context, courseID uuid.UUID) ([]ListSectionsRow, error)
 	// The contexts in which a user holds a capability. Inactive and deleted users
@@ -87,6 +99,7 @@ type Querier interface {
 	ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]ListUserSummariesRow, error)
 	ListUserSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
+	LockActivity(ctx context.Context, id uuid.UUID) (LockActivityRow, error)
 	// Keeps the category from being deleted while something is placed in it.
 	LockCategoryForShare(ctx context.Context, id uuid.UUID) (LockCategoryForShareRow, error)
 	LockCategoryForUpdate(ctx context.Context, id uuid.UUID) (LockCategoryForUpdateRow, error)
@@ -96,17 +109,32 @@ type Querier interface {
 	// Serializes enrolments (and so the capacity check), section ordering and state
 	// changes of one course until the transaction ends.
 	LockCourse(ctx context.Context, id uuid.UUID) (LockCourseRow, error)
+	// Queries owned by modules/activity: activities, activity_resources and
+	// activity_pages.
+	//
+	// Soft-deleted activities are invisible to every query. Whether the course and
+	// section of an activity still exist is asked of the course module.
+	//
+	// Lock order inside a transaction: section (advisory) before activity rows.
+	// Serializes the ordering of the activities of one section until commit.
+	LockSectionActivities(ctx context.Context, lockName string) error
 	// Serializes every change to a user's sessions until the transaction ends.
 	LockUserByID(ctx context.Context, id uuid.UUID) (LockUserByIDRow, error)
 	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
+	// One statement, so the new order appears atomically.
+	ReorderActivities(ctx context.Context, arg ReorderActivitiesParams) (int64, error)
 	// One statement, so the new order appears atomically.
 	ReorderSections(ctx context.Context, arg ReorderSectionsParams) (int64, error)
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
+	SoftDeleteActivity(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteCategory(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteCourse(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
+	UpdateActivity(ctx context.Context, arg UpdateActivityParams) (UpdateActivityRow, error)
+	UpdateActivityPage(ctx context.Context, arg UpdateActivityPageParams) (ActivityPage, error)
+	UpdateActivityResourceURL(ctx context.Context, arg UpdateActivityResourceURLParams) (ActivityResource, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (UpdateCategoryRow, error)
 	UpdateCourse(ctx context.Context, arg UpdateCourseParams) (UpdateCourseRow, error)
 	UpdateEnrollment(ctx context.Context, arg UpdateEnrollmentParams) (UpdateEnrollmentRow, error)

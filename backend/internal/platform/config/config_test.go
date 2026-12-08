@@ -41,6 +41,9 @@ func TestParse(t *testing.T) {
 				if cfg.JWTAccessTTL != 15*time.Minute || cfg.JWTRefreshTTL != 168*time.Hour {
 					t.Errorf("ttl = %s / %s", cfg.JWTAccessTTL, cfg.JWTRefreshTTL)
 				}
+				if cfg.StorageDriver != "local" || cfg.StorageLocalDir != "./data/uploads" || cfg.StorageSigningSecret != testSecret {
+					t.Errorf("storage = %q in %q", cfg.StorageDriver, cfg.StorageLocalDir)
+				}
 			},
 		},
 		{
@@ -64,6 +67,23 @@ func TestParse(t *testing.T) {
 			name:      "reports all problems",
 			overrides: map[string]string{"DATABASE_URL": "", "APP_PORT": "abc", "APP_ENV": "staging", "REDIS_DB": "-1"},
 			wantErr:   []string{"DATABASE_URL", "APP_PORT", "APP_ENV", "REDIS_DB"},
+		},
+		{
+			name:      "own storage secret",
+			overrides: map[string]string{"STORAGE_SIGNING_SECRET": "another-secret-with-32-characters!!!"},
+			check: func(t *testing.T, cfg Config) {
+				t.Helper()
+				if cfg.StorageSigningSecret == cfg.JWTSecret {
+					t.Error("the storage secret was replaced by the JWT secret")
+				}
+			},
+		},
+		{name: "unknown storage driver", overrides: map[string]string{"STORAGE_DRIVER": "ftp"}, wantErr: []string{"STORAGE_DRIVER"}},
+		{name: "short storage secret", overrides: map[string]string{"STORAGE_SIGNING_SECRET": "short"}, wantErr: []string{"STORAGE_SIGNING_SECRET"}},
+		{
+			name:      "incomplete s3",
+			overrides: map[string]string{"STORAGE_DRIVER": "s3"},
+			wantErr:   []string{"STORAGE_S3_BUCKET", "STORAGE_S3_REGION"},
 		},
 		{name: "short secret", overrides: map[string]string{"JWT_SECRET": "short"}, wantErr: []string{"JWT_SECRET"}},
 		{name: "bad duration", overrides: map[string]string{"JWT_REFRESH_TTL": "-1h"}, wantErr: []string{"JWT_REFRESH_TTL"}},

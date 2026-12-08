@@ -3,19 +3,33 @@
 package api
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
-const maxBodyBytes = 1 << 20
+const (
+	maxBodyBytes = 1 << 20
+	// maxUploadBytes leaves room for the other form fields and the boundaries.
+	maxUploadBytes = activity.MaxFileSize + maxBodyBytes
+	// transferTimeout replaces the server's timeouts, which are too short for
+	// moving a file over a slow connection.
+	transferTimeout = 5 * time.Minute
+
+	uploadRoute   = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
+	downloadRoute = "GET " + storage.DownloadPath
+)
 
 // routeAccess lists the operations of api/openapi.yaml that anonymous callers may
 // use: public ones have no `security`, optional ones also allow the empty
@@ -29,13 +43,16 @@ var routeAccess = map[string]iam.Access{
 	"GET /api/v1/categories":    iam.AccessOptional,
 	"GET /api/v1/courses":       iam.AccessOptional,
 	"GET /api/v1/courses/{id}":  iam.AccessOptional,
+	// Authorized by the signature in the URL instead of a token.
+	downloadRoute: iam.AccessPublic,
 }
 
 // The aliases give the embedded handlers distinct field names.
 type (
-	systemHandler = system.Handler
-	iamHandler    = iam.Handler
-	courseHandler = course.Handler
+	systemHandler   = system.Handler
+	iamHandler      = iam.Handler
+	courseHandler   = course.Handler
+	activityHandler = activity.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -43,13 +60,20 @@ type Server struct {
 	*systemHandler
 	*iamHandler
 	*courseHandler
+	*activityHandler
+	downloadHandler
 }
 
 var _ generated.StrictServerInterface = (*Server)(nil)
 
-// NewServer composes the module handlers.
-func NewServer(systemModule *system.Handler, iamModule *iam.Handler, courseModule *course.Handler) *Server {
-	return &Server{systemHandler: systemModule, iamHandler: iamModule, courseHandler: courseModule}
+// NewServer composes the module handlers. downloads is nil when the object store
+// serves its own signed URLs.
+func NewServer(systemModule *system.Handler, iamModule *iam.Handler, courseModule *course.Handler,
+	activityModule *activity.Handler, downloads storage.SelfServed) *Server {
+	return &Server{
+		systemHandler: systemModule, iamHandler: iamModule, courseHandler: courseModule,
+		activityHandler: activityModule, downloadHandler: downloadHandler{files: downloads},
+	}
 }
 
 // Mount registers all API routes on router.
@@ -61,20 +85,49 @@ func Mount(router chi.Router, server *Server, authenticator iam.Authenticator, l
 	generated.HandlerWithOptions(strict, generated.ChiServerOptions{
 		BaseRouter:       router,
 		ErrorHandlerFunc: httpserver.RequestErrorHandler(logger),
+		// The last middleware runs first.
 		Middlewares: []generated.MiddlewareFunc{
+			extendDeadlines(logger),
 			iam.Authenticate(authenticator, accessOf, httpserver.ResponseErrorHandler(logger)),
 			limitBody,
 		},
 	})
 }
 
+func routeOf(r *http.Request) string {
+	return r.Method + " " + chi.RouteContext(r.Context()).RoutePattern()
+}
+
 func accessOf(r *http.Request) iam.Access {
-	return routeAccess[r.Method+" "+chi.RouteContext(r.Context()).RoutePattern()]
+	return routeAccess[routeOf(r)]
 }
 
 func limitBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		limit := int64(maxBodyBytes)
+		if routeOf(r) == uploadRoute {
+			limit = maxUploadBytes
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
+}
+
+// extendDeadlines gives file transfers more time. It runs after authentication,
+// so anonymous requests cannot hold an upload open.
+func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if route := routeOf(r); route == uploadRoute || route == downloadRoute {
+				controller := http.NewResponseController(w)
+				deadline := time.Now().Add(transferTimeout)
+				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))
+				// Test recorders have no connection to set deadlines on.
+				if err != nil && !errors.Is(err, http.ErrNotSupported) {
+					logger.WarnContext(r.Context(), "extend deadlines", slog.Any("error", err))
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
