@@ -11,6 +11,7 @@ export interface ConfirmDialogProps {
   readonly tone?: 'primary' | 'danger'
   /** Messages for statuses whose meaning this action knows. */
   readonly errorByStatus?: Readonly<Record<number, string>>
+  readonly errorByCode?: Readonly<Record<string, string>>
   readonly onConfirm: () => Promise<void>
   readonly onClose: () => void
   readonly children: ReactNode
@@ -23,6 +24,7 @@ export function ConfirmDialog({
   pendingLabel,
   tone = 'danger',
   errorByStatus,
+  errorByCode,
   onConfirm,
   onClose,
   children,
@@ -37,7 +39,7 @@ export function ConfirmDialog({
       await onConfirm()
       onClose()
     } catch (cause: unknown) {
-      setError(toFormError(cause, errorByStatus).message)
+      setError(toFormError(cause, errorByStatus, errorByCode).message)
       setPending(false)
     }
   }

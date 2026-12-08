@@ -13,7 +13,9 @@ export interface FormDialogProps {
   readonly submitLabel: string
   readonly pendingLabel?: string
   readonly submitDisabled?: boolean
+  readonly closeOnBackdrop?: boolean
   readonly errorByStatus?: Readonly<Record<number, string>>
+  readonly errorByCode?: Readonly<Record<string, string>>
   readonly onSubmit: () => Promise<void>
   readonly onClose: () => void
   readonly children: (fieldErrors: Readonly<Record<string, string>>) => ReactNode
@@ -27,7 +29,9 @@ export function FormDialog({
   submitLabel,
   pendingLabel = 'Menyimpan…',
   submitDisabled,
+  closeOnBackdrop,
   errorByStatus,
+  errorByCode,
   onSubmit,
   onClose,
   children,
@@ -44,7 +48,7 @@ export function FormDialog({
       await onSubmit()
       onClose()
     } catch (cause: unknown) {
-      setError(toFormError(cause, errorByStatus))
+      setError(toFormError(cause, errorByStatus, errorByCode))
       setPending(false)
       focusFirstInvalid(formId)
     }
@@ -58,6 +62,7 @@ export function FormDialog({
       description={description}
       size={size}
       preventClose={pending}
+      closeOnBackdrop={closeOnBackdrop}
       footer={
         <>
           <Button onClick={onClose} disabled={pending}>

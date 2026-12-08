@@ -82,15 +82,33 @@ const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   'a category cannot move below its own subcategory':
     'Kategori tidak bisa dipindah ke bawah subkategorinya.',
   'the category tree would be too deep': 'Susunan kategori menjadi terlalu dalam.',
+  'must be an http or https URL': 'Masukkan alamat lengkap yang diawali http:// atau https://.',
+  'needs a file name': 'File harus memiliki nama.',
+  'is empty': 'File kosong.',
+  'must not be larger than 25 MiB': 'Ukuran file maksimal 25 MB.',
+  'exactly one file is required': 'Pilih satu file.',
+  'only one file can be submitted': 'Hanya satu file yang dapat dikumpulkan.',
+  'is larger than this assignment allows': 'File melebihi batas ukuran tugas ini.',
+  'this assignment accepts text only': 'Tugas ini hanya menerima jawaban teks.',
+  'this assignment accepts a file only': 'Tugas ini hanya menerima file.',
+  'write a text or attach a file': 'Tulis jawaban atau lampirkan file.',
+  'must be between 0 and the maximum score': 'Nilai harus antara 0 dan nilai maksimal.',
+  'must not have more than two decimals': 'Maksimal dua angka di belakang koma.',
+  'must be above 0, at most 9999.99, with two decimals':
+    'Isi angka di atas 0, maksimal 9999,99, dengan dua desimal.',
+  'is lower than a score already given': 'Lebih rendah daripada nilai yang sudah diberikan.',
+  'must be between 1 byte and 25 MiB': 'Batas ukuran harus antara 1 byte dan 25 MB.',
+  'must not be before due_at': 'Tidak boleh lebih awal daripada tenggat.',
 }
 
 /**
- * Turns a failed request into form feedback. `byStatus` replaces the default
- * message where the screen knows what the status means.
+ * Turns a failed request into form feedback. `byCode` and `byStatus` replace the
+ * default message where the screen knows what the failure means.
  */
 export function toFormError(
   error: unknown,
   byStatus: Readonly<Record<number, string>> = {},
+  byCode: Readonly<Record<string, string>> = {},
 ): FormError {
   if (!(error instanceof ApiError)) {
     return {
@@ -105,6 +123,7 @@ export function toFormError(
     ]),
   )
   const message =
+    byCode[error.code] ??
     byStatus[error.status] ??
     STATUS_MESSAGES[error.status] ??
     'Server sedang bermasalah. Coba lagi sebentar lagi.'

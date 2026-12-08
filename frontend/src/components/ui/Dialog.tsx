@@ -14,6 +14,8 @@ export interface DialogProps {
   readonly description?: string
   readonly size?: DialogSize
   readonly preventClose?: boolean
+  /** Off for long forms, where a stray click must not discard the writing. */
+  readonly closeOnBackdrop?: boolean
   readonly footer?: ReactNode
   readonly children: ReactNode
 }
@@ -31,6 +33,7 @@ export function Dialog({
   description,
   size = 'md',
   preventClose = false,
+  closeOnBackdrop = true,
   footer,
   children,
 }: DialogProps) {
@@ -78,7 +81,7 @@ export function Dialog({
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !preventClose) {
+        if (event.target === event.currentTarget && closeOnBackdrop && !preventClose) {
           onClose()
         }
       }}

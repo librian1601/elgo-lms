@@ -67,7 +67,17 @@ const COURSE_WORKSPACE_META: RouteShellMeta = {
   defaultWidgetsOpen: true,
 }
 
+// A reading screen: the widgets stay out of the way until asked for.
+const COURSE_ACTIVITY_META: RouteShellMeta = {
+  title: 'Courses',
+  context: 'Course activity',
+  defaultWidgetsOpen: false,
+}
+
 function resolveRouteMeta(pathname: string): RouteShellMeta {
+  if (pathname.startsWith('/courses/') && pathname.includes('/activities/')) {
+    return COURSE_ACTIVITY_META
+  }
   if (pathname.startsWith('/courses/')) {
     return COURSE_WORKSPACE_META
   }
