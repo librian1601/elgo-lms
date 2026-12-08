@@ -21,9 +21,23 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, accessToken string) (uuid.UUID, error)
 }
 
-// Authenticate requires a Bearer access token of a live session on every request
-// that isPublic does not exempt, and records the caller in the request context.
-func Authenticate(authenticator Authenticator, isPublic func(*http.Request) bool,
+// Access says how a route treats the Authorization header.
+type Access int
+
+const (
+	// AccessRequired demands a valid token. It is the zero value, so a route
+	// nobody classified is protected.
+	AccessRequired Access = iota
+	// AccessOptional serves anonymous requests, and identifies callers that send
+	// a token. A bad token is still rejected, so clients learn to refresh it.
+	AccessOptional
+	// AccessPublic ignores the header.
+	AccessPublic
+)
+
+// Authenticate verifies the Bearer access token of a live session as accessOf
+// demands, and records the caller in the request context.
+func Authenticate(authenticator Authenticator, accessOf func(*http.Request) Access,
 	onError func(http.ResponseWriter, *http.Request, error),
 ) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -32,7 +46,9 @@ func Authenticate(authenticator Authenticator, isPublic func(*http.Request) bool
 			w.Header().Set("Cache-Control", "no-store")
 			ctx := context.WithValue(r.Context(), clientInfoKey{}, clientInfoFrom(r))
 
-			if !isPublic(r) {
+			access := accessOf(r)
+			anonymous := access == AccessOptional && len(r.Header.Values("Authorization")) == 0
+			if access != AccessPublic && !anonymous {
 				scheme, raw, found := strings.Cut(r.Header.Get("Authorization"), " ")
 				if !found || !strings.EqualFold(scheme, "Bearer") {
 					w.Header().Set("WWW-Authenticate", "Bearer")

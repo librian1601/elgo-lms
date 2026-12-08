@@ -95,6 +95,16 @@ func (c *Checker) Require(ctx context.Context, userID uuid.UUID, capability stri
 	return nil
 }
 
+// Scopes returns the contexts in which the user holds capability, without their
+// descendants. Use it to filter listings; use Can to decide about one context.
+func (c *Checker) Scopes(ctx context.Context, userID uuid.UUID, capability string) ([]ContextRef, error) {
+	scopes, err := c.scopes(ctx, userID, capability)
+	if err != nil {
+		return nil, fmt.Errorf("rbac.Scopes: %w", err)
+	}
+	return scopes, nil
+}
+
 // InvalidateUser discards the cached grants of a user by moving to a new
 // generation, in constant time. Call it after the change has been committed.
 func (c *Checker) InvalidateUser(ctx context.Context, userID uuid.UUID) error {
