@@ -17,6 +17,64 @@ type Capability struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
+type Category struct {
+	ID          uuid.UUID  `json:"id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Slug        string     `json:"slug"`
+	Description string     `json:"description"`
+	SortOrder   int32      `json:"sort_order"`
+	IsVisible   bool       `json:"is_visible"`
+	Metadata    []byte     `json:"metadata"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+}
+
+type Course struct {
+	ID               uuid.UUID  `json:"id"`
+	CategoryID       uuid.UUID  `json:"category_id"`
+	Code             string     `json:"code"`
+	Title            string     `json:"title"`
+	ShortName        string     `json:"short_name"`
+	Summary          string     `json:"summary"`
+	Status           string     `json:"status"`
+	Visibility       string     `json:"visibility"`
+	SelfEnrolEnabled bool       `json:"self_enrol_enabled"`
+	EnrollmentKey    *string    `json:"enrollment_key"`
+	MaxStudents      *int32     `json:"max_students"`
+	CreatedBy        uuid.UUID  `json:"created_by"`
+	Metadata         []byte     `json:"metadata"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+	DeletedAt        *time.Time `json:"deleted_at"`
+}
+
+type CourseSection struct {
+	ID        uuid.UUID `json:"id"`
+	CourseID  uuid.UUID `json:"course_id"`
+	Title     string    `json:"title"`
+	Summary   string    `json:"summary"`
+	Position  int32     `json:"position"`
+	IsVisible bool      `json:"is_visible"`
+	Metadata  []byte    `json:"metadata"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type Enrollment struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	UserID      uuid.UUID  `json:"user_id"`
+	RoleSlug    string     `json:"role_slug"`
+	Status      string     `json:"status"`
+	EnrolMethod string     `json:"enrol_method"`
+	EnrolledBy  *uuid.UUID `json:"enrolled_by"`
+	Metadata    []byte     `json:"metadata"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
 type RefreshToken struct {
 	ID           uuid.UUID  `json:"id"`
 	UserID       uuid.UUID  `json:"user_id"`
