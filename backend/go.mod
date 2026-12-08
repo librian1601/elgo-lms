@@ -3,6 +3,7 @@ module github.com/librian1601/elgo-lms/backend
 go 1.27.4
 
 require (
+	github.com/coder/websocket v1.8.15
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-chi/cors v1.2.2
 	github.com/golang-jwt/jwt/v5 v5.4.0
@@ -12,6 +13,7 @@ require (
 	github.com/oapi-codegen/nullable v1.2.0
 	github.com/oapi-codegen/runtime v1.10.0
 	github.com/redis/go-redis/v9 v9.24.1
+	go.uber.org/goleak v1.3.0
 	golang.org/x/crypto v0.60.0
 )
 
