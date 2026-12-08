@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppShell } from '../../components/layout/AppShell.tsx'
 import { CatalogLayout } from '../../components/layout/CatalogLayout.tsx'
@@ -10,6 +11,12 @@ import { UsersPage } from '../../features/iam/pages/UsersPage.tsx'
 import { LandingPage } from '../../features/portal/LandingPage.tsx'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
 import { RequireCapability } from './RequireCapability.tsx'
+
+// Loaded on demand: only this screen needs the markdown parser and sanitizer.
+const ActivityDetailPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/ActivityDetailPage.tsx')
+  return { default: module.ActivityDetailPage }
+})
 
 export function AppRouter() {
   return (
@@ -24,6 +31,14 @@ export function AppRouter() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route
+              path="/courses/:courseId/activities/:activityId"
+              element={
+                <Suspense fallback={<p className="text-sm text-text-muted">Memuat materi…</p>}>
+                  <ActivityDetailPage />
+                </Suspense>
+              }
+            />
             <Route
               path="/admin/users"
               element={

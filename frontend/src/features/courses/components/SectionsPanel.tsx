@@ -1,6 +1,10 @@
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { ApiError } from '../../../api/types.ts'
 import { Button, StatusIndicator } from '../../../components/ui/index.ts'
+import { SectionActivities } from '../../activities/components/SectionActivities.tsx'
+import { useCourseActivitiesQuery, useViewerId } from '../../activities/hooks/useActivityQueries.ts'
+import type { Activity } from '../../activities/types.ts'
 import { useSectionMutations } from '../hooks/useCourseQueries.ts'
 import type { Section } from '../types.ts'
 import { toFormError } from '../utils/format.ts'
@@ -12,14 +16,65 @@ export interface SectionsPanelProps {
   readonly courseId: string
   readonly sections: readonly Section[]
   readonly canEdit: boolean
+  readonly canManageActivities: boolean
 }
 
-export function SectionsPanel({ courseId, sections, canEdit }: SectionsPanelProps) {
+const NO_ACTIVITIES: readonly Activity[] = []
+
+/** Why the materials are not listed, when they are not. */
+function ActivitiesNotice({ courseId }: { readonly courseId: string }) {
+  const viewer = useViewerId()
+  const query = useCourseActivitiesQuery(courseId)
+
+  if (viewer === null) {
+    return <p className="text-sm text-text-muted">Masuk untuk membuka materi dan tugas kelas ini.</p>
+  }
+  if (query.data !== undefined) {
+    return null
+  }
+  if (query.isError) {
+    return query.error instanceof ApiError && query.error.status === 403 ? (
+      <p className="text-sm text-text-muted">
+        Materi dan tugas terbuka setelah Anda terdaftar di kelas ini.
+      </p>
+    ) : (
+      <ErrorNotice
+        message={toFormError(query.error).message}
+        onRetry={() => void query.refetch()}
+      />
+    )
+  }
+  return (
+    <p aria-live="polite" className="text-sm text-text-muted">
+      Memuat materi…
+    </p>
+  )
+}
+
+export function SectionsPanel({
+  courseId,
+  sections,
+  canEdit,
+  canManageActivities,
+}: SectionsPanelProps) {
   const { remove, reorder } = useSectionMutations(courseId)
   // 'new' appends; a section edits it.
   const [editing, setEditing] = useState<Section | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Section | null>(null)
   const ordered = sections.toSorted((a, b) => a.position - b.position)
+  const activities = useCourseActivitiesQuery(courseId).data?.items
+  const bySection = useMemo(() => {
+    const groups = new Map<string, Activity[]>()
+    for (const activity of (activities ?? []).toSorted((a, b) => a.position - b.position)) {
+      const group = groups.get(activity.section_id)
+      if (group === undefined) {
+        groups.set(activity.section_id, [activity])
+      } else {
+        group.push(activity)
+      }
+    }
+    return groups
+  }, [activities])
 
   const move = (index: number, offset: -1 | 1) => {
     const next = [...ordered]
@@ -45,6 +100,8 @@ export function SectionsPanel({ courseId, sections, canEdit }: SectionsPanelProp
           }
         />
       )}
+
+      {ordered.length > 0 && <ActivitiesNotice courseId={courseId} />}
 
       {ordered.length === 0 ? (
         <p className="border-y border-border py-8 text-sm text-text-muted">
@@ -110,6 +167,17 @@ export function SectionsPanel({ courseId, sections, canEdit }: SectionsPanelProp
                   </Button>
                 </div>
               )}
+              {activities !== undefined && (
+                <div className="basis-full sm:pl-10">
+                  <SectionActivities
+                    courseId={courseId}
+                    sectionId={section.id}
+                    sectionTitle={section.title}
+                    activities={bySection.get(section.id) ?? NO_ACTIVITIES}
+                    canManage={canManageActivities}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ol>
@@ -136,12 +204,20 @@ export function SectionsPanel({ courseId, sections, canEdit }: SectionsPanelProp
           confirmLabel="Hapus bagian"
           pendingLabel="Menghapus…"
           errorByStatus={{ 403: 'Anda tidak berwenang mengubah materi kelas ini.' }}
+          errorByCode={{
+            section_not_empty:
+              'Bagian ini tidak dapat dihapus karena masih memiliki materi atau tugas di dalamnya.',
+          }}
           onConfirm={() => remove.mutateAsync(deleting.id)}
           onClose={() => setDeleting(null)}
         >
           <p>
             Hapus <span className="font-semibold">{deleting.title}</span> dari silabus? Tindakan ini
             tidak dapat dibatalkan.
+          </p>
+          <p className="text-text-muted">
+            Materi dan tugas yang pernah dihapus dari bagian ini, termasuk pengumpulan dan nilainya,
+            ikut terhapus permanen.
           </p>
         </ConfirmDialog>
       )}

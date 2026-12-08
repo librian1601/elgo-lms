@@ -1,0 +1,136 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuthStore } from '../../../core/auth/index.ts'
+import { courseKeys } from '../../courses/hooks/useCourseQueries.ts'
+import * as api from '../api.ts'
+import type {
+  Activity,
+  ActivityList,
+  CreateActivityRequest,
+  CreateAssignmentRequest,
+  NewFileActivity,
+  UpdateActivityRequest,
+  UpdateAssignmentRequest,
+} from '../types.ts'
+
+/** Download URLs live five minutes; screens that show one refresh it before. */
+export const DOWNLOAD_REFRESH_MS = 4 * 60_000
+
+export const activityKeys = {
+  // Below the courses key, so that an enrolment change also refreshes access.
+  list: (courseId: string) => [...courseKeys.courses, 'activities', courseId] as const,
+  detail: (activityId: string) => ['activities', 'detail', activityId] as const,
+  assignment: (assignmentId: string) => ['assignments', 'detail', assignmentId] as const,
+}
+
+export function useViewerId(): string | null {
+  return useAuthStore((state) => state.user?.id ?? null)
+}
+
+export function useCourseActivitiesQuery(courseId: string) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...activityKeys.list(courseId), viewer],
+    queryFn: ({ signal }) => api.listCourseActivities(courseId, signal),
+    enabled: viewer !== null,
+    retry: false,
+  })
+}
+
+export function useActivityQuery(activityId: string) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...activityKeys.detail(activityId), viewer],
+    queryFn: ({ signal }) => api.getActivity(activityId, signal),
+    enabled: viewer !== null,
+    refetchInterval: (query) =>
+      query.state.data?.download_url === undefined ? false : DOWNLOAD_REFRESH_MS,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+}
+
+export function useAssignmentQuery(assignmentId: string, enabled = true) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...activityKeys.assignment(assignmentId), viewer],
+    queryFn: ({ signal }) => api.getAssignment(assignmentId, signal),
+    enabled: enabled && viewer !== null,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+}
+
+export type NewActivityInput =
+  | { readonly type: 'json'; readonly body: CreateActivityRequest }
+  | { readonly type: 'file'; readonly body: NewFileActivity }
+  | { readonly type: 'assignment'; readonly body: CreateAssignmentRequest }
+
+export type ActivityChange =
+  | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
+  | { readonly type: 'assignment'; readonly id: string; readonly body: UpdateAssignmentRequest }
+
+export function useActivityMutations(courseId: string) {
+  const client = useQueryClient()
+  const listKey = activityKeys.list(courseId)
+  const refreshList = () => client.invalidateQueries({ queryKey: listKey })
+
+  return {
+    create: useMutation({
+      mutationFn: async ({
+        sectionId,
+        input,
+      }: {
+        sectionId: string
+        input: NewActivityInput
+      }): Promise<void> => {
+        if (input.type === 'file') {
+          await api.uploadFileActivity(courseId, sectionId, input.body)
+        } else if (input.type === 'assignment') {
+          await api.createAssignment(courseId, sectionId, input.body)
+        } else {
+          await api.createActivity(courseId, sectionId, input.body)
+        }
+      },
+      onSuccess: refreshList,
+    }),
+    update: useMutation({
+      mutationFn: async (change: ActivityChange): Promise<void> => {
+        if (change.type === 'assignment') {
+          await api.updateAssignment(change.id, change.body)
+        } else {
+          await api.updateActivity(change.id, change.body)
+        }
+      },
+      onSuccess: (_, change) =>
+        Promise.all([
+          refreshList(),
+          client.invalidateQueries({ queryKey: activityKeys.detail(change.id) }),
+          client.invalidateQueries({ queryKey: activityKeys.assignment(change.id) }),
+        ]),
+    }),
+    // The deleted activity's own queries are left alone: they would answer 404.
+    remove: useMutation({ mutationFn: api.deleteActivity, onSuccess: refreshList }),
+    reorder: useMutation({
+      mutationFn: ({ sectionId, ordered }: { sectionId: string; ordered: readonly Activity[] }) =>
+        api.reorderActivities(courseId, sectionId, {
+          activity_ids: ordered.map((activity) => activity.id),
+        }),
+      // Show the new order at once; the refetch below restores it on failure.
+      onMutate: async ({ ordered }) => {
+        await client.cancelQueries({ queryKey: listKey })
+        const positions = new Map(ordered.map((activity, position) => [activity.id, position]))
+        client.setQueriesData<ActivityList>({ queryKey: listKey }, (list) =>
+          list === undefined
+            ? list
+            : {
+                items: list.items.map((activity) => ({
+                  ...activity,
+                  position: positions.get(activity.id) ?? activity.position,
+                })),
+              },
+        )
+      },
+      onSettled: refreshList,
+    }),
+  }
+}

@@ -5,6 +5,7 @@ import { ApiError } from '../../../api/types.ts'
 import { buttonClassName, StatusIndicator } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
+import { useCanManageActivities } from '../../activities/hooks/useActivityPermissions.ts'
 import { CourseActions } from '../components/CourseActions.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
 import { ParticipantsPanel } from '../components/ParticipantsPanel.tsx'
@@ -73,6 +74,7 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
 
   // The server answers this only for people who may manage the course.
   const canManage = useEnrollmentsQuery(course.id, FIRST_PARTICIPANTS_PAGE).isSuccess
+  const canManageActivities = useCanManageActivities(course.id, course.category_id)
   const canDelete = useCanDeleteCourse(course.id, category?.lineage ?? [course.category_id])
 
   const tabs = [
@@ -118,7 +120,12 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
       <WorkspaceTabs courseId={course.id} tabs={tabs} activeTab={activeTab} />
 
       {activeTab === 'sections' ? (
-        <SectionsPanel courseId={course.id} sections={course.sections} canEdit={canManage} />
+        <SectionsPanel
+          courseId={course.id}
+          sections={course.sections}
+          canEdit={canManage}
+          canManageActivities={canManageActivities}
+        />
       ) : activeTab === 'participants' && canManage ? (
         <ParticipantsPanel courseId={course.id} />
       ) : (
