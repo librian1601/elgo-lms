@@ -15,6 +15,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
@@ -61,6 +62,7 @@ type (
 	courseHandler     = course.Handler
 	activityHandler   = activity.Handler
 	assignmentHandler = assignment.Handler
+	quizHandler       = quiz.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -70,6 +72,7 @@ type Server struct {
 	*courseHandler
 	*activityHandler
 	*assignmentHandler
+	*quizHandler
 	downloadHandler
 }
 
@@ -78,12 +81,20 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 // NewServer composes the module handlers. downloads is nil when the object store
 // serves its own signed URLs.
 func NewServer(systemModule *system.Handler, iamModule *iam.Handler, courseModule *course.Handler,
-	activityModule *activity.Handler, assignmentModule *assignment.Handler, downloads storage.SelfServed) *Server {
+	activityModule *activity.Handler, assignmentModule *assignment.Handler, quizModule *quiz.Handler,
+	downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, courseHandler: courseModule,
-		activityHandler: activityModule, assignmentHandler: assignmentModule,
+		activityHandler: activityModule, assignmentHandler: assignmentModule, quizHandler: quizModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}
+}
+
+// MountExamSocket registers the live exam WebSocket of quiz attempts. It stays
+// outside api/openapi.yaml and the Bearer middleware: the handler authenticates
+// the upgrade itself, with a ticket from issueQuizAttemptTicket.
+func MountExamSocket(router chi.Router, socket http.Handler) {
+	router.Method(http.MethodGet, quiz.SocketRoute, socket)
 }
 
 // Mount registers all API routes on router.

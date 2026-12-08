@@ -15,7 +15,9 @@
 //	GET <path>?room=attempt:<id>&room=quiz:<id>
 //
 // Rooms are fixed for the lifetime of a connection and each one is checked by the
-// RoomAuthorizer before the upgrade. They are identifiers, not secrets.
+// RoomAuthorizer before the upgrade. They are identifiers, not secrets. An
+// endpoint configured with a RoomResolver takes no room parameter: the server
+// derives the rooms from the URL, such as /api/v1/ws/quiz-attempts/<id>.
 //
 // Browsers cannot set an Authorization header on a WebSocket, so they present a
 // ticket: an opaque, single-use credential that lives for TicketTTL. The domain
@@ -74,6 +76,9 @@ const (
 const (
 	ReasonTimeExpired = "time_expired"
 	ReasonInstructor  = "instructor"
+	// ReasonSubmitted tells the other tabs of a student that one of them
+	// submitted the attempt.
+	ReasonSubmitted = "submitted"
 )
 
 // Presence events reported by the browser.

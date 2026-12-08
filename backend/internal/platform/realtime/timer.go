@@ -17,6 +17,9 @@ import (
 type Deadline struct {
 	AttemptID uuid.UUID
 	At        time.Time
+	// Reason goes with exam.force_submit once At has passed. Empty means
+	// ReasonTimeExpired; an attempt closed early reports who closed it.
+	Reason string
 }
 
 // DeadlineSource is the authority on exam timers.
@@ -161,8 +164,12 @@ func (h *Hub) syncTimers(ctx context.Context, source DeadlineSource, only []*cli
 		}
 		var force []byte
 		if remaining == 0 {
+			reason := deadline.Reason
+			if reason == "" {
+				reason = ReasonTimeExpired
+			}
 			force, err = encodeAt(TypeForceSubmit, room, at,
-				ForceSubmitPayload{Reason: ReasonTimeExpired, AttemptID: deadline.AttemptID})
+				ForceSubmitPayload{Reason: reason, AttemptID: deadline.AttemptID})
 			if err != nil {
 				h.logger.ErrorContext(ctx, "realtime: encode force submit", slog.Any("error", err))
 				continue

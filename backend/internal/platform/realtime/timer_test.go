@@ -89,6 +89,15 @@ func TestTimerHeartbeat(t *testing.T) {
 	late := s.connect(t, uuid.New(), room)
 	checkSync(t, expect(t, late, TypeTimerSync), deadline)
 	expect(t, late, TypeForceSubmit)
+
+	// An attempt closed early says who closed it.
+	closedRoom := AttemptRoom(uuid.New())
+	source.set(closedRoom, Deadline{AttemptID: attemptID, At: time.Now().Add(-time.Minute), Reason: ReasonInstructor})
+	closed := s.connect(t, uuid.New(), closedRoom)
+	expect(t, closed, TypeTimerSync)
+	if got := payload[ForceSubmitPayload](t, expect(t, closed, TypeForceSubmit)); got.Reason != ReasonInstructor {
+		t.Errorf("reason = %q, want %q", got.Reason, ReasonInstructor)
+	}
 }
 
 func TestTimerHeartbeatPeriodic(t *testing.T) {

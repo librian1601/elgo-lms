@@ -383,7 +383,24 @@ func TestQuizSchemaIndexes(t *testing.T) {
 		t.Errorf("tag search does not use the GIN index:\n%s", plan)
 	}
 
+	// Likewise for the sweeper: many running attempts, half of them untimed and
+	// only three expired. Without them the planner sees an empty table, and any
+	// index of running attempts costs the same.
+	prefix := s.quiz.String() + "-"
+	s.exec(t, `INSERT INTO users (id, email, username, full_name, password_hash)
+		SELECT gen_random_uuid(), $1 || n || '@schema.test', $1 || n, 'Quiz Schema', 'x'
+		FROM generate_series(1, 500) AS n`, prefix)
+	s.exec(t, `INSERT INTO quiz_attempts (id, quiz_id, user_id, attempt_number, max_score, started_at, deadline_at)
+		SELECT gen_random_uuid(), $1, id, 1, 100, NOW() - INTERVAL '2 hours',
+			CASE WHEN n <= 3 THEN NOW() - INTERVAL '1 hour' WHEN n % 2 = 0 THEN NULL ELSE NOW() + INTERVAL '1 hour' END
+		FROM (SELECT id, ROW_NUMBER() OVER (ORDER BY id) AS n FROM users WHERE username LIKE $2 || '%') AS students`,
+		s.quiz, prefix)
+	s.exec(t, "ANALYZE quiz_attempts")
+
 	sweep := "SELECT id FROM quiz_attempts WHERE status = 'in_progress' AND deadline_at IS NOT NULL AND deadline_at < NOW()"
+	if n := s.count(t, "SELECT COUNT(*) FROM ("+sweep+") AS expired"); n != 3 {
+		t.Errorf("expired running attempts = %d, want 3", n)
+	}
 	if plan := s.plan(t, sweep); !strings.Contains(plan, "idx_quiz_attempts_deadline_in_progress") {
 		t.Errorf("sweeper query does not use its partial index:\n%s", plan)
 	}

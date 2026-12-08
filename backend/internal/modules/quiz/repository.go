@@ -1,0 +1,634 @@
+package quiz
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
+)
+
+const (
+	uniqueViolation     = "23505"
+	foreignKeyViolation = "23503"
+	deadlockDetected    = "40P01"
+)
+
+// questionForeignKeys are checked at commit: the deferred references from quiz
+// lists and answers to the question bank.
+var questionForeignKeys = map[string]bool{
+	"quiz_questions_question_id_fkey": true,
+	"quiz_responses_question_id_fkey": true,
+}
+
+// ActivityWriter lets the activity module write its own table inside the
+// transaction that writes a quiz, so that one never exists without the other.
+type ActivityWriter interface {
+	CreateActivity(ctx context.Context, tx pgx.Tx, activity Activity) (Activity, error)
+	UpdateActivity(ctx context.Context, tx pgx.Tx, id uuid.UUID, changes ActivityChanges) (Activity, error)
+}
+
+// Timer is what the exam timer of an attempt depends on.
+type Timer struct {
+	AttemptID    uuid.UUID
+	Status       string
+	DeadlineAt   *time.Time
+	SubmittedAt  *time.Time
+	SubmitReason string
+}
+
+// AutoGrade is what the grader decided for one answer.
+type AutoGrade struct {
+	QuestionID uuid.UUID
+	Correct    *bool
+	Points     float64
+}
+
+// ManualGrade is a grader's decision on one answer.
+type ManualGrade struct {
+	Points   float64
+	Feedback string
+	GradedBy uuid.UUID
+	GradedAt time.Time
+}
+
+// Repository persists the quiz tables. It translates driver errors into apperr
+// sentinels.
+type Repository struct {
+	queries
+	pool       *pgxpool.Pool
+	activities ActivityWriter
+}
+
+var _ Store = (*Repository)(nil)
+
+// NewRepository creates a Repository on pool.
+func NewRepository(pool *pgxpool.Pool, activities ActivityWriter) *Repository {
+	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool, activities: activities}
+}
+
+// InTx runs fn in one transaction. A nil result means it was committed. fn must
+// not use anything that needs a second connection.
+//
+// References to the question bank are checked at commit, so a question deleted
+// by a concurrent transaction surfaces here, as the conflict question_removed.
+func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
+	err := db.WithTx(ctx, r.pool, func(tx pgx.Tx) error {
+		return fn(queries{q: sqlcdb.New(tx), tx: tx, activities: r.activities})
+	})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation && questionForeignKeys[pgErr.ConstraintName] {
+		return fmt.Errorf("quiz.InTx: %w: %w",
+			apperr.Conflict(CodeQuestionRemoved, "a question was deleted meanwhile, reload the question bank"), err)
+	}
+	return err
+}
+
+// CreateActivity is only available inside InTx.
+func (r *Repository) CreateActivity(context.Context, Activity) (Activity, error) {
+	return Activity{}, errors.New("quiz.CreateActivity: requires a transaction")
+}
+
+// UpdateActivity is only available inside InTx.
+func (r *Repository) UpdateActivity(context.Context, uuid.UUID, ActivityChanges) (Activity, error) {
+	return Activity{}, errors.New("quiz.UpdateActivity: requires a transaction")
+}
+
+// queries implements Querier on either the pool or a transaction.
+type queries struct {
+	q          *sqlcdb.Queries
+	tx         pgx.Tx
+	activities ActivityWriter
+}
+
+// The activity module reports its own domain errors, which pass through.
+func (s queries) CreateActivity(ctx context.Context, activity Activity) (Activity, error) {
+	return s.activities.CreateActivity(ctx, s.tx, activity)
+}
+
+func (s queries) UpdateActivity(ctx context.Context, id uuid.UUID, changes ActivityChanges) (Activity, error) {
+	return s.activities.UpdateActivity(ctx, s.tx, id, changes)
+}
+
+func translate(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("quiz.%s: %w", operation, apperr.ErrNotFound)
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case uniqueViolation, deadlockDetected:
+			return fmt.Errorf("quiz.%s: %w: %w", operation, apperr.ErrConflict, err)
+		case foreignKeyViolation:
+			// The quiz, attempt or user was removed while the request was running.
+			return fmt.Errorf("quiz.%s: %w: %w", operation, apperr.ErrNotFound, err)
+		}
+	}
+	return fmt.Errorf("quiz.%s: %w", operation, err)
+}
+
+// ---- conversions ----
+
+func questionFrom(row sqlcdb.GetQuestionRow) (Question, error) {
+	question := Question{
+		ID: row.ID, CourseID: row.CourseID, Kind: row.Kind, Prompt: row.Prompt,
+		DefaultPoints: row.DefaultPoints, Tags: row.Tags, CreatedBy: row.CreatedBy,
+		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
+	if err := json.Unmarshal(row.Payload, &question.Payload); err != nil {
+		return Question{}, fmt.Errorf("quiz: decode payload of question %s: %w", row.ID, err)
+	}
+	if question.Tags == nil {
+		question.Tags = []string{}
+	}
+	return question, nil
+}
+
+// questionRow is the column set every question query returns.
+type questionRow = struct {
+	ID            uuid.UUID `json:"id"`
+	CourseID      uuid.UUID `json:"course_id"`
+	Kind          string    `json:"kind"`
+	Prompt        string    `json:"prompt"`
+	Payload       []byte    `json:"payload"`
+	DefaultPoints float64   `json:"default_points"`
+	Tags          []string  `json:"tags"`
+	CreatedBy     uuid.UUID `json:"created_by"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+func questionsFrom[T ~questionRow](rows []T) ([]Question, error) {
+	questions := make([]Question, len(rows))
+	for i, row := range rows {
+		question, err := questionFrom(sqlcdb.GetQuestionRow(row))
+		if err != nil {
+			return nil, err
+		}
+		questions[i] = question
+	}
+	return questions, nil
+}
+
+func attemptFrom(row sqlcdb.GetAttemptRow) (Attempt, error) {
+	attempt := Attempt{
+		ID: row.ID, QuizID: row.QuizID, UserID: row.UserID, Number: row.AttemptNumber,
+		Status: row.Status, StartedAt: row.StartedAt, DeadlineAt: row.DeadlineAt,
+		SubmittedAt: row.SubmittedAt, Score: row.Score, MaxScore: row.MaxScore,
+		GradedAt: row.GradedAt, SubmitReason: row.SubmitReason,
+	}
+	if err := json.Unmarshal(row.QuestionOrder, &attempt.Slots); err != nil {
+		return Attempt{}, fmt.Errorf("quiz: decode question order of attempt %s: %w", row.ID, err)
+	}
+	return attempt, nil
+}
+
+// attemptRow is the column set every attempt query returns.
+type attemptRow = struct {
+	ID            uuid.UUID  `json:"id"`
+	QuizID        uuid.UUID  `json:"quiz_id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Status        string     `json:"status"`
+	StartedAt     time.Time  `json:"started_at"`
+	DeadlineAt    *time.Time `json:"deadline_at"`
+	SubmittedAt   *time.Time `json:"submitted_at"`
+	QuestionOrder []byte     `json:"question_order"`
+	Score         *float64   `json:"score"`
+	MaxScore      float64    `json:"max_score"`
+	GradedAt      *time.Time `json:"graded_at"`
+	SubmitReason  string     `json:"submit_reason"`
+}
+
+// oneAttempt converts the result of a query for one attempt.
+func oneAttempt[T ~attemptRow](operation string, row T, err error) (Attempt, error) {
+	if err != nil {
+		return Attempt{}, translate(operation, err)
+	}
+	return attemptFrom(sqlcdb.GetAttemptRow(row))
+}
+
+func attemptsFrom[T ~attemptRow](rows []T) ([]Attempt, error) {
+	attempts := make([]Attempt, len(rows))
+	for i, row := range rows {
+		attempt, err := attemptFrom(sqlcdb.GetAttemptRow(row))
+		if err != nil {
+			return nil, err
+		}
+		attempts[i] = attempt
+	}
+	return attempts, nil
+}
+
+func responseFrom(row sqlcdb.ListResponsesRow) (Response, error) {
+	response := Response{
+		QuestionID: row.QuestionID, Seq: row.Seq, IsCorrect: row.IsCorrect,
+		PointsAwarded: row.PointsAwarded, Feedback: row.Feedback, GradedBy: row.GradedBy,
+		GradedAt: row.GradedAt, AnsweredAt: row.AnsweredAt,
+	}
+	if err := json.Unmarshal(row.AnswerPayload, &response.Answer); err != nil {
+		return Response{}, fmt.Errorf("quiz: decode answer to question %s: %w", row.QuestionID, err)
+	}
+	return response, nil
+}
+
+// ---- questions ----
+
+func (s queries) CreateQuestion(ctx context.Context, question Question) (Question, error) {
+	payload, err := json.Marshal(question.Payload)
+	if err != nil {
+		return Question{}, fmt.Errorf("quiz.CreateQuestion: %w", err)
+	}
+	row, err := s.q.CreateQuestion(ctx, sqlcdb.CreateQuestionParams{
+		ID: question.ID, CourseID: question.CourseID, Kind: question.Kind, Prompt: question.Prompt,
+		Payload: payload, DefaultPoints: question.DefaultPoints, Tags: question.Tags,
+		CreatedBy: question.CreatedBy,
+	})
+	if err != nil {
+		return Question{}, translate("CreateQuestion", err)
+	}
+	return questionFrom(sqlcdb.GetQuestionRow(row))
+}
+
+func (s queries) GetQuestion(ctx context.Context, id uuid.UUID) (Question, error) {
+	row, err := s.q.GetQuestion(ctx, id)
+	if err != nil {
+		return Question{}, translate("GetQuestion", err)
+	}
+	return questionFrom(row)
+}
+
+func (s queries) LockQuestion(ctx context.Context, id uuid.UUID) (Question, error) {
+	row, err := s.q.LockQuestion(ctx, id)
+	if err != nil {
+		return Question{}, translate("LockQuestion", err)
+	}
+	return questionFrom(sqlcdb.GetQuestionRow(row))
+}
+
+func (s queries) UpdateQuestion(ctx context.Context, question Question) (Question, error) {
+	payload, err := json.Marshal(question.Payload)
+	if err != nil {
+		return Question{}, fmt.Errorf("quiz.UpdateQuestion: %w", err)
+	}
+	row, err := s.q.UpdateQuestion(ctx, sqlcdb.UpdateQuestionParams{
+		ID: question.ID, Prompt: question.Prompt, Payload: payload,
+		DefaultPoints: question.DefaultPoints, Tags: question.Tags,
+	})
+	if err != nil {
+		return Question{}, translate("UpdateQuestion", err)
+	}
+	return questionFrom(sqlcdb.GetQuestionRow(row))
+}
+
+func (s queries) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
+	deleted, err := s.q.SoftDeleteQuestion(ctx, id)
+	if err != nil {
+		return translate("DeleteQuestion", err)
+	}
+	if deleted == 0 {
+		return fmt.Errorf("quiz.DeleteQuestion: %w", apperr.ErrNotFound)
+	}
+	return nil
+}
+
+func (s queries) ListQuestions(ctx context.Context, courseID uuid.UUID, filter QuestionFilter, page Page) ([]Question, int64, error) {
+	rows, err := s.q.ListQuestions(ctx, sqlcdb.ListQuestionsParams{
+		CourseID: courseID, Kind: filter.Kind, Tag: filter.Tag, Search: filter.Search,
+		PageLimit: page.Limit, PageOffset: page.Offset,
+	})
+	if err != nil {
+		return nil, 0, translate("ListQuestions", err)
+	}
+	total, err := s.q.CountQuestions(ctx, sqlcdb.CountQuestionsParams{
+		CourseID: courseID, Kind: filter.Kind, Tag: filter.Tag, Search: filter.Search,
+	})
+	if err != nil {
+		return nil, 0, translate("ListQuestions", err)
+	}
+	questions, err := questionsFrom(rows)
+	return questions, total, err
+}
+
+func (s queries) QuizzesUsingQuestion(ctx context.Context, questionID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListQuizzesUsingQuestion(ctx, questionID)
+	return ids, translate("QuizzesUsingQuestion", err)
+}
+
+func (s queries) LockCourseQuestions(ctx context.Context, courseID uuid.UUID, ids []uuid.UUID) ([]Question, error) {
+	rows, err := s.q.LockCourseQuestionsForShare(ctx,
+		sqlcdb.LockCourseQuestionsForShareParams{Ids: ids, CourseID: courseID})
+	if err != nil {
+		return nil, translate("LockCourseQuestions", err)
+	}
+	return questionsFrom(rows)
+}
+
+func (s queries) QuestionsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Question, error) {
+	rows, err := s.q.GetQuestionsByIDs(ctx, ids)
+	if err != nil {
+		return nil, translate("QuestionsByID", err)
+	}
+	questions, err := questionsFrom(rows)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[uuid.UUID]Question, len(questions))
+	for _, question := range questions {
+		byID[question.ID] = question
+	}
+	return byID, nil
+}
+
+// ---- quizzes ----
+
+func (s queries) CreateQuiz(ctx context.Context, settings Settings) (Settings, error) {
+	row, err := s.q.CreateQuiz(ctx, sqlcdb.CreateQuizParams{
+		ActivityID: settings.ActivityID, Instructions: settings.Instructions,
+		TimeLimitSeconds: settings.TimeLimitSeconds, OpenAt: settings.OpenAt, CloseAt: settings.CloseAt,
+		MaxAttempts: settings.MaxAttempts, ShuffleQuestions: settings.ShuffleQuestions,
+		ShuffleOptions: settings.ShuffleOptions, ShowResultsMode: settings.ShowResultsMode,
+		MaxScore: settings.MaxScore,
+	})
+	return Settings(row), translate("CreateQuiz", err)
+}
+
+func (s queries) GetQuiz(ctx context.Context, quizID uuid.UUID) (Settings, error) {
+	row, err := s.q.GetQuiz(ctx, quizID)
+	return Settings(row), translate("GetQuiz", err)
+}
+
+func (s queries) LockQuizForShare(ctx context.Context, quizID uuid.UUID) (Settings, error) {
+	row, err := s.q.LockQuizForShare(ctx, quizID)
+	return Settings(row), translate("LockQuizForShare", err)
+}
+
+func (s queries) LockQuizForUpdate(ctx context.Context, quizID uuid.UUID) (Settings, error) {
+	row, err := s.q.LockQuizForUpdate(ctx, quizID)
+	return Settings(row), translate("LockQuizForUpdate", err)
+}
+
+func (s queries) UpdateQuiz(ctx context.Context, settings Settings) (Settings, error) {
+	row, err := s.q.UpdateQuiz(ctx, sqlcdb.UpdateQuizParams{
+		ActivityID: settings.ActivityID, Instructions: settings.Instructions,
+		TimeLimitSeconds: settings.TimeLimitSeconds, OpenAt: settings.OpenAt, CloseAt: settings.CloseAt,
+		MaxAttempts: settings.MaxAttempts, ShuffleQuestions: settings.ShuffleQuestions,
+		ShuffleOptions: settings.ShuffleOptions, ShowResultsMode: settings.ShowResultsMode,
+		MaxScore: settings.MaxScore,
+	})
+	return Settings(row), translate("UpdateQuiz", err)
+}
+
+func (s queries) ListQuizQuestions(ctx context.Context, quizID uuid.UUID) ([]QuizQuestion, error) {
+	rows, err := s.q.ListQuizQuestions(ctx, quizID)
+	if err != nil {
+		return nil, translate("ListQuizQuestions", err)
+	}
+	listed := make([]QuizQuestion, len(rows))
+	for i, row := range rows {
+		listed[i] = QuizQuestion{QuestionID: row.QuestionID, Position: row.Position, Points: row.Points}
+	}
+	return listed, nil
+}
+
+// ReplaceQuizQuestions writes the whole list of a quiz in two statements.
+func (s queries) ReplaceQuizQuestions(ctx context.Context, quizID uuid.UUID, listed []QuizQuestion) error {
+	if err := s.q.DeleteQuizQuestions(ctx, quizID); err != nil {
+		return translate("ReplaceQuizQuestions", err)
+	}
+	if len(listed) == 0 {
+		return nil
+	}
+	params := sqlcdb.InsertQuizQuestionsParams{
+		QuizID: quizID, Ids: make([]uuid.UUID, len(listed)), QuestionIds: make([]uuid.UUID, len(listed)),
+		Positions: make([]int32, len(listed)), Points: make([]float64, len(listed)),
+	}
+	for i, entry := range listed {
+		id, err := uuid.NewV7()
+		if err != nil {
+			return fmt.Errorf("quiz.ReplaceQuizQuestions: %w", err)
+		}
+		params.Ids[i], params.QuestionIds[i] = id, entry.QuestionID
+		params.Positions[i], params.Points[i] = entry.Position, entry.Points
+	}
+	return translate("ReplaceQuizQuestions", s.q.InsertQuizQuestions(ctx, params))
+}
+
+func (s queries) QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error) {
+	has, err := s.q.QuizHasAttempts(ctx, quizID)
+	return has, translate("QuizHasAttempts", err)
+}
+
+// ---- attempts ----
+
+func (s queries) LockAttemptSlot(ctx context.Context, quizID, userID uuid.UUID) error {
+	return translate("LockAttemptSlot",
+		s.q.LockAttemptSlot(ctx, "quiz.attempt:"+quizID.String()+":"+userID.String()))
+}
+
+func (s queries) GetOpenAttempt(ctx context.Context, quizID, userID uuid.UUID) (Attempt, error) {
+	row, err := s.q.GetOpenAttempt(ctx, sqlcdb.GetOpenAttemptParams{QuizID: quizID, UserID: userID})
+	return oneAttempt("GetOpenAttempt", row, err)
+}
+
+func (s queries) LastAttemptNumber(ctx context.Context, quizID, userID uuid.UUID) (int32, error) {
+	number, err := s.q.LastAttemptNumber(ctx, sqlcdb.LastAttemptNumberParams{QuizID: quizID, UserID: userID})
+	return number, translate("LastAttemptNumber", err)
+}
+
+func (s queries) CreateAttempt(ctx context.Context, attempt Attempt) (Attempt, error) {
+	order, err := json.Marshal(attempt.Slots)
+	if err != nil {
+		return Attempt{}, fmt.Errorf("quiz.CreateAttempt: %w", err)
+	}
+	row, err := s.q.CreateAttempt(ctx, sqlcdb.CreateAttemptParams{
+		ID: attempt.ID, QuizID: attempt.QuizID, UserID: attempt.UserID, AttemptNumber: attempt.Number,
+		StartedAt: attempt.StartedAt, DeadlineAt: attempt.DeadlineAt, QuestionOrder: order,
+		MaxScore: attempt.MaxScore,
+	})
+	return oneAttempt("CreateAttempt", row, err)
+}
+
+func (s queries) GetAttempt(ctx context.Context, id uuid.UUID) (Attempt, error) {
+	row, err := s.q.GetAttempt(ctx, id)
+	return oneAttempt("GetAttempt", row, err)
+}
+
+func (s queries) LockAttemptForShare(ctx context.Context, id uuid.UUID) (Attempt, error) {
+	row, err := s.q.LockAttemptForShare(ctx, id)
+	return oneAttempt("LockAttemptForShare", row, err)
+}
+
+func (s queries) LockAttemptForUpdate(ctx context.Context, id uuid.UUID) (Attempt, error) {
+	row, err := s.q.LockAttemptForUpdate(ctx, id)
+	return oneAttempt("LockAttemptForUpdate", row, err)
+}
+
+func (s queries) ClaimExpiredAttempt(ctx context.Context, cutoff time.Time) (Attempt, error) {
+	row, err := s.q.ClaimExpiredAttempt(ctx, &cutoff)
+	return oneAttempt("ClaimExpiredAttempt", row, err)
+}
+
+func (s queries) OpenAttemptIDs(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if ids == nil {
+		ids = []uuid.UUID{}
+	}
+	found, err := s.q.ListOpenAttemptIDs(ctx, sqlcdb.ListOpenAttemptIDsParams{QuizID: quizID, Ids: ids})
+	return found, translate("OpenAttemptIDs", err)
+}
+
+func (s queries) ListUserAttempts(ctx context.Context, quizID, userID uuid.UUID) ([]Attempt, error) {
+	rows, err := s.q.ListUserAttempts(ctx, sqlcdb.ListUserAttemptsParams{QuizID: quizID, UserID: userID})
+	if err != nil {
+		return nil, translate("ListUserAttempts", err)
+	}
+	return attemptsFrom(rows)
+}
+
+func (s queries) ListQuizAttempts(ctx context.Context, quizID uuid.UUID, status string, page Page) ([]Attempt, int64, error) {
+	rows, err := s.q.ListQuizAttempts(ctx, sqlcdb.ListQuizAttemptsParams{
+		QuizID: quizID, Status: status, PageLimit: page.Limit, PageOffset: page.Offset,
+	})
+	if err != nil {
+		return nil, 0, translate("ListQuizAttempts", err)
+	}
+	total, err := s.q.CountQuizAttempts(ctx, sqlcdb.CountQuizAttemptsParams{QuizID: quizID, Status: status})
+	if err != nil {
+		return nil, 0, translate("ListQuizAttempts", err)
+	}
+	attempts, err := attemptsFrom(rows)
+	return attempts, total, err
+}
+
+func (s queries) AttemptTimers(ctx context.Context, ids []uuid.UUID) ([]Timer, error) {
+	rows, err := s.q.GetAttemptTimers(ctx, ids)
+	if err != nil {
+		return nil, translate("AttemptTimers", err)
+	}
+	timers := make([]Timer, len(rows))
+	for i, row := range rows {
+		timers[i] = Timer{
+			AttemptID: row.ID, Status: row.Status, DeadlineAt: row.DeadlineAt,
+			SubmittedAt: row.SubmittedAt, SubmitReason: row.SubmitReason,
+		}
+	}
+	return timers, nil
+}
+
+// CloseAttempt ends an open attempt with the Status, SubmittedAt, Score,
+// GradedAt and SubmitReason of attempt. It is apperr.ErrNotFound if the attempt
+// is no longer open.
+func (s queries) CloseAttempt(ctx context.Context, attempt Attempt) (Attempt, error) {
+	row, err := s.q.CloseAttempt(ctx, sqlcdb.CloseAttemptParams{
+		ID: attempt.ID, Status: attempt.Status, SubmittedAt: attempt.SubmittedAt,
+		Score: attempt.Score, GradedAt: attempt.GradedAt, SubmitReason: attempt.SubmitReason,
+	})
+	return oneAttempt("CloseAttempt", row, err)
+}
+
+func (s queries) GradeAttempt(ctx context.Context, id uuid.UUID, score float64, gradedAt time.Time) (Attempt, error) {
+	row, err := s.q.GradeAttempt(ctx, sqlcdb.GradeAttemptParams{ID: id, Score: score, GradedAt: gradedAt})
+	return oneAttempt("GradeAttempt", row, err)
+}
+
+// ---- responses ----
+
+// SaveResponse stores an answer unless a newer one is stored already. Either
+// way it returns what is stored now.
+func (s queries) SaveResponse(ctx context.Context, attemptID uuid.UUID, input AnswerInput) (Saved, error) {
+	payload, err := json.Marshal(input.Answer)
+	if err != nil {
+		return Saved{}, fmt.Errorf("quiz.SaveResponse: %w", err)
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return Saved{}, fmt.Errorf("quiz.SaveResponse: %w", err)
+	}
+	row, err := s.q.SaveResponse(ctx, sqlcdb.SaveResponseParams{
+		ID: id, AttemptID: attemptID, QuestionID: input.QuestionID, Seq: input.Seq, AnswerPayload: payload,
+	})
+	if err == nil {
+		return Saved{QuestionID: row.QuestionID, Seq: row.Seq, SavedAt: row.AnsweredAt, Applied: true}, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return Saved{}, translate("SaveResponse", err)
+	}
+	stored, err := s.q.GetResponseVersion(ctx,
+		sqlcdb.GetResponseVersionParams{AttemptID: attemptID, QuestionID: input.QuestionID})
+	if err != nil {
+		return Saved{}, translate("SaveResponse", err)
+	}
+	return Saved{QuestionID: stored.QuestionID, Seq: stored.Seq, SavedAt: stored.AnsweredAt}, nil
+}
+
+func (s queries) ListResponses(ctx context.Context, attemptID uuid.UUID) ([]Response, error) {
+	rows, err := s.q.ListResponses(ctx, attemptID)
+	if err != nil {
+		return nil, translate("ListResponses", err)
+	}
+	responses := make([]Response, len(rows))
+	for i, row := range rows {
+		if responses[i], err = responseFrom(row); err != nil {
+			return nil, err
+		}
+	}
+	return responses, nil
+}
+
+// AddBlankResponses gives the questions without an answer an empty one.
+func (s queries) AddBlankResponses(ctx context.Context, attemptID uuid.UUID, questionIDs []uuid.UUID) error {
+	if len(questionIDs) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(questionIDs))
+	for i := range ids {
+		id, err := uuid.NewV7()
+		if err != nil {
+			return fmt.Errorf("quiz.AddBlankResponses: %w", err)
+		}
+		ids[i] = id
+	}
+	return translate("AddBlankResponses", s.q.InsertBlankResponses(ctx,
+		sqlcdb.InsertBlankResponsesParams{Ids: ids, AttemptID: attemptID, QuestionIds: questionIDs}))
+}
+
+func (s queries) AutoGrade(ctx context.Context, attemptID uuid.UUID, gradedAt time.Time, grades []AutoGrade) error {
+	if len(grades) == 0 {
+		return nil
+	}
+	params := sqlcdb.AutoGradeResponsesParams{
+		AttemptID: attemptID, GradedAt: gradedAt, QuestionIds: make([]uuid.UUID, len(grades)),
+		IsCorrect: make([]string, len(grades)), Points: make([]float64, len(grades)),
+	}
+	for i, grade := range grades {
+		params.QuestionIds[i], params.Points[i] = grade.QuestionID, grade.Points
+		params.IsCorrect[i] = "null"
+		if grade.Correct != nil {
+			params.IsCorrect[i] = fmt.Sprint(*grade.Correct)
+		}
+	}
+	return translate("AutoGrade", s.q.AutoGradeResponses(ctx, params))
+}
+
+func (s queries) GradeResponse(ctx context.Context, attemptID, questionID uuid.UUID, grade ManualGrade) (Response, error) {
+	row, err := s.q.GradeResponse(ctx, sqlcdb.GradeResponseParams{
+		AttemptID: attemptID, QuestionID: questionID, PointsAwarded: grade.Points,
+		Feedback: grade.Feedback, GradedBy: grade.GradedBy, GradedAt: grade.GradedAt,
+	})
+	if err != nil {
+		return Response{}, translate("GradeResponse", err)
+	}
+	return responseFrom(sqlcdb.ListResponsesRow(row))
+}

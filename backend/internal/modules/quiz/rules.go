@@ -1,0 +1,287 @@
+package quiz
+
+import (
+	"crypto/rand"
+	"fmt"
+	"math"
+	"math/big"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+)
+
+const (
+	maxPromptLen       = 20000
+	maxInstructionsLen = 100000
+	maxFeedbackLen     = 20000
+	maxTags            = 20
+	maxTagLen          = 50
+	maxSearchLen       = 200
+	maxQuizQuestions   = 500
+	maxAnswersPerSave  = 100
+	maxTimeLimit       = 365 * 24 * 60 * 60
+	maxAttemptsLimit   = 100
+	// maxPoints is the largest value NUMERIC(6,2) holds.
+	maxPoints = 9999.99
+)
+
+// deadline is when an attempt started at startedAt ends: after the time limit,
+// but never after the quiz closes. nil means it runs until submitted.
+func deadline(startedAt time.Time, limitSeconds *int32, closeAt *time.Time) *time.Time {
+	var end *time.Time
+	if limitSeconds != nil {
+		at := startedAt.Add(time.Duration(*limitSeconds) * time.Second)
+		end = &at
+	}
+	if closeAt != nil && (end == nil || closeAt.Before(*end)) {
+		at := *closeAt
+		end = &at
+	}
+	return end
+}
+
+// isOpen reports whether an attempt still takes answers at now: it is in
+// progress and its deadline, plus Grace, has not passed.
+func isOpen(attempt Attempt, now time.Time) bool {
+	return attempt.Status == StatusInProgress &&
+		(attempt.DeadlineAt == nil || !now.After(attempt.DeadlineAt.Add(Grace)))
+}
+
+// resultsVisible reports whether a student may see the score, the grades of the
+// answers and the answer keys of a finished attempt. Staff always may.
+func resultsVisible(mode string, closeAt *time.Time, status string, now time.Time) bool {
+	if status == StatusInProgress {
+		return false
+	}
+	switch mode {
+	case ResultsImmediately:
+		return true
+	case ResultsAfterClose:
+		return closeAt != nil && !now.Before(*closeAt)
+	default:
+		return false
+	}
+}
+
+// checkWindow refuses to start an attempt outside open_at and close_at.
+func checkWindow(settings Settings, now time.Time) error {
+	if settings.OpenAt != nil && now.Before(*settings.OpenAt) {
+		return apperr.Conflict(CodeQuizNotOpen, "this quiz is not open yet")
+	}
+	if settings.CloseAt != nil && !now.Before(*settings.CloseAt) {
+		return apperr.Conflict(CodeQuizClosed, "this quiz is closed")
+	}
+	return nil
+}
+
+// normalizeSettings checks the settings an author chose. Times are kept in UTC
+// at the precision of the database.
+func normalizeSettings(settings Settings) (Settings, error) {
+	if err := prose("instructions", settings.Instructions, maxInstructionsLen); err != nil {
+		return Settings{}, err
+	}
+	if limit := settings.TimeLimitSeconds; limit != nil && (*limit < 1 || *limit > maxTimeLimit) {
+		return Settings{}, apperr.Invalid("time_limit_seconds", "must be between 1 second and 365 days")
+	}
+	if settings.MaxAttempts < 1 || settings.MaxAttempts > maxAttemptsLimit {
+		return Settings{}, apperr.Invalid("max_attempts", "must be between 1 and 100")
+	}
+	switch settings.ShowResultsMode {
+	case ResultsImmediately, ResultsAfterClose, ResultsNever:
+	default:
+		return Settings{}, apperr.Invalid("show_results_mode", "must be immediately, after_close or never")
+	}
+	if err := checkPoints("max_score", settings.MaxScore); err != nil {
+		return Settings{}, err
+	}
+	settings.OpenAt = storedTime(settings.OpenAt)
+	settings.CloseAt = storedTime(settings.CloseAt)
+	if settings.OpenAt != nil && settings.CloseAt != nil && settings.CloseAt.Before(*settings.OpenAt) {
+		return Settings{}, apperr.Invalid("close_at", "must not be before open_at")
+	}
+	return settings, nil
+}
+
+// normalizeQuestion checks everything about a question but who writes it.
+func normalizeQuestion(question Question) (Question, error) {
+	if !validKind(question.Kind) {
+		return Question{}, apperr.Invalid("kind", "must be mcq, multi_select, true_false, short_answer or essay")
+	}
+	if strings.TrimSpace(question.Prompt) == "" {
+		return Question{}, apperr.Invalid("prompt", "is required")
+	}
+	if err := prose("prompt", question.Prompt, maxPromptLen); err != nil {
+		return Question{}, err
+	}
+	if err := checkPoints("default_points", question.DefaultPoints); err != nil {
+		return Question{}, err
+	}
+	payload, err := normalizePayload(question.Kind, question.Payload)
+	if err != nil {
+		return Question{}, err
+	}
+	question.Payload = payload
+	if question.Tags, err = normalizeTags(question.Tags); err != nil {
+		return Question{}, err
+	}
+	return question, nil
+}
+
+// normalizeTags trims, lower-cases and de-duplicates tags.
+func normalizeTags(tags []string) ([]string, error) {
+	normalized := make([]string, 0, len(tags))
+	for _, tag := range tags {
+		tag = strings.ToLower(strings.TrimSpace(tag))
+		switch {
+		case tag == "" || utf8.RuneCountInString(tag) > maxTagLen:
+			return nil, apperr.Invalid("tags", "each tag must have 1 to 50 characters")
+		case !validText(tag) || strings.ContainsFunc(tag, unicode.IsControl):
+			return nil, apperr.Invalid("tags", "contains invalid characters")
+		}
+		if !slices.Contains(normalized, tag) {
+			normalized = append(normalized, tag)
+		}
+	}
+	if len(normalized) > maxTags {
+		return nil, apperr.Invalid("tags", "at most 20 tags")
+	}
+	return normalized, nil
+}
+
+// normalizeFilter checks the filters of a bank listing. The search text is
+// escaped for LIKE.
+func normalizeFilter(filter QuestionFilter) (QuestionFilter, error) {
+	if filter.Kind != "" && !validKind(filter.Kind) {
+		return QuestionFilter{}, apperr.Invalid("kind", "is not a question kind")
+	}
+	filter.Tag = strings.ToLower(strings.TrimSpace(filter.Tag))
+	filter.Search = strings.TrimSpace(filter.Search)
+	if !validText(filter.Tag) || !validText(filter.Search) {
+		return QuestionFilter{}, apperr.Invalid("search", "contains invalid characters")
+	}
+	if utf8.RuneCountInString(filter.Search) > maxSearchLen {
+		return QuestionFilter{}, apperr.Invalid("search", "is too long")
+	}
+	filter.Search = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(filter.Search)
+	return filter, nil
+}
+
+// checkPoints requires 0 < v <= 9999.99 with at most two decimals.
+func checkPoints(field string, v float64) error {
+	if math.IsNaN(v) || v <= 0 || v > maxPoints || !hundredths(v) {
+		return apperr.Invalid(field, "must be above 0, at most 9999.99, with two decimals")
+	}
+	return nil
+}
+
+// checkAwarded requires 0 <= v <= limit with at most two decimals.
+func checkAwarded(v, limit float64) error {
+	switch {
+	case math.IsNaN(v) || v < 0 || v > limit:
+		return apperr.Invalid("points_awarded", "must be between 0 and the points of the question")
+	case !hundredths(v):
+		return apperr.Invalid("points_awarded", "must not have more than two decimals")
+	}
+	return nil
+}
+
+// hundredths reports whether v has at most two decimals, as the database keeps
+// them. Storing more would round a value past a limit it was checked against.
+func hundredths(v float64) bool {
+	scaled := v * 100
+	return math.Abs(scaled-math.Round(scaled)) < 1e-6
+}
+
+func storedTime(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	stored := t.UTC().Truncate(time.Microsecond)
+	return &stored
+}
+
+// validText rejects strings PostgreSQL cannot store.
+func validText(s string) bool {
+	return utf8.ValidString(s) && !strings.ContainsRune(s, 0)
+}
+
+// prose checks a free text value, which may span lines.
+func prose(field, value string, maxLen int) error {
+	if !validText(value) {
+		return apperr.Invalid(field, "contains invalid characters")
+	}
+	if utf8.RuneCountInString(value) > maxLen {
+		return apperr.Invalid(field, "is too long")
+	}
+	return nil
+}
+
+// shuffleFunc permutes n elements through swap.
+type shuffleFunc func(n int, swap func(i, j int)) error
+
+// cryptoShuffle is a Fisher-Yates shuffle on crypto/rand, so that students
+// cannot predict the order of another attempt.
+func cryptoShuffle(n int, swap func(i, j int)) error {
+	for i := n - 1; i > 0; i-- {
+		j, err := rand.Int(rand.Reader, big.NewInt(int64(i+1)))
+		if err != nil {
+			return fmt.Errorf("quiz.shuffle: %w", err)
+		}
+		swap(i, int(j.Int64()))
+	}
+	return nil
+}
+
+// buildSlots fixes the questions of a new attempt: their order, their points
+// and the order of their options. listed is in the quiz's order; questions
+// missing from byID are skipped.
+func buildSlots(listed []QuizQuestion, byID map[uuid.UUID]Question, settings Settings, shuffle shuffleFunc) ([]Slot, error) {
+	slots := make([]Slot, 0, len(listed))
+	for _, entry := range listed {
+		question, ok := byID[entry.QuestionID]
+		if !ok {
+			continue
+		}
+		slot := Slot{QuestionID: entry.QuestionID, Points: entry.Points}
+		for _, option := range question.Payload.Options {
+			slot.Options = append(slot.Options, option.ID)
+		}
+		if settings.ShuffleOptions && len(slot.Options) > 1 {
+			if err := shuffle(len(slot.Options), func(i, j int) {
+				slot.Options[i], slot.Options[j] = slot.Options[j], slot.Options[i]
+			}); err != nil {
+				return nil, err
+			}
+		}
+		slots = append(slots, slot)
+	}
+	if settings.ShuffleQuestions && len(slots) > 1 {
+		if err := shuffle(len(slots), func(i, j int) { slots[i], slots[j] = slots[j], slots[i] }); err != nil {
+			return nil, err
+		}
+	}
+	return slots, nil
+}
+
+func totalPoints(slots []Slot) float64 {
+	total := 0.0
+	for _, slot := range slots {
+		total += slot.Points
+	}
+	return round2(total)
+}
+
+func slotOf(slots []Slot, questionID uuid.UUID) (Slot, bool) {
+	for _, slot := range slots {
+		if slot.QuestionID == questionID {
+			return slot, true
+		}
+	}
+	return Slot{}, false
+}

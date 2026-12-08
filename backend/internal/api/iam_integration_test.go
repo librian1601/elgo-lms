@@ -37,11 +37,13 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
@@ -51,6 +53,7 @@ const (
 	integrationPassword = "integration-password"
 	refreshCookie       = "elgo_refresh_token"
 	cleanupTimeout      = 10 * time.Second
+	frontendOrigin      = "http://localhost:5173"
 )
 
 // ---- harness ----
@@ -66,6 +69,9 @@ type integration struct {
 	// uploads is the temporary directory of the file store.
 	uploads    string
 	activities *activity.Repository
+	quizzes    *quiz.Service
+	// hub serves the live exam WebSocket, through Redis like in production.
+	hub *realtime.Hub
 }
 
 // testSetting reads key from the environment or the nearest .env file. Tests run
@@ -190,23 +196,64 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:     logger,
 	})
 
-	router := httpserver.NewRouter(logger, "http://localhost:5173")
+	hub := realtime.NewHub(realtime.NewRedisBroker(redisClient, logger), logger, realtime.Options{})
+	tickets := realtime.NewRedisTicketStore(redisClient)
+	quizService := quiz.NewService(quiz.Dependencies{
+		Store:      quiz.NewRepository(pool, NewQuizActivityWriter(activityRepo)),
+		Activities: NewQuizActivities(activityService),
+		Courses:    NewQuizCourses(courseRepo),
+		Enrolments: NewQuizEnrolments(courseRepo),
+		Directory:  NewQuizDirectory(repo),
+		Authorizer: checker,
+		Publisher:  bus,
+		Signals:    hub,
+		Tickets:    tickets,
+		Logger:     logger,
+	})
+	live := quiz.NewLive(quizService)
+	hub.SetHooks(live.Hooks())
+	socket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: frontendOrigin, Resolver: live, Tokens: service, Tickets: tickets,
+	})
+	if err != nil {
+		t.Fatalf("realtime.NewHandler: %v", err)
+	}
+	if err = hub.StartTimerHeartbeat(t.Context(), time.Second, live); err != nil {
+		t.Fatalf("heartbeat: %v", err)
+	}
+
+	router := httpserver.NewRouter(logger, frontendOrigin)
 	Mount(router, NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(service, false),
 		course.NewHandler(course.NewService(courseRepo, checker, NewDirectory(repo), bus, logger)),
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
+		quiz.NewHandler(quizService),
 		files,
 	), service, logger)
+	MountExamSocket(router, socket)
 	// httptest listens on a random loopback port.
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
+	// Runs before the server, Redis and the bus are closed.
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+		if closeErr := hub.Close(ctx); closeErr != nil {
+			t.Errorf("close hub: %v", closeErr)
+		}
+	})
+	select {
+	case <-hub.Ready():
+	case <-time.After(5 * time.Second):
+		t.Fatal("the realtime hub never subscribed to Redis")
+	}
 
 	return &integration{
 		activities: activityRepo,
 		pool:       pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server, bus: bus,
-		uploads: uploads,
+		uploads: uploads, quizzes: quizService, hub: hub,
 	}
 }
 
