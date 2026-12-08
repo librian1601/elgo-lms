@@ -22,7 +22,7 @@
 - [x] **M2-01:** Migration for `categories`, `courses`, `course_sections`, `enrollments` (all with `metadata JSONB`).
 - [x] **M2-02:** Implement `modules/course`: Category tree CRUD, Course CRUD, Section ordering, publish/archive events.
 - [x] **M2-03:** Implement Enrolment flows: manual enroll by teacher/admin + self-enrol via course enrollment key.
-- [ ] **M2-04:** Frontend Course Catalog, My Courses Dashboard, and Course Workspace shell (with `<ExtensionSlot name="course.tabs" />`).
+- [x] **M2-04:** Frontend Course Catalog, My Courses Dashboard, and Course Workspace shell (with `<ExtensionSlot name="course.tabs" />`).
 
 ## Milestone 3: Core Activities & File Storage (Weeks 9–12)
 - [ ] **M3-01:** Implement `platform/storage` interface (local disk driver for dev, S3-compatible driver ready for prod) + signed download URLs.

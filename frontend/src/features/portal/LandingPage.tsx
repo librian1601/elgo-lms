@@ -17,6 +17,7 @@ import { Button, StatusIndicator } from '../../components/ui/index.ts'
 import { useAuthStore } from '../../core/auth/index.ts'
 import { ExtensionSlot } from '../../core/plugins/index.ts'
 import { useTheme } from '../../core/theme/index.ts'
+import { PublicCatalogSection } from '../courses/components/PublicCatalogSection.tsx'
 
 interface PortalAnnouncement {
   readonly id: string
@@ -365,6 +366,8 @@ export function LandingPage() {
           </div>
         </section>
 
+        <PublicCatalogSection />
+
         {/* Ringkasan layanan portal — hairline ledger, zero nested cards */}
         <section className="border-t border-border">
           <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
@@ -401,7 +404,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* Extension slot siap diisi katalog mata kuliah publik di M2-04 */}
+        {/* Slot untuk bagian portal tambahan dari plugin */}
         <ExtensionSlot
           name="portal.landing.sections"
           context={landingContext}

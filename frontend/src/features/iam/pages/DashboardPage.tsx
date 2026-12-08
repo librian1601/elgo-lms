@@ -6,6 +6,7 @@ import { StatusIndicator } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
+import { MyCoursesSection } from '../../courses/components/MyCoursesSection.tsx'
 import {
   formatCapabilityLabel,
   formatContextTypeLabel,
@@ -82,7 +83,9 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Extension Slot ready for My Courses in M2-04 */}
+      <MyCoursesSection />
+
+      {/* Plugin dashboard widgets */}
       <ExtensionSlot
         name="app.dashboard.widgets"
         context={extensionContext}
