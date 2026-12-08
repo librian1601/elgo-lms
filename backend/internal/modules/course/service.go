@@ -1,0 +1,161 @@
+package course
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+)
+
+// Querier is the persistence the service needs.
+type Querier interface {
+	HierarchyReader
+
+	ListCategories(ctx context.Context) ([]Category, error)
+	GetCategory(ctx context.Context, id uuid.UUID) (Category, error)
+	// LockCategoryTree serializes changes to the shape of the tree until commit.
+	LockCategoryTree(ctx context.Context) error
+	// LockCategoryForShare keeps the category from being deleted until commit.
+	LockCategoryForShare(ctx context.Context, id uuid.UUID) (Category, error)
+	LockCategoryForUpdate(ctx context.Context, id uuid.UUID) (Category, error)
+	CreateCategory(ctx context.Context, category Category) (Category, error)
+	UpdateCategory(ctx context.Context, category Category) (Category, error)
+	SoftDeleteCategory(ctx context.Context, id uuid.UUID) error
+	CountSubcategories(ctx context.Context, id uuid.UUID) (int64, error)
+	CountCoursesInCategory(ctx context.Context, id uuid.UUID) (int64, error)
+	CategorySubtreeHeight(ctx context.Context, id uuid.UUID) (int, error)
+	ListCategorySubtrees(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+
+	GetCourse(ctx context.Context, id uuid.UUID) (Course, error)
+	// LockCourse serializes enrolments, section ordering and state changes of the
+	// course until commit.
+	LockCourse(ctx context.Context, id uuid.UUID) (Course, error)
+	ListCourses(ctx context.Context, query CatalogQuery) ([]Course, int64, error)
+	ListMyCourses(ctx context.Context, userID uuid.UUID, teaching []uuid.UUID, page Page) ([]Course, int64, error)
+	CreateCourse(ctx context.Context, course Course) (Course, error)
+	UpdateCourse(ctx context.Context, course Course) (Course, error)
+	SoftDeleteCourse(ctx context.Context, id uuid.UUID) error
+
+	ListSections(ctx context.Context, courseID uuid.UUID) ([]Section, error)
+	GetSection(ctx context.Context, courseID, sectionID uuid.UUID) (Section, error)
+	// CreateSection appends the section after the existing ones.
+	CreateSection(ctx context.Context, section Section) (Section, error)
+	UpdateSection(ctx context.Context, section Section) (Section, error)
+	DeleteSection(ctx context.Context, courseID, sectionID uuid.UUID) error
+	CloseSectionGap(ctx context.Context, courseID uuid.UUID, removedPosition int32) error
+	ReorderSections(ctx context.Context, courseID uuid.UUID, sectionIDs []uuid.UUID) error
+
+	ListEnrollments(ctx context.Context, courseID uuid.UUID, page Page) ([]Enrollment, int64, error)
+	GetEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) (Enrollment, error)
+	GetEnrollmentByUser(ctx context.Context, courseID, userID uuid.UUID) (Enrollment, error)
+	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
+	CreateEnrollment(ctx context.Context, enrollment Enrollment) (Enrollment, error)
+	UpdateEnrollment(ctx context.Context, enrollment Enrollment) (Enrollment, error)
+	DeleteEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) error
+
+	// GrantCourseRole and RevokeCourseRole work inside InTx only.
+	GrantCourseRole(ctx context.Context, userID, courseID uuid.UUID, roleSlug string) error
+	RevokeCourseRole(ctx context.Context, userID, courseID uuid.UUID, roleSlug string) error
+}
+
+// Store is a Querier that can also run transactions.
+type Store interface {
+	Querier
+	InTx(ctx context.Context, fn func(Querier) error) error
+}
+
+// Authorizer is satisfied by *rbac.Checker.
+type Authorizer interface {
+	Can(ctx context.Context, userID uuid.UUID, capability string, contextType rbac.ContextType, contextID *uuid.UUID) (bool, error)
+	Scopes(ctx context.Context, userID uuid.UUID, capability string) ([]rbac.ContextRef, error)
+	InvalidateUser(ctx context.Context, userID uuid.UUID) error
+}
+
+// Directory looks users up. Unknown and deleted users are absent from the result.
+type Directory interface {
+	Participants(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Participant, error)
+}
+
+// Publisher is satisfied by *eventbus.Bus.
+type Publisher interface {
+	PublishAsync(ctx context.Context, event eventbus.Event) error
+}
+
+// Service holds the course business rules and permission checks.
+type Service struct {
+	store      Store
+	authorizer Authorizer
+	resolver   *ContextResolver
+	directory  Directory
+	publisher  Publisher
+	logger     *slog.Logger
+	now        func() time.Time
+}
+
+// NewService creates a Service.
+func NewService(store Store, authorizer Authorizer, directory Directory, publisher Publisher, logger *slog.Logger) *Service {
+	return &Service{
+		store: store, authorizer: authorizer, resolver: NewContextResolver(store),
+		directory: directory, publisher: publisher, logger: logger, now: time.Now,
+	}
+}
+
+// require fails with apperr.ErrForbidden unless the user holds one of the
+// capabilities in the context.
+func (s *Service) require(ctx context.Context, userID uuid.UUID, contextType rbac.ContextType, contextID *uuid.UUID, capabilities ...string) error {
+	for _, capability := range capabilities {
+		allowed, err := s.authorizer.Can(ctx, userID, capability, contextType, contextID)
+		if err != nil {
+			return err
+		}
+		if allowed {
+			return nil
+		}
+	}
+	return fmt.Errorf("course: missing %v: %w", capabilities, apperr.ErrForbidden)
+}
+
+// requireInCategory checks a category, or the system context for the top level.
+func (s *Service) requireInCategory(ctx context.Context, userID uuid.UUID, categoryID *uuid.UUID, capability string) error {
+	contextType := rbac.ContextSystem
+	if categoryID != nil {
+		contextType = rbac.ContextCategory
+	}
+	return s.require(ctx, userID, contextType, categoryID, capability)
+}
+
+// courseFor loads a course for a user who holds one of the capabilities on it.
+func (s *Service) courseFor(ctx context.Context, userID, courseID uuid.UUID, capabilities ...string) (Course, error) {
+	course, err := s.store.GetCourse(ctx, courseID)
+	if err != nil {
+		return Course{}, err
+	}
+	if err := s.require(ctx, userID, rbac.ContextCourse, &course.ID, capabilities...); err != nil {
+		return Course{}, err
+	}
+	return course, nil
+}
+
+// publish is called only after a successful commit. Failures are logged because
+// the change itself already happened.
+func (s *Service) publish(ctx context.Context, event eventbus.Event) {
+	if err := s.publisher.PublishAsync(ctx, event); err != nil {
+		s.logger.ErrorContext(ctx, "publish event",
+			slog.String("event", event.EventName()), slog.Any("error", err))
+	}
+}
+
+// invalidate drops cached permissions after a committed change. If it fails the
+// cache stays stale for at most rbac.CacheTTL.
+func (s *Service) invalidate(ctx context.Context, userID uuid.UUID) {
+	if err := s.authorizer.InvalidateUser(ctx, userID); err != nil {
+		s.logger.WarnContext(ctx, "invalidate permissions",
+			slog.String("user_id", userID.String()), slog.Any("error", err))
+	}
+}

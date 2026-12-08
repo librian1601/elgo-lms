@@ -4,3 +4,6 @@ generate:
   chi-server: true
   strict-server: true
   models: true
+output-options:
+  # `nullable: true` fields distinguish "omitted" from null in PATCH bodies.
+  nullable-type: true

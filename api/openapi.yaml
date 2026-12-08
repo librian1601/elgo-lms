@@ -17,6 +17,14 @@ tags:
     description: User administration
   - name: Roles
     description: Roles and role assignments
+  - name: Categories
+    description: Course category tree
+  - name: Courses
+    description: Courses and their publication state
+  - name: Sections
+    description: Ordering of content inside a course
+  - name: Enrolments
+    description: Course participants
 
 paths:
   /api/v1/health:
@@ -395,6 +403,702 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/categories:
+    get:
+      tags:
+        - Categories
+      operationId: listCategories
+      summary: List categories
+      description: >-
+        Public. Returns a flat list ordered by `sort_order, name`; build the tree
+        from `parent_id`. A category below a hidden one is hidden too.
+        `include_hidden=true` requires authentication and `category:manage`
+        somewhere, and adds the hidden categories the caller can manage.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: include_hidden
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Categories
+      operationId: createCategory
+      summary: Create a category
+      description: Requires `category:manage` in the parent category, or in the system context.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryRequest"
+      responses:
+        "201":
+          description: Category created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/categories/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CategoryId"
+    patch:
+      tags:
+        - Categories
+      operationId: updateCategory
+      summary: Update or move a category
+      description: >-
+        Requires `category:manage` in the category. Moving it also requires
+        `category:manage` in the new parent (the system context for
+        `parent_id: null`). A category cannot become a child of itself or of one
+        of its descendants.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCategoryRequest"
+      responses:
+        "200":
+          description: Category updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Categories
+      operationId: deleteCategory
+      summary: Delete a category
+      description: >-
+        Soft delete. Requires `category:manage`. Conflicts while the category has
+        subcategories or courses that are not deleted.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Category deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses:
+    get:
+      tags:
+        - Courses
+      operationId: listCourses
+      summary: Course catalog
+      description: >-
+        Public. Anonymous callers see courses that are published and public.
+        Authenticated callers also see courses they are enrolled in, courses they
+        may edit, and courses covered by a `course:read` grant in a category or
+        course context.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: category_id
+          in: query
+          required: false
+          description: Only courses directly in this category.
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CourseStatus"
+        - name: search
+          in: query
+          required: false
+          description: Case-insensitive substring of title, code or short name.
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: A page of courses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Courses
+      operationId: createCourse
+      summary: Create a course
+      description: >-
+        Requires `course:create` in the target category or the system context.
+        The course starts as a draft and the caller is enrolled as its teacher.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourseRequest"
+      responses:
+        "201":
+          description: Course created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/mine:
+    get:
+      tags:
+        - Courses
+      operationId: listMyCourses
+      summary: My courses
+      description: Courses the caller is actively enrolled in, teaches or created.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: A page of courses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+    get:
+      tags:
+        - Courses
+      operationId: getCourse
+      summary: Course with its sections
+      description: >-
+        Published public courses are open to everyone. Other courses require an
+        enrolment, `course:edit`, or a `course:read` grant in the course or one of
+        its categories; anonymous callers get 404. Hidden sections are returned to
+        callers with `course:edit` only.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Courses
+      operationId: updateCourse
+      summary: Update a course
+      description: >-
+        Requires `course:edit`. Changing `category_id` also requires
+        `course:create` in the new category.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCourseRequest"
+      responses:
+        "200":
+          description: Course updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Courses
+      operationId: deleteCourse
+      summary: Delete a course
+      description: Soft delete. Requires `course:delete`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Course deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/publish:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+    post:
+      tags:
+        - Courses
+      operationId: publishCourse
+      summary: Publish a course
+      description: Requires `course:edit`. Publishing a published course changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The published course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/archive:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+    post:
+      tags:
+        - Courses
+      operationId: archiveCourse
+      summary: Archive a course
+      description: Requires `course:edit`. Archiving an archived course changes nothing.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The archived course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Course"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/sections:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+    post:
+      tags:
+        - Sections
+      operationId: createSection
+      summary: Append a section
+      description: Requires `course:edit`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSectionRequest"
+      responses:
+        "201":
+          description: Section created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Section"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/sections/reorder:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+    put:
+      tags:
+        - Sections
+      operationId: reorderSections
+      summary: Reorder sections
+      description: >-
+        Requires `course:edit`. `section_ids` must list every section of the
+        course exactly once; positions are rewritten in one transaction.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderSectionsRequest"
+      responses:
+        "200":
+          description: Sections in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SectionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/sections/{sectionId}:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Sections
+      operationId: updateSection
+      summary: Update a section
+      description: Requires `course:edit`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSectionRequest"
+      responses:
+        "200":
+          description: Section updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Section"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Sections
+      operationId: deleteSection
+      summary: Delete a section
+      description: Requires `course:edit`. Later sections move up.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Section deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/enrollments:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+    get:
+      tags:
+        - Enrolments
+      operationId: listEnrollments
+      summary: List participants
+      description: Requires `course:enroll_manage` or `course:edit`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: A page of enrolments, oldest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollmentList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Enrolments
+      operationId: createEnrollment
+      summary: Enrol a user manually
+      description: >-
+        Requires `course:enroll_manage`. Works for any course status and is not
+        limited by `max_students`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEnrollmentRequest"
+      responses:
+        "201":
+          description: User enrolled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/enrol:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+    post:
+      tags:
+        - Enrolments
+      operationId: selfEnrol
+      summary: Enrol yourself as a student
+      description: >-
+        403 unless the course is published with self enrolment enabled. A wrong
+        `enrollment_key` is a validation error on that field. 409 if the caller
+        already has an enrolment or the course is full.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelfEnrolRequest"
+      responses:
+        "201":
+          description: Enrolled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/enrollments/{enrollmentId}:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+      - name: enrollmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Enrolments
+      operationId: updateEnrollment
+      summary: Change role or status
+      description: >-
+        Requires `course:enroll_manage`. Suspending removes the course role;
+        reactivating grants it again.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateEnrollmentRequest"
+      responses:
+        "200":
+          description: Enrolment updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Enrolments
+      operationId: deleteEnrollment
+      summary: Unenrol
+      description: Requires `course:enroll_manage`. Removes the enrolment and its course role.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Unenrolled
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -407,6 +1111,37 @@ components:
         deletion), even before it expires.
 
   parameters:
+    CategoryId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CourseId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PageLimit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    PageOffset:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
     UserId:
       name: id
       in: path
@@ -770,3 +1505,514 @@ components:
           type: string
           format: uuid
           description: Required unless context_type is system (the default).
+
+    Category:
+      type: object
+      required:
+        - id
+        - name
+        - slug
+        - description
+        - sort_order
+        - is_visible
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_id:
+          type: string
+          format: uuid
+          description: Absent for top-level categories.
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        sort_order:
+          type: integer
+        is_visible:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CategoryList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Category"
+
+    CreateCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - slug
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        slug:
+          type: string
+          description: Lower-case letters and digits separated by single hyphens.
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 5000
+        sort_order:
+          type: integer
+        is_visible:
+          type: boolean
+          default: true
+
+    UpdateCategoryRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: null moves the category to the top level.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 5000
+        sort_order:
+          type: integer
+        is_visible:
+          type: boolean
+
+    CourseStatus:
+      type: string
+      enum:
+        - draft
+        - published
+        - archived
+      x-enum-varnames:
+        - CourseStatusDraft
+        - CourseStatusPublished
+        - CourseStatusArchived
+
+    CourseVisibility:
+      type: string
+      enum:
+        - public
+        - private
+      x-enum-varnames:
+        - CourseVisibilityPublic
+        - CourseVisibilityPrivate
+
+    Course:
+      type: object
+      required:
+        - id
+        - category_id
+        - code
+        - title
+        - short_name
+        - summary
+        - status
+        - visibility
+        - self_enrol_enabled
+        - has_enrollment_key
+        - created_by
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        title:
+          type: string
+        short_name:
+          type: string
+        summary:
+          type: string
+        status:
+          $ref: "#/components/schemas/CourseStatus"
+        visibility:
+          $ref: "#/components/schemas/CourseVisibility"
+        self_enrol_enabled:
+          type: boolean
+        has_enrollment_key:
+          type: boolean
+          description: The key itself is write-only.
+        max_students:
+          type: integer
+          description: Absent when unlimited.
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CourseDetail:
+      allOf:
+        - $ref: "#/components/schemas/Course"
+        - type: object
+          required:
+            - sections
+          properties:
+            sections:
+              type: array
+              items:
+                $ref: "#/components/schemas/Section"
+
+    CourseList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Course"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateCourseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - category_id
+        - code
+        - title
+      properties:
+        category_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: Unique among courses, ignoring case.
+          minLength: 1
+          maxLength: 50
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        short_name:
+          type: string
+          maxLength: 100
+        summary:
+          type: string
+          maxLength: 10000
+        visibility:
+          $ref: "#/components/schemas/CourseVisibility"
+        self_enrol_enabled:
+          type: boolean
+          default: false
+        enrollment_key:
+          type: string
+          maxLength: 128
+        max_students:
+          type: integer
+          minimum: 1
+
+    UpdateCourseRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        category_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        short_name:
+          type: string
+          maxLength: 100
+        summary:
+          type: string
+          maxLength: 10000
+        visibility:
+          $ref: "#/components/schemas/CourseVisibility"
+        self_enrol_enabled:
+          type: boolean
+        enrollment_key:
+          type: string
+          maxLength: 128
+          nullable: true
+          description: null or an empty string removes the key.
+        max_students:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: null removes the limit.
+
+    Section:
+      type: object
+      required:
+        - id
+        - course_id
+        - title
+        - summary
+        - position
+        - is_visible
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        summary:
+          type: string
+        position:
+          type: integer
+          description: Zero-based order within the course.
+        is_visible:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SectionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Section"
+
+    CreateSectionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+
+    UpdateSectionRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+
+    ReorderSectionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - section_ids
+      properties:
+        section_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    CourseRole:
+      type: string
+      description: Roles an enrolment can carry.
+      enum:
+        - student
+        - teacher
+      x-enum-varnames:
+        - CourseRoleStudent
+        - CourseRoleTeacher
+
+    EnrollmentStatus:
+      type: string
+      enum:
+        - active
+        - suspended
+        - completed
+      x-enum-varnames:
+        - EnrollmentStatusActive
+        - EnrollmentStatusSuspended
+        - EnrollmentStatusCompleted
+
+    EnrolMethod:
+      type: string
+      enum:
+        - manual
+        - self_enrol_key
+      x-enum-varnames:
+        - EnrolMethodManual
+        - EnrolMethodSelfEnrolKey
+
+    Participant:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - full_name
+        - email
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        full_name:
+          type: string
+        email:
+          type: string
+
+    Enrollment:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - user_id
+        - role_slug
+        - status
+        - enrol_method
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        role_slug:
+          $ref: "#/components/schemas/CourseRole"
+        status:
+          $ref: "#/components/schemas/EnrollmentStatus"
+        enrol_method:
+          $ref: "#/components/schemas/EnrolMethod"
+        enrolled_by:
+          type: string
+          format: uuid
+        user:
+          $ref: "#/components/schemas/Participant"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    EnrollmentList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Enrollment"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateEnrollmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        role_slug:
+          $ref: "#/components/schemas/CourseRole"
+
+    UpdateEnrollmentRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        role_slug:
+          $ref: "#/components/schemas/CourseRole"
+        status:
+          $ref: "#/components/schemas/EnrollmentStatus"
+
+    SelfEnrolRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        enrollment_key:
+          type: string
+          maxLength: 128

@@ -310,6 +310,37 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (GetUserByLo
 	return i, err
 }
 
+const grantScopedRole = `-- name: GrantScopedRole :execrows
+INSERT INTO role_assignments (id, user_id, role_id, context_type, context_id)
+SELECT $1, $2, r.id, $3, $4::uuid
+FROM roles r
+WHERE r.slug = $5
+ON CONFLICT (user_id, role_id, context_type, context_id) WHERE context_type <> 'system' DO NOTHING
+`
+
+type GrantScopedRoleParams struct {
+	ID          uuid.UUID `json:"id"`
+	UserID      uuid.UUID `json:"user_id"`
+	ContextType string    `json:"context_type"`
+	ContextID   uuid.UUID `json:"context_id"`
+	RoleSlug    string    `json:"role_slug"`
+}
+
+// Idempotent. Not for the system context, which has its own unique index.
+func (q *Queries) GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, grantScopedRole,
+		arg.ID,
+		arg.UserID,
+		arg.ContextType,
+		arg.ContextID,
+		arg.RoleSlug,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const isSessionActive = `-- name: IsSessionActive :one
 SELECT EXISTS (
     SELECT 1
@@ -456,6 +487,46 @@ func (q *Queries) ListUserRoleAssignments(ctx context.Context, userID uuid.UUID)
 			&i.ContextType,
 			&i.ContextID,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserSummaries = `-- name: ListUserSummaries :many
+SELECT id, email, username, full_name, is_active
+FROM users
+WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
+`
+
+type ListUserSummariesRow struct {
+	ID       uuid.UUID `json:"id"`
+	Email    string    `json:"email"`
+	Username string    `json:"username"`
+	FullName string    `json:"full_name"`
+	IsActive bool      `json:"is_active"`
+}
+
+func (q *Queries) ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]ListUserSummariesRow, error) {
+	rows, err := q.db.Query(ctx, listUserSummaries, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserSummariesRow{}
+	for rows.Next() {
+		var i ListUserSummariesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Username,
+			&i.FullName,
+			&i.IsActive,
 		); err != nil {
 			return nil, err
 		}
@@ -616,6 +687,36 @@ WHERE family_id = $1 AND revoked_at IS NULL
 func (q *Queries) RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, revokeRefreshTokenFamily, familyID)
 	return err
+}
+
+const revokeScopedRole = `-- name: RevokeScopedRole :execrows
+DELETE FROM role_assignments ra
+USING roles r
+WHERE r.id = ra.role_id
+  AND r.slug = $1
+  AND ra.user_id = $2
+  AND ra.context_type = $3
+  AND ra.context_id = $4::uuid
+`
+
+type RevokeScopedRoleParams struct {
+	RoleSlug    string    `json:"role_slug"`
+	UserID      uuid.UUID `json:"user_id"`
+	ContextType string    `json:"context_type"`
+	ContextID   uuid.UUID `json:"context_id"`
+}
+
+func (q *Queries) RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeScopedRole,
+		arg.RoleSlug,
+		arg.UserID,
+		arg.ContextType,
+		arg.ContextID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const revokeUserRefreshTokens = `-- name: RevokeUserRefreshTokens :exec

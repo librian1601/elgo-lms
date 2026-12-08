@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
@@ -25,27 +26,37 @@ func (rejectAll) Authenticate(context.Context, string) (uuid.UUID, error) {
 
 var pathParam = regexp.MustCompile(`\{[^}]+\}`)
 
-// Every route outside publicRoutes must reject requests without a valid token.
-// The handlers have no dependencies, so reaching one would fail the test.
+// Every route anonymous callers may not use must reject requests without a valid
+// token, and optional routes must reject a bad one. The handlers have no
+// dependencies, so reaching one would fail the test.
 func TestRoutesRequireAuthentication(t *testing.T) {
 	t.Parallel()
 
 	logger := slog.New(slog.DiscardHandler)
 	router := chi.NewRouter()
-	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false)), rejectAll{}, logger)
+	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false), course.NewHandler(nil)),
+		rejectAll{}, logger)
 
 	registered := map[string]bool{}
 	protected := 0
 	err := chi.Walk(router, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		registered[method+" "+route] = true
-		if publicRoutes[method+" "+route] {
+		headers := []string{"", "Bearer ", "Bearer not-a-token", "Basic dXNlcjpwYXNz"}
+		switch routeAccess[method+" "+route] {
+		case iam.AccessPublic:
 			return nil
+		case iam.AccessOptional:
+			// Without the header the request is anonymous and allowed.
+			headers = headers[1:]
+		case iam.AccessRequired:
+			protected++
 		}
-		protected++
 		path := pathParam.ReplaceAllString(route, uuid.NewString())
-		for _, authorization := range []string{"", "Bearer ", "Bearer not-a-token", "Basic dXNlcjpwYXNz"} {
+		for _, authorization := range headers {
 			req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
-			req.Header.Set("Authorization", authorization)
+			if authorization != "" {
+				req.Header.Set("Authorization", authorization)
+			}
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
 			if rec.Code != http.StatusUnauthorized || rec.Header().Get("WWW-Authenticate") == "" {
@@ -57,12 +68,12 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk: %v", err)
 	}
-	if protected != 9 {
-		t.Errorf("protected routes = %d, want 9", protected)
+	if protected != 27 {
+		t.Errorf("protected routes = %d, want 27", protected)
 	}
-	for route := range publicRoutes {
+	for route := range routeAccess {
 		if !registered[route] {
-			t.Errorf("public route %q is not registered", route)
+			t.Errorf("anonymous route %q is not registered", route)
 		}
 	}
 }

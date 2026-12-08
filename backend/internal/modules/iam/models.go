@@ -20,6 +20,15 @@ type User struct {
 	UpdatedAt    time.Time
 }
 
+// UserSummary is the part of an account other modules may see.
+type UserSummary struct {
+	ID       uuid.UUID
+	Email    string
+	Username string
+	FullName string
+	IsActive bool
+}
+
 // Role is a named set of capabilities.
 type Role struct {
 	ID          uuid.UUID

@@ -1,0 +1,372 @@
+package course
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
+)
+
+const uniqueViolation = "23505"
+
+// RoleBinder maintains the course roles in the tables another module owns. It
+// works inside the transaction that changes the enrolment, so a user can never
+// be left with a role and no enrolment, or the reverse. Both methods are
+// idempotent.
+type RoleBinder interface {
+	GrantCourseRole(ctx context.Context, tx pgx.Tx, userID, courseID uuid.UUID, roleSlug string) error
+	RevokeCourseRole(ctx context.Context, tx pgx.Tx, userID, courseID uuid.UUID, roleSlug string) error
+}
+
+// Repository persists the course tables. It translates driver errors into apperr
+// sentinels.
+type Repository struct {
+	queries
+	pool  *pgxpool.Pool
+	roles RoleBinder
+}
+
+var (
+	_ Store           = (*Repository)(nil)
+	_ HierarchyReader = (*Repository)(nil)
+)
+
+// NewRepository creates a Repository on pool.
+func NewRepository(pool *pgxpool.Pool, roles RoleBinder) *Repository {
+	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool, roles: roles}
+}
+
+// InTx runs fn in one transaction. A nil result means it was committed. fn must
+// not use anything that needs a second connection, such as permission checks:
+// with a busy pool that deadlocks.
+func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
+	return db.WithTx(ctx, r.pool, func(tx pgx.Tx) error {
+		return fn(queries{q: sqlcdb.New(tx), tx: tx, roles: r.roles})
+	})
+}
+
+// GrantCourseRole is only available inside InTx.
+func (r *Repository) GrantCourseRole(context.Context, uuid.UUID, uuid.UUID, string) error {
+	return errors.New("course.GrantCourseRole: requires a transaction")
+}
+
+// RevokeCourseRole is only available inside InTx.
+func (r *Repository) RevokeCourseRole(context.Context, uuid.UUID, uuid.UUID, string) error {
+	return errors.New("course.RevokeCourseRole: requires a transaction")
+}
+
+// queries implements Querier on either the pool or a transaction.
+type queries struct {
+	q     *sqlcdb.Queries
+	tx    pgx.Tx
+	roles RoleBinder
+}
+
+func (s queries) GrantCourseRole(ctx context.Context, userID, courseID uuid.UUID, roleSlug string) error {
+	return translate("GrantCourseRole", s.roles.GrantCourseRole(ctx, s.tx, userID, courseID, roleSlug))
+}
+
+func (s queries) RevokeCourseRole(ctx context.Context, userID, courseID uuid.UUID, roleSlug string) error {
+	return translate("RevokeCourseRole", s.roles.RevokeCourseRole(ctx, s.tx, userID, courseID, roleSlug))
+}
+
+func translate(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("course.%s: %w", operation, apperr.ErrNotFound)
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
+		return fmt.Errorf("course.%s: %s: %w", operation, pgErr.ConstraintName, apperr.ErrConflict)
+	}
+	return fmt.Errorf("course.%s: %w", operation, err)
+}
+
+// affectedOne turns "no row matched" into apperr.ErrNotFound.
+func affectedOne(operation string, affected int64, err error) error {
+	if err == nil && affected == 0 {
+		err = pgx.ErrNoRows
+	}
+	return translate(operation, err)
+}
+
+// ---- categories ----
+
+func (s queries) ListCategories(ctx context.Context) ([]Category, error) {
+	rows, err := s.q.ListCategories(ctx)
+	if err != nil {
+		return nil, translate("ListCategories", err)
+	}
+	categories := make([]Category, len(rows))
+	for i, row := range rows {
+		categories[i] = Category(row)
+	}
+	return categories, nil
+}
+
+func (s queries) GetCategory(ctx context.Context, id uuid.UUID) (Category, error) {
+	row, err := s.q.GetCategory(ctx, id)
+	return Category(row), translate("GetCategory", err)
+}
+
+func (s queries) LockCategoryTree(ctx context.Context) error {
+	return translate("LockCategoryTree", s.q.LockCategoryTree(ctx))
+}
+
+func (s queries) LockCategoryForShare(ctx context.Context, id uuid.UUID) (Category, error) {
+	row, err := s.q.LockCategoryForShare(ctx, id)
+	return Category(row), translate("LockCategoryForShare", err)
+}
+
+func (s queries) LockCategoryForUpdate(ctx context.Context, id uuid.UUID) (Category, error) {
+	row, err := s.q.LockCategoryForUpdate(ctx, id)
+	return Category(row), translate("LockCategoryForUpdate", err)
+}
+
+func (s queries) CreateCategory(ctx context.Context, category Category) (Category, error) {
+	row, err := s.q.CreateCategory(ctx, sqlcdb.CreateCategoryParams{
+		ID: category.ID, ParentID: category.ParentID, Name: category.Name, Slug: category.Slug,
+		Description: category.Description, SortOrder: category.SortOrder, IsVisible: category.IsVisible,
+	})
+	return Category(row), translate("CreateCategory", err)
+}
+
+func (s queries) UpdateCategory(ctx context.Context, category Category) (Category, error) {
+	row, err := s.q.UpdateCategory(ctx, sqlcdb.UpdateCategoryParams{
+		ID: category.ID, ParentID: category.ParentID, Name: category.Name, Slug: category.Slug,
+		Description: category.Description, SortOrder: category.SortOrder, IsVisible: category.IsVisible,
+	})
+	return Category(row), translate("UpdateCategory", err)
+}
+
+func (s queries) SoftDeleteCategory(ctx context.Context, id uuid.UUID) error {
+	affected, err := s.q.SoftDeleteCategory(ctx, id)
+	return affectedOne("SoftDeleteCategory", affected, err)
+}
+
+func (s queries) CountSubcategories(ctx context.Context, id uuid.UUID) (int64, error) {
+	count, err := s.q.CountActiveSubcategories(ctx, id)
+	return count, translate("CountSubcategories", err)
+}
+
+func (s queries) CountCoursesInCategory(ctx context.Context, id uuid.UUID) (int64, error) {
+	count, err := s.q.CountActiveCoursesInCategory(ctx, id)
+	return count, translate("CountCoursesInCategory", err)
+}
+
+func (s queries) ListCategoryAncestors(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListCategoryAncestorIDs(ctx, sqlcdb.ListCategoryAncestorIDsParams{ID: id, MaxDepth: maxCategoryDepth})
+	return ids, translate("ListCategoryAncestors", err)
+}
+
+func (s queries) CategorySubtreeHeight(ctx context.Context, id uuid.UUID) (int, error) {
+	height, err := s.q.GetCategorySubtreeHeight(ctx, sqlcdb.GetCategorySubtreeHeightParams{ID: id, MaxDepth: maxCategoryDepth})
+	return int(height), translate("CategorySubtreeHeight", err)
+}
+
+func (s queries) ListCategorySubtrees(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	found, err := s.q.ListCategorySubtreeIDs(ctx, sqlcdb.ListCategorySubtreeIDsParams{Ids: ids, MaxDepth: maxCategoryDepth})
+	return found, translate("ListCategorySubtrees", err)
+}
+
+// ---- courses ----
+
+func (s queries) GetCourse(ctx context.Context, id uuid.UUID) (Course, error) {
+	row, err := s.q.GetCourse(ctx, id)
+	return Course(row), translate("GetCourse", err)
+}
+
+func (s queries) LockCourse(ctx context.Context, id uuid.UUID) (Course, error) {
+	row, err := s.q.LockCourse(ctx, id)
+	return Course(row), translate("LockCourse", err)
+}
+
+func (s queries) GetCourseCategoryID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error) {
+	id, err := s.q.GetCourseCategoryID(ctx, courseID)
+	return id, translate("GetCourseCategoryID", err)
+}
+
+func (s queries) ListCourses(ctx context.Context, query CatalogQuery) ([]Course, int64, error) {
+	rows, err := s.q.ListCourses(ctx, sqlcdb.ListCoursesParams{
+		SeeAll: query.SeeAll, VisibleCategoryIds: query.VisibleCategoryIDs,
+		VisibleCourseIds: query.VisibleCourseIDs, ViewerID: query.ViewerID,
+		CategoryID: query.CategoryID, Status: query.Status, SearchPattern: query.SearchPattern,
+		PageLimit: query.Page.Limit, PageOffset: query.Page.Offset,
+	})
+	if err != nil {
+		return nil, 0, translate("ListCourses", err)
+	}
+	total, err := s.q.CountCourses(ctx, sqlcdb.CountCoursesParams{
+		SeeAll: query.SeeAll, VisibleCategoryIds: query.VisibleCategoryIDs,
+		VisibleCourseIds: query.VisibleCourseIDs, ViewerID: query.ViewerID,
+		CategoryID: query.CategoryID, Status: query.Status, SearchPattern: query.SearchPattern,
+	})
+	if err != nil {
+		return nil, 0, translate("ListCourses", err)
+	}
+	courses := make([]Course, len(rows))
+	for i, row := range rows {
+		courses[i] = Course(row)
+	}
+	return courses, total, nil
+}
+
+func (s queries) ListMyCourses(ctx context.Context, userID uuid.UUID, teaching []uuid.UUID, page Page) ([]Course, int64, error) {
+	rows, err := s.q.ListMyCourses(ctx, sqlcdb.ListMyCoursesParams{
+		UserID: userID, TeachingCourseIds: teaching, PageLimit: page.Limit, PageOffset: page.Offset,
+	})
+	if err != nil {
+		return nil, 0, translate("ListMyCourses", err)
+	}
+	total, err := s.q.CountMyCourses(ctx, sqlcdb.CountMyCoursesParams{UserID: userID, TeachingCourseIds: teaching})
+	if err != nil {
+		return nil, 0, translate("ListMyCourses", err)
+	}
+	courses := make([]Course, len(rows))
+	for i, row := range rows {
+		courses[i] = Course(row)
+	}
+	return courses, total, nil
+}
+
+func (s queries) CreateCourse(ctx context.Context, course Course) (Course, error) {
+	row, err := s.q.CreateCourse(ctx, sqlcdb.CreateCourseParams{
+		ID: course.ID, CategoryID: course.CategoryID, Code: course.Code, Title: course.Title,
+		ShortName: course.ShortName, Summary: course.Summary, Status: course.Status,
+		Visibility: course.Visibility, SelfEnrolEnabled: course.SelfEnrolEnabled,
+		EnrollmentKey: course.EnrollmentKey, MaxStudents: course.MaxStudents, CreatedBy: course.CreatedBy,
+	})
+	return Course(row), translate("CreateCourse", err)
+}
+
+func (s queries) UpdateCourse(ctx context.Context, course Course) (Course, error) {
+	row, err := s.q.UpdateCourse(ctx, sqlcdb.UpdateCourseParams{
+		ID: course.ID, CategoryID: course.CategoryID, Code: course.Code, Title: course.Title,
+		ShortName: course.ShortName, Summary: course.Summary, Status: course.Status,
+		Visibility: course.Visibility, SelfEnrolEnabled: course.SelfEnrolEnabled,
+		EnrollmentKey: course.EnrollmentKey, MaxStudents: course.MaxStudents,
+	})
+	return Course(row), translate("UpdateCourse", err)
+}
+
+func (s queries) SoftDeleteCourse(ctx context.Context, id uuid.UUID) error {
+	affected, err := s.q.SoftDeleteCourse(ctx, id)
+	return affectedOne("SoftDeleteCourse", affected, err)
+}
+
+// ---- sections ----
+
+func (s queries) ListSections(ctx context.Context, courseID uuid.UUID) ([]Section, error) {
+	rows, err := s.q.ListSections(ctx, courseID)
+	if err != nil {
+		return nil, translate("ListSections", err)
+	}
+	sections := make([]Section, len(rows))
+	for i, row := range rows {
+		sections[i] = Section(row)
+	}
+	return sections, nil
+}
+
+func (s queries) GetSection(ctx context.Context, courseID, sectionID uuid.UUID) (Section, error) {
+	row, err := s.q.GetSection(ctx, sqlcdb.GetSectionParams{ID: sectionID, CourseID: courseID})
+	return Section(row), translate("GetSection", err)
+}
+
+func (s queries) CreateSection(ctx context.Context, section Section) (Section, error) {
+	row, err := s.q.CreateSection(ctx, sqlcdb.CreateSectionParams{
+		ID: section.ID, CourseID: section.CourseID, Title: section.Title,
+		Summary: section.Summary, IsVisible: section.IsVisible,
+	})
+	return Section(row), translate("CreateSection", err)
+}
+
+func (s queries) UpdateSection(ctx context.Context, section Section) (Section, error) {
+	row, err := s.q.UpdateSection(ctx, sqlcdb.UpdateSectionParams{
+		ID: section.ID, CourseID: section.CourseID, Title: section.Title,
+		Summary: section.Summary, IsVisible: section.IsVisible,
+	})
+	return Section(row), translate("UpdateSection", err)
+}
+
+func (s queries) DeleteSection(ctx context.Context, courseID, sectionID uuid.UUID) error {
+	affected, err := s.q.DeleteSection(ctx, sqlcdb.DeleteSectionParams{ID: sectionID, CourseID: courseID})
+	return affectedOne("DeleteSection", affected, err)
+}
+
+func (s queries) CloseSectionGap(ctx context.Context, courseID uuid.UUID, removedPosition int32) error {
+	return translate("CloseSectionGap", s.q.CloseSectionGap(ctx,
+		sqlcdb.CloseSectionGapParams{CourseID: courseID, RemovedPosition: removedPosition}))
+}
+
+func (s queries) ReorderSections(ctx context.Context, courseID uuid.UUID, sectionIDs []uuid.UUID) error {
+	_, err := s.q.ReorderSections(ctx, sqlcdb.ReorderSectionsParams{CourseID: courseID, SectionIds: sectionIDs})
+	return translate("ReorderSections", err)
+}
+
+// ---- enrolments ----
+
+func (s queries) ListEnrollments(ctx context.Context, courseID uuid.UUID, page Page) ([]Enrollment, int64, error) {
+	rows, err := s.q.ListEnrollments(ctx, sqlcdb.ListEnrollmentsParams{
+		CourseID: courseID, PageLimit: page.Limit, PageOffset: page.Offset,
+	})
+	if err != nil {
+		return nil, 0, translate("ListEnrollments", err)
+	}
+	total, err := s.q.CountEnrollments(ctx, courseID)
+	if err != nil {
+		return nil, 0, translate("ListEnrollments", err)
+	}
+	enrollments := make([]Enrollment, len(rows))
+	for i, row := range rows {
+		enrollments[i] = Enrollment(row)
+	}
+	return enrollments, total, nil
+}
+
+func (s queries) GetEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) (Enrollment, error) {
+	row, err := s.q.GetEnrollment(ctx, sqlcdb.GetEnrollmentParams{ID: enrollmentID, CourseID: courseID})
+	return Enrollment(row), translate("GetEnrollment", err)
+}
+
+func (s queries) GetEnrollmentByUser(ctx context.Context, courseID, userID uuid.UUID) (Enrollment, error) {
+	row, err := s.q.GetEnrollmentByUser(ctx, sqlcdb.GetEnrollmentByUserParams{CourseID: courseID, UserID: userID})
+	return Enrollment(row), translate("GetEnrollmentByUser", err)
+}
+
+func (s queries) CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error) {
+	count, err := s.q.CountOccupiedSeats(ctx, courseID)
+	return count, translate("CountOccupiedSeats", err)
+}
+
+func (s queries) CreateEnrollment(ctx context.Context, enrollment Enrollment) (Enrollment, error) {
+	row, err := s.q.CreateEnrollment(ctx, sqlcdb.CreateEnrollmentParams{
+		ID: enrollment.ID, CourseID: enrollment.CourseID, UserID: enrollment.UserID,
+		RoleSlug: enrollment.RoleSlug, Status: enrollment.Status,
+		EnrolMethod: enrollment.EnrolMethod, EnrolledBy: enrollment.EnrolledBy,
+	})
+	return Enrollment(row), translate("CreateEnrollment", err)
+}
+
+func (s queries) UpdateEnrollment(ctx context.Context, enrollment Enrollment) (Enrollment, error) {
+	row, err := s.q.UpdateEnrollment(ctx, sqlcdb.UpdateEnrollmentParams{
+		ID: enrollment.ID, CourseID: enrollment.CourseID,
+		RoleSlug: enrollment.RoleSlug, Status: enrollment.Status,
+	})
+	return Enrollment(row), translate("UpdateEnrollment", err)
+}
+
+func (s queries) DeleteEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) error {
+	affected, err := s.q.DeleteEnrollment(ctx, sqlcdb.DeleteEnrollmentParams{ID: enrollmentID, CourseID: courseID})
+	return affectedOne("DeleteEnrollment", affected, err)
+}

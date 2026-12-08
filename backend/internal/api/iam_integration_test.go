@@ -33,6 +33,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
@@ -58,6 +59,7 @@ type integration struct {
 	checker *rbac.Checker
 	service *iam.Service
 	server  *httptest.Server
+	bus     *eventbus.Bus
 }
 
 // testSetting reads key from the environment or the nearest .env file. Tests run
@@ -80,7 +82,8 @@ func testSetting(t *testing.T, key string) string {
 	return ""
 }
 
-// newIntegration wires the application as cmd/server does.
+// newIntegration wires the application as cmd/server does. A non-nil resolver
+// replaces the real hierarchy with a stub.
 func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	t.Helper()
 
@@ -145,6 +148,10 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 
 	repo := iam.NewRepository(pool)
+	courseRepo := course.NewRepository(pool, repo)
+	if resolver == nil {
+		resolver = course.NewContextResolver(courseRepo)
+	}
 	checker := rbac.NewChecker(repo, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(integrationSecret, 15*time.Minute)
 	service, err := iam.NewService(t.Context(), repo, checker, bus, tokens, time.Hour, logger)
@@ -156,12 +163,15 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	Mount(router, NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(service, false),
+		course.NewHandler(course.NewService(courseRepo, checker, NewDirectory(repo), bus, logger)),
 	), service, logger)
 	// httptest listens on a random loopback port.
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
 
-	return &integration{pool: pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server}
+	return &integration{
+		pool: pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server, bus: bus,
+	}
 }
 
 type account struct {

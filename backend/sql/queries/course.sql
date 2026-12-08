@@ -1,0 +1,357 @@
+-- Queries owned by modules/course: categories, courses, course_sections and
+-- enrollments.
+--
+-- Soft-deleted categories and courses are invisible to every query. Sections and
+-- enrollments have no deleted_at: reads join their course, and writes run only
+-- after LockCourse, which skips deleted courses.
+--
+-- Lock order inside a transaction: category tree (advisory) before category rows;
+-- a course row before a category row.
+
+-- Categories ------------------------------------------------------------------
+
+-- name: ListCategories :many
+SELECT id, parent_id, name, slug, description, sort_order, is_visible, created_at, updated_at
+FROM categories
+WHERE deleted_at IS NULL
+ORDER BY sort_order, name, id;
+
+-- name: GetCategory :one
+SELECT id, parent_id, name, slug, description, sort_order, is_visible, created_at, updated_at
+FROM categories
+WHERE id = @id AND deleted_at IS NULL;
+
+-- name: LockCategoryTree :exec
+-- Serializes changes to the shape of the tree, so that two concurrent moves
+-- cannot form a cycle. Released at the end of the transaction.
+SELECT pg_advisory_xact_lock(hashtextextended('course.category_tree', 0));
+
+-- name: LockCategoryForShare :one
+-- Keeps the category from being deleted while something is placed in it.
+SELECT id, parent_id, name, slug, description, sort_order, is_visible, created_at, updated_at
+FROM categories
+WHERE id = @id AND deleted_at IS NULL
+FOR SHARE;
+
+-- name: LockCategoryForUpdate :one
+SELECT id, parent_id, name, slug, description, sort_order, is_visible, created_at, updated_at
+FROM categories
+WHERE id = @id AND deleted_at IS NULL
+FOR NO KEY UPDATE;
+
+-- name: CreateCategory :one
+INSERT INTO categories (id, parent_id, name, slug, description, sort_order, is_visible)
+VALUES (@id, @parent_id, @name, @slug, @description, @sort_order, @is_visible)
+RETURNING id, parent_id, name, slug, description, sort_order, is_visible, created_at, updated_at;
+
+-- name: UpdateCategory :one
+UPDATE categories
+SET parent_id = @parent_id,
+    name = @name,
+    slug = @slug,
+    description = @description,
+    sort_order = @sort_order,
+    is_visible = @is_visible,
+    updated_at = NOW()
+WHERE id = @id AND deleted_at IS NULL
+RETURNING id, parent_id, name, slug, description, sort_order, is_visible, created_at, updated_at;
+
+-- name: SoftDeleteCategory :execrows
+UPDATE categories
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = @id AND deleted_at IS NULL;
+
+-- name: CountActiveSubcategories :one
+SELECT COUNT(*)
+FROM categories
+WHERE parent_id = @category_id::uuid AND deleted_at IS NULL;
+
+-- name: CountActiveCoursesInCategory :one
+SELECT COUNT(*)
+FROM courses
+WHERE category_id = @category_id AND deleted_at IS NULL;
+
+-- name: ListCategoryAncestorIDs :many
+-- Nearest first, without the category itself. The depth bound stops a cycle from
+-- looping forever.
+WITH RECURSIVE chain AS (
+    SELECT start.id, start.parent_id, 0 AS depth
+    FROM categories start
+    WHERE start.id = @id AND start.deleted_at IS NULL
+    UNION ALL
+    SELECT parent.id, parent.parent_id, chain.depth + 1
+    FROM categories parent
+    JOIN chain ON parent.id = chain.parent_id
+    WHERE parent.deleted_at IS NULL AND chain.depth < @max_depth::int
+)
+SELECT chain.id
+FROM chain
+WHERE chain.depth > 0
+ORDER BY chain.depth;
+
+-- name: GetCategorySubtreeHeight :one
+-- Number of levels below the category; 0 for a leaf.
+WITH RECURSIVE subtree AS (
+    SELECT start.id, 0 AS depth
+    FROM categories start
+    WHERE start.id = @id AND start.deleted_at IS NULL
+    UNION ALL
+    SELECT child.id, subtree.depth + 1
+    FROM categories child
+    JOIN subtree ON child.parent_id = subtree.id
+    WHERE child.deleted_at IS NULL AND subtree.depth < @max_depth::int
+)
+SELECT COALESCE(MAX(subtree.depth), 0)::int AS height
+FROM subtree;
+
+-- name: ListCategorySubtreeIDs :many
+-- The given categories and everything below them.
+WITH RECURSIVE subtree AS (
+    SELECT start.id, 0 AS depth
+    FROM categories start
+    WHERE start.id = ANY(@ids::uuid[]) AND start.deleted_at IS NULL
+    UNION ALL
+    SELECT child.id, subtree.depth + 1
+    FROM categories child
+    JOIN subtree ON child.parent_id = subtree.id
+    WHERE child.deleted_at IS NULL AND subtree.depth < @max_depth::int
+)
+SELECT DISTINCT subtree.id
+FROM subtree;
+
+-- Courses ---------------------------------------------------------------------
+
+-- name: GetCourse :one
+SELECT id, category_id, code, title, short_name, summary, status, visibility,
+       self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
+FROM courses
+WHERE id = @id AND deleted_at IS NULL;
+
+-- name: LockCourse :one
+-- Serializes enrolments (and so the capacity check), section ordering and state
+-- changes of one course until the transaction ends.
+SELECT id, category_id, code, title, short_name, summary, status, visibility,
+       self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
+FROM courses
+WHERE id = @id AND deleted_at IS NULL
+FOR UPDATE;
+
+-- name: GetCourseCategoryID :one
+SELECT category_id
+FROM courses
+WHERE id = @id AND deleted_at IS NULL;
+
+-- name: ListCourses :many
+-- A course is listed if it is public and published, or if the viewer may see it
+-- anyway. The nil viewer_id and empty arrays describe an anonymous caller.
+SELECT c.id, c.category_id, c.code, c.title, c.short_name, c.summary, c.status, c.visibility,
+       c.self_enrol_enabled, c.enrollment_key, c.max_students, c.created_by, c.created_at, c.updated_at
+FROM courses c
+WHERE c.deleted_at IS NULL
+  AND (
+      (c.status = 'published' AND c.visibility = 'public')
+      OR @see_all::boolean
+      OR c.category_id = ANY(@visible_category_ids::uuid[])
+      OR c.id = ANY(@visible_course_ids::uuid[])
+      OR EXISTS (
+          SELECT 1 FROM enrollments e
+          WHERE e.course_id = c.id AND e.user_id = @viewer_id AND e.status IN ('active', 'completed')
+      )
+  )
+  AND (sqlc.narg('category_id')::uuid IS NULL OR c.category_id = sqlc.narg('category_id')::uuid)
+  AND (@status::text = '' OR c.status = @status::text)
+  AND (
+      @search_pattern::text = ''
+      OR c.title ILIKE @search_pattern::text
+      OR c.code ILIKE @search_pattern::text
+      OR c.short_name ILIKE @search_pattern::text
+  )
+ORDER BY c.created_at DESC, c.id DESC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountCourses :one
+SELECT COUNT(*)
+FROM courses c
+WHERE c.deleted_at IS NULL
+  AND (
+      (c.status = 'published' AND c.visibility = 'public')
+      OR @see_all::boolean
+      OR c.category_id = ANY(@visible_category_ids::uuid[])
+      OR c.id = ANY(@visible_course_ids::uuid[])
+      OR EXISTS (
+          SELECT 1 FROM enrollments e
+          WHERE e.course_id = c.id AND e.user_id = @viewer_id AND e.status IN ('active', 'completed')
+      )
+  )
+  AND (sqlc.narg('category_id')::uuid IS NULL OR c.category_id = sqlc.narg('category_id')::uuid)
+  AND (@status::text = '' OR c.status = @status::text)
+  AND (
+      @search_pattern::text = ''
+      OR c.title ILIKE @search_pattern::text
+      OR c.code ILIKE @search_pattern::text
+      OR c.short_name ILIKE @search_pattern::text
+  );
+
+-- name: ListMyCourses :many
+SELECT c.id, c.category_id, c.code, c.title, c.short_name, c.summary, c.status, c.visibility,
+       c.self_enrol_enabled, c.enrollment_key, c.max_students, c.created_by, c.created_at, c.updated_at
+FROM courses c
+WHERE c.deleted_at IS NULL
+  AND (
+      c.created_by = @user_id
+      OR c.id = ANY(@teaching_course_ids::uuid[])
+      OR EXISTS (
+          SELECT 1 FROM enrollments e
+          WHERE e.course_id = c.id AND e.user_id = @user_id AND e.status = 'active'
+      )
+  )
+ORDER BY c.created_at DESC, c.id DESC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountMyCourses :one
+SELECT COUNT(*)
+FROM courses c
+WHERE c.deleted_at IS NULL
+  AND (
+      c.created_by = @user_id
+      OR c.id = ANY(@teaching_course_ids::uuid[])
+      OR EXISTS (
+          SELECT 1 FROM enrollments e
+          WHERE e.course_id = c.id AND e.user_id = @user_id AND e.status = 'active'
+      )
+  );
+
+-- name: CreateCourse :one
+INSERT INTO courses (
+    id, category_id, code, title, short_name, summary, status, visibility,
+    self_enrol_enabled, enrollment_key, max_students, created_by
+)
+VALUES (
+    @id, @category_id, @code, @title, @short_name, @summary, @status, @visibility,
+    @self_enrol_enabled, @enrollment_key, @max_students, @created_by
+)
+RETURNING id, category_id, code, title, short_name, summary, status, visibility,
+          self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at;
+
+-- name: UpdateCourse :one
+UPDATE courses
+SET category_id = @category_id,
+    code = @code,
+    title = @title,
+    short_name = @short_name,
+    summary = @summary,
+    status = @status,
+    visibility = @visibility,
+    self_enrol_enabled = @self_enrol_enabled,
+    enrollment_key = @enrollment_key,
+    max_students = @max_students,
+    updated_at = NOW()
+WHERE id = @id AND deleted_at IS NULL
+RETURNING id, category_id, code, title, short_name, summary, status, visibility,
+          self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at;
+
+-- name: SoftDeleteCourse :execrows
+UPDATE courses
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = @id AND deleted_at IS NULL;
+
+-- Sections --------------------------------------------------------------------
+
+-- name: ListSections :many
+SELECT s.id, s.course_id, s.title, s.summary, s.position, s.is_visible, s.created_at, s.updated_at
+FROM course_sections s
+JOIN courses c ON c.id = s.course_id AND c.deleted_at IS NULL
+WHERE s.course_id = @course_id
+ORDER BY s.position, s.id;
+
+-- name: GetSection :one
+SELECT s.id, s.course_id, s.title, s.summary, s.position, s.is_visible, s.created_at, s.updated_at
+FROM course_sections s
+JOIN courses c ON c.id = s.course_id AND c.deleted_at IS NULL
+WHERE s.id = @id AND s.course_id = @course_id;
+
+-- name: CreateSection :one
+-- Appends. The caller holds LockCourse, so positions cannot collide.
+INSERT INTO course_sections (id, course_id, title, summary, position, is_visible)
+VALUES (
+    @id, @course_id, @title, @summary,
+    (SELECT COALESCE(MAX(s.position) + 1, 0) FROM course_sections s WHERE s.course_id = @course_id),
+    @is_visible
+)
+RETURNING id, course_id, title, summary, position, is_visible, created_at, updated_at;
+
+-- name: UpdateSection :one
+UPDATE course_sections
+SET title = @title,
+    summary = @summary,
+    is_visible = @is_visible,
+    updated_at = NOW()
+WHERE id = @id AND course_id = @course_id
+RETURNING id, course_id, title, summary, position, is_visible, created_at, updated_at;
+
+-- name: DeleteSection :execrows
+DELETE FROM course_sections
+WHERE id = @id AND course_id = @course_id;
+
+-- name: CloseSectionGap :exec
+UPDATE course_sections
+SET position = position - 1, updated_at = NOW()
+WHERE course_id = @course_id AND position > @removed_position;
+
+-- name: ReorderSections :execrows
+-- One statement, so the new order appears atomically.
+UPDATE course_sections
+SET position = array_position(@section_ids::uuid[], id) - 1, updated_at = NOW()
+WHERE course_id = @course_id AND id = ANY(@section_ids::uuid[]);
+
+-- Enrollments -----------------------------------------------------------------
+
+-- name: ListEnrollments :many
+SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.enrolled_by,
+       e.created_at, e.updated_at
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = @course_id
+ORDER BY e.created_at, e.id
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountEnrollments :one
+SELECT COUNT(*)
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = @course_id;
+
+-- name: GetEnrollment :one
+SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.enrolled_by,
+       e.created_at, e.updated_at
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.id = @id AND e.course_id = @course_id;
+
+-- name: GetEnrollmentByUser :one
+SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.enrolled_by,
+       e.created_at, e.updated_at
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = @course_id AND e.user_id = @user_id;
+
+-- name: CountOccupiedSeats :one
+-- Students who hold a seat against max_students. Call it under LockCourse.
+SELECT COUNT(*)
+FROM enrollments
+WHERE course_id = @course_id AND role_slug = 'student' AND status <> 'suspended';
+
+-- name: CreateEnrollment :one
+INSERT INTO enrollments (id, course_id, user_id, role_slug, status, enrol_method, enrolled_by)
+VALUES (@id, @course_id, @user_id, @role_slug, @status, @enrol_method, @enrolled_by)
+RETURNING id, course_id, user_id, role_slug, status, enrol_method, enrolled_by, created_at, updated_at;
+
+-- name: UpdateEnrollment :one
+UPDATE enrollments
+SET role_slug = @role_slug, status = @status, updated_at = NOW()
+WHERE id = @id AND course_id = @course_id
+RETURNING id, course_id, user_id, role_slug, status, enrol_method, enrolled_by, created_at, updated_at;
+
+-- name: DeleteEnrollment :execrows
+DELETE FROM enrollments
+WHERE id = @id AND course_id = @course_id;

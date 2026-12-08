@@ -9,6 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
@@ -16,32 +17,39 @@ import (
 
 const maxBodyBytes = 1 << 20
 
-// publicRoutes are the operations without `security` in api/openapi.yaml. Every
-// other route requires a Bearer token, so new endpoints are protected by default.
-var publicRoutes = map[string]bool{
-	"GET /api/v1/health":        true,
-	"POST /api/v1/auth/login":   true,
-	"POST /api/v1/auth/refresh": true,
-	"POST /api/v1/auth/logout":  true,
+// routeAccess lists the operations of api/openapi.yaml that anonymous callers may
+// use: public ones have no `security`, optional ones also allow the empty
+// requirement. Every other route requires a Bearer token, so new endpoints are
+// protected by default.
+var routeAccess = map[string]iam.Access{
+	"GET /api/v1/health":        iam.AccessPublic,
+	"POST /api/v1/auth/login":   iam.AccessPublic,
+	"POST /api/v1/auth/refresh": iam.AccessPublic,
+	"POST /api/v1/auth/logout":  iam.AccessPublic,
+	"GET /api/v1/categories":    iam.AccessOptional,
+	"GET /api/v1/courses":       iam.AccessOptional,
+	"GET /api/v1/courses/{id}":  iam.AccessOptional,
 }
 
 // The aliases give the embedded handlers distinct field names.
 type (
 	systemHandler = system.Handler
 	iamHandler    = iam.Handler
+	courseHandler = course.Handler
 )
 
 // Server delegates each operation to the module that owns it.
 type Server struct {
 	*systemHandler
 	*iamHandler
+	*courseHandler
 }
 
 var _ generated.StrictServerInterface = (*Server)(nil)
 
 // NewServer composes the module handlers.
-func NewServer(systemModule *system.Handler, iamModule *iam.Handler) *Server {
-	return &Server{systemHandler: systemModule, iamHandler: iamModule}
+func NewServer(systemModule *system.Handler, iamModule *iam.Handler, courseModule *course.Handler) *Server {
+	return &Server{systemHandler: systemModule, iamHandler: iamModule, courseHandler: courseModule}
 }
 
 // Mount registers all API routes on router.
@@ -54,14 +62,14 @@ func Mount(router chi.Router, server *Server, authenticator iam.Authenticator, l
 		BaseRouter:       router,
 		ErrorHandlerFunc: httpserver.RequestErrorHandler(logger),
 		Middlewares: []generated.MiddlewareFunc{
-			iam.Authenticate(authenticator, isPublic, httpserver.ResponseErrorHandler(logger)),
+			iam.Authenticate(authenticator, accessOf, httpserver.ResponseErrorHandler(logger)),
 			limitBody,
 		},
 	})
 }
 
-func isPublic(r *http.Request) bool {
-	return publicRoutes[r.Method+" "+chi.RouteContext(r.Context()).RoutePattern()]
+func accessOf(r *http.Request) iam.Access {
+	return routeAccess[r.Method+" "+chi.RouteContext(r.Context()).RoutePattern()]
 }
 
 func limitBody(next http.Handler) http.Handler {

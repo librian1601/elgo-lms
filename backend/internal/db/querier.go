@@ -12,36 +12,105 @@ import (
 )
 
 type Querier interface {
+	CloseSectionGap(ctx context.Context, arg CloseSectionGapParams) error
+	CountActiveCoursesInCategory(ctx context.Context, categoryID uuid.UUID) (int64, error)
+	CountActiveSubcategories(ctx context.Context, categoryID uuid.UUID) (int64, error)
+	CountCourses(ctx context.Context, arg CountCoursesParams) (int64, error)
+	CountEnrollments(ctx context.Context, courseID uuid.UUID) (int64, error)
+	CountMyCourses(ctx context.Context, arg CountMyCoursesParams) (int64, error)
+	// Students who hold a seat against max_students. Call it under LockCourse.
+	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
 	CountUsers(ctx context.Context, searchPattern string) (int64, error)
+	CreateCategory(ctx context.Context, arg CreateCategoryParams) (CreateCategoryRow, error)
+	CreateCourse(ctx context.Context, arg CreateCourseParams) (CreateCourseRow, error)
+	CreateEnrollment(ctx context.Context, arg CreateEnrollmentParams) (CreateEnrollmentRow, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
 	CreateRoleAssignment(ctx context.Context, arg CreateRoleAssignmentParams) (time.Time, error)
+	// Appends. The caller holds LockCourse, so positions cannot collide.
+	CreateSection(ctx context.Context, arg CreateSectionParams) (CreateSectionRow, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
+	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteSection(ctx context.Context, arg DeleteSectionParams) (int64, error)
+	GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error)
+	// Number of levels below the category; 0 for a leaf.
+	GetCategorySubtreeHeight(ctx context.Context, arg GetCategorySubtreeHeightParams) (int32, error)
+	// Courses ---------------------------------------------------------------------
+	GetCourse(ctx context.Context, id uuid.UUID) (GetCourseRow, error)
+	GetCourseCategoryID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error)
+	GetEnrollmentByUser(ctx context.Context, arg GetEnrollmentByUserParams) (GetEnrollmentByUserRow, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (GetRefreshTokenByHashRow, error)
 	GetRoleAssignment(ctx context.Context, id uuid.UUID) (GetRoleAssignmentRow, error)
 	GetRoleBySlug(ctx context.Context, slug string) (GetRoleBySlugRow, error)
+	GetSection(ctx context.Context, arg GetSectionParams) (GetSectionRow, error)
 	// Queries owned by modules/iam: users, refresh_tokens, roles, capabilities,
 	// role_capabilities and role_assignments.
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
 	// Usernames cannot contain '@', so at most one row matches.
 	GetUserByLogin(ctx context.Context, login string) (GetUserByLoginRow, error)
+	// Idempotent. Not for the system context, which has its own unique index.
+	GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams) (int64, error)
 	HealthCheck(ctx context.Context) (int32, error)
 	// Run on every authenticated request. A session is a token family; rotation
 	// leaves it exactly one unrevoked token, and ending it leaves none.
 	IsSessionActive(ctx context.Context, arg IsSessionActiveParams) (bool, error)
+	// Queries owned by modules/course: categories, courses, course_sections and
+	// enrollments.
+	//
+	// Soft-deleted categories and courses are invisible to every query. Sections and
+	// enrollments have no deleted_at: reads join their course, and writes run only
+	// after LockCourse, which skips deleted courses.
+	//
+	// Lock order inside a transaction: category tree (advisory) before category rows;
+	// a course row before a category row.
+	// Categories ------------------------------------------------------------------
+	ListCategories(ctx context.Context) ([]ListCategoriesRow, error)
+	// Nearest first, without the category itself. The depth bound stops a cycle from
+	// looping forever.
+	ListCategoryAncestorIDs(ctx context.Context, arg ListCategoryAncestorIDsParams) ([]uuid.UUID, error)
+	// The given categories and everything below them.
+	ListCategorySubtreeIDs(ctx context.Context, arg ListCategorySubtreeIDsParams) ([]uuid.UUID, error)
+	// A course is listed if it is public and published, or if the viewer may see it
+	// anyway. The nil viewer_id and empty arrays describe an anonymous caller.
+	ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error)
+	// Enrollments -----------------------------------------------------------------
+	ListEnrollments(ctx context.Context, arg ListEnrollmentsParams) ([]ListEnrollmentsRow, error)
+	ListMyCourses(ctx context.Context, arg ListMyCoursesParams) ([]ListMyCoursesRow, error)
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
+	// Sections --------------------------------------------------------------------
+	ListSections(ctx context.Context, courseID uuid.UUID) ([]ListSectionsRow, error)
 	// The contexts in which a user holds a capability. Inactive and deleted users
 	// hold none.
 	ListUserCapabilityScopes(ctx context.Context, arg ListUserCapabilityScopesParams) ([]ListUserCapabilityScopesRow, error)
 	ListUserRoleAssignments(ctx context.Context, userID uuid.UUID) ([]ListUserRoleAssignmentsRow, error)
+	ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]ListUserSummariesRow, error)
 	ListUserSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
+	// Keeps the category from being deleted while something is placed in it.
+	LockCategoryForShare(ctx context.Context, id uuid.UUID) (LockCategoryForShareRow, error)
+	LockCategoryForUpdate(ctx context.Context, id uuid.UUID) (LockCategoryForUpdateRow, error)
+	// Serializes changes to the shape of the tree, so that two concurrent moves
+	// cannot form a cycle. Released at the end of the transaction.
+	LockCategoryTree(ctx context.Context) error
+	// Serializes enrolments (and so the capacity check), section ordering and state
+	// changes of one course until the transaction ends.
+	LockCourse(ctx context.Context, id uuid.UUID) (LockCourseRow, error)
 	// Serializes every change to a user's sessions until the transaction ends.
 	LockUserByID(ctx context.Context, id uuid.UUID) (LockUserByIDRow, error)
 	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
+	// One statement, so the new order appears atomically.
+	ReorderSections(ctx context.Context, arg ReorderSectionsParams) (int64, error)
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
+	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
+	SoftDeleteCategory(ctx context.Context, id uuid.UUID) (int64, error)
+	SoftDeleteCourse(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
+	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (UpdateCategoryRow, error)
+	UpdateCourse(ctx context.Context, arg UpdateCourseParams) (UpdateCourseRow, error)
+	UpdateEnrollment(ctx context.Context, arg UpdateEnrollmentParams) (UpdateEnrollmentRow, error)
+	UpdateSection(ctx context.Context, arg UpdateSectionParams) (UpdateSectionRow, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
 }
 

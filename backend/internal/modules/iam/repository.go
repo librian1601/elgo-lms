@@ -213,6 +213,43 @@ func (s queries) ListSystemCapabilities(ctx context.Context, userID uuid.UUID) (
 	return keys, translate("ListSystemCapabilities", err)
 }
 
+// ListUserSummaries returns the accounts that exist and are not deleted.
+func (s queries) ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]UserSummary, error) {
+	rows, err := s.q.ListUserSummaries(ctx, ids)
+	if err != nil {
+		return nil, translate("ListUserSummaries", err)
+	}
+	users := make([]UserSummary, len(rows))
+	for i, row := range rows {
+		users[i] = UserSummary(row)
+	}
+	return users, nil
+}
+
+// GrantCourseRole assigns a role in a course context, inside the transaction of
+// the caller. Granting a role twice changes nothing. The caller checks that the
+// actor may do this, and invalidates the user's permissions after committing.
+func (r *Repository) GrantCourseRole(ctx context.Context, tx pgx.Tx, userID, courseID uuid.UUID, roleSlug string) error {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return fmt.Errorf("iam.GrantCourseRole: %w", err)
+	}
+	_, err = sqlcdb.New(tx).GrantScopedRole(ctx, sqlcdb.GrantScopedRoleParams{
+		ID: id, UserID: userID, RoleSlug: roleSlug,
+		ContextType: string(rbac.ContextCourse), ContextID: courseID,
+	})
+	return translate("GrantCourseRole", err)
+}
+
+// RevokeCourseRole is the counterpart of GrantCourseRole.
+func (r *Repository) RevokeCourseRole(ctx context.Context, tx pgx.Tx, userID, courseID uuid.UUID, roleSlug string) error {
+	_, err := sqlcdb.New(tx).RevokeScopedRole(ctx, sqlcdb.RevokeScopedRoleParams{
+		UserID: userID, RoleSlug: roleSlug,
+		ContextType: string(rbac.ContextCourse), ContextID: courseID,
+	})
+	return translate("RevokeCourseRole", err)
+}
+
 // ListCapabilityScopes implements rbac.Store.
 func (s queries) ListCapabilityScopes(ctx context.Context, userID uuid.UUID, capability string) ([]rbac.ContextRef, error) {
 	rows, err := s.q.ListUserCapabilityScopes(ctx, sqlcdb.ListUserCapabilityScopesParams{UserID: userID, Capability: capability})

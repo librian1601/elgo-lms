@@ -15,6 +15,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/api"
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
@@ -92,19 +93,25 @@ func run(ctx context.Context) error {
 
 	bus := eventbus.New(logger)
 
-	// No module owns a context hierarchy yet, hence the nil resolver.
 	iamRepository := iam.NewRepository(pool)
-	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), nil, logger)
+	// The course module owns the category and course hierarchy of the contexts.
+	courseRepository := course.NewRepository(pool, iamRepository)
+	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient),
+		course.NewContextResolver(courseRepository), logger)
 	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)
 	iamService, err := iam.NewService(ctx, iamRepository, checker, bus, tokens, cfg.JWTRefreshTTL, logger)
 	if err != nil {
 		return err
 	}
 
+	courseService := course.NewService(courseRepository, checker,
+		api.NewDirectory(iamRepository), bus, logger)
+
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
 	api.Mount(router, api.NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
+		course.NewHandler(courseService),
 	), iamService, logger)
 
 	server := &http.Server{

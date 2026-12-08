@@ -152,3 +152,25 @@ JOIN users u ON u.id = ra.user_id AND u.is_active AND u.deleted_at IS NULL
 JOIN role_capabilities rc ON rc.role_id = ra.role_id
 JOIN capabilities c ON c.id = rc.capability_id
 WHERE ra.user_id = @user_id AND c.key = @capability;
+
+-- name: ListUserSummaries :many
+SELECT id, email, username, full_name, is_active
+FROM users
+WHERE id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
+
+-- name: GrantScopedRole :execrows
+-- Idempotent. Not for the system context, which has its own unique index.
+INSERT INTO role_assignments (id, user_id, role_id, context_type, context_id)
+SELECT @id, @user_id, r.id, @context_type, @context_id::uuid
+FROM roles r
+WHERE r.slug = @role_slug
+ON CONFLICT (user_id, role_id, context_type, context_id) WHERE context_type <> 'system' DO NOTHING;
+
+-- name: RevokeScopedRole :execrows
+DELETE FROM role_assignments ra
+USING roles r
+WHERE r.id = ra.role_id
+  AND r.slug = @role_slug
+  AND ra.user_id = @user_id
+  AND ra.context_type = @context_type
+  AND ra.context_id = @context_id::uuid;

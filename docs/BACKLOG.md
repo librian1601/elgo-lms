@@ -19,9 +19,9 @@
 - [x] **M1-06:** Frontend Login page, Auth context/store, Protected Routes, and basic Admin User CRUD table.
 
 ## Milestone 2: Course Structure & Enrolment (Weeks 5–8)
-- [ ] **M2-01:** Migration for `categories`, `courses`, `course_sections`, `enrollments` (all with `metadata JSONB`).
-- [ ] **M2-02:** Implement `modules/course`: Category tree CRUD, Course CRUD, Section ordering, publish/archive events.
-- [ ] **M2-03:** Implement Enrolment flows: manual enroll by teacher/admin + self-enrol via course enrollment key.
+- [x] **M2-01:** Migration for `categories`, `courses`, `course_sections`, `enrollments` (all with `metadata JSONB`).
+- [x] **M2-02:** Implement `modules/course`: Category tree CRUD, Course CRUD, Section ordering, publish/archive events.
+- [x] **M2-03:** Implement Enrolment flows: manual enroll by teacher/admin + self-enrol via course enrollment key.
 - [ ] **M2-04:** Frontend Course Catalog, My Courses Dashboard, and Course Workspace shell (with `<ExtensionSlot name="course.tabs" />`).
 
 ## Milestone 3: Core Activities & File Storage (Weeks 9–12)
