@@ -26,12 +26,20 @@ type RoleBinder interface {
 	RevokeCourseRole(ctx context.Context, tx pgx.Tx, userID, courseID uuid.UUID, roleSlug string) error
 }
 
+// SectionActivityChecker asks the module that owns the activities whether a
+// section still holds any. It reads inside the transaction that deletes the
+// section, after the course row was locked.
+type SectionActivityChecker interface {
+	HasActiveActivities(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) (bool, error)
+}
+
 // Repository persists the course tables. It translates driver errors into apperr
 // sentinels.
 type Repository struct {
 	queries
-	pool  *pgxpool.Pool
-	roles RoleBinder
+	pool       *pgxpool.Pool
+	roles      RoleBinder
+	activities SectionActivityChecker
 }
 
 var (
@@ -40,8 +48,8 @@ var (
 )
 
 // NewRepository creates a Repository on pool.
-func NewRepository(pool *pgxpool.Pool, roles RoleBinder) *Repository {
-	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool, roles: roles}
+func NewRepository(pool *pgxpool.Pool, roles RoleBinder, activities SectionActivityChecker) *Repository {
+	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool, roles: roles, activities: activities}
 }
 
 // InTx runs fn in one transaction. A nil result means it was committed. fn must
@@ -49,7 +57,7 @@ func NewRepository(pool *pgxpool.Pool, roles RoleBinder) *Repository {
 // with a busy pool that deadlocks.
 func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
 	return db.WithTx(ctx, r.pool, func(tx pgx.Tx) error {
-		return fn(queries{q: sqlcdb.New(tx), tx: tx, roles: r.roles})
+		return fn(queries{q: sqlcdb.New(tx), tx: tx, roles: r.roles, activities: r.activities})
 	})
 }
 
@@ -63,11 +71,22 @@ func (r *Repository) RevokeCourseRole(context.Context, uuid.UUID, uuid.UUID, str
 	return errors.New("course.RevokeCourseRole: requires a transaction")
 }
 
+// HasActiveActivities is only available inside InTx.
+func (r *Repository) HasActiveActivities(context.Context, uuid.UUID) (bool, error) {
+	return false, errors.New("course.HasActiveActivities: requires a transaction")
+}
+
 // queries implements Querier on either the pool or a transaction.
 type queries struct {
-	q     *sqlcdb.Queries
-	tx    pgx.Tx
-	roles RoleBinder
+	q          *sqlcdb.Queries
+	tx         pgx.Tx
+	roles      RoleBinder
+	activities SectionActivityChecker
+}
+
+func (s queries) HasActiveActivities(ctx context.Context, sectionID uuid.UUID) (bool, error) {
+	found, err := s.activities.HasActiveActivities(ctx, s.tx, sectionID)
+	return found, translate("HasActiveActivities", err)
 }
 
 func (s queries) GrantCourseRole(ctx context.Context, userID, courseID uuid.UUID, roleSlug string) error {

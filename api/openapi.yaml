@@ -27,6 +27,8 @@ tags:
     description: Course participants
   - name: Activities
     description: Learning materials inside course sections
+  - name: Assignments
+    description: Assignments, submissions and grading
   - name: Storage
     description: Signed file downloads
 
@@ -915,7 +917,11 @@ paths:
         - Sections
       operationId: deleteSection
       summary: Delete a section
-      description: Requires `course:edit`. Later sections move up.
+      description: >-
+        Requires `course:edit`. Later sections move up. A section that still holds
+        activities is not deleted (409, code `section_not_empty`). Deleting a
+        section permanently removes the activities deleted from it earlier,
+        including assignment submissions and grades.
       security:
         - bearerAuth: []
       responses:
@@ -929,6 +935,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -1373,6 +1381,292 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/assignments:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Assignments
+      operationId: createAssignment
+      summary: Add an assignment
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of
+        kind `assignment` to the section. It is deleted and reordered like
+        any other activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAssignmentRequest"
+      responses:
+        "201":
+          description: Assignment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/assignments/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Assignments
+      operationId: getAssignment
+      summary: Get an assignment
+      description: >-
+        For participants and staff of the course, and holders of
+        `activity:read` on the activity. Includes the caller's own
+        submission, if there is one.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Assignments
+      operationId: updateAssignment
+      summary: Update an assignment
+      description: >-
+        Requires `activity:manage` on the activity. `max_score` cannot drop
+        below a score already given.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAssignmentRequest"
+      responses:
+        "200":
+          description: Assignment updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/assignments/{id}/submissions/me:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Assignments
+      operationId: getMySubmission
+      summary: Get my submission
+      description: >-
+        The caller's own submission. 404 if there is none.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Assignments
+      operationId: submitAssignment
+      summary: Submit or resubmit my work
+      description: >-
+        Requires `assignment:submit` on the activity and an active enrolment
+        in the course. Replaces the whole submission: a file or text left
+        out is removed. 409 with code `submissions_closed` after the
+        deadline, or `submission_graded` once graded.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SubmitAssignmentRequest"
+      responses:
+        "200":
+          description: The saved submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/assignments/{id}/submissions:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Assignments
+      operationId: listSubmissions
+      summary: List submissions
+      description: >-
+        Requires `assignment:grade` on the activity. Oldest submission
+        first. Participants who have not submitted are not listed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/SubmissionStatus"
+      responses:
+        "200":
+          description: A page of submissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/assignments/{id}/submissions/{submissionId}/grade:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Assignments
+      operationId: gradeSubmission
+      summary: Grade a submission
+      description: >-
+        Requires `assignment:grade` on the activity. Grading again replaces
+        the score and the feedback. 409 with code `submission_changed` if
+        `submitted_at` is given and the student has resubmitted since.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GradeSubmissionRequest"
+      responses:
+        "200":
+          description: The graded submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -2582,3 +2876,316 @@ components:
           items:
             type: string
             format: uuid
+
+    SubmissionType:
+      type: string
+      description: What a submission may contain.
+      enum:
+        - text
+        - file
+        - both
+      x-enum-varnames:
+        - SubmissionTypeText
+        - SubmissionTypeFile
+        - SubmissionTypeBoth
+
+    SubmissionStatus:
+      type: string
+      enum:
+        - submitted
+        - graded
+      x-enum-varnames:
+        - SubmissionStatusSubmitted
+        - SubmissionStatusGraded
+
+    Assignment:
+      type: object
+      required:
+        - id
+        - course_id
+        - section_id
+        - title
+        - summary
+        - position
+        - is_visible
+        - instructions
+        - submission_type
+        - max_score
+        - allow_late
+        - max_file_size_bytes
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The id of the activity.
+        course_id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        summary:
+          type: string
+        position:
+          type: integer
+        is_visible:
+          type: boolean
+        instructions:
+          type: string
+          description: >-
+            Markdown exactly as the author wrote it. It is NOT sanitized: clients
+            must sanitize before rendering it.
+        submission_type:
+          $ref: "#/components/schemas/SubmissionType"
+        max_score:
+          type: number
+          format: double
+        due_at:
+          type: string
+          format: date-time
+          description: Later submissions are marked late.
+        allow_late:
+          type: boolean
+        late_cutoff_at:
+          type: string
+          format: date-time
+          description: Nothing is accepted after this time.
+        max_file_size_bytes:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AssignmentDetail:
+      allOf:
+        - $ref: "#/components/schemas/Assignment"
+        - type: object
+          properties:
+            my_submission:
+              $ref: "#/components/schemas/SubmissionSummary"
+
+    SubmissionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - submitted_at
+        - is_late
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/SubmissionStatus"
+        submitted_at:
+          type: string
+          format: date-time
+        is_late:
+          type: boolean
+        score:
+          type: number
+          format: double
+
+    Submission:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - assignment_id
+        - user_id
+        - status
+        - text_content
+        - submitted_at
+        - is_late
+        - feedback
+      properties:
+        id:
+          type: string
+          format: uuid
+        assignment_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        user:
+          $ref: "#/components/schemas/Participant"
+        status:
+          $ref: "#/components/schemas/SubmissionStatus"
+        text_content:
+          type: string
+          description: Untrusted text from the student. Sanitize before rendering.
+        file_name:
+          type: string
+        mime_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+        download_url:
+          type: string
+          description: >-
+            A signed URL, relative to the API server when it starts with `/`.
+        download_expires_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type: string
+          format: date-time
+        is_late:
+          type: boolean
+        score:
+          type: number
+          format: double
+        feedback:
+          type: string
+        graded_by:
+          type: string
+          format: uuid
+        graded_at:
+          type: string
+          format: date-time
+
+    SubmissionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Submission"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateAssignmentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+        instructions:
+          type: string
+          maxLength: 100000
+        submission_type:
+          $ref: "#/components/schemas/SubmissionType"
+        max_score:
+          type: number
+          format: double
+          description: Above 0, at most 9999.99, with two decimals. Defaults to 100.
+        due_at:
+          type: string
+          format: date-time
+        allow_late:
+          type: boolean
+          default: true
+        late_cutoff_at:
+          type: string
+          format: date-time
+          description: Must not be before `due_at`.
+        max_file_size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 26214400
+          description: Defaults to 10 MiB.
+
+    UpdateAssignmentRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `due_at` and `late_cutoff_at` are
+        removed with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        instructions:
+          type: string
+          maxLength: 100000
+        submission_type:
+          $ref: "#/components/schemas/SubmissionType"
+        max_score:
+          type: number
+          format: double
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+        allow_late:
+          type: boolean
+        late_cutoff_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_file_size_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 26214400
+
+    SubmitAssignmentRequest:
+      type: object
+      properties:
+        text_content:
+          type: string
+          maxLength: 100000
+        file:
+          type: string
+          format: binary
+
+    GradeSubmissionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - score
+      properties:
+        score:
+          type: number
+          format: double
+          description: From 0 to `max_score`, with two decimals.
+          # A pointer, so that a missing score is refused instead of becoming 0.
+          x-go-type: "*float64"
+        feedback:
+          type: string
+          maxLength: 20000
+        submitted_at:
+          type: string
+          format: date-time
+          description: >-
+            The `submitted_at` of the work that was reviewed. When given, a newer
+            submission is not graded.

@@ -383,3 +383,18 @@ func TestNew(t *testing.T) {
 		t.Error("the local store must be self served")
 	}
 }
+
+func TestContentType(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ declared, filename, want string }{
+		{"application/pdf", "a.pdf", "application/pdf"},
+		{"", "a.pdf", "application/pdf"},
+		{"application/octet-stream", "a.pdf", "application/pdf"},
+		{"not a type\r\n", "a.unknown-extension", "application/octet-stream"},
+		{"", "noextension", "application/octet-stream"},
+	} {
+		if got := ContentType(tt.declared, tt.filename); got != tt.want {
+			t.Errorf("ContentType(%q, %q) = %q, want %q", tt.declared, tt.filename, got, tt.want)
+		}
+	}
+}

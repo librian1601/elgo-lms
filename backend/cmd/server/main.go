@@ -17,6 +17,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api"
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -116,8 +117,8 @@ func run(ctx context.Context) error {
 
 	iamRepository := iam.NewRepository(pool)
 	// The course and activity modules own the hierarchy of the contexts.
-	courseRepository := course.NewRepository(pool, iamRepository)
 	activityRepository := activity.NewRepository(pool)
+	courseRepository := course.NewRepository(pool, iamRepository, activityRepository)
 	resolver := activity.NewContextResolver(activityRepository, course.NewContextResolver(courseRepository))
 	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)
@@ -130,6 +131,16 @@ func run(ctx context.Context) error {
 		api.NewDirectory(iamRepository), bus, logger)
 	activityService := activity.NewService(activityRepository, checker, resolver,
 		api.NewCourseSections(courseRepository), files, bus, logger)
+	assignmentService := assignment.NewService(assignment.Dependencies{
+		Store:      assignment.NewRepository(pool, api.NewAssignmentActivityWriter(activityRepository)),
+		Activities: api.NewAssignmentActivities(activityService),
+		Enrolments: api.NewAssignmentEnrolments(courseRepository),
+		Directory:  api.NewAssignmentDirectory(iamRepository),
+		Authorizer: checker,
+		Files:      files,
+		Publisher:  bus,
+		Logger:     logger,
+	})
 
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
 	api.Mount(router, api.NewServer(
@@ -137,6 +148,7 @@ func run(ctx context.Context) error {
 		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
 		course.NewHandler(courseService),
 		activity.NewHandler(activityService, logger),
+		assignment.NewHandler(assignmentService, logger),
 		downloads,
 	), iamService, logger)
 

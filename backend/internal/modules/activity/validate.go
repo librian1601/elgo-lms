@@ -1,9 +1,7 @@
 package activity
 
 import (
-	"mime"
 	"net/url"
-	"path"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -12,13 +10,10 @@ import (
 )
 
 const (
-	maxTitleLen    = 200
-	maxSummaryLen  = 10000
-	maxBodyLen     = 100000
-	maxURLLen      = 2048
-	maxMimeTypeLen = 255
-
-	binaryMimeType = "application/octet-stream"
+	maxTitleLen   = 200
+	maxSummaryLen = 10000
+	maxBodyLen    = 100000
+	maxURLLen     = 2048
 )
 
 // validText rejects strings PostgreSQL cannot store.
@@ -78,19 +73,4 @@ func normalizePage(page Page) (Page, error) {
 		return Page{}, err
 	}
 	return page, nil
-}
-
-// mimeType prefers what the client declared and falls back to the extension. It
-// only describes the download, which is always served as an attachment.
-func mimeType(declared, filename string) string {
-	mediaType, params, err := mime.ParseMediaType(declared)
-	if err == nil && mediaType != binaryMimeType && strings.Contains(mediaType, "/") {
-		if formatted := mime.FormatMediaType(mediaType, params); formatted != "" && len(formatted) <= maxMimeTypeLen {
-			return formatted
-		}
-	}
-	if byExtension := mime.TypeByExtension(path.Ext(filename)); byExtension != "" {
-		return byExtension
-	}
-	return binaryMimeType
 }

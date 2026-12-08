@@ -75,6 +75,13 @@ FROM activities
 WHERE section_id = @section_id AND deleted_at IS NULL
 ORDER BY position, id;
 
+-- name: HasActiveSectionActivities :one
+-- Asked by modules/course before it deletes a section.
+SELECT EXISTS (
+    SELECT 1 FROM activities
+    WHERE section_id = @section_id AND deleted_at IS NULL
+);
+
 -- name: UpdateActivity :one
 UPDATE activities
 SET title = @title,

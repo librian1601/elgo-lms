@@ -50,6 +50,8 @@ type Querier interface {
 	DeleteSection(ctx context.Context, courseID, sectionID uuid.UUID) error
 	CloseSectionGap(ctx context.Context, courseID uuid.UUID, removedPosition int32) error
 	ReorderSections(ctx context.Context, courseID uuid.UUID, sectionIDs []uuid.UUID) error
+	// HasActiveActivities works inside InTx only.
+	HasActiveActivities(ctx context.Context, sectionID uuid.UUID) (bool, error)
 
 	ListEnrollments(ctx context.Context, courseID uuid.UUID, page Page) ([]Enrollment, int64, error)
 	GetEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) (Enrollment, error)

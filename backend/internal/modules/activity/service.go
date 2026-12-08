@@ -199,6 +199,60 @@ func (s *Service) manageable(ctx context.Context, actorID, activityID uuid.UUID)
 	return activity, nil
 }
 
+// ---- for modules that add a kind of activity ----
+
+// Find returns a live activity of a live course, without checking permissions.
+func (s *Service) Find(ctx context.Context, activityID uuid.UUID) (Activity, error) {
+	activity, _, err := s.find(ctx, activityID)
+	if err != nil {
+		return Activity{}, fmt.Errorf("activity.Find: %w", err)
+	}
+	return activity, nil
+}
+
+func (s *Service) find(ctx context.Context, activityID uuid.UUID) (Activity, Section, error) {
+	activity, err := s.store.GetActivity(ctx, activityID)
+	if err != nil {
+		return Activity{}, Section{}, err
+	}
+	section, err := s.section(ctx, activity.CourseID, activity.SectionID)
+	if err != nil {
+		return Activity{}, Section{}, err
+	}
+	return activity, section, nil
+}
+
+// View returns an activity the user may read, and whether they may manage it. It
+// is an apperr.ErrNotFound if it is hidden from them.
+func (s *Service) View(ctx context.Context, userID, activityID uuid.UUID) (Activity, bool, error) {
+	activity, section, err := s.find(ctx, activityID)
+	if err != nil {
+		return Activity{}, false, fmt.Errorf("activity.View: %w", err)
+	}
+	manage, read, err := s.access(ctx, userID, activity.CourseID, rbac.ContextRef{Type: rbac.ContextActivity, ID: activity.ID})
+	if err != nil {
+		return Activity{}, false, fmt.Errorf("activity.View: %w", err)
+	}
+	if !read {
+		return Activity{}, false, fmt.Errorf("activity.View: %w", apperr.ErrForbidden)
+	}
+	if !manage && (!activity.IsVisible || !section.IsVisible) {
+		return Activity{}, false, fmt.Errorf("activity.View: hidden: %w", apperr.ErrNotFound)
+	}
+	return activity, manage, nil
+}
+
+// AnnounceCreated publishes activity.created for an activity another module
+// added. Call it after the commit.
+func (s *Service) AnnounceCreated(ctx context.Context, activity Activity, actorID uuid.UUID) {
+	s.publish(ctx, ActivityCreated{s.change(activity, actorID)})
+}
+
+// AnnounceUpdated is AnnounceCreated for activity.updated.
+func (s *Service) AnnounceUpdated(ctx context.Context, activity Activity, actorID uuid.UUID) {
+	s.publish(ctx, ActivityUpdated{s.change(activity, actorID)})
+}
+
 // ---- reading ----
 
 // ListActivities returns the activities of a course, ordered by section and then
@@ -262,23 +316,9 @@ func (s *Service) items(ctx context.Context, courseID uuid.UUID, activities []Ac
 
 // GetActivity returns one activity with its content.
 func (s *Service) GetActivity(ctx context.Context, userID, activityID uuid.UUID) (Detail, error) {
-	activity, err := s.store.GetActivity(ctx, activityID)
+	activity, _, err := s.View(ctx, userID, activityID)
 	if err != nil {
 		return Detail{}, fmt.Errorf("activity.GetActivity: %w", err)
-	}
-	section, err := s.section(ctx, activity.CourseID, activity.SectionID)
-	if err != nil {
-		return Detail{}, fmt.Errorf("activity.GetActivity: %w", err)
-	}
-	manage, read, err := s.access(ctx, userID, activity.CourseID, rbac.ContextRef{Type: rbac.ContextActivity, ID: activity.ID})
-	if err != nil {
-		return Detail{}, fmt.Errorf("activity.GetActivity: %w", err)
-	}
-	if !read {
-		return Detail{}, fmt.Errorf("activity.GetActivity: %w", apperr.ErrForbidden)
-	}
-	if !manage && (!activity.IsVisible || !section.IsVisible) {
-		return Detail{}, fmt.Errorf("activity.GetActivity: hidden: %w", apperr.ErrNotFound)
 	}
 	detail, err := content(ctx, s.store, activity)
 	if err != nil {
@@ -441,7 +481,7 @@ func (s *Service) CreateFileActivity(ctx context.Context, actorID, courseID, sec
 
 	// The key is built from identifiers only; the file name stays in the database.
 	key := fmt.Sprintf("courses/%s/activities/%s/%s", courseID, activity.ID, uuid.NewString())
-	contentType := mimeType(input.ContentType, filename)
+	contentType := storage.ContentType(input.ContentType, filename)
 	if _, err = s.files.Put(ctx, key, input.Content, input.Size, contentType); err != nil {
 		return Detail{}, fmt.Errorf("activity.CreateFileActivity: %w", err)
 	}

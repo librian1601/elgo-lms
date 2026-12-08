@@ -12,7 +12,24 @@ const (
 	maxFilenameRunes = 150
 	maxExtRunes      = 20
 	fallbackFilename = "download"
+	maxMimeTypeLen   = 255
 )
+
+// ContentType chooses what to record for an upload. It prefers what the client
+// declared and falls back to the extension. It only describes the download,
+// which is always served as an attachment.
+func ContentType(declared, filename string) string {
+	mediaType, params, err := mime.ParseMediaType(declared)
+	if err == nil && mediaType != defaultContentType && strings.Contains(mediaType, "/") {
+		if formatted := mime.FormatMediaType(mediaType, params); formatted != "" && len(formatted) <= maxMimeTypeLen {
+			return formatted
+		}
+	}
+	if byExtension := mime.TypeByExtension(path.Ext(filename)); byExtension != "" {
+		return byExtension
+	}
+	return defaultContentType
+}
 
 // SanitizeFilename reduces a client-supplied name to its last path element
 // without control or invisible formatting characters, such as the ones that

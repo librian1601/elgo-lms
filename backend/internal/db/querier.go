@@ -21,11 +21,20 @@ type Querier interface {
 	CountMyCourses(ctx context.Context, arg CountMyCoursesParams) (int64, error)
 	// Students who hold a seat against max_students. Call it under LockCourse.
 	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
+	CountSubmissions(ctx context.Context, arg CountSubmissionsParams) (int64, error)
 	CountUsers(ctx context.Context, searchPattern string) (int64, error)
 	// Appends. The caller holds LockSectionActivities, so positions cannot collide.
 	CreateActivity(ctx context.Context, arg CreateActivityParams) (CreateActivityRow, error)
 	CreateActivityPage(ctx context.Context, arg CreateActivityPageParams) (ActivityPage, error)
 	CreateActivityResource(ctx context.Context, arg CreateActivityResourceParams) (ActivityResource, error)
+	// Queries owned by modules/assignment: assignments and assignment_submissions.
+	// The parent activities row belongs to modules/activity, which also answers
+	// whether an assignment was deleted.
+	//
+	// Lock order inside a transaction: activity row (through modules/activity), then
+	// submission slot (advisory), then assignment row, then submission row.
+	// Assignments -----------------------------------------------------------------
+	CreateAssignment(ctx context.Context, arg CreateAssignmentParams) (CreateAssignmentRow, error)
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (CreateCategoryRow, error)
 	CreateCourse(ctx context.Context, arg CreateCourseParams) (CreateCourseRow, error)
 	CreateEnrollment(ctx context.Context, arg CreateEnrollmentParams) (CreateEnrollmentRow, error)
@@ -33,6 +42,7 @@ type Querier interface {
 	CreateRoleAssignment(ctx context.Context, arg CreateRoleAssignmentParams) (time.Time, error)
 	// Appends. The caller holds LockCourse, so positions cannot collide.
 	CreateSection(ctx context.Context, arg CreateSectionParams) (CreateSectionRow, error)
+	CreateSubmission(ctx context.Context, arg CreateSubmissionParams) (CreateSubmissionRow, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
 	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
@@ -41,6 +51,7 @@ type Querier interface {
 	GetActivityCourseID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetActivityPage(ctx context.Context, activityID uuid.UUID) (ActivityPage, error)
 	GetActivityResource(ctx context.Context, activityID uuid.UUID) (ActivityResource, error)
+	GetAssignment(ctx context.Context, activityID uuid.UUID) (GetAssignmentRow, error)
 	GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error)
 	// Number of levels below the category; 0 for a leaf.
 	GetCategorySubtreeHeight(ctx context.Context, arg GetCategorySubtreeHeightParams) (int32, error)
@@ -49,17 +60,23 @@ type Querier interface {
 	GetCourseCategoryID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error)
 	GetEnrollmentByUser(ctx context.Context, arg GetEnrollmentByUserParams) (GetEnrollmentByUserRow, error)
+	// 0 when nothing has been graded.
+	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash string) (GetRefreshTokenByHashRow, error)
 	GetRoleAssignment(ctx context.Context, id uuid.UUID) (GetRoleAssignmentRow, error)
 	GetRoleBySlug(ctx context.Context, slug string) (GetRoleBySlugRow, error)
 	GetSection(ctx context.Context, arg GetSectionParams) (GetSectionRow, error)
+	GetSubmissionByUser(ctx context.Context, arg GetSubmissionByUserParams) (GetSubmissionByUserRow, error)
 	// Queries owned by modules/iam: users, refresh_tokens, roles, capabilities,
 	// role_capabilities and role_assignments.
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
 	// Usernames cannot contain '@', so at most one row matches.
 	GetUserByLogin(ctx context.Context, login string) (GetUserByLoginRow, error)
+	GradeSubmission(ctx context.Context, arg GradeSubmissionParams) (GradeSubmissionRow, error)
 	// Idempotent. Not for the system context, which has its own unique index.
 	GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams) (int64, error)
+	// Asked by modules/course before it deletes a section.
+	HasActiveSectionActivities(ctx context.Context, sectionID uuid.UUID) (bool, error)
 	HealthCheck(ctx context.Context) (int32, error)
 	// Run on every authenticated request. A session is a token family; rotation
 	// leaves it exactly one unrevoked token, and ending it leaves none.
@@ -92,6 +109,8 @@ type Querier interface {
 	ListSectionActivities(ctx context.Context, sectionID uuid.UUID) ([]ListSectionActivitiesRow, error)
 	// Sections --------------------------------------------------------------------
 	ListSections(ctx context.Context, courseID uuid.UUID) ([]ListSectionsRow, error)
+	// Oldest first. An empty status lists every submission.
+	ListSubmissions(ctx context.Context, arg ListSubmissionsParams) ([]ListSubmissionsRow, error)
 	// The contexts in which a user holds a capability. Inactive and deleted users
 	// hold none.
 	ListUserCapabilityScopes(ctx context.Context, arg ListUserCapabilityScopesParams) ([]ListUserCapabilityScopesRow, error)
@@ -100,6 +119,10 @@ type Querier interface {
 	ListUserSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
 	LockActivity(ctx context.Context, id uuid.UUID) (LockActivityRow, error)
+	// Keeps the deadlines and the maximum score still while a submission or a grade
+	// is written.
+	LockAssignmentForShare(ctx context.Context, activityID uuid.UUID) (LockAssignmentForShareRow, error)
+	LockAssignmentForUpdate(ctx context.Context, activityID uuid.UUID) (LockAssignmentForUpdateRow, error)
 	// Keeps the category from being deleted while something is placed in it.
 	LockCategoryForShare(ctx context.Context, id uuid.UUID) (LockCategoryForShareRow, error)
 	LockCategoryForUpdate(ctx context.Context, id uuid.UUID) (LockCategoryForUpdateRow, error)
@@ -118,6 +141,12 @@ type Querier interface {
 	// Lock order inside a transaction: section (advisory) before activity rows.
 	// Serializes the ordering of the activities of one section until commit.
 	LockSectionActivities(ctx context.Context, lockName string) error
+	LockSubmission(ctx context.Context, arg LockSubmissionParams) (LockSubmissionRow, error)
+	LockSubmissionByUser(ctx context.Context, arg LockSubmissionByUserParams) (LockSubmissionByUserRow, error)
+	// Submissions -----------------------------------------------------------------
+	// Serializes the submissions of one user to one assignment, including the first,
+	// when there is no row to lock yet.
+	LockSubmissionSlot(ctx context.Context, lockName string) error
 	// Serializes every change to a user's sessions until the transaction ends.
 	LockUserByID(ctx context.Context, id uuid.UUID) (LockUserByIDRow, error)
 	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
@@ -125,6 +154,8 @@ type Querier interface {
 	ReorderActivities(ctx context.Context, arg ReorderActivitiesParams) (int64, error)
 	// One statement, so the new order appears atomically.
 	ReorderSections(ctx context.Context, arg ReorderSectionsParams) (int64, error)
+	// A graded submission is never overwritten.
+	ReplaceSubmission(ctx context.Context, arg ReplaceSubmissionParams) (ReplaceSubmissionRow, error)
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
@@ -135,6 +166,7 @@ type Querier interface {
 	UpdateActivity(ctx context.Context, arg UpdateActivityParams) (UpdateActivityRow, error)
 	UpdateActivityPage(ctx context.Context, arg UpdateActivityPageParams) (ActivityPage, error)
 	UpdateActivityResourceURL(ctx context.Context, arg UpdateActivityResourceURLParams) (ActivityResource, error)
+	UpdateAssignment(ctx context.Context, arg UpdateAssignmentParams) (UpdateAssignmentRow, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (UpdateCategoryRow, error)
 	UpdateCourse(ctx context.Context, arg UpdateCourseParams) (UpdateCourseRow, error)
 	UpdateEnrollment(ctx context.Context, arg UpdateEnrollmentParams) (UpdateEnrollmentRow, error)

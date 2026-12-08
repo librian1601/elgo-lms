@@ -26,7 +26,8 @@ var internalProblem = Problem{
 
 // ProblemFor maps a domain error to a client-safe response. Error text is never
 // forwarded, so SQL and internal details cannot leak. Only the field reasons of
-// an apperr.ValidationError are passed through.
+// an apperr.ValidationError and the code and message of an apperr.ConflictError
+// are passed through.
 func ProblemFor(err error) Problem {
 	switch {
 	case errors.Is(err, apperr.ErrValidation):
@@ -43,7 +44,12 @@ func ProblemFor(err error) Problem {
 	case errors.Is(err, apperr.ErrNotFound):
 		return Problem{Code: "not_found", Message: "resource not found", status: http.StatusNotFound}
 	case errors.Is(err, apperr.ErrConflict):
-		return Problem{Code: "conflict", Message: "resource conflict", status: http.StatusConflict}
+		problem := Problem{Code: "conflict", Message: "resource conflict", status: http.StatusConflict}
+		var conflict *apperr.ConflictError
+		if errors.As(err, &conflict) {
+			problem.Code, problem.Message = conflict.Code, conflict.Message
+		}
+		return problem
 	default:
 		return internalProblem
 	}

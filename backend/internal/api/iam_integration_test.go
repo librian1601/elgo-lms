@@ -34,6 +34,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -63,7 +64,8 @@ type integration struct {
 	server  *httptest.Server
 	bus     *eventbus.Bus
 	// uploads is the temporary directory of the file store.
-	uploads string
+	uploads    string
+	activities *activity.Repository
 }
 
 // testSetting reads key from the environment or the nearest .env file. Tests run
@@ -152,8 +154,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 
 	repo := iam.NewRepository(pool)
-	courseRepo := course.NewRepository(pool, repo)
 	activityRepo := activity.NewRepository(pool)
+	courseRepo := course.NewRepository(pool, repo, activityRepo)
 	if resolver == nil {
 		resolver = activity.NewContextResolver(activityRepo, course.NewContextResolver(courseRepo))
 	}
@@ -175,13 +177,26 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		t.Fatalf("iam.NewService: %v", err)
 	}
 
+	activityService := activity.NewService(activityRepo, checker, resolver,
+		NewCourseSections(courseRepo), files, bus, logger)
+	assignmentService := assignment.NewService(assignment.Dependencies{
+		Store:      assignment.NewRepository(pool, NewAssignmentActivityWriter(activityRepo)),
+		Activities: NewAssignmentActivities(activityService),
+		Enrolments: NewAssignmentEnrolments(courseRepo),
+		Directory:  NewAssignmentDirectory(repo),
+		Authorizer: checker,
+		Files:      files,
+		Publisher:  bus,
+		Logger:     logger,
+	})
+
 	router := httpserver.NewRouter(logger, "http://localhost:5173")
 	Mount(router, NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(service, false),
 		course.NewHandler(course.NewService(courseRepo, checker, NewDirectory(repo), bus, logger)),
-		activity.NewHandler(activity.NewService(activityRepo, checker, resolver,
-			NewCourseSections(courseRepo), files, bus, logger), logger),
+		activity.NewHandler(activityService, logger),
+		assignment.NewHandler(assignmentService, logger),
 		files,
 	), service, logger)
 	// httptest listens on a random loopback port.
@@ -189,7 +204,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	t.Cleanup(server.Close)
 
 	return &integration{
-		pool: pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server, bus: bus,
+		activities: activityRepo,
+		pool:       pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server, bus: bus,
 		uploads: uploads,
 	}
 }

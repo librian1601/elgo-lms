@@ -249,6 +249,21 @@ func (q *Queries) GetActivityResource(ctx context.Context, activityID uuid.UUID)
 	return i, err
 }
 
+const hasActiveSectionActivities = `-- name: HasActiveSectionActivities :one
+SELECT EXISTS (
+    SELECT 1 FROM activities
+    WHERE section_id = $1 AND deleted_at IS NULL
+)
+`
+
+// Asked by modules/course before it deletes a section.
+func (q *Queries) HasActiveSectionActivities(ctx context.Context, sectionID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasActiveSectionActivities, sectionID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listCourseActivities = `-- name: ListCourseActivities :many
 SELECT id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
 FROM activities

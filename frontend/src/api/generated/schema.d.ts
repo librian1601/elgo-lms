@@ -450,7 +450,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a section
-         * @description Requires `course:edit`. Later sections move up.
+         * @description Requires `course:edit`. Later sections move up. A section that still holds activities is not deleted (409, code `section_not_empty`). Deleting a section permanently removes the activities deleted from it earlier, including assignment submissions and grades.
          */
         delete: operations["deleteSection"];
         options?: never;
@@ -656,6 +656,126 @@ export interface paths {
          * @description Requires `activity:manage` on the activity. `external_url` applies to link resources, `content_format` and `body` to pages.
          */
         patch: operations["updateActivity"];
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an assignment
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `assignment` to the section. It is deleted and reordered like any other activity.
+         */
+        post: operations["createAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assignments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an assignment
+         * @description For participants and staff of the course, and holders of `activity:read` on the activity. Includes the caller's own submission, if there is one.
+         */
+        get: operations["getAssignment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update an assignment
+         * @description Requires `activity:manage` on the activity. `max_score` cannot drop below a score already given.
+         */
+        patch: operations["updateAssignment"];
+        trace?: never;
+    };
+    "/api/v1/assignments/{id}/submissions/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get my submission
+         * @description The caller's own submission. 404 if there is none.
+         */
+        get: operations["getMySubmission"];
+        /**
+         * Submit or resubmit my work
+         * @description Requires `assignment:submit` on the activity and an active enrolment in the course. Replaces the whole submission: a file or text left out is removed. 409 with code `submissions_closed` after the deadline, or `submission_graded` once graded.
+         */
+        put: operations["submitAssignment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assignments/{id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List submissions
+         * @description Requires `assignment:grade` on the activity. Oldest submission first. Participants who have not submitted are not listed.
+         */
+        get: operations["listSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assignments/{id}/submissions/{submissionId}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Grade a submission
+         * @description Requires `assignment:grade` on the activity. Grading again replaces the score and the feedback. 409 with code `submission_changed` if `submitted_at` is given and the student has resubmitted since.
+         */
+        put: operations["gradeSubmission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/storage/download": {
@@ -1089,6 +1209,162 @@ export interface components {
         };
         ReorderActivitiesRequest: {
             activity_ids: string[];
+        };
+        /**
+         * @description What a submission may contain.
+         * @enum {string}
+         */
+        SubmissionType: "text" | "file" | "both";
+        /** @enum {string} */
+        SubmissionStatus: "submitted" | "graded";
+        Assignment: {
+            /**
+             * Format: uuid
+             * @description The id of the activity.
+             */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            /** Format: uuid */
+            section_id: string;
+            title: string;
+            summary: string;
+            position: number;
+            is_visible: boolean;
+            /** @description Markdown exactly as the author wrote it. It is NOT sanitized: clients must sanitize before rendering it. */
+            instructions: string;
+            submission_type: components["schemas"]["SubmissionType"];
+            /** Format: double */
+            max_score: number;
+            /**
+             * Format: date-time
+             * @description Later submissions are marked late.
+             */
+            due_at?: string;
+            allow_late: boolean;
+            /**
+             * Format: date-time
+             * @description Nothing is accepted after this time.
+             */
+            late_cutoff_at?: string;
+            /** Format: int64 */
+            max_file_size_bytes: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AssignmentDetail: components["schemas"]["Assignment"] & {
+            my_submission?: components["schemas"]["SubmissionSummary"];
+        };
+        SubmissionSummary: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["SubmissionStatus"];
+            /** Format: date-time */
+            submitted_at: string;
+            is_late: boolean;
+            /** Format: double */
+            score?: number;
+        };
+        Submission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            assignment_id: string;
+            /** Format: uuid */
+            user_id: string;
+            user?: components["schemas"]["Participant"];
+            status: components["schemas"]["SubmissionStatus"];
+            /** @description Untrusted text from the student. Sanitize before rendering. */
+            text_content: string;
+            file_name?: string;
+            mime_type?: string;
+            /** Format: int64 */
+            file_size?: number;
+            /** @description A signed URL, relative to the API server when it starts with `/`. */
+            download_url?: string;
+            /** Format: date-time */
+            download_expires_at?: string;
+            /** Format: date-time */
+            submitted_at: string;
+            is_late: boolean;
+            /** Format: double */
+            score?: number;
+            feedback: string;
+            /** Format: uuid */
+            graded_by?: string;
+            /** Format: date-time */
+            graded_at?: string;
+        };
+        SubmissionList: {
+            items: components["schemas"]["Submission"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateAssignmentRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            instructions?: string;
+            submission_type?: components["schemas"]["SubmissionType"];
+            /**
+             * Format: double
+             * @description Above 0, at most 9999.99, with two decimals. Defaults to 100.
+             */
+            max_score?: number;
+            /** Format: date-time */
+            due_at?: string;
+            /** @default true */
+            allow_late: boolean;
+            /**
+             * Format: date-time
+             * @description Must not be before `due_at`.
+             */
+            late_cutoff_at?: string;
+            /**
+             * Format: int64
+             * @description Defaults to 10 MiB.
+             */
+            max_file_size_bytes?: number;
+        };
+        /** @description Omitted fields are left unchanged. `due_at` and `late_cutoff_at` are removed with null. */
+        UpdateAssignmentRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            instructions?: string;
+            submission_type?: components["schemas"]["SubmissionType"];
+            /** Format: double */
+            max_score?: number;
+            /** Format: date-time */
+            due_at?: string | null;
+            allow_late?: boolean;
+            /** Format: date-time */
+            late_cutoff_at?: string | null;
+            /** Format: int64 */
+            max_file_size_bytes?: number;
+        };
+        SubmitAssignmentRequest: {
+            text_content?: string;
+            /** Format: binary */
+            file?: string;
+        };
+        GradeSubmissionRequest: {
+            /**
+             * Format: double
+             * @description From 0 to `max_score`, with two decimals.
+             */
+            score: number;
+            feedback?: string;
+            /**
+             * Format: date-time
+             * @description The `submitted_at` of the work that was reviewed. When given, a newer submission is not graded.
+             */
+            submitted_at?: string;
         };
     };
     responses: {
@@ -1945,6 +2221,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -2335,6 +2612,219 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Assignment created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The assignment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Assignment updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getMySubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The submission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Submission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    submitAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["SubmitAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved submission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Submission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listSubmissions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                status?: components["schemas"]["SubmissionStatus"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of submissions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    gradeSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradeSubmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description The graded submission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Submission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };

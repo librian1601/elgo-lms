@@ -44,6 +44,40 @@ type ActivityResource struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+type Assignment struct {
+	ActivityID       uuid.UUID  `json:"activity_id"`
+	Instructions     string     `json:"instructions"`
+	SubmissionType   string     `json:"submission_type"`
+	MaxScore         float64    `json:"max_score"`
+	DueAt            *time.Time `json:"due_at"`
+	AllowLate        bool       `json:"allow_late"`
+	LateCutoffAt     *time.Time `json:"late_cutoff_at"`
+	MaxFileSizeBytes int64      `json:"max_file_size_bytes"`
+	Metadata         []byte     `json:"metadata"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+type AssignmentSubmission struct {
+	ID           uuid.UUID  `json:"id"`
+	AssignmentID uuid.UUID  `json:"assignment_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	Status       string     `json:"status"`
+	TextContent  string     `json:"text_content"`
+	StorageKey   *string    `json:"storage_key"`
+	FileName     *string    `json:"file_name"`
+	MimeType     *string    `json:"mime_type"`
+	FileSize     *int64     `json:"file_size"`
+	SubmittedAt  time.Time  `json:"submitted_at"`
+	IsLate       bool       `json:"is_late"`
+	Score        *float64   `json:"score"`
+	Feedback     string     `json:"feedback"`
+	GradedBy     *uuid.UUID `json:"graded_by"`
+	GradedAt     *time.Time `json:"graded_at"`
+	Metadata     []byte     `json:"metadata"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
 type Capability struct {
 	ID          uuid.UUID `json:"id"`
 	Key         string    `json:"key"`

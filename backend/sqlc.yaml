@@ -33,3 +33,12 @@ sql:
               import: "time"
               type: "Time"
               pointer: true
+          # NUMERIC(6,2) scores: every such value survives a float64 round trip.
+          - db_type: "pg_catalog.numeric"
+            go_type:
+              type: "float64"
+          - db_type: "pg_catalog.numeric"
+            nullable: true
+            go_type:
+              type: "float64"
+              pointer: true
