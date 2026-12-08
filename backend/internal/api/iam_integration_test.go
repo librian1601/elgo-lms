@@ -33,6 +33,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -41,6 +42,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 const (
@@ -60,6 +62,8 @@ type integration struct {
 	service *iam.Service
 	server  *httptest.Server
 	bus     *eventbus.Bus
+	// uploads is the temporary directory of the file store.
+	uploads string
 }
 
 // testSetting reads key from the environment or the nearest .env file. Tests run
@@ -149,9 +153,21 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 
 	repo := iam.NewRepository(pool)
 	courseRepo := course.NewRepository(pool, repo)
+	activityRepo := activity.NewRepository(pool)
 	if resolver == nil {
-		resolver = course.NewContextResolver(courseRepo)
+		resolver = activity.NewContextResolver(activityRepo, course.NewContextResolver(courseRepo))
 	}
+	// Removed with everything in it when the test ends.
+	uploads := t.TempDir()
+	files, err := storage.NewLocal(uploads, integrationSecret)
+	if err != nil {
+		t.Fatalf("storage.NewLocal: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := files.Close(); closeErr != nil {
+			t.Errorf("close storage: %v", closeErr)
+		}
+	})
 	checker := rbac.NewChecker(repo, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(integrationSecret, 15*time.Minute)
 	service, err := iam.NewService(t.Context(), repo, checker, bus, tokens, time.Hour, logger)
@@ -164,6 +180,9 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(service, false),
 		course.NewHandler(course.NewService(courseRepo, checker, NewDirectory(repo), bus, logger)),
+		activity.NewHandler(activity.NewService(activityRepo, checker, resolver,
+			NewCourseSections(courseRepo), files, bus, logger), logger),
+		files,
 	), service, logger)
 	// httptest listens on a random loopback port.
 	server := httptest.NewServer(router)
@@ -171,6 +190,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 
 	return &integration{
 		pool: pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server, bus: bus,
+		uploads: uploads,
 	}
 }
 

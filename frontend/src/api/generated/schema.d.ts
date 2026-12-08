@@ -537,6 +537,147 @@ export interface paths {
         patch: operations["updateEnrollment"];
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the activities of a course
+         * @description For participants and staff of the course. Ordered by section, then by position. Callers without `activity:manage` do not get hidden activities or those of hidden sections.
+         */
+        get: operations["listActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a page or a link
+         * @description Requires `activity:manage` on the course. Appends to the section. Files are added with the `/file` operation.
+         */
+        post: operations["createActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/activities/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a file resource
+         * @description Requires `activity:manage` on the course. The file may be at most 25 MiB.
+         */
+        post: operations["createFileActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/activities/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the activities of a section
+         * @description Requires `activity:manage` on the course. `activity_ids` must list every activity of the section exactly once.
+         */
+        put: operations["reorderActivities"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an activity
+         * @description For participants and staff of the course, and holders of `activity:read` on the activity. Hidden activities are reported as missing to callers without `activity:manage`. A file resource carries a short-lived `download_url`.
+         */
+        get: operations["getActivity"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an activity
+         * @description Requires `activity:manage` on the activity. Soft delete; later activities of the section move up.
+         */
+        delete: operations["deleteActivity"];
+        options?: never;
+        head?: never;
+        /**
+         * Update an activity
+         * @description Requires `activity:manage` on the activity. `external_url` applies to link resources, `content_format` and `body` to pages.
+         */
+        patch: operations["updateActivity"];
+        trace?: never;
+    };
+    "/api/v1/storage/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a file with a signed URL
+         * @description Takes no Bearer token: the signature in the URL is the authorization, and it expires. Obtain URLs from `download_url`; do not build them. The file is always served as an attachment.
+         */
+        get: operations["downloadFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -865,6 +1006,89 @@ export interface components {
         };
         SelfEnrolRequest: {
             enrollment_key?: string;
+        };
+        /** @enum {string} */
+        ActivityKind: "resource" | "page" | "assignment" | "quiz";
+        /** @enum {string} */
+        ResourceType: "file" | "url";
+        /** @enum {string} */
+        ContentFormat: "markdown" | "html";
+        ActivityResource: {
+            resource_type: components["schemas"]["ResourceType"];
+            /** @description Set for `url` resources. */
+            external_url?: string;
+            /** @description Set for `file` resources, as are `mime_type` and `file_size`. */
+            file_name?: string;
+            mime_type?: string;
+            /** Format: int64 */
+            file_size?: number;
+        };
+        ActivityPage: {
+            content_format: components["schemas"]["ContentFormat"];
+            /** @description Stored exactly as the author wrote it. It is NOT sanitized: clients must sanitize before rendering it, for HTML and Markdown alike. */
+            body: string;
+        };
+        Activity: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            /** Format: uuid */
+            section_id: string;
+            kind: components["schemas"]["ActivityKind"];
+            title: string;
+            summary: string;
+            /** @description Zero-based order within the section. */
+            position: number;
+            is_visible: boolean;
+            resource?: components["schemas"]["ActivityResource"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ActivityDetail: components["schemas"]["Activity"] & {
+            page?: components["schemas"]["ActivityPage"];
+            /** @description For `file` resources: a signed URL, relative to the API server when it starts with `/`. */
+            download_url?: string;
+            /** Format: date-time */
+            download_expires_at?: string;
+        };
+        ActivityList: {
+            items: components["schemas"]["Activity"][];
+        };
+        /** @description A `resource` requires `external_url` and takes no page fields; a `page` takes no `external_url`. */
+        CreateActivityRequest: {
+            /** @enum {string} */
+            kind: "page" | "resource";
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /** @description An absolute http or https URL. */
+            external_url?: string;
+            content_format?: components["schemas"]["ContentFormat"];
+            body?: string;
+        };
+        CreateFileActivityRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /** Format: binary */
+            file: string;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateActivityRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            external_url?: string;
+            content_format?: components["schemas"]["ContentFormat"];
+            body?: string;
+        };
+        ReorderActivitiesRequest: {
+            activity_ids: string[];
         };
     };
     responses: {
@@ -1903,6 +2127,245 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activities of the course */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateActivityRequest"];
+            };
+        };
+        responses: {
+            /** @description Activity created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createFileActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateFileActivityRequest"];
+            };
+        };
+        responses: {
+            /** @description Activity created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderActivities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderActivitiesRequest"];
+            };
+        };
+        responses: {
+            /** @description Activities in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The activity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activity deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateActivityRequest"];
+            };
+        };
+        responses: {
+            /** @description Activity updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    downloadFile: {
+        parameters: {
+            query: {
+                key: string;
+                filename: string;
+                expires: number;
+                signature: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];

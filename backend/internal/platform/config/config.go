@@ -14,6 +14,7 @@ import (
 	"github.com/joho/godotenv"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 // Supported APP_ENV values.
@@ -45,6 +46,15 @@ type Config struct {
 	JWTSecret     string
 	JWTAccessTTL  time.Duration
 	JWTRefreshTTL time.Duration
+
+	StorageDriver   string
+	StorageLocalDir string
+	// StorageSigningSecret signs download URLs. It defaults to JWTSecret; the
+	// storage package derives a separate key from it.
+	StorageSigningSecret string
+	StorageS3Bucket      string
+	StorageS3Endpoint    string
+	StorageS3Region      string
 }
 
 // Load reads the first of envFiles that exists, then overlays the process
@@ -121,6 +131,13 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 		JWTSecret:       str("JWT_SECRET", ""),
 		JWTAccessTTL:    duration("JWT_ACCESS_TTL", 15*time.Minute),
 		JWTRefreshTTL:   duration("JWT_REFRESH_TTL", 168*time.Hour),
+
+		StorageDriver:        str("STORAGE_DRIVER", storage.DriverLocal),
+		StorageLocalDir:      str("STORAGE_LOCAL_DIR", "./data/uploads"),
+		StorageSigningSecret: str("STORAGE_SIGNING_SECRET", ""),
+		StorageS3Bucket:      str("STORAGE_S3_BUCKET", ""),
+		StorageS3Endpoint:    str("STORAGE_S3_ENDPOINT", ""),
+		StorageS3Region:      str("STORAGE_S3_REGION", ""),
 	}
 
 	switch cfg.AppEnv {
@@ -145,6 +162,27 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.AppEnv == EnvProduction && cfg.JWTSecret == devJWTSecret {
 		invalid("JWT_SECRET", "must not be the example value in production")
+	}
+
+	switch cfg.StorageDriver {
+	case storage.DriverLocal:
+	case storage.DriverS3:
+		if cfg.StorageS3Bucket == "" {
+			invalid("STORAGE_S3_BUCKET", "is required for the s3 driver")
+		}
+		if cfg.StorageS3Region == "" {
+			invalid("STORAGE_S3_REGION", "is required for the s3 driver")
+		}
+	default:
+		invalid("STORAGE_DRIVER", "must be local or s3")
+	}
+	switch {
+	case cfg.StorageSigningSecret == "":
+		cfg.StorageSigningSecret = cfg.JWTSecret
+	case len(cfg.StorageSigningSecret) < minJWTSecretLen:
+		invalid("STORAGE_SIGNING_SECRET", fmt.Sprintf("must be at least %d characters", minJWTSecretLen))
+	case cfg.AppEnv == EnvProduction && cfg.StorageSigningSecret == devJWTSecret:
+		invalid("STORAGE_SIGNING_SECRET", "must not be the example value in production")
 	}
 
 	if len(errs) > 0 {

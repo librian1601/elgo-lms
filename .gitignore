@@ -6,6 +6,7 @@
 !.env.example
 backend/tmp/
 backend/bin/
+data/
 *.exe
 *.test
 *.out

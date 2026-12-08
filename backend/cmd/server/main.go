@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/api"
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -24,6 +26,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 const (
@@ -91,13 +94,32 @@ func run(ctx context.Context) error {
 		logger.Warn("redis is unreachable", slog.Any("error", pingErr))
 	}
 
+	files, err := storage.New(storage.Options{
+		Driver: cfg.StorageDriver, LocalDir: cfg.StorageLocalDir, SigningSecret: cfg.StorageSigningSecret,
+		S3: storage.S3Options{Bucket: cfg.StorageS3Bucket, Region: cfg.StorageS3Region, Endpoint: cfg.StorageS3Endpoint},
+	})
+	if err != nil {
+		return err
+	}
+	if closer, ok := files.(io.Closer); ok {
+		defer func() {
+			if closeErr := closer.Close(); closeErr != nil {
+				logger.Error("close storage", slog.Any("error", closeErr))
+			}
+		}()
+	}
+	// nil for stores that serve their own signed URLs.
+	downloads, selfServed := files.(storage.SelfServed)
+	logger.Info("storage ready", slog.String("driver", cfg.StorageDriver), slog.Bool("self_served", selfServed))
+
 	bus := eventbus.New(logger)
 
 	iamRepository := iam.NewRepository(pool)
-	// The course module owns the category and course hierarchy of the contexts.
+	// The course and activity modules own the hierarchy of the contexts.
 	courseRepository := course.NewRepository(pool, iamRepository)
-	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient),
-		course.NewContextResolver(courseRepository), logger)
+	activityRepository := activity.NewRepository(pool)
+	resolver := activity.NewContextResolver(activityRepository, course.NewContextResolver(courseRepository))
+	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)
 	iamService, err := iam.NewService(ctx, iamRepository, checker, bus, tokens, cfg.JWTRefreshTTL, logger)
 	if err != nil {
@@ -106,12 +128,16 @@ func run(ctx context.Context) error {
 
 	courseService := course.NewService(courseRepository, checker,
 		api.NewDirectory(iamRepository), bus, logger)
+	activityService := activity.NewService(activityRepository, checker, resolver,
+		api.NewCourseSections(courseRepository), files, bus, logger)
 
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
 	api.Mount(router, api.NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
 		course.NewHandler(courseService),
+		activity.NewHandler(activityService, logger),
+		downloads,
 	), iamService, logger)
 
 	server := &http.Server{

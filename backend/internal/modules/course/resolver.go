@@ -52,7 +52,8 @@ func (r *ContextResolver) ResolveAncestors(ctx context.Context, contextType rbac
 		categoryID = found
 		chain = []uuid.UUID{found}
 	default:
-		// Activities do not exist yet.
+		// Activity contexts are resolved by modules/activity, which delegates the
+		// levels above to this resolver.
 		return nil, nil
 	}
 
