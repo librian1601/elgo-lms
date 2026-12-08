@@ -1,4 +1,6 @@
 import {
+  BookOpen,
+  FolderTree,
   LayoutDashboard,
   LogOut,
   Moon,
@@ -47,10 +49,34 @@ const ROUTE_SHELL_META: Readonly<Record<string, RouteShellMeta>> = {
     context: 'Account directory',
     defaultWidgetsOpen: false,
   },
+  '/courses': {
+    title: 'Courses',
+    context: 'Course catalog',
+    defaultWidgetsOpen: true,
+  },
+  '/admin/categories': {
+    title: 'Categories',
+    context: 'Course organisation',
+    defaultWidgetsOpen: false,
+  },
+}
+
+const COURSE_WORKSPACE_META: RouteShellMeta = {
+  title: 'Courses',
+  context: 'Course workspace',
+  defaultWidgetsOpen: true,
+}
+
+function resolveRouteMeta(pathname: string): RouteShellMeta {
+  if (pathname.startsWith('/courses/')) {
+    return COURSE_WORKSPACE_META
+  }
+  return ROUTE_SHELL_META[pathname] ?? DEFAULT_ROUTE_META
 }
 
 interface SidebarContentProps {
   readonly canReadUsers: boolean
+  readonly canManageCategories: boolean
   readonly sidebarContext: Readonly<Record<string, unknown>>
   readonly userFullName: string | null
   readonly userUsername: string | null
@@ -64,6 +90,7 @@ interface SidebarContentProps {
 
 function SidebarContent({
   canReadUsers,
+  canManageCategories,
   sidebarContext,
   userFullName,
   userUsername,
@@ -113,6 +140,18 @@ function SidebarContent({
             <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Dashboard</span>
           </NavLink>
+
+          <NavLink to="/courses" className={navLinkClass} onClick={onClose}>
+            <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Courses</span>
+          </NavLink>
+
+          {canManageCategories && (
+            <NavLink to="/admin/categories" className={navLinkClass} onClick={onClose}>
+              <FolderTree className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Categories</span>
+            </NavLink>
+          )}
 
           {canReadUsers && (
             <NavLink to="/admin/users" className={navLinkClass} onClick={onClose}>
@@ -173,6 +212,7 @@ export function AppShell({ defaultWidgetsOpen }: AppShellProps) {
   const location = useLocation()
   const user = useAuthStore((state) => state.user)
   const canReadUsers = useHasCapability('user:read')
+  const canManageCategories = useHasCapability('category:manage')
   const { mode, toggleMode } = useTheme()
 
   const sidebarCollapsed = useUiStore((state) => state.sidebarCollapsed)
@@ -190,7 +230,7 @@ export function AppShell({ defaultWidgetsOpen }: AppShellProps) {
   const [focusWidgetOpenPath, setFocusWidgetOpenPath] = useState<string | null>(null)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
-  const routeMeta = ROUTE_SHELL_META[location.pathname] ?? DEFAULT_ROUTE_META
+  const routeMeta = resolveRouteMeta(location.pathname)
   const effectiveDefaultWidgetsOpen = defaultWidgetsOpen ?? routeMeta.defaultWidgetsOpen
 
   const isMobileSidebarOpen = !isDesktopSidebar && mobileSidebarPath === location.pathname
@@ -299,6 +339,7 @@ export function AppShell({ defaultWidgetsOpen }: AppShellProps) {
       >
         <SidebarContent
           canReadUsers={canReadUsers}
+          canManageCategories={canManageCategories}
           sidebarContext={sidebarContext}
           userFullName={user?.full_name ?? null}
           userUsername={user?.username ?? null}
@@ -330,6 +371,7 @@ export function AppShell({ defaultWidgetsOpen }: AppShellProps) {
           >
             <SidebarContent
               canReadUsers={canReadUsers}
+              canManageCategories={canManageCategories}
               sidebarContext={sidebarContext}
               userFullName={user?.full_name ?? null}
               userUsername={user?.username ?? null}

@@ -45,6 +45,17 @@ export function Dialog({
 
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    panelRef.current?.focus()
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
 
     const handleKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape' && !preventClose) {
@@ -54,10 +65,7 @@ export function Dialog({
     }
 
     window.addEventListener('keydown', handleKeyDown)
-    panelRef.current?.focus()
-
     return () => {
-      document.body.style.overflow = previousOverflow
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [open, onClose, preventClose])
