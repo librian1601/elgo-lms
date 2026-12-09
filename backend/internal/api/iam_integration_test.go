@@ -40,6 +40,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
@@ -276,6 +277,13 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	siteService := site.NewService(site.Dependencies{
+		Store:      site.NewRepository(pool),
+		Cache:      site.NewRedisCache(redisClient),
+		Authorizer: checker,
+		Publisher:  bus,
+		Logger:     logger,
+	})
 
 	limits := NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		integrationLoginsPerMinute, integrationEnrolmentsPerMinute)
@@ -289,6 +297,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		quiz.NewHandler(quizService),
 		gradebook.NewHandler(gradebookService),
 		theme.NewHandler(themeService, logger),
+		site.NewHandler(siteService),
 		files,
 	), service, limits, logger)
 	MountExamSocket(router, socket)
