@@ -394,6 +394,24 @@ func (e ShowResultsMode) Valid() bool {
 	}
 }
 
+// Defines values for SiteLocale.
+const (
+	En SiteLocale = "en"
+	Id SiteLocale = "id"
+)
+
+// Valid indicates whether the value is a known member of the SiteLocale enum.
+func (e SiteLocale) Valid() bool {
+	switch e {
+	case En:
+		return true
+	case Id:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubmissionStatus.
 const (
 	SubmissionStatusGraded    SubmissionStatus = "graded"
@@ -1511,6 +1529,24 @@ type SetQuizQuestionsRequest struct {
 // ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
 type ShowResultsMode string
 
+// SiteLocale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+type SiteLocale string
+
+// SiteSettings defines model for SiteSettings.
+type SiteSettings struct {
+	// AllowUserLocaleOverride Whether users may choose their own locale from their profile or the header. When false, everyone sees `default_locale`.
+	AllowUserLocaleOverride bool `json:"allow_user_locale_override"`
+
+	// DefaultLocale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	DefaultLocale SiteLocale `json:"default_locale"`
+
+	// SupportedLocales Locales the server currently supports, in display order.
+	SupportedLocales *[]SiteLocale `json:"supported_locales,omitempty"`
+
+	// UpdatedAt When the settings were last saved. Omitted while the built-in defaults are in effect.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
 // StudentGradeCategory defines model for StudentGradeCategory.
 type StudentGradeCategory struct {
 	// Contribution Percentage points of the final grade.
@@ -1792,6 +1828,14 @@ type UpdateSectionRequest struct {
 	Title     *string `json:"title,omitempty"`
 }
 
+// UpdateSiteSettingsRequest defines model for UpdateSiteSettingsRequest.
+type UpdateSiteSettingsRequest struct {
+	AllowUserLocaleOverride bool `json:"allow_user_locale_override"`
+
+	// DefaultLocale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	DefaultLocale SiteLocale `json:"default_locale"`
+}
+
 // UpdateThemeRequest defines model for UpdateThemeRequest.
 type UpdateThemeRequest struct {
 	Dark ThemePalette `json:"dark"`
@@ -1956,6 +2000,11 @@ type ListQuizAttemptsParams struct {
 	Status *AttemptStatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
+// GetSiteSettingsParams defines parameters for GetSiteSettings.
+type GetSiteSettingsParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // DownloadFileParams defines parameters for DownloadFile.
 type DownloadFileParams struct {
 	Key       string `form:"key" json:"key"`
@@ -2073,6 +2122,9 @@ type ForceSubmitQuizJSONRequestBody = ForceSubmitRequest
 
 // SetQuizQuestionsJSONRequestBody defines body for SetQuizQuestions for application/json ContentType.
 type SetQuizQuestionsJSONRequestBody = SetQuizQuestionsRequest
+
+// UpdateSiteSettingsJSONRequestBody defines body for UpdateSiteSettings for application/json ContentType.
+type UpdateSiteSettingsJSONRequestBody = UpdateSiteSettingsRequest
 
 // UpdateThemeJSONRequestBody defines body for UpdateTheme for application/json ContentType.
 type UpdateThemeJSONRequestBody = UpdateThemeRequest
@@ -2295,6 +2347,12 @@ type ServerInterface interface {
 	// ListRoles List roles
 	// (GET /api/v1/roles)
 	ListRoles(w http.ResponseWriter, r *http.Request)
+	// GetSiteSettings Get institution site and locale settings
+	// (GET /api/v1/site)
+	GetSiteSettings(w http.ResponseWriter, r *http.Request, params GetSiteSettingsParams)
+	// UpdateSiteSettings Save institution site and locale settings
+	// (PUT /api/v1/site)
+	UpdateSiteSettings(w http.ResponseWriter, r *http.Request)
 	// DownloadFile Download a file with a signed URL
 	// (GET /api/v1/storage/download)
 	DownloadFile(w http.ResponseWriter, r *http.Request, params DownloadFileParams)
@@ -2744,6 +2802,18 @@ func (_ Unimplemented) SetQuizQuestions(w http.ResponseWriter, r *http.Request, 
 // ListRoles List roles
 // (GET /api/v1/roles)
 func (_ Unimplemented) ListRoles(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSiteSettings Get institution site and locale settings
+// (GET /api/v1/site)
+func (_ Unimplemented) GetSiteSettings(w http.ResponseWriter, r *http.Request, params GetSiteSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateSiteSettings Save institution site and locale settings
+// (PUT /api/v1/site)
+func (_ Unimplemented) UpdateSiteSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4923,6 +4993,61 @@ func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetSiteSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetSiteSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSiteSettingsParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSiteSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSiteSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSiteSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSiteSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DownloadFile operation middleware
 func (siw *ServerInterfaceWrapper) DownloadFile(w http.ResponseWriter, r *http.Request) {
 
@@ -5672,6 +5797,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/theme/logo/{filename}", wrapper.GetThemeLogo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/site", wrapper.GetSiteSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/site", wrapper.UpdateSiteSettings)
 	})
 
 	return r
@@ -12633,6 +12764,216 @@ func (response ListRolesdefaultApplicationProblemPlusJSONResponse) VisitListRole
 	return err
 }
 
+type GetSiteSettingsRequestObject struct {
+	Params GetSiteSettingsParams
+}
+
+type GetSiteSettingsResponseObject interface {
+	VisitGetSiteSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetSiteSettings200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetSiteSettings200JSONResponse struct {
+	Body    SiteSettings
+	Headers GetSiteSettings200ResponseHeaders
+}
+
+func (response GetSiteSettings200JSONResponse) VisitGetSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSiteSettings304ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetSiteSettings304Response struct {
+	Headers GetSiteSettings304ResponseHeaders
+}
+
+func (response GetSiteSettings304Response) VisitGetSiteSettingsResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetSiteSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetSiteSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSiteSettingsRequestObject struct {
+	Body *UpdateSiteSettingsJSONRequestBody
+}
+
+type UpdateSiteSettingsResponseObject interface {
+	VisitUpdateSiteSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateSiteSettings200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type UpdateSiteSettings200JSONResponse struct {
+	Body    SiteSettings
+	Headers UpdateSiteSettings200ResponseHeaders
+}
+
+func (response UpdateSiteSettings200JSONResponse) VisitUpdateSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSiteSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateSiteSettings400ApplicationProblemPlusJSONResponse) VisitUpdateSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSiteSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateSiteSettings401ApplicationProblemPlusJSONResponse) VisitUpdateSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSiteSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateSiteSettings403ApplicationProblemPlusJSONResponse) VisitUpdateSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSiteSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateSiteSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DownloadFileRequestObject struct {
 	Params DownloadFileParams
 }
@@ -14226,6 +14567,12 @@ type StrictServerInterface interface {
 	// ListRoles List roles
 	// (GET /api/v1/roles)
 	ListRoles(ctx context.Context, request ListRolesRequestObject) (ListRolesResponseObject, error)
+	// GetSiteSettings Get institution site and locale settings
+	// (GET /api/v1/site)
+	GetSiteSettings(ctx context.Context, request GetSiteSettingsRequestObject) (GetSiteSettingsResponseObject, error)
+	// UpdateSiteSettings Save institution site and locale settings
+	// (PUT /api/v1/site)
+	UpdateSiteSettings(ctx context.Context, request UpdateSiteSettingsRequestObject) (UpdateSiteSettingsResponseObject, error)
 	// DownloadFile Download a file with a signed URL
 	// (GET /api/v1/storage/download)
 	DownloadFile(ctx context.Context, request DownloadFileRequestObject) (DownloadFileResponseObject, error)
@@ -16304,6 +16651,63 @@ func (sh *strictHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListRolesResponseObject); ok {
 		if err := validResponse.VisitListRolesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSiteSettings operation middleware
+func (sh *strictHandler) GetSiteSettings(w http.ResponseWriter, r *http.Request, params GetSiteSettingsParams) {
+	var request GetSiteSettingsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSiteSettings(ctx, request.(GetSiteSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSiteSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSiteSettingsResponseObject); ok {
+		if err := validResponse.VisitGetSiteSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateSiteSettings operation middleware
+func (sh *strictHandler) UpdateSiteSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateSiteSettingsRequestObject
+
+	var body UpdateSiteSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateSiteSettings(ctx, request.(UpdateSiteSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateSiteSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateSiteSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateSiteSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
