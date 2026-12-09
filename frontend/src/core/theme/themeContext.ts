@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react'
-
-export type ThemeMode = 'light' | 'dark'
+import type { ThemeConfig, ThemeMode } from './themeTokens.ts'
 
 export const THEME_TOKEN_NAMES = [
   '--color-bg',
@@ -36,11 +35,30 @@ export const THEME_TOKEN_NAMES = [
   '--font-mono',
 ] as const
 
+export const MANAGED_THEME_TOKEN_KEYS: readonly ThemeTokenName[] = [
+  '--color-bg',
+  '--color-surface',
+  '--color-surface-muted',
+  '--color-border',
+  '--color-primary',
+  '--color-primary-hover',
+  '--color-primary-foreground',
+  '--color-accent',
+  '--color-accent-soft',
+  '--color-accent-foreground',
+  '--color-accent-contrast',
+  '--radius-sm',
+  '--radius-md',
+  '--radius-lg',
+  '--font-display',
+  '--font-sans',
+]
+
 export type ThemeTokenName = (typeof THEME_TOKEN_NAMES)[number]
 
 export type ThemeTokenOverrides = Partial<Record<ThemeTokenName, string>>
 
-export interface ThemeConfig {
+export interface ThemeOverrideConfig {
   readonly mode?: ThemeMode
   readonly tokens?: ThemeTokenOverrides
 }
@@ -49,9 +67,12 @@ export interface ThemeContextValue {
   readonly mode: ThemeMode
   readonly setMode: (mode: ThemeMode) => void
   readonly toggleMode: () => void
+  readonly theme: ThemeConfig
+  readonly isThemeSyncing: boolean
+  readonly syncTheme: (nextTheme: ThemeConfig) => void
   readonly tokenOverrides: ThemeTokenOverrides
   readonly applyTokenOverrides: (overrides: ThemeTokenOverrides) => void
-  readonly applyThemeConfig: (config: ThemeConfig) => void
+  readonly applyThemeConfig: (config: ThemeOverrideConfig) => void
   readonly resetTokenOverrides: () => void
 }
 
@@ -65,7 +86,7 @@ export function isThemeTokenName(value: string): value is ThemeTokenName {
   return THEME_TOKEN_SET.has(value)
 }
 
-export function parseThemeConfig(input: unknown): ThemeConfig {
+export function parseThemeOverrideConfig(input: unknown): ThemeOverrideConfig {
   if (typeof input !== 'object' || input === null) {
     return {}
   }

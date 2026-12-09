@@ -22,6 +22,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
@@ -192,6 +193,15 @@ func run(ctx context.Context) error {
 		return err
 	}
 
+	themeService := theme.NewService(theme.Dependencies{
+		Store:      theme.NewRepository(pool),
+		Cache:      theme.NewRedisCache(redisClient),
+		Authorizer: checker,
+		Files:      files,
+		Publisher:  bus,
+		Logger:     logger,
+	})
+
 	limits := api.NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute)
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
@@ -202,6 +212,7 @@ func run(ctx context.Context) error {
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),
+		theme.NewHandler(themeService, logger),
 		downloads,
 	), iamService, limits, logger)
 	api.MountExamSocket(router, examSocket)

@@ -77,6 +77,7 @@ type Querier interface {
 	CreateSubmission(ctx context.Context, arg CreateSubmissionParams) (CreateSubmissionRow, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
 	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
+	DeleteInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
 	DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteSection(ctx context.Context, arg DeleteSectionParams) (int64, error)
@@ -98,6 +99,7 @@ type Querier interface {
 	GetEnrollmentByUser(ctx context.Context, arg GetEnrollmentByUserParams) (GetEnrollmentByUserRow, error)
 	// 0 when nothing has been graded.
 	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
+	GetInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
 	// Served by uq_quiz_attempts_active_user.
 	GetOpenAttempt(ctx context.Context, arg GetOpenAttemptParams) (GetOpenAttemptRow, error)
 	GetQuestion(ctx context.Context, id uuid.UUID) (GetQuestionRow, error)
@@ -272,6 +274,7 @@ type Querier interface {
 	UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQuizRow, error)
 	UpdateSection(ctx context.Context, arg UpdateSectionParams) (UpdateSectionRow, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
+	UpsertInstitutionSetting(ctx context.Context, arg UpsertInstitutionSettingParams) (InstitutionSetting, error)
 }
 
 var _ Querier = (*Queries)(nil)

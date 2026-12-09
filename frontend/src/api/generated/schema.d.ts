@@ -1084,6 +1084,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/theme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get active institution theme
+         * @description Public endpoint used during SPA boot (Landing, Login, and AppShell) to load institution branding and semantic design tokens. Returns the built-in Paper & Ink defaults when no custom theme has been saved. Supports conditional requests via `If-None-Match` and `ETag`.
+         */
+        get: operations["getTheme"];
+        /**
+         * Save institution theme configuration
+         * @description Requires `system:manage` in the system context. Validates institution branding, safe logo URLs, curated font and radius presets, strict `#RRGGBB` hex palette overrides, and WCAG contrast safety.
+         */
+        put: operations["updateTheme"];
+        post?: never;
+        /**
+         * Reset institution theme to Paper & Ink defaults
+         * @description Requires `system:manage` in the system context. Removes any custom theme configuration and returns the built-in Paper & Ink default theme.
+         */
+        delete: operations["resetTheme"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/theme/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload institution logo image
+         * @description Requires `system:manage` in the system context. Stores a PNG, JPEG, or WebP image (max 2 MiB) in object storage and returns its public logo URL path. Raw SVG and non-image files are rejected.
+         */
+        post: operations["uploadThemeLogo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/theme/logo/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch an uploaded institution logo
+         * @description Public read-only endpoint scoped strictly to validated raster logo files previously stored via `POST /api/v1/theme/logo`.
+         */
+        get: operations["getThemeLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1989,6 +2059,55 @@ export interface components {
             /** @description The WebSocket path on the API server. */
             path: string;
             subprotocols: string[];
+        };
+        /**
+         * @description Curated border radius scale mapped to semantic CSS tokens.
+         * @enum {string}
+         */
+        ThemeRadiusPreset: "sharp" | "balanced" | "soft";
+        /**
+         * @description Curated academic typography pairing mapped to semantic font tokens.
+         * @enum {string}
+         */
+        ThemeFontPreset: "editorial_serif" | "modern_sans" | "classic_academic";
+        ThemePalette: {
+            primary: string;
+            primary_hover: string;
+            accent: string;
+            bg: string;
+            surface: string;
+        };
+        ThemeConfig: {
+            institution_name: string;
+            institution_tagline?: string;
+            logo_url?: string;
+            radius_preset: components["schemas"]["ThemeRadiusPreset"];
+            font_preset: components["schemas"]["ThemeFontPreset"];
+            light: components["schemas"]["ThemePalette"];
+            dark: components["schemas"]["ThemePalette"];
+            /** @description True when serving the built-in Paper & Ink default theme. */
+            is_default: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        UpdateThemeRequest: {
+            institution_name: string;
+            institution_tagline?: string;
+            logo_url?: string;
+            radius_preset: components["schemas"]["ThemeRadiusPreset"];
+            font_preset: components["schemas"]["ThemeFontPreset"];
+            light: components["schemas"]["ThemePalette"];
+            dark: components["schemas"]["ThemePalette"];
+        };
+        UploadThemeLogoRequest: {
+            /** Format: binary */
+            file: string;
+        };
+        ThemeLogoUploadResponse: {
+            logo_url: string;
+            content_type: string;
+            /** Format: int64 */
+            file_size: number;
         };
     };
     responses: {
@@ -4012,6 +4131,151 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getTheme: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active institution theme configuration */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeConfig"];
+                };
+            };
+            /** @description Theme has not changed since the provided ETag */
+            304: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateThemeRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved theme configuration */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeConfig"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    resetTheme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The restored Paper & Ink default theme */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadThemeLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadThemeLogoRequest"];
+            };
+        };
+        responses: {
+            /** @description Logo uploaded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThemeLogoUploadResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getThemeLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The logo image bytes */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
