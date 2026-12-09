@@ -22,6 +22,9 @@ export type Role = components['schemas']['Role']
 export type RoleList = components['schemas']['RoleList']
 export type RoleAssignment = components['schemas']['RoleAssignment']
 export type AssignRoleRequest = components['schemas']['AssignRoleRequest']
+export type SiteLocale = components['schemas']['SiteLocale']
+export type SiteSettings = components['schemas']['SiteSettings']
+export type UpdateSiteSettingsRequest = components['schemas']['UpdateSiteSettingsRequest']
 
 export class ApiError extends Error {
   readonly status: number
@@ -204,6 +207,25 @@ export function isUserList(value: unknown): value is UserList {
     typeof value['total'] === 'number' &&
     typeof value['limit'] === 'number' &&
     typeof value['offset'] === 'number'
+  )
+}
+
+export function isSiteLocale(value: unknown): value is SiteLocale {
+  return value === 'id' || value === 'en'
+}
+
+export function isSiteSettings(value: unknown): value is SiteSettings {
+  if (!isRecord(value)) {
+    return false
+  }
+  const updatedAt = value['updated_at']
+  return (
+    isSiteLocale(value['default_locale']) &&
+    typeof value['allow_user_locale_override'] === 'boolean' &&
+    Array.isArray(value['supported_locales']) &&
+    value['supported_locales'].length > 0 &&
+    value['supported_locales'].every(isSiteLocale) &&
+    (updatedAt === undefined || typeof updatedAt === 'string')
   )
 }
 

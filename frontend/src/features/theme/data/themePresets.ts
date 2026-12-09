@@ -1,13 +1,16 @@
+import type { SiteLocale } from '../../../api/types.ts'
 import type {
   ThemeFontPreset,
   ThemePalette,
   ThemeRadiusPreset,
 } from '../../../core/theme/index.ts'
 
+export type LocalizedText = Readonly<Record<SiteLocale, string>>
+
 export interface CuratedThemePreset {
   readonly id: string
   readonly name: string
-  readonly description: string
+  readonly description: LocalizedText
   readonly font_preset: ThemeFontPreset
   readonly radius_preset: ThemeRadiusPreset
   readonly light: ThemePalette
@@ -18,7 +21,10 @@ export const CURATED_THEME_PRESETS: readonly CuratedThemePreset[] = [
   {
     id: 'paper-and-ink',
     name: 'Paper & Ink Classic',
-    description: 'Hutan tenang & kertas hangat bawaan elgo-lms.',
+    description: {
+      id: 'Hutan tenang & kertas hangat bawaan elgo-lms.',
+      en: 'Calm academic forest and warm parchment defaults.',
+    },
     font_preset: 'editorial_serif',
     radius_preset: 'balanced',
     light: {
@@ -39,7 +45,10 @@ export const CURATED_THEME_PRESETS: readonly CuratedThemePreset[] = [
   {
     id: 'oxford-navy',
     name: 'Oxford Navy',
-    description: 'Biru universitas klasik dengan aksen kuningan hangat.',
+    description: {
+      id: 'Biru universitas klasik dengan aksen kuningan hangat.',
+      en: 'Classic university navy paired with warm brass accents.',
+    },
     font_preset: 'classic_academic',
     radius_preset: 'sharp',
     light: {
@@ -60,7 +69,10 @@ export const CURATED_THEME_PRESETS: readonly CuratedThemePreset[] = [
   {
     id: 'botanical-sage',
     name: 'Botanical Sage',
-    description: 'Hijau herbarium lembut untuk portal sains & riset.',
+    description: {
+      id: 'Hijau herbarium lembut untuk portal sains & riset.',
+      en: 'Soft herbarium green suited for science and research portals.',
+    },
     font_preset: 'editorial_serif',
     radius_preset: 'soft',
     light: {
@@ -81,7 +93,10 @@ export const CURATED_THEME_PRESETS: readonly CuratedThemePreset[] = [
   {
     id: 'terracotta-library',
     name: 'Terracotta Library',
-    description: 'Bata ruang baca perpustakaan di atas kertas linen.',
+    description: {
+      id: 'Bata ruang baca perpustakaan di atas kertas linen.',
+      en: 'Reading-room terracotta resting over warm linen surfaces.',
+    },
     font_preset: 'modern_sans',
     radius_preset: 'balanced',
     light: {
@@ -105,7 +120,7 @@ export interface FontPresetOption {
   readonly value: ThemeFontPreset
   readonly label: string
   readonly pairing: string
-  readonly summary: string
+  readonly summary: LocalizedText
 }
 
 export const FONT_PRESET_OPTIONS: readonly FontPresetOption[] = [
@@ -113,19 +128,28 @@ export const FONT_PRESET_OPTIONS: readonly FontPresetOption[] = [
     value: 'editorial_serif',
     label: 'Editorial Serif',
     pairing: 'Newsreader + Source Sans 3',
-    summary: 'Bawaan Paper & Ink: tajuk serif berwibawa dan isi teks humanis.',
+    summary: {
+      id: 'Bawaan Warm Studio: tajuk serif berwibawa dan isi teks humanis.',
+      en: 'Warm Studio default: expressive serif headings with humanist sans body.',
+    },
   },
   {
     value: 'modern_sans',
     label: 'Modern Sans',
     pairing: 'Plus Jakarta Sans + Source Sans 3',
-    summary: 'Geometris bersih untuk institut teknologi dan vokasi modern.',
+    summary: {
+      id: 'Geometris bersih untuk institut teknologi dan vokasi modern.',
+      en: 'Clean geometric pairing for technology and vocational institutes.',
+    },
   },
   {
     value: 'classic_academic',
     label: 'Classic Academic',
     pairing: 'Lora + Inter',
-    summary: 'Serif kaligrafi tenang berpadu sans antarmuka yang sangat jelas.',
+    summary: {
+      id: 'Serif kaligrafi tenang berpadu sans antarmuka yang sangat jelas.',
+      en: 'Calm calligraphic serif paired with crisp interface sans.',
+    },
   },
 ]
 
@@ -133,7 +157,7 @@ export interface RadiusPresetOption {
   readonly value: ThemeRadiusPreset
   readonly label: string
   readonly scaleLabel: string
-  readonly description: string
+  readonly description: LocalizedText
 }
 
 export const RADIUS_PRESET_OPTIONS: readonly RadiusPresetOption[] = [
@@ -141,19 +165,28 @@ export const RADIUS_PRESET_OPTIONS: readonly RadiusPresetOption[] = [
     value: 'sharp',
     label: 'Sharp',
     scaleLabel: '2px / 4px',
-    description: 'Tegas ala jurnal cetak & monograf.',
+    description: {
+      id: 'Tegas ala jurnal cetak & monograf.',
+      en: 'Crisp printed-journal geometry.',
+    },
   },
   {
     value: 'balanced',
     label: 'Balanced',
     scaleLabel: '4px / 6px',
-    description: 'Seimbang, bawaan Paper & Ink.',
+    description: {
+      id: 'Seimbang, bawaan Warm Studio.',
+      en: 'Balanced Warm Studio default.',
+    },
   },
   {
     value: 'soft',
     label: 'Soft',
     scaleLabel: '6px / 10px',
-    description: 'Lebih ramah & melengkung halus.',
+    description: {
+      id: 'Lebih ramah & melengkung halus.',
+      en: 'Approachable gently rounded edges.',
+    },
   },
 ]
 
@@ -161,40 +194,55 @@ export type PaletteColorKey = keyof ThemePalette
 
 export interface PaletteFieldMeta {
   readonly key: PaletteColorKey
-  readonly label: string
+  readonly label: LocalizedText
   readonly tokenName: string
-  readonly hint: string
+  readonly hint: LocalizedText
 }
 
 export const PALETTE_FIELD_META: readonly PaletteFieldMeta[] = [
   {
     key: 'primary',
-    label: 'Warna Utama',
+    label: { id: 'Warna Utama', en: 'Primary Color' },
     tokenName: '--color-primary',
-    hint: 'Tombol utama, tautan aktif, dan aksen fokus.',
+    hint: {
+      id: 'Tombol utama, tautan aktif, dan aksen fokus.',
+      en: 'Primary buttons, active links, and focus outlines.',
+    },
   },
   {
     key: 'primary_hover',
-    label: 'Hover Utama',
+    label: { id: 'Hover Utama', en: 'Primary Hover' },
     tokenName: '--color-primary-hover',
-    hint: 'Keadaan saat kursor menyentuh tombol utama.',
+    hint: {
+      id: 'Keadaan saat kursor menyentuh tombol utama.',
+      en: 'Hover state for primary interactive controls.',
+    },
   },
   {
     key: 'accent',
-    label: 'Aksen Sorotan',
+    label: { id: 'Aksen Sorotan', en: 'Highlight Accent' },
     tokenName: '--color-accent',
-    hint: 'Indikator progres semester dan sorotan penting.',
+    hint: {
+      id: 'Indikator progres semester dan sorotan penting.',
+      en: 'Term progress indicators and warm highlights.',
+    },
   },
   {
     key: 'bg',
-    label: 'Latar Halaman',
+    label: { id: 'Latar Halaman', en: 'Page Canvas' },
     tokenName: '--color-bg',
-    hint: 'Kanvas utama di balik seluruh panel.',
+    hint: {
+      id: 'Kanvas utama di balik seluruh kartu dan panel.',
+      en: 'Main studio canvas behind cards and panels.',
+    },
   },
   {
     key: 'surface',
-    label: 'Permukaan Panel',
+    label: { id: 'Permukaan Kartu', en: 'Card Surface' },
     tokenName: '--color-surface',
-    hint: 'Header, sidebar, dialog, dan formulir.',
+    hint: {
+      id: 'Header, bilah sisi, kartu, dialog, dan formulir.',
+      en: 'Top bar, sidebar, cards, dialogs, and forms.',
+    },
   },
 ]

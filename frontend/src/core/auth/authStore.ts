@@ -82,10 +82,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 }))
 
+export const ADMIN_HUB_CAPABILITIES: readonly string[] = Object.freeze([
+  'system:manage',
+  'user:manage',
+  'category:manage',
+  'role:assign',
+])
+
 export function hasCapability(capability: string): boolean {
   return useAuthStore.getState().hasCapability(capability)
 }
 
 export function useHasCapability(capability: string): boolean {
   return useAuthStore((state) => state.user?.capabilities.includes(capability) ?? false)
+}
+
+export function useHasAnyCapability(capabilities: readonly string[]): boolean {
+  return useAuthStore((state) => {
+    const userCaps = state.user?.capabilities
+    if (userCaps === undefined || userCaps.length === 0) {
+      return false
+    }
+    return capabilities.some((capability) => userCaps.includes(capability))
+  })
 }

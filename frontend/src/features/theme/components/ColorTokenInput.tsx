@@ -1,5 +1,6 @@
 import { useId } from 'react'
 import { cn } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { isHexColor } from '../../../core/theme/index.ts'
 
 export interface ColorTokenInputProps {
@@ -23,6 +24,7 @@ export function ColorTokenInput({
   error,
   onChange,
 }: ColorTokenInputProps) {
+  const { t } = useI18n()
   const inputId = useId()
   const pickerId = `${inputId}-picker`
   const errorId = error !== undefined ? `${inputId}-error` : undefined
@@ -49,8 +51,8 @@ export function ColorTokenInput({
       >
         <label
           htmlFor={pickerId}
-          className="relative flex h-full w-11 shrink-0 cursor-pointer items-center justify-center border-r border-border bg-surface-muted"
-          title={`Pilih warna ${label}`}
+          className="relative flex h-full w-11 shrink-0 cursor-pointer items-center justify-center border-e border-border bg-surface-muted"
+          title={t('theme.colorPickerTitle', { label })}
         >
           <span
             aria-hidden="true"
@@ -61,7 +63,7 @@ export function ColorTokenInput({
             id={pickerId}
             type="color"
             value={pickerValue}
-            aria-label={`Pemilih warna visual untuk ${label}`}
+            aria-label={t('theme.colorPickerAria', { label })}
             onChange={(event) => onChange(event.target.value.toUpperCase())}
             className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           />
@@ -75,7 +77,7 @@ export function ColorTokenInput({
           maxLength={7}
           spellCheck={false}
           autoComplete="off"
-          placeholder="#1F4E46…"
+          placeholder={`${fallbackHex}…`}
           aria-invalid={error !== undefined ? true : undefined}
           aria-describedby={errorId ?? hintId}
           onChange={(event) => onChange(event.target.value.toUpperCase())}
