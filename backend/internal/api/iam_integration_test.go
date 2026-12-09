@@ -1,9 +1,10 @@
 package api
 
 // Integration tests of the HTTP, service and repository layers against a real
-// PostgreSQL (TEST_DATABASE_URL, migrated) and Redis (REDIS_ADDR). They are
-// skipped when TEST_DATABASE_URL is not set. Every test creates its own users
-// and removes them again; the seeded roles and capabilities are only read.
+// PostgreSQL (TEST_DATABASE_URL, migrated) and Redis (REDIS_ADDR, database
+// TEST_REDIS_DB). They are skipped when TEST_DATABASE_URL is not set. Every
+// test creates its own users and removes them again; the seeded roles and
+// capabilities are only read.
 
 import (
 	"bytes"
@@ -42,6 +43,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
@@ -49,6 +51,11 @@ import (
 )
 
 const (
+	// The rate limits of the server's defaults, so that the tests show they
+	// leave room for ordinary use.
+	integrationLoginsPerMinute     = 20
+	integrationEnrolmentsPerMinute = 15
+
 	integrationSecret   = "integration-test-secret-of-32-chars!"
 	integrationPassword = "integration-password"
 	refreshCookie       = "elgo_refresh_token"
@@ -71,7 +78,11 @@ type integration struct {
 	activities *activity.Repository
 	quizzes    *quiz.Service
 	// hub serves the live exam WebSocket, through Redis like in production.
-	hub *realtime.Hub
+	hub    *realtime.Hub
+	limits RateLimits
+	// logins holds the login names the test tried, whose rate limit counters
+	// are removed when it ends.
+	logins sync.Map
 }
 
 // testSetting reads key from the environment or the nearest .env file. Tests run
@@ -94,6 +105,34 @@ func testSetting(t *testing.T, key string) string {
 	return ""
 }
 
+// defaultTestRedisDB keeps the tests away from development (REDIS_DB, 0 by
+// default) and from the load test (cmd/loadtest-exam, 15 by default).
+const defaultTestRedisDB = 14
+
+// testRedisDB is the Redis database of the tests: TEST_REDIS_DB, never the
+// REDIS_DB of development, whose permission cache and sessions the tests would
+// otherwise read and delete.
+func testRedisDB(t *testing.T) int {
+	t.Helper()
+	parse := func(key string, fallback int) int {
+		raw := strings.TrimSpace(testSetting(t, key))
+		if raw == "" {
+			return fallback
+		}
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 0 {
+			t.Fatalf("%s=%q: must be a Redis database number", key, raw)
+		}
+		return value
+	}
+	testDB := parse("TEST_REDIS_DB", defaultTestRedisDB)
+	// An unset REDIS_DB means database 0 to the server, see platform/config.
+	if devDB := parse("REDIS_DB", 0); testDB == devDB {
+		t.Fatalf("TEST_REDIS_DB=%d is the Redis database of development (REDIS_DB); choose another one", testDB)
+	}
+	return testDB
+}
+
 // newIntegration wires the application as cmd/server does. A non-nil resolver
 // replaces the real hierarchy with a stub.
 func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
@@ -107,14 +146,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	if redisAddr == "" {
 		redisAddr = "127.0.0.1:6379"
 	}
-	redisDB := 0
-	if raw := testSetting(t, "REDIS_DB"); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil {
-			t.Fatalf("REDIS_DB: %v", err)
-		}
-		redisDB = parsed
-	}
+	redisDB := testRedisDB(t)
 
 	pool, err := db.Open(t.Context(), databaseURL)
 	if err != nil {
@@ -161,7 +193,9 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 
 	repo := iam.NewRepository(pool)
 	activityRepo := activity.NewRepository(pool)
-	courseRepo := course.NewRepository(pool, repo, activityRepo)
+	assignmentRepo := assignment.NewRepository(pool, NewAssignmentActivityWriter(activityRepo))
+	quizRepo := quiz.NewRepository(pool, NewQuizActivityWriter(activityRepo))
+	courseRepo := course.NewRepository(pool, repo, activityRepo, NewSectionRecords(activityRepo, assignmentRepo, quizRepo))
 	if resolver == nil {
 		resolver = activity.NewContextResolver(activityRepo, course.NewContextResolver(courseRepo))
 	}
@@ -186,9 +220,9 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	activityService := activity.NewService(activityRepo, checker, resolver,
 		NewCourseSections(courseRepo), files, bus, logger)
 	assignmentService := assignment.NewService(assignment.Dependencies{
-		Store:      assignment.NewRepository(pool, NewAssignmentActivityWriter(activityRepo)),
+		Store:      assignmentRepo,
 		Activities: NewAssignmentActivities(activityService),
-		Enrolments: NewAssignmentEnrolments(courseRepo),
+		Enrolments: NewEnrolments(courseRepo),
 		Directory:  NewAssignmentDirectory(repo),
 		Authorizer: checker,
 		Files:      files,
@@ -199,10 +233,10 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	hub := realtime.NewHub(realtime.NewRedisBroker(redisClient, logger), logger, realtime.Options{})
 	tickets := realtime.NewRedisTicketStore(redisClient)
 	quizService := quiz.NewService(quiz.Dependencies{
-		Store:      quiz.NewRepository(pool, NewQuizActivityWriter(activityRepo)),
+		Store:      quizRepo,
 		Activities: NewQuizActivities(activityService),
 		Courses:    NewQuizCourses(courseRepo),
-		Enrolments: NewQuizEnrolments(courseRepo),
+		Enrolments: NewEnrolments(courseRepo),
 		Directory:  NewQuizDirectory(repo),
 		Authorizer: checker,
 		Publisher:  bus,
@@ -222,6 +256,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		t.Fatalf("heartbeat: %v", err)
 	}
 
+	limits := NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
+		integrationLoginsPerMinute, integrationEnrolmentsPerMinute)
 	router := httpserver.NewRouter(logger, frontendOrigin)
 	Mount(router, NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
@@ -231,7 +267,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),
 		files,
-	), service, logger)
+	), service, limits, logger)
 	MountExamSocket(router, socket)
 	// httptest listens on a random loopback port.
 	server := httptest.NewServer(router)
@@ -250,10 +286,39 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		t.Fatal("the realtime hub never subscribed to Redis")
 	}
 
-	return &integration{
+	it := &integration{
 		activities: activityRepo,
 		pool:       pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server, bus: bus,
-		uploads: uploads, quizzes: quizService, hub: hub,
+		uploads: uploads, quizzes: quizService, hub: hub, limits: limits,
+	}
+	// Runs before Redis is closed.
+	t.Cleanup(func() { it.removeLoginCounters(t) })
+	return it
+}
+
+// removeLoginCounters deletes the rate limit counters of the logins the test
+// tried. httptest clients connect from the loopback address.
+func (it *integration) removeLoginCounters(t *testing.T) {
+	t.Helper()
+	var keys []string
+	it.logins.Range(func(stored, _ any) bool {
+		login, ok := stored.(string)
+		if !ok {
+			t.Errorf("login %v is not a string", stored)
+			return true
+		}
+		for _, address := range []string{"127.0.0.1", "::1"} {
+			keys = append(keys, ratelimit.KeyPrefix+it.limits.Login.Name+":"+loginKey(address, login))
+		}
+		return true
+	})
+	if len(keys) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+	defer cancel()
+	if err := it.redis.Del(ctx, keys...).Err(); err != nil {
+		t.Errorf("delete login counters: %v", err)
 	}
 }
 
@@ -324,22 +389,24 @@ func (it *integration) removeAfterTest(t *testing.T, userID uuid.UUID) {
 		if _, err := it.pool.Exec(ctx, "DELETE FROM users WHERE id = $1", userID); err != nil {
 			t.Errorf("delete user %s: %v", userID, err)
 		}
-		keys := append(it.cacheKeys(ctx, t, userID), "rbac:v:"+userID.String())
+		keys := append(it.scanKeys(ctx, t, "rbac:s:"+userID.String()+":*"), "rbac:v:"+userID.String())
+		// The self enrolment counters of the user.
+		keys = append(keys, it.scanKeys(ctx, t, ratelimit.KeyPrefix+it.limits.Enrol.Name+":"+userID.String()+":*")...)
 		if err := it.redis.Del(ctx, keys...).Err(); err != nil {
 			t.Errorf("delete cache of %s: %v", userID, err)
 		}
 	})
 }
 
-func (it *integration) cacheKeys(ctx context.Context, t *testing.T, userID uuid.UUID) []string {
+func (it *integration) scanKeys(ctx context.Context, t *testing.T, pattern string) []string {
 	t.Helper()
 	var keys []string
-	iterator := it.redis.Scan(ctx, 0, "rbac:s:"+userID.String()+":*", 100).Iterator()
+	iterator := it.redis.Scan(ctx, 0, pattern, 100).Iterator()
 	for key := range iterator.Vals(ctx) {
 		keys = append(keys, key)
 	}
 	if err := iterator.Err(); err != nil {
-		t.Errorf("scan cache of %s: %v", userID, err)
+		t.Errorf("scan %s: %v", pattern, err)
 	}
 	return keys
 }
@@ -362,6 +429,9 @@ type reply struct {
 
 // send is safe to use from any goroutine.
 func (it *integration) send(ctx context.Context, c call) (result reply, err error) {
+	if login, ok := c.body.(generated.LoginRequest); ok {
+		it.logins.Store(login.Login, true)
+	}
 	var body io.Reader
 	if c.body != nil {
 		raw, marshalErr := json.Marshal(c.body)
@@ -1220,7 +1290,7 @@ func TestIntegrationRBACCacheInvalidation(t *testing.T) {
 		key := "rbac:s:" + user.ID.String() + ":" + generation + ":" + courseEdit
 		ttl, err := it.redis.TTL(t.Context(), key).Result()
 		if err != nil || ttl <= 0 || ttl > rbac.CacheTTL {
-			t.Errorf("%s: ttl = %v, %v; keys = %v", key, ttl, err, it.cacheKeys(t.Context(), t, user.ID))
+			t.Errorf("%s: ttl = %v, %v; keys = %v", key, ttl, err, it.scanKeys(t.Context(), t, "rbac:s:"+user.ID.String()+":*"))
 		}
 	}
 

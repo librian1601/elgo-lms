@@ -22,6 +22,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 )
 
@@ -365,7 +366,8 @@ func TestIntegrationAssignments(t *testing.T) {
 	it.expect(t, http.StatusNotFound, call{method: http.MethodGet, path: assignmentPath(created.Id), token: c.teacher.token})
 	list.token = c.teacher.token
 	it.expect(t, http.StatusNotFound, list)
-	it.expect(t, http.StatusNoContent, removeSection)
+	// Nor once it is deleted, because it keeps the student's submission.
+	wantCode(t, it.expect(t, http.StatusConflict, removeSection), course.CodeSectionHasStudentRecords)
 }
 
 func TestIntegrationDeleteSectionGuard(t *testing.T) {
@@ -420,6 +422,60 @@ func TestIntegrationDeleteSectionGuard(t *testing.T) {
 	if result := <-deleted; result.status != http.StatusConflict {
 		t.Errorf("delete = %d %s, want 409", result.status, result.body)
 	}
+}
+
+// Deleting a section deletes the activities deleted from it earlier for good,
+// so it is refused while they keep student work: the submissions, grades and
+// files of assignments and the attempts of quizzes.
+func TestIntegrationDeleteSectionKeepsStudentWork(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	c := newQuizClassroom(t, it)
+	remove := func(sectionID uuid.UUID) call {
+		return call{method: http.MethodDelete, path: coursePath(c.course.Id, "sections", sectionID.String()), token: c.teacher.token}
+	}
+	deleteActivity := func(id uuid.UUID) {
+		t.Helper()
+		it.expect(t, http.StatusNoContent, call{method: http.MethodDelete, path: activityPath(id), token: c.teacher.token})
+	}
+	count := func(query string, id uuid.UUID) int {
+		t.Helper()
+		var n int
+		if err := it.pool.QueryRow(t.Context(), query, id).Scan(&n); err != nil {
+			t.Fatalf("count: %v", err)
+		}
+		return n
+	}
+
+	// An assignment with a submission, deleted from its section.
+	essay := it.newAssignment(t, c, generated.CreateAssignmentRequest{Title: "Essay"})
+	it.handIn(t, http.StatusOK, c.student.token, essay.Id,
+		handIn{text: "My essay", filename: "essay.txt", content: []byte("Bab 1")})
+	deleteActivity(essay.Id)
+	wantCode(t, it.expect(t, http.StatusConflict, remove(c.week.Id)), course.CodeSectionHasStudentRecords)
+	if n := count("SELECT COUNT(*) FROM assignment_submissions WHERE assignment_id = $1", essay.Id); n != 1 {
+		t.Errorf("submissions = %d after the refused deletion, want 1", n)
+	}
+
+	// A quiz with an attempt, deleted from another section.
+	quizWeek := c
+	quizWeek.week = it.section(t, c.admin.token, c.course.Id, "Week 2")
+	exam := it.newQuiz(t, quizWeek, generated.CreateQuizRequest{Title: "Exam"})
+	question := it.newQuestion(t, c.teacher.token, c.course.Id, trueFalse("True?", true))
+	it.setQuestions(t, c.teacher.token, exam.Id, http.StatusOK, entry{id: question.Id})
+	it.startAttempt(t, c.student.token, exam.Id, http.StatusCreated)
+	deleteActivity(exam.Id)
+	wantCode(t, it.expect(t, http.StatusConflict, remove(quizWeek.week.Id)), course.CodeSectionHasStudentRecords)
+	if n := count("SELECT COUNT(*) FROM quiz_attempts WHERE quiz_id = $1", exam.Id); n != 1 {
+		t.Errorf("attempts = %d after the refused deletion, want 1", n)
+	}
+
+	// Deleted activities without student work do not hold their section.
+	unused := c
+	unused.week = it.section(t, c.admin.token, c.course.Id, "Week 3")
+	deleteActivity(it.newAssignment(t, unused, generated.CreateAssignmentRequest{Title: "Unused"}).Id)
+	deleteActivity(it.newQuiz(t, unused, generated.CreateQuizRequest{Title: "Unused quiz"}).Id)
+	it.expect(t, http.StatusNoContent, remove(unused.week.Id))
 }
 
 // An assignment is never left without its activity, nor the reverse.

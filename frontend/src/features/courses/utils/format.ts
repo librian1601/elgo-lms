@@ -64,6 +64,7 @@ const STATUS_MESSAGES: Readonly<Record<number, string>> = {
   403: 'Anda tidak berwenang melakukan tindakan ini.',
   404: 'Data tidak ditemukan. Mungkin sudah dihapus.',
   409: 'Data bertabrakan dengan perubahan lain. Muat ulang lalu coba lagi.',
+  429: 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
 }
 
 // The server's per-field messages are English fragments.

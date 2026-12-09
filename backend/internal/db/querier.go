@@ -12,13 +12,18 @@ import (
 )
 
 type Querier interface {
+	// Whether any of the assignments, deleted ones included, has a submission.
+	// Asked before their section is deleted, which would delete the submissions and
+	// leave their files behind. Served by uq_assignment_submissions_user.
+	AssignmentsHaveSubmissions(ctx context.Context, assignmentIds []uuid.UUID) (bool, error)
 	// Writes what the grader decided, for many answers of one attempt at once. A
 	// NULL in is_correct (an unanswered essay) is passed as the text 'null'.
 	AutoGradeResponses(ctx context.Context, arg AutoGradeResponsesParams) error
 	// The open attempt whose deadline passed longest ago, skipping those another
-	// worker or request holds. The predicate matches the partial index
+	// worker or request holds and those in exclude_ids, which the sweeper failed to
+	// close a moment ago. The predicate matches the partial index
 	// idx_quiz_attempts_deadline_in_progress.
-	ClaimExpiredAttempt(ctx context.Context, cutoff *time.Time) (ClaimExpiredAttemptRow, error)
+	ClaimExpiredAttempt(ctx context.Context, arg ClaimExpiredAttemptParams) (ClaimExpiredAttemptRow, error)
 	CloseActivityGap(ctx context.Context, arg CloseActivityGapParams) error
 	// Ends an open attempt. score and graded_at stay NULL until every answer is
 	// graded.
@@ -167,6 +172,10 @@ type Querier interface {
 	ListResponses(ctx context.Context, attemptID uuid.UUID) ([]ListResponsesRow, error)
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
 	ListSectionActivities(ctx context.Context, sectionID uuid.UUID) ([]ListSectionActivitiesRow, error)
+	// Every activity of a section, deleted ones included: deleting the section
+	// removes them for good, with the student work kept by other modules. Served by
+	// idx_activities_section_id.
+	ListSectionActivityIDs(ctx context.Context, sectionID uuid.UUID) ([]uuid.UUID, error)
 	// Sections --------------------------------------------------------------------
 	ListSections(ctx context.Context, courseID uuid.UUID) ([]ListSectionsRow, error)
 	// Oldest first. An empty status lists every submission.
@@ -230,6 +239,10 @@ type Querier interface {
 	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
 	// Served by idx_quiz_attempts_quiz_status.
 	QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error)
+	// Whether any of the quizzes, deleted ones included, has an attempt. Asked
+	// before their section is deleted, which would delete the attempts with it.
+	// Served by idx_quiz_attempts_quiz_status.
+	QuizzesHaveAttempts(ctx context.Context, quizIds []uuid.UUID) (bool, error)
 	// One statement, so the new order appears atomically.
 	ReorderActivities(ctx context.Context, arg ReorderActivitiesParams) (int64, error)
 	// One statement, so the new order appears atomically.

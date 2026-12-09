@@ -55,8 +55,9 @@ type Querier interface {
 	LockAttemptForShare(ctx context.Context, id uuid.UUID) (Attempt, error)
 	LockAttemptForUpdate(ctx context.Context, id uuid.UUID) (Attempt, error)
 	// ClaimExpiredAttempt locks the open attempt whose deadline passed before
-	// cutoff the longest ago, skipping locked ones. apperr.ErrNotFound if none.
-	ClaimExpiredAttempt(ctx context.Context, cutoff time.Time) (Attempt, error)
+	// cutoff the longest ago, skipping locked ones and those in exclude.
+	// apperr.ErrNotFound if none.
+	ClaimExpiredAttempt(ctx context.Context, cutoff time.Time, exclude []uuid.UUID) (Attempt, error)
 	// OpenAttemptIDs lists the open attempts of the quiz among ids, or all of
 	// them for empty ids.
 	OpenAttemptIDs(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)

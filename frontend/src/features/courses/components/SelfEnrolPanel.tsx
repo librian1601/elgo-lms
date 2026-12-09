@@ -14,7 +14,14 @@ import { ErrorNotice } from './Feedback.tsx'
 const ENROL_ERRORS: Readonly<Record<number, string>> = {
   400: 'Pendaftaran belum berhasil. Periksa kunci pendaftaran.',
   403: 'Pendaftaran mandiri untuk kelas ini sedang ditutup.',
-  409: 'Kuota kelas sudah penuh, atau Anda sudah pernah terdaftar. Hubungi pengajar.',
+  409: 'Pendaftaran tidak dapat diproses. Muat ulang halaman lalu coba lagi.',
+}
+
+const ENROL_ERROR_CODES: Readonly<Record<string, string>> = {
+  already_enrolled:
+    'Anda sudah pernah terdaftar di kelas ini. Jika status Anda ditangguhkan, hubungi pengajar.',
+  course_full: 'Kuota kelas ini sudah penuh. Hubungi pengajar bila Anda tetap perlu bergabung.',
+  rate_limited: 'Terlalu banyak percobaan pendaftaran. Tunggu sekitar satu menit lalu coba lagi.',
 }
 
 export function SelfEnrolPanel({ course }: { readonly course: Course }) {
@@ -46,7 +53,7 @@ export function SelfEnrolPanel({ course }: { readonly course: Course }) {
     try {
       await selfEnrol.mutateAsync(course.has_enrollment_key ? { enrollment_key: key } : {})
     } catch (cause: unknown) {
-      setError(toFormError(cause, ENROL_ERRORS))
+      setError(toFormError(cause, ENROL_ERRORS, ENROL_ERROR_CODES))
       focusFirstInvalid(formId)
     }
   }

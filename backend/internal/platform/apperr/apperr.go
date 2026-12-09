@@ -7,6 +7,7 @@ package apperr
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 var (
@@ -20,6 +21,8 @@ var (
 	ErrConflict = errors.New("resource conflict")
 	// ErrValidation reports that the input is invalid.
 	ErrValidation = errors.New("validation failed")
+	// ErrRateLimited reports that the caller tried too often and must wait.
+	ErrRateLimited = errors.New("rate limited")
 )
 
 // ValidationError is an ErrValidation that names the offending fields. Its
@@ -56,3 +59,19 @@ func (e *ConflictError) Error() string {
 }
 
 func (e *ConflictError) Unwrap() error { return ErrConflict }
+
+// RateLimitedError is an ErrRateLimited that tells clients how long to wait.
+type RateLimitedError struct {
+	RetryAfter time.Duration
+}
+
+// RateLimited returns a RateLimitedError.
+func RateLimited(retryAfter time.Duration) error {
+	return &RateLimitedError{RetryAfter: retryAfter}
+}
+
+func (e *RateLimitedError) Error() string {
+	return fmt.Sprintf("%v: retry after %s", ErrRateLimited, e.RetryAfter)
+}
+
+func (e *RateLimitedError) Unwrap() error { return ErrRateLimited }

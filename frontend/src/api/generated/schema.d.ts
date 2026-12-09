@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Log in
-         * @description Verifies the credentials, returns an access token and sets the refresh token cookie.
+         * @description Verifies the credentials, returns an access token and sets the refresh token cookie. Attempts are limited per client address and login name (20 a minute by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is refused with 429 before the password is checked.
          */
         post: operations["login"];
         delete?: never;
@@ -450,7 +450,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a section
-         * @description Requires `course:edit`. Later sections move up. A section that still holds activities is not deleted (409, code `section_not_empty`). Deleting a section permanently removes the activities deleted from it earlier, including assignment submissions and grades.
+         * @description Requires `course:edit`. Later sections move up. A section that still holds activities is not deleted (409, code `section_not_empty`), nor one whose deleted activities still hold student work, assignment submissions or quiz attempts (409, code `section_has_student_records`). Deleting a section permanently removes the activities deleted from it earlier.
          */
         delete: operations["deleteSection"];
         options?: never;
@@ -501,7 +501,7 @@ export interface paths {
         put?: never;
         /**
          * Enrol yourself as a student
-         * @description 403 unless the course is published with self enrolment enabled. A wrong `enrollment_key` is a validation error on that field. 409 if the caller already has an enrolment or the course is full.
+         * @description 403 unless the course is published with self enrolment enabled. A wrong `enrollment_key` is a validation error on that field. 409 with code `already_enrolled` if the caller already has an enrolment, or `course_full` if no places are left. Attempts are limited per user and course (15 a minute by default, `RATE_LIMIT_ENROL_PER_MINUTE`), so that enrolment keys cannot be guessed: past the limit the request is refused with 429.
          */
         post: operations["selfEnrol"];
         delete?: never;
@@ -2037,6 +2037,17 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemDetail"];
             };
         };
+        /** @description Too many attempts (code `rate_limited`); try again after Retry-After */
+        TooManyRequests: {
+            headers: {
+                /** @description Seconds to wait before the next attempt. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
         /** @description Unexpected error */
         UnexpectedError: {
             headers: {
@@ -2118,6 +2129,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -2972,6 +2984,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };

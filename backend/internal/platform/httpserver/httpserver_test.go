@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 )
@@ -104,6 +105,7 @@ func TestResponseErrorHandler(t *testing.T) {
 		{apperr.ErrForbidden, http.StatusForbidden, "forbidden"},
 		{apperr.ErrNotFound, http.StatusNotFound, "not_found"},
 		{apperr.ErrConflict, http.StatusConflict, "conflict"},
+		{apperr.ErrRateLimited, http.StatusTooManyRequests, "rate_limited"},
 		{errors.New("pq: relation users does not exist"), http.StatusInternalServerError, "internal"},
 	}
 
@@ -125,6 +127,42 @@ func TestResponseErrorHandler(t *testing.T) {
 			}
 			if strings.Contains(rec.Body.String(), "module.Op") || strings.Contains(rec.Body.String(), "relation") {
 				t.Errorf("internal error text leaked: %s", rec.Body)
+			}
+		})
+	}
+}
+
+func TestRateLimitedProblem(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		err        error
+		retryAfter string
+	}{
+		{"rounds up", apperr.RateLimited(41*time.Second + time.Millisecond), "42"},
+		{"whole seconds", apperr.RateLimited(30 * time.Second), "30"},
+		{"at least a second", apperr.RateLimited(0), "1"},
+		{"without a wait", apperr.ErrRateLimited, "1"},
+	}
+	handle := ResponseErrorHandler(slog.New(slog.DiscardHandler))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
+			handle(rec, req, fmt.Errorf("api.rateLimit: %w", tt.err))
+
+			var problem Problem
+			if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			if rec.Code != http.StatusTooManyRequests || problem.Code != "rate_limited" {
+				t.Errorf("got %d %q, want 429 rate_limited", rec.Code, problem.Code)
+			}
+			if got := rec.Header().Get("Retry-After"); got != tt.retryAfter {
+				t.Errorf("Retry-After = %q, want %q", got, tt.retryAfter)
 			}
 		})
 	}

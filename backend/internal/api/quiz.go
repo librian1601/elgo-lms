@@ -1,7 +1,8 @@
 package api
 
 // Adapters that give the quiz module what it needs from the activity, course
-// and iam modules, so that none of them depends on another's types.
+// and iam modules, so that none of them depends on another's types. Enrolments,
+// in enrolments.go, is shared with the assignment module.
 
 import (
 	"context"
@@ -107,19 +108,6 @@ func (c QuizCourses) Live(ctx context.Context, courseID uuid.UUID) error {
 		return fmt.Errorf("api.Live: %w", err)
 	}
 	return nil
-}
-
-// QuizEnrolments adapts course enrolments to quiz.Enrolments, with the rules
-// assignments use.
-type QuizEnrolments struct {
-	AssignmentEnrolments
-}
-
-var _ quiz.Enrolments = QuizEnrolments{}
-
-// NewQuizEnrolments creates a QuizEnrolments.
-func NewQuizEnrolments(enrollments EnrollmentReader) QuizEnrolments {
-	return QuizEnrolments{NewAssignmentEnrolments(enrollments)}
 }
 
 // QuizDirectory adapts iam accounts to quiz.Directory.

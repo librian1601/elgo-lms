@@ -207,6 +207,8 @@ export function SectionsPanel({
           errorByCode={{
             section_not_empty:
               'Bagian ini tidak dapat dihapus karena masih memiliki materi atau tugas di dalamnya.',
+            section_has_student_records:
+              'Bagian ini tidak dapat dihapus karena tugas atau kuis yang pernah dihapus darinya masih menyimpan pengumpulan, nilai, atau percobaan kuis siswa.',
           }}
           onConfirm={() => remove.mutateAsync(deleting.id)}
           onClose={() => setDeleting(null)}
@@ -216,8 +218,8 @@ export function SectionsPanel({
             tidak dapat dibatalkan.
           </p>
           <p className="text-text-muted">
-            Materi dan tugas yang pernah dihapus dari bagian ini, termasuk pengumpulan dan nilainya,
-            ikut terhapus permanen.
+            Materi yang pernah dihapus dari bagian ini ikut terhapus permanen. Bagian yang masih
+            menyimpan pengumpulan tugas, nilai, atau percobaan kuis siswa tidak dapat dihapus.
           </p>
         </ConfirmDialog>
       )}

@@ -1,7 +1,8 @@
 package realtime
 
 // These tests need the Redis of local development (REDIS_ADDR); they are skipped
-// when none is reachable.
+// when none is reachable. They use database TEST_REDIS_DB (14 by default), never
+// the REDIS_DB of development.
 
 import (
 	"context"
@@ -26,14 +27,29 @@ func redisOptions(t *testing.T) redis.Options {
 	if opts.Addr == "" {
 		opts.Addr = "127.0.0.1:6379"
 	}
-	if raw := os.Getenv("REDIS_DB"); raw != "" {
-		db, err := strconv.Atoi(raw)
-		if err != nil {
-			t.Fatalf("REDIS_DB: %v", err)
-		}
-		opts.DB = db
+	opts.DB = redisDBSetting(t, "TEST_REDIS_DB", defaultTestRedisDB)
+	// An unset REDIS_DB means database 0 to the server.
+	if opts.DB == redisDBSetting(t, "REDIS_DB", 0) {
+		t.Fatalf("TEST_REDIS_DB=%d is the Redis database of development (REDIS_DB); choose another one", opts.DB)
 	}
 	return opts
+}
+
+// defaultTestRedisDB keeps the tests away from development (0) and from the load
+// test (15).
+const defaultTestRedisDB = 14
+
+func redisDBSetting(t *testing.T, key string, fallback int) int {
+	t.Helper()
+	raw := os.Getenv(key)
+	if raw == "" {
+		return fallback
+	}
+	db, err := strconv.Atoi(raw)
+	if err != nil || db < 0 {
+		t.Fatalf("%s=%q: must be a Redis database number", key, raw)
+	}
+	return db
 }
 
 // openRedis returns a client that outlives the hubs created after it.

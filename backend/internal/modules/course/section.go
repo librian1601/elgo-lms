@@ -69,10 +69,13 @@ func (s *Service) UpdateSection(ctx context.Context, actorID, courseID, sectionI
 
 // DeleteSection removes an empty section and closes the gap in the ordering. A
 // section that still has activities is refused, because they would be deleted
-// with it.
+// with it. So is a section whose deleted activities still have student work,
+// such as assignment submissions or quiz attempts: the database would delete
+// that work, and grades, with the activities, and leave the files behind.
 //
-// The check cannot be outrun: adding an activity needs a key share lock on the
-// course row for its foreign key, which waits for the lock editCourse holds.
+// The checks cannot be outrun: adding an activity needs a key share lock on the
+// course row for its foreign key, which waits for the lock editCourse holds,
+// and a deleted activity takes no new submissions or attempts.
 func (s *Service) DeleteSection(ctx context.Context, actorID, courseID, sectionID uuid.UUID) error {
 	err := s.editCourse(ctx, actorID, courseID, func(q Querier, _ Course) error {
 		section, err := q.GetSection(ctx, courseID, sectionID)
@@ -84,7 +87,15 @@ func (s *Service) DeleteSection(ctx context.Context, actorID, courseID, sectionI
 			return err
 		}
 		if occupied {
-			return apperr.Conflict("section_not_empty", "delete the activities of this section first")
+			return apperr.Conflict(CodeSectionNotEmpty, "delete the activities of this section first")
+		}
+		kept, err := q.HasStudentRecords(ctx, sectionID)
+		if err != nil {
+			return err
+		}
+		if kept {
+			return apperr.Conflict(CodeSectionHasStudentRecords,
+				"activities deleted from this section still hold student submissions or quiz attempts")
 		}
 		if err := q.DeleteSection(ctx, courseID, sectionID); err != nil {
 			return err

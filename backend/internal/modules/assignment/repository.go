@@ -62,6 +62,14 @@ func (r *Repository) UpdateActivity(context.Context, uuid.UUID, ActivityChanges)
 	return Activity{}, errors.New("assignment.UpdateActivity: requires a transaction")
 }
 
+// HaveSubmissions reports whether any of the assignments, deleted ones
+// included, has a submission. It is for other modules, which ask inside their
+// own transaction and must not read the submissions themselves.
+func (r *Repository) HaveSubmissions(ctx context.Context, tx pgx.Tx, assignmentIDs []uuid.UUID) (bool, error) {
+	found, err := sqlcdb.New(tx).AssignmentsHaveSubmissions(ctx, assignmentIDs)
+	return found, translate("HaveSubmissions", err)
+}
+
 // queries implements Querier on either the pool or a transaction.
 type queries struct {
 	q          *sqlcdb.Queries
