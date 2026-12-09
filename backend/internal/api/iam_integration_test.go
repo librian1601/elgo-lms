@@ -40,6 +40,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
@@ -256,6 +257,15 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		t.Fatalf("heartbeat: %v", err)
 	}
 
+	themeService := theme.NewService(theme.Dependencies{
+		Store:      theme.NewRepository(pool),
+		Cache:      theme.NewRedisCache(redisClient),
+		Authorizer: checker,
+		Files:      files,
+		Publisher:  bus,
+		Logger:     logger,
+	})
+
 	limits := NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		integrationLoginsPerMinute, integrationEnrolmentsPerMinute)
 	router := httpserver.NewRouter(logger, frontendOrigin)
@@ -266,6 +276,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),
+		theme.NewHandler(themeService, logger),
 		files,
 	), service, limits, logger)
 	MountExamSocket(router, socket)

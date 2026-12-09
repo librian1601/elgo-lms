@@ -1,16 +1,60 @@
 export { ThemeProvider } from './ThemeProvider.tsx'
 export type { ThemeProviderProps } from './ThemeProvider.tsx'
+export { fetchActiveTheme, themeQueryKey } from './themeApi.ts'
 export {
+  MANAGED_THEME_TOKEN_KEYS,
   THEME_TOKEN_NAMES,
   isThemeMode,
   isThemeTokenName,
-  parseThemeConfig,
+  parseThemeOverrideConfig,
   useTheme,
 } from './themeContext.ts'
 export type {
-  ThemeConfig,
   ThemeContextValue,
-  ThemeMode,
+  ThemeOverrideConfig,
   ThemeTokenName,
   ThemeTokenOverrides,
 } from './themeContext.ts'
+export {
+  DARK_CHARCOAL_HEX,
+  DARK_INK_HEX,
+  DEFAULT_THEME_CONFIG,
+  FONT_PRESET_TOKENS,
+  LIGHT_INK_HEX,
+  LIGHT_PAPER_HEX,
+  RADIUS_PRESET_TOKENS,
+  THEME_MODE_STORAGE_KEY,
+  THEME_TOKENS_STORAGE_KEY,
+  clearCachedThemeConfig,
+  contrastRatio,
+  deriveThemeCssVariables,
+  ensureFontPresetLoaded,
+  isHexColor,
+  isSafeThemeLogoUrl,
+  isThemeConfig,
+  isThemeFontPreset,
+  isThemeLogoUploadResponse,
+  isThemeMatchingDefaults,
+  isThemePalette,
+  isThemeRadiusPreset,
+  normalizeHex,
+  parseImportedThemeJson,
+  pickReadableForeground,
+  readCachedThemeConfig,
+  relativeLuminance,
+  resolveThemeLogoUrl,
+  themeConfigToDraft,
+  writeCachedThemeConfig,
+} from './themeTokens.ts'
+export type {
+  DerivedThemeCssVars,
+  ParseImportResult,
+  ThemeConfig,
+  ThemeDraft,
+  ThemeFontPreset,
+  ThemeLogoUploadResponse,
+  ThemeMode,
+  ThemePalette,
+  ThemeRadiusPreset,
+  UpdateThemeRequest,
+} from './themeTokens.ts'

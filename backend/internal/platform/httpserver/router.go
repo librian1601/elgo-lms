@@ -30,8 +30,8 @@ func NewRouter(logger *slog.Logger, frontendOrigin string) *chi.Mux {
 				http.MethodGet, http.MethodPost, http.MethodPut,
 				http.MethodPatch, http.MethodDelete, http.MethodOptions,
 			},
-			AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", middleware.RequestIDHeader},
-			ExposedHeaders: []string{middleware.RequestIDHeader},
+			AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", "If-None-Match", middleware.RequestIDHeader},
+			ExposedHeaders: []string{"ETag", middleware.RequestIDHeader},
 			// Lets the SPA send the refresh cookie. Safe only because the
 			// origin is a single explicit value, never a wildcard.
 			AllowCredentials: true,
