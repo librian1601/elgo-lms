@@ -24,6 +24,12 @@ const ExamRunnerPage = lazy(async () => {
   return { default: module.ExamRunnerPage }
 })
 
+// Admin theme customizer studio: loaded on demand for system administrators.
+const ThemeCustomizerPage = lazy(async () => {
+  const module = await import('../../features/theme/pages/ThemeCustomizerPage.tsx')
+  return { default: module.ThemeCustomizerPage }
+})
+
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -72,6 +78,16 @@ export function AppRouter() {
               element={
                 <RequireCapability capability="category:manage">
                   <CategoriesPage />
+                </RequireCapability>
+              }
+            />
+            <Route
+              path="/admin/theme"
+              element={
+                <RequireCapability capability="system:manage">
+                  <Suspense fallback={<p className="text-sm text-text-muted">Memuat studio tema…</p>}>
+                    <ThemeCustomizerPage />
+                  </Suspense>
                 </RequireCapability>
               }
             />

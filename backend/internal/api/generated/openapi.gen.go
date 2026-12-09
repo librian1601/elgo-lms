@@ -454,6 +454,48 @@ func (e SubmitReason) Valid() bool {
 	}
 }
 
+// Defines values for ThemeFontPreset.
+const (
+	ClassicAcademic ThemeFontPreset = "classic_academic"
+	EditorialSerif  ThemeFontPreset = "editorial_serif"
+	ModernSans      ThemeFontPreset = "modern_sans"
+)
+
+// Valid indicates whether the value is a known member of the ThemeFontPreset enum.
+func (e ThemeFontPreset) Valid() bool {
+	switch e {
+	case ClassicAcademic:
+		return true
+	case EditorialSerif:
+		return true
+	case ModernSans:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ThemeRadiusPreset.
+const (
+	Balanced ThemeRadiusPreset = "balanced"
+	Sharp    ThemeRadiusPreset = "sharp"
+	Soft     ThemeRadiusPreset = "soft"
+)
+
+// Valid indicates whether the value is a known member of the ThemeRadiusPreset enum.
+func (e ThemeRadiusPreset) Valid() bool {
+	switch e {
+	case Balanced:
+		return true
+	case Sharp:
+		return true
+	case Soft:
+		return true
+	default:
+		return false
+	}
+}
+
 // Activity defines model for Activity.
 type Activity struct {
 	CourseId  openapi_types.UUID `json:"course_id"`
@@ -1593,6 +1635,47 @@ type SubmitAssignmentRequest struct {
 // SubmitReason Who ended the attempt: the student, the timer (`time_expired`, also when the student submits after the deadline) or an instructor.
 type SubmitReason string
 
+// ThemeConfig defines model for ThemeConfig.
+type ThemeConfig struct {
+	Dark ThemePalette `json:"dark"`
+
+	// FontPreset Curated academic typography pairing mapped to semantic font tokens.
+	FontPreset         ThemeFontPreset `json:"font_preset"`
+	InstitutionName    string          `json:"institution_name"`
+	InstitutionTagline *string         `json:"institution_tagline,omitempty"`
+
+	// IsDefault True when serving the built-in Paper & Ink default theme.
+	IsDefault bool         `json:"is_default"`
+	Light     ThemePalette `json:"light"`
+	LogoUrl   *string      `json:"logo_url,omitempty"`
+
+	// RadiusPreset Curated border radius scale mapped to semantic CSS tokens.
+	RadiusPreset ThemeRadiusPreset `json:"radius_preset"`
+	UpdatedAt    time.Time         `json:"updated_at"`
+}
+
+// ThemeFontPreset Curated academic typography pairing mapped to semantic font tokens.
+type ThemeFontPreset string
+
+// ThemeLogoUploadResponse defines model for ThemeLogoUploadResponse.
+type ThemeLogoUploadResponse struct {
+	ContentType string `json:"content_type"`
+	FileSize    int64  `json:"file_size"`
+	LogoUrl     string `json:"logo_url"`
+}
+
+// ThemePalette defines model for ThemePalette.
+type ThemePalette struct {
+	Accent       string `json:"accent"`
+	Bg           string `json:"bg"`
+	Primary      string `json:"primary"`
+	PrimaryHover string `json:"primary_hover"`
+	Surface      string `json:"surface"`
+}
+
+// ThemeRadiusPreset Curated border radius scale mapped to semantic CSS tokens.
+type ThemeRadiusPreset string
+
 // UpdateActivityRequest Omitted fields are left unchanged.
 type UpdateActivityRequest struct {
 	Body          *string        `json:"body,omitempty"`
@@ -1709,12 +1792,32 @@ type UpdateSectionRequest struct {
 	Title     *string `json:"title,omitempty"`
 }
 
+// UpdateThemeRequest defines model for UpdateThemeRequest.
+type UpdateThemeRequest struct {
+	Dark ThemePalette `json:"dark"`
+
+	// FontPreset Curated academic typography pairing mapped to semantic font tokens.
+	FontPreset         ThemeFontPreset `json:"font_preset"`
+	InstitutionName    string          `json:"institution_name"`
+	InstitutionTagline *string         `json:"institution_tagline,omitempty"`
+	Light              ThemePalette    `json:"light"`
+	LogoUrl            *string         `json:"logo_url,omitempty"`
+
+	// RadiusPreset Curated border radius scale mapped to semantic CSS tokens.
+	RadiusPreset ThemeRadiusPreset `json:"radius_preset"`
+}
+
 // UpdateUserRequest Omitted fields are left unchanged.
 type UpdateUserRequest struct {
 	Email    *string `json:"email,omitempty"`
 	FullName *string `json:"full_name,omitempty"`
 	IsActive *bool   `json:"is_active,omitempty"`
 	Password *string `json:"password,omitempty"`
+}
+
+// UploadThemeLogoRequest defines model for UploadThemeLogoRequest.
+type UploadThemeLogoRequest struct {
+	File openapi_types.File `json:"file"`
 }
 
 // User defines model for User.
@@ -1861,6 +1964,11 @@ type DownloadFileParams struct {
 	Signature string `form:"signature" json:"signature"`
 }
 
+// GetThemeParams defines parameters for GetTheme.
+type GetThemeParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // ListUsersParams defines parameters for ListUsers.
 type ListUsersParams struct {
 	Limit  *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1965,6 +2073,12 @@ type ForceSubmitQuizJSONRequestBody = ForceSubmitRequest
 
 // SetQuizQuestionsJSONRequestBody defines body for SetQuizQuestions for application/json ContentType.
 type SetQuizQuestionsJSONRequestBody = SetQuizQuestionsRequest
+
+// UpdateThemeJSONRequestBody defines body for UpdateTheme for application/json ContentType.
+type UpdateThemeJSONRequestBody = UpdateThemeRequest
+
+// UploadThemeLogoMultipartRequestBody defines body for UploadThemeLogo for multipart/form-data ContentType.
+type UploadThemeLogoMultipartRequestBody = UploadThemeLogoRequest
 
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = CreateUserRequest
@@ -2184,6 +2298,21 @@ type ServerInterface interface {
 	// DownloadFile Download a file with a signed URL
 	// (GET /api/v1/storage/download)
 	DownloadFile(w http.ResponseWriter, r *http.Request, params DownloadFileParams)
+	// ResetTheme Reset institution theme to Paper & Ink defaults
+	// (DELETE /api/v1/theme)
+	ResetTheme(w http.ResponseWriter, r *http.Request)
+	// GetTheme Get active institution theme
+	// (GET /api/v1/theme)
+	GetTheme(w http.ResponseWriter, r *http.Request, params GetThemeParams)
+	// UpdateTheme Save institution theme configuration
+	// (PUT /api/v1/theme)
+	UpdateTheme(w http.ResponseWriter, r *http.Request)
+	// UploadThemeLogo Upload institution logo image
+	// (POST /api/v1/theme/logo)
+	UploadThemeLogo(w http.ResponseWriter, r *http.Request)
+	// GetThemeLogo Fetch an uploaded institution logo
+	// (GET /api/v1/theme/logo/{filename})
+	GetThemeLogo(w http.ResponseWriter, r *http.Request, filename string)
 	// ListUsers List users
 	// (GET /api/v1/users)
 	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
@@ -2621,6 +2750,36 @@ func (_ Unimplemented) ListRoles(w http.ResponseWriter, r *http.Request) {
 // DownloadFile Download a file with a signed URL
 // (GET /api/v1/storage/download)
 func (_ Unimplemented) DownloadFile(w http.ResponseWriter, r *http.Request, params DownloadFileParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetTheme Reset institution theme to Paper & Ink defaults
+// (DELETE /api/v1/theme)
+func (_ Unimplemented) ResetTheme(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTheme Get active institution theme
+// (GET /api/v1/theme)
+func (_ Unimplemented) GetTheme(w http.ResponseWriter, r *http.Request, params GetThemeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateTheme Save institution theme configuration
+// (PUT /api/v1/theme)
+func (_ Unimplemented) UpdateTheme(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadThemeLogo Upload institution logo image
+// (POST /api/v1/theme/logo)
+func (_ Unimplemented) UploadThemeLogo(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetThemeLogo Fetch an uploaded institution logo
+// (GET /api/v1/theme/logo/{filename})
+func (_ Unimplemented) GetThemeLogo(w http.ResponseWriter, r *http.Request, filename string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4836,6 +4995,115 @@ func (siw *ServerInterfaceWrapper) DownloadFile(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ResetTheme operation middleware
+func (siw *ServerInterfaceWrapper) ResetTheme(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetTheme(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTheme operation middleware
+func (siw *ServerInterfaceWrapper) GetTheme(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetThemeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTheme(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateTheme operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTheme(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateTheme(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadThemeLogo operation middleware
+func (siw *ServerInterfaceWrapper) UploadThemeLogo(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadThemeLogo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetThemeLogo operation middleware
+func (siw *ServerInterfaceWrapper) GetThemeLogo(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "filename" -------------
+	var filename string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "filename", chi.URLParam(r, "filename"), &filename, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filename", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetThemeLogo(w, r, filename)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUsers operation middleware
 func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Request) {
 
@@ -5389,6 +5657,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/storage/download", wrapper.DownloadFile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/theme", wrapper.ResetTheme)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/theme", wrapper.GetTheme)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/theme", wrapper.UpdateTheme)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/theme/logo", wrapper.UploadThemeLogo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/theme/logo/{filename}", wrapper.GetThemeLogo)
 	})
 
 	return r
@@ -12488,6 +12771,511 @@ func (response DownloadFiledefaultApplicationProblemPlusJSONResponse) VisitDownl
 	return err
 }
 
+type ResetThemeRequestObject struct {
+}
+
+type ResetThemeResponseObject interface {
+	VisitResetThemeResponse(w http.ResponseWriter) error
+}
+
+type ResetTheme200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type ResetTheme200JSONResponse struct {
+	Body    ThemeConfig
+	Headers ResetTheme200ResponseHeaders
+}
+
+func (response ResetTheme200JSONResponse) VisitResetThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetTheme401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ResetTheme401ApplicationProblemPlusJSONResponse) VisitResetThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetTheme403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ResetTheme403ApplicationProblemPlusJSONResponse) VisitResetThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetThemedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ResetThemedefaultApplicationProblemPlusJSONResponse) VisitResetThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThemeRequestObject struct {
+	Params GetThemeParams
+}
+
+type GetThemeResponseObject interface {
+	VisitGetThemeResponse(w http.ResponseWriter) error
+}
+
+type GetTheme200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetTheme200JSONResponse struct {
+	Body    ThemeConfig
+	Headers GetTheme200ResponseHeaders
+}
+
+func (response GetTheme200JSONResponse) VisitGetThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTheme304ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetTheme304Response struct {
+	Headers GetTheme304ResponseHeaders
+}
+
+func (response GetTheme304Response) VisitGetThemeResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetThemedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetThemedefaultApplicationProblemPlusJSONResponse) VisitGetThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateThemeRequestObject struct {
+	Body *UpdateThemeJSONRequestBody
+}
+
+type UpdateThemeResponseObject interface {
+	VisitUpdateThemeResponse(w http.ResponseWriter) error
+}
+
+type UpdateTheme200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type UpdateTheme200JSONResponse struct {
+	Body    ThemeConfig
+	Headers UpdateTheme200ResponseHeaders
+}
+
+func (response UpdateTheme200JSONResponse) VisitUpdateThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTheme400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTheme400ApplicationProblemPlusJSONResponse) VisitUpdateThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTheme401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTheme401ApplicationProblemPlusJSONResponse) VisitUpdateThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTheme403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTheme403ApplicationProblemPlusJSONResponse) VisitUpdateThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateThemedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateThemedefaultApplicationProblemPlusJSONResponse) VisitUpdateThemeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadThemeLogoRequestObject struct {
+	Body *multipart.Reader
+}
+
+type UploadThemeLogoResponseObject interface {
+	VisitUploadThemeLogoResponse(w http.ResponseWriter) error
+}
+
+type UploadThemeLogo201JSONResponse ThemeLogoUploadResponse
+
+func (response UploadThemeLogo201JSONResponse) VisitUploadThemeLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadThemeLogo400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UploadThemeLogo400ApplicationProblemPlusJSONResponse) VisitUploadThemeLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadThemeLogo401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadThemeLogo401ApplicationProblemPlusJSONResponse) VisitUploadThemeLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadThemeLogo403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadThemeLogo403ApplicationProblemPlusJSONResponse) VisitUploadThemeLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadThemeLogodefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UploadThemeLogodefaultApplicationProblemPlusJSONResponse) VisitUploadThemeLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThemeLogoRequestObject struct {
+	Filename string `json:"filename"`
+}
+
+type GetThemeLogoResponseObject interface {
+	VisitGetThemeLogoResponse(w http.ResponseWriter) error
+}
+
+type GetThemeLogo200ResponseHeaders struct {
+	CacheControl          *string
+	ContentSecurityPolicy *string
+	XContentTypeOptions   *string
+}
+
+type GetThemeLogo200AsteriskResponse struct {
+	Body          io.Reader
+	Headers       GetThemeLogo200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetThemeLogo200AsteriskResponse) VisitGetThemeLogoResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Security-Policy", *response.Headers.ContentSecurityPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Security-Policy: %w", err)
+			}
+			w.Header().Set("Content-Security-Policy", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetThemeLogo400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetThemeLogo400ApplicationProblemPlusJSONResponse) VisitGetThemeLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThemeLogo404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetThemeLogo404ApplicationProblemPlusJSONResponse) VisitGetThemeLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetThemeLogodefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetThemeLogodefaultApplicationProblemPlusJSONResponse) VisitGetThemeLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListUsersRequestObject struct {
 	Params ListUsersParams
 }
@@ -13441,6 +14229,21 @@ type StrictServerInterface interface {
 	// DownloadFile Download a file with a signed URL
 	// (GET /api/v1/storage/download)
 	DownloadFile(ctx context.Context, request DownloadFileRequestObject) (DownloadFileResponseObject, error)
+	// ResetTheme Reset institution theme to Paper & Ink defaults
+	// (DELETE /api/v1/theme)
+	ResetTheme(ctx context.Context, request ResetThemeRequestObject) (ResetThemeResponseObject, error)
+	// GetTheme Get active institution theme
+	// (GET /api/v1/theme)
+	GetTheme(ctx context.Context, request GetThemeRequestObject) (GetThemeResponseObject, error)
+	// UpdateTheme Save institution theme configuration
+	// (PUT /api/v1/theme)
+	UpdateTheme(ctx context.Context, request UpdateThemeRequestObject) (UpdateThemeResponseObject, error)
+	// UploadThemeLogo Upload institution logo image
+	// (POST /api/v1/theme/logo)
+	UploadThemeLogo(ctx context.Context, request UploadThemeLogoRequestObject) (UploadThemeLogoResponseObject, error)
+	// GetThemeLogo Fetch an uploaded institution logo
+	// (GET /api/v1/theme/logo/{filename})
+	GetThemeLogo(ctx context.Context, request GetThemeLogoRequestObject) (GetThemeLogoResponseObject, error)
 	// ListUsers List users
 	// (GET /api/v1/users)
 	ListUsers(ctx context.Context, request ListUsersRequestObject) (ListUsersResponseObject, error)
@@ -15527,6 +16330,144 @@ func (sh *strictHandler) DownloadFile(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DownloadFileResponseObject); ok {
 		if err := validResponse.VisitDownloadFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetTheme operation middleware
+func (sh *strictHandler) ResetTheme(w http.ResponseWriter, r *http.Request) {
+	var request ResetThemeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResetTheme(ctx, request.(ResetThemeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetTheme")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetThemeResponseObject); ok {
+		if err := validResponse.VisitResetThemeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTheme operation middleware
+func (sh *strictHandler) GetTheme(w http.ResponseWriter, r *http.Request, params GetThemeParams) {
+	var request GetThemeRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTheme(ctx, request.(GetThemeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTheme")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThemeResponseObject); ok {
+		if err := validResponse.VisitGetThemeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateTheme operation middleware
+func (sh *strictHandler) UpdateTheme(w http.ResponseWriter, r *http.Request) {
+	var request UpdateThemeRequestObject
+
+	var body UpdateThemeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateTheme(ctx, request.(UpdateThemeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateTheme")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateThemeResponseObject); ok {
+		if err := validResponse.VisitUpdateThemeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadThemeLogo operation middleware
+func (sh *strictHandler) UploadThemeLogo(w http.ResponseWriter, r *http.Request) {
+	var request UploadThemeLogoRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadThemeLogo(ctx, request.(UploadThemeLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadThemeLogo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadThemeLogoResponseObject); ok {
+		if err := validResponse.VisitUploadThemeLogoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetThemeLogo operation middleware
+func (sh *strictHandler) GetThemeLogo(w http.ResponseWriter, r *http.Request, filename string) {
+	var request GetThemeLogoRequestObject
+
+	request.Filename = filename
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetThemeLogo(ctx, request.(GetThemeLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetThemeLogo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetThemeLogoResponseObject); ok {
+		if err := validResponse.VisitGetThemeLogoResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   LogOut,
   Moon,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -30,6 +31,7 @@ interface RouteShellMeta {
   readonly title: string
   readonly context: string
   readonly defaultWidgetsOpen: boolean
+  readonly wide?: boolean
 }
 
 const DEFAULT_ROUTE_META: RouteShellMeta = {
@@ -59,6 +61,12 @@ const ROUTE_SHELL_META: Readonly<Record<string, RouteShellMeta>> = {
     context: 'Course organisation',
     defaultWidgetsOpen: false,
   },
+  '/admin/theme': {
+    title: 'Tampilan & Tema',
+    context: 'Identitas institusi',
+    defaultWidgetsOpen: false,
+    wide: true,
+  },
 }
 
 const COURSE_WORKSPACE_META: RouteShellMeta = {
@@ -87,6 +95,8 @@ function resolveRouteMeta(pathname: string): RouteShellMeta {
 interface SidebarContentProps {
   readonly canReadUsers: boolean
   readonly canManageCategories: boolean
+  readonly canManageSystem: boolean
+  readonly brandSubtitle: string
   readonly sidebarContext: Readonly<Record<string, unknown>>
   readonly userFullName: string | null
   readonly userUsername: string | null
@@ -101,6 +111,8 @@ interface SidebarContentProps {
 function SidebarContent({
   canReadUsers,
   canManageCategories,
+  canManageSystem,
+  brandSubtitle,
   sidebarContext,
   userFullName,
   userUsername,
@@ -129,7 +141,7 @@ function SidebarContent({
             onClick={onClose}
             className="min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <BrandLogo compact subtitle="Academic workspace" />
+            <BrandLogo compact subtitle={brandSubtitle} />
           </Link>
 
           {showCloseButton && (
@@ -167,6 +179,13 @@ function SidebarContent({
             <NavLink to="/admin/users" className={navLinkClass} onClick={onClose}>
               <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Users</span>
+            </NavLink>
+          )}
+
+          {canManageSystem && (
+            <NavLink to="/admin/theme" className={navLinkClass} onClick={onClose}>
+              <Palette className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Tampilan &amp; Tema</span>
             </NavLink>
           )}
 
@@ -223,7 +242,9 @@ export function AppShell({ defaultWidgetsOpen }: AppShellProps) {
   const user = useAuthStore((state) => state.user)
   const canReadUsers = useHasCapability('user:read')
   const canManageCategories = useHasCapability('category:manage')
-  const { mode, toggleMode } = useTheme()
+  const canManageSystem = useHasCapability('system:manage')
+  const { mode, toggleMode, theme } = useTheme()
+  const brandSubtitle = theme.institution_tagline?.trim() || 'Academic workspace'
 
   const sidebarCollapsed = useUiStore((state) => state.sidebarCollapsed)
   const toggleSidebarCollapsed = useUiStore((state) => state.toggleSidebarCollapsed)
@@ -350,6 +371,8 @@ export function AppShell({ defaultWidgetsOpen }: AppShellProps) {
         <SidebarContent
           canReadUsers={canReadUsers}
           canManageCategories={canManageCategories}
+          canManageSystem={canManageSystem}
+          brandSubtitle={brandSubtitle}
           sidebarContext={sidebarContext}
           userFullName={user?.full_name ?? null}
           userUsername={user?.username ?? null}
@@ -382,6 +405,8 @@ export function AppShell({ defaultWidgetsOpen }: AppShellProps) {
             <SidebarContent
               canReadUsers={canReadUsers}
               canManageCategories={canManageCategories}
+              canManageSystem={canManageSystem}
+              brandSubtitle={brandSubtitle}
               sidebarContext={sidebarContext}
               userFullName={user?.full_name ?? null}
               userUsername={user?.username ?? null}
@@ -469,7 +494,12 @@ export function AppShell({ defaultWidgetsOpen }: AppShellProps) {
         </header>
 
         <main id="workspace-main" className="min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-5xl px-5 py-7 sm:px-8 sm:py-9">
+          <div
+            className={cn(
+              'mx-auto w-full px-5 py-7 sm:px-8 sm:py-9',
+              routeMeta.wide === true ? 'max-w-6xl' : 'max-w-5xl',
+            )}
+          >
             <Outlet />
           </div>
         </main>
