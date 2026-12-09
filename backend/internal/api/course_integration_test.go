@@ -679,7 +679,7 @@ func TestIntegrationSelfEnrolment(t *testing.T) {
 		enrolled.EnrolMethod != generated.EnrolMethodSelfEnrolKey || it.roleCount(t, student.ID, created.Id) != 1 {
 		t.Errorf("enrolled = %+v", enrolled)
 	}
-	it.expect(t, http.StatusConflict, selfEnrolCall(created.Id, student.token, &key))
+	wantCode(t, it.expect(t, http.StatusConflict, selfEnrolCall(created.Id, student.token, &key)), course.CodeAlreadyEnrolled)
 
 	// Without a key on the course, no body is needed.
 	patch(map[string]any{"enrollment_key": ""})
@@ -715,7 +715,7 @@ func TestIntegrationSelfEnrolCapacity(t *testing.T) {
 
 	var wg sync.WaitGroup
 	start := make(chan struct{})
-	statuses := make([]int, applicants)
+	results := make([]reply, applicants)
 	for i, student := range students {
 		wg.Go(func() {
 			<-start
@@ -723,15 +723,18 @@ func TestIntegrationSelfEnrolCapacity(t *testing.T) {
 			if err != nil {
 				t.Error(err)
 			}
-			statuses[i] = result.status
+			results[i] = result
 		})
 	}
 	close(start)
 	wg.Wait()
 
 	count := map[int]int{}
-	for _, status := range statuses {
-		count[status]++
+	for _, result := range results {
+		count[result.status]++
+		if result.status == http.StatusConflict {
+			wantCode(t, result, course.CodeCourseFull)
+		}
 	}
 	if count[http.StatusCreated] != seats || count[http.StatusConflict] != applicants-seats {
 		t.Fatalf("statuses = %v, want %d created and %d conflicts", count, seats, applicants-seats)

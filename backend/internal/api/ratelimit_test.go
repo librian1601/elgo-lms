@@ -1,0 +1,189 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/authctx"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
+)
+
+// memoryCounter counts in memory, in windows that never end.
+type memoryCounter struct {
+	mu     sync.Mutex
+	counts map[string]int64
+}
+
+func (m *memoryCounter) Hit(_ context.Context, key string, _ time.Duration) (int64, time.Duration, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.counts[key]++
+	return m.counts[key], 30 * time.Second, nil
+}
+
+// limitedRouter serves the guarded routes with rateLimit in front of a handler
+// that echoes the body it receives.
+func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
+	logger := slog.New(slog.DiscardHandler)
+	echo := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			http.Error(w, "read: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		if _, err = w.Write(body); err != nil {
+			logger.Error("write", slog.Any("error", err))
+		}
+	})
+	signIn := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(authctx.WithUserID(r.Context(), userID)))
+		})
+	}
+	router := chi.NewRouter()
+	limited := router.With(signIn, rateLimit(limits, httpserver.ResponseErrorHandler(logger)))
+	limited.Post("/api/v1/auth/login", echo)
+	limited.Post("/api/v1/courses/{id}/enrol", echo)
+	limited.Post("/api/v1/auth/refresh", echo)
+	return router
+}
+
+func testLimits(login, enrol int) (RateLimits, *memoryCounter) {
+	counter := &memoryCounter{counts: map[string]int64{}}
+	limiter := ratelimit.New(counter, slog.New(slog.DiscardHandler))
+	return NewRateLimits(limiter, login, enrol), counter
+}
+
+func post(t *testing.T, handler http.Handler, path, address, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, strings.NewReader(body))
+	req.RemoteAddr = address
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func assertRateLimited(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	var problem httpserver.Problem
+	if err := json.Unmarshal(rec.Body.Bytes(), &problem); err != nil {
+		t.Fatalf("decode %q: %v", rec.Body, err)
+	}
+	if rec.Code != http.StatusTooManyRequests || problem.Code != "rate_limited" {
+		t.Fatalf("got %d %q, want 429 rate_limited", rec.Code, problem.Code)
+	}
+	if got := rec.Header().Get("Retry-After"); got != "30" {
+		t.Errorf("Retry-After = %q, want 30", got)
+	}
+}
+
+func TestRateLimitLogin(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(2, 0)
+	handler := limitedRouter(limits, uuid.New())
+	const address = "198.51.100.7:4000"
+
+	// The same name however it is typed, from another port of the same host.
+	for i, login := range []string{"Ana@Example.test", " ana@example.test "} {
+		body := `{"login":"` + login + `","password":"guess"}`
+		rec := post(t, handler, "/api/v1/auth/login", "198.51.100.7:"+[]string{"4000", "4001"}[i], body)
+		if rec.Code != http.StatusOK || rec.Body.String() != body {
+			t.Fatalf("attempt %d = %d %q, want the body passed on", i+1, rec.Code, rec.Body)
+		}
+	}
+	assertRateLimited(t, post(t, handler, "/api/v1/auth/login", address, `{"login":"ANA@example.test","password":"right"}`))
+
+	// Other names and other addresses have attempts of their own.
+	if rec := post(t, handler, "/api/v1/auth/login", address, `{"login":"budi","password":"x"}`); rec.Code != http.StatusOK {
+		t.Errorf("another name = %d", rec.Code)
+	}
+	if rec := post(t, handler, "/api/v1/auth/login", "203.0.113.9:4000", `{"login":"ana@example.test","password":"x"}`); rec.Code != http.StatusOK {
+		t.Errorf("another address = %d", rec.Code)
+	}
+	// Bodies that are no login request are limited too, under an empty name.
+	for range 2 {
+		post(t, handler, "/api/v1/auth/login", address, `not json`)
+	}
+	assertRateLimited(t, post(t, handler, "/api/v1/auth/login", address, `{"password":"x"}`))
+	// Routes without a limit are not counted.
+	for range 3 {
+		if rec := post(t, handler, "/api/v1/auth/refresh", address, ``); rec.Code != http.StatusOK {
+			t.Fatalf("refresh = %d", rec.Code)
+		}
+	}
+}
+
+func TestRateLimitLoginKeepsBodyErrors(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(5, 0)
+	handler := limitedRouter(limits, uuid.New())
+	limitBody := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 8)
+		handler.ServeHTTP(w, r)
+	})
+
+	rec := post(t, limitBody, "/api/v1/auth/login", "198.51.100.7:4000", `{"login":"a very long name"}`)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "too large") {
+		t.Errorf("got %d %q, want the handler to see the body was too large", rec.Code, rec.Body)
+	}
+}
+
+func TestRateLimitEnrol(t *testing.T) {
+	t.Parallel()
+	limits, counter := testLimits(0, 1)
+	userID, courseID := uuid.New(), uuid.New()
+	handler := limitedRouter(limits, userID)
+
+	if rec := post(t, handler, "/api/v1/courses/"+courseID.String()+"/enrol", "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("first attempt = %d", rec.Code)
+	}
+	// An upper case id is the same course.
+	assertRateLimited(t, post(t, handler, "/api/v1/courses/"+strings.ToUpper(courseID.String())+"/enrol", "203.0.113.9:4000", `{}`))
+	if rec := post(t, handler, "/api/v1/courses/"+uuid.NewString()+"/enrol", "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Errorf("another course = %d", rec.Code)
+	}
+	// With the login limit off, logins are not counted at all.
+	post(t, handler, "/api/v1/auth/login", "198.51.100.7:4000", `{"login":"ana"}`)
+	for key := range counter.counts {
+		if strings.Contains(key, ":login:") {
+			t.Errorf("a disabled limit was counted: %s", key)
+		}
+	}
+	if _, ok := counter.counts[ratelimit.KeyPrefix+"enrol:"+enrolKey(userID, courseID)]; !ok {
+		t.Errorf("counted keys = %v, want the user and course", counter.counts)
+	}
+}
+
+func TestRateLimitOff(t *testing.T) {
+	t.Parallel()
+	handler := limitedRouter(RateLimits{}, uuid.New())
+	for range 5 {
+		if rec := post(t, handler, "/api/v1/auth/login", "198.51.100.7:4000", `{"login":"ana"}`); rec.Code != http.StatusOK {
+			t.Fatalf("got %d without a limiter", rec.Code)
+		}
+	}
+}
+
+func TestLoginKeyHidesTheName(t *testing.T) {
+	t.Parallel()
+	key := loginKey("198.51.100.7", "ana@example.test")
+	if strings.Contains(key, "ana") || strings.Contains(key, "198") || len(key) != 32 {
+		t.Errorf("key = %q, want a digest", key)
+	}
+	if key != loginKey("198.51.100.7", " ANA@example.test") {
+		t.Error("the same name typed differently has another key")
+	}
+}

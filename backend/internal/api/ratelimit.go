@@ -1,0 +1,135 @@
+package api
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/authctx"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
+)
+
+// The routes where a caller could guess a secret.
+const (
+	loginRoute = "POST /api/v1/auth/login"
+	enrolRoute = "POST /api/v1/courses/{id}/enrol"
+)
+
+// RateLimits are the limits of the routes where a caller could guess a secret:
+// a password at login and an enrolment key at self enrolment. A nil Limiter
+// turns them off.
+type RateLimits struct {
+	Limiter *ratelimit.Limiter
+	Login   ratelimit.Rule
+	Enrol   ratelimit.Rule
+}
+
+// NewRateLimits limits logins per client address and login name, and self
+// enrolments per user and course, to the attempts per minute given; 0 turns
+// one of them off.
+//
+// A login is counted per address and name, so that many users behind one
+// address, such as a school network, do not lock each other out. The address is
+// the peer of the connection: behind a reverse proxy that is the proxy, and
+// the limit is per login name.
+func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMinute int) RateLimits {
+	return RateLimits{
+		Limiter: limiter,
+		Login:   ratelimit.PerMinute("login", loginsPerMinute),
+		Enrol:   ratelimit.PerMinute("enrol", enrolmentsPerMinute),
+	}
+}
+
+// rateLimit refuses attempts over the limits with onError. It runs after
+// authentication, which identifies the user of a self enrolment, and before the
+// handler, so that a refused attempt checks no secret.
+func rateLimit(limits RateLimits, onError func(http.ResponseWriter, *http.Request, error)) generated.MiddlewareFunc {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if err := limits.check(r); err != nil {
+				onError(w, r, err)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func (l RateLimits) check(r *http.Request) error {
+	if l.Limiter == nil {
+		return nil
+	}
+	switch routeOf(r) {
+	case loginRoute:
+		return l.Limiter.Allow(r.Context(), l.Login, loginKey(clientAddress(r), peekLogin(r)))
+	case enrolRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		// The generated wrapper has checked the course id already.
+		courseID, err := uuid.Parse(chi.URLParam(r, "id"))
+		if err != nil {
+			return apperr.Invalid("id", "must be a UUID")
+		}
+		return l.Limiter.Allow(r.Context(), l.Enrol, enrolKey(userID, courseID))
+	default:
+		return nil
+	}
+}
+
+// loginKey identifies the attempts at one login name from one address. It is
+// a digest, so that Redis holds neither addresses nor names. Login names are
+// compared the way people type them: case and surrounding spaces aside.
+func loginKey(address, login string) string {
+	sum := sha256.Sum256([]byte(address + "\x00" + strings.ToLower(strings.TrimSpace(login))))
+	return hex.EncodeToString(sum[:16])
+}
+
+func enrolKey(userID, courseID uuid.UUID) string {
+	return userID.String() + ":" + courseID.String()
+}
+
+// clientAddress is the peer address of the request, without the port.
+func clientAddress(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// peekLogin reads the login name of a login request. It leaves the body for
+// the handler as it was, a read error included; a body that is no login request
+// counts under an empty name.
+func peekLogin(r *http.Request) string {
+	raw, err := io.ReadAll(r.Body)
+	body := io.Reader(bytes.NewReader(raw))
+	if err != nil {
+		body = io.MultiReader(body, failingReader{err: err})
+	}
+	r.Body = io.NopCloser(body)
+
+	var request struct {
+		Login string `json:"login"`
+	}
+	if err != nil || json.Unmarshal(raw, &request) != nil {
+		return ""
+	}
+	return request.Login
+}
+
+// failingReader repeats the error of the original body.
+type failingReader struct{ err error }
+
+func (f failingReader) Read([]byte) (int, error) { return 0, f.err }

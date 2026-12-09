@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
 
@@ -18,6 +20,8 @@ type Problem struct {
 	Details map[string]string `json:"details,omitempty"`
 
 	status int
+	// retryAfter becomes the Retry-After header of a rate limited request.
+	retryAfter time.Duration
 }
 
 var internalProblem = Problem{
@@ -27,7 +31,7 @@ var internalProblem = Problem{
 // ProblemFor maps a domain error to a client-safe response. Error text is never
 // forwarded, so SQL and internal details cannot leak. Only the field reasons of
 // an apperr.ValidationError and the code and message of an apperr.ConflictError
-// are passed through.
+// are passed through, and the wait of an apperr.RateLimitedError.
 func ProblemFor(err error) Problem {
 	switch {
 	case errors.Is(err, apperr.ErrValidation):
@@ -48,6 +52,16 @@ func ProblemFor(err error) Problem {
 		var conflict *apperr.ConflictError
 		if errors.As(err, &conflict) {
 			problem.Code, problem.Message = conflict.Code, conflict.Message
+		}
+		return problem
+	case errors.Is(err, apperr.ErrRateLimited):
+		problem := Problem{
+			Code: "rate_limited", Message: "too many attempts, try again later",
+			status: http.StatusTooManyRequests, retryAfter: time.Second,
+		}
+		var limited *apperr.RateLimitedError
+		if errors.As(err, &limited) {
+			problem.retryAfter = max(limited.RetryAfter, time.Second)
 		}
 		return problem
 	default:
@@ -79,6 +93,12 @@ func ResponseErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.R
 }
 
 func writeProblem(logger *slog.Logger, w http.ResponseWriter, r *http.Request, problem Problem) {
+	if problem.retryAfter > 0 {
+		// Whole seconds, rounded up, so that a client that waits as told is
+		// not turned away again.
+		seconds := (problem.retryAfter + time.Second - 1) / time.Second
+		w.Header().Set("Retry-After", strconv.FormatInt(int64(seconds), 10))
+	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(problem.status)
 	if err := json.NewEncoder(w).Encode(problem); err != nil {

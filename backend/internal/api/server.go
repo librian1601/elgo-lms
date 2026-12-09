@@ -45,7 +45,7 @@ func acceptsFile(route string) bool {
 // protected by default.
 var routeAccess = map[string]iam.Access{
 	"GET /api/v1/health":        iam.AccessPublic,
-	"POST /api/v1/auth/login":   iam.AccessPublic,
+	loginRoute:                  iam.AccessPublic,
 	"POST /api/v1/auth/refresh": iam.AccessPublic,
 	"POST /api/v1/auth/logout":  iam.AccessPublic,
 	"GET /api/v1/categories":    iam.AccessOptional,
@@ -98,7 +98,7 @@ func MountExamSocket(router chi.Router, socket http.Handler) {
 }
 
 // Mount registers all API routes on router.
-func Mount(router chi.Router, server *Server, authenticator iam.Authenticator, logger *slog.Logger) {
+func Mount(router chi.Router, server *Server, authenticator iam.Authenticator, limits RateLimits, logger *slog.Logger) {
 	strict := generated.NewStrictHandlerWithOptions(server, nil, generated.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpserver.RequestErrorHandler(logger),
 		ResponseErrorHandlerFunc: httpserver.ResponseErrorHandler(logger),
@@ -108,6 +108,7 @@ func Mount(router chi.Router, server *Server, authenticator iam.Authenticator, l
 		ErrorHandlerFunc: httpserver.RequestErrorHandler(logger),
 		// The last middleware runs first.
 		Middlewares: []generated.MiddlewareFunc{
+			rateLimit(limits, httpserver.ResponseErrorHandler(logger)),
 			extendDeadlines(logger),
 			iam.Authenticate(authenticator, accessOf, httpserver.ResponseErrorHandler(logger)),
 			limitBody,

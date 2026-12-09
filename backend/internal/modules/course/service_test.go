@@ -243,6 +243,31 @@ func TestDeleteSectionWithActivities(t *testing.T) {
 	}
 }
 
+func TestDeleteSectionWithStudentRecords(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	courseID := f.store.addCourse(Course{})
+	ids := addSections(t, f, courseID, "one", "two")
+	// Its activities were deleted, but their submissions or attempts remain.
+	f.store.records[ids[0]] = true
+
+	err := f.service.DeleteSection(t.Context(), uuid.New(), courseID, ids[0])
+	var conflict *apperr.ConflictError
+	if !errors.As(err, &conflict) || conflict.Code != CodeSectionHasStudentRecords {
+		t.Fatalf("DeleteSection = %v, want %s", err, CodeSectionHasStudentRecords)
+	}
+	if got := sectionOrder(t, f, courseID); !slices.Equal(got, ids) {
+		t.Errorf("order = %v, want both sections", got)
+	}
+
+	// Activities still in the section are reported first.
+	f.store.occupied[ids[0]] = true
+	err = f.service.DeleteSection(t.Context(), uuid.New(), courseID, ids[0])
+	if !errors.As(err, &conflict) || conflict.Code != CodeSectionNotEmpty {
+		t.Fatalf("DeleteSection = %v, want %s", err, CodeSectionNotEmpty)
+	}
+}
+
 func openForSelfEnrol(key string, maxStudents int32) Course {
 	course := Course{Status: StatusPublished, Visibility: VisibilityPublic, SelfEnrolEnabled: true}
 	if key != "" {
@@ -331,11 +356,12 @@ func TestSelfEnrolCapacity(t *testing.T) {
 
 	accepted := 0
 	for _, err := range results {
+		var conflict *apperr.ConflictError
 		switch {
 		case err == nil:
 			accepted++
-		case !errors.Is(err, apperr.ErrConflict):
-			t.Errorf("error = %v, want conflict", err)
+		case !errors.As(err, &conflict) || conflict.Code != CodeCourseFull:
+			t.Errorf("error = %v, want %s", err, CodeCourseFull)
 		}
 	}
 	if accepted != 2 {
@@ -350,8 +376,10 @@ func TestSuspendedUserCannotReEnrol(t *testing.T) {
 	id := uuid.New()
 	f.store.enrollments[id] = Enrollment{ID: id, CourseID: courseID, UserID: userID, RoleSlug: RoleStudent, Status: EnrollmentSuspended}
 
-	if _, err := f.service.SelfEnrol(t.Context(), userID, courseID, ""); !errors.Is(err, apperr.ErrConflict) {
-		t.Errorf("error = %v, want conflict", err)
+	_, err := f.service.SelfEnrol(t.Context(), userID, courseID, "")
+	var conflict *apperr.ConflictError
+	if !errors.As(err, &conflict) || conflict.Code != CodeAlreadyEnrolled {
+		t.Errorf("error = %v, want %s", err, CodeAlreadyEnrolled)
 	}
 	if f.store.roles[roleKey(userID, courseID, RoleStudent)] {
 		t.Error("the suspended user got the role back")

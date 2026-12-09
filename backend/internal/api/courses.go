@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
@@ -44,4 +45,60 @@ func (c CourseSections) CourseSections(ctx context.Context, courseID uuid.UUID) 
 		sections[i] = activity.Section{ID: section.ID, Position: section.Position, IsVisible: section.IsVisible}
 	}
 	return sections, nil
+}
+
+// SectionActivityLister is the part of the activity module SectionRecords needs.
+type SectionActivityLister interface {
+	SectionActivityIDs(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) ([]uuid.UUID, error)
+}
+
+// SubmissionChecker is the part of the assignment module SectionRecords needs.
+type SubmissionChecker interface {
+	HaveSubmissions(ctx context.Context, tx pgx.Tx, assignmentIDs []uuid.UUID) (bool, error)
+}
+
+// AttemptChecker is the part of the quiz module SectionRecords needs.
+type AttemptChecker interface {
+	HaveAttempts(ctx context.Context, tx pgx.Tx, quizIDs []uuid.UUID) (bool, error)
+}
+
+// SectionRecords gives the course module the course.StudentRecords it asks for
+// before deleting a section. Each module answers for its own tables, in the
+// transaction of the course module: activity lists the activities of the
+// section, deleted ones included, and assignment and quiz look for submissions
+// and attempts among them.
+type SectionRecords struct {
+	activities  SectionActivityLister
+	submissions SubmissionChecker
+	attempts    AttemptChecker
+}
+
+var _ course.StudentRecords = SectionRecords{}
+
+// NewSectionRecords creates a SectionRecords.
+func NewSectionRecords(activities SectionActivityLister, submissions SubmissionChecker, attempts AttemptChecker) SectionRecords {
+	return SectionRecords{activities: activities, submissions: submissions, attempts: attempts}
+}
+
+// HasStudentRecords implements course.StudentRecords. An id of another kind of
+// activity matches nothing, so the ids need no sorting by kind.
+func (r SectionRecords) HasStudentRecords(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) (bool, error) {
+	ids, err := r.activities.SectionActivityIDs(ctx, tx, sectionID)
+	if err != nil {
+		return false, fmt.Errorf("api.HasStudentRecords: %w", err)
+	}
+	if len(ids) == 0 {
+		return false, nil
+	}
+	found, err := r.submissions.HaveSubmissions(ctx, tx, ids)
+	if err != nil {
+		return false, fmt.Errorf("api.HasStudentRecords: %w", err)
+	}
+	if found {
+		return true, nil
+	}
+	if found, err = r.attempts.HaveAttempts(ctx, tx, ids); err != nil {
+		return false, fmt.Errorf("api.HasStudentRecords: %w", err)
+	}
+	return found, nil
 }

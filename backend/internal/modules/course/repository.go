@@ -33,6 +33,15 @@ type SectionActivityChecker interface {
 	HasActiveActivities(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) (bool, error)
 }
 
+// StudentRecords asks the modules that keep student work, such as assignment
+// submissions and quiz attempts, whether any activity of a section still has
+// some, activities deleted from it included: deleting the section would delete
+// that work with them. It reads inside the transaction that deletes the
+// section, after the course row was locked.
+type StudentRecords interface {
+	HasStudentRecords(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) (bool, error)
+}
+
 // Repository persists the course tables. It translates driver errors into apperr
 // sentinels.
 type Repository struct {
@@ -40,6 +49,7 @@ type Repository struct {
 	pool       *pgxpool.Pool
 	roles      RoleBinder
 	activities SectionActivityChecker
+	records    StudentRecords
 }
 
 var (
@@ -48,8 +58,10 @@ var (
 )
 
 // NewRepository creates a Repository on pool.
-func NewRepository(pool *pgxpool.Pool, roles RoleBinder, activities SectionActivityChecker) *Repository {
-	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool, roles: roles, activities: activities}
+func NewRepository(pool *pgxpool.Pool, roles RoleBinder, activities SectionActivityChecker, records StudentRecords) *Repository {
+	return &Repository{
+		queries: queries{q: sqlcdb.New(pool)}, pool: pool, roles: roles, activities: activities, records: records,
+	}
 }
 
 // InTx runs fn in one transaction. A nil result means it was committed. fn must
@@ -57,7 +69,7 @@ func NewRepository(pool *pgxpool.Pool, roles RoleBinder, activities SectionActiv
 // with a busy pool that deadlocks.
 func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
 	return db.WithTx(ctx, r.pool, func(tx pgx.Tx) error {
-		return fn(queries{q: sqlcdb.New(tx), tx: tx, roles: r.roles, activities: r.activities})
+		return fn(queries{q: sqlcdb.New(tx), tx: tx, roles: r.roles, activities: r.activities, records: r.records})
 	})
 }
 
@@ -76,17 +88,28 @@ func (r *Repository) HasActiveActivities(context.Context, uuid.UUID) (bool, erro
 	return false, errors.New("course.HasActiveActivities: requires a transaction")
 }
 
+// HasStudentRecords is only available inside InTx.
+func (r *Repository) HasStudentRecords(context.Context, uuid.UUID) (bool, error) {
+	return false, errors.New("course.HasStudentRecords: requires a transaction")
+}
+
 // queries implements Querier on either the pool or a transaction.
 type queries struct {
 	q          *sqlcdb.Queries
 	tx         pgx.Tx
 	roles      RoleBinder
 	activities SectionActivityChecker
+	records    StudentRecords
 }
 
 func (s queries) HasActiveActivities(ctx context.Context, sectionID uuid.UUID) (bool, error) {
 	found, err := s.activities.HasActiveActivities(ctx, s.tx, sectionID)
 	return found, translate("HasActiveActivities", err)
+}
+
+func (s queries) HasStudentRecords(ctx context.Context, sectionID uuid.UUID) (bool, error) {
+	found, err := s.records.HasStudentRecords(ctx, s.tx, sectionID)
+	return found, translate("HasStudentRecords", err)
 }
 
 func (s queries) GrantCourseRole(ctx context.Context, userID, courseID uuid.UUID, roleSlug string) error {

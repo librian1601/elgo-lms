@@ -82,6 +82,15 @@ SELECT EXISTS (
     WHERE section_id = @section_id AND deleted_at IS NULL
 );
 
+-- name: ListSectionActivityIDs :many
+-- Every activity of a section, deleted ones included: deleting the section
+-- removes them for good, with the student work kept by other modules. Served by
+-- idx_activities_section_id.
+SELECT id
+FROM activities
+WHERE section_id = @section_id
+ORDER BY id;
+
 -- name: UpdateActivity :one
 UPDATE activities
 SET title = @title,

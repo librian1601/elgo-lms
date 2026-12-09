@@ -17,6 +17,14 @@ const (
 	CapCourseEnrollManage = "course:enroll_manage"
 )
 
+// Conflict codes this module reports to clients, which tell users why.
+const (
+	CodeSectionNotEmpty          = "section_not_empty"
+	CodeSectionHasStudentRecords = "section_has_student_records"
+	CodeAlreadyEnrolled          = "already_enrolled"
+	CodeCourseFull               = "course_full"
+)
+
 // Course states.
 const (
 	StatusDraft     = "draft"

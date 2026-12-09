@@ -53,6 +53,13 @@ func (r *Repository) HasActiveActivities(ctx context.Context, tx pgx.Tx, section
 	return found, translate("HasActiveActivities", err)
 }
 
+// SectionActivityIDs lists every activity of a section, deleted ones included,
+// whose student work other modules keep.
+func (r *Repository) SectionActivityIDs(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := sqlcdb.New(tx).ListSectionActivityIDs(ctx, sectionID)
+	return ids, translate("SectionActivityIDs", err)
+}
+
 // CreateInTx validates an activity and appends it to its section. The caller
 // checks the permission and that the section exists, writes the detail rows in
 // the same transaction and announces the activity after committing.

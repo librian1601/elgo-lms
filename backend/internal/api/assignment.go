@@ -1,11 +1,11 @@
 package api
 
-// Adapters that give the assignment module what it needs from the activity,
-// course and iam modules, so that none of them depends on another's types.
+// Adapters that give the assignment module what it needs from the activity and
+// iam modules, so that none of them depends on another's types. Enrolments, in
+// enrolments.go, answers for the course module.
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -13,8 +13,6 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
-	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
-	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 )
 
 func assignmentActivity(a activity.Activity) assignment.Activity {
@@ -85,35 +83,6 @@ func (w AssignmentActivityWriter) UpdateActivity(ctx context.Context, tx pgx.Tx,
 		Title: changes.Title, Summary: changes.Summary, IsVisible: changes.IsVisible,
 	})
 	return assignmentActivity(updated), err
-}
-
-// EnrollmentReader is the part of the course module the adapter needs.
-type EnrollmentReader interface {
-	GetEnrollmentByUser(ctx context.Context, courseID, userID uuid.UUID) (course.Enrollment, error)
-}
-
-// AssignmentEnrolments adapts course enrolments to assignment.Enrolments.
-type AssignmentEnrolments struct {
-	enrollments EnrollmentReader
-}
-
-var _ assignment.Enrolments = AssignmentEnrolments{}
-
-// NewAssignmentEnrolments creates an AssignmentEnrolments.
-func NewAssignmentEnrolments(enrollments EnrollmentReader) AssignmentEnrolments {
-	return AssignmentEnrolments{enrollments: enrollments}
-}
-
-// ActivelyEnrolled implements assignment.Enrolments.
-func (e AssignmentEnrolments) ActivelyEnrolled(ctx context.Context, courseID, userID uuid.UUID) (bool, error) {
-	found, err := e.enrollments.GetEnrollmentByUser(ctx, courseID, userID)
-	if errors.Is(err, apperr.ErrNotFound) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("api.ActivelyEnrolled: %w", err)
-	}
-	return found.Status == course.EnrollmentActive, nil
 }
 
 // AssignmentDirectory adapts iam accounts to assignment.Directory.

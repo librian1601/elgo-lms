@@ -26,6 +26,32 @@ const SIZE_CLASSES: Readonly<Record<DialogSize, string>> = {
   lg: 'max-w-2xl',
 }
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'iframe',
+  'audio[controls]',
+  'video[controls]',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',')
+
+/** The controls Tab can reach inside the panel, in tab order of the document. */
+function tabbableIn(panel: HTMLElement): HTMLElement[] {
+  return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
+  )
+}
+
+/** Only the dialog opened last traps the focus, should dialogs ever stack. */
+function isTopmostDialog(panel: HTMLElement): boolean {
+  const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]')
+  return dialogs.item(dialogs.length - 1) === panel
+}
+
 export function Dialog({
   open,
   onClose,
@@ -46,12 +72,23 @@ export function Dialog({
       return
     }
 
+    const panel = panelRef.current
+    // The control that opened the dialog gets the focus back when it closes,
+    // so that keyboard users continue where they were.
+    const active = document.activeElement
+    const opener =
+      active instanceof HTMLElement && active !== document.body && !panel?.contains(active)
+        ? active
+        : null
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    panelRef.current?.focus()
+    panel?.focus()
 
     return () => {
       document.body.style.overflow = previousOverflow
+      if (opener?.isConnected === true) {
+        opener.focus({ preventScroll: true })
+      }
     }
   }, [open])
 
@@ -60,7 +97,37 @@ export function Dialog({
       return
     }
 
+    // Tab and Shift+Tab cycle through the controls of the dialog and never
+    // reach the page behind it.
+    const trapTab = (event: KeyboardEvent): void => {
+      const panel = panelRef.current
+      if (panel === null || !isTopmostDialog(panel)) {
+        return
+      }
+      const tabbable = tabbableIn(panel)
+      const first = tabbable.at(0)
+      const last = tabbable.at(-1)
+      const active = document.activeElement
+      if (first === undefined || last === undefined) {
+        event.preventDefault()
+        panel.focus()
+        return
+      }
+      const outside = !(active instanceof Node) || !panel.contains(active)
+      if (event.shiftKey && (outside || active === first || active === panel)) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (outside || active === last)) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
     const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Tab') {
+        trapTab(event)
+        return
+      }
       if (event.key === 'Escape' && !preventClose) {
         event.preventDefault()
         onClose()

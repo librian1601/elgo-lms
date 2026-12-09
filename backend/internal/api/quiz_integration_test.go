@@ -870,8 +870,15 @@ func TestIntegrationQuizExpiry(t *testing.T) {
 	// The sweeper closes the attempt of a student who went away.
 	offline := startOf(newExam("Offline"))
 	it.backdate(t, offline, time.Minute)
-	if count, err := it.quizzes.CloseExpiredAttempts(t.Context()); err != nil || count < 1 {
-		t.Fatalf("CloseExpiredAttempts = %d, %v", count, err)
+	// An attempt the sweeper failed to close a moment ago is left alone.
+	if _, err := it.quizzes.CloseExpiredAttempts(t.Context(), []uuid.UUID{offline}); err != nil {
+		t.Fatalf("CloseExpiredAttempts skipping it: %v", err)
+	}
+	if skipped, _ := it.getAttempt(t, c.teacher.token, offline); skipped.Status != generated.AttemptInProgress {
+		t.Fatalf("skipped attempt = %+v, want it still open", skipped)
+	}
+	if result, err := it.quizzes.CloseExpiredAttempts(t.Context(), nil); err != nil || result.Closed < 1 {
+		t.Fatalf("CloseExpiredAttempts = %+v, %v", result, err)
 	}
 	swept, _ := it.getAttempt(t, c.teacher.token, offline)
 	if swept.Status != generated.AttemptGraded || *swept.SubmitReason != generated.SubmitReasonTimeExpired || *swept.Score != 0 {
@@ -883,7 +890,7 @@ func TestIntegrationQuizExpiry(t *testing.T) {
 	// Within the grace an attempt is left open.
 	fresh := startOf(newExam("Fresh"))
 	it.backdate(t, fresh, time.Second)
-	if _, err := it.quizzes.CloseExpiredAttempts(t.Context()); err != nil {
+	if _, err := it.quizzes.CloseExpiredAttempts(t.Context(), nil); err != nil {
 		t.Fatalf("CloseExpiredAttempts: %v", err)
 	}
 	if open, _ := it.getAttempt(t, c.student.token, fresh); open.Status != generated.AttemptInProgress {

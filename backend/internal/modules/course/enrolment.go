@@ -139,7 +139,7 @@ func (s *Service) SelfEnrol(ctx context.Context, userID, courseID uuid.UUID, key
 				return countErr
 			}
 			if taken >= int64(*course.MaxStudents) {
-				return fmt.Errorf("course is full: %w", apperr.ErrConflict)
+				return apperr.Conflict(CodeCourseFull, "the course has no free places left")
 			}
 		}
 		enrollment, txErr = enrol(ctx, q, enrollment)
@@ -183,7 +183,7 @@ func keyMatches(want, got string) bool {
 func ensureNotEnrolled(ctx context.Context, q Querier, courseID, userID uuid.UUID) error {
 	_, err := q.GetEnrollmentByUser(ctx, courseID, userID)
 	if err == nil {
-		return fmt.Errorf("already enrolled: %w", apperr.ErrConflict)
+		return apperr.Conflict(CodeAlreadyEnrolled, "you already have an enrolment in this course")
 	}
 	if errors.Is(err, apperr.ErrNotFound) {
 		return nil

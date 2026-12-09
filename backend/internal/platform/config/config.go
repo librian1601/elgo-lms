@@ -55,6 +55,12 @@ type Config struct {
 	StorageS3Bucket      string
 	StorageS3Endpoint    string
 	StorageS3Region      string
+
+	// RateLimitLoginPerMinute and RateLimitEnrolPerMinute bound the attempts at
+	// guessing a password (per client address and login name) and an enrolment
+	// key (per user and course). 0 turns a limit off.
+	RateLimitLoginPerMinute int
+	RateLimitEnrolPerMinute int
 }
 
 // Load reads the first of envFiles that exists, then overlays the process
@@ -138,6 +144,9 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 		StorageS3Bucket:      str("STORAGE_S3_BUCKET", ""),
 		StorageS3Endpoint:    str("STORAGE_S3_ENDPOINT", ""),
 		StorageS3Region:      str("STORAGE_S3_REGION", ""),
+
+		RateLimitLoginPerMinute: integer("RATE_LIMIT_LOGIN_PER_MINUTE", 20),
+		RateLimitEnrolPerMinute: integer("RATE_LIMIT_ENROL_PER_MINUTE", 15),
 	}
 
 	switch cfg.AppEnv {
@@ -156,6 +165,12 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.RedisDB < 0 {
 		invalid("REDIS_DB", "must not be negative")
+	}
+	if cfg.RateLimitLoginPerMinute < 0 {
+		invalid("RATE_LIMIT_LOGIN_PER_MINUTE", "must not be negative")
+	}
+	if cfg.RateLimitEnrolPerMinute < 0 {
+		invalid("RATE_LIMIT_ENROL_PER_MINUTE", "must not be negative")
 	}
 	if len(cfg.JWTSecret) < minJWTSecretLen {
 		invalid("JWT_SECRET", fmt.Sprintf("must be at least %d characters", minJWTSecretLen))

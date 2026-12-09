@@ -44,6 +44,9 @@ func TestParse(t *testing.T) {
 				if cfg.StorageDriver != "local" || cfg.StorageLocalDir != "./data/uploads" || cfg.StorageSigningSecret != testSecret {
 					t.Errorf("storage = %q in %q", cfg.StorageDriver, cfg.StorageLocalDir)
 				}
+				if cfg.RateLimitLoginPerMinute != 20 || cfg.RateLimitEnrolPerMinute != 15 {
+					t.Errorf("rate limits = %d / %d", cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute)
+				}
 			},
 		},
 		{
@@ -51,12 +54,16 @@ func TestParse(t *testing.T) {
 			overrides: map[string]string{
 				"APP_ENV": "production", "APP_PORT": "9000", "FRONTEND_ORIGIN": "https://lms.example.com",
 				"REDIS_PASSWORD": "pw", "REDIS_DB": "3", "JWT_ACCESS_TTL": "5m",
-				"TEST_DATABASE_URL": "postgres://postgres@127.0.0.1:5432/db_test",
+				"TEST_DATABASE_URL":           "postgres://postgres@127.0.0.1:5432/db_test",
+				"RATE_LIMIT_LOGIN_PER_MINUTE": "0", "RATE_LIMIT_ENROL_PER_MINUTE": "5",
 			},
 			check: func(t *testing.T, cfg Config) {
 				t.Helper()
 				if cfg.AppPort != 9000 || cfg.RedisDB != 3 || cfg.RedisPassword != "pw" {
 					t.Errorf("port = %d, redis db = %d", cfg.AppPort, cfg.RedisDB)
+				}
+				if cfg.RateLimitLoginPerMinute != 0 || cfg.RateLimitEnrolPerMinute != 5 {
+					t.Errorf("rate limits = %d / %d", cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute)
 				}
 				if cfg.JWTAccessTTL != 5*time.Minute || cfg.TestDatabaseURL == "" {
 					t.Errorf("ttl = %s, test db = %q", cfg.JWTAccessTTL, cfg.TestDatabaseURL)
@@ -64,9 +71,14 @@ func TestParse(t *testing.T) {
 			},
 		},
 		{
-			name:      "reports all problems",
-			overrides: map[string]string{"DATABASE_URL": "", "APP_PORT": "abc", "APP_ENV": "staging", "REDIS_DB": "-1"},
-			wantErr:   []string{"DATABASE_URL", "APP_PORT", "APP_ENV", "REDIS_DB"},
+			name: "reports all problems",
+			overrides: map[string]string{
+				"DATABASE_URL": "", "APP_PORT": "abc", "APP_ENV": "staging", "REDIS_DB": "-1",
+				"RATE_LIMIT_LOGIN_PER_MINUTE": "-1", "RATE_LIMIT_ENROL_PER_MINUTE": "x",
+			},
+			wantErr: []string{
+				"DATABASE_URL", "APP_PORT", "APP_ENV", "REDIS_DB", "RATE_LIMIT_LOGIN_PER_MINUTE", "RATE_LIMIT_ENROL_PER_MINUTE",
+			},
 		},
 		{
 			name:      "own storage secret",

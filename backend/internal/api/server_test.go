@@ -39,7 +39,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	router := chi.NewRouter()
 	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false), course.NewHandler(nil),
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil), nil),
-		rejectAll{}, logger)
+		rejectAll{}, RateLimits{}, logger)
 
 	registered := map[string]bool{}
 	protected := 0

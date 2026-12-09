@@ -52,6 +52,10 @@ type Querier interface {
 	ReorderSections(ctx context.Context, courseID uuid.UUID, sectionIDs []uuid.UUID) error
 	// HasActiveActivities works inside InTx only.
 	HasActiveActivities(ctx context.Context, sectionID uuid.UUID) (bool, error)
+	// HasStudentRecords reports whether an activity of the section, deleted
+	// ones included, has student work such as submissions or quiz attempts. It
+	// works inside InTx only.
+	HasStudentRecords(ctx context.Context, sectionID uuid.UUID) (bool, error)
 
 	ListEnrollments(ctx context.Context, courseID uuid.UUID, page Page) ([]Enrollment, int64, error)
 	GetEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) (Enrollment, error)

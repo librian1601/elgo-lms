@@ -53,10 +53,16 @@ SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, su
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
 FROM quiz_attempts
 WHERE status = 'in_progress' AND deadline_at IS NOT NULL AND deadline_at < $1
+  AND id <> ALL(COALESCE($2::uuid[], '{}'::uuid[]))
 ORDER BY deadline_at
 LIMIT 1
 FOR NO KEY UPDATE SKIP LOCKED
 `
+
+type ClaimExpiredAttemptParams struct {
+	Cutoff     *time.Time  `json:"cutoff"`
+	ExcludeIds []uuid.UUID `json:"exclude_ids"`
+}
 
 type ClaimExpiredAttemptRow struct {
 	ID            uuid.UUID  `json:"id"`
@@ -75,10 +81,11 @@ type ClaimExpiredAttemptRow struct {
 }
 
 // The open attempt whose deadline passed longest ago, skipping those another
-// worker or request holds. The predicate matches the partial index
+// worker or request holds and those in exclude_ids, which the sweeper failed to
+// close a moment ago. The predicate matches the partial index
 // idx_quiz_attempts_deadline_in_progress.
-func (q *Queries) ClaimExpiredAttempt(ctx context.Context, cutoff *time.Time) (ClaimExpiredAttemptRow, error) {
-	row := q.db.QueryRow(ctx, claimExpiredAttempt, cutoff)
+func (q *Queries) ClaimExpiredAttempt(ctx context.Context, arg ClaimExpiredAttemptParams) (ClaimExpiredAttemptRow, error) {
+	row := q.db.QueryRow(ctx, claimExpiredAttempt, arg.Cutoff, arg.ExcludeIds)
 	var i ClaimExpiredAttemptRow
 	err := row.Scan(
 		&i.ID,
@@ -1567,6 +1574,20 @@ SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = $1)
 // Served by idx_quiz_attempts_quiz_status.
 func (q *Queries) QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, quizHasAttempts, quizID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const quizzesHaveAttempts = `-- name: QuizzesHaveAttempts :one
+SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = ANY($1::uuid[]))
+`
+
+// Whether any of the quizzes, deleted ones included, has an attempt. Asked
+// before their section is deleted, which would delete the attempts with it.
+// Served by idx_quiz_attempts_quiz_status.
+func (q *Queries) QuizzesHaveAttempts(ctx context.Context, quizIds []uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, quizzesHaveAttempts, quizIds)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

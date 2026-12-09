@@ -46,8 +46,9 @@ All Core UI and default theme tokens MUST follow the **Paper & Ink** aesthetic�
   - `--color-bg`: `#151513`, `--color-surface`: `#1D1D1A`, `--color-surface-muted`: `#262622`, `--color-border`: `#32322D`, `--color-text`: `#F1EFEA`, `--color-primary`: `#4F9A8B`.
 
 ### Typography & Rhythm
-- Primary UI font: clean humanist sans (`Plus Jakarta Sans` or system sans fallback) with generous line-height (`1.5`–`1.65`) for reading comfort.
-- Monospace font (`IBM Plex Mono` / `ui-monospace`) with `tabular-nums` strictly for exam timers, grades, course codes, and timestamps.
+- Primary UI font: clean humanist sans (`Source Sans 3`, token `--font-sans`, with a system sans fallback) with generous line-height (`1.5`–`1.65`) for reading comfort.
+- Display font: editorial serif (`Newsreader`, token `--font-display`, with a Georgia fallback) for headings (page, section and dialog titles), never for body text or controls.
+- Monospace font (`IBM Plex Mono` / `ui-monospace`, token `--font-mono`) with `tabular-nums` strictly for exam timers, grades, course codes, and timestamps.
 
 ### Strict Anti-Slop Layout Rules
 1. **No Card-in-Card Nesting:** Never nest bordered rounded cards inside another bordered card. Separate content using whitespace, clear typographic hierarchy, and `1px` hairline dividers (`border-border`).

@@ -192,7 +192,7 @@ export function UsersPage() {
                         )}
                         {canManageUsers && (
                           <Button
-                            variant="ghost"
+                            variant="ghost-danger"
                             size="sm"
                             disabled={isSelf}
                             title={
@@ -201,7 +201,6 @@ export function UsersPage() {
                                 : `Delete ${row.full_name}`
                             }
                             onClick={() => setDeletingUser(row)}
-                            className="text-danger hover:bg-danger-soft hover:text-danger-foreground"
                           >
                             Delete
                           </Button>

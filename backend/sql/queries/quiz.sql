@@ -159,6 +159,12 @@ SELECT unnest(@ids::uuid[]), @quiz_id::uuid, unnest(@question_ids::uuid[]),
 -- Served by idx_quiz_attempts_quiz_status.
 SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = @quiz_id);
 
+-- name: QuizzesHaveAttempts :one
+-- Whether any of the quizzes, deleted ones included, has an attempt. Asked
+-- before their section is deleted, which would delete the attempts with it.
+-- Served by idx_quiz_attempts_quiz_status.
+SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = ANY(@quiz_ids::uuid[]));
+
 -- Attempts --------------------------------------------------------------------
 
 -- name: LockAttemptSlot :exec
@@ -214,12 +220,14 @@ FOR NO KEY UPDATE;
 
 -- name: ClaimExpiredAttempt :one
 -- The open attempt whose deadline passed longest ago, skipping those another
--- worker or request holds. The predicate matches the partial index
+-- worker or request holds and those in exclude_ids, which the sweeper failed to
+-- close a moment ago. The predicate matches the partial index
 -- idx_quiz_attempts_deadline_in_progress.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
 FROM quiz_attempts
 WHERE status = 'in_progress' AND deadline_at IS NOT NULL AND deadline_at < @cutoff
+  AND id <> ALL(COALESCE(@exclude_ids::uuid[], '{}'::uuid[]))
 ORDER BY deadline_at
 LIMIT 1
 FOR NO KEY UPDATE SKIP LOCKED;

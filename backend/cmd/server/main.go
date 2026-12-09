@@ -26,6 +26,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
@@ -137,7 +138,10 @@ func run(ctx context.Context) error {
 	iamRepository := iam.NewRepository(pool)
 	// The course and activity modules own the hierarchy of the contexts.
 	activityRepository := activity.NewRepository(pool)
-	courseRepository := course.NewRepository(pool, iamRepository, activityRepository)
+	assignmentRepository := assignment.NewRepository(pool, api.NewAssignmentActivityWriter(activityRepository))
+	quizRepository := quiz.NewRepository(pool, api.NewQuizActivityWriter(activityRepository))
+	courseRepository := course.NewRepository(pool, iamRepository, activityRepository,
+		api.NewSectionRecords(activityRepository, assignmentRepository, quizRepository))
 	resolver := activity.NewContextResolver(activityRepository, course.NewContextResolver(courseRepository))
 	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)
@@ -151,9 +155,9 @@ func run(ctx context.Context) error {
 	activityService := activity.NewService(activityRepository, checker, resolver,
 		api.NewCourseSections(courseRepository), files, bus, logger)
 	assignmentService := assignment.NewService(assignment.Dependencies{
-		Store:      assignment.NewRepository(pool, api.NewAssignmentActivityWriter(activityRepository)),
+		Store:      assignmentRepository,
 		Activities: api.NewAssignmentActivities(activityService),
-		Enrolments: api.NewAssignmentEnrolments(courseRepository),
+		Enrolments: api.NewEnrolments(courseRepository),
 		Directory:  api.NewAssignmentDirectory(iamRepository),
 		Authorizer: checker,
 		Files:      files,
@@ -162,10 +166,10 @@ func run(ctx context.Context) error {
 	})
 	tickets := realtime.NewRedisTicketStore(redisClient)
 	quizService := quiz.NewService(quiz.Dependencies{
-		Store:      quiz.NewRepository(pool, api.NewQuizActivityWriter(activityRepository)),
+		Store:      quizRepository,
 		Activities: api.NewQuizActivities(activityService),
 		Courses:    api.NewQuizCourses(courseRepository),
-		Enrolments: api.NewQuizEnrolments(courseRepository),
+		Enrolments: api.NewEnrolments(courseRepository),
 		Directory:  api.NewQuizDirectory(iamRepository),
 		Authorizer: checker,
 		Publisher:  bus,
@@ -188,6 +192,8 @@ func run(ctx context.Context) error {
 		return err
 	}
 
+	limits := api.NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
+		cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute)
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
 	api.Mount(router, api.NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
@@ -197,7 +203,7 @@ func run(ctx context.Context) error {
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),
 		downloads,
-	), iamService, logger)
+	), iamService, limits, logger)
 	api.MountExamSocket(router, examSocket)
 
 	server := &http.Server{
