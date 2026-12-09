@@ -6,8 +6,11 @@ import { buttonClassName, StatusIndicator } from '../../../components/ui/index.t
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import {
+  useCanEditGrades,
   useCanManageActivities,
   useCanManageQuizzes,
+  useCanViewAllGrades,
+  useIsStudentOf,
 } from '../../activities/hooks/useActivityPermissions.ts'
 import { CourseActions } from '../components/CourseActions.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
@@ -28,6 +31,12 @@ const FIRST_PARTICIPANTS_PAGE = { limit: PARTICIPANTS_PAGE_SIZE, offset: 0 }
 const QuestionBankPanel = lazy(async () => {
   const module = await import('../../quizzes/components/QuestionBankPanel.tsx')
   return { default: module.QuestionBankPanel }
+})
+
+// Loaded on demand as well: only teachers and enrolled students open it.
+const GradebookPanel = lazy(async () => {
+  const module = await import('../../gradebook/components/GradebookPanel.tsx')
+  return { default: module.GradebookPanel }
 })
 
 function BackToCatalog() {
@@ -86,10 +95,14 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
   const canManageActivities = useCanManageActivities(course.id, course.category_id)
   const canManageQuizzes = useCanManageQuizzes(course.id, course.category_id)
   const canDelete = useCanDeleteCourse(course.id, category?.lineage ?? [course.category_id])
+  const canViewAllGrades = useCanViewAllGrades(course.id, course.category_id)
+  const canEditGrades = useCanEditGrades(course.id, course.category_id)
+  const canViewGrades = useIsStudentOf(course.id) || canViewAllGrades
 
   const tabs = [
     { id: 'sections', label: 'Materi & Silabus' },
     ...(canManageQuizzes ? [{ id: 'questions', label: 'Bank Soal' }] : []),
+    ...(canViewGrades ? [{ id: 'grades', label: 'Nilai' }] : []),
     ...(canManage ? [{ id: 'participants', label: 'Peserta' }] : []),
   ]
   const activeTab = params.get('tab') ?? 'sections'
@@ -140,6 +153,15 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
       ) : activeTab === 'questions' && canManageQuizzes ? (
         <Suspense fallback={<p className="text-sm text-text-muted">Memuat bank soal…</p>}>
           <QuestionBankPanel courseId={course.id} />
+        </Suspense>
+      ) : activeTab === 'grades' && canViewGrades ? (
+        <Suspense fallback={<p className="text-sm text-text-muted">Memuat nilai…</p>}>
+          <GradebookPanel
+            courseId={course.id}
+            courseCode={course.code}
+            canViewAll={canViewAllGrades}
+            canEdit={canEditGrades}
+          />
         </Suspense>
       ) : activeTab === 'participants' && canManage ? (
         <ParticipantsPanel courseId={course.id} />

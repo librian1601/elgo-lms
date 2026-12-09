@@ -386,6 +386,13 @@ func (s queries) GetEnrollmentByUser(ctx context.Context, courseID, userID uuid.
 	return Enrollment(row), translate("GetEnrollmentByUser", err)
 }
 
+// ListActiveStudentIDs returns the actively enrolled students of a live course,
+// oldest enrolment first.
+func (s queries) ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListActiveStudentIDs(ctx, courseID)
+	return ids, translate("ListActiveStudentIDs", err)
+}
+
 func (s queries) CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error) {
 	count, err := s.q.CountOccupiedSeats(ctx, courseID)
 	return count, translate("CountOccupiedSeats", err)

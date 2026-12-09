@@ -1,0 +1,92 @@
+package gradebook
+
+// The gradebook is fed by the events of other modules. Their typed events are
+// the only thing it takes from those packages: everything else goes through the
+// interfaces of service.go.
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+)
+
+// Bus is the part of *eventbus.Bus the subscriber needs.
+type Bus interface {
+	Subscribe(name string, handler eventbus.Handler) (unsubscribe func())
+}
+
+// Subscribe registers the gradebook on the bus:
+//
+//   - assignment.created gives the assignment its item before anyone is graded;
+//   - assignment.graded and quiz.graded record grades (see RecordGrade);
+//   - activity.deleted removes the item of a deleted assignment or quiz.
+//
+// Events are published after their transaction committed, and asynchronously:
+// handlers may run concurrently and in any order, which RecordGrade allows for.
+// The returned function removes the subscriptions.
+func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
+	unsubscribers := []func(){
+		bus.Subscribe(assignment.EventAssignmentCreated, s.onAssignmentCreated),
+		bus.Subscribe(assignment.EventAssignmentGraded, s.onAssignmentGraded),
+		bus.Subscribe(quiz.EventQuizGraded, s.onQuizGraded),
+		bus.Subscribe(activity.EventActivityDeleted, s.onActivityDeleted),
+	}
+	return func() {
+		for _, remove := range unsubscribers {
+			remove()
+		}
+	}
+}
+
+func unexpected(event eventbus.Event) error {
+	return fmt.Errorf("gradebook: unexpected payload %T for %s", event, event.EventName())
+}
+
+func (s *Service) onAssignmentCreated(ctx context.Context, event eventbus.Event) error {
+	created, ok := event.(assignment.AssignmentCreated)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.EnsureItem(ctx, SourceAssignment, created.CourseID, created.ActivityID, created.Title, created.MaxScore)
+}
+
+func (s *Service) onAssignmentGraded(ctx context.Context, event eventbus.Event) error {
+	graded, ok := event.(assignment.AssignmentGraded)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.RecordGrade(ctx, Grade{
+		SourceType: SourceAssignment, CourseID: graded.CourseID, ActivityID: graded.ActivityID,
+		RecordID: graded.SubmissionID, UserID: graded.UserID, Title: graded.Title,
+		Score: graded.Score, MaxScore: graded.MaxScore, GradedAt: graded.GradedAt,
+	})
+}
+
+func (s *Service) onQuizGraded(ctx context.Context, event eventbus.Event) error {
+	graded, ok := event.(quiz.QuizGraded)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.RecordGrade(ctx, Grade{
+		SourceType: SourceQuiz, CourseID: graded.CourseID, ActivityID: graded.ActivityID,
+		RecordID: graded.AttemptID, UserID: graded.UserID, Title: graded.Title,
+		Score: graded.Score, MaxScore: graded.MaxScore, GradedAt: graded.GradedAt,
+	})
+}
+
+func (s *Service) onActivityDeleted(ctx context.Context, event eventbus.Event) error {
+	deleted, ok := event.(activity.ActivityDeleted)
+	if !ok {
+		return unexpected(event)
+	}
+	switch deleted.Kind {
+	case SourceAssignment, SourceQuiz:
+		return s.RemoveSource(ctx, deleted.Kind, deleted.ActivityID)
+	default:
+		return nil
+	}
+}

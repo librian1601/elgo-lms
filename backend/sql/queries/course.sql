@@ -335,6 +335,14 @@ FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = @course_id AND e.user_id = @user_id;
 
+-- name: ListActiveStudentIDs :many
+-- The students of a live course whose enrolment is active, for the gradebook.
+SELECT e.user_id
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = @course_id AND e.role_slug = 'student' AND e.status = 'active'
+ORDER BY e.created_at, e.id;
+
 -- name: CountOccupiedSeats :one
 -- Students who hold a seat against max_students. Call it under LockCourse.
 SELECT COUNT(*)

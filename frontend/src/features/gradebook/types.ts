@@ -1,0 +1,22 @@
+import type { components } from '../../api/generated/schema.d.ts'
+
+type Schemas = components['schemas']
+
+export type GradeSourceType = Schemas['GradeSourceType']
+export type GradeLetter = Schemas['GradeLetter']
+export type GradeCategory = Schemas['GradeCategory']
+export type CreateGradeCategoryRequest = Schemas['CreateGradeCategoryRequest']
+export type UpdateGradeCategoryRequest = Schemas['UpdateGradeCategoryRequest']
+export type GradeItem = Schemas['GradeItem']
+export type CreateGradeItemRequest = Schemas['CreateGradeItemRequest']
+export type UpdateGradeItemRequest = Schemas['UpdateGradeItemRequest']
+export type SetGradeEntryRequest = Schemas['SetGradeEntryRequest']
+export type GradeEntry = Schemas['GradeEntry']
+export type GradebookItem = Schemas['GradebookItem']
+export type CategoryScore = Schemas['CategoryScore']
+export type GradebookStudent = Schemas['GradebookStudent']
+export type GradebookMatrix = Schemas['GradebookMatrix']
+export type StudentGradeCategory = Schemas['StudentGradeCategory']
+export type StudentGradeItem = Schemas['StudentGradeItem']
+export type StudentGradebook = Schemas['StudentGradebook']
+export type Participant = Schemas['Participant']
