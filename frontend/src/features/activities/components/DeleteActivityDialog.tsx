@@ -10,7 +10,8 @@ export interface DeleteActivityDialogProps {
 
 export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteActivityDialogProps) {
   const { remove } = useActivityMutations(activity.course_id)
-  const noun = activity.kind === 'assignment' ? 'tugas' : 'materi'
+  const noun =
+    activity.kind === 'assignment' ? 'tugas' : activity.kind === 'quiz' ? 'kuis' : 'materi'
 
   return (
     <ConfirmDialog
@@ -30,6 +31,12 @@ export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteAct
       {activity.kind === 'assignment' && (
         <p className="text-text-muted">
           Pengumpulan dan nilai peserta pada tugas ini tidak dapat lagi dibuka.
+        </p>
+      )}
+      {activity.kind === 'quiz' && (
+        <p className="text-text-muted">
+          Percobaan dan nilai peserta pada kuis ini tidak dapat lagi dibuka. Soalnya tetap ada di
+          Bank Soal.
         </p>
       )}
     </ConfirmDialog>

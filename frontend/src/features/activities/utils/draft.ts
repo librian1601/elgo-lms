@@ -1,3 +1,5 @@
+import { EMPTY_QUIZ_SETTINGS, toCreateQuiz } from '../../quizzes/utils/quizDraft.ts'
+import type { QuizSettingsDraft } from '../../quizzes/utils/quizDraft.ts'
 import type { ActivityChange, NewActivityInput } from '../hooks/useActivityQueries.ts'
 import type {
   ActivityDetail,
@@ -13,7 +15,7 @@ import {
   toLocalInput,
 } from './format.ts'
 
-export type DraftType = 'file' | 'url' | 'page' | 'assignment'
+export type DraftType = 'file' | 'url' | 'page' | 'assignment' | 'quiz'
 
 /** What the activity form holds, for every type. Inputs keep their text. */
 export interface ActivityDraft {
@@ -32,6 +34,8 @@ export interface ActivityDraft {
   readonly allowLate: boolean
   readonly lateCutoffAt: string
   readonly maxFileMb: string
+  /** Edited later on the quiz's own page, with EditQuizDialog. */
+  readonly quiz: QuizSettingsDraft
 }
 
 export const EMPTY_DRAFT: ActivityDraft = {
@@ -50,6 +54,7 @@ export const EMPTY_DRAFT: ActivityDraft = {
   allowLate: true,
   lateCutoffAt: '',
   maxFileMb: '10',
+  quiz: EMPTY_QUIZ_SETTINGS,
 }
 
 const toMbInput = (bytes: number): string => String(Math.round((bytes / BYTES_PER_MB) * 100) / 100)
@@ -143,6 +148,8 @@ export function toNewActivity(draft: ActivityDraft): NewActivityInput {
             : {}),
         },
       }
+    case 'quiz':
+      return { type: 'quiz', body: toCreateQuiz(base, draft.quiz) }
   }
 }
 

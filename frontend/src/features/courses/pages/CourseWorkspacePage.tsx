@@ -1,11 +1,14 @@
 import { ArrowLeft, LogIn } from 'lucide-react'
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
 import { buttonClassName, StatusIndicator } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
-import { useCanManageActivities } from '../../activities/hooks/useActivityPermissions.ts'
+import {
+  useCanManageActivities,
+  useCanManageQuizzes,
+} from '../../activities/hooks/useActivityPermissions.ts'
 import { CourseActions } from '../components/CourseActions.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
 import { ParticipantsPanel } from '../components/ParticipantsPanel.tsx'
@@ -20,6 +23,12 @@ import { buildCategoryTree } from '../utils/categoryTree.ts'
 import { COURSE_STATUS, toFormError, VISIBILITY_LABELS } from '../utils/format.ts'
 
 const FIRST_PARTICIPANTS_PAGE = { limit: PARTICIPANTS_PAGE_SIZE, offset: 0 }
+
+// Loaded on demand: it brings the content renderer, which most visits never need.
+const QuestionBankPanel = lazy(async () => {
+  const module = await import('../../quizzes/components/QuestionBankPanel.tsx')
+  return { default: module.QuestionBankPanel }
+})
 
 function BackToCatalog() {
   return (
@@ -75,10 +84,12 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
   // The server answers this only for people who may manage the course.
   const canManage = useEnrollmentsQuery(course.id, FIRST_PARTICIPANTS_PAGE).isSuccess
   const canManageActivities = useCanManageActivities(course.id, course.category_id)
+  const canManageQuizzes = useCanManageQuizzes(course.id, course.category_id)
   const canDelete = useCanDeleteCourse(course.id, category?.lineage ?? [course.category_id])
 
   const tabs = [
     { id: 'sections', label: 'Materi & Silabus' },
+    ...(canManageQuizzes ? [{ id: 'questions', label: 'Bank Soal' }] : []),
     ...(canManage ? [{ id: 'participants', label: 'Peserta' }] : []),
   ]
   const activeTab = params.get('tab') ?? 'sections'
@@ -126,6 +137,10 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
           canEdit={canManage}
           canManageActivities={canManageActivities}
         />
+      ) : activeTab === 'questions' && canManageQuizzes ? (
+        <Suspense fallback={<p className="text-sm text-text-muted">Memuat bank soal…</p>}>
+          <QuestionBankPanel courseId={course.id} />
+        </Suspense>
       ) : activeTab === 'participants' && canManage ? (
         <ParticipantsPanel courseId={course.id} />
       ) : (

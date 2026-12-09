@@ -1,0 +1,145 @@
+import { invalidField, parseDecimal, toLocalInput } from '../../activities/utils/format.ts'
+import type { CreateQuizRequest, QuizDetail, ShowResultsMode, UpdateQuizRequest } from '../types.ts'
+
+/** The settings of a quiz as the form holds them. Inputs keep their text. */
+export interface QuizSettingsDraft {
+  readonly instructions: string
+  /** Minutes; empty for no limit. */
+  readonly timeLimitMinutes: string
+  readonly openAt: string
+  readonly closeAt: string
+  readonly maxAttempts: string
+  readonly showResultsMode: ShowResultsMode
+  readonly maxScore: string
+  readonly shuffleQuestions: boolean
+  readonly shuffleOptions: boolean
+}
+
+export const EMPTY_QUIZ_SETTINGS: QuizSettingsDraft = {
+  instructions: '',
+  timeLimitMinutes: '60',
+  openAt: '',
+  closeAt: '',
+  maxAttempts: '1',
+  showResultsMode: 'immediately',
+  maxScore: '100',
+  shuffleQuestions: false,
+  shuffleOptions: false,
+}
+
+export function settingsFromQuiz(quiz: QuizDetail): QuizSettingsDraft {
+  return {
+    instructions: quiz.instructions,
+    timeLimitMinutes:
+      quiz.time_limit_seconds === undefined
+        ? ''
+        : String(Math.round((quiz.time_limit_seconds / 60) * 100) / 100),
+    openAt: toLocalInput(quiz.open_at),
+    closeAt: toLocalInput(quiz.close_at),
+    maxAttempts: String(quiz.max_attempts),
+    showResultsMode: quiz.show_results_mode,
+    maxScore: String(quiz.max_score),
+    shuffleQuestions: quiz.shuffle_questions,
+    shuffleOptions: quiz.shuffle_options,
+  }
+}
+
+const toIso = (local: string): string => new Date(local).toISOString()
+
+function parseTimeLimit(input: string): number | null {
+  if (input.trim() === '') {
+    return null
+  }
+  const minutes = parseDecimal(input)
+  const seconds = minutes === null ? 0 : Math.round(minutes * 60)
+  if (seconds < 1 || seconds > 365 * 24 * 3600) {
+    throw invalidField('time_limit_seconds', 'Isi durasi dalam menit, misalnya 90, atau kosongkan.')
+  }
+  return seconds
+}
+
+function parseMaxAttempts(input: string): number {
+  const value = Number(input.trim())
+  if (!Number.isInteger(value) || value < 1 || value > 100) {
+    throw invalidField('max_attempts', 'Isi bilangan bulat dari 1 sampai 100.')
+  }
+  return value
+}
+
+function parseMaxScore(input: string): number {
+  const value = parseDecimal(input)
+  if (value === null || value <= 0 || value > 9999.99) {
+    throw invalidField('max_score', 'Isi nilai maksimal di atas 0, misalnya 100.')
+  }
+  return value
+}
+
+function checkWindow(draft: QuizSettingsDraft): void {
+  if (draft.openAt !== '' && draft.closeAt !== '' && draft.closeAt < draft.openAt) {
+    throw invalidField('close_at', 'Waktu tutup tidak boleh lebih awal daripada waktu buka.')
+  }
+}
+
+export interface QuizBase {
+  readonly title: string
+  readonly summary: string
+  readonly is_visible: boolean
+}
+
+export function toCreateQuiz(base: QuizBase, draft: QuizSettingsDraft): CreateQuizRequest {
+  checkWindow(draft)
+  const timeLimit = parseTimeLimit(draft.timeLimitMinutes)
+  return {
+    ...base,
+    instructions: draft.instructions,
+    max_attempts: parseMaxAttempts(draft.maxAttempts),
+    shuffle_questions: draft.shuffleQuestions,
+    shuffle_options: draft.shuffleOptions,
+    show_results_mode: draft.showResultsMode,
+    max_score: parseMaxScore(draft.maxScore),
+    ...(timeLimit !== null ? { time_limit_seconds: timeLimit } : {}),
+    ...(draft.openAt !== '' ? { open_at: toIso(draft.openAt) } : {}),
+    ...(draft.closeAt !== '' ? { close_at: toIso(draft.closeAt) } : {}),
+  }
+}
+
+/** Undefined leaves a time unchanged, so that its seconds survive an edit. */
+function changedTime(next: string, original: string): string | null | undefined {
+  if (next === original) {
+    return undefined
+  }
+  return next === '' ? null : toIso(next)
+}
+
+/**
+ * Only what changed: the title, summary and visibility also need
+ * activity:manage, so they are left out when untouched.
+ */
+export function toUpdateQuiz(
+  base: QuizBase,
+  draft: QuizSettingsDraft,
+  originalBase: QuizBase,
+  original: QuizSettingsDraft,
+): UpdateQuizRequest {
+  checkWindow(draft)
+  const openAt = changedTime(draft.openAt, original.openAt)
+  const closeAt = changedTime(draft.closeAt, original.closeAt)
+  const timeLimit =
+    draft.timeLimitMinutes === original.timeLimitMinutes
+      ? undefined
+      : parseTimeLimit(draft.timeLimitMinutes)
+  return {
+    ...(base.title !== originalBase.title ? { title: base.title } : {}),
+    ...(base.summary !== originalBase.summary ? { summary: base.summary } : {}),
+    ...(base.is_visible !== originalBase.is_visible ? { is_visible: base.is_visible } : {}),
+    instructions: draft.instructions,
+    max_attempts: parseMaxAttempts(draft.maxAttempts),
+    shuffle_questions: draft.shuffleQuestions,
+    shuffle_options: draft.shuffleOptions,
+    show_results_mode: draft.showResultsMode,
+    max_score: parseMaxScore(draft.maxScore),
+    ...(timeLimit !== undefined ? { time_limit_seconds: timeLimit } : {}),
+    ...(openAt !== undefined ? { open_at: openAt } : {}),
+    ...(closeAt !== undefined ? { close_at: closeAt } : {}),
+  }
+}

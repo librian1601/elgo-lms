@@ -9,6 +9,9 @@ import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { useCourseQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { toFormError } from '../../courses/utils/format.ts'
+import { EditQuizDialog } from '../../quizzes/components/EditQuizDialog.tsx'
+import { QuizView } from '../../quizzes/components/QuizView.tsx'
+import { quizKeys } from '../../quizzes/hooks/useQuizQueries.ts'
 import { ActivityContent } from '../components/ActivityContent.tsx'
 import { AssignmentView } from '../components/AssignmentView.tsx'
 import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
@@ -42,6 +45,7 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
     await navigate(`/courses/${encodeURIComponent(activity.course_id)}`, { replace: true })
     client.removeQueries({ queryKey: activityKeys.detail(activity.id) })
     client.removeQueries({ queryKey: activityKeys.assignment(activity.id) })
+    client.removeQueries({ queryKey: quizKeys.detail(activity.id) })
   }
 
   return (
@@ -69,13 +73,15 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         )}
       </header>
 
-      {activity.kind !== 'assignment' ? (
+      {activity.kind !== 'assignment' && activity.kind !== 'quiz' ? (
         <ActivityContent activity={activity} />
       ) : course.isPending ? (
         // Who may grade depends on the course, so wait rather than flash a form.
         <p aria-live="polite" className="text-sm text-text-muted">
-          Memuat tugas…
+          {activity.kind === 'quiz' ? 'Memuat kuis…' : 'Memuat tugas…'}
         </p>
+      ) : activity.kind === 'quiz' ? (
+        <QuizView quizId={activity.id} courseId={activity.course_id} categoryId={categoryId} />
       ) : (
         <AssignmentView
           assignmentId={activity.id}
@@ -89,9 +95,16 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         context={{ courseId: activity.course_id, activityId: activity.id, kind: activity.kind }}
       />
 
-      {dialog === 'edit' && (
-        <EditActivityDialog activity={activity} onClose={() => setDialog(null)} />
-      )}
+      {dialog === 'edit' &&
+        (activity.kind === 'quiz' ? (
+          <EditQuizDialog
+            quizId={activity.id}
+            courseId={activity.course_id}
+            onClose={() => setDialog(null)}
+          />
+        ) : (
+          <EditActivityDialog activity={activity} onClose={() => setDialog(null)} />
+        ))}
       {dialog === 'delete' && (
         <DeleteActivityDialog
           activity={activity}
