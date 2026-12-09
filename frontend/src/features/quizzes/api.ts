@@ -1,0 +1,205 @@
+import { apiRequest } from '../../api/client.ts'
+import type { ApiRequestOptions } from '../../api/client.ts'
+import { isEmptyPayload } from '../../api/types.ts'
+import {
+  isAttempt,
+  isAttemptList,
+  isForceSubmitResult,
+  isQuestion,
+  isQuestionList,
+  isQuizDetail,
+  isRealtimeTicket,
+  isSaveResponsesResult,
+} from './guards.ts'
+import type {
+  Attempt,
+  AttemptList,
+  AttemptStatus,
+  CreateQuestionRequest,
+  CreateQuizRequest,
+  ForceSubmitRequest,
+  ForceSubmitResult,
+  GradeResponseRequest,
+  Question,
+  QuestionKind,
+  QuestionList,
+  QuizDetail,
+  RealtimeTicket,
+  SaveResponsesRequest,
+  SaveResponsesResult,
+  SetQuizQuestionsRequest,
+  UpdateQuestionRequest,
+  UpdateQuizRequest,
+} from './types.ts'
+
+const id = encodeURIComponent
+
+const questionPath = (questionId: string): string => `/api/v1/questions/${id(questionId)}`
+const quizPath = (quizId: string): string => `/api/v1/quizzes/${id(quizId)}`
+const attemptPath = (attemptId: string): string => `/api/v1/quiz-attempts/${id(attemptId)}`
+
+function read<T>(
+  path: string,
+  validate: ApiRequestOptions<T>['validate'],
+  signal?: AbortSignal,
+): Promise<T> {
+  return apiRequest<T>(path, { auth: true, signal, validate })
+}
+
+function send<T>(
+  method: 'POST' | 'PUT' | 'PATCH',
+  path: string,
+  validate: ApiRequestOptions<T>['validate'],
+  json?: unknown,
+  acceptedStatuses?: readonly number[],
+): Promise<T> {
+  return apiRequest<T>(path, {
+    method,
+    auth: true,
+    validate,
+    ...(json !== undefined ? { jsonBody: json } : {}),
+    ...(acceptedStatuses !== undefined ? { acceptedStatuses } : {}),
+  })
+}
+
+function pageQuery(params: Readonly<Record<string, string | number | undefined>>): string {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') {
+      query.set(key, String(value))
+    }
+  }
+  return query.toString()
+}
+
+// Question bank
+
+export interface ListQuestionsParams {
+  readonly limit: number
+  readonly offset: number
+  readonly kind?: QuestionKind
+  readonly tag?: string
+  readonly search?: string
+}
+
+export function listQuestions(
+  courseId: string,
+  params: ListQuestionsParams,
+  signal?: AbortSignal,
+): Promise<QuestionList> {
+  return read(
+    `/api/v1/courses/${id(courseId)}/questions?${pageQuery({ ...params })}`,
+    isQuestionList,
+    signal,
+  )
+}
+
+export function createQuestion(courseId: string, body: CreateQuestionRequest): Promise<Question> {
+  return send('POST', `/api/v1/courses/${id(courseId)}/questions`, isQuestion, body)
+}
+
+export function getQuestion(questionId: string, signal?: AbortSignal): Promise<Question> {
+  return read(questionPath(questionId), isQuestion, signal)
+}
+
+export function updateQuestion(questionId: string, body: UpdateQuestionRequest): Promise<Question> {
+  return send('PATCH', questionPath(questionId), isQuestion, body)
+}
+
+export async function deleteQuestion(questionId: string): Promise<void> {
+  await apiRequest<undefined>(questionPath(questionId), {
+    method: 'DELETE',
+    auth: true,
+    acceptedStatuses: [204],
+    validate: isEmptyPayload,
+  })
+}
+
+// Quizzes
+
+export function createQuiz(
+  courseId: string,
+  sectionId: string,
+  body: CreateQuizRequest,
+): Promise<QuizDetail> {
+  return send(
+    'POST',
+    `/api/v1/courses/${id(courseId)}/sections/${id(sectionId)}/quizzes`,
+    isQuizDetail,
+    body,
+  )
+}
+
+export function getQuiz(quizId: string, signal?: AbortSignal): Promise<QuizDetail> {
+  return read(quizPath(quizId), isQuizDetail, signal)
+}
+
+export function updateQuiz(quizId: string, body: UpdateQuizRequest): Promise<QuizDetail> {
+  return send('PATCH', quizPath(quizId), isQuizDetail, body)
+}
+
+export function setQuizQuestions(
+  quizId: string,
+  body: SetQuizQuestionsRequest,
+): Promise<QuizDetail> {
+  return send('PUT', `${quizPath(quizId)}/questions`, isQuizDetail, body)
+}
+
+// Attempts, autosave and grading
+
+/** Resumes the caller's open attempt (200) or starts a new one (201). */
+export function startQuizAttempt(quizId: string): Promise<Attempt> {
+  return send('POST', `${quizPath(quizId)}/attempts`, isAttempt, undefined, [200, 201])
+}
+
+export function getQuizAttempt(attemptId: string, signal?: AbortSignal): Promise<Attempt> {
+  return read(attemptPath(attemptId), isAttempt, signal)
+}
+
+/** The HTTP fallback of the WebSocket autosave: at most 100 answers per call. */
+export function saveQuizResponses(
+  attemptId: string,
+  body: SaveResponsesRequest,
+): Promise<SaveResponsesResult> {
+  return send('PUT', `${attemptPath(attemptId)}/responses`, isSaveResponsesResult, body)
+}
+
+export function submitQuizAttempt(attemptId: string): Promise<Attempt> {
+  return send('POST', `${attemptPath(attemptId)}/submit`, isAttempt)
+}
+
+export interface ListAttemptsParams {
+  readonly limit: number
+  readonly offset: number
+  readonly status?: AttemptStatus
+}
+
+export function listQuizAttempts(
+  quizId: string,
+  params: ListAttemptsParams,
+  signal?: AbortSignal,
+): Promise<AttemptList> {
+  return read(`${quizPath(quizId)}/attempts?${pageQuery({ ...params })}`, isAttemptList, signal)
+}
+
+export function gradeQuizResponse(
+  attemptId: string,
+  questionId: string,
+  body: GradeResponseRequest,
+): Promise<Attempt> {
+  return send(
+    'PUT',
+    `${attemptPath(attemptId)}/responses/${id(questionId)}/grade`,
+    isAttempt,
+    body,
+  )
+}
+
+export function forceSubmitQuiz(quizId: string, body: ForceSubmitRequest): Promise<ForceSubmitResult> {
+  return send('POST', `${quizPath(quizId)}/force-submit`, isForceSubmitResult, body)
+}
+
+/** A single-use credential for the exam WebSocket; fetch one per connection. */
+export function issueQuizAttemptTicket(attemptId: string): Promise<RealtimeTicket> {
+  return send('POST', `${attemptPath(attemptId)}/ws-ticket`, isRealtimeTicket)
+}

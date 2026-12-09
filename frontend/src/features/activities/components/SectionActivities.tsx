@@ -5,6 +5,7 @@ import {
   ClipboardList,
   FileText,
   Link2,
+  ListChecks,
   Pencil,
   Plus,
   Trash2,
@@ -14,6 +15,7 @@ import { Link } from 'react-router'
 import { Button, StatusIndicator } from '../../../components/ui/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
+import { EditQuizDialog } from '../../quizzes/components/EditQuizDialog.tsx'
 import { useActivityMutations } from '../hooks/useActivityQueries.ts'
 import type { Activity } from '../types.ts'
 import { activityKindLabel, activityRoute, formatBytes } from '../utils/format.ts'
@@ -25,11 +27,13 @@ function KindIcon({ activity }: { readonly activity: Activity }) {
   const Icon =
     activity.kind === 'assignment'
       ? ClipboardList
-      : activity.kind === 'page'
-        ? BookOpenText
-        : activity.resource?.resource_type === 'url'
-          ? Link2
-          : FileText
+      : activity.kind === 'quiz'
+        ? ListChecks
+        : activity.kind === 'page'
+          ? BookOpenText
+          : activity.resource?.resource_type === 'url'
+            ? Link2
+            : FileText
   return <Icon className="mt-1 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
 }
 
@@ -150,11 +154,11 @@ export function SectionActivities({
           variant="ghost"
           size="sm"
           className="-ml-2.5"
-          aria-label={`Tambah materi atau tugas ke ${sectionTitle}`}
+          aria-label={`Tambah materi, tugas, atau kuis ke ${sectionTitle}`}
           onClick={() => setAdding(true)}
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Tambah Materi / Tugas</span>
+          <span>Tambah Materi / Tugas / Kuis</span>
         </Button>
       )}
 
@@ -166,9 +170,16 @@ export function SectionActivities({
           onClose={() => setAdding(false)}
         />
       )}
-      {editing !== null && (
-        <EditActivityDialog activity={editing} onClose={() => setEditing(null)} />
-      )}
+      {editing !== null &&
+        (editing.kind === 'quiz' ? (
+          <EditQuizDialog
+            quizId={editing.id}
+            courseId={courseId}
+            onClose={() => setEditing(null)}
+          />
+        ) : (
+          <EditActivityDialog activity={editing} onClose={() => setEditing(null)} />
+        ))}
       {deleting !== null && (
         <DeleteActivityDialog activity={deleting} onClose={() => setDeleting(null)} />
       )}

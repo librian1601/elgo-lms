@@ -99,6 +99,24 @@ const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   'is lower than a score already given': 'Lebih rendah daripada nilai yang sudah diberikan.',
   'must be between 1 byte and 25 MiB': 'Batas ukuran harus antara 1 byte dan 25 MB.',
   'must not be before due_at': 'Tidak boleh lebih awal daripada tenggat.',
+  // Quizzes and the question bank.
+  'must not be before open_at': 'Tidak boleh lebih awal daripada waktu dibuka.',
+  'must be between 1 and 100': 'Isi bilangan bulat dari 1 sampai 100.',
+  'must be between 1 second and 365 days': 'Isi durasi antara 1 detik dan 365 hari.',
+  'must be immediately, after_close or never': 'Pilih kapan hasil ditampilkan.',
+  'must be between 0 and the points of the question':
+    'Poin harus antara 0 dan poin maksimal soal.',
+  'at most 20 tags': 'Maksimal 20 tag.',
+  'each tag must have 1 to 50 characters': 'Setiap tag berisi 1 sampai 50 karakter.',
+  'needs 2 to 50 options': 'Isi 2 sampai 50 opsi.',
+  'every option needs a text': 'Setiap opsi harus berisi teks.',
+  'ids must be unique': 'Setiap opsi harus unik.',
+  'must be the id of one of the options': 'Tandai satu opsi sebagai jawaban benar.',
+  'needs at least one option': 'Tandai minimal satu opsi benar.',
+  'must list ids of the options': 'Jawaban benar harus berupa opsi yang ada.',
+  'must not repeat an option': 'Satu opsi tercantum dua kali.',
+  'lists a question twice': 'Satu soal tercantum dua kali.',
+  'at most 500 questions': 'Maksimal 500 soal dalam satu kuis.',
 }
 
 /**

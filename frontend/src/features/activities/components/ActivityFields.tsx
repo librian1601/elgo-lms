@@ -1,4 +1,5 @@
 import { Checkbox, FileInput, Input, Select, Textarea } from '../../../components/ui/index.ts'
+import { QuizSettingsFields } from '../../quizzes/components/QuizSettingsFields.tsx'
 import type { ActivityDraft } from '../utils/draft.ts'
 import { SUBMISSION_TYPE_LABELS } from '../utils/format.ts'
 
@@ -110,6 +111,14 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
 
       {draft.type === 'assignment' && (
         <AssignmentFields draft={draft} onChange={onChange} errors={errors} />
+      )}
+
+      {draft.type === 'quiz' && (
+        <QuizSettingsFields
+          value={draft.quiz}
+          onChange={(changes) => onChange({ quiz: { ...draft.quiz, ...changes } })}
+          errors={errors}
+        />
       )}
 
       <Checkbox

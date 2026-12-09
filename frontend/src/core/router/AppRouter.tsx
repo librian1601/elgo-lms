@@ -18,6 +18,12 @@ const ActivityDetailPage = lazy(async () => {
   return { default: module.ActivityDetailPage }
 })
 
+// Also on demand, and outside the app shell: an exam runs without distractions.
+const ExamRunnerPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/ExamRunnerPage.tsx')
+  return { default: module.ExamRunnerPage }
+})
+
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -29,6 +35,20 @@ export function AppRouter() {
           <Route path="/courses/:id" element={<CourseWorkspacePage />} />
         </Route>
         <Route element={<ProtectedRoute />}>
+          <Route
+            path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId"
+            element={
+              <Suspense
+                fallback={
+                  <div className="flex min-h-svh items-center justify-center bg-bg px-6">
+                    <p className="text-sm text-text-muted">Menyiapkan ujian…</p>
+                  </div>
+                }
+              >
+                <ExamRunnerPage />
+              </Suspense>
+            }
+          />
           <Route element={<AppShell />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route

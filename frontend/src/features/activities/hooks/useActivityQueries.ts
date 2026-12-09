@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../core/auth/index.ts'
 import { courseKeys } from '../../courses/hooks/useCourseQueries.ts'
+import { createQuiz } from '../../quizzes/api.ts'
+import type { CreateQuizRequest } from '../../quizzes/types.ts'
 import * as api from '../api.ts'
 import type {
   Activity,
@@ -64,6 +66,7 @@ export type NewActivityInput =
   | { readonly type: 'json'; readonly body: CreateActivityRequest }
   | { readonly type: 'file'; readonly body: NewFileActivity }
   | { readonly type: 'assignment'; readonly body: CreateAssignmentRequest }
+  | { readonly type: 'quiz'; readonly body: CreateQuizRequest }
 
 export type ActivityChange =
   | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
@@ -82,13 +85,16 @@ export function useActivityMutations(courseId: string) {
       }: {
         sectionId: string
         input: NewActivityInput
-      }): Promise<void> => {
-        if (input.type === 'file') {
-          await api.uploadFileActivity(courseId, sectionId, input.body)
-        } else if (input.type === 'assignment') {
-          await api.createAssignment(courseId, sectionId, input.body)
-        } else {
-          await api.createActivity(courseId, sectionId, input.body)
+      }): Promise<string> => {
+        switch (input.type) {
+          case 'file':
+            return (await api.uploadFileActivity(courseId, sectionId, input.body)).id
+          case 'assignment':
+            return (await api.createAssignment(courseId, sectionId, input.body)).id
+          case 'quiz':
+            return (await createQuiz(courseId, sectionId, input.body)).id
+          case 'json':
+            return (await api.createActivity(courseId, sectionId, input.body)).id
         }
       },
       onSuccess: refreshList,

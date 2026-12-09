@@ -1,0 +1,104 @@
+import { useEffect, useRef } from 'react'
+import { cn } from '../../../../components/ui/index.ts'
+
+export type NavigatorMark = 'unanswered' | 'answered' | 'unsynced' | 'rejected'
+
+export interface NavigatorItem {
+  readonly questionId: string
+  readonly mark: NavigatorMark
+}
+
+const MARK_LABELS: Readonly<Record<NavigatorMark, string>> = {
+  unanswered: 'belum dijawab',
+  answered: 'sudah dijawab dan tersimpan',
+  unsynced: 'sudah dijawab, menunggu sinkronisasi',
+  rejected: 'jawaban ditolak server',
+}
+
+export interface QuestionNavigatorProps {
+  readonly items: readonly NavigatorItem[]
+  readonly activeIndex: number
+  readonly onSelect: (index: number) => void
+  /** A grid beside the question, or a scrolling strip under the header. */
+  readonly layout: 'grid' | 'strip'
+}
+
+/** Numbered buttons for every question, marked by state. */
+export function QuestionNavigator({ items, activeIndex, onSelect, layout }: QuestionNavigatorProps) {
+  const activeRef = useRef<HTMLButtonElement>(null)
+
+  // Keep the current number in sight in the strip as the student moves on.
+  useEffect(() => {
+    if (layout === 'strip') {
+      activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    }
+  }, [activeIndex, layout])
+
+  return (
+    <ol
+      className={cn(
+        layout === 'grid'
+          ? 'grid grid-cols-5 gap-2'
+          : 'flex gap-2 overflow-x-auto overscroll-x-contain px-0.5 py-2',
+      )}
+    >
+      {items.map((item, index) => {
+        const active = index === activeIndex
+        const answered = item.mark !== 'unanswered'
+        return (
+          <li key={item.questionId} className={layout === 'strip' ? 'shrink-0' : undefined}>
+            <button
+              ref={active ? activeRef : undefined}
+              type="button"
+              aria-current={active ? 'step' : undefined}
+              aria-label={`Soal ${index + 1}, ${MARK_LABELS[item.mark]}`}
+              onClick={() => onSelect(index)}
+              className={cn(
+                'relative flex h-9 cursor-pointer items-center justify-center rounded-sm border font-mono text-sm tabular-nums transition-colors',
+                'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                layout === 'grid' ? 'w-full' : 'w-9',
+                answered
+                  ? 'border-primary bg-primary text-primary-foreground hover:border-primary-hover hover:bg-primary-hover'
+                  : 'border-border bg-surface text-text-muted hover:border-text-muted hover:text-foreground',
+                active && 'font-semibold ring-2 ring-foreground ring-offset-2 ring-offset-bg',
+              )}
+            >
+              {index + 1}
+              {(item.mark === 'unsynced' || item.mark === 'rejected') && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full ring-2 ring-bg',
+                    item.mark === 'rejected' ? 'bg-danger' : 'bg-accent',
+                  )}
+                />
+              )}
+            </button>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** What the marks of the navigator mean. */
+export function NavigatorLegend() {
+  return (
+    <ul className="space-y-1.5 text-xs text-text-muted">
+      <li className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-xs border border-border bg-surface" />
+        Belum dijawab
+      </li>
+      <li className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-xs border border-primary bg-primary" />
+        Sudah dijawab
+      </li>
+      <li className="flex items-center gap-2">
+        <span aria-hidden="true" className="flex h-3 w-3 shrink-0 items-center justify-center">
+          <span className="h-2 w-2 rounded-full bg-accent" />
+        </span>
+        Tersimpan di perangkat, belum terkirim
+      </li>
+    </ul>
+  )
+}

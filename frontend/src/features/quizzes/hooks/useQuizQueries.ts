@@ -1,0 +1,149 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { activityKeys, useViewerId } from '../../activities/hooks/useActivityQueries.ts'
+import * as api from '../api.ts'
+import type { ListAttemptsParams, ListQuestionsParams } from '../api.ts'
+import type {
+  CreateQuestionRequest,
+  GradeResponseRequest,
+  QuizDetail,
+  SetQuizQuestionsRequest,
+  UpdateQuestionRequest,
+  UpdateQuizRequest,
+} from '../types.ts'
+
+export const quizKeys = {
+  questions: (courseId: string) => ['quizzes', 'questions', courseId] as const,
+  detail: (quizId: string) => ['quizzes', 'detail', quizId] as const,
+  attempts: (quizId: string) => ['quizzes', 'attempts', quizId] as const,
+  attempt: (attemptId: string) => ['quizzes', 'attempt', attemptId] as const,
+}
+
+// Question bank
+
+export function useQuestionsQuery(courseId: string, params: ListQuestionsParams, enabled = true) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...quizKeys.questions(courseId), viewer, params],
+    queryFn: ({ signal }) => api.listQuestions(courseId, params, signal),
+    enabled: enabled && viewer !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  })
+}
+
+export function useQuestionMutations(courseId: string) {
+  const client = useQueryClient()
+  const refresh = () => client.invalidateQueries({ queryKey: quizKeys.questions(courseId) })
+  return {
+    create: useMutation({
+      mutationFn: (body: CreateQuestionRequest) => api.createQuestion(courseId, body),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: UpdateQuestionRequest }) =>
+        api.updateQuestion(id, body),
+      // A quiz lists its questions with their current text.
+      onSuccess: () =>
+        Promise.all([refresh(), client.invalidateQueries({ queryKey: ['quizzes', 'detail'] })]),
+    }),
+    remove: useMutation({ mutationFn: api.deleteQuestion, onSuccess: refresh }),
+  }
+}
+
+// Quizzes
+
+export function useQuizQuery(quizId: string, enabled = true) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...quizKeys.detail(quizId), viewer],
+    queryFn: ({ signal }) => api.getQuiz(quizId, signal),
+    enabled: enabled && viewer !== null,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+}
+
+export function useQuizMutations(quizId: string, courseId: string) {
+  const client = useQueryClient()
+  const viewer = useViewerId()
+  const store = (quiz: QuizDetail) => {
+    client.setQueryData([...quizKeys.detail(quizId), viewer], quiz)
+    return Promise.all([
+      client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
+      client.invalidateQueries({ queryKey: activityKeys.detail(quizId) }),
+      client.invalidateQueries({ queryKey: activityKeys.list(courseId) }),
+    ])
+  }
+  return {
+    update: useMutation({
+      mutationFn: (body: UpdateQuizRequest) => api.updateQuiz(quizId, body),
+      onSuccess: store,
+    }),
+    setQuestions: useMutation({
+      mutationFn: (body: SetQuizQuestionsRequest) => api.setQuizQuestions(quizId, body),
+      onSuccess: store,
+      // A refusal (the quiz has attempts) may mean the shown list is outdated.
+      onError: () => client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
+    }),
+  }
+}
+
+export function useStartAttemptMutation(quizId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.startQuizAttempt(quizId),
+    onSettled: () => client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
+  })
+}
+
+// Monitoring and grading
+
+export function useQuizAttemptsQuery(quizId: string, params: ListAttemptsParams, enabled = true) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...quizKeys.attempts(quizId), viewer, params],
+    queryFn: ({ signal }) => api.listQuizAttempts(quizId, params, signal),
+    enabled: enabled && viewer !== null,
+    placeholderData: keepPreviousData,
+    // A live view of who is still writing.
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+}
+
+export function useAttemptQuery(attemptId: string) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...quizKeys.attempt(attemptId), viewer],
+    queryFn: ({ signal }) => api.getQuizAttempt(attemptId, signal),
+    enabled: viewer !== null,
+    retry: false,
+  })
+}
+
+export function useGradeResponseMutation(quizId: string, attemptId: string) {
+  const client = useQueryClient()
+  const viewer = useViewerId()
+  return useMutation({
+    mutationFn: ({ questionId, body }: { questionId: string; body: GradeResponseRequest }) =>
+      api.gradeQuizResponse(attemptId, questionId, body),
+    onSuccess: (attempt) => {
+      client.setQueryData([...quizKeys.attempt(attemptId), viewer], attempt)
+      return client.invalidateQueries({ queryKey: quizKeys.attempts(quizId) })
+    },
+  })
+}
+
+export function useForceSubmitMutation(quizId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (attemptIds?: readonly string[]) =>
+      api.forceSubmitQuiz(quizId, attemptIds === undefined ? {} : { attempt_ids: [...attemptIds] }),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: quizKeys.attempts(quizId) }),
+        client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
+      ]),
+  })
+}
