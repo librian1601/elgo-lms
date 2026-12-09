@@ -14,6 +14,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -38,7 +39,8 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	router := chi.NewRouter()
 	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false), course.NewHandler(nil),
-		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil), nil),
+		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
+		gradebook.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
 	registered := map[string]bool{}
@@ -72,8 +74,9 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk: %v", err)
 	}
-	if protected != 58 {
-		t.Errorf("protected routes = %d, want 58", protected)
+	// 58 before the 10 operations of the gradebook.
+	if protected != 68 {
+		t.Errorf("protected routes = %d, want 68", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

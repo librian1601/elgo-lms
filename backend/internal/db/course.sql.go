@@ -678,6 +678,35 @@ func (q *Queries) GetSection(ctx context.Context, arg GetSectionParams) (GetSect
 	return i, err
 }
 
+const listActiveStudentIDs = `-- name: ListActiveStudentIDs :many
+SELECT e.user_id
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = $1 AND e.role_slug = 'student' AND e.status = 'active'
+ORDER BY e.created_at, e.id
+`
+
+// The students of a live course whose enrolment is active, for the gradebook.
+func (q *Queries) ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActiveStudentIDs, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCategories = `-- name: ListCategories :many
 
 

@@ -147,6 +147,73 @@ export async function apiRequest<T>(
   return payload
 }
 
+export interface DownloadedFile {
+  readonly blob: Blob
+  /** The server's name for the file, when the response lets the page read it. */
+  readonly filename: string | null
+}
+
+const FILENAME_STAR = /filename\*\s*=\s*UTF-8''([^;]+)/i
+const FILENAME_PLAIN = /filename\s*=\s*"((?:[^"\\]|\\.)*)"|filename\s*=\s*([^;\s]+)/i
+
+function filenameOf(disposition: string | null): string | null {
+  if (disposition === null) {
+    return null
+  }
+  const encoded = FILENAME_STAR.exec(disposition)?.[1]
+  if (encoded !== undefined) {
+    try {
+      return decodeURIComponent(encoded.trim())
+    } catch {
+      // Fall through to the plain name.
+    }
+  }
+  const plain = FILENAME_PLAIN.exec(disposition)
+  const name = plain?.[1]?.replace(/\\(.)/g, '$1') ?? plain?.[2]
+  return name === undefined || name === '' ? null : name
+}
+
+/**
+ * Reads an authenticated file into memory, refreshing the session once as
+ * apiRequest does. The token travels in a header, never in a link.
+ */
+export async function apiDownload(
+  path: string,
+  options: { readonly accept: string; readonly signal?: AbortSignal },
+): Promise<DownloadedFile> {
+  const request = (token: string | null): Promise<Response> => {
+    const headers = new Headers({ Accept: options.accept })
+    if (token !== null) {
+      headers.set('Authorization', `Bearer ${token}`)
+    }
+    return executeFetch(path, {
+      method: 'GET',
+      headers,
+      body: undefined,
+      credentials: undefined,
+      signal: options.signal,
+    })
+  }
+
+  const initialToken = useAuthStore.getState().accessToken
+  let response = await request(initialToken)
+  if (response.status === 401) {
+    response = await request(await refreshSessionSingleFlight(initialToken))
+    if (response.status === 401) {
+      const retryPayload = await readJsonSafely(response)
+      clearSessionAndBroadcast('Your session has ended. Please sign in again.')
+      throw toApiError(response.status, retryPayload)
+    }
+  }
+  if (!response.ok) {
+    throw toApiError(response.status, await readJsonSafely(response))
+  }
+  return {
+    blob: await response.blob(),
+    filename: filenameOf(response.headers.get('Content-Disposition')),
+  }
+}
+
 export const healthQueryKey = ['system', 'health'] as const
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {

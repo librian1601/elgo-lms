@@ -6,7 +6,8 @@ import { buildCategoryTree } from '../../courses/utils/categoryTree.ts'
 /*
  * As in useCoursePermissions: /me lists capabilities for the system context
  * only, so this mirrors which seeded roles carry activity:manage,
- * assignment:grade, quiz:manage and quiz:grade (00002_seed_iam_rbac.sql). It
+ * assignment:grade, quiz:manage, quiz:grade, gradebook:view_all and
+ * gradebook:edit (00002_seed_iam_rbac.sql). It
  * only decides what to show; the server enforces every action.
  */
 const TEACHING_ROLES: ReadonlySet<string> = new Set(['system_admin', 'teacher'])
@@ -25,7 +26,13 @@ function useCategoryLineage(categoryId: string | undefined): readonly string[] {
   }, [query.data, categoryId])
 }
 
-type TeachingCapability = 'activity:manage' | 'assignment:grade' | 'quiz:manage' | 'quiz:grade'
+type TeachingCapability =
+  | 'activity:manage'
+  | 'assignment:grade'
+  | 'quiz:manage'
+  | 'quiz:grade'
+  | 'gradebook:view_all'
+  | 'gradebook:edit'
 
 function useTeachingCapability(
   capability: TeachingCapability,
@@ -63,6 +70,14 @@ export function useCanManageQuizzes(courseId: string, categoryId: string | undef
 
 export function useCanGradeQuizzes(courseId: string, categoryId: string | undefined): boolean {
   return useTeachingCapability('quiz:grade', courseId, categoryId)
+}
+
+export function useCanViewAllGrades(courseId: string, categoryId: string | undefined): boolean {
+  return useTeachingCapability('gradebook:view_all', courseId, categoryId)
+}
+
+export function useCanEditGrades(courseId: string, categoryId: string | undefined): boolean {
+  return useTeachingCapability('gradebook:edit', courseId, categoryId)
 }
 
 export function useIsStudentOf(courseId: string): boolean {

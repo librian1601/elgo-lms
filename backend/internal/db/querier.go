@@ -56,6 +56,9 @@ type Querier interface {
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (CreateCategoryRow, error)
 	CreateCourse(ctx context.Context, arg CreateCourseParams) (CreateCourseRow, error)
 	CreateEnrollment(ctx context.Context, arg CreateEnrollmentParams) (CreateEnrollmentRow, error)
+	CreateGradeCategory(ctx context.Context, arg CreateGradeCategoryParams) (CreateGradeCategoryRow, error)
+	// A nil position appends the item.
+	CreateManualGradeItem(ctx context.Context, arg CreateManualGradeItemParams) (CreateManualGradeItemRow, error)
 	// Queries owned by modules/quiz: questions, quizzes, quiz_questions,
 	// quiz_attempts and quiz_responses. The parent activities row belongs to
 	// modules/activity, which also answers whether a quiz was deleted.
@@ -74,12 +77,20 @@ type Querier interface {
 	CreateRoleAssignment(ctx context.Context, arg CreateRoleAssignmentParams) (time.Time, error)
 	// Appends. The caller holds LockCourse, so positions cannot collide.
 	CreateSection(ctx context.Context, arg CreateSectionParams) (CreateSectionRow, error)
+	// Returns no row when the source already has an item: concurrent events of one
+	// activity create it once.
+	CreateSourceGradeItem(ctx context.Context, arg CreateSourceGradeItemParams) (CreateSourceGradeItemRow, error)
 	CreateSubmission(ctx context.Context, arg CreateSubmissionParams) (CreateSubmissionRow, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
 	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
+	// Its items stay, without a category.
+	DeleteGradeCategory(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteGradeItem(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteSection(ctx context.Context, arg DeleteSectionParams) (int64, error)
+	DeleteSourceGradeItems(ctx context.Context, arg DeleteSourceGradeItemsParams) (int64, error)
+	FindSourceGradeItem(ctx context.Context, arg FindSourceGradeItemParams) (FindSourceGradeItemRow, error)
 	GetActivity(ctx context.Context, id uuid.UUID) (GetActivityRow, error)
 	GetActivityCourseID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetActivityPage(ctx context.Context, activityID uuid.UUID) (ActivityPage, error)
@@ -96,6 +107,8 @@ type Querier interface {
 	GetCourseCategoryID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error)
 	GetEnrollmentByUser(ctx context.Context, arg GetEnrollmentByUserParams) (GetEnrollmentByUserRow, error)
+	GetGradeCategory(ctx context.Context, id uuid.UUID) (GetGradeCategoryRow, error)
+	GetGradeItem(ctx context.Context, id uuid.UUID) (GetGradeItemRow, error)
 	// 0 when nothing has been graded.
 	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
 	// Served by uq_quiz_attempts_active_user.
@@ -133,6 +146,8 @@ type Querier interface {
 	IsSessionActive(ctx context.Context, arg IsSessionActiveParams) (bool, error)
 	// 0 before the first attempt.
 	LastAttemptNumber(ctx context.Context, arg LastAttemptNumberParams) (int32, error)
+	// The students of a live course whose enrolment is active, for the gradebook.
+	ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Queries owned by modules/course: categories, courses, course_sections and
 	// enrollments.
 	//
@@ -150,12 +165,24 @@ type Querier interface {
 	// The given categories and everything below them.
 	ListCategorySubtreeIDs(ctx context.Context, arg ListCategorySubtreeIDsParams) ([]uuid.UUID, error)
 	ListCourseActivities(ctx context.Context, courseID uuid.UUID) ([]ListCourseActivitiesRow, error)
+	ListCourseGradeEntries(ctx context.Context, courseID uuid.UUID) ([]ListCourseGradeEntriesRow, error)
 	ListCourseResources(ctx context.Context, courseID uuid.UUID) ([]ActivityResource, error)
 	// A course is listed if it is public and published, or if the viewer may see it
 	// anyway. The nil viewer_id and empty arrays describe an anonymous caller.
 	ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error)
 	// Enrollments -----------------------------------------------------------------
 	ListEnrollments(ctx context.Context, arg ListEnrollmentsParams) ([]ListEnrollmentsRow, error)
+	// Queries owned by modules/gradebook: grade_categories, grade_items,
+	// grade_entries and grade_entry_sources. Courses, enrolments and users are
+	// asked for through the module's interfaces, never joined here.
+	//
+	// Lock order inside a transaction: grade item row (FOR SHARE, or FOR UPDATE to
+	// change it), then entry slot (advisory), then entry source rows, then entry
+	// rows.
+	// Categories ------------------------------------------------------------------
+	ListGradeCategories(ctx context.Context, courseID uuid.UUID) ([]ListGradeCategoriesRow, error)
+	// Items -----------------------------------------------------------------------
+	ListGradeItems(ctx context.Context, courseID uuid.UUID) ([]ListGradeItemsRow, error)
 	ListMyCourses(ctx context.Context, arg ListMyCoursesParams) ([]ListMyCoursesRow, error)
 	// An empty ids lists every open attempt of the quiz.
 	ListOpenAttemptIDs(ctx context.Context, arg ListOpenAttemptIDsParams) ([]uuid.UUID, error)
@@ -185,6 +212,7 @@ type Querier interface {
 	// The contexts in which a user holds a capability. Inactive and deleted users
 	// hold none.
 	ListUserCapabilityScopes(ctx context.Context, arg ListUserCapabilityScopesParams) ([]ListUserCapabilityScopesRow, error)
+	ListUserGradeEntries(ctx context.Context, arg ListUserGradeEntriesParams) ([]ListUserGradeEntriesRow, error)
 	ListUserRoleAssignments(ctx context.Context, userID uuid.UUID) ([]ListUserRoleAssignmentsRow, error)
 	ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]ListUserSummariesRow, error)
 	ListUserSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
@@ -214,6 +242,13 @@ type Querier interface {
 	// The live questions of a course among ids. FOR SHARE keeps them from being
 	// deleted, or soft-deleted, until the quiz that lists them is committed.
 	LockCourseQuestionsForShare(ctx context.Context, arg LockCourseQuestionsForShareParams) ([]LockCourseQuestionsForShareRow, error)
+	// Entries ---------------------------------------------------------------------
+	// Serializes the source records of one user for one item, including the first,
+	// when there is no row to lock yet.
+	LockGradeEntrySlot(ctx context.Context, lockName string) error
+	// Keeps max_score still while a score on its scale is written.
+	LockGradeItemForShare(ctx context.Context, id uuid.UUID) (LockGradeItemForShareRow, error)
+	LockGradeItemForUpdate(ctx context.Context, id uuid.UUID) (LockGradeItemForUpdateRow, error)
 	// Blocks quiz edits that would add the question until the caller commits.
 	LockQuestion(ctx context.Context, id uuid.UUID) (LockQuestionRow, error)
 	// Keeps the settings and the question list still while an attempt starts.
@@ -243,12 +278,22 @@ type Querier interface {
 	// before their section is deleted, which would delete the attempts with it.
 	// Served by idx_quiz_attempts_quiz_status.
 	QuizzesHaveAttempts(ctx context.Context, quizIds []uuid.UUID) (bool, error)
+	// Derives raw_score from the entry's source records: their highest percentage,
+	// on the scale of the item. Leaves the override and the feedback alone. Call it
+	// under LockGradeEntrySlot, after a record was written.
+	RefreshGradeEntryRawScore(ctx context.Context, arg RefreshGradeEntryRawScoreParams) (RefreshGradeEntryRawScoreRow, error)
+	// Follows the title of the activity. Locks the row only when it changes.
+	RenameSourceGradeItem(ctx context.Context, arg RenameSourceGradeItemParams) error
 	// One statement, so the new order appears atomically.
 	ReorderActivities(ctx context.Context, arg ReorderActivitiesParams) (int64, error)
 	// One statement, so the new order appears atomically.
 	ReorderSections(ctx context.Context, arg ReorderSectionsParams) (int64, error)
 	// A graded submission is never overwritten.
 	ReplaceSubmission(ctx context.Context, arg ReplaceSubmissionParams) (ReplaceSubmissionRow, error)
+	// Keeps the percentages of the item's scores when its max_score changes. Call
+	// it under LockGradeItemForUpdate.
+	// CAST(...) rather than ::numeric: sqlc mangles `@a::numeric / @b::numeric`.
+	RescaleGradeEntries(ctx context.Context, arg RescaleGradeEntriesParams) error
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
@@ -256,6 +301,8 @@ type Querier interface {
 	// Idempotent autosave: a replayed or late answer, with a seq that is not
 	// higher than the stored one, changes nothing and returns no row.
 	SaveResponse(ctx context.Context, arg SaveResponseParams) (SaveResponseRow, error)
+	// Sets or clears the teacher's override and feedback. Leaves raw_score alone.
+	SetGradeEntryOverride(ctx context.Context, arg SetGradeEntryOverrideParams) (SetGradeEntryOverrideRow, error)
 	SoftDeleteActivity(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteCategory(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteCourse(ctx context.Context, id uuid.UUID) (int64, error)
@@ -268,10 +315,15 @@ type Querier interface {
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (UpdateCategoryRow, error)
 	UpdateCourse(ctx context.Context, arg UpdateCourseParams) (UpdateCourseRow, error)
 	UpdateEnrollment(ctx context.Context, arg UpdateEnrollmentParams) (UpdateEnrollmentRow, error)
+	UpdateGradeCategory(ctx context.Context, arg UpdateGradeCategoryParams) (UpdateGradeCategoryRow, error)
+	UpdateGradeItem(ctx context.Context, arg UpdateGradeItemParams) (UpdateGradeItemRow, error)
 	UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (UpdateQuestionRow, error)
 	UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQuizRow, error)
 	UpdateSection(ctx context.Context, arg UpdateSectionParams) (UpdateSectionRow, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
+	// Records a grade unless the stored grade of the record is newer: delivery is
+	// asynchronous and unordered. Returns no row for an outdated grade.
+	UpsertGradeEntrySource(ctx context.Context, arg UpsertGradeEntrySourceParams) (UpsertGradeEntrySourceRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

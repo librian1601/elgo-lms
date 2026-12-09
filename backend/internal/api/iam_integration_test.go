@@ -37,6 +37,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -244,6 +245,16 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Tickets:    tickets,
 		Logger:     logger,
 	})
+	gradebookService := gradebook.NewService(gradebook.Dependencies{
+		Store:      gradebook.NewRepository(pool),
+		Courses:    NewGradebookCourses(courseRepo),
+		Roster:     NewGradebookRoster(courseRepo),
+		Directory:  NewGradebookDirectory(repo),
+		Activities: NewGradebookActivities(activityService),
+		Authorizer: checker,
+		Logger:     logger,
+	})
+	t.Cleanup(gradebookService.Subscribe(bus))
 	live := quiz.NewLive(quizService)
 	hub.SetHooks(live.Hooks())
 	socket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
@@ -266,6 +277,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),
+		gradebook.NewHandler(gradebookService),
 		files,
 	), service, limits, logger)
 	MountExamSocket(router, socket)

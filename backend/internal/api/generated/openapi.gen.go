@@ -244,6 +244,54 @@ func (e EnrollmentStatus) Valid() bool {
 	}
 }
 
+// Defines values for GradeLetter.
+const (
+	A GradeLetter = "A"
+	B GradeLetter = "B"
+	C GradeLetter = "C"
+	D GradeLetter = "D"
+	E GradeLetter = "E"
+)
+
+// Valid indicates whether the value is a known member of the GradeLetter enum.
+func (e GradeLetter) Valid() bool {
+	switch e {
+	case A:
+		return true
+	case B:
+		return true
+	case C:
+		return true
+	case D:
+		return true
+	case E:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GradeSourceType.
+const (
+	GradeSourceAssignment GradeSourceType = "assignment"
+	GradeSourceManual     GradeSourceType = "manual"
+	GradeSourceQuiz       GradeSourceType = "quiz"
+)
+
+// Valid indicates whether the value is a known member of the GradeSourceType enum.
+func (e GradeSourceType) Valid() bool {
+	switch e {
+	case GradeSourceAssignment:
+		return true
+	case GradeSourceManual:
+		return true
+	case GradeSourceQuiz:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	Degraded HealthStatus = "degraded"
@@ -677,6 +725,14 @@ type CategoryList struct {
 	Items []Category `json:"items"`
 }
 
+// CategoryScore defines model for CategoryScore.
+type CategoryScore struct {
+	CategoryId openapi_types.UUID `json:"category_id"`
+
+	// Percent Absent while no counted item of the category is graded.
+	Percent *float64 `json:"percent,omitempty"`
+}
+
 // ContentFormat defines model for ContentFormat.
 type ContentFormat string
 
@@ -825,6 +881,29 @@ type CreateFileActivityRequest struct {
 	Title     string             `json:"title"`
 }
 
+// CreateGradeCategoryRequest defines model for CreateGradeCategoryRequest.
+type CreateGradeCategoryRequest struct {
+	Name      string   `json:"name"`
+	SortOrder *int     `json:"sort_order,omitempty"`
+	Weight    *float64 `json:"weight,omitempty"`
+}
+
+// CreateGradeItemRequest defines model for CreateGradeItemRequest.
+type CreateGradeItemRequest struct {
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+	IsHidden   *bool               `json:"is_hidden,omitempty"`
+
+	// MaxScore More than 0 and at most 9999.99, with two decimals.
+	MaxScore *float64 `json:"max_score,omitempty"`
+
+	// Position Omit to append the item.
+	Position *int   `json:"position,omitempty"`
+	Title    string `json:"title"`
+
+	// Weight 0 to 999.99, with two decimals.
+	Weight *float64 `json:"weight,omitempty"`
+}
+
 // CreateQuestionRequest defines model for CreateQuestionRequest.
 type CreateQuestionRequest struct {
 	// DefaultPoints Above 0, at most 9999.99, with two decimals. Defaults to 1.
@@ -924,6 +1003,69 @@ type ForceSubmitResult struct {
 	AttemptIds []openapi_types.UUID `json:"attempt_ids"`
 }
 
+// GradeCategory defines model for GradeCategory.
+type GradeCategory struct {
+	CourseId  openapi_types.UUID `json:"course_id"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Name      string             `json:"name"`
+	SortOrder int                `json:"sort_order"`
+	UpdatedAt time.Time          `json:"updated_at"`
+
+	// Weight 0 to 100, relative to the other categories. When at least one category weighs more than 0, the final grade is the weighted mean of the categories; otherwise of the items.
+	Weight float64 `json:"weight"`
+}
+
+// GradeEntry The grade of one student for one item. `score` is `override_score` if set, otherwise `raw_score`, the grade of the assignment or quiz on the item's scale (for a quiz, the best of the graded attempts).
+type GradeEntry struct {
+	Feedback string `json:"feedback"`
+
+	// GradedAt When the assignment or quiz was last graded.
+	GradedAt      *time.Time          `json:"graded_at,omitempty"`
+	IsOverridden  bool                `json:"is_overridden"`
+	ItemId        openapi_types.UUID  `json:"item_id"`
+	OverriddenAt  *time.Time          `json:"overridden_at,omitempty"`
+	OverriddenBy  *openapi_types.UUID `json:"overridden_by,omitempty"`
+	OverrideScore *float64            `json:"override_score,omitempty"`
+
+	// Percent score / max_score, 0 to 100. Absent while there is no grade.
+	Percent  *float64 `json:"percent,omitempty"`
+	RawScore *float64 `json:"raw_score,omitempty"`
+
+	// Score Absent while there is no grade.
+	Score     *float64           `json:"score,omitempty"`
+	UpdatedAt time.Time          `json:"updated_at"`
+	UserId    openapi_types.UUID `json:"user_id"`
+}
+
+// GradeItem defines model for GradeItem.
+type GradeItem struct {
+	// CategoryId Absent when the item has no category.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+	CourseId   openapi_types.UUID  `json:"course_id"`
+	CreatedAt  time.Time           `json:"created_at"`
+	Id         openapi_types.UUID  `json:"id"`
+
+	// IsHidden Hidden items are not shown to students and do not count.
+	IsHidden bool    `json:"is_hidden"`
+	MaxScore float64 `json:"max_score"`
+	Position int     `json:"position"`
+
+	// SourceId The assignment or quiz activity; absent for manual items.
+	SourceId *openapi_types.UUID `json:"source_id,omitempty"`
+
+	// SourceType Where the scores of a grade item come from.
+	SourceType GradeSourceType `json:"source_type"`
+	Title      string          `json:"title"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+
+	// Weight Relative to the other items of its category, or of the course when no category is weighted.
+	Weight float64 `json:"weight"`
+}
+
+// GradeLetter The letter of a final percentage: A from 85, B from 70, C from 55, D from 40, E below.
+type GradeLetter string
+
 // GradeResponseRequest defines model for GradeResponseRequest.
 type GradeResponseRequest struct {
 	Feedback *string `json:"feedback,omitempty"`
@@ -931,6 +1073,9 @@ type GradeResponseRequest struct {
 	// PointsAwarded From 0 to the points of the question, with two decimals.
 	PointsAwarded *float64 `json:"points_awarded"`
 }
+
+// GradeSourceType Where the scores of a grade item come from.
+type GradeSourceType string
 
 // GradeSubmissionRequest defines model for GradeSubmissionRequest.
 type GradeSubmissionRequest struct {
@@ -941,6 +1086,63 @@ type GradeSubmissionRequest struct {
 
 	// SubmittedAt The `submitted_at` of the work that was reviewed. When given, a newer submission is not graded.
 	SubmittedAt *time.Time `json:"submitted_at,omitempty"`
+}
+
+// GradebookItem defines model for GradebookItem.
+type GradebookItem struct {
+	// CategoryId Absent when the item has no category.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+
+	// Counts Whether the item can count towards final grades: it is visible, weighs more than 0 and, when categories are weighted, sits in a weighted category.
+	Counts    bool               `json:"counts"`
+	CourseId  openapi_types.UUID `json:"course_id"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// IsHidden Hidden items are not shown to students and do not count.
+	IsHidden bool    `json:"is_hidden"`
+	MaxScore float64 `json:"max_score"`
+
+	// NominalWeight The share of the final grade in percent, were every item graded.
+	NominalWeight float64 `json:"nominal_weight"`
+	Position      int     `json:"position"`
+
+	// SourceId The assignment or quiz activity; absent for manual items.
+	SourceId *openapi_types.UUID `json:"source_id,omitempty"`
+
+	// SourceType Where the scores of a grade item come from.
+	SourceType GradeSourceType `json:"source_type"`
+	Title      string          `json:"title"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+
+	// Weight Relative to the other items of its category, or of the course when no category is weighted.
+	Weight float64 `json:"weight"`
+}
+
+// GradebookMatrix defines model for GradebookMatrix.
+type GradebookMatrix struct {
+	Categories []GradeCategory    `json:"categories"`
+	CourseId   openapi_types.UUID `json:"course_id"`
+	Items      []GradebookItem    `json:"items"`
+	Students   []GradebookStudent `json:"students"`
+
+	// Weighted Whether weighted categories decide the final grades.
+	Weighted bool `json:"weighted"`
+}
+
+// GradebookStudent defines model for GradebookStudent.
+type GradebookStudent struct {
+	Categories []CategoryScore `json:"categories"`
+
+	// Cells The items the student has a grade or feedback for.
+	Cells []GradeEntry `json:"cells"`
+
+	// FinalPercentage 0 to 100, with two decimals. Absent while nothing counted is graded.
+	FinalPercentage *float64 `json:"final_percentage,omitempty"`
+
+	// Letter The letter of a final percentage: A from 85, B from 70, C from 55, D from 40, E below.
+	Letter *GradeLetter `json:"letter,omitempty"`
+	User   Participant  `json:"user"`
 }
 
 // HealthResponse defines model for HealthResponse.
@@ -1246,6 +1448,15 @@ type SessionResponse struct {
 	User      User `json:"user"`
 }
 
+// SetGradeEntryRequest defines model for SetGradeEntryRequest.
+type SetGradeEntryRequest struct {
+	// Feedback Replaces the feedback; omitted means none.
+	Feedback *string `json:"feedback,omitempty"`
+
+	// OverrideScore From 0 to the item's `max_score`, with two decimals. Null removes the override.
+	OverrideScore nullable.Nullable[float64] `json:"override_score"`
+}
+
 // SetQuizQuestionsRequest defines model for SetQuizQuestionsRequest.
 type SetQuizQuestionsRequest struct {
 	Questions []struct {
@@ -1257,6 +1468,73 @@ type SetQuizQuestionsRequest struct {
 
 // ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
 type ShowResultsMode string
+
+// StudentGradeCategory defines model for StudentGradeCategory.
+type StudentGradeCategory struct {
+	// Contribution Percentage points of the final grade.
+	Contribution float64            `json:"contribution"`
+	CourseId     openapi_types.UUID `json:"course_id"`
+	CreatedAt    time.Time          `json:"created_at"`
+
+	// EffectiveWeight The share of the final grade in percent, among what is graded.
+	EffectiveWeight float64            `json:"effective_weight"`
+	Id              openapi_types.UUID `json:"id"`
+	Name            string             `json:"name"`
+
+	// Percent Absent while no counted item of the category is graded.
+	Percent   *float64  `json:"percent,omitempty"`
+	SortOrder int       `json:"sort_order"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// Weight 0 to 100, relative to the other categories. When at least one category weighs more than 0, the final grade is the weighted mean of the categories; otherwise of the items.
+	Weight float64 `json:"weight"`
+}
+
+// StudentGradeItem defines model for StudentGradeItem.
+type StudentGradeItem struct {
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+
+	// Contribution Percentage points of the final grade.
+	Contribution float64 `json:"contribution"`
+
+	// Counted Whether the grade counts towards the final grade.
+	Counted bool `json:"counted"`
+
+	// EffectiveWeight The share of the final grade in percent, among what is graded.
+	EffectiveWeight float64            `json:"effective_weight"`
+	Feedback        string             `json:"feedback"`
+	GradedAt        *time.Time         `json:"graded_at,omitempty"`
+	Id              openapi_types.UUID `json:"id"`
+	IsOverridden    bool               `json:"is_overridden"`
+	MaxScore        float64            `json:"max_score"`
+	Percent         *float64           `json:"percent,omitempty"`
+	Position        int                `json:"position"`
+
+	// Score Absent while there is no grade.
+	Score    *float64            `json:"score,omitempty"`
+	SourceId *openapi_types.UUID `json:"source_id,omitempty"`
+
+	// SourceType Where the scores of a grade item come from.
+	SourceType GradeSourceType `json:"source_type"`
+	Title      string          `json:"title"`
+	Weight     float64         `json:"weight"`
+}
+
+// StudentGradebook defines model for StudentGradebook.
+type StudentGradebook struct {
+	Categories []StudentGradeCategory `json:"categories"`
+	CourseId   openapi_types.UUID     `json:"course_id"`
+
+	// FinalPercentage 0 to 100, with two decimals. Absent while nothing counted is graded.
+	FinalPercentage *float64           `json:"final_percentage,omitempty"`
+	Items           []StudentGradeItem `json:"items"`
+
+	// Letter The letter of a final percentage: A from 85, B from 70, C from 55, D from 40, E below.
+	Letter *GradeLetter `json:"letter,omitempty"`
+
+	// Weighted Whether weighted categories decide the final grade.
+	Weighted bool `json:"weighted"`
+}
 
 // Submission defines model for Submission.
 type Submission struct {
@@ -1375,6 +1653,25 @@ type UpdateEnrollmentRequest struct {
 	// RoleSlug Roles an enrolment can carry.
 	RoleSlug *CourseRole       `json:"role_slug,omitempty"`
 	Status   *EnrollmentStatus `json:"status,omitempty"`
+}
+
+// UpdateGradeCategoryRequest Omitted fields are left unchanged.
+type UpdateGradeCategoryRequest struct {
+	Name      *string  `json:"name,omitempty"`
+	SortOrder *int     `json:"sort_order,omitempty"`
+	Weight    *float64 `json:"weight,omitempty"`
+}
+
+// UpdateGradeItemRequest Omitted fields are left unchanged. `category_id` is removed with null.
+type UpdateGradeItemRequest struct {
+	CategoryId nullable.Nullable[openapi_types.UUID] `json:"category_id,omitempty"`
+	IsHidden   *bool                                 `json:"is_hidden,omitempty"`
+	MaxScore   *float64                              `json:"max_score,omitempty"`
+	Position   *int                                  `json:"position,omitempty"`
+
+	// Title Manual items only.
+	Title  *string  `json:"title,omitempty"`
+	Weight *float64 `json:"weight,omitempty"`
 }
 
 // UpdateQuestionRequest Omitted fields are left unchanged.
@@ -1597,6 +1894,12 @@ type UpdateCategoryJSONRequestBody = UpdateCategoryRequest
 // CreateCourseJSONRequestBody defines body for CreateCourse for application/json ContentType.
 type CreateCourseJSONRequestBody = CreateCourseRequest
 
+// CreateGradeCategoryJSONRequestBody defines body for CreateGradeCategory for application/json ContentType.
+type CreateGradeCategoryJSONRequestBody = CreateGradeCategoryRequest
+
+// CreateGradeItemJSONRequestBody defines body for CreateGradeItem for application/json ContentType.
+type CreateGradeItemJSONRequestBody = CreateGradeItemRequest
+
 // CreateQuestionJSONRequestBody defines body for CreateQuestion for application/json ContentType.
 type CreateQuestionJSONRequestBody = CreateQuestionRequest
 
@@ -1635,6 +1938,15 @@ type ReorderSectionsJSONRequestBody = ReorderSectionsRequest
 
 // UpdateSectionJSONRequestBody defines body for UpdateSection for application/json ContentType.
 type UpdateSectionJSONRequestBody = UpdateSectionRequest
+
+// UpdateGradeCategoryJSONRequestBody defines body for UpdateGradeCategory for application/json ContentType.
+type UpdateGradeCategoryJSONRequestBody = UpdateGradeCategoryRequest
+
+// UpdateGradeItemJSONRequestBody defines body for UpdateGradeItem for application/json ContentType.
+type UpdateGradeItemJSONRequestBody = UpdateGradeItemRequest
+
+// SetGradeEntryJSONRequestBody defines body for SetGradeEntry for application/json ContentType.
+type SetGradeEntryJSONRequestBody = SetGradeEntryRequest
 
 // UpdateQuestionJSONRequestBody defines body for UpdateQuestion for application/json ContentType.
 type UpdateQuestionJSONRequestBody = UpdateQuestionRequest
@@ -1728,6 +2040,21 @@ type ServerInterface interface {
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// CreateGradeCategory Add a grade category
+	// (POST /api/v1/courses/{courseId}/grade-categories)
+	CreateGradeCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// CreateGradeItem Add a manual grade item
+	// (POST /api/v1/courses/{courseId}/grade-items)
+	CreateGradeItem(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// GetCourseGradebook Grade matrix of a course
+	// (GET /api/v1/courses/{courseId}/gradebook)
+	GetCourseGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// ExportGradebookCsv Export the grade matrix as CSV
+	// (GET /api/v1/courses/{courseId}/gradebook/export.csv)
+	ExportGradebookCsv(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// GetMyGradebook My grades in a course
+	// (GET /api/v1/courses/{courseId}/gradebook/me)
+	GetMyGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
 	// ListQuestions List the question bank of a course
 	// (GET /api/v1/courses/{courseId}/questions)
 	ListQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ListQuestionsParams)
@@ -1791,6 +2118,21 @@ type ServerInterface interface {
 	// UpdateSection Update a section
 	// (PATCH /api/v1/courses/{id}/sections/{sectionId})
 	UpdateSection(w http.ResponseWriter, r *http.Request, id CourseId, sectionId openapi_types.UUID)
+	// DeleteGradeCategory Remove a grade category
+	// (DELETE /api/v1/grade-categories/{id})
+	DeleteGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateGradeCategory Change a grade category
+	// (PATCH /api/v1/grade-categories/{id})
+	UpdateGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DeleteGradeItem Remove a manual grade item
+	// (DELETE /api/v1/grade-items/{id})
+	DeleteGradeItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateGradeItem Change a grade item
+	// (PATCH /api/v1/grade-items/{id})
+	UpdateGradeItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SetGradeEntry Override a grade and give feedback
+	// (PUT /api/v1/grade-items/{itemId}/entries/{userId})
+	SetGradeEntry(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID, userId openapi_types.UUID)
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -1994,6 +2336,36 @@ func (_ Unimplemented) ListActivities(w http.ResponseWriter, r *http.Request, co
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateGradeCategory Add a grade category
+// (POST /api/v1/courses/{courseId}/grade-categories)
+func (_ Unimplemented) CreateGradeCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateGradeItem Add a manual grade item
+// (POST /api/v1/courses/{courseId}/grade-items)
+func (_ Unimplemented) CreateGradeItem(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCourseGradebook Grade matrix of a course
+// (GET /api/v1/courses/{courseId}/gradebook)
+func (_ Unimplemented) GetCourseGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportGradebookCsv Export the grade matrix as CSV
+// (GET /api/v1/courses/{courseId}/gradebook/export.csv)
+func (_ Unimplemented) ExportGradebookCsv(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyGradebook My grades in a course
+// (GET /api/v1/courses/{courseId}/gradebook/me)
+func (_ Unimplemented) GetMyGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListQuestions List the question bank of a course
 // (GET /api/v1/courses/{courseId}/questions)
 func (_ Unimplemented) ListQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ListQuestionsParams) {
@@ -2117,6 +2489,36 @@ func (_ Unimplemented) DeleteSection(w http.ResponseWriter, r *http.Request, id 
 // UpdateSection Update a section
 // (PATCH /api/v1/courses/{id}/sections/{sectionId})
 func (_ Unimplemented) UpdateSection(w http.ResponseWriter, r *http.Request, id CourseId, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteGradeCategory Remove a grade category
+// (DELETE /api/v1/grade-categories/{id})
+func (_ Unimplemented) DeleteGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateGradeCategory Change a grade category
+// (PATCH /api/v1/grade-categories/{id})
+func (_ Unimplemented) UpdateGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteGradeItem Remove a manual grade item
+// (DELETE /api/v1/grade-items/{id})
+func (_ Unimplemented) DeleteGradeItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateGradeItem Change a grade item
+// (PATCH /api/v1/grade-items/{id})
+func (_ Unimplemented) UpdateGradeItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetGradeEntry Override a grade and give feedback
+// (PUT /api/v1/grade-items/{itemId}/entries/{userId})
+func (_ Unimplemented) SetGradeEntry(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2926,6 +3328,136 @@ func (siw *ServerInterfaceWrapper) ListActivities(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// CreateGradeCategory operation middleware
+func (siw *ServerInterfaceWrapper) CreateGradeCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateGradeCategory(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateGradeItem operation middleware
+func (siw *ServerInterfaceWrapper) CreateGradeItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateGradeItem(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCourseGradebook operation middleware
+func (siw *ServerInterfaceWrapper) GetCourseGradebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCourseGradebook(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportGradebookCsv operation middleware
+func (siw *ServerInterfaceWrapper) ExportGradebookCsv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportGradebookCsv(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyGradebook operation middleware
+func (siw *ServerInterfaceWrapper) GetMyGradebook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyGradebook(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListQuestions operation middleware
 func (siw *ServerInterfaceWrapper) ListQuestions(w http.ResponseWriter, r *http.Request) {
 
@@ -3641,6 +4173,145 @@ func (siw *ServerInterfaceWrapper) UpdateSection(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateSection(w, r, id, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteGradeCategory operation middleware
+func (siw *ServerInterfaceWrapper) DeleteGradeCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteGradeCategory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateGradeCategory operation middleware
+func (siw *ServerInterfaceWrapper) UpdateGradeCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateGradeCategory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteGradeItem operation middleware
+func (siw *ServerInterfaceWrapper) DeleteGradeItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteGradeItem(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateGradeItem operation middleware
+func (siw *ServerInterfaceWrapper) UpdateGradeItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateGradeItem(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetGradeEntry operation middleware
+func (siw *ServerInterfaceWrapper) SetGradeEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", chi.URLParam(r, "itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetGradeEntry(w, r, itemId, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4685,6 +5356,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/quiz-attempts/{attemptId}/ws-ticket", wrapper.IssueQuizAttemptTicket)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/gradebook", wrapper.GetCourseGradebook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/gradebook/me", wrapper.GetMyGradebook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/gradebook/export.csv", wrapper.ExportGradebookCsv)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/grade-categories", wrapper.CreateGradeCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/grade-categories/{id}", wrapper.DeleteGradeCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/grade-categories/{id}", wrapper.UpdateGradeCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/grade-items", wrapper.CreateGradeItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/grade-items/{id}", wrapper.DeleteGradeItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/grade-items/{id}", wrapper.UpdateGradeItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/grade-items/{itemId}/entries/{userId}", wrapper.SetGradeEntry)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/storage/download", wrapper.DownloadFile)
@@ -6731,6 +7432,505 @@ type ListActivitiesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListActivitiesdefaultApplicationProblemPlusJSONResponse) VisitListActivitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeCategoryRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *CreateGradeCategoryJSONRequestBody
+}
+
+type CreateGradeCategoryResponseObject interface {
+	VisitCreateGradeCategoryResponse(w http.ResponseWriter) error
+}
+
+type CreateGradeCategory201JSONResponse GradeCategory
+
+func (response CreateGradeCategory201JSONResponse) VisitCreateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeCategory400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGradeCategory400ApplicationProblemPlusJSONResponse) VisitCreateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGradeCategory401ApplicationProblemPlusJSONResponse) VisitCreateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeCategory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGradeCategory403ApplicationProblemPlusJSONResponse) VisitCreateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGradeCategory404ApplicationProblemPlusJSONResponse) VisitCreateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeCategorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateGradeCategorydefaultApplicationProblemPlusJSONResponse) VisitCreateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeItemRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *CreateGradeItemJSONRequestBody
+}
+
+type CreateGradeItemResponseObject interface {
+	VisitCreateGradeItemResponse(w http.ResponseWriter) error
+}
+
+type CreateGradeItem201JSONResponse GradeItem
+
+func (response CreateGradeItem201JSONResponse) VisitCreateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGradeItem400ApplicationProblemPlusJSONResponse) VisitCreateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGradeItem401ApplicationProblemPlusJSONResponse) VisitCreateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGradeItem403ApplicationProblemPlusJSONResponse) VisitCreateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGradeItem404ApplicationProblemPlusJSONResponse) VisitCreateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGradeItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateGradeItemdefaultApplicationProblemPlusJSONResponse) VisitCreateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseGradebookRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type GetCourseGradebookResponseObject interface {
+	VisitGetCourseGradebookResponse(w http.ResponseWriter) error
+}
+
+type GetCourseGradebook200JSONResponse GradebookMatrix
+
+func (response GetCourseGradebook200JSONResponse) VisitGetCourseGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseGradebook401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseGradebook401ApplicationProblemPlusJSONResponse) VisitGetCourseGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseGradebook403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseGradebook403ApplicationProblemPlusJSONResponse) VisitGetCourseGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseGradebook404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseGradebook404ApplicationProblemPlusJSONResponse) VisitGetCourseGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseGradebookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCourseGradebookdefaultApplicationProblemPlusJSONResponse) VisitGetCourseGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportGradebookCsvRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type ExportGradebookCsvResponseObject interface {
+	VisitExportGradebookCsvResponse(w http.ResponseWriter) error
+}
+
+type ExportGradebookCsv200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+}
+
+type ExportGradebookCsv200TextcsvCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportGradebookCsv200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportGradebookCsv200TextcsvCharsetUtf8Response) VisitExportGradebookCsvResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportGradebookCsv401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportGradebookCsv401ApplicationProblemPlusJSONResponse) VisitExportGradebookCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportGradebookCsv403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportGradebookCsv403ApplicationProblemPlusJSONResponse) VisitExportGradebookCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportGradebookCsv404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportGradebookCsv404ApplicationProblemPlusJSONResponse) VisitExportGradebookCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportGradebookCsvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ExportGradebookCsvdefaultApplicationProblemPlusJSONResponse) VisitExportGradebookCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGradebookRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type GetMyGradebookResponseObject interface {
+	VisitGetMyGradebookResponse(w http.ResponseWriter) error
+}
+
+type GetMyGradebook200JSONResponse StudentGradebook
+
+func (response GetMyGradebook200JSONResponse) VisitGetMyGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGradebook401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyGradebook401ApplicationProblemPlusJSONResponse) VisitGetMyGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGradebook403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyGradebook403ApplicationProblemPlusJSONResponse) VisitGetMyGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGradebook404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyGradebook404ApplicationProblemPlusJSONResponse) VisitGetMyGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGradebookdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetMyGradebookdefaultApplicationProblemPlusJSONResponse) VisitGetMyGradebookResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -8989,6 +10189,497 @@ type UpdateSectiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateSectiondefaultApplicationProblemPlusJSONResponse) VisitUpdateSectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGradeCategoryRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteGradeCategoryResponseObject interface {
+	VisitDeleteGradeCategoryResponse(w http.ResponseWriter) error
+}
+
+type DeleteGradeCategory204Response struct {
+}
+
+func (response DeleteGradeCategory204Response) VisitDeleteGradeCategoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteGradeCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGradeCategory401ApplicationProblemPlusJSONResponse) VisitDeleteGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGradeCategory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGradeCategory403ApplicationProblemPlusJSONResponse) VisitDeleteGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGradeCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGradeCategory404ApplicationProblemPlusJSONResponse) VisitDeleteGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGradeCategorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteGradeCategorydefaultApplicationProblemPlusJSONResponse) VisitDeleteGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeCategoryRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateGradeCategoryJSONRequestBody
+}
+
+type UpdateGradeCategoryResponseObject interface {
+	VisitUpdateGradeCategoryResponse(w http.ResponseWriter) error
+}
+
+type UpdateGradeCategory200JSONResponse GradeCategory
+
+func (response UpdateGradeCategory200JSONResponse) VisitUpdateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeCategory400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGradeCategory400ApplicationProblemPlusJSONResponse) VisitUpdateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGradeCategory401ApplicationProblemPlusJSONResponse) VisitUpdateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeCategory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGradeCategory403ApplicationProblemPlusJSONResponse) VisitUpdateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGradeCategory404ApplicationProblemPlusJSONResponse) VisitUpdateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeCategorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateGradeCategorydefaultApplicationProblemPlusJSONResponse) VisitUpdateGradeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGradeItemRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteGradeItemResponseObject interface {
+	VisitDeleteGradeItemResponse(w http.ResponseWriter) error
+}
+
+type DeleteGradeItem204Response struct {
+}
+
+func (response DeleteGradeItem204Response) VisitDeleteGradeItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteGradeItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGradeItem401ApplicationProblemPlusJSONResponse) VisitDeleteGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGradeItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGradeItem403ApplicationProblemPlusJSONResponse) VisitDeleteGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGradeItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGradeItem404ApplicationProblemPlusJSONResponse) VisitDeleteGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGradeItem409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGradeItem409ApplicationProblemPlusJSONResponse) VisitDeleteGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGradeItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteGradeItemdefaultApplicationProblemPlusJSONResponse) VisitDeleteGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeItemRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateGradeItemJSONRequestBody
+}
+
+type UpdateGradeItemResponseObject interface {
+	VisitUpdateGradeItemResponse(w http.ResponseWriter) error
+}
+
+type UpdateGradeItem200JSONResponse GradeItem
+
+func (response UpdateGradeItem200JSONResponse) VisitUpdateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGradeItem400ApplicationProblemPlusJSONResponse) VisitUpdateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGradeItem401ApplicationProblemPlusJSONResponse) VisitUpdateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGradeItem403ApplicationProblemPlusJSONResponse) VisitUpdateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGradeItem404ApplicationProblemPlusJSONResponse) VisitUpdateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGradeItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateGradeItemdefaultApplicationProblemPlusJSONResponse) VisitUpdateGradeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeEntryRequestObject struct {
+	ItemId openapi_types.UUID `json:"itemId"`
+	UserId openapi_types.UUID `json:"userId"`
+	Body   *SetGradeEntryJSONRequestBody
+}
+
+type SetGradeEntryResponseObject interface {
+	VisitSetGradeEntryResponse(w http.ResponseWriter) error
+}
+
+type SetGradeEntry200JSONResponse GradeEntry
+
+func (response SetGradeEntry200JSONResponse) VisitSetGradeEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeEntry400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeEntry400ApplicationProblemPlusJSONResponse) VisitSetGradeEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeEntry401ApplicationProblemPlusJSONResponse) VisitSetGradeEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeEntry403ApplicationProblemPlusJSONResponse) VisitSetGradeEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetGradeEntry404ApplicationProblemPlusJSONResponse) VisitSetGradeEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGradeEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SetGradeEntrydefaultApplicationProblemPlusJSONResponse) VisitSetGradeEntryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -11606,6 +13297,21 @@ type StrictServerInterface interface {
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(ctx context.Context, request ListActivitiesRequestObject) (ListActivitiesResponseObject, error)
+	// CreateGradeCategory Add a grade category
+	// (POST /api/v1/courses/{courseId}/grade-categories)
+	CreateGradeCategory(ctx context.Context, request CreateGradeCategoryRequestObject) (CreateGradeCategoryResponseObject, error)
+	// CreateGradeItem Add a manual grade item
+	// (POST /api/v1/courses/{courseId}/grade-items)
+	CreateGradeItem(ctx context.Context, request CreateGradeItemRequestObject) (CreateGradeItemResponseObject, error)
+	// GetCourseGradebook Grade matrix of a course
+	// (GET /api/v1/courses/{courseId}/gradebook)
+	GetCourseGradebook(ctx context.Context, request GetCourseGradebookRequestObject) (GetCourseGradebookResponseObject, error)
+	// ExportGradebookCsv Export the grade matrix as CSV
+	// (GET /api/v1/courses/{courseId}/gradebook/export.csv)
+	ExportGradebookCsv(ctx context.Context, request ExportGradebookCsvRequestObject) (ExportGradebookCsvResponseObject, error)
+	// GetMyGradebook My grades in a course
+	// (GET /api/v1/courses/{courseId}/gradebook/me)
+	GetMyGradebook(ctx context.Context, request GetMyGradebookRequestObject) (GetMyGradebookResponseObject, error)
 	// ListQuestions List the question bank of a course
 	// (GET /api/v1/courses/{courseId}/questions)
 	ListQuestions(ctx context.Context, request ListQuestionsRequestObject) (ListQuestionsResponseObject, error)
@@ -11669,6 +13375,21 @@ type StrictServerInterface interface {
 	// UpdateSection Update a section
 	// (PATCH /api/v1/courses/{id}/sections/{sectionId})
 	UpdateSection(ctx context.Context, request UpdateSectionRequestObject) (UpdateSectionResponseObject, error)
+	// DeleteGradeCategory Remove a grade category
+	// (DELETE /api/v1/grade-categories/{id})
+	DeleteGradeCategory(ctx context.Context, request DeleteGradeCategoryRequestObject) (DeleteGradeCategoryResponseObject, error)
+	// UpdateGradeCategory Change a grade category
+	// (PATCH /api/v1/grade-categories/{id})
+	UpdateGradeCategory(ctx context.Context, request UpdateGradeCategoryRequestObject) (UpdateGradeCategoryResponseObject, error)
+	// DeleteGradeItem Remove a manual grade item
+	// (DELETE /api/v1/grade-items/{id})
+	DeleteGradeItem(ctx context.Context, request DeleteGradeItemRequestObject) (DeleteGradeItemResponseObject, error)
+	// UpdateGradeItem Change a grade item
+	// (PATCH /api/v1/grade-items/{id})
+	UpdateGradeItem(ctx context.Context, request UpdateGradeItemRequestObject) (UpdateGradeItemResponseObject, error)
+	// SetGradeEntry Override a grade and give feedback
+	// (PUT /api/v1/grade-items/{itemId}/entries/{userId})
+	SetGradeEntry(ctx context.Context, request SetGradeEntryRequestObject) (SetGradeEntryResponseObject, error)
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -12381,6 +14102,150 @@ func (sh *strictHandler) ListActivities(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// CreateGradeCategory operation middleware
+func (sh *strictHandler) CreateGradeCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request CreateGradeCategoryRequestObject
+
+	request.CourseId = courseId
+
+	var body CreateGradeCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateGradeCategory(ctx, request.(CreateGradeCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateGradeCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateGradeCategoryResponseObject); ok {
+		if err := validResponse.VisitCreateGradeCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateGradeItem operation middleware
+func (sh *strictHandler) CreateGradeItem(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request CreateGradeItemRequestObject
+
+	request.CourseId = courseId
+
+	var body CreateGradeItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateGradeItem(ctx, request.(CreateGradeItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateGradeItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateGradeItemResponseObject); ok {
+		if err := validResponse.VisitCreateGradeItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCourseGradebook operation middleware
+func (sh *strictHandler) GetCourseGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request GetCourseGradebookRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCourseGradebook(ctx, request.(GetCourseGradebookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCourseGradebook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCourseGradebookResponseObject); ok {
+		if err := validResponse.VisitGetCourseGradebookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportGradebookCsv operation middleware
+func (sh *strictHandler) ExportGradebookCsv(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request ExportGradebookCsvRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportGradebookCsv(ctx, request.(ExportGradebookCsvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportGradebookCsv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportGradebookCsvResponseObject); ok {
+		if err := validResponse.VisitExportGradebookCsvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyGradebook operation middleware
+func (sh *strictHandler) GetMyGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request GetMyGradebookRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyGradebook(ctx, request.(GetMyGradebookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyGradebook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyGradebookResponseObject); ok {
+		if err := validResponse.VisitGetMyGradebookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListQuestions operation middleware
 func (sh *strictHandler) ListQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ListQuestionsParams) {
 	var request ListQuestionsRequestObject
@@ -13025,6 +14890,158 @@ func (sh *strictHandler) UpdateSection(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSectionResponseObject); ok {
 		if err := validResponse.VisitUpdateSectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteGradeCategory operation middleware
+func (sh *strictHandler) DeleteGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteGradeCategoryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteGradeCategory(ctx, request.(DeleteGradeCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteGradeCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteGradeCategoryResponseObject); ok {
+		if err := validResponse.VisitDeleteGradeCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateGradeCategory operation middleware
+func (sh *strictHandler) UpdateGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateGradeCategoryRequestObject
+
+	request.Id = id
+
+	var body UpdateGradeCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateGradeCategory(ctx, request.(UpdateGradeCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateGradeCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateGradeCategoryResponseObject); ok {
+		if err := validResponse.VisitUpdateGradeCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteGradeItem operation middleware
+func (sh *strictHandler) DeleteGradeItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteGradeItemRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteGradeItem(ctx, request.(DeleteGradeItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteGradeItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteGradeItemResponseObject); ok {
+		if err := validResponse.VisitDeleteGradeItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateGradeItem operation middleware
+func (sh *strictHandler) UpdateGradeItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateGradeItemRequestObject
+
+	request.Id = id
+
+	var body UpdateGradeItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateGradeItem(ctx, request.(UpdateGradeItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateGradeItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateGradeItemResponseObject); ok {
+		if err := validResponse.VisitUpdateGradeItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetGradeEntry operation middleware
+func (sh *strictHandler) SetGradeEntry(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID, userId openapi_types.UUID) {
+	var request SetGradeEntryRequestObject
+
+	request.ItemId = itemId
+	request.UserId = userId
+
+	var body SetGradeEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetGradeEntry(ctx, request.(SetGradeEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetGradeEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetGradeEntryResponseObject); ok {
+		if err := validResponse.VisitSetGradeEntryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

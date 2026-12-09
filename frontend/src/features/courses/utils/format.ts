@@ -118,6 +118,19 @@ const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   'must not repeat an option': 'Satu opsi tercantum dua kali.',
   'lists a question twice': 'Satu soal tercantum dua kali.',
   'at most 500 questions': 'Maksimal 500 soal dalam satu kuis.',
+  // Gradebook.
+  'must be at most 200 characters': 'Maksimal 200 karakter.',
+  'must be at most 20000 characters': 'Maksimal 20.000 karakter.',
+  'must not be negative': 'Tidak boleh negatif.',
+  'must be between 0 and 100, with two decimals': 'Isi angka 0 sampai 100, maksimal dua desimal.',
+  'must be between 0 and 999.99, with two decimals':
+    'Isi angka 0 sampai 999,99, maksimal dua desimal.',
+  'must be between 0 and the maximum score, with two decimals':
+    'Isi angka dari 0 sampai nilai maksimal, maksimal dua desimal.',
+  'must not exceed the maximum score of the item': 'Tidak boleh melebihi nilai maksimal item.',
+  'is not a category of this course': 'Kategori tidak ditemukan di kelas ini.',
+  'follows the assignment or quiz and cannot be changed here':
+    'Judul mengikuti tugas atau kuis dan tidak dapat diubah di sini.',
 }
 
 /**

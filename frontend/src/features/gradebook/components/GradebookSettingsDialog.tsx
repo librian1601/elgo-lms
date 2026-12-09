@@ -1,0 +1,754 @@
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
+import { useId, useState } from 'react'
+import type { FormEvent } from 'react'
+import { Button, Checkbox, Dialog, Input, Select } from '../../../components/ui/index.ts'
+import type { SelectOption } from '../../../components/ui/index.ts'
+import { ErrorNotice } from '../../courses/components/Feedback.tsx'
+import { focusFirstInvalid, NO_FIELD_ERRORS, toFormError } from '../../courses/utils/format.ts'
+import type { FormError } from '../../courses/utils/format.ts'
+import {
+  useCreateCategoryMutation,
+  useCreateItemMutation,
+  useDeleteCategoryMutation,
+  useDeleteItemMutation,
+  useMoveItemsMutation,
+  useUpdateCategoryMutation,
+  useUpdateItemMutation,
+} from '../hooks/useGradebookQueries.ts'
+import type {
+  GradebookItem,
+  GradebookMatrix,
+  GradeCategory,
+  GradeItem,
+  UpdateGradeItemRequest,
+} from '../types.ts'
+import {
+  formatPercent,
+  formatScore,
+  formatWeight,
+  invalidField,
+  MAX_CATEGORY_WEIGHT,
+  MAX_ITEM_WEIGHT,
+  MAX_NAME_LENGTH,
+  MAX_SCORE_LIMIT,
+  parseHundredths,
+  SOURCE_LABELS,
+} from '../utils/format.ts'
+
+const ERRORS_BY_STATUS: Readonly<Record<number, string>> = {
+  403: 'Anda tidak berwenang mengatur nilai kelas ini.',
+  404: 'Data ini sudah dihapus. Tutup lalu buka lagi pengaturan.',
+}
+
+const ERRORS_BY_CODE: Readonly<Record<string, string>> = {
+  grade_item_sourced: 'Item dari tugas atau kuis hilang sendiri saat aktivitasnya dihapus.',
+}
+
+function checkName(field: string, value: string): string {
+  const trimmed = value.trim()
+  if (trimmed === '') {
+    throw invalidField(field, 'Wajib diisi.')
+  }
+  if ([...trimmed].length > MAX_NAME_LENGTH) {
+    throw invalidField(field, `Maksimal ${MAX_NAME_LENGTH} karakter.`)
+  }
+  return trimmed
+}
+
+/** Parses a number field; an empty one takes `empty` when given. */
+function checkNumber(
+  field: string,
+  input: string,
+  range: { readonly min: number; readonly max: number; readonly above?: boolean },
+  empty?: number,
+): number {
+  if (input.trim() === '' && empty !== undefined) {
+    return empty
+  }
+  const value = parseHundredths(input)
+  const tooLow = value !== null && (range.above === true ? value <= range.min : value < range.min)
+  if (value === null || tooLow || value > range.max) {
+    const from = range.above === true ? `di atas ${formatScore(range.min)}` : `dari ${formatScore(range.min)}`
+    throw invalidField(field, `Isi angka ${from} sampai ${formatScore(range.max)}, maksimal dua desimal.`)
+  }
+  return value
+}
+
+const CATEGORY_WEIGHT = { min: 0, max: MAX_CATEGORY_WEIGHT }
+const ITEM_WEIGHT = { min: 0, max: MAX_ITEM_WEIGHT }
+const MAX_SCORE = { min: 0, max: MAX_SCORE_LIMIT, above: true }
+
+/** Form state for one row: pending, the server's answer, and focus. */
+function useRowForm() {
+  const formId = useId()
+  const [error, setError] = useState<FormError | null>(null)
+  const [pending, setPending] = useState(false)
+
+  const run = async (action: () => Promise<void>) => {
+    setPending(true)
+    setError(null)
+    try {
+      await action()
+    } catch (cause: unknown) {
+      setError(toFormError(cause, ERRORS_BY_STATUS, ERRORS_BY_CODE))
+      focusFirstInvalid(formId)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return { formId, error, fields: error?.fields ?? NO_FIELD_ERRORS, pending, run }
+}
+
+function InlineConfirm({
+  message,
+  confirmLabel,
+  pending,
+  onConfirm,
+  onCancel,
+}: {
+  readonly message: string
+  readonly confirmLabel: string
+  readonly pending: boolean
+  readonly onConfirm: () => void
+  readonly onCancel: () => void
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={message}
+      className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-danger bg-danger-soft px-3 py-2 text-sm text-danger-foreground"
+    >
+      <span className="min-w-0 break-words">{message}</span>
+      <span className="flex gap-2">
+        {/* Focus lands on the safe choice. */}
+        <Button size="sm" autoFocus onClick={onCancel} disabled={pending}>
+          Batal
+        </Button>
+        <Button size="sm" variant="danger" loading={pending} onClick={onConfirm}>
+          {pending ? 'Menghapus…' : confirmLabel}
+        </Button>
+      </span>
+    </div>
+  )
+}
+
+// Categories
+
+function CategoryRow({
+  courseId,
+  category,
+  total,
+}: {
+  readonly courseId: string
+  readonly category: GradeCategory
+  readonly total: number
+}) {
+  const update = useUpdateCategoryMutation(courseId)
+  const remove = useDeleteCategoryMutation(courseId)
+  const form = useRowForm()
+  const [name, setName] = useState(category.name)
+  const [weight, setWeight] = useState(String(category.weight))
+  const [confirming, setConfirming] = useState(false)
+  const dirty = name !== category.name || weight !== String(category.weight)
+
+  const save = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void form.run(async () => {
+      const saved = await update.mutateAsync({
+        categoryId: category.id,
+        body: {
+          name: checkName('name', name),
+          weight: checkNumber('weight', weight, CATEGORY_WEIGHT, 0),
+        },
+      })
+      setName(saved.name)
+      setWeight(String(saved.weight))
+    })
+  }
+
+  return (
+    <li className="space-y-2 py-3">
+      <form
+        id={form.formId}
+        noValidate
+        onSubmit={save}
+        className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-start gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_6.5rem_4.5rem_auto]"
+      >
+        <Input
+          aria-label="Nama kategori"
+          name="name"
+          value={name}
+          maxLength={MAX_NAME_LENGTH}
+          autoComplete="off"
+          onChange={(event) => setName(event.target.value)}
+          error={form.fields['name']}
+        />
+        <Input
+          aria-label={`Bobot ${category.name}`}
+          name="weight"
+          inputMode="decimal"
+          mono
+          autoComplete="off"
+          value={weight}
+          onChange={(event) => setWeight(event.target.value)}
+          error={form.fields['weight']}
+        />
+        <p className="hidden h-9 items-center justify-end font-mono text-xs text-text-muted tabular-nums sm:flex">
+          {total > 0 && category.weight > 0 ? `${formatPercent((category.weight / total) * 100)}%` : '—'}
+        </p>
+        <span className="flex gap-1">
+          <Button type="submit" variant={dirty ? 'primary' : 'secondary'} disabled={!dirty} loading={form.pending}>
+            Simpan
+          </Button>
+          <Button
+            variant="ghost-danger"
+            aria-label={`Hapus kategori ${category.name}`}
+            onClick={() => setConfirming(true)}
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </span>
+      </form>
+      {form.error !== null && <ErrorNotice message={form.error.message} />}
+      {confirming && (
+        <InlineConfirm
+          message={`Hapus kategori “${category.name}”? Item di dalamnya tetap ada, tanpa kategori.`}
+          confirmLabel="Hapus kategori"
+          pending={form.pending}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() =>
+            void form.run(async () => {
+              await remove.mutateAsync(category.id)
+            })
+          }
+        />
+      )}
+    </li>
+  )
+}
+
+function NewCategoryForm({
+  courseId,
+  sortOrder,
+}: {
+  readonly courseId: string
+  readonly sortOrder: number
+}) {
+  const create = useCreateCategoryMutation(courseId)
+  const form = useRowForm()
+  const [name, setName] = useState('')
+  const [weight, setWeight] = useState('')
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void form.run(async () => {
+      await create.mutateAsync({
+        name: checkName('name', name),
+        weight: checkNumber('weight', weight, CATEGORY_WEIGHT, 0),
+        sort_order: sortOrder,
+      })
+      setName('')
+      setWeight('')
+    })
+  }
+
+  return (
+    <div className="space-y-2">
+      <form
+        id={form.formId}
+        noValidate
+        onSubmit={submit}
+        className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-start gap-3"
+      >
+        <Input
+          label="Kategori baru"
+          name="name"
+          placeholder="Misalnya Tugas…"
+          maxLength={MAX_NAME_LENGTH}
+          autoComplete="off"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          error={form.fields['name']}
+        />
+        <Input
+          label="Bobot"
+          name="weight"
+          inputMode="decimal"
+          mono
+          placeholder="0"
+          autoComplete="off"
+          value={weight}
+          onChange={(event) => setWeight(event.target.value)}
+          error={form.fields['weight']}
+        />
+        <Button type="submit" className="mt-6.5" loading={form.pending}>
+          {form.pending ? 'Menambah…' : 'Tambah'}
+        </Button>
+      </form>
+      {form.error !== null && <ErrorNotice message={form.error.message} />}
+    </div>
+  )
+}
+
+function CategoriesSection({
+  courseId,
+  categories,
+}: {
+  readonly courseId: string
+  readonly categories: readonly GradeCategory[]
+}) {
+  const headingId = useId()
+  const total = categories.reduce((sum, category) => sum + category.weight, 0)
+  const sortOrder = categories.reduce((last, category) => Math.max(last, category.sort_order + 1), 0)
+
+  return (
+    <section aria-labelledby={headingId} className="space-y-3">
+      <div className="space-y-1">
+        <h3 id={headingId} className="font-display text-lg font-medium text-foreground">
+          Kategori & bobot
+        </h3>
+        <p className="max-w-prose text-sm text-text-muted">
+          Bila ada kategori berbobot di atas 0, nilai akhir adalah rata-rata berbobot kategori dan
+          item di luar kategori berbobot tidak dihitung. Bobot dibandingkan satu sama lain, jadi
+          jumlahnya tidak harus 100.
+        </p>
+      </div>
+      {categories.length > 0 && (
+        <div>
+          <div
+            aria-hidden="true"
+            className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] gap-x-3 border-b border-border pb-1.5 text-xs font-semibold text-text-muted sm:grid-cols-[minmax(0,1fr)_6.5rem_4.5rem_auto]"
+          >
+            <span>Nama</span>
+            <span>Bobot</span>
+            <span className="hidden text-right sm:block">Porsi</span>
+            <span />
+          </div>
+          <ul className="divide-y divide-border border-b border-border">
+            {categories.map((category) => (
+              <CategoryRow key={category.id} courseId={courseId} category={category} total={total} />
+            ))}
+          </ul>
+          <p className="pt-2 text-xs text-text-muted">
+            Jumlah bobot <span className="font-mono text-foreground tabular-nums">{formatWeight(total)}</span>
+            {total === 0 && '. Tanpa kategori berbobot, nilai akhir dihitung dari bobot item.'}
+          </p>
+        </div>
+      )}
+      <NewCategoryForm courseId={courseId} sortOrder={sortOrder} />
+    </section>
+  )
+}
+
+// Items
+
+function categoryOptions(categories: readonly GradeCategory[]): SelectOption[] {
+  return [
+    { value: '', label: 'Tanpa kategori' },
+    ...categories.map((category) => ({ value: category.id, label: category.name })),
+  ]
+}
+
+interface ItemDraft {
+  readonly title: string
+  readonly categoryId: string
+  readonly weight: string
+  readonly maxScore: string
+  readonly hidden: boolean
+}
+
+function draftOf(item: GradeItem): ItemDraft {
+  return {
+    title: item.title,
+    categoryId: item.category_id ?? '',
+    weight: String(item.weight),
+    maxScore: String(item.max_score),
+    hidden: item.is_hidden,
+  }
+}
+
+/** Only what changed, so a sourced item never sends its title. */
+function changesOf(item: GradeItem, draft: ItemDraft): UpdateGradeItemRequest {
+  const manual = item.source_type === 'manual'
+  const title = manual ? checkName('title', draft.title) : item.title
+  const weight = checkNumber('weight', draft.weight, ITEM_WEIGHT)
+  const maxScore = checkNumber('max_score', draft.maxScore, MAX_SCORE)
+  return {
+    ...(title !== item.title ? { title } : {}),
+    ...(draft.categoryId !== (item.category_id ?? '')
+      ? { category_id: draft.categoryId === '' ? null : draft.categoryId }
+      : {}),
+    ...(weight !== item.weight ? { weight } : {}),
+    ...(maxScore !== item.max_score ? { max_score: maxScore } : {}),
+    ...(draft.hidden !== item.is_hidden ? { is_hidden: draft.hidden } : {}),
+  }
+}
+
+function ItemRow({
+  courseId,
+  item,
+  options,
+  first,
+  last,
+  moving,
+  onMove,
+}: {
+  readonly courseId: string
+  readonly item: GradebookItem
+  readonly options: readonly SelectOption[]
+  readonly first: boolean
+  readonly last: boolean
+  readonly moving: boolean
+  readonly onMove: (direction: -1 | 1) => void
+}) {
+  const update = useUpdateItemMutation(courseId)
+  const remove = useDeleteItemMutation(courseId)
+  const form = useRowForm()
+  const [draft, setDraft] = useState(() => draftOf(item))
+  const [confirming, setConfirming] = useState(false)
+  const manual = item.source_type === 'manual'
+  const saved = draftOf(item)
+  const dirty =
+    draft.title !== saved.title ||
+    draft.categoryId !== saved.categoryId ||
+    draft.weight !== saved.weight ||
+    draft.maxScore !== saved.maxScore ||
+    draft.hidden !== saved.hidden
+  const edit = (patch: Partial<ItemDraft>) => setDraft((current) => ({ ...current, ...patch }))
+
+  const save = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void form.run(async () => {
+      const result = await update.mutateAsync({ itemId: item.id, body: changesOf(item, draft) })
+      setDraft(draftOf(result))
+    })
+  }
+
+  return (
+    <li className="space-y-2 py-4">
+      <form id={form.formId} noValidate onSubmit={save} className="space-y-3">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            {manual ? (
+              <Input
+                aria-label="Judul item"
+                name="title"
+                maxLength={MAX_NAME_LENGTH}
+                autoComplete="off"
+                value={draft.title}
+                onChange={(event) => edit({ title: event.target.value })}
+                error={form.fields['title']}
+              />
+            ) : (
+              <p className="pt-1.5 font-medium break-words text-foreground">{item.title}</p>
+            )}
+            <p className="text-xs text-text-muted">
+              {SOURCE_LABELS[item.source_type]}
+              {!manual && ', judul mengikuti aktivitasnya'}
+              {item.counts ? (
+                <>
+                  , porsi{' '}
+                  <span className="font-mono tabular-nums">{formatPercent(item.nominal_weight)}%</span>
+                </>
+              ) : (
+                ', tidak dihitung'
+              )}
+            </p>
+          </div>
+          <span className="flex shrink-0 gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Naikkan ${item.title}`}
+              disabled={first || moving}
+              onClick={() => onMove(-1)}
+            >
+              <ArrowUp className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`Turunkan ${item.title}`}
+              disabled={last || moving}
+              onClick={() => onMove(1)}
+            >
+              <ArrowDown className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            {manual && (
+              <Button
+                variant="ghost-danger"
+                size="sm"
+                aria-label={`Hapus ${item.title}`}
+                onClick={() => setConfirming(true)}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            )}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem]">
+          <div className="col-span-2 sm:col-span-1">
+            <Select
+              label="Kategori"
+              name="category_id"
+              options={options}
+              value={draft.categoryId}
+              onChange={(event) => edit({ categoryId: event.target.value })}
+              error={form.fields['category_id']}
+            />
+          </div>
+          <Input
+            label="Bobot"
+            name="weight"
+            inputMode="decimal"
+            mono
+            autoComplete="off"
+            value={draft.weight}
+            onChange={(event) => edit({ weight: event.target.value })}
+            error={form.fields['weight']}
+          />
+          <Input
+            label="Nilai maks"
+            name="max_score"
+            inputMode="decimal"
+            mono
+            autoComplete="off"
+            value={draft.maxScore}
+            onChange={(event) => edit({ maxScore: event.target.value })}
+            error={form.fields['max_score']}
+          />
+        </div>
+        {draft.maxScore !== saved.maxScore && form.fields['max_score'] === undefined && (
+          <p className="text-xs text-text-muted">
+            Nilai yang sudah ada diskalakan ke nilai maksimal yang baru.
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Checkbox
+            label="Sembunyikan dari peserta"
+            hint="Item tersembunyi tidak dihitung dalam nilai akhir."
+            checked={draft.hidden}
+            onChange={(event) => edit({ hidden: event.target.checked })}
+          />
+          <span className="flex gap-2">
+            {dirty && (
+              <Button onClick={() => setDraft(saved)} disabled={form.pending}>
+                Urungkan
+              </Button>
+            )}
+            <Button
+              type="submit"
+              variant={dirty ? 'primary' : 'secondary'}
+              disabled={!dirty}
+              loading={form.pending}
+            >
+              {form.pending ? 'Menyimpan…' : 'Simpan'}
+            </Button>
+          </span>
+        </div>
+      </form>
+      {form.error !== null && <ErrorNotice message={form.error.message} />}
+      {confirming && (
+        <InlineConfirm
+          message={`Hapus “${item.title}” beserta semua nilainya?`}
+          confirmLabel="Hapus item"
+          pending={form.pending}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() =>
+            void form.run(async () => {
+              await remove.mutateAsync(item.id)
+            })
+          }
+        />
+      )}
+    </li>
+  )
+}
+
+function NewItemForm({
+  courseId,
+  options,
+}: {
+  readonly courseId: string
+  readonly options: readonly SelectOption[]
+}) {
+  const create = useCreateItemMutation(courseId)
+  const form = useRowForm()
+  const [title, setTitle] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [weight, setWeight] = useState('1')
+  const [maxScore, setMaxScore] = useState('100')
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    void form.run(async () => {
+      await create.mutateAsync({
+        title: checkName('title', title),
+        ...(categoryId !== '' ? { category_id: categoryId } : {}),
+        weight: checkNumber('weight', weight, ITEM_WEIGHT),
+        max_score: checkNumber('max_score', maxScore, MAX_SCORE),
+        is_hidden: false,
+      })
+      setTitle('')
+    })
+  }
+
+  return (
+    <div className="space-y-2 rounded-sm bg-surface-muted p-4">
+      <form id={form.formId} noValidate onSubmit={submit} className="space-y-3">
+        <Input
+          label="Item manual baru"
+          hint="Untuk nilai di luar tugas dan kuis, misalnya partisipasi atau ujian lisan."
+          name="title"
+          placeholder="Misalnya Partisipasi…"
+          maxLength={MAX_NAME_LENGTH}
+          autoComplete="off"
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          error={form.fields['title']}
+        />
+        <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_auto]">
+          <div className="col-span-2 sm:col-span-1">
+            <Select
+              label="Kategori"
+              name="category_id"
+              options={options}
+              value={categoryId}
+              onChange={(event) => setCategoryId(event.target.value)}
+              error={form.fields['category_id']}
+            />
+          </div>
+          <Input
+            label="Bobot"
+            name="weight"
+            inputMode="decimal"
+            mono
+            autoComplete="off"
+            value={weight}
+            onChange={(event) => setWeight(event.target.value)}
+            error={form.fields['weight']}
+          />
+          <Input
+            label="Nilai maks"
+            name="max_score"
+            inputMode="decimal"
+            mono
+            autoComplete="off"
+            value={maxScore}
+            onChange={(event) => setMaxScore(event.target.value)}
+            error={form.fields['max_score']}
+          />
+          <Button type="submit" variant="primary" className="col-span-2 sm:col-span-1 sm:mt-6.5" loading={form.pending}>
+            {form.pending ? 'Menambah…' : 'Tambah item'}
+          </Button>
+        </div>
+      </form>
+      {form.error !== null && <ErrorNotice message={form.error.message} />}
+    </div>
+  )
+}
+
+/**
+ * The PATCHes that swap two neighbours. Equal positions cannot be swapped, so
+ * then every item is renumbered in its new order.
+ */
+function movesFor(items: readonly GradebookItem[], from: number, to: number) {
+  const moving = items[from]
+  const other = items[to]
+  if (moving === undefined || other === undefined) {
+    return []
+  }
+  if (moving.position !== other.position) {
+    return [
+      { itemId: moving.id, position: other.position },
+      { itemId: other.id, position: moving.position },
+    ]
+  }
+  const order = [...items]
+  order[from] = other
+  order[to] = moving
+  return order.flatMap((item, index) =>
+    item.position === index ? [] : [{ itemId: item.id, position: index }],
+  )
+}
+
+function ItemsSection({
+  courseId,
+  items,
+  categories,
+}: {
+  readonly courseId: string
+  readonly items: readonly GradebookItem[]
+  readonly categories: readonly GradeCategory[]
+}) {
+  const headingId = useId()
+  const move = useMoveItemsMutation(courseId)
+  const options = categoryOptions(categories)
+  const moveError = move.error === null ? null : toFormError(move.error, ERRORS_BY_STATUS).message
+
+  return (
+    <section aria-labelledby={headingId} className="space-y-3">
+      <div className="space-y-1">
+        <h3 id={headingId} className="font-display text-lg font-medium text-foreground">
+          Item nilai
+        </h3>
+        <p className="max-w-prose text-sm text-text-muted">
+          Tugas dan kuis masuk sendiri saat dibuat atau dinilai. Urutan di sini adalah urutan kolom
+          matriks dan rincian nilai peserta.
+        </p>
+      </div>
+      {moveError !== null && <ErrorNotice message={moveError} />}
+      {items.length === 0 ? (
+        <p className="border-y border-border py-6 text-sm text-text-muted">Belum ada item nilai.</p>
+      ) : (
+        <ul className="divide-y divide-border border-y border-border">
+          {items.map((item, index) => (
+            <ItemRow
+              key={item.id}
+              courseId={courseId}
+              item={item}
+              options={options}
+              first={index === 0}
+              last={index === items.length - 1}
+              moving={move.isPending}
+              onMove={(direction) => move.mutate(movesFor(items, index, index + direction))}
+            />
+          ))}
+        </ul>
+      )}
+      <NewItemForm courseId={courseId} options={options} />
+    </section>
+  )
+}
+
+export interface GradebookSettingsDialogProps {
+  readonly courseId: string
+  readonly matrix: GradebookMatrix
+  readonly onClose: () => void
+}
+
+export function GradebookSettingsDialog({ courseId, matrix, onClose }: GradebookSettingsDialogProps) {
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Atur Kategori & Item Nilai"
+      description="Setiap baris disimpan sendiri. Nilai akhir dihitung ulang setelah disimpan."
+      size="lg"
+      closeOnBackdrop={false}
+      footer={
+        <Button variant="primary" onClick={onClose}>
+          Selesai
+        </Button>
+      }
+    >
+      <div className="space-y-10">
+        <CategoriesSection courseId={courseId} categories={matrix.categories} />
+        <ItemsSection courseId={courseId} items={matrix.items} categories={matrix.categories} />
+      </div>
+    </Dialog>
+  )
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -178,6 +179,19 @@ func run(ctx context.Context) error {
 		Logger:     logger,
 	})
 
+	gradebookService := gradebook.NewService(gradebook.Dependencies{
+		Store:      gradebook.NewRepository(pool),
+		Courses:    api.NewGradebookCourses(courseRepository),
+		Roster:     api.NewGradebookRoster(courseRepository),
+		Directory:  api.NewGradebookDirectory(iamRepository),
+		Activities: api.NewGradebookActivities(activityService),
+		Authorizer: checker,
+		Logger:     logger,
+	})
+	// The gradebook follows the grades of assignments and quizzes. The bus
+	// outlives every publisher, so the subscriptions are never removed.
+	gradebookService.Subscribe(bus)
+
 	live := quiz.NewLive(quizService)
 	hub.SetHooks(live.Hooks())
 	examSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
@@ -202,6 +216,7 @@ func run(ctx context.Context) error {
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),
+		gradebook.NewHandler(gradebookService),
 		downloads,
 	), iamService, limits, logger)
 	api.MountExamSocket(router, examSocket)
