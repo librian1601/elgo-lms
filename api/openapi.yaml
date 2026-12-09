@@ -35,6 +35,8 @@ tags:
     description: Quizzes and their questions
   - name: Quiz attempts
     description: Timed attempts, autosave, submission and grading
+  - name: Gradebook
+    description: Grade categories, grade items, overrides and exports
   - name: Storage
     description: Signed file downloads
 
@@ -2396,6 +2398,380 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/gradebook:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Gradebook
+      operationId: getCourseGradebook
+      summary: Grade matrix of a course
+      description: >-
+        Requires `gradebook:view_all` on the course. Lists the categories, every
+        grade item (hidden ones included) and the actively enrolled students,
+        each with the cells that hold a grade and the final grade. Hidden items
+        and items without a grade do not count towards final grades.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The grade matrix
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradebookMatrix"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/gradebook/me:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Gradebook
+      operationId: getMyGradebook
+      summary: My grades in a course
+      description: >-
+        Requires `gradebook:view_own` on the course and an active enrolment.
+        Hidden items are left out, of the list and of the final grade.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The caller's grades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentGradebook"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/gradebook/export.csv:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Gradebook
+      operationId: exportGradebookCsv
+      summary: Export the grade matrix as CSV
+      description: >-
+        Requires `gradebook:view_all` on the course. UTF-8 with a byte order
+        mark, one row per actively enrolled student. Cells that a spreadsheet
+        would run as a formula (starting with `=`, `+`, `-`, `@`, tab or
+        carriage return) are prefixed with an apostrophe.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The grade matrix as CSV
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/grade-categories:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Gradebook
+      operationId: createGradeCategory
+      summary: Add a grade category
+      description: Requires `gradebook:edit` on the course.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGradeCategoryRequest"
+      responses:
+        "201":
+          description: The created category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradeCategory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/grade-categories/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Gradebook
+      operationId: updateGradeCategory
+      summary: Change a grade category
+      description: Requires `gradebook:edit` on the course of the category.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGradeCategoryRequest"
+      responses:
+        "200":
+          description: The changed category
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradeCategory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Gradebook
+      operationId: deleteGradeCategory
+      summary: Remove a grade category
+      description: >-
+        Requires `gradebook:edit` on the course of the category. Its items stay,
+        without a category.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: The category was removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/grade-items:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Gradebook
+      operationId: createGradeItem
+      summary: Add a manual grade item
+      description: >-
+        Requires `gradebook:edit` on the course. Assignments and quizzes get
+        their items by themselves; this adds an item graded in the gradebook
+        only.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGradeItemRequest"
+      responses:
+        "201":
+          description: The created item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradeItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/grade-items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Gradebook
+      operationId: updateGradeItem
+      summary: Change a grade item
+      description: >-
+        Requires `gradebook:edit` on the course of the item. A new `max_score`
+        rescales the item's scores so that their percentages stay. The `title`
+        of an assignment or quiz follows the activity and cannot be changed here.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGradeItemRequest"
+      responses:
+        "200":
+          description: The changed item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradeItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Gradebook
+      operationId: deleteGradeItem
+      summary: Remove a manual grade item
+      description: >-
+        Requires `gradebook:edit` on the course of the item, and removes its
+        grades. 409 with code `grade_item_sourced` for the item of an
+        assignment or quiz, which goes with its activity.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: The item was removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/grade-items/{itemId}/entries/{userId}:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Gradebook
+      operationId: setGradeEntry
+      summary: Override a grade and give feedback
+      description: >-
+        Requires `gradebook:edit` on the course of the item. The user must be an
+        actively enrolled student. Replaces the override and the feedback; a
+        null `override_score` returns to the score of the assignment or quiz.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetGradeEntryRequest"
+      responses:
+        "200":
+          description: The changed cell
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradeEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/storage/download:
     get:
       tags:
@@ -4734,3 +5110,485 @@ components:
           type: array
           items:
             type: string
+
+    GradeSourceType:
+      type: string
+      description: Where the scores of a grade item come from.
+      enum:
+        - assignment
+        - quiz
+        - manual
+      x-enum-varnames:
+        - GradeSourceAssignment
+        - GradeSourceQuiz
+        - GradeSourceManual
+
+    GradeLetter:
+      type: string
+      description: >-
+        The letter of a final percentage: A from 85, B from 70, C from 55, D
+        from 40, E below.
+      enum:
+        - A
+        - B
+        - C
+        - D
+        - E
+
+    GradeCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - name
+        - weight
+        - sort_order
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        weight:
+          type: number
+          format: double
+          description: >-
+            0 to 100, relative to the other categories. When at least one
+            category weighs more than 0, the final grade is the weighted mean of
+            the categories; otherwise of the items.
+        sort_order:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateGradeCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        weight:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          default: 0
+        sort_order:
+          type: integer
+          default: 0
+
+    UpdateGradeCategoryRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        weight:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        sort_order:
+          type: integer
+
+    GradeItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - source_type
+        - title
+        - max_score
+        - weight
+        - is_hidden
+        - position
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+          description: Absent when the item has no category.
+        source_type:
+          $ref: "#/components/schemas/GradeSourceType"
+        source_id:
+          type: string
+          format: uuid
+          description: The assignment or quiz activity; absent for manual items.
+        title:
+          type: string
+        max_score:
+          type: number
+          format: double
+        weight:
+          type: number
+          format: double
+          description: >-
+            Relative to the other items of its category, or of the course when
+            no category is weighted.
+        is_hidden:
+          type: boolean
+          description: Hidden items are not shown to students and do not count.
+        position:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateGradeItemRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        category_id:
+          type: string
+          format: uuid
+        max_score:
+          type: number
+          format: double
+          description: More than 0 and at most 9999.99, with two decimals.
+          default: 100
+        weight:
+          type: number
+          format: double
+          description: 0 to 999.99, with two decimals.
+          default: 1
+        is_hidden:
+          type: boolean
+          default: false
+        position:
+          type: integer
+          minimum: 0
+          description: Omit to append the item.
+
+    UpdateGradeItemRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `category_id` is removed with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Manual items only.
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        max_score:
+          type: number
+          format: double
+        weight:
+          type: number
+          format: double
+        is_hidden:
+          type: boolean
+        position:
+          type: integer
+          minimum: 0
+
+    SetGradeEntryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - override_score
+      properties:
+        override_score:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            From 0 to the item's `max_score`, with two decimals. Null removes the
+            override.
+        feedback:
+          type: string
+          maxLength: 20000
+          description: Replaces the feedback; omitted means none.
+
+    GradeEntry:
+      type: object
+      additionalProperties: false
+      description: >-
+        The grade of one student for one item. `score` is `override_score` if
+        set, otherwise `raw_score`, the grade of the assignment or quiz on the
+        item's scale (for a quiz, the best of the graded attempts).
+      required:
+        - item_id
+        - user_id
+        - feedback
+        - is_overridden
+        - updated_at
+      properties:
+        item_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        score:
+          type: number
+          format: double
+          description: Absent while there is no grade.
+        percent:
+          type: number
+          format: double
+          description: score / max_score, 0 to 100. Absent while there is no grade.
+        raw_score:
+          type: number
+          format: double
+        override_score:
+          type: number
+          format: double
+        is_overridden:
+          type: boolean
+        feedback:
+          type: string
+        graded_at:
+          type: string
+          format: date-time
+          description: When the assignment or quiz was last graded.
+        overridden_by:
+          type: string
+          format: uuid
+        overridden_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    GradebookItem:
+      allOf:
+        - $ref: "#/components/schemas/GradeItem"
+        - type: object
+          required:
+            - counts
+            - nominal_weight
+          properties:
+            counts:
+              type: boolean
+              description: >-
+                Whether the item can count towards final grades: it is visible,
+                weighs more than 0 and, when categories are weighted, sits in a
+                weighted category.
+            nominal_weight:
+              type: number
+              format: double
+              description: >-
+                The share of the final grade in percent, were every item graded.
+
+    CategoryScore:
+      type: object
+      additionalProperties: false
+      required:
+        - category_id
+      properties:
+        category_id:
+          type: string
+          format: uuid
+        percent:
+          type: number
+          format: double
+          description: Absent while no counted item of the category is graded.
+
+    GradebookStudent:
+      type: object
+      additionalProperties: false
+      required:
+        - user
+        - categories
+        - cells
+      properties:
+        user:
+          $ref: "#/components/schemas/Participant"
+        final_percentage:
+          type: number
+          format: double
+          description: 0 to 100, with two decimals. Absent while nothing counted is graded.
+        letter:
+          $ref: "#/components/schemas/GradeLetter"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryScore"
+        cells:
+          type: array
+          description: The items the student has a grade or feedback for.
+          items:
+            $ref: "#/components/schemas/GradeEntry"
+
+    GradebookMatrix:
+      type: object
+      additionalProperties: false
+      required:
+        - course_id
+        - weighted
+        - categories
+        - items
+        - students
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        weighted:
+          type: boolean
+          description: Whether weighted categories decide the final grades.
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/GradeCategory"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GradebookItem"
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/GradebookStudent"
+
+    StudentGradeCategory:
+      allOf:
+        - $ref: "#/components/schemas/GradeCategory"
+        - type: object
+          required:
+            - effective_weight
+            - contribution
+          properties:
+            percent:
+              type: number
+              format: double
+              description: Absent while no counted item of the category is graded.
+            effective_weight:
+              type: number
+              format: double
+              description: The share of the final grade in percent, among what is graded.
+            contribution:
+              type: number
+              format: double
+              description: Percentage points of the final grade.
+
+    StudentGradeItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - source_type
+        - title
+        - max_score
+        - weight
+        - position
+        - is_overridden
+        - feedback
+        - counted
+        - effective_weight
+        - contribution
+      properties:
+        id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+        source_type:
+          $ref: "#/components/schemas/GradeSourceType"
+        source_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        max_score:
+          type: number
+          format: double
+        weight:
+          type: number
+          format: double
+        position:
+          type: integer
+        score:
+          type: number
+          format: double
+          description: Absent while there is no grade.
+        percent:
+          type: number
+          format: double
+        is_overridden:
+          type: boolean
+        feedback:
+          type: string
+        graded_at:
+          type: string
+          format: date-time
+        counted:
+          type: boolean
+          description: Whether the grade counts towards the final grade.
+        effective_weight:
+          type: number
+          format: double
+          description: The share of the final grade in percent, among what is graded.
+        contribution:
+          type: number
+          format: double
+          description: Percentage points of the final grade.
+
+    StudentGradebook:
+      type: object
+      additionalProperties: false
+      required:
+        - course_id
+        - weighted
+        - categories
+        - items
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        weighted:
+          type: boolean
+          description: Whether weighted categories decide the final grade.
+        final_percentage:
+          type: number
+          format: double
+          description: 0 to 100, with two decimals. Absent while nothing counted is graded.
+        letter:
+          $ref: "#/components/schemas/GradeLetter"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentGradeCategory"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentGradeItem"

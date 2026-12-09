@@ -143,6 +143,61 @@ type Enrollment struct {
 	UpdatedAt   time.Time  `json:"updated_at"`
 }
 
+type GradeCategory struct {
+	ID        uuid.UUID `json:"id"`
+	CourseID  uuid.UUID `json:"course_id"`
+	Name      string    `json:"name"`
+	Weight    float64   `json:"weight"`
+	SortOrder int32     `json:"sort_order"`
+	Metadata  []byte    `json:"metadata"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type GradeEntry struct {
+	ID             uuid.UUID  `json:"id"`
+	GradeItemID    uuid.UUID  `json:"grade_item_id"`
+	UserID         uuid.UUID  `json:"user_id"`
+	RawScore       *float64   `json:"raw_score"`
+	OverrideScore  *float64   `json:"override_score"`
+	Feedback       string     `json:"feedback"`
+	SourceGradedAt *time.Time `json:"source_graded_at"`
+	OverriddenBy   *uuid.UUID `json:"overridden_by"`
+	OverriddenAt   *time.Time `json:"overridden_at"`
+	Metadata       []byte     `json:"metadata"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+}
+
+type GradeEntrySource struct {
+	ID             uuid.UUID `json:"id"`
+	GradeItemID    uuid.UUID `json:"grade_item_id"`
+	UserID         uuid.UUID `json:"user_id"`
+	SourceRecordID uuid.UUID `json:"source_record_id"`
+	Score          float64   `json:"score"`
+	MaxScore       float64   `json:"max_score"`
+	GradedAt       time.Time `json:"graded_at"`
+	Metadata       []byte    `json:"metadata"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+type GradeItem struct {
+	ID         uuid.UUID  `json:"id"`
+	CourseID   uuid.UUID  `json:"course_id"`
+	CategoryID *uuid.UUID `json:"category_id"`
+	SourceType string     `json:"source_type"`
+	SourceID   *uuid.UUID `json:"source_id"`
+	Title      string     `json:"title"`
+	MaxScore   float64    `json:"max_score"`
+	Weight     float64    `json:"weight"`
+	IsHidden   bool       `json:"is_hidden"`
+	Position   int32      `json:"position"`
+	Metadata   []byte     `json:"metadata"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
 type Question struct {
 	ID            uuid.UUID  `json:"id"`
 	CourseID      uuid.UUID  `json:"course_id"`
