@@ -14,6 +14,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -63,6 +64,7 @@ type (
 	activityHandler   = activity.Handler
 	assignmentHandler = assignment.Handler
 	quizHandler       = quiz.Handler
+	gradebookHandler  = gradebook.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -73,6 +75,7 @@ type Server struct {
 	*activityHandler
 	*assignmentHandler
 	*quizHandler
+	*gradebookHandler
 	downloadHandler
 }
 
@@ -82,11 +85,11 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 // serves its own signed URLs.
 func NewServer(systemModule *system.Handler, iamModule *iam.Handler, courseModule *course.Handler,
 	activityModule *activity.Handler, assignmentModule *assignment.Handler, quizModule *quiz.Handler,
-	downloads storage.SelfServed) *Server {
+	gradebookModule *gradebook.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, courseHandler: courseModule,
 		activityHandler: activityModule, assignmentHandler: assignmentModule, quizHandler: quizModule,
-		downloadHandler: downloadHandler{files: downloads},
+		gradebookHandler: gradebookModule, downloadHandler: downloadHandler{files: downloads},
 	}
 }
 

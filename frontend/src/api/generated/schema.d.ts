@@ -1064,6 +1064,191 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/gradebook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Grade matrix of a course
+         * @description Requires `gradebook:view_all` on the course. Lists the categories, every grade item (hidden ones included) and the actively enrolled students, each with the cells that hold a grade and the final grade. Hidden items and items without a grade do not count towards final grades.
+         */
+        get: operations["getCourseGradebook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/gradebook/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My grades in a course
+         * @description Requires `gradebook:view_own` on the course and an active enrolment. Hidden items are left out, of the list and of the final grade.
+         */
+        get: operations["getMyGradebook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/gradebook/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export the grade matrix as CSV
+         * @description Requires `gradebook:view_all` on the course. UTF-8 with a byte order mark, one row per actively enrolled student. Cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) are prefixed with an apostrophe.
+         */
+        get: operations["exportGradebookCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/grade-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a grade category
+         * @description Requires `gradebook:edit` on the course.
+         */
+        post: operations["createGradeCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grade-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a grade category
+         * @description Requires `gradebook:edit` on the course of the category. Its items stay, without a category.
+         */
+        delete: operations["deleteGradeCategory"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a grade category
+         * @description Requires `gradebook:edit` on the course of the category.
+         */
+        patch: operations["updateGradeCategory"];
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/grade-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a manual grade item
+         * @description Requires `gradebook:edit` on the course. Assignments and quizzes get their items by themselves; this adds an item graded in the gradebook only.
+         */
+        post: operations["createGradeItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/grade-items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a manual grade item
+         * @description Requires `gradebook:edit` on the course of the item, and removes its grades. 409 with code `grade_item_sourced` for the item of an assignment or quiz, which goes with its activity.
+         */
+        delete: operations["deleteGradeItem"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a grade item
+         * @description Requires `gradebook:edit` on the course of the item. A new `max_score` rescales the item's scores so that their percentages stay. The `title` of an assignment or quiz follows the activity and cannot be changed here.
+         */
+        patch: operations["updateGradeItem"];
+        trace?: never;
+    };
+    "/api/v1/grade-items/{itemId}/entries/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Override a grade and give feedback
+         * @description Requires `gradebook:edit` on the course of the item. The user must be an actively enrolled student. Replaces the override and the feedback; a null `override_score` returns to the score of the assignment or quiz.
+         */
+        put: operations["setGradeEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/storage/download": {
         parameters: {
             query?: never;
@@ -1989,6 +2174,267 @@ export interface components {
             /** @description The WebSocket path on the API server. */
             path: string;
             subprotocols: string[];
+        };
+        /**
+         * @description Where the scores of a grade item come from.
+         * @enum {string}
+         */
+        GradeSourceType: "assignment" | "quiz" | "manual";
+        /**
+         * @description The letter of a final percentage: A from 85, B from 70, C from 55, D from 40, E below.
+         * @enum {string}
+         */
+        GradeLetter: "A" | "B" | "C" | "D" | "E";
+        GradeCategory: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            name: string;
+            /**
+             * Format: double
+             * @description 0 to 100, relative to the other categories. When at least one category weighs more than 0, the final grade is the weighted mean of the categories; otherwise of the items.
+             */
+            weight: number;
+            sort_order: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CreateGradeCategoryRequest: {
+            name: string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            weight: number;
+            /** @default 0 */
+            sort_order: number;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateGradeCategoryRequest: {
+            name?: string;
+            /** Format: double */
+            weight?: number;
+            sort_order?: number;
+        };
+        GradeItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            /**
+             * Format: uuid
+             * @description Absent when the item has no category.
+             */
+            category_id?: string;
+            source_type: components["schemas"]["GradeSourceType"];
+            /**
+             * Format: uuid
+             * @description The assignment or quiz activity; absent for manual items.
+             */
+            source_id?: string;
+            title: string;
+            /** Format: double */
+            max_score: number;
+            /**
+             * Format: double
+             * @description Relative to the other items of its category, or of the course when no category is weighted.
+             */
+            weight: number;
+            /** @description Hidden items are not shown to students and do not count. */
+            is_hidden: boolean;
+            position: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CreateGradeItemRequest: {
+            title: string;
+            /** Format: uuid */
+            category_id?: string;
+            /**
+             * Format: double
+             * @description More than 0 and at most 9999.99, with two decimals.
+             * @default 100
+             */
+            max_score: number;
+            /**
+             * Format: double
+             * @description 0 to 999.99, with two decimals.
+             * @default 1
+             */
+            weight: number;
+            /** @default false */
+            is_hidden: boolean;
+            /** @description Omit to append the item. */
+            position?: number;
+        };
+        /** @description Omitted fields are left unchanged. `category_id` is removed with null. */
+        UpdateGradeItemRequest: {
+            /** @description Manual items only. */
+            title?: string;
+            /** Format: uuid */
+            category_id?: string | null;
+            /** Format: double */
+            max_score?: number;
+            /** Format: double */
+            weight?: number;
+            is_hidden?: boolean;
+            position?: number;
+        };
+        SetGradeEntryRequest: {
+            /**
+             * Format: double
+             * @description From 0 to the item's `max_score`, with two decimals. Null removes the override.
+             */
+            override_score: number | null;
+            /** @description Replaces the feedback; omitted means none. */
+            feedback?: string;
+        };
+        /** @description The grade of one student for one item. `score` is `override_score` if set, otherwise `raw_score`, the grade of the assignment or quiz on the item's scale (for a quiz, the best of the graded attempts). */
+        GradeEntry: {
+            /** Format: uuid */
+            item_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * Format: double
+             * @description Absent while there is no grade.
+             */
+            score?: number;
+            /**
+             * Format: double
+             * @description score / max_score, 0 to 100. Absent while there is no grade.
+             */
+            percent?: number;
+            /** Format: double */
+            raw_score?: number;
+            /** Format: double */
+            override_score?: number;
+            is_overridden: boolean;
+            feedback: string;
+            /**
+             * Format: date-time
+             * @description When the assignment or quiz was last graded.
+             */
+            graded_at?: string;
+            /** Format: uuid */
+            overridden_by?: string;
+            /** Format: date-time */
+            overridden_at?: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        GradebookItem: components["schemas"]["GradeItem"] & {
+            /** @description Whether the item can count towards final grades: it is visible, weighs more than 0 and, when categories are weighted, sits in a weighted category. */
+            counts: boolean;
+            /**
+             * Format: double
+             * @description The share of the final grade in percent, were every item graded.
+             */
+            nominal_weight: number;
+        };
+        CategoryScore: {
+            /** Format: uuid */
+            category_id: string;
+            /**
+             * Format: double
+             * @description Absent while no counted item of the category is graded.
+             */
+            percent?: number;
+        };
+        GradebookStudent: {
+            user: components["schemas"]["Participant"];
+            /**
+             * Format: double
+             * @description 0 to 100, with two decimals. Absent while nothing counted is graded.
+             */
+            final_percentage?: number;
+            letter?: components["schemas"]["GradeLetter"];
+            categories: components["schemas"]["CategoryScore"][];
+            /** @description The items the student has a grade or feedback for. */
+            cells: components["schemas"]["GradeEntry"][];
+        };
+        GradebookMatrix: {
+            /** Format: uuid */
+            course_id: string;
+            /** @description Whether weighted categories decide the final grades. */
+            weighted: boolean;
+            categories: components["schemas"]["GradeCategory"][];
+            items: components["schemas"]["GradebookItem"][];
+            students: components["schemas"]["GradebookStudent"][];
+        };
+        StudentGradeCategory: components["schemas"]["GradeCategory"] & {
+            /**
+             * Format: double
+             * @description Absent while no counted item of the category is graded.
+             */
+            percent?: number;
+            /**
+             * Format: double
+             * @description The share of the final grade in percent, among what is graded.
+             */
+            effective_weight: number;
+            /**
+             * Format: double
+             * @description Percentage points of the final grade.
+             */
+            contribution: number;
+        };
+        StudentGradeItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            category_id?: string;
+            source_type: components["schemas"]["GradeSourceType"];
+            /** Format: uuid */
+            source_id?: string;
+            title: string;
+            /** Format: double */
+            max_score: number;
+            /** Format: double */
+            weight: number;
+            position: number;
+            /**
+             * Format: double
+             * @description Absent while there is no grade.
+             */
+            score?: number;
+            /** Format: double */
+            percent?: number;
+            is_overridden: boolean;
+            feedback: string;
+            /** Format: date-time */
+            graded_at?: string;
+            /** @description Whether the grade counts towards the final grade. */
+            counted: boolean;
+            /**
+             * Format: double
+             * @description The share of the final grade in percent, among what is graded.
+             */
+            effective_weight: number;
+            /**
+             * Format: double
+             * @description Percentage points of the final grade.
+             */
+            contribution: number;
+        };
+        StudentGradebook: {
+            /** Format: uuid */
+            course_id: string;
+            /** @description Whether weighted categories decide the final grade. */
+            weighted: boolean;
+            /**
+             * Format: double
+             * @description 0 to 100, with two decimals. Absent while nothing counted is graded.
+             */
+            final_percentage?: number;
+            letter?: components["schemas"]["GradeLetter"];
+            categories: components["schemas"]["StudentGradeCategory"][];
+            items: components["schemas"]["StudentGradeItem"][];
         };
     };
     responses: {
@@ -3980,6 +4426,291 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCourseGradebook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grade matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradebookMatrix"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getMyGradebook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's grades */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentGradebook"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportGradebookCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grade matrix as CSV */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createGradeCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGradeCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description The created category */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradeCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteGradeCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The category was removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateGradeCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGradeCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description The changed category */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradeCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createGradeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGradeItemRequest"];
+            };
+        };
+        responses: {
+            /** @description The created item */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradeItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteGradeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item was removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateGradeItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGradeItemRequest"];
+            };
+        };
+        responses: {
+            /** @description The changed item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradeItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setGradeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetGradeEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description The changed cell */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GradeEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };
