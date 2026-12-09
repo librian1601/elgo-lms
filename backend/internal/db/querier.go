@@ -86,6 +86,7 @@ type Querier interface {
 	// Its items stay, without a category.
 	DeleteGradeCategory(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteGradeItem(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
 	DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteSection(ctx context.Context, arg DeleteSectionParams) (int64, error)
@@ -111,6 +112,7 @@ type Querier interface {
 	GetGradeItem(ctx context.Context, id uuid.UUID) (GetGradeItemRow, error)
 	// 0 when nothing has been graded.
 	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
+	GetInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
 	// Served by uq_quiz_attempts_active_user.
 	GetOpenAttempt(ctx context.Context, arg GetOpenAttemptParams) (GetOpenAttemptRow, error)
 	GetQuestion(ctx context.Context, id uuid.UUID) (GetQuestionRow, error)
@@ -324,6 +326,7 @@ type Querier interface {
 	// Records a grade unless the stored grade of the record is newer: delivery is
 	// asynchronous and unordered. Returns no row for an outdated grade.
 	UpsertGradeEntrySource(ctx context.Context, arg UpsertGradeEntrySourceParams) (UpsertGradeEntrySourceRow, error)
+	UpsertInstitutionSetting(ctx context.Context, arg UpsertInstitutionSettingParams) (InstitutionSetting, error)
 }
 
 var _ Querier = (*Queries)(nil)

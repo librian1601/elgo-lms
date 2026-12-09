@@ -39,6 +39,8 @@ tags:
     description: Grade categories, grade items, overrides and exports
   - name: Storage
     description: Signed file downloads
+  - name: Theme
+    description: Institution branding and semantic design tokens
 
 paths:
   /api/v1/health:
@@ -2834,6 +2836,192 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/theme:
+    get:
+      tags:
+        - Theme
+      operationId: getTheme
+      summary: Get active institution theme
+      description: >-
+        Public endpoint used during SPA boot (Landing, Login, and AppShell) to
+        load institution branding and semantic design tokens. Returns the
+        built-in Paper & Ink defaults when no custom theme has been saved.
+        Supports conditional requests via `If-None-Match` and `ETag`.
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Active institution theme configuration
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeConfig"
+        "304":
+          description: Theme has not changed since the provided ETag
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Theme
+      operationId: updateTheme
+      summary: Save institution theme configuration
+      description: >-
+        Requires `system:manage` in the system context. Validates institution
+        branding, safe logo URLs, curated font and radius presets, strict
+        `#RRGGBB` hex palette overrides, and WCAG contrast safety.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateThemeRequest"
+      responses:
+        "200":
+          description: The saved theme configuration
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeConfig"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Theme
+      operationId: resetTheme
+      summary: Reset institution theme to Paper & Ink defaults
+      description: >-
+        Requires `system:manage` in the system context. Removes any custom theme
+        configuration and returns the built-in Paper & Ink default theme.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The restored Paper & Ink default theme
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeConfig"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/theme/logo:
+    post:
+      tags:
+        - Theme
+      operationId: uploadThemeLogo
+      summary: Upload institution logo image
+      description: >-
+        Requires `system:manage` in the system context. Stores a PNG, JPEG, or
+        WebP image (max 2 MiB) in object storage and returns its public logo URL
+        path. Raw SVG and non-image files are rejected.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadThemeLogoRequest"
+      responses:
+        "201":
+          description: Logo uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeLogoUploadResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/theme/logo/{filename}:
+    parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Theme
+      operationId: getThemeLogo
+      summary: Fetch an uploaded institution logo
+      description: >-
+        Public read-only endpoint scoped strictly to validated raster logo files
+        previously stored via `POST /api/v1/theme/logo`.
+      responses:
+        "200":
+          description: The logo image bytes
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -5171,6 +5359,85 @@ components:
           type: string
           format: date-time
 
+    ThemeRadiusPreset:
+      type: string
+      enum:
+        - sharp
+        - balanced
+        - soft
+      description: Curated border radius scale mapped to semantic CSS tokens.
+
+    ThemeFontPreset:
+      type: string
+      enum:
+        - editorial_serif
+        - modern_sans
+        - classic_academic
+      description: Curated academic typography pairing mapped to semantic font tokens.
+
+    ThemePalette:
+      type: object
+      additionalProperties: false
+      required:
+        - primary
+        - primary_hover
+        - accent
+        - bg
+        - surface
+      properties:
+        primary:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        primary_hover:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        accent:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        bg:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        surface:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+
+    ThemeConfig:
+      type: object
+      additionalProperties: false
+      required:
+        - institution_name
+        - radius_preset
+        - font_preset
+        - light
+        - dark
+        - is_default
+        - updated_at
+      properties:
+        institution_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        institution_tagline:
+          type: string
+          maxLength: 160
+        logo_url:
+          type: string
+          maxLength: 2048
+        radius_preset:
+          $ref: "#/components/schemas/ThemeRadiusPreset"
+        font_preset:
+          $ref: "#/components/schemas/ThemeFontPreset"
+        light:
+          $ref: "#/components/schemas/ThemePalette"
+        dark:
+          $ref: "#/components/schemas/ThemePalette"
+        is_default:
+          type: boolean
+          description: True when serving the built-in Paper & Ink default theme.
+        updated_at:
+          type: string
+          format: date-time
+
     CreateGradeCategoryRequest:
       type: object
       additionalProperties: false
@@ -5592,3 +5859,57 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StudentGradeItem"
+
+    UpdateThemeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - institution_name
+        - radius_preset
+        - font_preset
+        - light
+        - dark
+      properties:
+        institution_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        institution_tagline:
+          type: string
+          maxLength: 160
+        logo_url:
+          type: string
+          maxLength: 2048
+        radius_preset:
+          $ref: "#/components/schemas/ThemeRadiusPreset"
+        font_preset:
+          $ref: "#/components/schemas/ThemeFontPreset"
+        light:
+          $ref: "#/components/schemas/ThemePalette"
+        dark:
+          $ref: "#/components/schemas/ThemePalette"
+
+    UploadThemeLogoRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+
+    ThemeLogoUploadResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - logo_url
+        - content_type
+        - file_size
+      properties:
+        logo_url:
+          type: string
+        content_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64

@@ -146,8 +146,11 @@ function formatIndonesianDate(isoDate: string): string {
 
 export function LandingPage() {
   const status = useAuthStore((state) => state.status)
-  const { mode, toggleMode } = useTheme()
+  const { mode, toggleMode, theme } = useTheme()
   const healthQuery = useHealthQuery()
+
+  const institutionName = theme.institution_name.trim() || 'elgo-lms'
+  const institutionTagline = theme.institution_tagline?.trim() || 'Portal e-learning akademik'
 
   const isAuthenticated = status === 'authenticated'
   const ctaHref = isAuthenticated ? '/dashboard' : '/login'
@@ -179,7 +182,7 @@ export function LandingPage() {
             to="/"
             className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <BrandLogo subtitle="Portal e-learning akademik" />
+            <BrandLogo subtitle={institutionTagline} />
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -417,12 +420,12 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-5 py-6 text-xs text-text-muted sm:flex-row sm:items-center sm:px-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span translate="no" className="font-display text-sm font-semibold text-foreground">
-              elgo-lms
+              {institutionName}
             </span>
             <span className="text-border" aria-hidden="true">
               |
             </span>
-            <span>Portal pembelajaran daring institusi</span>
+            <span>{theme.institution_tagline?.trim() || 'Portal pembelajaran daring institusi'}</span>
           </div>
 
           <div aria-live="polite" className="flex items-center gap-2">

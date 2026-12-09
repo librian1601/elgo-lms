@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#FAF9F6" />
     <title>elgo-lms — Portal Pembelajaran Akademik</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,6 +12,84 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500;1,6..72,600&family=Source+Sans+3:wght@400;500;600&display=swap"
     />
+    <script>
+      ;(function () {
+        try {
+          var mode = localStorage.getItem('elgo-lms:theme-mode')
+          var activeMode = mode === 'dark' ? 'dark' : 'light'
+          var root = document.documentElement
+          root.dataset.theme = activeMode
+          var raw = localStorage.getItem('elgo-lms:theme-tokens:v1')
+          if (!raw) {
+            var metaDefault = document.querySelector('meta[name="theme-color"]')
+            if (metaDefault) {
+              metaDefault.setAttribute('content', activeMode === 'dark' ? '#151513' : '#FAF9F6')
+            }
+            return
+          }
+          var cfg = JSON.parse(raw)
+          if (!cfg || typeof cfg !== 'object') return
+          if (typeof cfg.institution_name === 'string' && cfg.institution_name.trim()) {
+            var tag =
+              typeof cfg.institution_tagline === 'string' && cfg.institution_tagline.trim()
+                ? cfg.institution_tagline.trim()
+                : 'Portal Pembelajaran Akademik'
+            document.title = cfg.institution_name.trim() + ' — ' + tag
+          }
+          if (cfg.is_default === true) return
+          var hex = /^#[0-9A-Fa-f]{6}$/
+          var pal = activeMode === 'dark' ? cfg.dark : cfg.light
+          if (pal && typeof pal === 'object') {
+            var map = [
+              ['--color-primary', pal.primary],
+              ['--color-primary-hover', pal.primary_hover],
+              ['--color-accent', pal.accent],
+              ['--color-bg', pal.bg],
+              ['--color-surface', pal.surface],
+            ]
+            for (var i = 0; i < map.length; i++) {
+              if (typeof map[i][1] === 'string' && hex.test(map[i][1])) {
+                root.style.setProperty(map[i][0], map[i][1])
+              }
+            }
+            if (typeof pal.bg === 'string' && hex.test(pal.bg)) {
+              var meta = document.querySelector('meta[name="theme-color"]')
+              if (meta) meta.setAttribute('content', pal.bg)
+            }
+          }
+          var radii = {
+            sharp: ['0.125rem', '0.25rem', '0.25rem'],
+            balanced: ['0.25rem', '0.375rem', '0.375rem'],
+            soft: ['0.375rem', '0.625rem', '0.75rem'],
+          }
+          var r = radii[cfg.radius_preset]
+          if (r) {
+            root.style.setProperty('--radius-sm', r[0])
+            root.style.setProperty('--radius-md', r[1])
+            root.style.setProperty('--radius-lg', r[2])
+          }
+          var fonts = {
+            editorial_serif: [
+              '"Newsreader", Georgia, "Times New Roman", serif',
+              '"Source Sans 3", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+            ],
+            modern_sans: [
+              '"Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+              '"Source Sans 3", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+            ],
+            classic_academic: [
+              '"Lora", Georgia, "Times New Roman", serif',
+              '"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+            ],
+          }
+          var f = fonts[cfg.font_preset]
+          if (f) {
+            root.style.setProperty('--font-display', f[0])
+            root.style.setProperty('--font-sans', f[1])
+          }
+        } catch (_) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

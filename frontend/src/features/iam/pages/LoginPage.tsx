@@ -32,7 +32,7 @@ function resolveRedirectTarget(state: unknown): string {
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { mode, toggleMode } = useTheme()
+  const { mode, toggleMode, theme } = useTheme()
 
   const status = useAuthStore((state) => state.status)
   const sessionNotice = useAuthStore((state) => state.sessionNotice)
@@ -84,7 +84,7 @@ export function LoginPage() {
           to="/"
           className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          <BrandLogo compact />
+          <BrandLogo compact subtitle={theme.institution_tagline?.trim() || undefined} />
         </Link>
 
         <div className="flex items-center gap-2">

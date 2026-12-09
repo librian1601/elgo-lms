@@ -9,7 +9,8 @@ import { BrandLogo } from './BrandLogo.tsx'
 /** The light editorial frame visitors see. */
 function PublicFrame() {
   const location = useLocation()
-  const { mode, toggleMode } = useTheme()
+  const { mode, toggleMode, theme } = useTheme()
+  const institutionTagline = theme.institution_tagline?.trim() || 'Portal e-learning akademik'
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-foreground">
@@ -25,7 +26,7 @@ function PublicFrame() {
             to="/"
             className="min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <BrandLogo compact subtitle="Portal e-learning akademik" />
+            <BrandLogo compact subtitle={institutionTagline} />
           </Link>
           <div className="flex shrink-0 items-center gap-2">
             <Button

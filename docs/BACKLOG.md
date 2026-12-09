@@ -41,7 +41,7 @@
 ## Milestone 5: Gradebook v1 & Theme Tokens v1 (Month 6)
 - [x] **M5-01:** `modules/gradebook` subscribing to `assignment.graded` and `quiz.graded` via `eventbus`.
 - [x] **M5-02:** Weighted grade calculation, student grade view, teacher grade matrix, CSV export.
-- [ ] **M5-03:** Admin Theme Customizer UI saving `theme.json` tokens (colors, fonts, logo, radius) dynamically loaded on boot.
+- [x] **M5-03:** Admin Theme Customizer UI saving `theme.json` tokens (colors, fonts, logo, radius) dynamically loaded on boot.
 
 ## Milestone 6–8 (High-Level — Expand Upon Reaching Month 6)
 - [ ] **M6:** Forums, Announcements, Activity Completion, Live Exam Proctoring Dashboard.

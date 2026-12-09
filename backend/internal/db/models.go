@@ -198,6 +198,15 @@ type GradeItem struct {
 	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
+type InstitutionSetting struct {
+	Key       string     `json:"key"`
+	Payload   []byte     `json:"payload"`
+	Metadata  []byte     `json:"metadata"`
+	UpdatedBy *uuid.UUID `json:"updated_by"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+}
+
 type Question struct {
 	ID            uuid.UUID  `json:"id"`
 	CourseID      uuid.UUID  `json:"course_id"`
