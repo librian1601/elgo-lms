@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { User } from '../../../api/types.ts'
 import { Button, Dialog } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useDeleteUserMutation } from '../hooks/useIamQueries.ts'
 import { extractProblemError } from '../utils/formatters.ts'
 
@@ -17,6 +18,7 @@ interface DeleteUserDialogContentProps {
 }
 
 function DeleteUserDialogContent({ user, onClose, onDeleted }: DeleteUserDialogContentProps) {
+  const { t } = useI18n()
   const deleteMutation = useDeleteUserMutation()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -27,7 +29,7 @@ function DeleteUserDialogContent({ user, onClose, onDeleted }: DeleteUserDialogC
       onDeleted?.()
       onClose()
     } catch (error: unknown) {
-      setErrorMessage(extractProblemError(error, 'Unable to delete user.').message)
+      setErrorMessage(extractProblemError(error, t('users.delete.error')).message)
     }
   }
 
@@ -35,13 +37,13 @@ function DeleteUserDialogContent({ user, onClose, onDeleted }: DeleteUserDialogC
     <Dialog
       open
       onClose={onClose}
-      title="Delete user"
+      title={t('users.delete.title')}
       size="sm"
       preventClose={deleteMutation.isPending}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={deleteMutation.isPending}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             variant="danger"
@@ -50,7 +52,7 @@ function DeleteUserDialogContent({ user, onClose, onDeleted }: DeleteUserDialogC
               void handleConfirm()
             }}
           >
-            {deleteMutation.isPending ? 'Deleting…' : 'Delete user'}
+            {deleteMutation.isPending ? t('common.deleting') : t('users.delete.submit')}
           </Button>
         </>
       }
@@ -67,23 +69,20 @@ function DeleteUserDialogContent({ user, onClose, onDeleted }: DeleteUserDialogC
 
         <div className="space-y-3 text-sm text-foreground">
           <p>
-            Are you sure you want to soft-delete{' '}
+            {t('users.delete.confirmPrefix')}{' '}
             <span className="font-semibold">{user.full_name}</span>?
           </p>
           <dl className="space-y-1 border-y border-border py-3 text-xs">
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-text-muted">Username</dt>
+              <dt className="text-text-muted">{t('users.colUsername')}</dt>
               <dd className="text-foreground">@{user.username}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-text-muted">Email</dt>
+              <dt className="text-text-muted">{t('users.colEmail')}</dt>
               <dd className="text-foreground">{user.email}</dd>
             </div>
           </dl>
-          <p className="text-xs text-text-muted">
-            This removes the account from active listings and immediately ends all of their active
-            sessions.
-          </p>
+          <p className="text-xs text-text-muted">{t('users.delete.warning')}</p>
         </div>
       </div>
     </Dialog>

@@ -11,6 +11,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { CategoryDialog } from '../components/CategoryDialog.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
@@ -20,6 +21,7 @@ import { buildCategoryTree } from '../utils/categoryTree.ts'
 import { toFormError } from '../utils/format.ts'
 
 export function CategoriesPage() {
+  const { t, formatNumber } = useI18n()
   const categoriesQuery = useCategoriesQuery(true)
   const { remove } = useCategoryMutations()
   // 'new' creates; a category edits it.
@@ -35,15 +37,13 @@ export function CategoriesPage() {
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-            Kategori
+            {t('categories.title')}
           </h1>
-          <p className="text-sm text-text-muted">
-            Susun kelas dalam pohon fakultas, program studi, atau mata pelajaran.
-          </p>
+          <p className="text-sm text-text-muted">{t('categories.subtitle')}</p>
         </div>
         <Button variant="primary" onClick={() => setEditing('new')}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Buat kategori</span>
+          <span>{t('categories.create')}</span>
         </Button>
       </header>
 
@@ -57,21 +57,18 @@ export function CategoriesPage() {
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell>Nama</TableHeaderCell>
-            <TableHeaderCell>Slug</TableHeaderCell>
-            <TableHeaderCell>Urutan</TableHeaderCell>
-            <TableHeaderCell>Visibilitas</TableHeaderCell>
-            <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+            <TableHeaderCell>{t('categories.colName')}</TableHeaderCell>
+            <TableHeaderCell>{t('categories.colSlug')}</TableHeaderCell>
+            <TableHeaderCell>{t('categories.colOrder')}</TableHeaderCell>
+            <TableHeaderCell>{t('categories.colVisibility')}</TableHeaderCell>
+            <TableHeaderCell className="text-end">{t('categories.colActions')}</TableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {categoriesQuery.isPending ? (
-            <TableEmpty colSpan={5} message="Memuat kategori…" />
+            <TableEmpty colSpan={5} message={t('categories.loading')} />
           ) : nodes.length === 0 ? (
-            <TableEmpty
-              colSpan={5}
-              message="Belum ada kategori. Buat satu agar kelas punya tempat."
-            />
+            <TableEmpty colSpan={5} message={t('categories.empty')} />
           ) : (
             nodes.map(({ category, depth, path, hidden }) => (
               <TableRow key={category.id}>
@@ -84,39 +81,45 @@ export function CategoriesPage() {
                     <span className={depth === 0 ? 'font-semibold' : 'font-medium'}>
                       {category.name}
                     </span>
-                    {depth > 0 && <span className="sr-only">, jalur {path}</span>}
+                    {depth > 0 && (
+                      <span className="sr-only">{t('categories.pathSrOnly', { path })}</span>
+                    )}
                   </span>
                 </TableCell>
                 <TableCell className="text-text-muted">
                   <span translate="no">{category.slug}</span>
                 </TableCell>
                 <TableCell className="text-text-muted tabular-nums">
-                  {category.sort_order}
+                  {formatNumber(category.sort_order)}
                 </TableCell>
                 <TableCell>
                   <StatusIndicator
                     label={
-                      !hidden ? 'Tampil' : category.is_visible ? 'Ikut tersembunyi' : 'Tersembunyi'
+                      !hidden
+                        ? t('categories.visible')
+                        : category.is_visible
+                          ? t('categories.inheritedHidden')
+                          : t('categories.hidden')
                     }
                     tone={hidden ? 'neutral' : 'success'}
                   />
                 </TableCell>
-                <TableCell className="text-right whitespace-nowrap">
+                <TableCell className="text-end whitespace-nowrap">
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => setEditing(category)}
-                    aria-label={`Edit ${category.name}`}
+                    aria-label={t('categories.editAria', { name: category.name })}
                   >
-                    Edit
+                    {t('common.edit')}
                   </Button>
                   <Button
                     variant="ghost-danger"
                     size="sm"
                     onClick={() => setDeleting(category)}
-                    aria-label={`Hapus ${category.name}`}
+                    aria-label={t('categories.deleteAria', { name: category.name })}
                   >
-                    Hapus
+                    {t('common.delete')}
                   </Button>
                 </TableCell>
               </TableRow>
@@ -135,19 +138,20 @@ export function CategoriesPage() {
 
       {deleting !== null && (
         <ConfirmDialog
-          title="Hapus kategori"
-          confirmLabel="Hapus kategori"
-          pendingLabel="Menghapus…"
+          title={t('categories.deleteTitle')}
+          confirmLabel={t('categories.deleteConfirm')}
+          pendingLabel={t('common.deleting')}
           errorByStatus={{
-            403: 'Anda tidak berwenang menghapus kategori ini.',
-            409: 'Kategori ini masih berisi subkategori atau kelas. Pindahkan atau hapus dulu isinya.',
+            403: t('categories.deleteForbidden'),
+            409: t('categories.deleteConflict'),
           }}
           onConfirm={() => remove.mutateAsync(deleting.id)}
           onClose={() => setDeleting(null)}
         >
           <p>
-            Hapus <span className="font-semibold">{deleting.name}</span>? Tindakan ini tidak dapat
-            dibatalkan.
+            {t('categories.deleteWarningPrefix')}{' '}
+            <span className="font-semibold">{deleting.name}</span>?{' '}
+            {t('categories.deleteWarningSuffix')}
           </p>
         </ConfirmDialog>
       )}

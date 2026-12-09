@@ -4,6 +4,7 @@ import type { CreateUserRequest } from '../../../api/types.ts'
 import { Button, Dialog, Input, Select } from '../../../components/ui/index.ts'
 import type { SelectOption } from '../../../components/ui/index.ts'
 import { useHasCapability } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useCreateUserMutation, useRolesQuery } from '../hooks/useIamQueries.ts'
 import { extractProblemError } from '../utils/formatters.ts'
 
@@ -19,6 +20,7 @@ interface CreateUserDialogContentProps {
 }
 
 function CreateUserDialogContent({ onClose, onCreated }: CreateUserDialogContentProps) {
+  const { t } = useI18n()
   const canAssignRoles = useHasCapability('role:assign')
   const rolesQuery = useRolesQuery(canAssignRoles)
   const createMutation = useCreateUserMutation()
@@ -57,7 +59,7 @@ function CreateUserDialogContent({ onClose, onCreated }: CreateUserDialogContent
       onCreated?.()
       onClose()
     } catch (error: unknown) {
-      const parsed = extractProblemError(error, 'Unable to create user.')
+      const parsed = extractProblemError(error, t('users.create.error'))
       setFormError(parsed.message)
       setFieldErrors(parsed.details)
     }
@@ -67,13 +69,13 @@ function CreateUserDialogContent({ onClose, onCreated }: CreateUserDialogContent
     <Dialog
       open
       onClose={onClose}
-      title="Create user"
-      description="Add a new account to elgo-lms. Usernames are normalized to lowercase."
+      title={t('users.create.title')}
+      description={t('users.create.description')}
       preventClose={createMutation.isPending}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={createMutation.isPending}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             type="submit"
@@ -81,7 +83,7 @@ function CreateUserDialogContent({ onClose, onCreated }: CreateUserDialogContent
             variant="primary"
             loading={createMutation.isPending}
           >
-            {createMutation.isPending ? 'Creating…' : 'Create user'}
+            {createMutation.isPending ? t('users.create.creating') : t('users.create.submit')}
           </Button>
         </>
       }
@@ -104,23 +106,23 @@ function CreateUserDialogContent({ onClose, onCreated }: CreateUserDialogContent
         )}
 
         <Input
-          label="Full name"
+          label={t('users.colFullName')}
           name="full_name"
           value={fullName}
           onChange={(event) => setFullName(event.target.value)}
-          placeholder="Dr. Nadira Santoso"
+          placeholder={t('users.create.fullNamePlaceholder')}
           error={fieldErrors['full_name']}
           required
           autoComplete="name"
         />
 
         <Input
-          label="Username"
+          label={t('users.colUsername')}
           name="username"
           value={username}
           onChange={(event) => setUsername(event.target.value)}
-          placeholder="nadira.santoso…"
-          hint="3–64 characters: letters, digits, dots, underscores, or hyphens."
+          placeholder={t('users.create.usernamePlaceholder')}
+          hint={t('users.create.usernameHint')}
           error={fieldErrors['username']}
           spellCheck={false}
           required
@@ -128,12 +130,12 @@ function CreateUserDialogContent({ onClose, onCreated }: CreateUserDialogContent
         />
 
         <Input
-          label="Email address"
+          label={t('users.create.emailLabel')}
           name="email"
           type="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="nadira@university.edu…"
+          placeholder={t('users.create.emailPlaceholder')}
           error={fieldErrors['email']}
           spellCheck={false}
           required
@@ -141,38 +143,38 @@ function CreateUserDialogContent({ onClose, onCreated }: CreateUserDialogContent
         />
 
         <Input
-          label="Password"
+          label={t('users.create.passwordLabel')}
           name="password"
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          placeholder="Minimum 8 characters"
-          hint="8–128 characters."
+          placeholder={t('users.create.passwordPlaceholder')}
+          hint={t('users.create.passwordHint')}
           error={fieldErrors['password']}
           required
           autoComplete="new-password"
         />
 
         <Select
-          label="Initial system role (optional)"
+          label={t('users.create.initialRoleLabel')}
           name="role_slug"
           value={roleSlug}
           onChange={(event) => setRoleSlug(event.target.value)}
           options={roleOptions}
           placeholder={
             !canAssignRoles
-              ? 'Requires role:assign capability'
+              ? t('users.create.initialRoleNoCap')
               : rolesQuery.isPending
-                ? 'Loading roles…'
-                : 'No initial role'
+                ? t('users.create.initialRoleLoading')
+                : t('users.create.initialRoleNone')
           }
           disabled={!canAssignRoles || rolesQuery.isPending || rolesQuery.isError}
           hint={
             !canAssignRoles
-              ? 'Your account does not hold the role:assign capability.'
+              ? t('users.create.initialRoleNoCapHint')
               : rolesQuery.isError
-                ? 'Could not load roles list.'
-                : 'Assigned in the system context upon account creation.'
+                ? t('users.create.initialRoleLoadError')
+                : t('users.create.initialRoleHint')
           }
           error={fieldErrors['role_slug']}
         />

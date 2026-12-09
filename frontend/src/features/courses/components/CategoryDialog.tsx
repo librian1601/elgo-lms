@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ApiError } from '../../../api/types.ts'
 import { Checkbox, Input, Select, Textarea } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useCategoryMutations } from '../hooks/useCourseQueries.ts'
 import type { Category, UpdateCategoryRequest } from '../types.ts'
 import type { CategoryNode } from '../utils/categoryTree.ts'
@@ -15,6 +16,7 @@ export interface CategoryDialogProps {
 }
 
 export function CategoryDialog({ category, nodes, onClose }: CategoryDialogProps) {
+  const { t } = useI18n()
   const { create, update } = useCategoryMutations()
   const [name, setName] = useState(category?.name ?? '')
   // The slug follows the name until it is typed by hand.
@@ -33,8 +35,8 @@ export function CategoryDialog({ category, nodes, onClose }: CategoryDialogProps
   const submit = async () => {
     const order = Number(sortOrder)
     if (!Number.isInteger(order)) {
-      throw new ApiError(400, 'validation_failed', 'Periksa isian yang ditandai.', {
-        sort_order: 'Isi dengan bilangan bulat.',
+      throw new ApiError(400, 'validation_failed', t('categories.dialog.validationError'), {
+        sort_order: t('categories.dialog.orderIntError'),
       })
     }
     if (category === null) {
@@ -64,11 +66,13 @@ export function CategoryDialog({ category, nodes, onClose }: CategoryDialogProps
 
   return (
     <FormDialog
-      title={category === null ? 'Buat kategori' : 'Edit kategori'}
-      submitLabel={category === null ? 'Buat kategori' : 'Simpan perubahan'}
+      title={
+        category === null ? t('categories.dialog.createTitle') : t('categories.dialog.editTitle')
+      }
+      submitLabel={category === null ? t('categories.create') : t('common.saveChanges')}
       errorByStatus={{
-        403: 'Anda tidak berwenang mengelola kategori ini.',
-        409: 'Slug sudah dipakai. Gunakan slug lain.',
+        403: t('categories.dialog.forbidden'),
+        409: t('categories.dialog.slugConflict'),
       }}
       onSubmit={submit}
       onClose={onClose}
@@ -76,7 +80,7 @@ export function CategoryDialog({ category, nodes, onClose }: CategoryDialogProps
       {(errors) => (
         <>
           <Input
-            label="Nama"
+            label={t('categories.dialog.nameLabel')}
             name="name"
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -86,11 +90,11 @@ export function CategoryDialog({ category, nodes, onClose }: CategoryDialogProps
             required
           />
           <Input
-            label="Slug"
+            label={t('categories.dialog.slugLabel')}
             name="slug"
             value={slug}
             onChange={(event) => setTypedSlug(event.target.value)}
-            hint="Huruf kecil dan angka, dipisahkan tanda hubung."
+            hint={t('categories.dialog.slugHint')}
             error={errors['slug']}
             maxLength={100}
             autoComplete="off"
@@ -98,16 +102,16 @@ export function CategoryDialog({ category, nodes, onClose }: CategoryDialogProps
             required
           />
           <Select
-            label="Kategori induk"
+            label={t('categories.dialog.parentLabel')}
             name="parent_id"
             value={parentId}
             onChange={(event) => setParentId(event.target.value)}
-            placeholder="Tidak ada (tingkat teratas)"
+            placeholder={t('categories.dialog.parentNone')}
             options={parents.map((node) => ({ value: node.category.id, label: node.path }))}
             error={errors['parent_id']}
           />
           <Textarea
-            label="Deskripsi (opsional)"
+            label={t('categories.dialog.descriptionLabel')}
             name="description"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
@@ -115,18 +119,18 @@ export function CategoryDialog({ category, nodes, onClose }: CategoryDialogProps
             maxLength={5000}
           />
           <Input
-            label="Urutan"
+            label={t('categories.dialog.orderLabel')}
             name="sort_order"
             inputMode="numeric"
             value={sortOrder}
             onChange={(event) => setSortOrder(event.target.value)}
-            hint="Angka kecil tampil lebih dulu di antara kategori seinduk."
+            hint={t('categories.dialog.orderHint')}
             error={errors['sort_order']}
             autoComplete="off"
           />
           <Checkbox
-            label="Tampilkan di katalog"
-            hint="Menyembunyikan kategori juga menyembunyikan subkategorinya."
+            label={t('categories.dialog.visibleLabel')}
+            hint={t('categories.dialog.visibleHint')}
             checked={isVisible}
             onChange={(event) => setIsVisible(event.target.checked)}
           />

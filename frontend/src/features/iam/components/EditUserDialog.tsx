@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import type { UpdateUserRequest, User } from '../../../api/types.ts'
 import { Button, Dialog, Input } from '../../../components/ui/index.ts'
 import { endSessionAfterSelfPasswordChange, useAuthStore } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { getMeApi } from '../api.ts'
 import { iamQueryKeys, useUpdateUserMutation } from '../hooks/useIamQueries.ts'
 import { extractProblemError } from '../utils/formatters.ts'
@@ -20,6 +21,7 @@ interface EditUserDialogContentProps {
 }
 
 function EditUserDialogContent({ user, onClose }: EditUserDialogContentProps) {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const client = useQueryClient()
   const currentUser = useAuthStore((state) => state.user)
@@ -75,13 +77,13 @@ function EditUserDialogContent({ user, onClose }: EditUserDialogContentProps) {
           const freshMe = await getMeApi()
           setCurrentUser(freshMe)
         } catch {
-          // Non-fatal: sidebar will resync on next navigation or refresh.
+          // Non-fatal: header will resync on next navigation or refresh.
         }
       }
 
       onClose()
     } catch (error: unknown) {
-      const parsed = extractProblemError(error, 'Unable to update user.')
+      const parsed = extractProblemError(error, t('users.edit.error'))
       setFormError(parsed.message)
       setFieldErrors(parsed.details)
     }
@@ -91,13 +93,13 @@ function EditUserDialogContent({ user, onClose }: EditUserDialogContentProps) {
     <Dialog
       open
       onClose={onClose}
-      title="Edit user"
-      description={`Update profile and access state for @${user.username}.`}
+      title={t('users.edit.title')}
+      description={t('users.edit.description', { username: user.username })}
       preventClose={updateMutation.isPending}
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={updateMutation.isPending}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             type="submit"
@@ -105,7 +107,7 @@ function EditUserDialogContent({ user, onClose }: EditUserDialogContentProps) {
             variant="primary"
             loading={updateMutation.isPending}
           >
-            {updateMutation.isPending ? 'Saving…' : 'Save changes'}
+            {updateMutation.isPending ? t('common.saving') : t('common.saveChanges')}
           </Button>
         </>
       }
@@ -128,7 +130,7 @@ function EditUserDialogContent({ user, onClose }: EditUserDialogContentProps) {
         )}
 
         <Input
-          label="Full name"
+          label={t('users.colFullName')}
           name="full_name"
           value={fullName}
           onChange={(event) => setFullName(event.target.value)}
@@ -138,7 +140,7 @@ function EditUserDialogContent({ user, onClose }: EditUserDialogContentProps) {
         />
 
         <Input
-          label="Email address"
+          label={t('users.create.emailLabel')}
           name="email"
           type="email"
           value={email}
@@ -152,7 +154,7 @@ function EditUserDialogContent({ user, onClose }: EditUserDialogContentProps) {
         <div className="space-y-1.5 border-y border-border py-3.5">
           <div className="flex items-center justify-between gap-4">
             <label htmlFor={activeCheckboxId} className="text-sm font-medium text-foreground">
-              Account active
+              {t('users.edit.accountActive')}
             </label>
             <input
               id={activeCheckboxId}
@@ -164,24 +166,18 @@ function EditUserDialogContent({ user, onClose }: EditUserDialogContentProps) {
             />
           </div>
           <p className="text-xs text-text-muted">
-            {isSelf
-              ? 'You cannot deactivate your own account.'
-              : 'Deactivating an account immediately revokes all active sessions.'}
+            {isSelf ? t('users.edit.cannotDeactivateSelf') : t('users.edit.deactivateHint')}
           </p>
         </div>
 
         <Input
-          label="New password (optional)"
+          label={t('users.edit.newPasswordLabel')}
           name="password"
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          placeholder="Leave blank to keep current password"
-          hint={
-            isSelf
-              ? 'Changing your own password immediately ends all active sessions and returns you to sign in.'
-              : '8–128 characters. Setting a new password revokes all active sessions for this user.'
-          }
+          placeholder={t('users.edit.newPasswordPlaceholder')}
+          hint={isSelf ? t('users.edit.selfPasswordHint') : t('users.edit.otherPasswordHint')}
           error={fieldErrors['password']}
           autoComplete="new-password"
         />
