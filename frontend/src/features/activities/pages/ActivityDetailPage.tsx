@@ -1,18 +1,21 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
-import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../../api/types.ts'
-import { Button, buttonClassName, StatusIndicator } from '../../../components/ui/index.ts'
+import { Button, StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
+import { useCourseIndexSidebar } from '../../courses/hooks/useCourseIndexSidebar.tsx'
 import { useCourseQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { toFormError } from '../../courses/utils/format.ts'
 import { EditQuizDialog } from '../../quizzes/components/EditQuizDialog.tsx'
 import { QuizView } from '../../quizzes/components/QuizView.tsx'
 import { quizKeys } from '../../quizzes/hooks/useQuizQueries.ts'
 import { ActivityContent } from '../components/ActivityContent.tsx'
+import { ActivityKindIcon } from '../components/ActivityKindIcon.tsx'
 import { AssignmentView } from '../components/AssignmentView.tsx'
 import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
 import { EditActivityDialog } from '../components/EditActivityDialog.tsx'
@@ -22,24 +25,32 @@ import type { ActivityDetail } from '../types.ts'
 import { activityKindLabel, activityRoute } from '../utils/format.ts'
 
 function BackToCourse({ courseId, title }: { readonly courseId: string; readonly title?: string }) {
+  const { locale } = useI18n()
   return (
     <Link
       to={`/courses/${encodeURIComponent(courseId)}`}
-      className={buttonClassName('ghost', 'sm', '-ml-2.5 max-w-full')}
+      className={buttonClassName('ghost', 'sm', '-ms-2.5 max-w-full')}
     >
       <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">{title ?? 'Kembali ke kelas'}</span>
+      <span className="truncate">
+        {title ?? (locale === 'en' ? 'Back to course' : 'Kembali ke kelas')}
+      </span>
     </Link>
   )
 }
 
 function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
+  const { t, locale } = useI18n()
+  const isEn = locale === 'en'
   const navigate = useNavigate()
   const client = useQueryClient()
   const course = useCourseQuery(activity.course_id)
   const categoryId = course.data?.category_id
   const canManage = useCanManageActivities(activity.course_id, categoryId)
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null)
+
+  // Keep Course Index sidebar live & highlighting the active activity!
+  useCourseIndexSidebar({ course: course.data, activeActivityId: activity.id })
 
   const leave = async () => {
     await navigate(`/courses/${encodeURIComponent(activity.course_id)}`, { replace: true })
@@ -52,22 +63,32 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
     <div className="space-y-6">
       <BackToCourse courseId={activity.course_id} title={course.data?.title} />
 
-      <header className="space-y-3">
-        <h1 className="font-display text-3xl leading-tight font-medium tracking-tight wrap-anywhere text-foreground">
-          {activity.title}
-        </h1>
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-muted">
-          <span>{activityKindLabel(activity)}</span>
-          {!activity.is_visible && <StatusIndicator label="Tersembunyi dari peserta didik" />}
-        </p>
+      <header className="space-y-3 rounded-md border border-border bg-surface p-6 shadow-card">
+        <div className="flex items-start gap-3.5">
+          <ActivityKindIcon activity={activity} size="md" className="mt-1" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <h1 className="font-display text-2xl leading-tight font-medium tracking-tight wrap-anywhere text-foreground sm:text-3xl">
+              {activity.title}
+            </h1>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-muted">
+              <span>{activityKindLabel(activity, locale)}</span>
+              {!activity.is_visible && (
+                <StatusIndicator label={t('course.sections.hiddenBadge')} />
+              )}
+            </p>
+          </div>
+        </div>
+
         {activity.summary !== '' && (
           <SafeContent content={activity.summary} format="text" className="text-text-muted" />
         )}
         {canManage && (
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setDialog('edit')}>Edit</Button>
-            <Button variant="ghost-danger" onClick={() => setDialog('delete')}>
-              Hapus
+          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+            <Button variant="secondary" size="sm" onClick={() => setDialog('edit')}>
+              {t('common.edit')}
+            </Button>
+            <Button variant="ghost-danger" size="sm" onClick={() => setDialog('delete')}>
+              {t('common.delete')}
             </Button>
           </div>
         )}
@@ -78,7 +99,13 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
       ) : course.isPending ? (
         // Who may grade depends on the course, so wait rather than flash a form.
         <p aria-live="polite" className="text-sm text-text-muted">
-          {activity.kind === 'quiz' ? 'Memuat kuis…' : 'Memuat tugas…'}
+          {activity.kind === 'quiz'
+            ? isEn
+              ? 'Loading quiz…'
+              : 'Memuat kuis…'
+            : isEn
+              ? 'Loading assignment…'
+              : 'Memuat tugas…'}
         </p>
       ) : activity.kind === 'quiz' ? (
         <QuizView quizId={activity.id} courseId={activity.course_id} categoryId={categoryId} />
@@ -117,6 +144,8 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
 }
 
 export function ActivityDetailPage() {
+  const { t, locale } = useI18n()
+  const isEn = locale === 'en'
   const { courseId = '', activityId = '' } = useParams()
   const query = useActivityQuery(activityId)
   const activity = query.data
@@ -132,7 +161,7 @@ export function ActivityDetailPage() {
   if (!query.isError) {
     return (
       <p aria-live="polite" className="text-sm text-text-muted">
-        Memuat materi…
+        {t('common.loadingActivity')}
       </p>
     )
   }
@@ -142,19 +171,29 @@ export function ActivityDetailPage() {
     <div className="space-y-5">
       <BackToCourse courseId={courseId} />
       {status === 403 || status === 404 ? (
-        <div className="space-y-2 border-y border-border py-8">
+        <div className="space-y-2 rounded-md border border-border bg-surface p-6 shadow-card sm:p-8">
           <h1 className="font-display text-2xl font-medium text-foreground">
-            {status === 403 ? 'Anda belum punya akses ke materi ini' : 'Materi tidak ditemukan'}
+            {status === 403
+              ? isEn
+                ? 'You do not have access to this activity'
+                : 'Anda belum punya akses ke materi ini'
+              : isEn
+                ? 'Activity not found'
+                : 'Materi tidak ditemukan'}
           </h1>
           <p className="max-w-prose text-sm text-text-muted">
             {status === 403
-              ? 'Materi terbuka untuk peserta yang terdaftar. Buka halaman kelas untuk mendaftar, atau hubungi pengajar.'
-              : 'Materi mungkin sudah dihapus atau disembunyikan oleh pengajar.'}
+              ? isEn
+                ? 'This activity is open to enrolled participants. Open the course page to enrol, or contact the instructor.'
+                : 'Materi terbuka untuk peserta yang terdaftar. Buka halaman kelas untuk mendaftar, atau hubungi pengajar.'
+              : isEn
+                ? 'This activity may have been deleted or hidden by the instructor.'
+                : 'Materi mungkin sudah dihapus atau disembunyikan oleh pengajar.'}
           </p>
         </div>
       ) : (
         <ErrorNotice
-          message={toFormError(query.error).message}
+          message={toFormError(query.error, {}, {}, locale).message}
           onRetry={() => void query.refetch()}
         />
       )}

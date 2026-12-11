@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, Dialog, Input, StatusIndicator, Textarea } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { formatDateTime, formatScore, invalidField } from '../../activities/utils/format.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { focusFirstInvalid, NO_FIELD_ERRORS, toFormError } from '../../courses/utils/format.ts'
@@ -9,10 +10,10 @@ import type { FormError } from '../../courses/utils/format.ts'
 import { useAttemptQuery, useGradeResponseMutation } from '../hooks/useQuizQueries.ts'
 import type { Attempt, AttemptQuestion, AttemptResponse, AttemptSummary } from '../types.ts'
 import {
-  ATTEMPT_STATUS,
+  getAttemptStatusMeta,
+  getQuestionKindLabel,
+  getSubmitReasonLabel,
   participantLabel,
-  QUESTION_KIND_LABELS,
-  SUBMIT_REASON_LABELS,
 } from '../utils/format.ts'
 import { AnswerKeyText, AnswerText, ResponseOutcome } from './AnswerSummary.tsx'
 
@@ -37,6 +38,7 @@ interface EssayGradeFormProps {
 }
 
 function EssayGradeForm({ quizId, attemptId, question, response, number }: EssayGradeFormProps) {
+  const { t, locale } = useI18n()
   const formId = useId()
   const grade = useGradeResponseMutation(quizId, attemptId)
   const [points, setPoints] = useState(
@@ -46,6 +48,7 @@ function EssayGradeForm({ quizId, attemptId, question, response, number }: Essay
   const [error, setError] = useState<FormError | null>(null)
   const [saved, setSaved] = useState(false)
   const fields = error?.fields ?? NO_FIELD_ERRORS
+  const maxPointsText = formatScore(question.points, locale)
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -56,7 +59,7 @@ function EssayGradeForm({ quizId, attemptId, question, response, number }: Essay
       if (value === null) {
         throw invalidField(
           'points_awarded',
-          `Isi angka dari 0 sampai ${formatScore(question.points)}, maksimal dua desimal.`,
+          t('quiz.review.essayPointsRangeError', { max: maxPointsText }),
         )
       }
       await grade.mutateAsync({
@@ -68,8 +71,9 @@ function EssayGradeForm({ quizId, attemptId, question, response, number }: Essay
       setError(
         toFormError(
           cause,
-          { 403: 'Anda tidak berwenang menilai kuis ini.' },
-          { attempt_not_submitted: 'Peserta belum mengumpulkan ujian ini.' },
+          { 403: t('quiz.review.gradeForbidden') },
+          { attempt_not_submitted: t('quiz.review.attemptNotSubmitted') },
+          locale,
         ),
       )
       focusFirstInvalid(formId)
@@ -80,14 +84,14 @@ function EssayGradeForm({ quizId, attemptId, question, response, number }: Essay
     <form
       id={formId}
       noValidate
-      aria-label={`Nilai esai soal ${number}`}
+      aria-label={t('quiz.review.essayFormAria', { number })}
       onSubmit={(event) => void save(event)}
-      className="space-y-3 border-l-2 border-accent bg-surface-muted px-4 py-4"
+      className="space-y-3 border-s-2 border-accent bg-surface-muted px-4 py-4"
     >
       {error !== null && <ErrorNotice message={error.message} />}
       <div className="sm:w-56">
         <Input
-          label={`Poin (0–${formatScore(question.points)})`}
+          label={t('quiz.review.essayPointsLabel', { max: maxPointsText })}
           name="points_awarded"
           inputMode="decimal"
           mono
@@ -102,7 +106,7 @@ function EssayGradeForm({ quizId, attemptId, question, response, number }: Essay
         />
       </div>
       <Textarea
-        label="Umpan balik (opsional)"
+        label={t('grading.feedbackLabel')}
         name="feedback"
         rows={4}
         value={feedback}
@@ -115,11 +119,11 @@ function EssayGradeForm({ quizId, attemptId, question, response, number }: Essay
       />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" variant="primary" size="sm" loading={grade.isPending}>
-          {grade.isPending ? 'Menyimpan…' : 'Simpan nilai esai'}
+          {grade.isPending ? t('common.saving') : t('quiz.review.essaySave')}
         </Button>
         {saved && (
           <p role="status" className="text-sm font-medium text-success-foreground">
-            Nilai tersimpan.
+            {t('quiz.review.essaySaved')}
           </p>
         )}
       </div>
@@ -128,34 +132,35 @@ function EssayGradeForm({ quizId, attemptId, question, response, number }: Essay
 }
 
 function ReviewBody({ attempt, quizId }: { readonly attempt: Attempt; readonly quizId: string }) {
+  const { t, locale } = useI18n()
   const responses = new Map(attempt.responses.map((response) => [response.question_id, response]))
-  const status = ATTEMPT_STATUS[attempt.status]
+  const status = getAttemptStatusMeta(attempt.status, locale)
   const gradable = attempt.status === 'grading' || attempt.status === 'graded'
 
   return (
     <div className="space-y-6">
       <div className="space-y-2">
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-muted">
-          <span>Percobaan ke-{attempt.attempt_number}</span>
+          <span>{t('quiz.attemptOrdinal', { number: attempt.attempt_number })}</span>
           <StatusIndicator label={status.label} tone={status.tone} />
           {attempt.submit_reason !== undefined && (
-            <span>{SUBMIT_REASON_LABELS[attempt.submit_reason]}</span>
+            <span>{getSubmitReasonLabel(attempt.submit_reason, locale)}</span>
           )}
           {attempt.submitted_at !== undefined && (
-            <span className="font-mono tabular-nums">{formatDateTime(attempt.submitted_at)}</span>
+            <span className="tabular-nums">{formatDateTime(attempt.submitted_at, locale)}</span>
           )}
         </p>
         <p className="font-mono text-foreground tabular-nums" data-score={attempt.score}>
           {attempt.score !== undefined ? (
             <>
-              <span className="text-2xl font-medium">{formatScore(attempt.score)}</span>
-              <span className="text-text-muted"> / {formatScore(attempt.max_score)}</span>
+              <span className="text-2xl font-medium">{formatScore(attempt.score, locale)}</span>
+              <span className="text-text-muted"> / {formatScore(attempt.max_score, locale)}</span>
             </>
           ) : (
             <span className="font-sans text-sm text-text-muted">
               {attempt.status === 'in_progress'
-                ? 'Peserta masih mengerjakan. Jawaban di bawah adalah yang sudah tersimpan di server.'
-                : 'Nilai akhir muncul setelah semua esai dinilai.'}
+                ? t('quiz.review.inProgressNote')
+                : t('quiz.review.awaitingEssaysNote')}
             </span>
           )}
         </p>
@@ -170,27 +175,30 @@ function ReviewBody({ attempt, quizId }: { readonly attempt: Attempt; readonly q
             <li key={question.question_id} className="space-y-4 py-5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h3 className="font-display text-lg font-medium text-foreground">
-                  Soal {number}
-                  <span className="ml-3 font-sans text-xs font-normal text-text-muted">
-                    {QUESTION_KIND_LABELS[question.kind]}
+                  {t('quiz.questionNumber', { number })}
+                  <span className="ms-3 font-sans text-xs font-normal text-text-muted">
+                    {getQuestionKindLabel(question.kind, locale)}
                   </span>
                 </h3>
                 <p className="font-mono text-sm text-foreground tabular-nums">
                   {response?.points_awarded !== undefined
-                    ? formatScore(response.points_awarded)
+                    ? formatScore(response.points_awarded, locale)
                     : '–'}
-                  <span className="text-text-muted"> / {formatScore(question.points)} poin</span>
+                  <span className="text-text-muted">
+                    {' '}
+                    / {formatScore(question.points, locale)} {t('quiz.pointsUnit')}
+                  </span>
                 </p>
               </div>
               <SafeContent content={question.prompt} format="markdown" />
               <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
-                <dt className="text-text-muted">Jawaban peserta</dt>
+                <dt className="text-text-muted">{t('quiz.review.studentAnswer')}</dt>
                 <dd className="min-w-0">
                   <AnswerText question={question} answer={response?.answer_payload} />
                 </dd>
                 {attempt.status !== 'in_progress' && (
                   <>
-                    <dt className="text-text-muted">Hasil</dt>
+                    <dt className="text-text-muted">{t('quiz.review.outcome')}</dt>
                     <dd>
                       <ResponseOutcome question={question} response={response} />
                     </dd>
@@ -198,7 +206,7 @@ function ReviewBody({ attempt, quizId }: { readonly attempt: Attempt; readonly q
                 )}
                 {question.answer_key !== undefined && question.kind !== 'essay' && (
                   <>
-                    <dt className="text-text-muted">Kunci jawaban</dt>
+                    <dt className="text-text-muted">{t('quiz.review.answerKey')}</dt>
                     <dd className="min-w-0">
                       <AnswerKeyText question={question} answerKey={question.answer_key} />
                     </dd>
@@ -206,7 +214,7 @@ function ReviewBody({ attempt, quizId }: { readonly attempt: Attempt; readonly q
                 )}
                 {question.kind === 'essay' && rubric !== undefined && rubric.trim() !== '' && (
                   <>
-                    <dt className="text-text-muted">Rubrik penilaian</dt>
+                    <dt className="text-text-muted">{t('quiz.review.rubric')}</dt>
                     <dd className="min-w-0">
                       <SafeContent content={rubric} format="markdown" className="text-sm" />
                     </dd>
@@ -238,28 +246,29 @@ export interface AttemptReviewDialogProps {
 
 /** One student's attempt in full, with the essays to grade. */
 export function AttemptReviewDialog({ quizId, attempt, onClose }: AttemptReviewDialogProps) {
+  const { t, locale } = useI18n()
   const query = useAttemptQuery(attempt.id)
 
   return (
     <Dialog
       open
       onClose={onClose}
-      title="Periksa Jawaban"
-      description={participantLabel(attempt)}
+      title={t('quiz.review.dialogTitle')}
+      description={participantLabel(attempt, locale)}
       size="lg"
       closeOnBackdrop={false}
-      footer={<Button onClick={onClose}>Tutup</Button>}
+      footer={<Button onClick={onClose}>{t('common.close')}</Button>}
     >
       {query.data !== undefined ? (
         <ReviewBody attempt={query.data} quizId={quizId} />
       ) : query.isError ? (
         <ErrorNotice
-          message={toFormError(query.error).message}
+          message={toFormError(query.error, undefined, undefined, locale).message}
           onRetry={() => void query.refetch()}
         />
       ) : (
         <p aria-live="polite" className="text-sm text-text-muted">
-          Memuat jawaban…
+          {t('quiz.review.loading')}
         </p>
       )}
     </Dialog>

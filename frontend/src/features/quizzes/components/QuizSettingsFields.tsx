@@ -1,14 +1,12 @@
 import { Checkbox, Input, Select, Textarea } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { isShowResultsMode } from '../guards.ts'
-import { RESULTS_MODE_LABELS } from '../utils/format.ts'
+import type { ShowResultsMode } from '../types.ts'
+import { getResultsModeLabel } from '../utils/format.ts'
 import type { QuizSettingsDraft } from '../utils/quizDraft.ts'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
-
-const RESULTS_OPTIONS = Object.entries(RESULTS_MODE_LABELS).map(([value, label]) => ({
-  value,
-  label,
-}))
+const RESULTS_MODES: readonly ShowResultsMode[] = ['immediately', 'after_close', 'never']
 
 export interface QuizSettingsFieldsProps {
   readonly value: QuizSettingsDraft
@@ -18,10 +16,16 @@ export interface QuizSettingsFieldsProps {
 
 /** The exam rules of a quiz, for creating and for editing. */
 export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFieldsProps) {
+  const { t, locale } = useI18n()
+  const resultsOptions = RESULTS_MODES.map((mode) => ({
+    value: mode,
+    label: getResultsModeLabel(mode, locale),
+  }))
+
   return (
     <>
       <Textarea
-        label="Instruksi untuk peserta (Markdown)"
+        label={t('quiz.settings.instructions')}
         name="instructions"
         rows={6}
         value={value.instructions}
@@ -31,18 +35,18 @@ export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFiel
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
-          label="Batas waktu (menit)"
+          label={t('quiz.settings.timeLimit')}
           name="time_limit_seconds"
           inputMode="decimal"
           mono
-          hint="Kosongkan bila tanpa batas waktu."
+          hint={t('quiz.settings.timeLimitHint')}
           value={value.timeLimitMinutes}
           onChange={(event) => onChange({ timeLimitMinutes: event.target.value })}
           error={errors['time_limit_seconds']}
           autoComplete="off"
         />
         <Input
-          label="Jatah percobaan"
+          label={t('quiz.settings.maxAttempts')}
           name="max_attempts"
           inputMode="numeric"
           mono
@@ -53,27 +57,25 @@ export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFiel
           required
         />
         <Input
-          label="Dibuka (opsional)"
+          label={t('quiz.settings.openAt')}
           name="open_at"
           type="datetime-local"
-          mono
-          hint={`Zona waktu ${TIME_ZONE}.`}
+          hint={t('activity.field.timezoneHint', { tz: TIME_ZONE })}
           value={value.openAt}
           onChange={(event) => onChange({ openAt: event.target.value })}
           error={errors['open_at']}
         />
         <Input
-          label="Ditutup (opsional)"
+          label={t('quiz.settings.closeAt')}
           name="close_at"
           type="datetime-local"
-          mono
-          hint="Ujian yang berjalan berakhir paling lambat saat ini."
+          hint={t('quiz.settings.closeAtHint')}
           value={value.closeAt}
           onChange={(event) => onChange({ closeAt: event.target.value })}
           error={errors['close_at']}
         />
         <Input
-          label="Nilai maksimal"
+          label={t('activity.field.maxScore')}
           name="max_score"
           inputMode="decimal"
           mono
@@ -84,10 +86,10 @@ export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFiel
           required
         />
         <Select
-          label="Tampilkan hasil kepada peserta"
+          label={t('quiz.settings.showResults')}
           name="show_results_mode"
           value={value.showResultsMode}
-          options={RESULTS_OPTIONS}
+          options={resultsOptions}
           onChange={(event) => {
             const mode = event.target.value
             if (isShowResultsMode(mode)) {
@@ -99,13 +101,13 @@ export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFiel
       </div>
       <div className="space-y-2">
         <Checkbox
-          label="Acak urutan soal"
-          hint="Setiap percobaan mendapat urutan sendiri."
+          label={t('quiz.settings.shuffleQuestions')}
+          hint={t('quiz.settings.shuffleQuestionsHint')}
           checked={value.shuffleQuestions}
           onChange={(event) => onChange({ shuffleQuestions: event.target.checked })}
         />
         <Checkbox
-          label="Acak urutan opsi jawaban"
+          label={t('quiz.settings.shuffleOptions')}
           checked={value.shuffleOptions}
           onChange={(event) => onChange({ shuffleOptions: event.target.checked })}
         />

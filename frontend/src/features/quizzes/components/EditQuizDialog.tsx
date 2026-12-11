@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, Checkbox, Dialog, Input, Textarea } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { FormDialog } from '../../courses/components/FormDialog.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
@@ -29,6 +30,7 @@ function initialOf(quiz: QuizDetail): Initial {
 
 /** Loads the quiz first, so that an old cached copy is never saved back. */
 export function EditQuizDialog({ quizId, courseId, onClose }: EditQuizDialogProps) {
+  const { t, locale } = useI18n()
   const query = useQuizQuery(quizId)
   const [initial, setInitial] = useState<Initial | null>(null)
 
@@ -41,12 +43,20 @@ export function EditQuizDialog({ quizId, courseId, onClose }: EditQuizDialogProp
   }
 
   return (
-    <Dialog open onClose={onClose} title="Pengaturan kuis" footer={<Button onClick={onClose}>Batal</Button>}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('quiz.settings.title')}
+      footer={<Button onClick={onClose}>{t('common.cancel')}</Button>}
+    >
       {query.isError ? (
-        <ErrorNotice message={toFormError(query.error).message} onRetry={() => void query.refetch()} />
+        <ErrorNotice
+          message={toFormError(query.error, undefined, undefined, locale).message}
+          onRetry={() => void query.refetch()}
+        />
       ) : (
         <p aria-live="polite" className="text-sm text-text-muted">
-          Memuat pengaturan terbaru…
+          {t('quiz.settings.loading')}
         </p>
       )}
     </Dialog>
@@ -59,26 +69,29 @@ function EditForm({
   initial,
   onClose,
 }: EditQuizDialogProps & { readonly initial: Initial }) {
+  const { t, locale } = useI18n()
   const { update } = useQuizMutations(quizId, courseId)
   const [base, setBase] = useState(initial.base)
   const [settings, setSettings] = useState(initial.settings)
 
   return (
     <FormDialog
-      title="Pengaturan kuis"
+      title={t('quiz.settings.title')}
       size="lg"
       closeOnBackdrop={false}
-      submitLabel="Simpan pengaturan"
-      errorByStatus={{ 403: 'Anda tidak berwenang mengubah kuis ini.' }}
+      submitLabel={t('quiz.settings.save')}
+      errorByStatus={{ 403: t('quiz.settings.forbidden') }}
       onSubmit={async () => {
-        await update.mutateAsync(toUpdateQuiz(base, settings, initial.base, initial.settings))
+        await update.mutateAsync(
+          toUpdateQuiz(base, settings, initial.base, initial.settings, locale),
+        )
       }}
       onClose={onClose}
     >
       {(errors) => (
         <>
           <Input
-            label="Judul"
+            label={t('activity.field.title')}
             name="title"
             value={base.title}
             onChange={(event) => setBase((current) => ({ ...current, title: event.target.value }))}
@@ -88,11 +101,13 @@ function EditForm({
             required
           />
           <Textarea
-            label="Ringkasan (opsional)"
+            label={t('activity.field.summary')}
             name="summary"
             rows={2}
             value={base.summary}
-            onChange={(event) => setBase((current) => ({ ...current, summary: event.target.value }))}
+            onChange={(event) =>
+              setBase((current) => ({ ...current, summary: event.target.value }))
+            }
             error={errors['summary']}
             maxLength={10000}
           />
@@ -102,7 +117,7 @@ function EditForm({
             errors={errors}
           />
           <Checkbox
-            label="Tampilkan kepada peserta didik"
+            label={t('activity.field.visible')}
             checked={base.is_visible}
             onChange={(event) =>
               setBase((current) => ({ ...current, is_visible: event.target.checked }))

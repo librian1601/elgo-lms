@@ -1,4 +1,5 @@
 import { ApiError } from '../../../api/types.ts'
+import type { SiteLocale } from '../../../api/types.ts'
 import type { Activity, Assignment, Submission, SubmissionType } from '../types.ts'
 
 /** Server limit for any uploaded file. */
@@ -11,7 +12,37 @@ export const SUBMISSION_TYPE_LABELS: Readonly<Record<SubmissionType, string>> = 
   both: 'Teks dan/atau file',
 }
 
-export function activityKindLabel(activity: Pick<Activity, 'kind' | 'resource'>): string {
+export function getSubmissionTypeLabel(
+  type: SubmissionType,
+  locale: SiteLocale = 'id',
+): string {
+  if (locale === 'en') {
+    const enLabels: Readonly<Record<SubmissionType, string>> = {
+      text: 'Text',
+      file: 'File',
+      both: 'Text and/or file',
+    }
+    return enLabels[type]
+  }
+  return SUBMISSION_TYPE_LABELS[type]
+}
+
+export function activityKindLabel(
+  activity: Pick<Activity, 'kind' | 'resource'>,
+  locale: SiteLocale = 'id',
+): string {
+  if (locale === 'en') {
+    switch (activity.kind) {
+      case 'page':
+        return 'Reading page'
+      case 'assignment':
+        return 'Assignment'
+      case 'resource':
+        return activity.resource?.resource_type === 'url' ? 'Link' : 'File'
+      case 'quiz':
+        return 'Quiz'
+    }
+  }
   switch (activity.kind) {
     case 'page':
       return 'Halaman bacaan'
@@ -28,35 +59,62 @@ export function activityRoute(activity: Pick<Activity, 'course_id' | 'id'>): str
   return `/courses/${encodeURIComponent(activity.course_id)}/activities/${encodeURIComponent(activity.id)}`
 }
 
-const NUMBER_FORMATTER = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
-const SIZE_FORMATTER = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 })
-
-export function formatScore(score: number): string {
-  return NUMBER_FORMATTER.format(score)
+const NUMBER_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
+  id: new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }),
+  en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }),
 }
 
-export function formatBytes(bytes: number): string {
+const SIZE_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
+  id: new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }),
+  en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }),
+}
+
+const DATE_TIME_FORMATTERS: Readonly<Record<SiteLocale, Intl.DateTimeFormat>> = {
+  id: new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }),
+  en: new Intl.DateTimeFormat('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }),
+}
+
+function activeDocumentLocale(): SiteLocale {
+  if (typeof document !== 'undefined' && document.documentElement.lang === 'en') {
+    return 'en'
+  }
+  return 'id'
+}
+
+export function formatScore(score: number, locale: SiteLocale = activeDocumentLocale()): string {
+  return NUMBER_FORMATTERS[locale].format(score)
+}
+
+export function formatBytes(bytes: number, locale: SiteLocale = activeDocumentLocale()): string {
   if (bytes < 1024) {
-    return `${bytes} B`
+    return `${bytes}\u00A0B`
   }
   if (bytes < BYTES_PER_MB) {
-    return `${SIZE_FORMATTER.format(bytes / 1024)} KB`
+    return `${SIZE_FORMATTERS[locale].format(bytes / 1024)}\u00A0KB`
   }
-  return `${SIZE_FORMATTER.format(bytes / BYTES_PER_MB)} MB`
+  return `${SIZE_FORMATTERS[locale].format(bytes / BYTES_PER_MB)}\u00A0MB`
 }
 
-const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('id-ID', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZoneName: 'short',
-})
-
-export function formatDateTime(timestamp: string): string {
+export function formatDateTime(
+  timestamp: string,
+  locale: SiteLocale = activeDocumentLocale(),
+): string {
   const parsed = new Date(timestamp)
-  return Number.isNaN(parsed.getTime()) ? timestamp : DATE_TIME_FORMATTER.format(parsed)
+  return Number.isNaN(parsed.getTime()) ? timestamp : DATE_TIME_FORMATTERS[locale].format(parsed)
 }
 
 /** An ISO timestamp as the value of a `datetime-local` input. */
@@ -115,6 +173,11 @@ export function deadlineState(
   return late ? 'late' : 'open'
 }
 
-export function participantName(submission: Submission): string {
-  return submission.user?.full_name ?? 'Akun tidak tersedia'
+export function participantName(
+  submission: Submission,
+  locale: SiteLocale = activeDocumentLocale(),
+): string {
+  return (
+    submission.user?.full_name ?? (locale === 'en' ? 'Account unavailable' : 'Akun tidak tersedia')
+  )
 }

@@ -1,20 +1,23 @@
 import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { Button, Dialog, Input, Select } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { formatScore } from '../../activities/utils/format.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { Pagination } from '../../courses/components/Pagination.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { isQuestionKind } from '../guards.ts'
 import { useQuestionsQuery } from '../hooks/useQuizQueries.ts'
-import type { Question } from '../types.ts'
-import { QUESTION_KIND_LABELS } from '../utils/format.ts'
+import type { Question, QuestionKind } from '../types.ts'
+import { getQuestionKindLabel } from '../utils/format.ts'
 
 const PAGE_SIZE = 10
-
-const KIND_OPTIONS = [
-  { value: '', label: 'Semua jenis' },
-  ...Object.entries(QUESTION_KIND_LABELS).map(([value, label]) => ({ value, label })),
+const QUESTION_KINDS: readonly QuestionKind[] = [
+  'mcq',
+  'multi_select',
+  'true_false',
+  'short_answer',
+  'essay',
 ]
 
 /** The search text, once typing pauses. */
@@ -42,6 +45,7 @@ export function QuestionPickerDialog({
   onAdd,
   onClose,
 }: QuestionPickerDialogProps) {
+  const { t, locale, formatNumber } = useI18n()
   const listId = useId()
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState('')
@@ -57,6 +61,11 @@ export function QuestionPickerDialog({
   })
   const items = query.data?.items ?? []
   const filtered = kind !== '' || settledSearch !== ''
+
+  const kindOptions = [
+    { value: '', label: t('quiz.bank.allKinds') },
+    ...QUESTION_KINDS.map((value) => ({ value, label: getQuestionKindLabel(value, locale) })),
+  ]
 
   const toggle = (question: Question) => {
     setPicked((current) => {
@@ -74,12 +83,12 @@ export function QuestionPickerDialog({
     <Dialog
       open
       onClose={onClose}
-      title="Pilih dari Bank Soal"
-      description="Soal yang dipilih ditambahkan ke akhir daftar, dengan poin bawaannya."
+      title={t('quiz.picker.title')}
+      description={t('quiz.picker.desc')}
       size="lg"
       footer={
         <>
-          <Button onClick={onClose}>Batal</Button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button
             variant="primary"
             disabled={picked.size === 0}
@@ -88,7 +97,9 @@ export function QuestionPickerDialog({
               onClose()
             }}
           >
-            {picked.size === 0 ? 'Tambahkan soal' : `Tambahkan ${picked.size} soal`}
+            {picked.size === 0
+              ? t('quiz.picker.addEmpty')
+              : t('quiz.picker.addCount', { count: formatNumber(picked.size) })}
           </Button>
         </>
       }
@@ -96,10 +107,10 @@ export function QuestionPickerDialog({
       <div className="space-y-4">
         <div role="search" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
           <Input
-            aria-label="Cari teks soal"
+            aria-label={t('quiz.bank.searchAria')}
             name="picker-search"
             type="search"
-            placeholder="Cari teks soal…"
+            placeholder={t('quiz.bank.searchPlaceholder')}
             value={search}
             onChange={(event) => {
               setSearch(event.target.value)
@@ -109,10 +120,10 @@ export function QuestionPickerDialog({
             maxLength={200}
           />
           <Select
-            aria-label="Saring jenis soal"
+            aria-label={t('quiz.bank.filterKindAria')}
             name="picker-kind"
             value={kind}
-            options={KIND_OPTIONS}
+            options={kindOptions}
             onChange={(event) => {
               setKind(event.target.value)
               setPage(1)
@@ -122,33 +133,33 @@ export function QuestionPickerDialog({
 
         {query.isError && (
           <ErrorNotice
-            message={toFormError(query.error).message}
+            message={toFormError(query.error, undefined, undefined, locale).message}
             onRetry={() => void query.refetch()}
           />
         )}
 
         {query.isPending ? (
           <p aria-live="polite" className="py-6 text-sm text-text-muted">
-            Memuat bank soal…
+            {t('quiz.bank.loading')}
           </p>
         ) : items.length === 0 ? (
           <div className="space-y-2 py-6 text-sm text-text-muted">
-            <p>
-              {filtered
-                ? 'Tidak ada soal yang cocok dengan saringan ini.'
-                : 'Bank soal kelas ini masih kosong.'}
-            </p>
+            <p>{filtered ? t('quiz.bank.emptyFiltered') : t('quiz.picker.emptyBank')}</p>
             {!filtered && (
               <Link
                 to={`/courses/${encodeURIComponent(courseId)}?tab=questions`}
                 className="font-medium text-primary underline-offset-4 hover:underline"
               >
-                Tulis soal di Bank Soal
+                {t('quiz.picker.openBankLink')}
               </Link>
             )}
           </div>
         ) : (
-          <ul id={listId} aria-label="Soal di bank" className="divide-y divide-border border-y border-border">
+          <ul
+            id={listId}
+            aria-label={t('quiz.picker.listAria')}
+            className="divide-y divide-border border-y border-border"
+          >
             {items.map((question) => {
               const already = included.has(question.id)
               const inputId = `${listId}-${question.id}`
@@ -173,11 +184,11 @@ export function QuestionPickerDialog({
                         {question.prompt}
                       </span>
                       <span className="flex flex-wrap gap-x-3 text-xs text-text-muted">
-                        <span>{QUESTION_KIND_LABELS[question.kind]}</span>
+                        <span>{getQuestionKindLabel(question.kind, locale)}</span>
                         <span className="font-mono tabular-nums">
-                          {formatScore(question.default_points)} poin
+                          {formatScore(question.default_points, locale)} {t('quiz.pointsUnit')}
                         </span>
-                        {already && <span>Sudah ada di kuis</span>}
+                        {already && <span>{t('quiz.picker.alreadyInQuiz')}</span>}
                         {question.tags.length > 0 && (
                           <span translate="no">{question.tags.map((tag) => `#${tag}`).join(' ')}</span>
                         )}

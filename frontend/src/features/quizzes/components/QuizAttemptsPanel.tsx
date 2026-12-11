@@ -12,6 +12,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { formatDateTime, formatScore } from '../../activities/utils/format.ts'
 import { ConfirmDialog } from '../../courses/components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
@@ -20,30 +21,22 @@ import { usePageParam, useUpdateParams } from '../../courses/hooks/useUrlState.t
 import { toFormError } from '../../courses/utils/format.ts'
 import { useForceSubmitMutation, useQuizAttemptsQuery } from '../hooks/useQuizQueries.ts'
 import type { AttemptStatus, AttemptSummary, QuizDetail } from '../types.ts'
-import { ATTEMPT_STATUS, participantLabel, SUBMIT_REASON_LABELS } from '../utils/format.ts'
+import { getAttemptStatusMeta, getSubmitReasonLabel, participantLabel } from '../utils/format.ts'
 import { AttemptReviewDialog } from './AttemptReviewDialog.tsx'
 
 const PAGE_SIZE = 20
 
 const FILTERS: readonly AttemptStatus[] = ['in_progress', 'grading', 'graded']
 
-const STATUS_OPTIONS = [
-  { value: '', label: 'Semua percobaan' },
-  ...FILTERS.map((status) => ({ value: status, label: ATTEMPT_STATUS[status].label })),
-]
-
 function isFilter(value: string | null): value is AttemptStatus {
   return FILTERS.some((status) => status === value)
-}
-
-const FORCE_ERRORS_BY_STATUS: Readonly<Record<number, string>> = {
-  403: 'Anda tidak berwenang mengakhiri ujian kuis ini.',
 }
 
 type Forcing = { readonly kind: 'one'; readonly attempt: AttemptSummary } | { readonly kind: 'all' }
 
 /** Everyone's attempts: who is still writing, and whose essays wait. */
 export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
+  const { t, locale, formatNumber } = useI18n()
   const [params] = useSearchParams()
   const update = useUpdateParams()
   const [page, setPage] = usePageParam()
@@ -63,6 +56,11 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
   const items = query.data?.items ?? []
   const openCount = running.data?.total ?? 0
 
+  const statusOptions = [
+    { value: '', label: t('quiz.attempts.filterAll') },
+    ...FILTERS.map((value) => ({ value, label: getAttemptStatusMeta(value, locale).label })),
+  ]
+
   const confirmForce = async () => {
     if (forcing === null) {
       return
@@ -78,25 +76,28 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="attempts-heading" className="font-display text-xl font-semibold text-foreground">
-            Percobaan Peserta
+            {t('quiz.attempts.title')}
           </h2>
           <p className="text-sm text-text-muted tabular-nums">
-            {query.data !== undefined ? `${query.data.total} percobaan` : ''}
-            {openCount > 0 && ` · ${openCount} sedang mengerjakan`}
+            {query.data !== undefined
+              ? t('quiz.attempts.count', { count: formatNumber(query.data.total) })
+              : ''}
+            {openCount > 0 &&
+              t('quiz.attempts.inProgressCount', { count: formatNumber(openCount) })}
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           {openCount > 0 && (
             <Button variant="ghost-danger" onClick={() => setForcing({ kind: 'all' })}>
-              Akhiri Paksa Semua
+              {t('quiz.attempts.forceAll')}
             </Button>
           )}
           <div className="w-56">
             <Select
-              aria-label="Saring status percobaan"
+              aria-label={t('quiz.attempts.filterAria')}
               name="status"
               value={status ?? ''}
-              options={STATUS_OPTIONS}
+              options={statusOptions}
               onChange={(event) => update({ status: event.target.value, page: null })}
             />
           </div>
@@ -106,15 +107,15 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
       {forced !== null && (
         <p role="status" className="text-sm font-medium text-success-foreground">
           {forced === 0
-            ? 'Tidak ada ujian yang masih berjalan.'
-            : `${forced} ujian diakhiri dan dikumpulkan.`}
+            ? t('quiz.attempts.forcedNone')
+            : t('quiz.attempts.forcedCount', { count: formatNumber(forced) })}
         </p>
       )}
 
       {query.isError && (
         <ErrorNotice
           message={
-            toFormError(query.error, { 403: 'Anda tidak berwenang melihat percobaan kuis ini.' })
+            toFormError(query.error, { 403: t('quiz.attempts.forbidden') }, undefined, locale)
               .message
           }
           onRetry={() => void query.refetch()}
@@ -124,32 +125,32 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell>Peserta</TableHeaderCell>
-            <TableHeaderCell>Percobaan</TableHeaderCell>
-            <TableHeaderCell>Waktu</TableHeaderCell>
-            <TableHeaderCell>Status</TableHeaderCell>
-            <TableHeaderCell>Nilai</TableHeaderCell>
-            <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+            <TableHeaderCell>{t('quiz.attempts.colStudent')}</TableHeaderCell>
+            <TableHeaderCell>{t('quiz.attempts.colAttempt')}</TableHeaderCell>
+            <TableHeaderCell>{t('quiz.attempts.colTime')}</TableHeaderCell>
+            <TableHeaderCell>{t('quiz.attempts.colStatus')}</TableHeaderCell>
+            <TableHeaderCell>{t('quiz.attempts.colScore')}</TableHeaderCell>
+            <TableHeaderCell className="text-end">{t('quiz.attempts.colAction')}</TableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {query.isPending ? (
-            <TableEmpty colSpan={6} message="Memuat percobaan…" />
+            <TableEmpty colSpan={6} message={t('quiz.attempts.loading')} />
           ) : items.length === 0 ? (
             <TableEmpty
               colSpan={6}
               message={
                 page > 1
-                  ? 'Halaman ini kosong.'
+                  ? t('catalog.emptyPage')
                   : status !== undefined
-                    ? 'Tidak ada percobaan dengan status ini.'
-                    : 'Belum ada peserta yang mengerjakan kuis ini.'
+                    ? t('quiz.attempts.emptyFiltered')
+                    : t('quiz.attempts.emptyAll')
               }
             />
           ) : (
             items.map((attempt) => {
-              const name = participantLabel(attempt)
-              const state = ATTEMPT_STATUS[attempt.status]
+              const name = participantLabel(attempt, locale)
+              const state = getAttemptStatusMeta(attempt.status, locale)
               const open = attempt.status === 'in_progress'
               return (
                 <TableRow key={attempt.id} data-attempt-id={attempt.id}>
@@ -163,15 +164,29 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
                       </span>
                     </span>
                   </TableCell>
-                  <TableCell mono>ke-{attempt.attempt_number}</TableCell>
+                  <TableCell mono>
+                    {t('quiz.attemptNumber', { number: attempt.attempt_number })}
+                  </TableCell>
                   <TableCell>
-                    <span className="flex min-w-40 flex-col gap-0.5 font-mono text-xs text-text-muted tabular-nums">
-                      <span>Mulai {formatDateTime(attempt.started_at)}</span>
+                    <span className="flex min-w-40 flex-col gap-0.5 text-xs text-text-muted tabular-nums">
+                      <span>
+                        {t('quiz.attempts.timeStarted', {
+                          time: formatDateTime(attempt.started_at, locale),
+                        })}
+                      </span>
                       {attempt.submitted_at !== undefined ? (
-                        <span>Selesai {formatDateTime(attempt.submitted_at)}</span>
+                        <span>
+                          {t('quiz.attempts.timeSubmitted', {
+                            time: formatDateTime(attempt.submitted_at, locale),
+                          })}
+                        </span>
                       ) : (
                         attempt.deadline_at !== undefined && (
-                          <span>Batas {formatDateTime(attempt.deadline_at)}</span>
+                          <span>
+                            {t('quiz.attempts.timeDeadline', {
+                              time: formatDateTime(attempt.deadline_at, locale),
+                            })}
+                          </span>
                         )
                       )}
                     </span>
@@ -181,33 +196,39 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
                       <StatusIndicator label={state.label} tone={state.tone} />
                       {attempt.submit_reason !== undefined && (
                         <span className="text-xs text-text-muted">
-                          {SUBMIT_REASON_LABELS[attempt.submit_reason]}
+                          {getSubmitReasonLabel(attempt.submit_reason, locale)}
                         </span>
                       )}
                     </span>
                   </TableCell>
                   <TableCell mono={attempt.score !== undefined} className="whitespace-nowrap">
                     {attempt.score !== undefined
-                      ? `${formatScore(attempt.score)} / ${formatScore(attempt.max_score)}`
+                      ? `${formatScore(attempt.score, locale)} / ${formatScore(attempt.max_score, locale)}`
                       : '–'}
                   </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
+                  <TableCell className="text-end whitespace-nowrap">
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`${attempt.status === 'grading' ? 'Nilai' : 'Periksa'} jawaban ${name}`}
+                      aria-label={
+                        attempt.status === 'grading'
+                          ? t('quiz.attempts.gradeAria', { name })
+                          : t('quiz.attempts.reviewAria', { name })
+                      }
                       onClick={() => setReviewing(attempt)}
                     >
-                      {attempt.status === 'grading' ? 'Nilai esai' : 'Periksa'}
+                      {attempt.status === 'grading'
+                        ? t('quiz.attempts.gradeEssay')
+                        : t('quiz.attempts.review')}
                     </Button>
                     {open && (
                       <Button
                         variant="ghost-danger"
                         size="sm"
-                        aria-label={`Akhiri paksa ujian ${name}`}
+                        aria-label={t('quiz.attempts.forceOneAria', { name })}
                         onClick={() => setForcing({ kind: 'one', attempt })}
                       >
-                        Akhiri Paksa
+                        {t('quiz.attempts.forceOne')}
                       </Button>
                     )}
                   </TableCell>
@@ -236,22 +257,23 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
 
       {forcing !== null && (
         <ConfirmDialog
-          title={forcing.kind === 'all' ? 'Akhiri semua ujian yang berjalan?' : 'Akhiri paksa ujian ini?'}
-          confirmLabel="Akhiri Paksa"
-          pendingLabel="Mengakhiri…"
-          errorByStatus={FORCE_ERRORS_BY_STATUS}
+          title={
+            forcing.kind === 'all'
+              ? t('quiz.attempts.forceAllTitle')
+              : t('quiz.attempts.forceOneTitle')
+          }
+          confirmLabel={t('quiz.attempts.forceOne')}
+          pendingLabel={t('quiz.attempts.forcing')}
+          errorByStatus={{ 403: t('quiz.attempts.forceForbidden') }}
           onConfirm={confirmForce}
           onClose={() => setForcing(null)}
         >
           <p>
             {forcing.kind === 'all'
-              ? `${openCount} peserta yang masih mengerjakan akan langsung dihentikan.`
-              : `Ujian ${participantLabel(forcing.attempt)} akan langsung dihentikan.`}
+              ? t('quiz.attempts.forceAllBody', { count: formatNumber(openCount) })
+              : t('quiz.attempts.forceOneBody', { name: participantLabel(forcing.attempt, locale) })}
           </p>
-          <p className="text-text-muted">
-            Jawaban yang sudah tersimpan di server dikumpulkan dan dinilai otomatis. Layar ujian
-            peserta terkunci saat itu juga dan tidak bisa dibuka lagi.
-          </p>
+          <p className="text-text-muted">{t('quiz.attempts.forceWarning')}</p>
         </ConfirmDialog>
       )}
     </section>

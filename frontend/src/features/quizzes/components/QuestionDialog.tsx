@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Input, RadioGroup, Textarea } from '../../../components/ui/index.ts'
 import type { RadioOption } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { FormDialog } from '../../courses/components/FormDialog.tsx'
 import { useQuestionMutations } from '../hooks/useQuizQueries.ts'
 import type { Question, QuestionKind } from '../types.ts'
-import { QUESTION_KIND_HINTS, QUESTION_KIND_LABELS } from '../utils/format.ts'
+import { getQuestionKindHint, getQuestionKindLabel } from '../utils/format.ts'
 import {
   draftFromQuestion,
   EMPTY_QUESTION_DRAFT,
@@ -14,9 +15,13 @@ import {
 import type { QuestionDraft } from '../utils/questionDraft.ts'
 import { QuestionPayloadFields } from './QuestionPayloadFields.tsx'
 
-const KIND_OPTIONS: readonly RadioOption<QuestionKind>[] = (
-  Object.keys(QUESTION_KIND_LABELS) as QuestionKind[]
-).map((kind) => ({ value: kind, label: QUESTION_KIND_LABELS[kind], hint: QUESTION_KIND_HINTS[kind] }))
+const QUESTION_KINDS: readonly QuestionKind[] = [
+  'mcq',
+  'multi_select',
+  'true_false',
+  'short_answer',
+  'essay',
+]
 
 export interface QuestionDialogProps {
   readonly courseId: string
@@ -26,6 +31,7 @@ export interface QuestionDialogProps {
 }
 
 export function QuestionDialog({ courseId, question, onClose }: QuestionDialogProps) {
+  const { t, locale } = useI18n()
   const { create, update } = useQuestionMutations(courseId)
   const [draft, setDraft] = useState<QuestionDraft>(() =>
     question === null ? EMPTY_QUESTION_DRAFT : draftFromQuestion(question),
@@ -33,23 +39,31 @@ export function QuestionDialog({ courseId, question, onClose }: QuestionDialogPr
   const change = (changes: Partial<QuestionDraft>) =>
     setDraft((current) => ({ ...current, ...changes }))
 
+  const kindOptions: readonly RadioOption<QuestionKind>[] = QUESTION_KINDS.map((kind) => ({
+    value: kind,
+    label: getQuestionKindLabel(kind, locale),
+    hint: getQuestionKindHint(kind, locale),
+  }))
+
   return (
     <FormDialog
-      title={question === null ? 'Tambah soal' : 'Edit soal'}
+      title={
+        question === null ? t('quiz.questionDialog.createTitle') : t('quiz.questionDialog.editTitle')
+      }
       description={
-        question === null
-          ? 'Soal disimpan di bank soal kelas ini dan dapat dipakai di beberapa kuis.'
-          : 'Perubahan berlaku untuk ujian yang dikumpulkan sesudahnya.'
+        question === null ? t('quiz.questionDialog.createDesc') : t('quiz.questionDialog.editDesc')
       }
       size="lg"
       closeOnBackdrop={false}
-      submitLabel={question === null ? 'Simpan soal' : 'Simpan perubahan'}
-      errorByStatus={{ 403: 'Anda tidak berwenang mengubah bank soal kelas ini.' }}
+      submitLabel={
+        question === null ? t('quiz.questionDialog.createSubmit') : t('common.saveChanges')
+      }
+      errorByStatus={{ 403: t('quiz.bank.deleteForbidden') }}
       onSubmit={async () => {
         if (question === null) {
-          await create.mutateAsync(toCreateQuestion(draft))
+          await create.mutateAsync(toCreateQuestion(draft, locale))
         } else {
-          await update.mutateAsync({ id: question.id, body: toUpdateQuestion(draft) })
+          await update.mutateAsync({ id: question.id, body: toUpdateQuestion(draft, locale) })
         }
       }}
       onClose={onClose}
@@ -58,22 +72,24 @@ export function QuestionDialog({ courseId, question, onClose }: QuestionDialogPr
         <>
           {question === null ? (
             <RadioGroup
-              legend="Jenis soal"
+              legend={t('quiz.questionDialog.kindLegend')}
               name="kind"
               value={draft.kind}
-              options={KIND_OPTIONS}
+              options={kindOptions}
               onChange={(kind) => change({ kind })}
             />
           ) : (
             <p className="text-sm text-text-muted">
-              Jenis soal:{' '}
-              <span className="font-medium text-foreground">{QUESTION_KIND_LABELS[draft.kind]}</span>.
-              Jenis tidak dapat diubah setelah soal dibuat.
+              {t('quiz.questionDialog.kindPrefix')}{' '}
+              <span className="font-medium text-foreground">
+                {getQuestionKindLabel(draft.kind, locale)}
+              </span>
+              . {t('quiz.questionDialog.kindImmutable')}
             </p>
           )}
 
           <Textarea
-            label="Pertanyaan (Markdown)"
+            label={t('quiz.questionDialog.promptLabel')}
             name="prompt"
             rows={5}
             value={draft.prompt}
@@ -87,7 +103,7 @@ export function QuestionDialog({ courseId, question, onClose }: QuestionDialogPr
 
           <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
             <Input
-              label="Poin bawaan"
+              label={t('quiz.questionDialog.defaultPointsLabel')}
               name="default_points"
               inputMode="decimal"
               mono
@@ -98,9 +114,9 @@ export function QuestionDialog({ courseId, question, onClose }: QuestionDialogPr
               required
             />
             <Input
-              label="Tag (opsional)"
+              label={t('quiz.questionDialog.tagsLabel')}
               name="tags"
-              hint="Pisahkan dengan koma, misalnya: aljabar, uts."
+              hint={t('quiz.questionDialog.tagsHint')}
               value={draft.tags}
               onChange={(event) => change({ tags: event.target.value })}
               error={errors['tags']}

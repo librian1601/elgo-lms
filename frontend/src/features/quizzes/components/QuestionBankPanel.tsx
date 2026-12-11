@@ -14,6 +14,7 @@ import {
   TableRow,
 } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { formatScore } from '../../activities/utils/format.ts'
 import { ConfirmDialog } from '../../courses/components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
@@ -23,22 +24,25 @@ import {
   useSearchParamInput,
   useUpdateParams,
 } from '../../courses/hooks/useUrlState.ts'
-import { formatDate, toFormError } from '../../courses/utils/format.ts'
+import { toFormError } from '../../courses/utils/format.ts'
 import { isQuestionKind } from '../guards.ts'
 import { useQuestionMutations, useQuestionsQuery } from '../hooks/useQuizQueries.ts'
-import type { Question } from '../types.ts'
-import { QUESTION_KIND_LABELS } from '../utils/format.ts'
+import type { Question, QuestionKind } from '../types.ts'
+import { getQuestionKindLabel } from '../utils/format.ts'
 import { QuestionDialog } from './QuestionDialog.tsx'
 
 const PAGE_SIZE = 20
-
-const KIND_FILTER_OPTIONS = [
-  { value: '', label: 'Semua jenis' },
-  ...Object.entries(QUESTION_KIND_LABELS).map(([value, label]) => ({ value, label })),
+const QUESTION_KINDS: readonly QuestionKind[] = [
+  'mcq',
+  'multi_select',
+  'true_false',
+  'short_answer',
+  'essay',
 ]
 
 /** The question bank of a course: every question its quizzes can use. */
 export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
+  const { t, locale, formatDate, formatNumber } = useI18n()
   const [params] = useSearchParams()
   const update = useUpdateParams()
   const [page, setPage] = usePageParam()
@@ -59,43 +63,52 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
   const items = query.data?.items ?? []
   const filtered = kind !== undefined || tag.committed !== '' || search.committed !== ''
 
+  const kindFilterOptions = [
+    { value: '', label: t('quiz.bank.allKinds') },
+    ...QUESTION_KINDS.map((value) => ({ value, label: getQuestionKindLabel(value, locale) })),
+  ]
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold text-foreground">Bank Soal</h2>
+          <h2 className="font-display text-xl font-semibold text-foreground">
+            {t('quiz.bank.title')}
+          </h2>
           <p className="text-sm text-text-muted tabular-nums">
-            {query.data !== undefined ? `${query.data.total} soal` : ''}
+            {query.data !== undefined
+              ? t('quiz.bank.count', { count: formatNumber(query.data.total) })
+              : ''}
           </p>
         </div>
         <Button variant="primary" onClick={() => setEditing('new')}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Tambah Soal</span>
+          <span>{t('quiz.bank.addQuestion')}</span>
         </Button>
       </div>
 
       <div role="search" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_12rem]">
         <Input
-          aria-label="Cari teks soal"
+          aria-label={t('quiz.bank.searchAria')}
           name="search"
           type="search"
-          placeholder="Cari teks soal…"
+          placeholder={t('quiz.bank.searchPlaceholder')}
           value={search.input}
           onChange={(event) => search.onChange(event.target.value)}
           autoComplete="off"
           maxLength={200}
         />
         <Select
-          aria-label="Saring jenis soal"
+          aria-label={t('quiz.bank.filterKindAria')}
           name="kind"
           value={kind ?? ''}
-          options={KIND_FILTER_OPTIONS}
+          options={kindFilterOptions}
           onChange={(event) => update({ kind: event.target.value, page: null })}
         />
         <Input
-          aria-label="Saring tag"
+          aria-label={t('quiz.bank.filterTagAria')}
           name="tag"
-          placeholder="Tag, misalnya uts…"
+          placeholder={t('quiz.bank.tagPlaceholder')}
           value={tag.input}
           onChange={(event) => tag.onChange(event.target.value)}
           autoComplete="off"
@@ -107,9 +120,7 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
       {query.isError && (
         <ErrorNotice
           message={
-            toFormError(query.error, {
-              403: 'Bank soal hanya terbuka untuk pengajar kelas ini.',
-            }).message
+            toFormError(query.error, { 403: t('quiz.bank.forbidden') }, undefined, locale).message
           }
           onRetry={() => void query.refetch()}
         />
@@ -118,25 +129,25 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell>Soal</TableHeaderCell>
-            <TableHeaderCell>Jenis</TableHeaderCell>
-            <TableHeaderCell className="text-right">Poin</TableHeaderCell>
-            <TableHeaderCell>Diperbarui</TableHeaderCell>
-            <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+            <TableHeaderCell>{t('quiz.bank.colQuestion')}</TableHeaderCell>
+            <TableHeaderCell>{t('quiz.bank.colKind')}</TableHeaderCell>
+            <TableHeaderCell className="text-end">{t('quiz.bank.colPoints')}</TableHeaderCell>
+            <TableHeaderCell>{t('quiz.bank.colUpdated')}</TableHeaderCell>
+            <TableHeaderCell className="text-end">{t('quiz.bank.colActions')}</TableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {query.isPending ? (
-            <TableEmpty colSpan={5} message="Memuat bank soal…" />
+            <TableEmpty colSpan={5} message={t('quiz.bank.loading')} />
           ) : items.length === 0 ? (
             <TableEmpty
               colSpan={5}
               message={
                 page > 1
-                  ? 'Halaman ini kosong.'
+                  ? t('catalog.emptyPage')
                   : filtered
-                    ? 'Tidak ada soal yang cocok dengan saringan ini.'
-                    : 'Bank soal masih kosong. Tambahkan soal pertama untuk dipakai di kuis.'
+                    ? t('quiz.bank.emptyFiltered')
+                    : t('quiz.bank.emptyAll')
               }
             />
           ) : (
@@ -154,19 +165,25 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
                     </p>
                   )}
                 </TableCell>
-                <TableCell className="whitespace-nowrap">{QUESTION_KIND_LABELS[question.kind]}</TableCell>
-                <TableCell mono className="text-right">
-                  {formatScore(question.default_points)}
+                <TableCell className="whitespace-nowrap">
+                  {getQuestionKindLabel(question.kind, locale)}
                 </TableCell>
-                <TableCell mono className="whitespace-nowrap text-text-muted">
-                  {formatDate(question.updated_at)}
+                <TableCell mono className="text-end">
+                  {formatScore(question.default_points, locale)}
                 </TableCell>
-                <TableCell className="text-right whitespace-nowrap">
+                <TableCell className="text-xs whitespace-nowrap text-text-muted tabular-nums">
+                  {formatDate(question.updated_at, {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </TableCell>
+                <TableCell className="text-end whitespace-nowrap">
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label="Edit soal"
-                    title="Edit soal"
+                    aria-label={t('quiz.bank.editQuestion')}
+                    title={t('quiz.bank.editQuestion')}
                     onClick={() => setEditing(question)}
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -174,8 +191,8 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
                   <Button
                     variant="ghost-danger"
                     size="sm"
-                    aria-label="Hapus soal"
-                    title="Hapus soal"
+                    aria-label={t('quiz.bank.deleteQuestion')}
+                    title={t('quiz.bank.deleteQuestion')}
                     onClick={() => setDeleting(question)}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -205,21 +222,16 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
 
       {deleting !== null && (
         <ConfirmDialog
-          title="Hapus soal"
-          confirmLabel="Hapus soal"
-          pendingLabel="Menghapus…"
-          errorByStatus={{ 403: 'Anda tidak berwenang mengubah bank soal kelas ini.' }}
-          errorByCode={{
-            question_in_use:
-              'Soal ini masih dipakai sebuah kuis. Keluarkan dulu dari daftar soal kuis tersebut.',
-          }}
+          title={t('quiz.bank.deleteQuestion')}
+          confirmLabel={t('quiz.bank.deleteQuestion')}
+          pendingLabel={t('common.deleting')}
+          errorByStatus={{ 403: t('quiz.bank.deleteForbidden') }}
+          errorByCode={{ question_in_use: t('quiz.bank.deleteInUse') }}
           onConfirm={() => remove.mutateAsync(deleting.id)}
           onClose={() => setDeleting(null)}
         >
           <SafeContent content={deleting.prompt} format="text" className="line-clamp-3 text-sm" />
-          <p className="text-text-muted">
-            Soal disembunyikan dari bank soal. Percobaan ujian yang sudah memakainya tetap utuh.
-          </p>
+          <p className="text-text-muted">{t('quiz.bank.deleteNote')}</p>
         </ConfirmDialog>
       )}
     </div>

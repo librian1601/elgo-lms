@@ -1,16 +1,11 @@
 import { BookOpen, Compass, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import {
-  Button,
-  Input,
-  StatusIndicator,
-  buttonClassName,
-  cn,
-} from '../../../components/ui/index.ts'
-import type { StatusTone } from '../../../components/ui/index.ts'
+import { Button, Input, buttonClassName, cn } from '../../../components/ui/index.ts'
 import { useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
+import { CourseCardGrid } from '../components/CourseCardGrid.tsx'
 import { CreateCourseDialog } from '../components/CreateCourseDialog.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
 import { Pagination } from '../components/Pagination.tsx'
@@ -24,18 +19,25 @@ import { toFormError } from '../utils/format.ts'
 const PAGE_SIZE = 24
 const EMPTY_COURSES: readonly Course[] = Object.freeze([])
 
-const STATUS_TONES: Readonly<Record<CourseStatus, StatusTone>> = {
-  draft: 'neutral',
-  published: 'success',
-  archived: 'warning',
-}
+type StatusFilter = 'all' | CourseStatus
+
+const STATUS_FILTER_OPTIONS: readonly {
+  readonly value: StatusFilter
+  readonly labelKey: TranslationKey
+}[] = [
+  { value: 'all', labelKey: 'myCourses.filterAll' },
+  { value: 'published', labelKey: 'myCourses.filterPublished' },
+  { value: 'draft', labelKey: 'myCourses.filterDraft' },
+  { value: 'archived', labelKey: 'myCourses.filterArchived' },
+]
 
 export function MyCoursesPage() {
-  const { t, formatNumber } = useI18n()
+  const { t, locale, formatNumber } = useI18n()
   const canCreate = useCanCreateCourse()
   const canManageCategories = useHasCapability('category:manage')
   const [page, setPage] = usePageParam()
   const [searchQuery, setSearchQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [creating, setCreating] = useState(false)
 
   const coursesQuery = useMyCoursesQuery({
@@ -49,11 +51,17 @@ export function MyCoursesPage() {
   const total = coursesQuery.data?.total ?? 0
   const normalizedSearch = searchQuery.trim().toLowerCase()
 
+  const showStatusFilters =
+    canCreate || courses.some((course) => course.status !== 'published')
+
   const filteredCourses = useMemo(() => {
-    if (normalizedSearch.length === 0) {
-      return courses
-    }
     return courses.filter((course) => {
+      if (statusFilter !== 'all' && course.status !== statusFilter) {
+        return false
+      }
+      if (normalizedSearch.length === 0) {
+        return true
+      }
       const category = categoryNames.get(course.category_id)?.toLowerCase() ?? ''
       return (
         course.title.toLowerCase().includes(normalizedSearch) ||
@@ -62,17 +70,9 @@ export function MyCoursesPage() {
         category.includes(normalizedSearch)
       )
     })
-  }, [categoryNames, courses, normalizedSearch])
+  }, [categoryNames, courses, normalizedSearch, statusFilter])
 
-  const statusLabel = (status: CourseStatus): string => {
-    if (status === 'published') {
-      return t('myCourses.statusPublished')
-    }
-    if (status === 'archived') {
-      return t('myCourses.statusArchived')
-    }
-    return t('myCourses.statusDraft')
-  }
+  const hasActiveFilter = searchQuery.length > 0 || statusFilter !== 'all'
 
   return (
     <div className="space-y-7">
@@ -108,9 +108,9 @@ export function MyCoursesPage() {
         </div>
       </header>
 
-      {/* Quick search toolbar */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:max-w-sm">
+      {/* Search + Status Filter Chips Toolbar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative w-full lg:max-w-sm">
           <Search
             className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
             aria-hidden="true"
@@ -127,14 +127,53 @@ export function MyCoursesPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-text-muted">
-          {searchQuery.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => setSearchQuery('')}>
-              {t('common.clearSearch')}
+        <div className="flex flex-wrap items-center gap-2">
+          {showStatusFilters && (
+            <div
+              role="group"
+              aria-label={t('myCourses.filterStatusAria')}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {STATUS_FILTER_OPTIONS.map((option) => {
+                const active = statusFilter === option.value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setStatusFilter(option.value)}
+                    className={cn(
+                      'inline-flex h-8 cursor-pointer items-center rounded-sm border px-3 text-xs font-medium transition-colors',
+                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                      active
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'border-border bg-surface text-text-muted hover:bg-surface-muted hover:text-foreground',
+                    )}
+                  >
+                    {t(option.labelKey)}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {hasActiveFilter && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchQuery('')
+                setStatusFilter('all')
+              }}
+            >
+              {t('catalog.clearFilters')}
             </Button>
           )}
+
           {coursesQuery.isFetching && !coursesQuery.isPending && (
-            <span aria-live="polite">{t('common.updating')}</span>
+            <span aria-live="polite" className="text-xs text-text-muted">
+              {t('common.updating')}
+            </span>
           )}
         </div>
       </div>
@@ -145,7 +184,7 @@ export function MyCoursesPage() {
         </p>
       ) : coursesQuery.isError ? (
         <ErrorNotice
-          message={toFormError(coursesQuery.error).message}
+          message={toFormError(coursesQuery.error, {}, {}, locale).message}
           onRetry={() => {
             void coursesQuery.refetch()
           }}
@@ -177,73 +216,25 @@ export function MyCoursesPage() {
       ) : filteredCourses.length === 0 ? (
         <div className="rounded-md border border-border bg-surface px-6 py-8 text-center shadow-card">
           <p className="text-sm text-text-muted">
-            {t('myCourses.noMatch', { query: searchQuery.trim() })}
+            {searchQuery.trim().length > 0
+              ? t('myCourses.noMatch', { query: searchQuery.trim() })
+              : t('catalog.emptyFiltered')}
           </p>
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => setSearchQuery('')}
+            onClick={() => {
+              setSearchQuery('')
+              setStatusFilter('all')
+            }}
             className="mt-3"
           >
-            {t('common.clearSearch')}
+            {t('catalog.clearFilters')}
           </Button>
         </div>
       ) : (
         <>
-          <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredCourses.map((course) => {
-              const category = categoryNames.get(course.category_id)
-              return (
-                <li
-                  key={course.id}
-                  className={cn(
-                    'group relative flex flex-col justify-between rounded-md border border-border bg-surface p-5 shadow-card',
-                    'transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none hover:border-primary/40 hover:shadow-card-hover',
-                  )}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        translate="no"
-                        className="font-mono text-xs font-medium tabular-nums text-primary"
-                      >
-                        {course.code}
-                      </span>
-                      <StatusIndicator
-                        label={statusLabel(course.status)}
-                        tone={STATUS_TONES[course.status]}
-                        variant="quiet"
-                      />
-                    </div>
-
-                    <h2 className="font-display text-lg leading-snug font-medium text-foreground">
-                      <Link
-                        to={`/courses/${course.id}`}
-                        className="rounded-sm after:absolute after:inset-0 group-hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                      >
-                        {course.title}
-                      </Link>
-                    </h2>
-
-                    {course.summary !== '' && (
-                      <p className="line-clamp-2 text-sm leading-relaxed text-text-muted">
-                        {course.summary}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs text-text-muted">
-                    <span className="truncate">{category ?? '\u00A0'}</span>
-                    {course.self_enrol_enabled && course.status === 'published' && (
-                      <span className="shrink-0 font-medium text-accent-foreground">
-                        {t('myCourses.selfEnrolOpen')}
-                      </span>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+          <CourseCardGrid courses={filteredCourses} categoryNames={categoryNames} showStatus />
 
           {total > PAGE_SIZE && (
             <Pagination

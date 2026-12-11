@@ -4,7 +4,6 @@ import type { ReactNode } from 'react'
 import type { SiteLocale, SiteSettings } from '../../api/types.ts'
 import { I18nContext } from './i18nContext.ts'
 import type { I18nContextValue, TranslationParams } from './i18nContext.ts'
-import { enMessages } from './locales/en.ts'
 import { idMessages } from './locales/id.ts'
 import type { TranslationDictionary, TranslationKey } from './locales/id.ts'
 import { fetchSiteSettings, siteSettingsQueryKey } from './siteApi.ts'
@@ -19,9 +18,20 @@ import {
   writeUserLocalePreference,
 } from './storage.ts'
 
-const DICTIONARIES: Readonly<Record<SiteLocale, TranslationDictionary>> = {
-  id: idMessages,
-  en: enMessages,
+let loadedEnDictionary: TranslationDictionary | null = null
+let enLoadPromise: Promise<TranslationDictionary> | null = null
+
+function loadEnDictionary(): Promise<TranslationDictionary> {
+  if (loadedEnDictionary !== null) {
+    return Promise.resolve(loadedEnDictionary)
+  }
+  if (enLoadPromise === null) {
+    enLoadPromise = import('./locales/en.ts').then((module) => {
+      loadedEnDictionary = module.enMessages
+      return module.enMessages
+    })
+  }
+  return enLoadPromise
 }
 
 const DEFAULT_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -82,6 +92,9 @@ export function I18nProvider({ children }: I18nProviderProps) {
     () => readCachedSiteSettings() ?? DEFAULT_SITE_SETTINGS,
   )
   const [userLocale, setUserLocale] = useState<SiteLocale | null>(() => readUserLocalePreference())
+  const [enDictionary, setEnDictionary] = useState<TranslationDictionary | null>(
+    () => loadedEnDictionary,
+  )
 
   // Non-blocking boot fetch: renders immediately from cache / built-in defaults,
   // then seamlessly reconciles with GET /api/v1/site.
@@ -106,6 +119,22 @@ export function I18nProvider({ children }: I18nProviderProps) {
     siteSettings.allow_user_locale_override && siteSettings.supported_locales.length > 1
   const bcp47 = LOCALE_DESCRIPTORS[locale].bcp47
 
+  // Load the English dictionary chunk on demand only when English is active.
+  useEffect(() => {
+    if (locale !== 'en' || enDictionary !== null) {
+      return
+    }
+    let cancelled = false
+    void loadEnDictionary().then((dict) => {
+      if (!cancelled) {
+        setEnDictionary(dict)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [enDictionary, locale])
+
   useEffect(() => {
     if (typeof document === 'undefined') {
       return
@@ -122,6 +151,11 @@ export function I18nProvider({ children }: I18nProviderProps) {
       ) {
         return
       }
+      if (nextLocale === 'en') {
+        void loadEnDictionary().then((dict) => {
+          setEnDictionary(dict)
+        })
+      }
       setUserLocale(nextLocale)
       writeUserLocalePreference(nextLocale)
     },
@@ -137,13 +171,15 @@ export function I18nProvider({ children }: I18nProviderProps) {
     [queryClient],
   )
 
+  const activeDictionary: TranslationDictionary =
+    locale === 'en' ? (enDictionary ?? idMessages) : idMessages
+
   const t = useCallback(
     (key: TranslationKey, params?: TranslationParams): string => {
-      const dictionary = DICTIONARIES[locale]
-      const template = dictionary[key] ?? idMessages[key]
+      const template = activeDictionary[key] ?? idMessages[key]
       return interpolate(template, params)
     },
-    [locale],
+    [activeDictionary],
   )
 
   const formatDate = useCallback(

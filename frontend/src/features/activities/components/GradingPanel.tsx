@@ -14,6 +14,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { Pagination } from '../../courses/components/Pagination.tsx'
 import { usePageParam, useUpdateParams } from '../../courses/hooks/useUrlState.ts'
@@ -26,14 +27,9 @@ import { GradeDialog } from './GradeDialog.tsx'
 
 const PAGE_SIZE = 20
 
-const STATUS_OPTIONS = [
-  { value: '', label: 'Semua pengumpulan' },
-  { value: 'submitted', label: 'Menunggu nilai' },
-  { value: 'graded', label: 'Sudah dinilai' },
-]
-
 /** Every student's submission, oldest first, for whoever may grade. */
 export function GradingPanel({ assignment }: { readonly assignment: AssignmentDetail }) {
+  const { t, locale, formatNumber } = useI18n()
   const [params] = useSearchParams()
   const update = useUpdateParams()
   const [page, setPage] = usePageParam()
@@ -47,23 +43,31 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
   const [reviewing, setReviewing] = useState<Submission | null>(null)
   const items = query.data?.items ?? []
 
+  const statusOptions = [
+    { value: '', label: t('grading.filterAll') },
+    { value: 'submitted', label: t('grading.filterSubmitted') },
+    { value: 'graded', label: t('grading.filterGraded') },
+  ]
+
   return (
     <section aria-labelledby="grading-heading" className="space-y-4 border-t border-border pt-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="grading-heading" className="font-display text-xl font-semibold text-foreground">
-            Penilaian
+            {t('grading.sectionTitle')}
           </h2>
           <p className="text-sm text-text-muted tabular-nums">
-            {query.data !== undefined ? `${query.data.total} pengumpulan` : ''}
+            {query.data !== undefined
+              ? t('grading.count', { count: formatNumber(query.data.total) })
+              : ''}
           </p>
         </div>
         <div className="w-52">
           <Select
-            aria-label="Saring status pengumpulan"
+            aria-label={t('grading.filterAria')}
             name="status"
             value={status ?? ''}
-            options={STATUS_OPTIONS}
+            options={statusOptions}
             onChange={(event) => update({ status: event.target.value, page: null })}
           />
         </div>
@@ -72,7 +76,7 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
       {query.isError && (
         <ErrorNotice
           message={
-            toFormError(query.error, { 403: 'Anda tidak berwenang menilai tugas ini.' }).message
+            toFormError(query.error, { 403: t('grading.forbidden') }, undefined, locale).message
           }
           onRetry={() => void query.refetch()}
         />
@@ -81,31 +85,32 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell>Peserta</TableHeaderCell>
-            <TableHeaderCell>Dikirim</TableHeaderCell>
-            <TableHeaderCell>Lampiran</TableHeaderCell>
-            <TableHeaderCell>Nilai</TableHeaderCell>
-            <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+            <TableHeaderCell>{t('grading.colStudent')}</TableHeaderCell>
+            <TableHeaderCell>{t('grading.colSubmitted')}</TableHeaderCell>
+            <TableHeaderCell>{t('grading.colAttachment')}</TableHeaderCell>
+            <TableHeaderCell>{t('grading.colScore')}</TableHeaderCell>
+            <TableHeaderCell className="text-end">{t('grading.colActions')}</TableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {query.isPending ? (
-            <TableEmpty colSpan={5} message="Memuat pengumpulan…" />
+            <TableEmpty colSpan={5} message={t('grading.loading')} />
           ) : items.length === 0 ? (
             <TableEmpty
               colSpan={5}
               message={
                 page > 1
-                  ? 'Halaman ini kosong.'
+                  ? t('catalog.emptyPage')
                   : status !== undefined
-                    ? 'Tidak ada pengumpulan dengan status ini.'
-                    : 'Belum ada peserta yang mengumpulkan.'
+                    ? t('grading.emptyFiltered')
+                    : t('grading.emptyAll')
               }
             />
           ) : (
             items.map((submission) => {
-              const name = participantName(submission)
+              const name = participantName(submission, locale)
               const graded = submission.score !== undefined
+              const actionLabel = graded ? t('grading.editGrade') : t('grading.giveGrade')
               return (
                 <TableRow key={submission.id}>
                   <TableCell>
@@ -120,11 +125,15 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
                   </TableCell>
                   <TableCell>
                     <span className="flex min-w-36 flex-col items-start gap-1">
-                      <span className="font-mono text-xs text-text-muted tabular-nums">
-                        {formatDateTime(submission.submitted_at)}
+                      <span className="text-xs text-text-muted tabular-nums">
+                        {formatDateTime(submission.submitted_at, locale)}
                       </span>
                       {submission.is_late && (
-                        <StatusIndicator label="Terlambat" tone="warning" variant="badge" />
+                        <StatusIndicator
+                          label={t('submission.lateBadge')}
+                          tone="warning"
+                          variant="badge"
+                        />
                       )}
                     </span>
                   </TableCell>
@@ -132,34 +141,39 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
                     {submission.download_url !== undefined ? (
                       <a
                         href={resolveDownloadUrl(submission.download_url)}
-                        aria-label={`Unduh lampiran ${name}`}
+                        aria-label={t('grading.downloadAria', { name })}
                         title={submission.file_name}
-                        className={buttonClassName('ghost', 'sm', '-ml-2.5')}
+                        className={buttonClassName('ghost', 'sm', '-ms-2.5')}
                       >
                         <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Unduh</span>
+                        <span>{t('grading.download')}</span>
                       </a>
                     ) : (
-                      <span className="text-xs text-text-muted">Tidak ada</span>
+                      <span className="text-xs text-text-muted">{t('grading.noAttachment')}</span>
                     )}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {graded ? (
                       <span className="font-mono tabular-nums">
-                        {formatScore(submission.score ?? 0)} / {formatScore(assignment.max_score)}
+                        {formatScore(submission.score ?? 0, locale)} /{' '}
+                        {formatScore(assignment.max_score, locale)}
                       </span>
                     ) : (
-                      <StatusIndicator label="Perlu dinilai" tone="warning" variant="badge" />
+                      <StatusIndicator
+                        label={t('grading.needsGrading')}
+                        tone="warning"
+                        variant="badge"
+                      />
                     )}
                   </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
+                  <TableCell className="text-end whitespace-nowrap">
                     <Button
                       size="sm"
                       variant={graded ? 'ghost' : 'secondary'}
-                      aria-label={`${graded ? 'Ubah nilai' : 'Beri nilai'} ${name}`}
+                      aria-label={`${actionLabel} ${name}`}
                       onClick={() => setReviewing(submission)}
                     >
-                      {graded ? 'Ubah nilai' : 'Beri Nilai'}
+                      {actionLabel}
                     </Button>
                   </TableCell>
                 </TableRow>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, Dialog } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { FormDialog } from '../../courses/components/FormDialog.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
@@ -20,6 +21,7 @@ export interface EditActivityDialogProps {
 
 /** Loads the current content first: a listing carries neither body nor settings. */
 export function EditActivityDialog({ activity, onClose }: EditActivityDialogProps) {
+  const { t, locale } = useI18n()
   const isAssignment = activity.kind === 'assignment'
   const detail = useActivityQuery(activity.id)
   const assignment = useAssignmentQuery(activity.id, isAssignment)
@@ -41,12 +43,20 @@ export function EditActivityDialog({ activity, onClose }: EditActivityDialogProp
   }
 
   return (
-    <Dialog open onClose={onClose} title="Edit materi" footer={<Button onClick={onClose}>Batal</Button>}>
+    <Dialog
+      open
+      onClose={onClose}
+      title={isAssignment ? t('activity.edit.titleAssignment') : t('activity.edit.titleMaterial')}
+      footer={<Button onClick={onClose}>{t('common.cancel')}</Button>}
+    >
       {query.isError ? (
-        <ErrorNotice message={toFormError(query.error).message} onRetry={() => void query.refetch()} />
+        <ErrorNotice
+          message={toFormError(query.error, undefined, undefined, locale).message}
+          onRetry={() => void query.refetch()}
+        />
       ) : (
         <p aria-live="polite" className="text-sm text-text-muted">
-          Memuat isi terbaru…
+          {t('activity.edit.loadingLatest')}
         </p>
       )}
     </Dialog>
@@ -58,18 +68,23 @@ function EditForm({
   initial,
   onClose,
 }: EditActivityDialogProps & { readonly initial: ActivityDraft }) {
+  const { t, locale } = useI18n()
   const { update } = useActivityMutations(activity.course_id)
   const [draft, setDraft] = useState(initial)
 
   return (
     <FormDialog
-      title={draft.type === 'assignment' ? 'Edit tugas' : 'Edit materi'}
+      title={
+        draft.type === 'assignment'
+          ? t('activity.edit.titleAssignment')
+          : t('activity.edit.titleMaterial')
+      }
       size="lg"
       closeOnBackdrop={false}
-      submitLabel="Simpan perubahan"
-      errorByStatus={{ 403: 'Anda tidak berwenang mengubah materi ini.' }}
+      submitLabel={t('common.saveChanges')}
+      errorByStatus={{ 403: t('activity.edit.forbidden') }}
       onSubmit={async () => {
-        await update.mutateAsync(toActivityChange(activity.id, draft, initial))
+        await update.mutateAsync(toActivityChange(activity.id, draft, initial, locale))
       }}
       onClose={onClose}
     >

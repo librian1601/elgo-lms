@@ -1,7 +1,8 @@
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ApiError } from '../../../api/types.ts'
-import { Button, StatusIndicator } from '../../../components/ui/index.ts'
+import { Button, StatusIndicator, cn } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { SectionActivities } from '../../activities/components/SectionActivities.tsx'
 import { useCourseActivitiesQuery, useViewerId } from '../../activities/hooks/useActivityQueries.ts'
 import type { Activity } from '../../activities/types.ts'
@@ -19,34 +20,33 @@ export interface SectionsPanelProps {
   readonly canManageActivities: boolean
 }
 
-const NO_ACTIVITIES: readonly Activity[] = []
+const NO_ACTIVITIES: readonly Activity[] = Object.freeze([])
 
 /** Why the materials are not listed, when they are not. */
 function ActivitiesNotice({ courseId }: { readonly courseId: string }) {
+  const { t, locale } = useI18n()
   const viewer = useViewerId()
   const query = useCourseActivitiesQuery(courseId)
 
   if (viewer === null) {
-    return <p className="text-sm text-text-muted">Masuk untuk membuka materi dan tugas kelas ini.</p>
+    return <p className="text-sm text-text-muted">{t('course.sections.loginToView')}</p>
   }
   if (query.data !== undefined) {
     return null
   }
   if (query.isError) {
     return query.error instanceof ApiError && query.error.status === 403 ? (
-      <p className="text-sm text-text-muted">
-        Materi dan tugas terbuka setelah Anda terdaftar di kelas ini.
-      </p>
+      <p className="text-sm text-text-muted">{t('course.sections.enrolToView')}</p>
     ) : (
       <ErrorNotice
-        message={toFormError(query.error).message}
+        message={toFormError(query.error, {}, {}, locale).message}
         onRetry={() => void query.refetch()}
       />
     )
   }
   return (
     <p aria-live="polite" className="text-sm text-text-muted">
-      Memuat materi…
+      {t('common.loadingActivity')}
     </p>
   )
 }
@@ -57,11 +57,14 @@ export function SectionsPanel({
   canEdit,
   canManageActivities,
 }: SectionsPanelProps) {
+  const { t, locale, formatNumber } = useI18n()
   const { remove, reorder } = useSectionMutations(courseId)
   // 'new' appends; a section edits it.
   const [editing, setEditing] = useState<Section | 'new' | null>(null)
   const [deleting, setDeleting] = useState<Section | null>(null)
-  const ordered = sections.toSorted((a, b) => a.position - b.position)
+  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(() => new Set())
+
+  const ordered = useMemo(() => sections.toSorted((a, b) => a.position - b.position), [sections])
   const activities = useCourseActivitiesQuery(courseId).data?.items
   const bySection = useMemo(() => {
     const groups = new Map<string, Activity[]>()
@@ -75,6 +78,18 @@ export function SectionsPanel({
     }
     return groups
   }, [activities])
+
+  const toggleSection = (sectionId: string): void => {
+    setCollapsedIds((current) => {
+      const next = new Set(current)
+      if (next.has(sectionId)) {
+        next.delete(sectionId)
+      } else {
+        next.add(sectionId)
+      }
+      return next
+    })
+  }
 
   const move = (index: number, offset: -1 | 1) => {
     const next = [...ordered]
@@ -90,13 +105,16 @@ export function SectionsPanel({
 
   return (
     <div className="space-y-4">
-      <h2 className="sr-only">Materi &amp; Silabus</h2>
+      <h2 className="sr-only">{t('course.tabSections')}</h2>
       {reorder.isError && (
         <ErrorNotice
           message={
-            toFormError(reorder.error, {
-              400: 'Daftar bagian sudah berubah. Urutan telah dimuat ulang, silakan coba lagi.',
-            }).message
+            toFormError(
+              reorder.error,
+              { 400: t('course.sections.reorderError') },
+              {},
+              locale,
+            ).message
           }
         />
       )}
@@ -104,89 +122,143 @@ export function SectionsPanel({
       {ordered.length > 0 && <ActivitiesNotice courseId={courseId} />}
 
       {ordered.length === 0 ? (
-        <p className="border-y border-border py-8 text-sm text-text-muted">
-          {canEdit
-            ? 'Silabus masih kosong. Tambahkan bagian pertama, misalnya satu bagian per pekan.'
-            : 'Pengajar belum menambahkan materi.'}
+        <p className="rounded-md border border-border bg-surface px-6 py-8 text-sm text-text-muted shadow-card">
+          {canEdit ? t('course.sections.emptyTeacher') : t('course.sections.emptyStudent')}
         </p>
       ) : (
-        <ol className="divide-y divide-border border-y border-border">
-          {ordered.map((section, index) => (
-            <li key={section.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 py-4">
-              <span aria-hidden="true" className="w-6 shrink-0 text-sm text-text-muted tabular-nums">
-                {index + 1}
-              </span>
-              <div className="min-w-0 flex-1 basis-48 space-y-1">
-                <h3 className="text-base font-semibold break-words text-foreground">
-                  {section.title}
-                </h3>
-                {section.summary !== '' && (
-                  <p className="max-w-prose text-sm break-words whitespace-pre-line text-text-muted">
-                    {section.summary}
-                  </p>
-                )}
-                {!section.is_visible && (
-                  <StatusIndicator label="Tersembunyi dari peserta didik" />
-                )}
-              </div>
-              {canEdit && (
-                <div className="ml-auto flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Naikkan ${section.title}`}
-                    disabled={index === 0 || reorder.isPending}
-                    onClick={() => move(index, -1)}
+        <ol className="space-y-4">
+          {ordered.map((section, index) => {
+            const sectionActivities = bySection.get(section.id) ?? NO_ACTIVITIES
+            const isExpanded = !collapsedIds.has(section.id)
+
+            return (
+              <li
+                key={section.id}
+                id={`section-${section.id}`}
+                className="overflow-hidden rounded-md border border-border bg-surface shadow-card"
+              >
+                <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-5 py-4">
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    aria-label={
+                      isExpanded
+                        ? t('course.sectionDialog.collapseSection', { title: section.title })
+                        : t('course.sectionDialog.expandSection', { title: section.title })
+                    }
+                    onClick={() => toggleSection(section.id)}
+                    className="mt-0.5 inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   >
-                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Turunkan ${section.title}`}
-                    disabled={index === ordered.length - 1 || reorder.isPending}
-                    onClick={() => move(index, 1)}
-                  >
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Edit ${section.title}`}
-                    onClick={() => setEditing(section)}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost-danger"
-                    size="sm"
-                    aria-label={`Hapus ${section.title}`}
-                    onClick={() => setDeleting(section)}
-                  >
-                    Hapus
-                  </Button>
+                    <ChevronDown
+                      className={cn(
+                        'h-4 w-4 transition-transform duration-200 motion-reduce:transition-none',
+                        !isExpanded && '-rotate-90',
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  <div className="min-w-0 flex-1 basis-48 space-y-1">
+                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                      <span
+                        aria-hidden="true"
+                        className="font-mono text-xs tabular-nums text-text-muted"
+                      >
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <h3 className="font-display text-lg font-medium break-words text-foreground">
+                        {section.title}
+                      </h3>
+                      {activities !== undefined && (
+                        <span className="text-xs tabular-nums text-text-muted">
+                          {sectionActivities.length === 1
+                            ? t('course.sections.activityCountOne')
+                            : t('course.sections.activityCount', {
+                                count: formatNumber(sectionActivities.length),
+                              })}
+                        </span>
+                      )}
+                    </div>
+                    {section.summary !== '' && (
+                      <p className="max-w-prose text-sm break-words whitespace-pre-line text-text-muted">
+                        {section.summary}
+                      </p>
+                    )}
+                    {!section.is_visible && (
+                      <StatusIndicator label={t('course.sections.hiddenBadge')} />
+                    )}
+                  </div>
+
+                  {canEdit && (
+                    <div className="ms-auto flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t('course.sections.moveUp', { title: section.title })}
+                        disabled={index === 0 || reorder.isPending}
+                        onClick={() => move(index, -1)}
+                      >
+                        <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t('course.sections.moveDown', { title: section.title })}
+                        disabled={index === ordered.length - 1 || reorder.isPending}
+                        onClick={() => move(index, 1)}
+                      >
+                        <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t('categories.editAria', { name: section.title })}
+                        onClick={() => setEditing(section)}
+                      >
+                        {t('common.edit')}
+                      </Button>
+                      <Button
+                        variant="ghost-danger"
+                        size="sm"
+                        aria-label={t('categories.deleteAria', { name: section.title })}
+                        onClick={() => setDeleting(section)}
+                      >
+                        {t('common.delete')}
+                      </Button>
+                    </div>
+                  )}
                 </div>
-              )}
-              {activities !== undefined && (
-                <div className="basis-full sm:pl-10">
-                  <SectionActivities
-                    courseId={courseId}
-                    sectionId={section.id}
-                    sectionTitle={section.title}
-                    activities={bySection.get(section.id) ?? NO_ACTIVITIES}
-                    canManage={canManageActivities}
-                  />
-                </div>
-              )}
-            </li>
-          ))}
+
+                {activities !== undefined && (
+                  <div
+                    className={cn(
+                      'grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none',
+                      isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+                    )}
+                  >
+                    <div className="overflow-hidden">
+                      <div className="border-t border-border px-5 py-3 sm:ps-14">
+                        <SectionActivities
+                          courseId={courseId}
+                          sectionId={section.id}
+                          sectionTitle={section.title}
+                          activities={sectionActivities}
+                          canManage={canManageActivities}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </li>
+            )
+          })}
         </ol>
       )}
 
       {canEdit && (
-        <Button onClick={() => setEditing('new')}>
+        <Button variant="secondary" onClick={() => setEditing('new')}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Tambah bagian</span>
+          <span>{t('course.sections.addSection')}</span>
         </Button>
       )}
 
@@ -200,27 +272,23 @@ export function SectionsPanel({
 
       {deleting !== null && (
         <ConfirmDialog
-          title="Hapus bagian"
-          confirmLabel="Hapus bagian"
-          pendingLabel="Menghapus…"
-          errorByStatus={{ 403: 'Anda tidak berwenang mengubah materi kelas ini.' }}
+          title={t('course.sections.deleteTitle')}
+          confirmLabel={t('course.sections.deleteConfirm')}
+          pendingLabel={t('common.deleting')}
+          errorByStatus={{ 403: t('course.sections.deleteForbidden') }}
           errorByCode={{
-            section_not_empty:
-              'Bagian ini tidak dapat dihapus karena masih memiliki materi atau tugas di dalamnya.',
-            section_has_student_records:
-              'Bagian ini tidak dapat dihapus karena tugas atau kuis yang pernah dihapus darinya masih menyimpan pengumpulan, nilai, atau percobaan kuis siswa.',
+            section_not_empty: t('course.sections.deleteNotEmpty'),
+            section_has_student_records: t('course.sections.deleteHasRecords'),
           }}
           onConfirm={() => remove.mutateAsync(deleting.id)}
           onClose={() => setDeleting(null)}
         >
           <p>
-            Hapus <span className="font-semibold">{deleting.title}</span> dari silabus? Tindakan ini
-            tidak dapat dibatalkan.
+            {t('course.sections.deleteBodyPrefix')}{' '}
+            <span className="font-semibold">{deleting.title}</span>{' '}
+            {t('course.sections.deleteBodyMid')}
           </p>
-          <p className="text-text-muted">
-            Materi yang pernah dihapus dari bagian ini ikut terhapus permanen. Bagian yang masih
-            menyimpan pengumpulan tugas, nilai, atau percobaan kuis siswa tidak dapat dihapus.
-          </p>
+          <p className="text-text-muted">{t('course.sections.deleteBodyWarning')}</p>
         </ConfirmDialog>
       )}
     </div>
