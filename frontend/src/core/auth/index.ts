@@ -1,4 +1,10 @@
-export { hasCapability, useAuthStore, useHasCapability } from './authStore.ts'
+export {
+  ADMIN_HUB_CAPABILITIES,
+  hasCapability,
+  useAuthStore,
+  useHasAnyCapability,
+  useHasCapability,
+} from './authStore.ts'
 export type { AuthState, AuthStatus } from './authStore.ts'
 export {
   bootstrapAuth,

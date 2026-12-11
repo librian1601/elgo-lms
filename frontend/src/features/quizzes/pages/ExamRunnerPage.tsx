@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
-import { Button, buttonClassName, StatusIndicator } from '../../../components/ui/index.ts'
+import { Button, buttonClassName, cn, StatusIndicator } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { formatScore } from '../../activities/utils/format.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
@@ -21,17 +22,18 @@ import type { AnswerRecord } from '../offline/examDb.ts'
 import type { ExamSession, ExamState } from '../offline/examSession.ts'
 import { useExamSession } from '../offline/useExamSession.ts'
 import type { Attempt } from '../types.ts'
-import { isAnswered, QUESTION_KIND_LABELS } from '../utils/format.ts'
+import { getQuestionKindLabel, isAnswered } from '../utils/format.ts'
 
 const QUESTION_PARAM = 'soal'
 
 function SkipLink() {
+  const { t } = useI18n()
   return (
     <a
       href="#exam-main"
-      className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:rounded-sm focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground"
     >
-      Langsung ke soal
+      {t('exam.skipToQuestion')}
     </a>
   )
 }
@@ -49,27 +51,28 @@ function Frame({ children }: { readonly children: ReactNode }) {
 }
 
 function AnswerState({ record }: { readonly record: AnswerRecord | undefined }) {
+  const { t } = useI18n()
   if (record === undefined) {
     return null
   }
   if (record.rejected !== undefined && record.seq > record.syncedSeq) {
     return (
       <p role="alert" className="text-sm text-danger">
-        Server menolak jawaban ini. Ubah jawaban Anda untuk mengirimnya lagi.
+        {t('exam.answerState.rejected')}
       </p>
     )
   }
   if (record.seq <= record.syncedSeq) {
     return isAnswered(record.answerPayload) ? (
-      <StatusIndicator label="Tersimpan di server" tone="success" />
+      <StatusIndicator label={t('exam.answerState.synced')} tone="success" />
     ) : null
   }
   return (
     <StatusIndicator
       label={
         record.status === 'syncing'
-          ? 'Tersimpan di perangkat, sedang dikirim…'
-          : 'Tersimpan di perangkat, menunggu sinkronisasi'
+          ? t('exam.answerState.syncing')
+          : t('exam.answerState.pending')
       }
       tone="neutral"
     />
@@ -98,6 +101,7 @@ interface ActiveExamProps {
 }
 
 function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps) {
+  const { t, locale, formatNumber } = useI18n()
   const [params, setParams] = useSearchParams()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [confirming, setConfirming] = useState(false)
@@ -121,6 +125,7 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
     item.mark === 'unanswered' ? [index + 1] : [],
   )
   const answered = total - unansweredNumbers.length
+  const progressPct = total > 0 ? Math.round((answered / total) * 100) : 0
   const locked = state.lock !== null || state.submitting
 
   // Answers on this device but not on the server would wait for the next visit.
@@ -163,9 +168,9 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:gap-6 sm:px-6">
           <Link
             to={backTo}
-            aria-label="Keluar dari ujian. Jawaban tetap tersimpan."
-            title="Keluar dari ujian"
-            className={buttonClassName('ghost', 'sm', '-ml-2 shrink-0 px-2')}
+            aria-label={t('exam.exitAria')}
+            title={t('exam.exitTitle')}
+            className={buttonClassName('ghost', 'sm', '-ms-2 shrink-0 px-2')}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Link>
@@ -174,7 +179,7 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
               className="truncate font-display text-lg leading-snug font-medium text-foreground sm:text-xl"
               title={title ?? undefined}
             >
-              {title ?? 'Ujian'}
+              {title ?? t('exam.defaultTitle')}
             </h1>
             <SyncStatus state={state} />
           </div>
@@ -186,11 +191,36 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
             onClick={() => setConfirming(true)}
           >
             <Send className="h-4 w-4" aria-hidden="true" />
-            <span className="sm:hidden">Kumpulkan</span>
-            <span className="hidden sm:inline">Kumpulkan Ujian</span>
+            <span className="sm:hidden">{t('exam.submitShort')}</span>
+            <span className="hidden sm:inline">{t('exam.submitFull')}</span>
           </Button>
         </div>
-        <nav aria-label="Navigasi soal" className="border-t border-border px-4 sm:px-6 lg:hidden">
+
+        {/* Thin answered-questions progress bar */}
+        <div
+          role="progressbar"
+          aria-valuenow={answered}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-label={t('exam.progressAria', {
+            answered: formatNumber(answered),
+            total: formatNumber(total),
+          })}
+          className="h-1 w-full bg-surface-muted"
+        >
+          <div
+            className={cn(
+              'h-full transition-all duration-300',
+              answered === total && total > 0 ? 'bg-primary' : 'bg-accent',
+            )}
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        <nav
+          aria-label={t('exam.navQuestionsAria')}
+          className="border-t border-border px-4 sm:px-6 lg:hidden"
+        >
           <QuestionNavigator
             layout="strip"
             items={items}
@@ -202,40 +232,51 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
 
       <main
         id="exam-main"
-        className="mx-auto grid max-w-6xl gap-10 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_14rem] lg:py-10"
+        className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:py-10"
       >
-        <div className="min-w-0 max-w-3xl space-y-8">
+        <div className="min-w-0 max-w-3xl space-y-6">
           {state.lock !== null && <LockNotice reason={state.lock} />}
           {state.fromCache && (
             <p role="status" className="text-sm text-text-muted">
-              Menampilkan salinan ujian yang tersimpan di perangkat ini. Menghubungkan ke server…
+              {t('exam.fromCacheNotice')}
             </p>
           )}
           {!state.persistent && (
-            <p className="border-l-2 border-warning bg-warning-soft px-4 py-3 text-sm text-warning-foreground">
-              Peramban ini tidak dapat menyimpan jawaban di perangkat. Jawaban tetap dikirim ke
-              server, tetapi jangan tutup tab ini selama offline.
+            <p className="border-s-2 border-warning bg-warning-soft px-4 py-3 text-sm text-warning-foreground">
+              {t('exam.nonPersistentWarning')}
             </p>
           )}
 
           {question !== undefined && (
-            <section aria-labelledby="question-heading" className="space-y-6">
-              <header className="space-y-1">
+            <section
+              aria-labelledby="question-heading"
+              className="space-y-6 rounded-md border border-border bg-surface p-6 shadow-card sm:p-8"
+            >
+              <header className="space-y-1.5 border-b border-border pb-4">
                 <h2
                   id="question-heading"
                   ref={headingRef}
                   tabIndex={-1}
                   className="font-display text-2xl font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                 >
-                  Soal {activeIndex + 1}{' '}
-                  <span className="text-lg font-normal text-text-muted">dari {total}</span>
+                  {t('quiz.questionNumber', { number: activeIndex + 1 })}{' '}
+                  <span className="text-lg font-normal text-text-muted">
+                    {t('exam.ofTotal', { total: formatNumber(total) })}
+                  </span>
                 </h2>
                 <p className="text-sm text-text-muted">
-                  {QUESTION_KIND_LABELS[question.kind]}, {formatScore(question.points)} poin
+                  {t('exam.questionMeta', {
+                    kind: getQuestionKindLabel(question.kind, locale),
+                    points: formatScore(question.points, locale),
+                  })}
                 </p>
               </header>
 
-              <SafeContent content={question.prompt} format="markdown" className="text-foreground" />
+              <SafeContent
+                content={question.prompt}
+                format="markdown"
+                className="text-base leading-relaxed text-foreground"
+              />
 
               <AnswerControls
                 key={question.question_id}
@@ -246,40 +287,56 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
                 onChange={(answer) => session.setAnswer(question.question_id, answer)}
               />
 
-              <div className="min-h-5" aria-live="polite">
+              <div className="min-h-5 pt-1" aria-live="polite">
                 <AnswerState record={record} />
               </div>
             </section>
           )}
 
           <nav
-            aria-label="Pindah soal"
-            className="flex items-center justify-between gap-3 border-t border-border pt-5"
+            aria-label={t('exam.moveQuestionAria')}
+            className="flex items-center justify-between gap-3 pt-1"
           >
             <Button disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Sebelumnya</span>
+              <span>{t('common.previous')}</span>
             </Button>
             {activeIndex < total - 1 ? (
               <Button onClick={() => goTo(activeIndex + 1)}>
-                <span>Berikutnya</span>
+                <span>{t('common.next')}</span>
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             ) : (
               <Button variant="primary" disabled={locked} onClick={() => setConfirming(true)}>
-                Selesai &amp; Kumpulkan
+                {t('exam.finishAndSubmit')}
               </Button>
             )}
           </nav>
         </div>
 
-        <aside aria-label="Daftar soal" className="hidden lg:block">
-          <div className="sticky top-24 space-y-5">
-            <p className="text-sm text-foreground">
-              <span className="font-mono tabular-nums">{answered}</span> dari{' '}
-              <span className="font-mono tabular-nums">{total}</span> soal terjawab
-            </p>
-            <nav aria-label="Navigasi soal">
+        <aside aria-label={t('exam.sidebarAria')} className="hidden lg:block">
+          <div className="sticky top-24 space-y-5 rounded-md border border-border bg-surface p-5 shadow-card">
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="font-medium text-foreground">
+                  {t('exam.answeredCount', {
+                    answered: formatNumber(answered),
+                    total: formatNumber(total),
+                  })}
+                </span>
+                <span className="font-mono text-text-muted tabular-nums">{progressPct}%</span>
+              </div>
+              <div aria-hidden="true" className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-all duration-300',
+                    answered === total && total > 0 ? 'bg-primary' : 'bg-accent',
+                  )}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+            </div>
+            <nav aria-label={t('exam.navQuestionsAria')}>
               <QuestionNavigator
                 layout="grid"
                 items={items}
@@ -315,6 +372,7 @@ interface ExamRunnerProps {
 }
 
 function ExamRunner({ courseId, quizId, attemptId }: ExamRunnerProps) {
+  const { t, locale } = useI18n()
   const { session, state } = useExamSession(attemptId, quizId)
   const quiz = useQuizQuery(quizId)
   const quizTitle = quiz.data?.title
@@ -328,13 +386,14 @@ function ExamRunner({ courseId, quizId, attemptId }: ExamRunnerProps) {
     }
   }, [quizTitle, session])
 
+  const fallbackExamTitle = t('exam.defaultTitle')
   useEffect(() => {
     const previous = document.title
-    document.title = `${title ?? 'Ujian'} · elgo-lms`
+    document.title = `${title ?? fallbackExamTitle} · elgo-lms`
     return () => {
       document.title = previous
     }
-  }, [title])
+  }, [title, fallbackExamTitle])
 
   if (state.phase === 'final' && state.attempt !== null) {
     return (
@@ -367,25 +426,22 @@ function ExamRunner({ courseId, quizId, attemptId }: ExamRunnerProps) {
     return (
       <Frame>
         <div className="space-y-5">
-          <Link to={backTo} className={buttonClassName('ghost', 'sm', '-ml-2.5')}>
+          <Link to={backTo} className={buttonClassName('ghost', 'sm', '-ms-2.5')}>
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Kembali ke kuis</span>
+            <span>{t('exam.backToQuiz')}</span>
           </Link>
           {status === 403 || status === 404 ? (
-            <div className="space-y-2 border-y border-border py-8">
+            <div className="space-y-2 rounded-md border border-border bg-surface p-8 shadow-card">
               <h1 className="font-display text-2xl font-medium text-foreground">
-                Ujian tidak ditemukan
+                {t('exam.notFoundTitle')}
               </h1>
-              <p className="max-w-prose text-sm text-text-muted">
-                Percobaan ini bukan milik Anda atau sudah dihapus. Buka kuis untuk memulai atau
-                melanjutkan ujian Anda.
-              </p>
+              <p className="max-w-prose text-sm text-text-muted">{t('exam.notFoundBody')}</p>
             </div>
           ) : (
             <ErrorNotice
               message={
-                toFormError(state.loadError).message +
-                ' Jawaban yang sudah tersimpan di perangkat ini tidak hilang.'
+                toFormError(state.loadError, undefined, undefined, locale).message +
+                t('exam.offlineDataSafeSuffix')
               }
               onRetry={() => session.retry()}
             />
@@ -398,7 +454,7 @@ function ExamRunner({ courseId, quizId, attemptId }: ExamRunnerProps) {
   return (
     <Frame>
       <p aria-live="polite" className="text-sm text-text-muted">
-        Memuat ujian…
+        {t('exam.loading')}
       </p>
     </Frame>
   )

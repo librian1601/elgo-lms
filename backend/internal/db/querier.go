@@ -124,6 +124,10 @@ type Querier interface {
 	GetRoleAssignment(ctx context.Context, id uuid.UUID) (GetRoleAssignmentRow, error)
 	GetRoleBySlug(ctx context.Context, slug string) (GetRoleBySlugRow, error)
 	GetSection(ctx context.Context, arg GetSectionParams) (GetSectionRow, error)
+	// The site module owns exactly one row of the keyed institution_settings
+	// table. The key is fixed in every query so this module can never read or
+	// overwrite another module's row (such as the theme's 'active_theme').
+	GetSiteSettings(ctx context.Context) (InstitutionSetting, error)
 	GetSubmissionByUser(ctx context.Context, arg GetSubmissionByUserParams) (GetSubmissionByUserRow, error)
 	// Queries owned by modules/iam: users, refresh_tokens, roles, capabilities,
 	// role_capabilities and role_assignments.
@@ -327,6 +331,7 @@ type Querier interface {
 	// asynchronous and unordered. Returns no row for an outdated grade.
 	UpsertGradeEntrySource(ctx context.Context, arg UpsertGradeEntrySourceParams) (UpsertGradeEntrySourceRow, error)
 	UpsertInstitutionSetting(ctx context.Context, arg UpsertInstitutionSettingParams) (InstitutionSetting, error)
+	UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (InstitutionSetting, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -3,9 +3,10 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button, buttonClassName } from '../../../components/ui/index.ts'
 import { useHasCapability } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useCategoryNames } from '../hooks/useCategoryNames.ts'
-import { useCategoriesQuery, useMyCoursesQuery } from '../hooks/useCourseQueries.ts'
 import { useCanCreateCourse } from '../hooks/useCoursePermissions.ts'
+import { useCategoriesQuery, useMyCoursesQuery } from '../hooks/useCourseQueries.ts'
 import { usePageParam } from '../hooks/useUrlState.ts'
 import { toFormError } from '../utils/format.ts'
 import { CourseRegister } from './CourseRegister.tsx'
@@ -16,6 +17,7 @@ import { Pagination } from './Pagination.tsx'
 const PAGE_SIZE = 10
 
 export function MyCoursesSection() {
+  const { t } = useI18n()
   const canCreate = useCanCreateCourse()
   const [page, setPage] = usePageParam()
   const [creating, setCreating] = useState(false)
@@ -31,19 +33,19 @@ export function MyCoursesSection() {
           id="my-courses-heading"
           className="font-display text-xl font-medium tracking-tight text-foreground"
         >
-          My Courses
+          {t('myCourses.title')}
         </h2>
         {canCreate && (
           <Button variant="primary" onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Buat Kelas Baru</span>
+            <span>{t('myCourses.createCourse')}</span>
           </Button>
         )}
       </div>
 
       {coursesQuery.isPending ? (
         <p aria-live="polite" className="text-sm text-text-muted">
-          Memuat kelas Anda…
+          {t('myCourses.loading')}
         </p>
       ) : coursesQuery.isError ? (
         <ErrorNotice
@@ -52,9 +54,9 @@ export function MyCoursesSection() {
         />
       ) : courses.length === 0 && page === 1 ? (
         <div className="space-y-3 border-y border-border py-6">
-          <p className="text-sm text-text-muted">Anda belum terdaftar di kelas mana pun.</p>
+          <p className="text-sm text-text-muted">{t('myCourses.emptyBody')}</p>
           <Link to="/courses" className={buttonClassName('secondary', 'sm')}>
-            Jelajahi katalog kelas
+            {t('myCourses.browseCatalog')}
           </Link>
         </div>
       ) : (

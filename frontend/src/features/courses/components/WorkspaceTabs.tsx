@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { cn } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 
 export interface WorkspaceTab {
@@ -18,8 +19,13 @@ export interface WorkspaceTabsProps {
  * and renders its content in `course.tabs.panel`.
  */
 export function WorkspaceTabs({ courseId, tabs, activeTab }: WorkspaceTabsProps) {
+  const { t } = useI18n()
+
   return (
-    <nav aria-label="Bagian ruang kelas" className="flex gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]">
+    <nav
+      aria-label={t('course.tabsAria')}
+      className="flex gap-6 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-border)]"
+    >
       {tabs.map((tab) => (
         <Link
           key={tab.id}

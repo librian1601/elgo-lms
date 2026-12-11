@@ -41,6 +41,8 @@ tags:
     description: Signed file downloads
   - name: Theme
     description: Institution branding and semantic design tokens
+  - name: Site
+    description: Institution-wide site and locale settings
 
 paths:
   /api/v1/health:
@@ -3022,6 +3024,90 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/site:
+    get:
+      tags:
+        - Site
+      operationId: getSiteSettings
+      summary: Get institution site and locale settings
+      description: >-
+        Public endpoint used before sign-in (Home and Login) to learn the
+        institution's locale and which locales the server supports. Every page
+        and every user follows `default_locale`; only an administrator can
+        change it, through `PUT /api/v1/site`. Returns the built-in default
+        (`id`) when no settings have been saved. Supports conditional requests
+        via `If-None-Match` and `ETag`.
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Current site settings
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSettings"
+        "304":
+          description: Site settings have not changed since the provided ETag
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Site
+      operationId: updateSiteSettings
+      summary: Save institution site and locale settings
+      description: >-
+        Requires `system:manage` in the system context. `default_locale` must be
+        one of the supported locales. Publishes `site.settings_updated` after the
+        change is committed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSiteSettingsRequest"
+      responses:
+        "200":
+          description: The saved site settings
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -5913,3 +5999,46 @@ components:
         file_size:
           type: integer
           format: int64
+
+    SiteLocale:
+      type: string
+      enum:
+        - id
+        - en
+      description: >-
+        UI locale code. Adding a locale (such as `ar`) only extends this enum;
+        clients should read `supported_locales` instead of hardcoding the list.
+
+    SiteSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - default_locale
+        - supported_locales
+      properties:
+        default_locale:
+          $ref: "#/components/schemas/SiteLocale"
+        supported_locales:
+          type: array
+          readOnly: true
+          minItems: 1
+          uniqueItems: true
+          description: Locales the server currently supports, in display order.
+          items:
+            $ref: "#/components/schemas/SiteLocale"
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: >-
+            When the settings were last saved. Omitted while the built-in
+            defaults are in effect.
+
+    UpdateSiteSettingsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - default_locale
+      properties:
+        default_locale:
+          $ref: "#/components/schemas/SiteLocale"

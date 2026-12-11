@@ -1,4 +1,5 @@
 import type { StatusTone } from '../../../components/ui/index.ts'
+import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { parseDecimal } from '../../activities/utils/format.ts'
 import type {
   AnswerPayload,
@@ -9,7 +10,17 @@ import type {
   SubmitReason,
 } from '../types.ts'
 
-export const QUESTION_KIND_LABELS: Readonly<Record<QuestionKind, string>> = {
+function resolveLocale(locale?: SiteLocale): SiteLocale {
+  if (locale !== undefined) {
+    return locale
+  }
+  if (typeof document !== 'undefined' && document.documentElement.lang === 'en') {
+    return 'en'
+  }
+  return 'id'
+}
+
+const QUESTION_KIND_LABELS_ID: Readonly<Record<QuestionKind, string>> = {
   mcq: 'Pilihan ganda',
   multi_select: 'Pilihan ganda kompleks',
   true_false: 'Benar atau salah',
@@ -17,7 +28,23 @@ export const QUESTION_KIND_LABELS: Readonly<Record<QuestionKind, string>> = {
   essay: 'Esai',
 }
 
-export const QUESTION_KIND_HINTS: Readonly<Record<QuestionKind, string>> = {
+const QUESTION_KIND_LABELS_EN: Readonly<Record<QuestionKind, string>> = {
+  mcq: 'Multiple choice',
+  multi_select: 'Multiple select',
+  true_false: 'True or false',
+  short_answer: 'Short answer',
+  essay: 'Essay',
+}
+
+export const QUESTION_KIND_LABELS = QUESTION_KIND_LABELS_ID
+
+export function getQuestionKindLabel(kind: QuestionKind, locale?: SiteLocale): string {
+  return resolveLocale(locale) === 'en'
+    ? QUESTION_KIND_LABELS_EN[kind]
+    : QUESTION_KIND_LABELS_ID[kind]
+}
+
+const QUESTION_KIND_HINTS_ID: Readonly<Record<QuestionKind, string>> = {
   mcq: 'Satu jawaban benar dari beberapa opsi.',
   multi_select: 'Beberapa jawaban benar sekaligus.',
   true_false: 'Pernyataan yang benar atau salah.',
@@ -25,7 +52,23 @@ export const QUESTION_KIND_HINTS: Readonly<Record<QuestionKind, string>> = {
   essay: 'Jawaban panjang, dinilai pengajar.',
 }
 
-export const ATTEMPT_STATUS: Readonly<
+const QUESTION_KIND_HINTS_EN: Readonly<Record<QuestionKind, string>> = {
+  mcq: 'One correct answer from several options.',
+  multi_select: 'Multiple correct answers at once.',
+  true_false: 'A statement that is either true or false.',
+  short_answer: 'Short text response, automatically matched.',
+  essay: 'Long written response, graded by instructor.',
+}
+
+export const QUESTION_KIND_HINTS = QUESTION_KIND_HINTS_ID
+
+export function getQuestionKindHint(kind: QuestionKind, locale?: SiteLocale): string {
+  return resolveLocale(locale) === 'en'
+    ? QUESTION_KIND_HINTS_EN[kind]
+    : QUESTION_KIND_HINTS_ID[kind]
+}
+
+const ATTEMPT_STATUS_ID: Readonly<
   Record<AttemptStatus, { readonly label: string; readonly tone: StatusTone }>
 > = {
   in_progress: { label: 'Sedang dikerjakan', tone: 'warning' },
@@ -35,16 +78,63 @@ export const ATTEMPT_STATUS: Readonly<
   graded: { label: 'Sudah dinilai', tone: 'success' },
 }
 
-export const SUBMIT_REASON_LABELS: Readonly<Record<SubmitReason, string>> = {
+const ATTEMPT_STATUS_EN: Readonly<
+  Record<AttemptStatus, { readonly label: string; readonly tone: StatusTone }>
+> = {
+  in_progress: { label: 'In progress', tone: 'warning' },
+  submitted: { label: 'Submitted', tone: 'neutral' },
+  auto_submitted: { label: 'Auto-submitted', tone: 'neutral' },
+  grading: { label: 'Awaiting essay grading', tone: 'warning' },
+  graded: { label: 'Graded', tone: 'success' },
+}
+
+export const ATTEMPT_STATUS = ATTEMPT_STATUS_ID
+
+export function getAttemptStatusMeta(
+  status: AttemptStatus,
+  locale?: SiteLocale,
+): { readonly label: string; readonly tone: StatusTone } {
+  return resolveLocale(locale) === 'en' ? ATTEMPT_STATUS_EN[status] : ATTEMPT_STATUS_ID[status]
+}
+
+const SUBMIT_REASON_LABELS_ID: Readonly<Record<SubmitReason, string>> = {
   student: 'Dikumpulkan peserta',
   time_expired: 'Waktu habis',
   instructor: 'Diakhiri pengajar',
 }
 
-export const RESULTS_MODE_LABELS: Readonly<Record<ShowResultsMode, string>> = {
+const SUBMIT_REASON_LABELS_EN: Readonly<Record<SubmitReason, string>> = {
+  student: 'Submitted by student',
+  time_expired: 'Time expired',
+  instructor: 'Ended by instructor',
+}
+
+export const SUBMIT_REASON_LABELS = SUBMIT_REASON_LABELS_ID
+
+export function getSubmitReasonLabel(reason: SubmitReason, locale?: SiteLocale): string {
+  return resolveLocale(locale) === 'en'
+    ? SUBMIT_REASON_LABELS_EN[reason]
+    : SUBMIT_REASON_LABELS_ID[reason]
+}
+
+const RESULTS_MODE_LABELS_ID: Readonly<Record<ShowResultsMode, string>> = {
   immediately: 'Segera setelah dikumpulkan',
   after_close: 'Setelah kuis ditutup',
   never: 'Tidak ditampilkan kepada peserta',
+}
+
+const RESULTS_MODE_LABELS_EN: Readonly<Record<ShowResultsMode, string>> = {
+  immediately: 'Immediately after submission',
+  after_close: 'After the quiz closes',
+  never: 'Do not show to students',
+}
+
+export const RESULTS_MODE_LABELS = RESULTS_MODE_LABELS_ID
+
+export function getResultsModeLabel(mode: ShowResultsMode, locale?: SiteLocale): string {
+  return resolveLocale(locale) === 'en'
+    ? RESULTS_MODE_LABELS_EN[mode]
+    : RESULTS_MODE_LABELS_ID[mode]
 }
 
 const FINAL_STATUSES: ReadonlySet<AttemptStatus> = new Set<AttemptStatus>([
@@ -72,16 +162,21 @@ export function isAnswered(answer: AnswerPayload | undefined): boolean {
   )
 }
 
-/** "1 jam 30 menit"; seconds show only below a minute. */
-export function formatDuration(totalSeconds: number): string {
+/** "1 jam 30 menit" / "1 hr 30 min"; seconds show only below a minute. */
+export function formatDuration(totalSeconds: number, locale?: SiteLocale): string {
+  const isEn = resolveLocale(locale) === 'en'
   if (totalSeconds < 60) {
-    return `${Math.max(0, Math.round(totalSeconds))} detik`
+    const secs = Math.max(0, Math.round(totalSeconds))
+    return isEn ? `${secs} sec` : `${secs} detik`
   }
   const minutes = Math.round(totalSeconds / 60)
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60
   if (hours === 0) {
-    return `${minutes} menit`
+    return isEn ? `${minutes} min` : `${minutes} menit`
+  }
+  if (isEn) {
+    return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`
   }
   return rest === 0 ? `${hours} jam` : `${hours} jam ${rest} menit`
 }
@@ -97,18 +192,26 @@ export function formatCountdown(milliseconds: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`
 }
 
-/** A countdown read aloud: "12 menit 5 detik". */
-export function spokenCountdown(milliseconds: number): string {
+/** A countdown read aloud: "12 menit 5 detik" / "12 minutes 5 seconds". */
+export function spokenCountdown(milliseconds: number, locale?: SiteLocale): string {
+  const isEn = resolveLocale(locale) === 'en'
   const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000))
   const hours = Math.floor(totalSeconds / 3600)
   const minutes = Math.floor((totalSeconds % 3600) / 60)
   const seconds = totalSeconds % 60
-  const parts = [
-    hours > 0 ? `${hours} jam` : '',
-    minutes > 0 ? `${minutes} menit` : '',
-    hours === 0 && seconds > 0 ? `${seconds} detik` : '',
-  ].filter((part) => part !== '')
-  return parts.length === 0 ? 'habis' : parts.join(' ')
+  const parts = isEn
+    ? [
+        hours > 0 ? `${hours} ${hours === 1 ? 'hour' : 'hours'}` : '',
+        minutes > 0 ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : '',
+        hours === 0 && seconds > 0 ? `${seconds} ${seconds === 1 ? 'second' : 'seconds'}` : '',
+      ]
+    : [
+        hours > 0 ? `${hours} jam` : '',
+        minutes > 0 ? `${minutes} menit` : '',
+        hours === 0 && seconds > 0 ? `${seconds} detik` : '',
+      ]
+  const filtered = parts.filter((part) => part !== '')
+  return filtered.length === 0 ? (isEn ? 'time expired' : 'habis') : filtered.join(' ')
 }
 
 /** Option letters for display: A, B, … Z, AA, AB, … */
@@ -138,6 +241,12 @@ export function parsePoints(input: string): number | null {
   return value === null || value <= 0 || value > MAX_POINTS ? null : value
 }
 
-export function participantLabel(attempt: Pick<AttemptSummary, 'user'>): string {
-  return attempt.user?.full_name ?? 'Akun tidak tersedia'
+export function participantLabel(
+  attempt: Pick<AttemptSummary, 'user'>,
+  locale?: SiteLocale,
+): string {
+  if (attempt.user?.full_name !== undefined) {
+    return attempt.user.full_name
+  }
+  return resolveLocale(locale) === 'en' ? 'Account unavailable' : 'Akun tidak tersedia'
 }

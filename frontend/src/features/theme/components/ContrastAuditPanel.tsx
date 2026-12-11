@@ -1,5 +1,6 @@
 import { AlertTriangle } from 'lucide-react'
 import { StatusIndicator } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import {
   DARK_INK_HEX,
   LIGHT_INK_HEX,
@@ -27,6 +28,8 @@ function formatRatio(ratio: number): string {
 }
 
 export function ContrastAuditPanel({ palette, mode }: ContrastAuditPanelProps) {
+  const { t } = useI18n()
+
   const allValidHex =
     isHexColor(palette.primary) &&
     isHexColor(palette.primary_hover) &&
@@ -41,8 +44,7 @@ export function ContrastAuditPanel({ palette, mode }: ContrastAuditPanelProps) {
         aria-live="polite"
         className="rounded-sm border border-warning bg-warning-soft px-3.5 py-2.5 text-xs text-warning-foreground"
       >
-        Lengkapi seluruh nilai warna dalam format hex <code translate="no">#RRGGBB</code> untuk
-        menghitung rasio kontras WCAG AA.
+        {t('theme.contrastIncomplete')}
       </div>
     )
   }
@@ -53,35 +55,35 @@ export function ContrastAuditPanel({ palette, mode }: ContrastAuditPanelProps) {
   const checks: readonly ContrastCheckItem[] = [
     {
       id: 'btn-label',
-      label: 'Teks tombol vs Primary',
+      label: t('theme.contrastBtnLabel'),
       ratio: contrastRatio(buttonFg, palette.primary),
       minimum: 4.5,
       recommended: 4.5,
     },
     {
       id: 'primary-surface',
-      label: 'Primary vs Permukaan',
+      label: t('theme.contrastPrimarySurface'),
       ratio: contrastRatio(palette.primary, palette.surface),
       minimum: 3.0,
       recommended: 4.5,
     },
     {
       id: 'ink-bg',
-      label: 'Teks utama vs Latar',
+      label: t('theme.contrastInkBg'),
       ratio: contrastRatio(inkHex, palette.bg),
       minimum: 4.5,
       recommended: 4.5,
     },
     {
       id: 'ink-surface',
-      label: 'Teks utama vs Permukaan',
+      label: t('theme.contrastInkSurface'),
       ratio: contrastRatio(inkHex, palette.surface),
       minimum: 4.5,
       recommended: 4.5,
     },
     {
       id: 'accent-surface',
-      label: 'Aksen vs Permukaan',
+      label: t('theme.contrastAccentSurface'),
       ratio: contrastRatio(palette.accent, palette.surface),
       minimum: 3.0,
       recommended: 3.0,
@@ -97,14 +99,16 @@ export function ContrastAuditPanel({ palette, mode }: ContrastAuditPanelProps) {
     <div className="space-y-3 border-t border-border pt-4" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs font-medium text-foreground">
-          Audit kontras WCAG AA ({mode === 'dark' ? 'Mode Gelap' : 'Mode Terang'})
+          {t('theme.contrastTitle', {
+            mode: mode === 'dark' ? t('theme.modeDark') : t('theme.modeLight'),
+          })}
         </p>
         {blockingIssues.length > 0 ? (
-          <StatusIndicator label="Perlu penyesuaian kontras" tone="danger" variant="badge" />
+          <StatusIndicator label={t('theme.contrastNeedsWork')} tone="danger" variant="badge" />
         ) : softWarnings.length > 0 ? (
-          <StatusIndicator label="Cukup (kontras tautan lembut)" tone="warning" variant="quiet" />
+          <StatusIndicator label={t('theme.contrastAcceptable')} tone="warning" variant="quiet" />
         ) : (
-          <StatusIndicator label="Lolos WCAG AA" tone="success" variant="quiet" />
+          <StatusIndicator label={t('theme.contrastPassed')} tone="success" variant="quiet" />
         )}
       </div>
 
@@ -131,7 +135,11 @@ export function ContrastAuditPanel({ palette, mode }: ContrastAuditPanelProps) {
                   {formatRatio(check.ratio)}
                 </span>
                 <span className="text-text-muted">
-                  {isFail ? 'Kurang' : isSoft ? 'UI OK' : 'AA'}
+                  {isFail
+                    ? t('theme.contrastFail')
+                    : isSoft
+                      ? t('theme.contrastUiOk')
+                      : t('theme.contrastAa')}
                 </span>
               </dd>
             </div>
@@ -146,9 +154,9 @@ export function ContrastAuditPanel({ palette, mode }: ContrastAuditPanelProps) {
         >
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>
-            Kontras belum memenuhi standar aksesibilitas minimum pada{' '}
-            {blockingIssues.map((item) => item.label.toLowerCase()).join(', ')}. Gelapkan atau
-            terangkan warna terkait sebelum menyimpan.
+            {t('theme.contrastWarning', {
+              items: blockingIssues.map((item) => item.label.toLowerCase()).join(', '),
+            })}
           </span>
         </div>
       )}

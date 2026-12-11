@@ -3,25 +3,17 @@ import { useId, useState } from 'react'
 import { ApiError } from '../../../api/types.ts'
 import { Button, Input } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { formatScore } from '../../activities/utils/format.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useQuizMutations } from '../hooks/useQuizQueries.ts'
 import type { Question, QuizDetail, QuizQuestion } from '../types.ts'
-import { MAX_POINTS, parsePoints, QUESTION_KIND_LABELS } from '../utils/format.ts'
+import { getQuestionKindLabel, MAX_POINTS, parsePoints } from '../utils/format.ts'
 import { QuestionPickerDialog } from './QuestionPickerDialog.tsx'
 
 /** The server's limit on the questions of one quiz. */
 const MAX_QUESTIONS = 500
-
-const LOCKED_MESSAGE =
-  'Kuis ini sudah dikerjakan peserta, jadi daftar soalnya terkunci agar nilai setiap peserta tetap adil. Ubah teks soal di Bank Soal, atau buat kuis baru untuk susunan soal lain.'
-
-const SAVE_ERRORS_BY_CODE: Readonly<Record<string, string>> = {
-  quiz_has_attempts: LOCKED_MESSAGE,
-  question_removed:
-    'Salah satu soal sudah dihapus dari bank soal. Keluarkan soal itu dari daftar lalu simpan lagi.',
-}
 
 interface Entry {
   readonly question: Question
@@ -52,6 +44,7 @@ export interface QuizQuestionsEditorProps {
 
 /** Which bank questions the quiz asks, in which order, for how many points. */
 export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestionsEditorProps) {
+  const { t, locale, formatNumber } = useI18n()
   const formId = useId()
   const { setQuestions } = useQuizMutations(quiz.id, courseId)
   // Null while the list on screen is the saved one.
@@ -79,7 +72,7 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
     )
     setInvalid(wrong)
     if (wrong.size > 0) {
-      setError('Periksa poin yang ditandai.')
+      setError(t('quiz.editor.checkPoints'))
       document
         .querySelector<HTMLElement>(`#${CSS.escape(formId)} [aria-invalid="true"]`)
         ?.focus()
@@ -101,25 +94,40 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
         return
       }
       setError(
-        toFormError(cause, { 403: 'Anda tidak berwenang mengubah kuis ini.' }, SAVE_ERRORS_BY_CODE)
-          .message,
+        toFormError(
+          cause,
+          { 403: t('quiz.settings.forbidden') },
+          {
+            quiz_has_attempts: t('quiz.editor.lockedMessage'),
+            question_removed: t('quiz.editor.questionRemoved'),
+          },
+          locale,
+        ).message,
       )
     }
   }
 
+  const minPointStr = formatScore(0.01, locale)
+
   return (
-    <section aria-labelledby="quiz-questions-heading" className="space-y-4 border-t border-border pt-6">
+    <section
+      aria-labelledby="quiz-questions-heading"
+      className="space-y-4 border-t border-border pt-6"
+    >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2
             id="quiz-questions-heading"
             className="font-display text-xl font-semibold text-foreground"
           >
-            Daftar Soal
+            {t('quiz.editor.title')}
           </h2>
           <p className="text-sm text-text-muted tabular-nums">
-            {entries.length} soal · {formatScore(total)} poin, dihitung ke skala{' '}
-            {formatScore(quiz.max_score)}
+            {t('quiz.editor.summary', {
+              count: formatNumber(entries.length),
+              points: formatScore(total, locale),
+              maxScore: formatScore(quiz.max_score, locale),
+            })}
           </p>
         </div>
         {!locked && (
@@ -128,26 +136,29 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
             disabled={entries.length >= MAX_QUESTIONS || setQuestions.isPending}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Tambah dari Bank Soal</span>
+            <span>{t('quiz.editor.addFromBank')}</span>
           </Button>
         )}
       </div>
 
       {locked && (
-        <p role="alert" className="border-l-2 border-warning bg-surface-muted px-4 py-3 text-sm text-foreground">
-          {LOCKED_MESSAGE}
+        <p
+          role="alert"
+          className="border-s-2 border-warning bg-surface-muted px-4 py-3 text-sm text-foreground"
+        >
+          {t('quiz.editor.lockedMessage')}
         </p>
       )}
       {error !== null && <ErrorNotice message={error} />}
       {saved && (
         <p role="status" className="text-sm font-medium text-success-foreground">
-          Daftar soal tersimpan.
+          {t('quiz.editor.savedNotice')}
         </p>
       )}
 
       {entries.length === 0 ? (
         <p className="border-y border-border py-8 text-center text-sm text-text-muted">
-          Kuis belum punya soal. Pilih soal dari Bank Soal agar peserta bisa mulai mengerjakan.
+          {t('quiz.editor.empty')}
         </p>
       ) : (
         <ol id={formId} className="divide-y divide-border border-y border-border">
@@ -159,7 +170,9 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
                 key={entry.question.id}
                 className="grid gap-3 py-4 sm:grid-cols-[2rem_minmax(0,1fr)_7rem_auto] sm:items-start"
               >
-                <span className="pt-1 font-mono text-sm text-text-muted tabular-nums">{number}.</span>
+                <span className="pt-1 font-mono text-sm text-text-muted tabular-nums">
+                  {number}.
+                </span>
                 <div className="min-w-0 space-y-1">
                   <SafeContent
                     content={entry.question.prompt}
@@ -167,11 +180,11 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
                     className="line-clamp-3 text-sm"
                   />
                   <p className="text-xs text-text-muted">
-                    {QUESTION_KIND_LABELS[entry.question.kind]}
+                    {getQuestionKindLabel(entry.question.kind, locale)}
                   </p>
                 </div>
                 <Input
-                  aria-label={`Poin soal ${number}`}
+                  aria-label={t('quiz.editor.pointsAria', { number })}
                   name={`points-${entry.question.id}`}
                   inputMode="decimal"
                   mono
@@ -184,7 +197,7 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
                       ),
                     )
                   }}
-                  error={bad ? `0,01–${formatScore(MAX_POINTS)}` : undefined}
+                  error={bad ? `${minPointStr}–${formatScore(MAX_POINTS, locale)}` : undefined}
                   autoComplete="off"
                 />
                 {!locked && (
@@ -192,8 +205,8 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Naikkan soal ${number}`}
-                      title="Naikkan"
+                      aria-label={t('quiz.editor.moveUpAria', { number })}
+                      title={t('quiz.editor.moveUp')}
                       disabled={index === 0}
                       onClick={() => change(move(entries, index, index - 1))}
                     >
@@ -202,8 +215,8 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Turunkan soal ${number}`}
-                      title="Turunkan"
+                      aria-label={t('quiz.editor.moveDownAria', { number })}
+                      title={t('quiz.editor.moveDown')}
                       disabled={index === entries.length - 1}
                       onClick={() => change(move(entries, index, index + 1))}
                     >
@@ -212,8 +225,8 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
                     <Button
                       variant="ghost-danger"
                       size="sm"
-                      aria-label={`Keluarkan soal ${number} dari kuis`}
-                      title="Keluarkan dari kuis"
+                      aria-label={t('quiz.editor.removeAria', { number })}
+                      title={t('quiz.editor.remove')}
                       onClick={() => change(entries.filter((_, at) => at !== index))}
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -229,7 +242,7 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
       {dirty && !locked && (
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary" loading={setQuestions.isPending} onClick={() => void save()}>
-            {setQuestions.isPending ? 'Menyimpan…' : 'Simpan daftar soal'}
+            {setQuestions.isPending ? t('common.saving') : t('quiz.editor.saveQuestions')}
           </Button>
           <Button
             variant="ghost"
@@ -240,9 +253,9 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
               setError(null)
             }}
           >
-            Batalkan perubahan
+            {t('quiz.editor.discardChanges')}
           </Button>
-          <p className="text-sm text-text-muted">Perubahan belum disimpan.</p>
+          <p className="text-sm text-text-muted">{t('quiz.editor.unsavedNote')}</p>
         </div>
       )}
 

@@ -1,5 +1,6 @@
 import { cn, StatusIndicator } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useCanGrade, useIsStudentOf } from '../hooks/useActivityPermissions.ts'
@@ -11,19 +12,11 @@ import {
   formatBytes,
   formatDateTime,
   formatScore,
-  SUBMISSION_TYPE_LABELS,
+  getSubmissionTypeLabel,
 } from '../utils/format.ts'
 import type { DeadlineState } from '../utils/format.ts'
 import { GradingPanel } from './GradingPanel.tsx'
 import { SubmissionPanel } from './SubmissionPanel.tsx'
-
-const DEADLINE_STATUS: Readonly<
-  Record<DeadlineState, { readonly label: string; readonly tone: 'success' | 'warning' | 'neutral' }>
-> = {
-  open: { label: 'Pengumpulan dibuka', tone: 'success' },
-  late: { label: 'Lewat tenggat, masih diterima sebagai terlambat', tone: 'warning' },
-  closed: { label: 'Pengumpulan sudah ditutup', tone: 'neutral' },
-}
 
 function Fact({
   label,
@@ -32,46 +25,52 @@ function Fact({
 }: {
   readonly label: string
   readonly value: string
-  /** For scores, sizes and times. */
+  /** For scores and file sizes. */
   readonly mono?: boolean
 }) {
   return (
     <div>
       <dt className="text-xs text-text-muted">{label}</dt>
-      <dd className={cn('text-sm text-foreground', mono && 'font-mono tabular-nums')}>{value}</dd>
+      <dd className={cn('text-sm text-foreground tabular-nums', mono && 'font-mono')}>{value}</dd>
     </div>
   )
 }
 
 function AssignmentFacts({ assignment }: { readonly assignment: AssignmentDetail }) {
+  const { t, locale } = useI18n()
   const { due_at: dueAt, late_cutoff_at: cutoffAt, allow_late: allowLate } = assignment
 
   return (
-    <dl className="grid gap-x-6 gap-y-3 border-y border-border py-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Fact label="Nilai maksimal" value={formatScore(assignment.max_score)} mono />
+    <dl className="grid gap-x-6 gap-y-3 rounded-md border border-border bg-surface p-5 shadow-card sm:grid-cols-2 lg:grid-cols-3">
       <Fact
-        label="Tenggat"
-        value={dueAt !== undefined ? formatDateTime(dueAt) : 'Tanpa tenggat'}
-        mono={dueAt !== undefined}
+        label={t('assignment.fact.maxScore')}
+        value={formatScore(assignment.max_score, locale)}
+        mono
+      />
+      <Fact
+        label={t('assignment.fact.dueAt')}
+        value={dueAt !== undefined ? formatDateTime(dueAt, locale) : t('assignment.fact.noDueDate')}
       />
       {dueAt !== undefined && (
         <Fact
-          label="Batas akhir terlambat"
+          label={t('assignment.fact.lateCutoff')}
           value={
             !allowLate
-              ? 'Tidak menerima terlambat'
+              ? t('assignment.fact.noLateAllowed')
               : cutoffAt !== undefined
-                ? formatDateTime(cutoffAt)
-                : 'Tanpa batas'
+                ? formatDateTime(cutoffAt, locale)
+                : t('assignment.fact.noCutoff')
           }
-          mono={allowLate && cutoffAt !== undefined}
         />
       )}
-      <Fact label="Jenis pengumpulan" value={SUBMISSION_TYPE_LABELS[assignment.submission_type]} />
+      <Fact
+        label={t('assignment.fact.submissionType')}
+        value={getSubmissionTypeLabel(assignment.submission_type, locale)}
+      />
       {assignment.submission_type !== 'text' && (
         <Fact
-          label="Ukuran file maksimal"
-          value={formatBytes(assignment.max_file_size_bytes)}
+          label={t('assignment.fact.maxFileSize')}
+          value={formatBytes(assignment.max_file_size_bytes, locale)}
           mono
         />
       )}
@@ -86,6 +85,7 @@ export interface AssignmentViewProps {
 }
 
 export function AssignmentView({ assignmentId, courseId, categoryId }: AssignmentViewProps) {
+  const { t, locale } = useI18n()
   const query = useAssignmentQuery(assignmentId)
   const canGrade = useCanGrade(courseId, categoryId)
   const isStudent = useIsStudentOf(courseId)
@@ -95,18 +95,25 @@ export function AssignmentView({ assignmentId, courseId, categoryId }: Assignmen
   if (assignment === undefined) {
     return query.isError ? (
       <ErrorNotice
-        message={toFormError(query.error).message}
+        message={toFormError(query.error, undefined, undefined, locale).message}
         onRetry={() => void query.refetch()}
       />
     ) : (
       <p aria-live="polite" className="text-sm text-text-muted">
-        Memuat tugas…
+        {t('assignment.loading')}
       </p>
     )
   }
 
   const deadline = deadlineState(assignment, now)
-  const status = DEADLINE_STATUS[deadline]
+  const deadlineStatus: Readonly<
+    Record<DeadlineState, { readonly label: string; readonly tone: 'success' | 'warning' | 'neutral' }>
+  > = {
+    open: { label: t('assignment.status.open'), tone: 'success' },
+    late: { label: t('assignment.status.late'), tone: 'warning' },
+    closed: { label: t('assignment.status.closed'), tone: 'neutral' },
+  }
+  const status = deadlineStatus[deadline]
   // Graders who are not also students have nothing of their own to hand in.
   const showSubmission = !canGrade || isStudent || assignment.my_submission !== undefined
 
@@ -119,10 +126,10 @@ export function AssignmentView({ assignmentId, courseId, categoryId }: Assignmen
 
       <section aria-labelledby="instructions-heading" className="space-y-3">
         <h2 id="instructions-heading" className="font-display text-xl font-semibold text-foreground">
-          Instruksi
+          {t('assignment.instructionsTitle')}
         </h2>
         {assignment.instructions.trim() === '' ? (
-          <p className="text-sm text-text-muted">Pengajar belum menulis instruksi.</p>
+          <p className="text-sm text-text-muted">{t('assignment.noInstructions')}</p>
         ) : (
           <SafeContent content={assignment.instructions} format="markdown" />
         )}

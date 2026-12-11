@@ -17,6 +17,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
@@ -41,7 +42,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	router := chi.NewRouter()
 	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false), course.NewHandler(nil),
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
-		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), nil),
+		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
 	registered := map[string]bool{}
@@ -75,10 +76,11 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk: %v", err)
 	}
-	// 58 before the 10 operations of the gradebook and the 3 protected
-	// operations of the theme (getTheme and getThemeLogo are public).
-	if protected != 71 {
-		t.Errorf("protected routes = %d, want 71", protected)
+	// 58 before the 10 operations of the gradebook, the 3 protected
+	// operations of the theme (getTheme and getThemeLogo are public) and
+	// updateSiteSettings (getSiteSettings is public).
+	if protected != 72 {
+		t.Errorf("protected routes = %d, want 72", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

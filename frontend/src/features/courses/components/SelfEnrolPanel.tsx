@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Button, buttonClassName, Input } from '../../../components/ui/index.ts'
 import { useAuthStore } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useIsEnrolled } from '../hooks/useCoursePermissions.ts'
 import { useEnrollmentMutations } from '../hooks/useEnrollmentQueries.ts'
 import type { Course } from '../types.ts'
@@ -11,20 +12,8 @@ import { focusFirstInvalid, NO_FIELD_ERRORS, toFormError } from '../utils/format
 import type { FormError } from '../utils/format.ts'
 import { ErrorNotice } from './Feedback.tsx'
 
-const ENROL_ERRORS: Readonly<Record<number, string>> = {
-  400: 'Pendaftaran belum berhasil. Periksa kunci pendaftaran.',
-  403: 'Pendaftaran mandiri untuk kelas ini sedang ditutup.',
-  409: 'Pendaftaran tidak dapat diproses. Muat ulang halaman lalu coba lagi.',
-}
-
-const ENROL_ERROR_CODES: Readonly<Record<string, string>> = {
-  already_enrolled:
-    'Anda sudah pernah terdaftar di kelas ini. Jika status Anda ditangguhkan, hubungi pengajar.',
-  course_full: 'Kuota kelas ini sudah penuh. Hubungi pengajar bila Anda tetap perlu bergabung.',
-  rate_limited: 'Terlalu banyak percobaan pendaftaran. Tunggu sekitar satu menit lalu coba lagi.',
-}
-
 export function SelfEnrolPanel({ course }: { readonly course: Course }) {
+  const { t, locale } = useI18n()
   const location = useLocation()
   const formId = useId()
   const isSignedIn = useAuthStore((state) => state.status === 'authenticated')
@@ -36,7 +25,7 @@ export function SelfEnrolPanel({ course }: { readonly course: Course }) {
   if (selfEnrol.isSuccess) {
     return (
       <p role="status" className="text-sm font-medium text-success-foreground">
-        Anda sudah terdaftar di kelas ini.
+        {t('course.selfEnrol.success')}
       </p>
     )
   }
@@ -53,7 +42,22 @@ export function SelfEnrolPanel({ course }: { readonly course: Course }) {
     try {
       await selfEnrol.mutateAsync(course.has_enrollment_key ? { enrollment_key: key } : {})
     } catch (cause: unknown) {
-      setError(toFormError(cause, ENROL_ERRORS, ENROL_ERROR_CODES))
+      setError(
+        toFormError(
+          cause,
+          {
+            400: t('course.selfEnrol.err400'),
+            403: t('course.selfEnrol.err403'),
+            409: t('course.selfEnrol.err409'),
+          },
+          {
+            already_enrolled: t('course.selfEnrol.errAlready'),
+            course_full: t('course.selfEnrol.errFull'),
+            rate_limited: t('course.selfEnrol.errRateLimit'),
+          },
+          locale,
+        ),
+      )
       focusFirstInvalid(formId)
     }
   }
@@ -61,16 +65,16 @@ export function SelfEnrolPanel({ course }: { readonly course: Course }) {
   return (
     <section
       aria-labelledby="self-enrol-heading"
-      className="space-y-3 border-y border-border py-4"
+      className="space-y-3 rounded-md border border-border bg-surface p-4 shadow-card"
     >
       <div className="space-y-0.5">
         <h2 id="self-enrol-heading" className="text-sm font-semibold text-foreground">
-          Pendaftaran mandiri dibuka
+          {t('course.selfEnrol.title')}
         </h2>
         <p className="text-sm text-text-muted">
           {course.has_enrollment_key
-            ? 'Anda memerlukan kunci pendaftaran dari pengajar.'
-            : 'Daftar untuk mengikuti kelas ini sebagai peserta didik.'}
+            ? t('course.selfEnrol.needsKey')
+            : t('course.selfEnrol.openNote')}
         </p>
       </div>
 
@@ -86,11 +90,11 @@ export function SelfEnrolPanel({ course }: { readonly course: Course }) {
           {course.has_enrollment_key && (
             <div className="sm:w-72">
               <Input
-                aria-label="Kunci pendaftaran"
+                aria-label={t('course.selfEnrol.keyLabel')}
                 name="enrollment_key"
                 value={key}
                 onChange={(event) => setKey(event.target.value)}
-                placeholder="Kunci pendaftaran…"
+                placeholder={t('course.selfEnrol.keyPlaceholder')}
                 error={fieldErrors['enrollment_key']}
                 maxLength={128}
                 autoComplete="off"
@@ -99,13 +103,13 @@ export function SelfEnrolPanel({ course }: { readonly course: Course }) {
             </div>
           )}
           <Button type="submit" variant="primary" loading={selfEnrol.isPending}>
-            {selfEnrol.isPending ? 'Mendaftar…' : 'Daftar Mandiri'}
+            {selfEnrol.isPending ? t('course.selfEnrol.submitting') : t('course.selfEnrol.submit')}
           </Button>
         </form>
       ) : (
         <Link to="/login" state={{ from: location }} className={buttonClassName('primary')}>
           <LogIn className="h-4 w-4" aria-hidden="true" />
-          <span>Masuk untuk Mendaftar</span>
+          <span>{t('course.selfEnrol.loginToEnrol')}</span>
         </Link>
       )}
     </section>

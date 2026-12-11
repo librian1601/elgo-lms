@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { ApiError } from '../../../api/types.ts'
 import { Button, Dialog, Input, StatusIndicator, Textarea } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { focusFirstInvalid, NO_FIELD_ERRORS, toFormError } from '../../courses/utils/format.ts'
 import type { FormError } from '../../courses/utils/format.ts'
@@ -18,9 +19,6 @@ import {
 } from '../utils/format.ts'
 import { FileAttachment } from './FileAttachment.tsx'
 
-const CHANGED_MESSAGE =
-  'Peserta mengirim ulang setelah Anda membuka pengumpulan ini. Muat versi terbaru, baca lagi, lalu simpan nilainya.'
-
 export interface GradeDialogProps {
   readonly assignment: AssignmentDetail
   readonly submission: Submission
@@ -30,6 +28,7 @@ export interface GradeDialogProps {
 }
 
 export function GradeDialog({ assignment, submission, listed, onClose }: GradeDialogProps) {
+  const { t, locale } = useI18n()
   const formId = useId()
   const grade = useGradeMutation(assignment.id)
   // The version being read. Only an explicit reload replaces it, so that the
@@ -48,20 +47,18 @@ export function GradeDialog({ assignment, submission, listed, onClose }: GradeDi
   const fresh = listed.find(
     (item) => item.id === version.id && item.submitted_at === version.submitted_at,
   )
+  const maxScoreText = formatScore(assignment.max_score, locale)
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
     try {
       if (score.trim() === '') {
-        throw invalidField('score', 'Nilai wajib diisi.')
+        throw invalidField('score', t('grading.scoreRequired'))
       }
       const value = parseDecimal(score)
       if (value === null || value > assignment.max_score) {
-        throw invalidField(
-          'score',
-          `Isi angka dari 0 sampai ${formatScore(assignment.max_score)}.`,
-        )
+        throw invalidField('score', t('grading.scoreRangeError', { max: maxScoreText }))
       }
       await grade.mutateAsync({
         submissionId: version.id,
@@ -74,9 +71,7 @@ export function GradeDialog({ assignment, submission, listed, onClose }: GradeDi
         setReloaded(false)
         return
       }
-      setError(
-        toFormError(cause, { 403: 'Anda tidak berwenang menilai tugas ini.' }),
-      )
+      setError(toFormError(cause, { 403: t('grading.forbidden') }, undefined, locale))
       focusFirstInvalid(formId)
     }
   }
@@ -93,7 +88,7 @@ export function GradeDialog({ assignment, submission, listed, onClose }: GradeDi
       setOutdated(false)
       setReloaded(true)
     } catch (cause: unknown) {
-      setError(toFormError(cause))
+      setError(toFormError(cause, undefined, undefined, locale))
     } finally {
       setReloading(false)
     }
@@ -103,15 +98,15 @@ export function GradeDialog({ assignment, submission, listed, onClose }: GradeDi
     <Dialog
       open
       onClose={onClose}
-      title="Beri Nilai"
-      description={participantName(version)}
+      title={t('grading.dialogTitle')}
+      description={participantName(version, locale)}
       size="lg"
       preventClose={grade.isPending}
       closeOnBackdrop={false}
       footer={
         <>
           <Button onClick={onClose} disabled={grade.isPending}>
-            Batal
+            {t('common.cancel')}
           </Button>
           <Button
             type="submit"
@@ -120,7 +115,7 @@ export function GradeDialog({ assignment, submission, listed, onClose }: GradeDi
             loading={grade.isPending}
             disabled={outdated}
           >
-            {grade.isPending ? 'Menyimpan…' : 'Simpan nilai'}
+            {grade.isPending ? t('common.saving') : t('grading.saveGrade')}
           </Button>
         </>
       }
@@ -131,24 +126,26 @@ export function GradeDialog({ assignment, submission, listed, onClose }: GradeDi
             role="alert"
             className="space-y-3 rounded-sm border border-warning bg-warning-soft px-4 py-3 text-sm text-warning-foreground"
           >
-            <p>{CHANGED_MESSAGE}</p>
+            <p>{t('grading.changedMessage')}</p>
             <Button size="sm" loading={reloading} onClick={() => void reload()}>
-              {reloading ? 'Memuat…' : 'Muat versi terbaru'}
+              {reloading ? t('grading.reloading') : t('grading.reloadLatest')}
             </Button>
           </div>
         )}
         {reloaded && (
           <p role="status" className="text-sm font-medium text-success-foreground">
-            Versi terbaru dimuat. Baca lagi sebelum menyimpan nilai.
+            {t('grading.reloadedNotice')}
           </p>
         )}
         {error !== null && <ErrorNotice message={error.message} />}
 
         <div className="space-y-3">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
-            <span>Dikirim</span>
-            <span className="font-mono tabular-nums">{formatDateTime(version.submitted_at)}</span>
-            {version.is_late && <StatusIndicator label="Terlambat" tone="warning" variant="badge" />}
+            <span>{t('grading.submittedLabel')}</span>
+            <span className="tabular-nums">{formatDateTime(version.submitted_at, locale)}</span>
+            {version.is_late && (
+              <StatusIndicator label={t('submission.lateBadge')} tone="warning" variant="badge" />
+            )}
           </p>
           {version.text_content !== '' && (
             <SafeContent content={version.text_content} format="text" />
@@ -171,7 +168,7 @@ export function GradeDialog({ assignment, submission, listed, onClose }: GradeDi
         >
           <div className="sm:w-56">
             <Input
-              label={`Nilai (0–${formatScore(assignment.max_score)})`}
+              label={t('grading.scoreLabel', { max: maxScoreText })}
               name="score"
               inputMode="decimal"
               mono
@@ -183,7 +180,7 @@ export function GradeDialog({ assignment, submission, listed, onClose }: GradeDi
             />
           </div>
           <Textarea
-            label="Umpan balik (opsional)"
+            label={t('grading.feedbackLabel')}
             name="feedback"
             rows={5}
             value={feedback}

@@ -1,22 +1,13 @@
 import { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, FileInput, Textarea } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { focusFirstInvalid, NO_FIELD_ERRORS, toFormError } from '../../courses/utils/format.ts'
 import type { FormError } from '../../courses/utils/format.ts'
 import { useSubmitMutation } from '../hooks/useSubmissionQueries.ts'
 import type { AssignmentDetail, Submission } from '../types.ts'
 import { formatBytes, invalidField } from '../utils/format.ts'
-
-const SUBMIT_ERRORS_BY_CODE: Readonly<Record<string, string>> = {
-  submissions_closed: 'Pengumpulan tugas sudah ditutup.',
-  submission_graded: 'Tugas sudah dinilai dan tidak dapat diubah lagi.',
-  validation_failed: 'Pengumpulan belum terkirim. Periksa isian di bawah.',
-}
-
-const SUBMIT_ERRORS_BY_STATUS: Readonly<Record<number, string>> = {
-  403: 'Hanya peserta didik yang terdaftar aktif yang dapat mengumpulkan tugas ini.',
-}
 
 export interface SubmissionFormProps {
   readonly assignment: AssignmentDetail
@@ -40,6 +31,7 @@ export function SubmissionForm({
   onSubmitted,
   onCancel,
 }: SubmissionFormProps) {
+  const { t, locale } = useI18n()
   const formId = useId()
   const submit = useSubmitMutation(assignment.id)
   const acceptsText = assignment.submission_type !== 'file'
@@ -62,16 +54,14 @@ export function SubmissionForm({
 
   const oldFile = previous?.file_name
   const dropsFile = oldFile !== undefined && file === null
+  const maxFileLabel = formatBytes(assignment.max_file_size_bytes, locale)
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     onError(null)
     try {
       if (file !== null && file.size > assignment.max_file_size_bytes) {
-        throw invalidField(
-          'file',
-          `File melebihi batas ${formatBytes(assignment.max_file_size_bytes)}.`,
-        )
+        throw invalidField('file', t('submission.fileTooLarge', { size: maxFileLabel }))
       }
       await submit.mutateAsync({
         ...(acceptsText && text.trim() !== '' ? { text_content: text } : {}),
@@ -79,27 +69,43 @@ export function SubmissionForm({
       })
       onSubmitted()
     } catch (cause: unknown) {
-      onError(toFormError(cause, SUBMIT_ERRORS_BY_STATUS, SUBMIT_ERRORS_BY_CODE))
+      onError(
+        toFormError(
+          cause,
+          { 403: t('submission.errForbidden') },
+          {
+            submissions_closed: t('submission.errClosed'),
+            submission_graded: t('submission.errGraded'),
+            validation_failed: t('submission.errValidation'),
+          },
+          locale,
+        ),
+      )
       focusFirstInvalid(formId)
     }
   }
 
   return (
-    <form id={formId} noValidate onSubmit={(event) => void send(event)} className="max-w-prose space-y-4">
+    <form
+      id={formId}
+      noValidate
+      onSubmit={(event) => void send(event)}
+      className="max-w-prose space-y-4"
+    >
       {error !== null && <ErrorNotice message={error.message} />}
 
       {oldFile !== undefined && (
         <p className="rounded-sm border border-warning bg-warning-soft px-4 py-3 text-sm wrap-anywhere text-warning-foreground">
-          Mengirim ulang mengganti seluruh pengumpulan.{' '}
+          {t('submission.replaceWarningPrefix')}{' '}
           {dropsFile
-            ? `Jika Anda tidak melampirkan file baru, lampiran lama “${oldFile}” akan dihapus.`
-            : `Lampiran lama “${oldFile}” akan diganti dengan file baru.`}
+            ? t('submission.replaceDropsFile', { file: oldFile })
+            : t('submission.replaceOverwritesFile', { file: oldFile })}
         </p>
       )}
 
       {acceptsText ? (
         <Textarea
-          label="Jawaban teks"
+          label={t('submission.textLabel')}
           name="text_content"
           rows={10}
           value={text}
@@ -117,9 +123,9 @@ export function SubmissionForm({
 
       {acceptsFile ? (
         <FileInput
-          label="Lampiran file"
+          label={t('submission.fileLabel')}
           name="file"
-          hint={`Satu file, maksimal ${formatBytes(assignment.max_file_size_bytes)}.`}
+          hint={t('submission.fileHint', { size: maxFileLabel })}
           error={fields['file']}
           onFileChange={(next) => {
             onEdit()
@@ -133,16 +139,16 @@ export function SubmissionForm({
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" variant="primary" loading={submit.isPending}>
           {submit.isPending
-            ? 'Mengirim…'
+            ? t('submission.sending')
             : previous === null
-              ? 'Kumpulkan tugas'
+              ? t('submission.submit')
               : dropsFile && assignment.submission_type !== 'file'
-                ? 'Kirim ulang tanpa lampiran'
-                : 'Kirim ulang'}
+                ? t('submission.resubmitWithoutFile')
+                : t('submission.resubmit')}
         </Button>
         {onCancel !== undefined && (
           <Button onClick={onCancel} disabled={submit.isPending}>
-            Batal
+            {t('common.cancel')}
           </Button>
         )}
       </div>

@@ -16,6 +16,7 @@ import {
 } from '../../../components/ui/index.ts'
 import type { SelectOption } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { getMeApi } from '../api.ts'
 import {
   useAssignRoleMutation,
@@ -23,11 +24,7 @@ import {
   useRolesQuery,
   useUserDetailQuery,
 } from '../hooks/useIamQueries.ts'
-import {
-  extractProblemError,
-  formatContextTypeLabel,
-  formatReadableDate,
-} from '../utils/formatters.ts'
+import { extractProblemError, formatContextTypeLabel } from '../utils/formatters.ts'
 
 export interface ManageRolesDialogProps {
   readonly user: User | null
@@ -39,18 +36,12 @@ interface ManageRolesDialogContentProps {
   readonly onClose: () => void
 }
 
-const CONTEXT_TYPE_OPTIONS: readonly SelectOption[] = [
-  { value: 'system', label: 'System (platform-wide)' },
-  { value: 'category', label: 'Category' },
-  { value: 'course', label: 'Course' },
-  { value: 'activity', label: 'Activity' },
-]
-
 function isContextTypeValue(value: string): value is ContextType {
   return value === 'system' || value === 'category' || value === 'course' || value === 'activity'
 }
 
 function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentProps) {
+  const { t, formatDate, formatNumber } = useI18n()
   const canAssignRoles = useHasCapability('role:assign')
   const currentUser = useAuthStore((state) => state.user)
   const setCurrentUser = useAuthStore((state) => state.setUser)
@@ -68,6 +59,16 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
   const [revokingId, setRevokingId] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({})
+
+  const contextTypeOptions = useMemo<readonly SelectOption[]>(
+    () => [
+      { value: 'system', label: t('users.rolesDialog.scopeSystem') },
+      { value: 'category', label: t('users.rolesDialog.scopeCategory') },
+      { value: 'course', label: t('users.rolesDialog.scopeCourse') },
+      { value: 'activity', label: t('users.rolesDialog.scopeActivity') },
+    ],
+    [t],
+  )
 
   const roleOptions = useMemo<readonly SelectOption[]>(() => {
     const items = rolesQuery.data?.items ?? []
@@ -112,7 +113,7 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
       setContextId('')
       await syncSelfIfNeeded()
     } catch (error: unknown) {
-      const parsed = extractProblemError(error, 'Unable to assign role.')
+      const parsed = extractProblemError(error, t('users.rolesDialog.assignError'))
       setFormError(parsed.message)
       setFieldErrors(parsed.details)
     }
@@ -129,7 +130,7 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
       await revokeMutation.mutateAsync(assignmentId)
       await syncSelfIfNeeded()
     } catch (error: unknown) {
-      const parsed = extractProblemError(error, 'Unable to revoke role assignment.')
+      const parsed = extractProblemError(error, t('users.rolesDialog.revokeError'))
       setFormError(parsed.message)
     } finally {
       setRevokingId(null)
@@ -143,13 +144,16 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
     <Dialog
       open
       onClose={onClose}
-      title="Manage roles"
-      description={`Role assignments for ${user.full_name} (@${user.username}).`}
+      title={t('users.rolesDialog.title')}
+      description={t('users.rolesDialog.description', {
+        name: user.full_name,
+        username: user.username,
+      })}
       size="lg"
       preventClose={isBusy}
       footer={
         <Button variant="secondary" onClick={onClose} disabled={isBusy}>
-          Done
+          {t('common.done')}
         </Button>
       }
     >
@@ -166,37 +170,43 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold text-foreground">
-              Current assignments
+              {t('users.rolesDialog.currentAssignments')}
             </h3>
             <span className="text-xs tabular-nums text-text-muted">
-              {assignments.length} {assignments.length === 1 ? 'role' : 'roles'}
+              {t(assignments.length === 1 ? 'dashboard.roleCountOne' : 'dashboard.roleCountMany', {
+                count: formatNumber(assignments.length),
+              })}
             </span>
           </div>
 
           {detailQuery.isPending ? (
-            <p className="py-4 text-sm text-text-muted">Loading role assignments…</p>
+            <p className="py-4 text-sm text-text-muted">{t('users.rolesDialog.loading')}</p>
           ) : detailQuery.isError ? (
             <div
               role="alert"
               className="rounded-sm border border-danger bg-danger-soft px-3.5 py-2.5 text-sm text-danger-foreground"
             >
-              {extractProblemError(detailQuery.error, 'Could not load user role assignments.').message}
+              {extractProblemError(detailQuery.error, t('users.rolesDialog.loadError')).message}
             </div>
           ) : (
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell>Role</TableHeaderCell>
-                  <TableHeaderCell>Scope</TableHeaderCell>
-                  <TableHeaderCell>Assigned</TableHeaderCell>
-                  {canAssignRoles && <TableHeaderCell className="text-right">Action</TableHeaderCell>}
+                  <TableHeaderCell>{t('users.rolesDialog.colRole')}</TableHeaderCell>
+                  <TableHeaderCell>{t('users.rolesDialog.colScope')}</TableHeaderCell>
+                  <TableHeaderCell>{t('users.rolesDialog.colAssigned')}</TableHeaderCell>
+                  {canAssignRoles && (
+                    <TableHeaderCell className="text-end">
+                      {t('users.rolesDialog.colAction')}
+                    </TableHeaderCell>
+                  )}
                 </TableRow>
               </TableHead>
               <TableBody>
                 {assignments.length === 0 ? (
                   <TableEmpty
                     colSpan={canAssignRoles ? 4 : 3}
-                    message="No roles assigned to this user."
+                    message={t('users.rolesDialog.empty')}
                   />
                 ) : (
                   assignments.map((assignment) => (
@@ -214,21 +224,22 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
                         )}
                       </TableCell>
                       <TableCell className="text-text-muted">
-                        {formatReadableDate(assignment.created_at)}
+                        {formatDate(assignment.created_at)}
                       </TableCell>
                       {canAssignRoles && (
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <Button
-                            variant="ghost"
+                            variant="ghost-danger"
                             size="sm"
                             disabled={isBusy}
                             loading={revokingId === assignment.id}
                             onClick={() => {
                               void handleRevoke(assignment.id)
                             }}
-                            className="text-danger hover:bg-danger-soft hover:text-danger-foreground"
                           >
-                            {revokingId === assignment.id ? 'Revoking…' : 'Revoke'}
+                            {revokingId === assignment.id
+                              ? t('users.rolesDialog.revoking')
+                              : t('users.rolesDialog.revoke')}
                           </Button>
                         </TableCell>
                       )}
@@ -244,12 +255,10 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
           <section className="space-y-4 border-t border-border pt-5">
             <div className="space-y-1">
               <h3 className="text-sm font-semibold text-foreground">
-                Assign new role
+                {t('users.rolesDialog.assignNew')}
               </h3>
               {isSelf && (
-                <p className="text-xs text-text-muted">
-                  Modifying your own system roles updates your active capabilities immediately.
-                </p>
+                <p className="text-xs text-text-muted">{t('users.rolesDialog.selfRoleHint')}</p>
               )}
             </div>
 
@@ -262,19 +271,23 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
             >
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Select
-                  label="Role"
+                  label={t('users.rolesDialog.roleLabel')}
                   name="role_slug"
                   value={roleSlug}
                   onChange={(event) => setRoleSlug(event.target.value)}
                   options={roleOptions}
-                  placeholder={rolesQuery.isPending ? 'Loading roles…' : 'Select a role'}
+                  placeholder={
+                    rolesQuery.isPending
+                      ? t('users.create.initialRoleLoading')
+                      : t('users.rolesDialog.selectRole')
+                  }
                   disabled={rolesQuery.isPending || rolesQuery.isError}
                   error={fieldErrors['role_slug']}
                   required
                 />
 
                 <Select
-                  label="Context scope"
+                  label={t('users.rolesDialog.scopeLabel')}
                   name="context_type"
                   value={contextType}
                   onChange={(event) => {
@@ -285,19 +298,19 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
                       }
                     }
                   }}
-                  options={CONTEXT_TYPE_OPTIONS}
+                  options={contextTypeOptions}
                   error={fieldErrors['context_type']}
                 />
               </div>
 
               {contextType !== 'system' && (
                 <Input
-                  label="Context UUID"
+                  label={t('users.rolesDialog.contextUuidLabel')}
                   name="context_id"
                   value={contextId}
                   onChange={(event) => setContextId(event.target.value)}
                   placeholder="01900000-0000-7000-8000-000000000000…"
-                  hint={`Target ${contextType} identifier (UUID).`}
+                  hint={t('users.rolesDialog.contextUuidHint', { context: contextType })}
                   error={fieldErrors['context_id']}
                   spellCheck={false}
                   required
@@ -315,7 +328,9 @@ function ManageRolesDialogContent({ user, onClose }: ManageRolesDialogContentPro
                     (contextType !== 'system' && contextId.trim().length === 0)
                   }
                 >
-                  {assignMutation.isPending ? 'Assigning…' : 'Assign role'}
+                  {assignMutation.isPending
+                    ? t('users.rolesDialog.assigning')
+                    : t('users.rolesDialog.assignSubmit')}
                 </Button>
               </div>
             </form>

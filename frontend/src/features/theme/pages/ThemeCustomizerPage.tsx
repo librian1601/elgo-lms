@@ -11,13 +11,9 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
-import {
-  Button,
-  Dialog,
-  Input,
-  StatusIndicator,
-  cn,
-} from '../../../components/ui/index.ts'
+import { Button, Dialog, Input, StatusIndicator, cn } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
+import type { TranslationKey, TranslationParams } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import {
   DEFAULT_THEME_CONFIG,
@@ -56,22 +52,6 @@ const MAX_LOGO_BYTES = 2 * 1024 * 1024
 const MAX_IMPORT_BYTES = 256 * 1024
 const ALLOWED_LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp'])
 
-const UPDATED_AT_FORMATTER = new Intl.DateTimeFormat('id-ID', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
-function formatUpdatedAt(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) {
-    return iso
-  }
-  return UPDATED_AT_FORMATTER.format(date)
-}
-
 function palettesEqual(a: ThemePalette, b: ThemePalette): boolean {
   return (
     normalizeHex(a.primary) === normalizeHex(b.primary) &&
@@ -94,30 +74,32 @@ function draftsEqual(a: ThemeDraft, b: ThemeDraft): boolean {
   )
 }
 
-function validateDraftClient(draft: ThemeDraft): Record<string, string> {
+function validateDraftClient(
+  draft: ThemeDraft,
+  t: (key: TranslationKey, params?: TranslationParams) => string,
+): Record<string, string> {
   const errors: Record<string, string> = {}
   const name = draft.institution_name.trim()
   if (name.length === 0) {
-    errors['institution_name'] = 'Nama portal wajib diisi.'
+    errors['institution_name'] = t('theme.validationNameRequired')
   } else if (name.length > 80) {
-    errors['institution_name'] = 'Nama portal maksimal 80 karakter.'
+    errors['institution_name'] = t('theme.validationNameMax')
   }
 
   const tagline = (draft.institution_tagline ?? '').trim()
   if (tagline.length > 160) {
-    errors['institution_tagline'] = 'Tagline maksimal 160 karakter.'
+    errors['institution_tagline'] = t('theme.validationTaglineMax')
   }
 
   const logo = (draft.logo_url ?? '').trim()
   if (logo.length > 0 && !isSafeThemeLogoUrl(logo)) {
-    errors['logo_url'] =
-      'Gunakan URL https:// yang aman (tanpa SVG/HTML) atau unggah berkas PNG/JPG/WebP.'
+    errors['logo_url'] = t('theme.validationLogoUrl')
   }
 
   const checkPalette = (prefix: 'light' | 'dark', pal: ThemePalette): void => {
     for (const meta of PALETTE_FIELD_META) {
       if (!isHexColor(pal[meta.key])) {
-        errors[`${prefix}.${meta.key}`] = 'Gunakan format hex 6 digit seperti #1F4E46.'
+        errors[`${prefix}.${meta.key}`] = t('theme.validationHex')
       }
     }
   }
@@ -134,6 +116,7 @@ interface NoticeState {
 
 export function ThemeCustomizerPage() {
   const { theme, mode: activeAppMode } = useTheme()
+  const { locale, t, formatDate } = useI18n()
   const { save, reset, uploadLogo } = useThemeMutations()
 
   const savedDraft = useMemo(() => themeConfigToDraft(theme), [theme])
@@ -213,7 +196,7 @@ export function ThemeCustomizerPage() {
     setFieldErrors({})
     setNotice({
       tone: 'info',
-      message: `Preset “${preset.name}” dimuat ke pratinjau. Klik Simpan Perubahan untuk menerapkannya ke seluruh portal.`,
+      message: t('theme.presetLoaded', { name: preset.name }),
     })
   }
 
@@ -231,14 +214,14 @@ export function ThemeCustomizerPage() {
     if (!ALLOWED_LOGO_TYPES.has(file.type)) {
       setFieldErrors((current) => ({
         ...current,
-        logo_url: 'Format logo harus PNG, JPEG, atau WebP (SVG mentah tidak diizinkan).',
+        logo_url: t('theme.logoInvalidType'),
       }))
       return
     }
     if (file.size > MAX_LOGO_BYTES) {
       setFieldErrors((current) => ({
         ...current,
-        logo_url: 'Ukuran logo maksimal 2 MiB.',
+        logo_url: t('theme.logoTooLarge'),
       }))
       return
     }
@@ -253,10 +236,10 @@ export function ThemeCustomizerPage() {
       }))
       setNotice({
         tone: 'info',
-        message: 'Logo berhasil diunggah. Klik Simpan Perubahan untuk mengaktifkannya di portal.',
+        message: t('theme.logoUploaded'),
       })
     } catch (error: unknown) {
-      const parsed = extractProblemError(error, 'Gagal mengunggah logo institusi.')
+      const parsed = extractProblemError(error, t('theme.logoUploadError'))
       setFieldErrors((current) => ({
         ...current,
         logo_url: parsed.details['file'] ?? parsed.message,
@@ -289,7 +272,7 @@ export function ThemeCustomizerPage() {
     link.click()
     link.remove()
     URL.revokeObjectURL(url)
-    setNotice({ tone: 'info', message: 'Berkas theme.json berhasil diekspor.' })
+    setNotice({ tone: 'info', message: t('theme.exportSuccess') })
   }
 
   const handleImportJson = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
@@ -299,7 +282,7 @@ export function ThemeCustomizerPage() {
       return
     }
     if (file.size > MAX_IMPORT_BYTES) {
-      setNotice({ tone: 'danger', message: 'Berkas theme.json terlalu besar (maks. 256 KiB).' })
+      setNotice({ tone: 'danger', message: t('theme.importTooLarge') })
       return
     }
 
@@ -315,25 +298,24 @@ export function ThemeCustomizerPage() {
       setFieldErrors({})
       setNotice({
         tone: 'info',
-        message:
-          'Konfigurasi theme.json berhasil diimpor ke pratinjau. Tinjau kontras lalu klik Simpan Perubahan.',
+        message: t('theme.importSuccess'),
       })
     } catch {
       setNotice({
         tone: 'danger',
-        message: 'Gagal membaca berkas JSON. Pastikan format berkas theme.json valid.',
+        message: t('theme.importInvalid'),
       })
     }
   }
 
   const handleSave = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
-    const clientErrors = validateDraftClient(draft)
+    const clientErrors = validateDraftClient(draft, t)
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors)
       setNotice({
         tone: 'danger',
-        message: 'Periksa kembali kolom yang ditandai sebelum menyimpan.',
+        message: t('theme.validationCheckFields'),
       })
       window.requestAnimationFrame(() => {
         formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
@@ -371,17 +353,17 @@ export function ThemeCustomizerPage() {
       setEditedDraft(null)
       setNotice({
         tone: 'success',
-        message: 'Tema institusi berhasil disimpan dan langsung aktif di seluruh portal.',
+        message: t('theme.savedSuccess'),
       })
     } catch (error: unknown) {
-      const parsed = extractProblemError(error, 'Gagal menyimpan perubahan tema.')
+      const parsed = extractProblemError(error, t('theme.saveError'))
       setFieldErrors(parsed.details)
       const detailSummary = Object.values(parsed.details).at(0)
       setNotice({
         tone: 'danger',
         message:
           detailSummary !== undefined
-            ? `Validasi tema ditolak: ${detailSummary}`
+            ? t('theme.validationRejected', { detail: detailSummary })
             : parsed.message,
       })
     }
@@ -402,10 +384,10 @@ export function ThemeCustomizerPage() {
       setResetDialogOpen(false)
       setNotice({
         tone: 'success',
-        message: 'Tema dikembalikan ke bawaan Paper & Ink Classic.',
+        message: t('theme.resetSuccess'),
       })
     } catch (error: unknown) {
-      const parsed = extractProblemError(error, 'Gagal mereset tema ke bawaan.')
+      const parsed = extractProblemError(error, t('theme.resetError'))
       setResetDialogOpen(false)
       setNotice({ tone: 'danger', message: parsed.message })
     }
@@ -433,12 +415,9 @@ export function ThemeCustomizerPage() {
       <header className="flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-end">
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-            Tampilan &amp; Tema
+            {t('theme.title')}
           </h1>
-          <p className="max-w-2xl text-sm text-text-muted">
-            Sesuaikan identitas portal, palet warna terang dan gelap, pasangan tipografi akademik,
-            serta sudut kontainer yang dimuat otomatis saat aplikasi dibuka.
-          </p>
+          <p className="max-w-2xl text-sm text-text-muted">{t('theme.subtitle')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -446,7 +425,7 @@ export function ThemeCustomizerPage() {
             ref={importFileInputRef}
             type="file"
             accept="application/json,.json"
-            aria-label="Impor berkas theme.json"
+            aria-label={t('theme.importJsonAria')}
             onChange={(event) => {
               void handleImportJson(event)
             }}
@@ -461,7 +440,7 @@ export function ThemeCustomizerPage() {
             disabled={isBusy}
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Impor JSON</span>
+            <span>{t('theme.importJson')}</span>
           </Button>
 
           <Button
@@ -472,7 +451,7 @@ export function ThemeCustomizerPage() {
             disabled={isBusy}
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Ekspor JSON</span>
+            <span>{t('theme.exportJson')}</span>
           </Button>
 
           <Button
@@ -483,7 +462,7 @@ export function ThemeCustomizerPage() {
             disabled={isBusy || (theme.is_default && !isDirty)}
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset Default</span>
+            <span>{t('theme.resetDefault')}</span>
           </Button>
         </div>
       </header>
@@ -495,10 +474,8 @@ export function ThemeCustomizerPage() {
           aria-live="polite"
           className={cn(
             'rounded-sm border px-4 py-3 text-sm',
-            notice.tone === 'success' &&
-              'border-success bg-success-soft text-success-foreground',
-            notice.tone === 'danger' &&
-              'border-danger bg-danger-soft text-danger-foreground',
+            notice.tone === 'success' && 'border-success bg-success-soft text-success-foreground',
+            notice.tone === 'danger' && 'border-danger bg-danger-soft text-danger-foreground',
             notice.tone === 'info' && 'border-border bg-surface-muted text-foreground',
           )}
         >
@@ -508,7 +485,6 @@ export function ThemeCustomizerPage() {
 
       {/* Two-column editorial workbench */}
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
-        {/* Left column: customization form */}
         <form
           ref={formRef}
           onSubmit={(event) => {
@@ -517,30 +493,27 @@ export function ThemeCustomizerPage() {
           noValidate
           className="space-y-8 lg:col-span-7"
         >
-          {/* 1. Identitas Institusi */}
+          {/* 1. Institution identity */}
           <section aria-labelledby="section-identity" className="space-y-4">
             <div className="space-y-0.5">
               <h2
                 id="section-identity"
                 className="font-display text-lg font-medium tracking-tight text-foreground"
               >
-                Identitas institusi
+                {t('theme.sectionIdentity')}
               </h2>
-              <p className="text-xs text-text-muted">
-                Ditampilkan pada beranda publik, halaman masuk, sidebar workspace, dan judul tab
-                peramban.
-              </p>
+              <p className="text-xs text-text-muted">{t('theme.sectionIdentityHint')}</p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Input
-                label="Nama portal"
+                label={t('theme.portalNameLabel')}
                 name="institution_name"
                 type="text"
                 value={draft.institution_name}
                 maxLength={80}
                 autoComplete="off"
-                placeholder="Universitas Nusantara…"
+                placeholder={t('theme.portalNamePlaceholder')}
                 error={fieldErrors['institution_name']}
                 required
                 onChange={(event) => {
@@ -551,13 +524,13 @@ export function ThemeCustomizerPage() {
               />
 
               <Input
-                label="Tagline portal"
+                label={t('theme.taglineLabel')}
                 name="institution_tagline"
                 type="text"
                 value={draft.institution_tagline ?? ''}
                 maxLength={160}
                 autoComplete="off"
-                placeholder="Portal e-learning akademik…"
+                placeholder={t('theme.taglinePlaceholder')}
                 error={fieldErrors['institution_tagline']}
                 onChange={(event) => {
                   const value = event.target.value
@@ -574,21 +547,21 @@ export function ThemeCustomizerPage() {
                     {showLogoThumb ? (
                       <img
                         src={resolvedLogoPreview}
-                        alt="Pratinjau logo institusi"
+                        alt={t('theme.logoPreviewAlt')}
                         width={36}
                         height={36}
                         onError={() => setLogoPreviewFailed(resolvedLogoPreview)}
                         className="h-9 w-9 object-contain"
                       />
                     ) : (
-                      <span className="text-xs font-medium text-text-muted">Logo</span>
+                      <span className="text-xs font-medium text-text-muted">
+                        {t('theme.logoFallback')}
+                      </span>
                     )}
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-foreground">Logo institusi</p>
-                    <p className="text-xs text-text-muted">
-                      PNG, JPEG, atau WebP (maks. 2&nbsp;MiB). SVG mentah diblokir demi keamanan.
-                    </p>
+                    <p className="text-sm font-medium text-foreground">{t('theme.logoTitle')}</p>
+                    <p className="text-xs text-text-muted">{t('theme.logoHint')}</p>
                   </div>
                 </div>
 
@@ -597,7 +570,7 @@ export function ThemeCustomizerPage() {
                     ref={logoFileInputRef}
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
-                    aria-label="Unggah berkas logo institusi"
+                    aria-label={t('theme.uploadLogoAria')}
                     onChange={(event) => {
                       void handleUploadLogoFile(event)
                     }}
@@ -612,7 +585,9 @@ export function ThemeCustomizerPage() {
                     disabled={isBusy}
                   >
                     <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{uploadLogo.isPending ? 'Mengunggah…' : 'Unggah logo'}</span>
+                    <span>
+                      {uploadLogo.isPending ? t('theme.uploadingLogo') : t('theme.uploadLogo')}
+                    </span>
                   </Button>
                   {(draft.logo_url ?? '').trim().length > 0 && (
                     <Button
@@ -626,21 +601,21 @@ export function ThemeCustomizerPage() {
                       }}
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Hapus</span>
+                      <span>{t('common.delete')}</span>
                     </Button>
                   )}
                 </div>
               </div>
 
               <Input
-                label="Atau tautan URL logo (opsional)"
+                label={t('theme.logoUrlLabel')}
                 name="logo_url"
                 type="url"
                 value={draft.logo_url ?? ''}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="https://cdn.kampus.ac.id/crest.png…"
-                hint="Kosongkan untuk memakai lambang buku bawaan. Hanya menerima https:// aman atau hasil unggahan di atas."
+                placeholder={t('theme.logoUrlPlaceholder')}
+                hint={t('theme.logoUrlHint')}
                 error={fieldErrors['logo_url']}
                 onChange={(event) => {
                   const value = event.target.value
@@ -651,7 +626,7 @@ export function ThemeCustomizerPage() {
             </div>
           </section>
 
-          {/* 2. Preset Palet Kurasi Akademik */}
+          {/* 2. Curated academic presets */}
           <section
             aria-labelledby="section-presets"
             className="space-y-4 border-t border-border pt-7"
@@ -661,12 +636,9 @@ export function ThemeCustomizerPage() {
                 id="section-presets"
                 className="font-display text-lg font-medium tracking-tight text-foreground"
               >
-                Palet kurasi akademik
+                {t('theme.sectionPresets')}
               </h2>
-              <p className="text-xs text-text-muted">
-                Pilih satu nuansa siap pakai untuk mengganti palet terang, palet gelap, tipografi,
-                dan sudut sekaligus.
-              </p>
+              <p className="text-xs text-text-muted">{t('theme.sectionPresetsHint')}</p>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -674,8 +646,7 @@ export function ThemeCustomizerPage() {
                 const isSelected =
                   palettesEqual(draft.light, preset.light) &&
                   palettesEqual(draft.dark, preset.dark)
-                const previewColors =
-                  paletteEditorMode === 'dark' ? preset.dark : preset.light
+                const previewColors = paletteEditorMode === 'dark' ? preset.dark : preset.light
 
                 return (
                   <button
@@ -684,7 +655,7 @@ export function ThemeCustomizerPage() {
                     aria-pressed={isSelected}
                     onClick={() => handleApplyPreset(preset)}
                     className={cn(
-                      'group flex cursor-pointer flex-col gap-2.5 rounded-sm border bg-surface p-3.5 text-left transition-colors',
+                      'group flex cursor-pointer flex-col gap-2.5 rounded-sm border bg-surface p-3.5 text-start transition-colors',
                       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                       isSelected
                         ? 'border-primary bg-surface-muted'
@@ -698,7 +669,6 @@ export function ThemeCustomizerPage() {
                       )}
                     </div>
 
-                    {/* Swatch strip rendered purely from themePresets.ts data */}
                     <div
                       aria-hidden="true"
                       className="grid h-4 w-full grid-cols-4 overflow-hidden rounded-sm border border-border"
@@ -709,14 +679,16 @@ export function ThemeCustomizerPage() {
                       <span style={{ backgroundColor: previewColors.accent }} />
                     </div>
 
-                    <p className="text-xs leading-relaxed text-text-muted">{preset.description}</p>
+                    <p className="text-xs leading-relaxed text-text-muted">
+                      {preset.description[locale]}
+                    </p>
                   </button>
                 )
               })}
             </div>
           </section>
 
-          {/* 3. Penyesuaian Warna Light & Dark */}
+          {/* 3. Light & Dark colors */}
           <section
             aria-labelledby="section-colors"
             className="space-y-4 border-t border-border pt-7"
@@ -727,17 +699,14 @@ export function ThemeCustomizerPage() {
                   id="section-colors"
                   className="font-display text-lg font-medium tracking-tight text-foreground"
                 >
-                  Penyesuaian warna
+                  {t('theme.sectionColors')}
                 </h2>
-                <p className="text-xs text-text-muted">
-                  Hanya token warna permukaan dan aksen yang dapat diubah. Teks tombol dan latar
-                  lembut diturunkan otomatis.
-                </p>
+                <p className="text-xs text-text-muted">{t('theme.sectionColorsHint')}</p>
               </div>
 
               <div
                 role="tablist"
-                aria-label="Pilih mode palet warna"
+                aria-label={t('theme.colorModeTablistAria')}
                 className="inline-flex rounded-sm border border-border bg-surface p-0.5"
               >
                 <button
@@ -754,7 +723,7 @@ export function ThemeCustomizerPage() {
                   )}
                 >
                   <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Mode Terang</span>
+                  <span>{t('theme.modeLight')}</span>
                 </button>
                 <button
                   type="button"
@@ -770,7 +739,7 @@ export function ThemeCustomizerPage() {
                   )}
                 >
                   <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Mode Gelap</span>
+                  <span>{t('theme.modeDark')}</span>
                 </button>
               </div>
             </div>
@@ -779,9 +748,9 @@ export function ThemeCustomizerPage() {
               {PALETTE_FIELD_META.map((field) => (
                 <ColorTokenInput
                   key={`${paletteEditorMode}-${field.key}`}
-                  label={field.label}
+                  label={field.label[locale]}
                   tokenName={field.tokenName}
-                  hint={field.hint}
+                  hint={field.hint[locale]}
                   name={`${paletteEditorMode}.${field.key}`}
                   value={activePalette[field.key]}
                   fallbackHex={defaultPaletteForEditor[field.key]}
@@ -794,7 +763,7 @@ export function ThemeCustomizerPage() {
             <ContrastAuditPanel palette={activePalette} mode={paletteEditorMode} />
           </section>
 
-          {/* 4. Tipografi & Geometri Sudut */}
+          {/* 4. Typography & corner geometry */}
           <section
             aria-labelledby="section-type-radius"
             className="space-y-6 border-t border-border pt-7"
@@ -805,14 +774,12 @@ export function ThemeCustomizerPage() {
                   id="section-type-radius"
                   className="font-display text-lg font-medium tracking-tight text-foreground"
                 >
-                  Tipografi akademik
+                  {t('theme.sectionTypography')}
                 </h2>
-                <p className="text-xs text-text-muted">
-                  Pasangan huruf kurasi untuk keterbacaan panjang pada materi dan ujian.
-                </p>
+                <p className="text-xs text-text-muted">{t('theme.sectionTypographyHint')}</p>
               </div>
 
-              <div role="radiogroup" aria-label="Preset tipografi" className="space-y-2.5">
+              <div role="radiogroup" aria-label={t('theme.typographyGroupAria')} className="space-y-2.5">
                 {FONT_PRESET_OPTIONS.map((option) => {
                   const selected = draft.font_preset === option.value
                   const tokens = FONT_PRESET_TOKENS[option.value]
@@ -830,7 +797,7 @@ export function ThemeCustomizerPage() {
                         clearFieldError('font_preset')
                       }}
                       className={cn(
-                        'flex w-full cursor-pointer items-start justify-between gap-4 rounded-sm border bg-surface px-4 py-3.5 text-left transition-colors',
+                        'flex w-full cursor-pointer items-start justify-between gap-4 rounded-sm border bg-surface px-4 py-3.5 text-start transition-colors',
                         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                         selected
                           ? 'border-primary bg-surface-muted'
@@ -851,7 +818,7 @@ export function ThemeCustomizerPage() {
                           className="text-xs text-text-muted"
                           style={{ fontFamily: tokens['--font-sans'] }}
                         >
-                          {option.summary}
+                          {option.summary[locale]}
                         </p>
                       </div>
 
@@ -875,16 +842,13 @@ export function ThemeCustomizerPage() {
 
             <div className="space-y-3">
               <div className="space-y-0.5">
-                <h3 className="text-sm font-medium text-foreground">Geometri sudut kontainer</h3>
-                <p className="text-xs text-text-muted">
-                  Mengatur skala <code translate="no">--radius-sm</code> hingga{' '}
-                  <code translate="no">--radius-lg</code> di seluruh tombol, input, dan dialog.
-                </p>
+                <h3 className="text-sm font-medium text-foreground">{t('theme.sectionRadius')}</h3>
+                <p className="text-xs text-text-muted">{t('theme.sectionRadiusHint')}</p>
               </div>
 
               <div
                 role="radiogroup"
-                aria-label="Preset radius sudut"
+                aria-label={t('theme.radiusGroupAria')}
                 className="grid grid-cols-1 gap-3 sm:grid-cols-3"
               >
                 {RADIUS_PRESET_OPTIONS.map((option) => {
@@ -904,7 +868,7 @@ export function ThemeCustomizerPage() {
                         clearFieldError('radius_preset')
                       }}
                       className={cn(
-                        'flex cursor-pointer flex-col gap-2 rounded-sm border bg-surface p-3.5 text-left transition-colors',
+                        'flex cursor-pointer flex-col gap-2 rounded-sm border bg-surface p-3.5 text-start transition-colors',
                         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                         selected
                           ? 'border-primary bg-surface-muted'
@@ -923,7 +887,7 @@ export function ThemeCustomizerPage() {
                       </div>
                       <div>
                         <p className="text-sm font-medium text-foreground">{option.label}</p>
-                        <p className="text-xs text-text-muted">{option.description}</p>
+                        <p className="text-xs text-text-muted">{option.description[locale]}</p>
                       </div>
                     </button>
                   )
@@ -937,20 +901,24 @@ export function ThemeCustomizerPage() {
             </div>
           </section>
 
-          {/* Sticky / grounded save bar */}
+          {/* Grounded save bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
             <div className="space-y-0.5 text-xs text-text-muted">
               {isDirty ? (
-                <StatusIndicator label="Perubahan belum disimpan" tone="warning" variant="quiet" />
+                <StatusIndicator label={t('theme.statusUnsaved')} tone="warning" variant="quiet" />
               ) : theme.is_default ? (
-                <StatusIndicator
-                  label="Menggunakan bawaan Paper & Ink"
-                  tone="neutral"
-                  variant="quiet"
-                />
+                <StatusIndicator label={t('theme.statusDefault')} tone="neutral" variant="quiet" />
               ) : (
                 <StatusIndicator
-                  label={`Tersimpan · ${formatUpdatedAt(theme.updated_at)}`}
+                  label={t('theme.statusSaved', {
+                    date: formatDate(theme.updated_at, {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    }),
+                  })}
                   tone="success"
                   variant="quiet"
                 />
@@ -964,7 +932,7 @@ export function ThemeCustomizerPage() {
                 disabled={!isDirty || isBusy}
                 onClick={handleCancel}
               >
-                Batal
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
@@ -973,7 +941,7 @@ export function ThemeCustomizerPage() {
                 disabled={!isDirty || isBusy}
               >
                 <Save className="h-4 w-4" aria-hidden="true" />
-                <span>{save.isPending ? 'Menyimpan…' : 'Simpan Perubahan'}</span>
+                <span>{save.isPending ? t('common.saving') : t('common.saveChanges')}</span>
               </Button>
             </div>
           </div>
@@ -981,7 +949,7 @@ export function ThemeCustomizerPage() {
 
         {/* Right column: sticky isolated live preview */}
         <aside
-          aria-label="Pratinjau langsung tema"
+          aria-label={t('theme.livePreviewAsideAria')}
           className="space-y-5 lg:sticky lg:top-20 lg:col-span-5"
         >
           <ThemeLivePreview
@@ -1002,8 +970,8 @@ export function ThemeCustomizerPage() {
       <Dialog
         open={resetDialogOpen}
         onClose={() => setResetDialogOpen(false)}
-        title="Reset tema ke bawaan Paper & Ink?"
-        description="Seluruh warna kustom, logo unggahan, pilihan tipografi, dan radius sudut akan dikembalikan ke konfigurasi bawaan elgo-lms."
+        title={t('theme.resetDialogTitle')}
+        description={t('theme.resetDialogDesc')}
         size="sm"
         preventClose={reset.isPending}
         footer={
@@ -1014,7 +982,7 @@ export function ThemeCustomizerPage() {
               onClick={() => setResetDialogOpen(false)}
               disabled={reset.isPending}
             >
-              Batal
+              {t('common.cancel')}
             </Button>
             <Button
               type="button"
@@ -1024,15 +992,15 @@ export function ThemeCustomizerPage() {
                 void handleConfirmReset()
               }}
             >
-              {reset.isPending ? 'Mereset…' : 'Reset ke Default'}
+              {reset.isPending ? t('theme.resetting') : t('theme.resetConfirm')}
             </Button>
           </>
         }
       >
         <p className="text-sm text-text-muted">
-          Jika Anda ingin menyimpan konfigurasi saat ini sebagai cadangan, klik{' '}
-          <strong className="font-medium text-foreground">Ekspor JSON</strong> terlebih dahulu
-          sebelum mereset.
+          {t('theme.resetDialogHintPrefix')}{' '}
+          <strong className="font-medium text-foreground">{t('theme.exportJson')}</strong>{' '}
+          {t('theme.resetDialogHintSuffix')}
         </p>
       </Dialog>
     </div>

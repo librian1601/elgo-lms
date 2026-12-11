@@ -8,6 +8,7 @@ import {
   TableHeaderCell,
   TableRow,
 } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useMyGradebookQuery } from '../hooks/useGradebookQueries.ts'
@@ -17,7 +18,7 @@ import {
   formatPercent,
   formatScore,
   formatWeight,
-  SOURCE_LABELS,
+  getSourceLabel,
 } from '../utils/format.ts'
 import { FinalGrade } from './FinalGrade.tsx'
 
@@ -57,15 +58,20 @@ function groupItems(view: Gradebook): Group[] {
 }
 
 function Share({ value, counted }: { readonly value: number; readonly counted: boolean }) {
-  return counted ? <>{formatPercent(value)}%</> : <span className="text-text-muted">—</span>
+  const { locale } = useI18n()
+  return counted ? (
+    <>{formatPercent(value, locale)}%</>
+  ) : (
+    <span className="text-text-muted">—</span>
+  )
 }
 
 function GroupName({ name, note }: { readonly name: string; readonly note?: string }) {
   return (
-    <th scope="rowgroup" className="px-4 py-2.5 text-left">
+    <th scope="rowgroup" className="px-4 py-2.5 text-start">
       <span className="font-display text-base font-medium text-foreground">{name}</span>
       {note !== undefined && (
-        <span className="ml-3 text-xs font-normal text-text-muted">{note}</span>
+        <span className="ms-3 text-xs font-normal text-text-muted">{note}</span>
       )}
     </th>
   )
@@ -73,12 +79,16 @@ function GroupName({ name, note }: { readonly name: string; readonly note?: stri
 
 /** A category's own figures sit in the item columns, in bold. */
 function CategoryRow({ group, weighted }: { readonly group: Group; readonly weighted: boolean }) {
+  const { t, locale } = useI18n()
   const category = group.category
   if (category === null) {
     // Loose items have no figures of their own; when categories weigh, they do not count.
     return (
       <tr className="bg-surface-muted">
-        <GroupName name="Tanpa kategori" note={weighted ? 'tidak dihitung' : undefined} />
+        <GroupName
+          name={t('gradebook.student.uncategorized')}
+          note={weighted ? t('gradebook.student.notCounted') : undefined}
+        />
         <td colSpan={COLUMNS - 1} />
       </tr>
     )
@@ -86,30 +96,38 @@ function CategoryRow({ group, weighted }: { readonly group: Group; readonly weig
   const counted = category.effective_weight > 0
   let note: string | undefined
   if (weighted) {
-    note = category.weight === 0 ? 'tidak dihitung' : `bobot ${formatWeight(category.weight)}`
+    note =
+      category.weight === 0
+        ? t('gradebook.student.notCounted')
+        : t('gradebook.student.weightNote', { weight: formatWeight(category.weight, locale) })
   }
   return (
     <tr className="bg-surface-muted">
       <GroupName name={category.name} note={note} />
       <TableCell />
-      <TableCell mono className="text-right font-semibold">
+      <TableCell mono className="text-end font-semibold">
         {category.percent === undefined ? (
           <span className="text-text-muted">—</span>
         ) : (
-          <>{formatPercent(category.percent)}%</>
+          <>{formatPercent(category.percent, locale)}%</>
         )}
       </TableCell>
-      <TableCell mono className="text-right font-semibold">
+      <TableCell mono className="text-end font-semibold">
         <Share value={category.effective_weight} counted={counted} />
       </TableCell>
-      <TableCell mono className="text-right font-semibold">
-        {counted ? formatPercent(category.contribution) : <span className="text-text-muted">—</span>}
+      <TableCell mono className="text-end font-semibold">
+        {counted ? (
+          formatPercent(category.contribution, locale)
+        ) : (
+          <span className="text-text-muted">—</span>
+        )}
       </TableCell>
     </tr>
   )
 }
 
 function ItemRow({ item }: { readonly item: StudentGradeItem }) {
+  const { t, locale } = useI18n()
   const graded = item.score !== undefined
   return (
     <TableRow>
@@ -117,19 +135,19 @@ function ItemRow({ item }: { readonly item: StudentGradeItem }) {
         <div className="space-y-1">
           <p className="font-medium break-words text-foreground">{item.title}</p>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
-            <span>{SOURCE_LABELS[item.source_type]}</span>
+            <span>{getSourceLabel(item.source_type, locale)}</span>
             {item.graded_at !== undefined && (
               <span>
-                Dinilai{' '}
-                <span className="font-mono tabular-nums">{formatDateTime(item.graded_at)}</span>
+                {t('gradebook.student.gradedAt')}{' '}
+                <span className="tabular-nums">{formatDateTime(item.graded_at, locale)}</span>
               </span>
             )}
-            {item.is_overridden && <StatusIndicator label="Disesuaikan pengajar" />}
-            {graded && !item.counted && <span>Tidak dihitung</span>}
+            {item.is_overridden && <StatusIndicator label={t('gradebook.student.overridden')} />}
+            {graded && !item.counted && <span>{t('gradebook.student.notCountedCap')}</span>}
           </p>
           {item.feedback !== '' && (
-            <div className="max-w-prose border-l-2 border-border pt-1 pl-3">
-              <p className="text-xs text-text-muted">Umpan balik</p>
+            <div className="max-w-prose border-s-2 border-border pt-1 ps-3">
+              <p className="text-xs text-text-muted">{t('gradebook.student.feedback')}</p>
               <p className="text-sm break-words whitespace-pre-line text-foreground">
                 {item.feedback}
               </p>
@@ -137,67 +155,79 @@ function ItemRow({ item }: { readonly item: StudentGradeItem }) {
           )}
         </div>
       </TableCell>
-      <TableCell mono className="text-right align-top whitespace-nowrap">
+      <TableCell mono className="text-end align-top whitespace-nowrap">
         {graded ? (
           <>
-            {formatScore(item.score ?? 0)}
-            <span className="text-text-muted"> / {formatScore(item.max_score)}</span>
+            {formatScore(item.score ?? 0, locale)}
+            <span className="text-text-muted"> / {formatScore(item.max_score, locale)}</span>
           </>
         ) : (
-          <span className="font-sans text-text-muted">Belum dinilai</span>
+          <span className="font-sans text-text-muted">{t('gradebook.student.notGraded')}</span>
         )}
       </TableCell>
-      <TableCell mono className="text-right align-top">
+      <TableCell mono className="text-end align-top">
         {item.percent === undefined ? (
           <span className="text-text-muted">—</span>
         ) : (
-          <>{formatPercent(item.percent)}%</>
+          <>{formatPercent(item.percent, locale)}%</>
         )}
       </TableCell>
-      <TableCell mono className="text-right align-top">
+      <TableCell mono className="text-end align-top">
         <Share value={item.effective_weight} counted={item.counted} />
       </TableCell>
-      <TableCell mono className="text-right align-top">
-        {item.counted ? formatPercent(item.contribution) : <span className="text-text-muted">—</span>}
+      <TableCell mono className="text-end align-top">
+        {item.counted ? (
+          formatPercent(item.contribution, locale)
+        ) : (
+          <span className="text-text-muted">—</span>
+        )}
       </TableCell>
     </TableRow>
   )
 }
 
 function Breakdown({ view }: { readonly view: Gradebook }) {
+  const { t, locale, formatNumber } = useI18n()
   const groups = useMemo(() => groupItems(view), [view])
   const graded = view.items.filter((item) => item.score !== undefined).length
 
   return (
     <div className="space-y-8">
-      <div className="space-y-3 border-b border-border pb-6">
+      <div className="space-y-3 rounded-md border border-border bg-surface p-6 shadow-card">
         <FinalGrade percentage={view.final_percentage} letter={view.letter} />
         <p className="max-w-prose text-sm text-text-muted">
           {view.weighted
-            ? 'Nilai akhir adalah rata-rata berbobot kategori, dari item yang sudah dinilai.'
-            : 'Nilai akhir adalah rata-rata berbobot item yang sudah dinilai.'}{' '}
-          Item yang belum dinilai tidak dihitung sebagai nol.{' '}
-          <span className="font-mono text-foreground tabular-nums">{graded}</span> dari{' '}
-          <span className="font-mono text-foreground tabular-nums">{view.items.length}</span> item
-          sudah dinilai.
+            ? t('gradebook.student.formulaCategory')
+            : t('gradebook.student.formulaItem')}{' '}
+          {t('gradebook.student.ungradedNote')}{' '}
+          {t('gradebook.student.gradedRatio', {
+            graded: formatNumber(graded),
+            total: formatNumber(view.items.length),
+          })}
         </p>
       </div>
 
       {view.items.length === 0 ? (
-        <p className="text-sm text-text-muted">
-          Belum ada nilai di kelas ini. Nilai tugas dan kuis muncul di sini setelah dinilai.
-        </p>
+        <p className="text-sm text-text-muted">{t('gradebook.student.empty')}</p>
       ) : (
         <div className="space-y-3">
           <Table>
-            <caption className="sr-only">Rincian nilai per kategori dan item</caption>
+            <caption className="sr-only">{t('gradebook.student.caption')}</caption>
             <TableHead>
               <tr>
-                <TableHeaderCell>Item</TableHeaderCell>
-                <TableHeaderCell className="text-right">Skor</TableHeaderCell>
-                <TableHeaderCell className="text-right">Persen</TableHeaderCell>
-                <TableHeaderCell className="text-right">Bobot</TableHeaderCell>
-                <TableHeaderCell className="text-right">Kontribusi</TableHeaderCell>
+                <TableHeaderCell>{t('gradebook.student.colItem')}</TableHeaderCell>
+                <TableHeaderCell className="text-end">
+                  {t('gradebook.student.colScore')}
+                </TableHeaderCell>
+                <TableHeaderCell className="text-end">
+                  {t('gradebook.student.colPercent')}
+                </TableHeaderCell>
+                <TableHeaderCell className="text-end">
+                  {t('gradebook.student.colWeight')}
+                </TableHeaderCell>
+                <TableHeaderCell className="text-end">
+                  {t('gradebook.student.colContribution')}
+                </TableHeaderCell>
               </tr>
             </TableHead>
             {groups.map((group) => (
@@ -212,20 +242,22 @@ function Breakdown({ view }: { readonly view: Gradebook }) {
             ))}
             <tfoot className="border-t border-border bg-surface">
               <tr>
-                <th scope="row" colSpan={COLUMNS - 1} className="px-4 py-3 text-right text-sm font-semibold text-foreground">
-                  Nilai akhir
+                <th
+                  scope="row"
+                  colSpan={COLUMNS - 1}
+                  className="px-4 py-3 text-end text-sm font-semibold text-foreground"
+                >
+                  {t('gradebook.finalGrade')}
                 </th>
-                <TableCell mono className="text-right font-semibold">
-                  {view.final_percentage === undefined ? '—' : formatPercent(view.final_percentage)}
+                <TableCell mono className="text-end font-semibold">
+                  {view.final_percentage === undefined
+                    ? '—'
+                    : formatPercent(view.final_percentage, locale)}
                 </TableCell>
               </tr>
             </tfoot>
           </Table>
-          <p className="max-w-prose text-xs text-text-muted">
-            Bobot adalah porsi tiap nilai dalam nilai akhir, dihitung dari yang sudah dinilai.
-            Kontribusi adalah poin persentase yang disumbangkannya; jumlahnya sama dengan nilai
-            akhir.
-          </p>
+          <p className="max-w-prose text-xs text-text-muted">{t('gradebook.student.footnote')}</p>
         </div>
       )}
     </div>
@@ -233,6 +265,7 @@ function Breakdown({ view }: { readonly view: Gradebook }) {
 }
 
 export function StudentGradebook({ courseId }: { readonly courseId: string }) {
+  const { t, locale } = useI18n()
   const query = useMyGradebookQuery(courseId)
 
   if (query.data !== undefined) {
@@ -242,10 +275,15 @@ export function StudentGradebook({ courseId }: { readonly courseId: string }) {
     return (
       <ErrorNotice
         message={
-          toFormError(query.error, {
-            403: 'Nilai hanya tersedia bagi peserta aktif kelas ini.',
-            404: 'Kelas tidak ditemukan.',
-          }).message
+          toFormError(
+            query.error,
+            {
+              403: t('gradebook.student.err403'),
+              404: t('gradebook.student.err404'),
+            },
+            undefined,
+            locale,
+          ).message
         }
         onRetry={() => void query.refetch()}
       />
@@ -253,7 +291,7 @@ export function StudentGradebook({ courseId }: { readonly courseId: string }) {
   }
   return (
     <p aria-live="polite" className="text-sm text-text-muted">
-      Memuat nilai…
+      {t('gradebook.loading')}
     </p>
   )
 }

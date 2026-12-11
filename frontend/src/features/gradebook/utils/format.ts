@@ -1,3 +1,4 @@
+import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { parseDecimal } from '../../activities/utils/format.ts'
 import type { GradeSourceType } from '../types.ts'
 
@@ -10,27 +11,58 @@ export const MAX_CATEGORY_WEIGHT = 100
 export const MAX_NAME_LENGTH = 200
 export const MAX_FEEDBACK_LENGTH = 20000
 
-export const SOURCE_LABELS: Readonly<Record<GradeSourceType, string>> = {
+function resolveLocale(locale?: SiteLocale): SiteLocale {
+  if (locale !== undefined) {
+    return locale
+  }
+  if (typeof document !== 'undefined' && document.documentElement.lang === 'en') {
+    return 'en'
+  }
+  return 'id'
+}
+
+const SOURCE_LABELS_ID: Readonly<Record<GradeSourceType, string>> = {
   assignment: 'Tugas',
   quiz: 'Kuis',
   manual: 'Manual',
 }
 
-/** Final grades and percentages always show two decimals, so columns align. */
-const PERCENT_FORMATTER = new Intl.NumberFormat('id-ID', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
-
-/** Weights read best without trailing zeros: 60, 12,5. */
-const WEIGHT_FORMATTER = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
-
-export function formatPercent(value: number): string {
-  return PERCENT_FORMATTER.format(value)
+const SOURCE_LABELS_EN: Readonly<Record<GradeSourceType, string>> = {
+  assignment: 'Assignment',
+  quiz: 'Quiz',
+  manual: 'Manual',
 }
 
-export function formatWeight(value: number): string {
-  return WEIGHT_FORMATTER.format(value)
+export const SOURCE_LABELS = SOURCE_LABELS_ID
+
+export function getSourceLabel(source: GradeSourceType, locale?: SiteLocale): string {
+  return resolveLocale(locale) === 'en' ? SOURCE_LABELS_EN[source] : SOURCE_LABELS_ID[source]
+}
+
+/** Final grades and percentages always show two decimals, so columns align. */
+const PERCENT_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
+  id: new Intl.NumberFormat('id-ID', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }),
+  en: new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }),
+}
+
+/** Weights read best without trailing zeros: 60, 12,5. */
+const WEIGHT_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
+  id: new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }),
+  en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }),
+}
+
+export function formatPercent(value: number, locale?: SiteLocale): string {
+  return PERCENT_FORMATTERS[resolveLocale(locale)].format(value)
+}
+
+export function formatWeight(value: number, locale?: SiteLocale): string {
+  return WEIGHT_FORMATTERS[resolveLocale(locale)].format(value)
 }
 
 /** A number with at most two decimals, as the server stores them. */

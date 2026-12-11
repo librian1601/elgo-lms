@@ -1,4 +1,5 @@
 import { Button } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 
 export interface ErrorNoticeProps {
   readonly message: string
@@ -6,6 +7,7 @@ export interface ErrorNoticeProps {
 }
 
 export function ErrorNotice({ message, onRetry }: ErrorNoticeProps) {
+  const { t } = useI18n()
   return (
     <div
       role="alert"
@@ -14,7 +16,7 @@ export function ErrorNotice({ message, onRetry }: ErrorNoticeProps) {
       <span className="min-w-0 break-words">{message}</span>
       {onRetry !== undefined && (
         <Button size="sm" onClick={onRetry}>
-          Coba lagi
+          {t('common.retry')}
         </Button>
       )}
     </div>

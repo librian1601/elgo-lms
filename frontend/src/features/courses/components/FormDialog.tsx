@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Button, Dialog } from '../../../components/ui/index.ts'
 import type { DialogSize } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { focusFirstInvalid, NO_FIELD_ERRORS, toFormError } from '../utils/format.ts'
 import type { FormError } from '../utils/format.ts'
 import { ErrorNotice } from './Feedback.tsx'
@@ -27,7 +28,7 @@ export function FormDialog({
   description,
   size,
   submitLabel,
-  pendingLabel = 'Menyimpan…',
+  pendingLabel,
   submitDisabled,
   closeOnBackdrop,
   errorByStatus,
@@ -36,9 +37,11 @@ export function FormDialog({
   onClose,
   children,
 }: FormDialogProps) {
+  const { t, locale } = useI18n()
   const formId = useId()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<FormError | null>(null)
+  const resolvedPendingLabel = pendingLabel ?? t('common.saving')
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -48,7 +51,7 @@ export function FormDialog({
       await onSubmit()
       onClose()
     } catch (cause: unknown) {
-      setError(toFormError(cause, errorByStatus, errorByCode))
+      setError(toFormError(cause, errorByStatus, errorByCode, locale))
       setPending(false)
       focusFirstInvalid(formId)
     }
@@ -66,7 +69,7 @@ export function FormDialog({
       footer={
         <>
           <Button onClick={onClose} disabled={pending}>
-            Batal
+            {t('common.cancel')}
           </Button>
           <Button
             type="submit"
@@ -75,7 +78,7 @@ export function FormDialog({
             loading={pending}
             disabled={submitDisabled}
           >
-            {pending ? pendingLabel : submitLabel}
+            {pending ? resolvedPendingLabel : submitLabel}
           </Button>
         </>
       }

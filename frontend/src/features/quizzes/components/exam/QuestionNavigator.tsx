@@ -1,18 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { cn } from '../../../../components/ui/index.ts'
+import { useI18n } from '../../../../core/i18n/index.ts'
 
 export type NavigatorMark = 'unanswered' | 'answered' | 'unsynced' | 'rejected'
 
 export interface NavigatorItem {
   readonly questionId: string
   readonly mark: NavigatorMark
-}
-
-const MARK_LABELS: Readonly<Record<NavigatorMark, string>> = {
-  unanswered: 'belum dijawab',
-  answered: 'sudah dijawab dan tersimpan',
-  unsynced: 'sudah dijawab, menunggu sinkronisasi',
-  rejected: 'jawaban ditolak server',
 }
 
 export interface QuestionNavigatorProps {
@@ -25,7 +19,15 @@ export interface QuestionNavigatorProps {
 
 /** Numbered buttons for every question, marked by state. */
 export function QuestionNavigator({ items, activeIndex, onSelect, layout }: QuestionNavigatorProps) {
+  const { t } = useI18n()
   const activeRef = useRef<HTMLButtonElement>(null)
+
+  const markLabels: Readonly<Record<NavigatorMark, string>> = {
+    unanswered: t('exam.nav.markUnanswered'),
+    answered: t('exam.nav.markAnswered'),
+    unsynced: t('exam.nav.markUnsynced'),
+    rejected: t('exam.nav.markRejected'),
+  }
 
   // Keep the current number in sight in the strip as the student moves on.
   useEffect(() => {
@@ -51,7 +53,7 @@ export function QuestionNavigator({ items, activeIndex, onSelect, layout }: Ques
               ref={active ? activeRef : undefined}
               type="button"
               aria-current={active ? 'step' : undefined}
-              aria-label={`Soal ${index + 1}, ${MARK_LABELS[item.mark]}`}
+              aria-label={`${t('quiz.questionNumber', { number: index + 1 })}, ${markLabels[item.mark]}`}
               onClick={() => onSelect(index)}
               className={cn(
                 'relative flex h-9 cursor-pointer items-center justify-center rounded-sm border font-mono text-sm tabular-nums transition-colors',
@@ -68,7 +70,7 @@ export function QuestionNavigator({ items, activeIndex, onSelect, layout }: Ques
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full ring-2 ring-bg',
+                    'absolute -top-1 -end-1 h-2.5 w-2.5 rounded-full ring-2 ring-bg',
                     item.mark === 'rejected' ? 'bg-danger' : 'bg-accent',
                   )}
                 />
@@ -83,21 +85,28 @@ export function QuestionNavigator({ items, activeIndex, onSelect, layout }: Ques
 
 /** What the marks of the navigator mean. */
 export function NavigatorLegend() {
+  const { t } = useI18n()
   return (
     <ul className="space-y-1.5 text-xs text-text-muted">
       <li className="flex items-center gap-2">
-        <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-xs border border-border bg-surface" />
-        Belum dijawab
+        <span
+          aria-hidden="true"
+          className="h-3 w-3 shrink-0 rounded-xs border border-border bg-surface"
+        />
+        {t('exam.nav.legendUnanswered')}
       </li>
       <li className="flex items-center gap-2">
-        <span aria-hidden="true" className="h-3 w-3 shrink-0 rounded-xs border border-primary bg-primary" />
-        Sudah dijawab
+        <span
+          aria-hidden="true"
+          className="h-3 w-3 shrink-0 rounded-xs border border-primary bg-primary"
+        />
+        {t('exam.nav.legendAnswered')}
       </li>
       <li className="flex items-center gap-2">
         <span aria-hidden="true" className="flex h-3 w-3 shrink-0 items-center justify-center">
           <span className="h-2 w-2 rounded-full bg-accent" />
         </span>
-        Tersimpan di perangkat, belum terkirim
+        {t('exam.nav.legendUnsynced')}
       </li>
     </ul>
   )

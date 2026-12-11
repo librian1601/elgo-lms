@@ -1,27 +1,25 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { cn } from '../../ui/cn.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
 import type { WidgetComponentProps } from '../../../core/widgets/widgetRegistry.ts'
+import { cn } from '../../ui/cn.ts'
 
-const WEEKDAY_LABELS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'] as const
+const WEEKDAY_KEYS: readonly TranslationKey[] = [
+  'calendar.weekdayMo',
+  'calendar.weekdayTu',
+  'calendar.weekdayWe',
+  'calendar.weekdayTh',
+  'calendar.weekdayFr',
+  'calendar.weekdaySa',
+  'calendar.weekdaySu',
+]
 
-const MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'long',
-  year: 'numeric',
-})
-
-const SELECTED_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
-
-const ACADEMIC_NOTES: Readonly<Record<string, string>> = {
-  '2026-12-07': 'Reading week & final review begins',
-  '2026-12-11': 'Final assignment submission deadline',
-  '2026-12-14': 'Realtime final examination window opens',
-  '2026-12-28': 'Semester gradebook publication',
+const ACADEMIC_NOTE_KEYS: Readonly<Record<string, TranslationKey>> = {
+  '2026-12-07': 'home.milestone1Label',
+  '2026-12-11': 'home.milestone2Label',
+  '2026-12-14': 'home.milestone3Label',
+  '2026-12-28': 'home.milestone4Label',
 }
 
 interface MonthCursor {
@@ -69,7 +67,8 @@ function buildMonthGrid(year: number, month: number): readonly (number | null)[]
   return cells
 }
 
-export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
+export function MiniAcademicCalendar() {
+  const { t, formatDate } = useI18n()
   const today = useMemo(() => getTodayParts(), [])
 
   const [cursor, setCursor] = useState<MonthCursor>(() => ({
@@ -79,8 +78,12 @@ export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
   const [selectedKey, setSelectedKey] = useState<string>(() => today.key)
 
   const monthLabel = useMemo(
-    () => MONTH_YEAR_FORMATTER.format(new Date(cursor.year, cursor.month, 1)),
-    [cursor.month, cursor.year],
+    () =>
+      formatDate(new Date(cursor.year, cursor.month, 1), {
+        month: 'long',
+        year: 'numeric',
+      }),
+    [cursor.month, cursor.year, formatDate],
   )
 
   const cells = useMemo(() => buildMonthGrid(cursor.year, cursor.month), [cursor.month, cursor.year])
@@ -108,15 +111,18 @@ export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
     setSelectedKey(today.key)
   }
 
-  const selectedDateLabel = useMemo(() => {
-    const parsed = new Date(`${selectedKey}T00:00:00`)
-    if (Number.isNaN(parsed.getTime())) {
-      return selectedKey
-    }
-    return SELECTED_DATE_FORMATTER.format(parsed)
-  }, [selectedKey])
+  const selectedDateLabel = useMemo(
+    () =>
+      formatDate(`${selectedKey}T00:00:00`, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
+    [formatDate, selectedKey],
+  )
 
-  const selectedNote = ACADEMIC_NOTES[selectedKey]
+  const selectedNoteKey = ACADEMIC_NOTE_KEYS[selectedKey]
 
   return (
     <div className="space-y-3">
@@ -128,15 +134,15 @@ export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
             <button
               type="button"
               onClick={jumpToToday}
-              className="mr-1 cursor-pointer rounded-sm px-2 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="me-1 cursor-pointer rounded-sm px-2 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              Today
+              {t('calendar.today')}
             </button>
           )}
           <button
             type="button"
             onClick={goToPreviousMonth}
-            aria-label="Previous month"
+            aria-label={t('calendar.prevMonth')}
             className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -144,7 +150,7 @@ export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
           <button
             type="button"
             onClick={goToNextMonth}
-            aria-label="Next month"
+            aria-label={t('calendar.nextMonth')}
             className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -153,9 +159,13 @@ export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
       </div>
 
       <div className="grid grid-cols-7 gap-y-1 text-center" role="grid" aria-label={monthLabel}>
-        {WEEKDAY_LABELS.map((weekday) => (
-          <div key={weekday} role="columnheader" className="py-1 text-xs font-medium text-text-muted">
-            {weekday}
+        {WEEKDAY_KEYS.map((weekdayKey) => (
+          <div
+            key={weekdayKey}
+            role="columnheader"
+            className="py-1 text-xs font-medium text-text-muted"
+          >
+            {t(weekdayKey)}
           </div>
         ))}
 
@@ -167,7 +177,7 @@ export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
           const dateKey = toDateKey(cursor.year, cursor.month, day)
           const isToday = dateKey === today.key
           const isSelected = dateKey === selectedKey
-          const hasNote = ACADEMIC_NOTES[dateKey] !== undefined
+          const noteKey = ACADEMIC_NOTE_KEYS[dateKey]
 
           return (
             <div key={dateKey} role="gridcell" className="flex items-center justify-center">
@@ -176,7 +186,7 @@ export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
                 onClick={() => setSelectedKey(dateKey)}
                 aria-current={isToday ? 'date' : undefined}
                 aria-pressed={isSelected}
-                aria-label={`${day} ${monthLabel}${hasNote ? `, ${ACADEMIC_NOTES[dateKey]}` : ''}`}
+                aria-label={`${day} ${monthLabel}${noteKey !== undefined ? `, ${t(noteKey)}` : ''}`}
                 className={cn(
                   'relative flex h-8 w-8 cursor-pointer flex-col items-center justify-center rounded-sm text-xs tabular-nums transition-colors',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
@@ -188,7 +198,7 @@ export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
                 )}
               >
                 <span>{day}</span>
-                {hasNote && (
+                {noteKey !== undefined && (
                   <span
                     aria-hidden="true"
                     className={cn(
@@ -206,9 +216,13 @@ export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
       <div className="border-t border-border pt-2.5 text-xs">
         <p className="font-medium text-foreground">{selectedDateLabel}</p>
         <p className="mt-0.5 text-text-muted">
-          {selectedNote ?? 'No scheduled academic deadlines.'}
+          {selectedNoteKey !== undefined ? t(selectedNoteKey) : t('calendar.noDeadlines')}
         </p>
       </div>
     </div>
   )
+}
+
+export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
+  return <MiniAcademicCalendar />
 }

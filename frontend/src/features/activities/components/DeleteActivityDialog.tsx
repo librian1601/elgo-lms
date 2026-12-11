@@ -1,3 +1,4 @@
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ConfirmDialog } from '../../courses/components/ConfirmDialog.tsx'
 import { useActivityMutations } from '../hooks/useActivityQueries.ts'
 import type { Activity } from '../types.ts'
@@ -9,16 +10,21 @@ export interface DeleteActivityDialogProps {
 }
 
 export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteActivityDialogProps) {
+  const { t } = useI18n()
   const { remove } = useActivityMutations(activity.course_id)
-  const noun =
-    activity.kind === 'assignment' ? 'tugas' : activity.kind === 'quiz' ? 'kuis' : 'materi'
+  const title =
+    activity.kind === 'assignment'
+      ? t('activity.delete.titleAssignment')
+      : activity.kind === 'quiz'
+        ? t('activity.delete.titleQuiz')
+        : t('activity.delete.titleMaterial')
 
   return (
     <ConfirmDialog
-      title={`Hapus ${noun}`}
-      confirmLabel={`Hapus ${noun}`}
-      pendingLabel="Menghapus…"
-      errorByStatus={{ 403: 'Anda tidak berwenang menghapus materi ini.' }}
+      title={title}
+      confirmLabel={title}
+      pendingLabel={t('common.deleting')}
+      errorByStatus={{ 403: t('activity.delete.forbidden') }}
       onConfirm={async () => {
         await remove.mutateAsync(activity.id)
         await onDeleted?.()
@@ -26,18 +32,14 @@ export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteAct
       onClose={onClose}
     >
       <p>
-        Hapus <span className="font-semibold">{activity.title}</span> dari silabus?
+        {t('activity.delete.bodyPrefix')}{' '}
+        <span className="font-semibold">{activity.title}</span> {t('activity.delete.bodySuffix')}
       </p>
       {activity.kind === 'assignment' && (
-        <p className="text-text-muted">
-          Pengumpulan dan nilai peserta pada tugas ini tidak dapat lagi dibuka.
-        </p>
+        <p className="text-text-muted">{t('activity.delete.assignmentNote')}</p>
       )}
       {activity.kind === 'quiz' && (
-        <p className="text-text-muted">
-          Percobaan dan nilai peserta pada kuis ini tidak dapat lagi dibuka. Soalnya tetap ada di
-          Bank Soal.
-        </p>
+        <p className="text-text-muted">{t('activity.delete.quizNote')}</p>
       )}
     </ConfirmDialog>
   )

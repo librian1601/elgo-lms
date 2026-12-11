@@ -6,6 +6,7 @@ import { isRecord } from '../../../api/types.ts'
 import { BrandLogo } from '../../../components/layout/BrandLogo.tsx'
 import { Button, Input } from '../../../components/ui/index.ts'
 import { loginWithCredentials, useAuthStore } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
 import { extractProblemError } from '../utils/formatters.ts'
 
@@ -33,6 +34,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { mode, toggleMode, theme } = useTheme()
+  const { t } = useI18n()
 
   const status = useAuthStore((state) => state.status)
   const sessionNotice = useAuthStore((state) => state.sessionNotice)
@@ -49,7 +51,7 @@ export function LoginPage() {
   if (status === 'booting') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg px-6 text-foreground">
-        <p className="text-sm text-text-muted">Restoring session…</p>
+        <p className="text-sm text-text-muted">{t('common.restoringSession')}</p>
       </div>
     )
   }
@@ -69,7 +71,7 @@ export function LoginPage() {
       await loginWithCredentials({ login: login.trim(), password })
       void navigate(redirectTarget, { replace: true })
     } catch (error: unknown) {
-      const parsed = extractProblemError(error, 'Unable to sign in. Please try again.')
+      const parsed = extractProblemError(error, t('auth.signInFailed'))
       setErrorMessage(parsed.message)
       setFieldErrors(parsed.details)
     } finally {
@@ -79,7 +81,7 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-foreground">
-      <header className="flex items-center justify-between border-b border-border bg-bg px-6 py-3.5">
+      <header className="flex items-center justify-between border-b border-border bg-surface/95 px-6 py-3.5 shadow-sm">
         <Link
           to="/"
           className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -93,34 +95,34 @@ export function LoginPage() {
             className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium text-text-muted transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Portal</span>
+            <span>{t('auth.backToPortal')}</span>
           </Link>
 
           <Button
             variant="ghost"
             size="sm"
             onClick={toggleMode}
-            aria-label={`Switch to ${mode === 'dark' ? 'light' : 'dark'} theme`}
+            aria-label={mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
           >
             {mode === 'dark' ? (
               <Sun className="h-4 w-4" aria-hidden="true" />
             ) : (
               <Moon className="h-4 w-4" aria-hidden="true" />
             )}
-            <span className="hidden sm:inline">{mode === 'dark' ? 'Light' : 'Dark'}</span>
+            <span className="hidden sm:inline">
+              {mode === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}
+            </span>
           </Button>
         </div>
       </header>
 
       <main className="flex flex-1 items-center justify-center px-6 py-12">
-        <div className="w-full max-w-sm rounded-md border border-border bg-surface p-8">
+        <div className="w-full max-w-sm rounded-md border border-border bg-surface p-8 shadow-card">
           <div className="space-y-1.5 border-b border-border pb-5">
             <h1 className="font-display text-2xl font-medium tracking-tight text-foreground">
-              Sign in
+              {t('auth.signInTitle')}
             </h1>
-            <p className="text-sm text-text-muted">
-              Enter your institutional email or username to continue.
-            </p>
+            <p className="text-sm text-text-muted">{t('auth.signInSubtitle')}</p>
           </div>
 
           <form
@@ -150,12 +152,12 @@ export function LoginPage() {
             )}
 
             <Input
-              label="Email or username"
+              label={t('auth.emailOrUsername')}
               name="login"
               type="text"
               value={login}
               onChange={(event) => setLogin(event.target.value)}
-              placeholder="name@institution.edu…"
+              placeholder={t('auth.emailPlaceholder')}
               error={fieldErrors['login']}
               spellCheck={false}
               required
@@ -164,12 +166,12 @@ export function LoginPage() {
             />
 
             <Input
-              label="Password"
+              label={t('auth.password')}
               name="password"
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter your password…"
+              placeholder={t('auth.passwordPlaceholder')}
               error={fieldErrors['password']}
               required
               autoComplete="current-password"
@@ -183,7 +185,7 @@ export function LoginPage() {
                 disabled={login.trim().length === 0 || password.length === 0}
                 className="w-full"
               >
-                {isSubmitting ? 'Signing in…' : 'Sign in'}
+                {isSubmitting ? t('auth.signingIn') : t('auth.signInAction')}
               </Button>
             </div>
           </form>
