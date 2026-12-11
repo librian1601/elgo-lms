@@ -1,6 +1,7 @@
 import { cn, StatusIndicator } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import {
   useCanGradeQuizzes,
   useCanManageQuizzes,
@@ -12,7 +13,7 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useQuizQuery } from '../hooks/useQuizQueries.ts'
 import type { QuizDetail } from '../types.ts'
-import { formatDuration, RESULTS_MODE_LABELS } from '../utils/format.ts'
+import { formatDuration, getResultsModeLabel } from '../utils/format.ts'
 import { QuizAttemptsPanel } from './QuizAttemptsPanel.tsx'
 import { QuizQuestionsEditor } from './QuizQuestionsEditor.tsx'
 import { QuizTakerPanel } from './QuizTakerPanel.tsx'
@@ -29,23 +30,6 @@ function quizWindow(quiz: QuizDetail, now: number): QuizWindow {
   return 'open'
 }
 
-function windowStatus(
-  quiz: QuizDetail,
-  opening: QuizWindow,
-): { readonly label: string; readonly tone: StatusTone } {
-  if (quiz.question_count === 0) {
-    return { label: 'Belum ada soal', tone: 'neutral' }
-  }
-  switch (opening) {
-    case 'upcoming':
-      return { label: 'Belum dibuka', tone: 'neutral' }
-    case 'closed':
-      return { label: 'Kuis sudah ditutup', tone: 'neutral' }
-    case 'open':
-      return { label: 'Kuis dibuka', tone: 'success' }
-  }
-}
-
 function Fact({
   label,
   value,
@@ -58,43 +42,55 @@ function Fact({
   return (
     <div>
       <dt className="text-xs text-text-muted">{label}</dt>
-      <dd className={cn('text-sm text-foreground', mono && 'font-mono tabular-nums')}>{value}</dd>
+      <dd className={cn('text-sm text-foreground tabular-nums', mono && 'font-mono')}>{value}</dd>
     </div>
   )
 }
 
 function QuizFacts({ quiz }: { readonly quiz: QuizDetail }) {
+  const { t, locale, formatNumber } = useI18n()
+
   return (
-    <dl className="grid gap-x-6 gap-y-3 border-y border-border py-4 sm:grid-cols-2 lg:grid-cols-3">
+    <dl className="grid gap-x-6 gap-y-3 rounded-md border border-border bg-surface p-5 shadow-card sm:grid-cols-2 lg:grid-cols-3">
       <Fact
-        label="Durasi"
+        label={t('quiz.view.factDuration')}
         value={
           quiz.time_limit_seconds !== undefined
-            ? formatDuration(quiz.time_limit_seconds)
-            : 'Tanpa batas waktu'
+            ? formatDuration(quiz.time_limit_seconds, locale)
+            : t('quiz.view.noTimeLimit')
         }
       />
       <Fact
-        label="Soal"
-        value={`${quiz.question_count} soal · ${formatScore(quiz.total_points)} poin`}
+        label={t('quiz.view.factQuestions')}
+        value={t('quiz.view.questionsPoints', {
+          count: formatNumber(quiz.question_count),
+          points: formatScore(quiz.total_points, locale),
+        })}
         mono
       />
-      <Fact label="Nilai maksimal" value={formatScore(quiz.max_score)} mono />
+      <Fact label={t('quiz.view.factMaxScore')} value={formatScore(quiz.max_score, locale)} mono />
       <Fact
-        label="Dibuka"
-        value={quiz.open_at !== undefined ? formatDateTime(quiz.open_at) : 'Kapan saja'}
-        mono={quiz.open_at !== undefined}
+        label={t('quiz.view.factOpenAt')}
+        value={
+          quiz.open_at !== undefined ? formatDateTime(quiz.open_at, locale) : t('quiz.view.anytime')
+        }
       />
       <Fact
-        label="Ditutup"
-        value={quiz.close_at !== undefined ? formatDateTime(quiz.close_at) : 'Tanpa batas'}
-        mono={quiz.close_at !== undefined}
+        label={t('quiz.view.factCloseAt')}
+        value={
+          quiz.close_at !== undefined
+            ? formatDateTime(quiz.close_at, locale)
+            : t('quiz.view.noCloseDate')
+        }
       />
       <Fact
-        label="Kesempatan"
-        value={quiz.max_attempts === 1 ? '1 kali' : `${quiz.max_attempts} kali`}
+        label={t('quiz.view.factAttempts')}
+        value={t('quiz.view.attemptsTimes', { count: formatNumber(quiz.max_attempts) })}
       />
-      <Fact label="Hasil untuk peserta" value={RESULTS_MODE_LABELS[quiz.show_results_mode]} />
+      <Fact
+        label={t('quiz.view.factResults')}
+        value={getResultsModeLabel(quiz.show_results_mode, locale)}
+      />
     </dl>
   )
 }
@@ -107,6 +103,7 @@ export interface QuizViewProps {
 
 /** A quiz's page: the facts, then what each viewer can do with it. */
 export function QuizView({ quizId, courseId, categoryId }: QuizViewProps) {
+  const { t, locale } = useI18n()
   const query = useQuizQuery(quizId)
   const canManage = useCanManageQuizzes(courseId, categoryId)
   const canGrade = useCanGradeQuizzes(courseId, categoryId)
@@ -117,18 +114,25 @@ export function QuizView({ quizId, courseId, categoryId }: QuizViewProps) {
   if (quiz === undefined) {
     return query.isError ? (
       <ErrorNotice
-        message={toFormError(query.error).message}
+        message={toFormError(query.error, undefined, undefined, locale).message}
         onRetry={() => void query.refetch()}
       />
     ) : (
       <p aria-live="polite" className="text-sm text-text-muted">
-        Memuat kuis…
+        {t('quiz.view.loading')}
       </p>
     )
   }
 
   const opening = quizWindow(quiz, now)
-  const status = windowStatus(quiz, opening)
+  const status: { readonly label: string; readonly tone: StatusTone } =
+    quiz.question_count === 0
+      ? { label: t('quiz.view.statusEmpty'), tone: 'neutral' }
+      : opening === 'upcoming'
+        ? { label: t('quiz.view.statusUpcoming'), tone: 'neutral' }
+        : opening === 'closed'
+          ? { label: t('quiz.view.statusClosed'), tone: 'neutral' }
+          : { label: t('quiz.view.statusOpen'), tone: 'success' }
   // Staff who are not also students have no attempts of their own.
   const showTaker = !canGrade || isStudent || quiz.my_attempts.length > 0
 
@@ -141,10 +145,10 @@ export function QuizView({ quizId, courseId, categoryId }: QuizViewProps) {
 
       <section aria-labelledby="instructions-heading" className="space-y-3">
         <h2 id="instructions-heading" className="font-display text-xl font-semibold text-foreground">
-          Petunjuk
+          {t('quiz.view.instructionsTitle')}
         </h2>
         {quiz.instructions.trim() === '' ? (
-          <p className="text-sm text-text-muted">Pengajar belum menulis petunjuk.</p>
+          <p className="text-sm text-text-muted">{t('quiz.view.noInstructions')}</p>
         ) : (
           <SafeContent content={quiz.instructions} format="markdown" />
         )}

@@ -1,3 +1,4 @@
+import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { invalidField } from '../../activities/utils/format.ts'
 import type {
   CreateQuestionRequest,
@@ -8,6 +9,13 @@ import type {
   UpdateQuestionRequest,
 } from '../types.ts'
 import { parsePoints } from './format.ts'
+
+function isEnLocale(locale?: SiteLocale): boolean {
+  if (locale !== undefined) {
+    return locale === 'en'
+  }
+  return typeof document !== 'undefined' && document.documentElement.lang === 'en'
+}
 
 export interface OptionDraft {
   /** Stable within the question: answers refer to it. */
@@ -95,10 +103,15 @@ export function draftFromQuestion(question: Question): QuestionDraft {
   }
 }
 
-function pointsOf(input: string): number {
+function pointsOf(input: string, locale?: SiteLocale): number {
   const value = parsePoints(input)
   if (value === null) {
-    throw invalidField('default_points', 'Isi poin di atas 0, paling besar 9999,99, dengan dua desimal.')
+    throw invalidField(
+      'default_points',
+      isEnLocale(locale)
+        ? 'Enter points above 0, up to 9999.99, with at most two decimal places.'
+        : 'Isi poin di atas 0, paling besar 9999,99, dengan dua desimal.',
+    )
   }
   return value
 }
@@ -115,35 +128,53 @@ function filledOptions(draft: QuestionDraft): OptionDraft[] {
   return draft.options.filter((option) => option.text.trim() !== '')
 }
 
-function toPayload(draft: QuestionDraft): QuestionPayload {
+function toPayload(draft: QuestionDraft, locale?: SiteLocale): QuestionPayload {
+  const isEn = isEnLocale(locale)
   switch (draft.kind) {
     case 'mcq': {
       const options = filledOptions(draft)
       if (options.length < 2) {
-        throw invalidField('payload.options', 'Tulis paling sedikit dua opsi jawaban.')
+        throw invalidField(
+          'payload.options',
+          isEn ? 'Enter at least two answer options.' : 'Tulis paling sedikit dua opsi jawaban.',
+        )
       }
       const correct = draft.correctOptionId
       if (correct === null || !options.some((option) => option.id === correct)) {
-        throw invalidField('payload.correct_option_id', 'Tandai satu opsi yang benar.')
+        throw invalidField(
+          'payload.correct_option_id',
+          isEn ? 'Mark one correct option.' : 'Tandai satu opsi yang benar.',
+        )
       }
       return { options, correct_option_id: correct }
     }
     case 'multi_select': {
       const options = filledOptions(draft)
       if (options.length < 2) {
-        throw invalidField('payload.options', 'Tulis paling sedikit dua opsi jawaban.')
+        throw invalidField(
+          'payload.options',
+          isEn ? 'Enter at least two answer options.' : 'Tulis paling sedikit dua opsi jawaban.',
+        )
       }
       const correct = draft.correctOptionIds.filter((id) =>
         options.some((option) => option.id === id),
       )
       if (correct.length === 0) {
-        throw invalidField('payload.correct_option_ids', 'Tandai paling sedikit satu opsi yang benar.')
+        throw invalidField(
+          'payload.correct_option_ids',
+          isEn ? 'Mark at least one correct option.' : 'Tandai paling sedikit satu opsi yang benar.',
+        )
       }
       return { options, correct_option_ids: correct, scoring: draft.scoring }
     }
     case 'true_false':
       if (draft.correctAnswer === null) {
-        throw invalidField('payload.correct_answer', 'Pilih apakah pernyataan ini benar atau salah.')
+        throw invalidField(
+          'payload.correct_answer',
+          isEn
+            ? 'Choose whether this statement is true or false.'
+            : 'Pilih apakah pernyataan ini benar atau salah.',
+        )
       }
       return { correct_answer: draft.correctAnswer }
     case 'short_answer': {
@@ -152,7 +183,12 @@ function toPayload(draft: QuestionDraft): QuestionPayload {
         .map((answer) => answer.trim())
         .filter((answer) => answer !== '')
       if (accepted.length === 0) {
-        throw invalidField('payload.accepted_answers', 'Tulis paling sedikit satu jawaban yang diterima.')
+        throw invalidField(
+          'payload.accepted_answers',
+          isEn
+            ? 'Enter at least one accepted answer.'
+            : 'Tulis paling sedikit satu jawaban yang diterima.',
+        )
       }
       return { accepted_answers: accepted, case_sensitive: draft.caseSensitive }
     }
@@ -164,30 +200,30 @@ function toPayload(draft: QuestionDraft): QuestionPayload {
   }
 }
 
-function checkPrompt(draft: QuestionDraft): void {
+function checkPrompt(draft: QuestionDraft, locale?: SiteLocale): void {
   if (draft.prompt.trim() === '') {
-    throw invalidField('prompt', 'Tulis pertanyaannya.')
+    throw invalidField('prompt', isEnLocale(locale) ? 'Enter the question prompt.' : 'Tulis pertanyaannya.')
   }
 }
 
-export function toCreateQuestion(draft: QuestionDraft): CreateQuestionRequest {
-  checkPrompt(draft)
+export function toCreateQuestion(draft: QuestionDraft, locale?: SiteLocale): CreateQuestionRequest {
+  checkPrompt(draft, locale)
   return {
     kind: draft.kind,
     prompt: draft.prompt,
-    payload: toPayload(draft),
-    default_points: pointsOf(draft.points),
+    payload: toPayload(draft, locale),
+    default_points: pointsOf(draft.points, locale),
     tags: parseTags(draft.tags),
   }
 }
 
 /** The whole question: a new payload replaces the old one. */
-export function toUpdateQuestion(draft: QuestionDraft): UpdateQuestionRequest {
-  checkPrompt(draft)
+export function toUpdateQuestion(draft: QuestionDraft, locale?: SiteLocale): UpdateQuestionRequest {
+  checkPrompt(draft, locale)
   return {
     prompt: draft.prompt,
-    payload: toPayload(draft),
-    default_points: pointsOf(draft.points),
+    payload: toPayload(draft, locale),
+    default_points: pointsOf(draft.points, locale),
     tags: parseTags(draft.tags),
   }
 }

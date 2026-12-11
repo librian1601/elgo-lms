@@ -1,3 +1,4 @@
+export type { SiteLocale, SiteSettings } from '../../api/types.ts'
 export { I18nProvider } from './I18nProvider.tsx'
 export type { I18nProviderProps } from './I18nProvider.tsx'
 export { I18nContext, useI18n } from './i18nContext.ts'

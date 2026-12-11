@@ -1,5 +1,13 @@
+import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { invalidField, parseDecimal, toLocalInput } from '../../activities/utils/format.ts'
 import type { CreateQuizRequest, QuizDetail, ShowResultsMode, UpdateQuizRequest } from '../types.ts'
+
+function isEnLocale(locale?: SiteLocale): boolean {
+  if (locale !== undefined) {
+    return locale === 'en'
+  }
+  return typeof document !== 'undefined' && document.documentElement.lang === 'en'
+}
 
 /** The settings of a quiz as the form holds them. Inputs keep their text. */
 export interface QuizSettingsDraft {
@@ -46,37 +54,57 @@ export function settingsFromQuiz(quiz: QuizDetail): QuizSettingsDraft {
 
 const toIso = (local: string): string => new Date(local).toISOString()
 
-function parseTimeLimit(input: string): number | null {
+function parseTimeLimit(input: string, locale?: SiteLocale): number | null {
   if (input.trim() === '') {
     return null
   }
   const minutes = parseDecimal(input)
   const seconds = minutes === null ? 0 : Math.round(minutes * 60)
   if (seconds < 1 || seconds > 365 * 24 * 3600) {
-    throw invalidField('time_limit_seconds', 'Isi durasi dalam menit, misalnya 90, atau kosongkan.')
+    throw invalidField(
+      'time_limit_seconds',
+      isEnLocale(locale)
+        ? 'Enter a duration in minutes, such as 90, or leave blank.'
+        : 'Isi durasi dalam menit, misalnya 90, atau kosongkan.',
+    )
   }
   return seconds
 }
 
-function parseMaxAttempts(input: string): number {
+function parseMaxAttempts(input: string, locale?: SiteLocale): number {
   const value = Number(input.trim())
   if (!Number.isInteger(value) || value < 1 || value > 100) {
-    throw invalidField('max_attempts', 'Isi bilangan bulat dari 1 sampai 100.')
+    throw invalidField(
+      'max_attempts',
+      isEnLocale(locale)
+        ? 'Enter a whole number from 1 to 100.'
+        : 'Isi bilangan bulat dari 1 sampai 100.',
+    )
   }
   return value
 }
 
-function parseMaxScore(input: string): number {
+function parseMaxScore(input: string, locale?: SiteLocale): number {
   const value = parseDecimal(input)
   if (value === null || value <= 0 || value > 9999.99) {
-    throw invalidField('max_score', 'Isi nilai maksimal di atas 0, misalnya 100.')
+    throw invalidField(
+      'max_score',
+      isEnLocale(locale)
+        ? 'Enter a maximum score above 0, such as 100.'
+        : 'Isi nilai maksimal di atas 0, misalnya 100.',
+    )
   }
   return value
 }
 
-function checkWindow(draft: QuizSettingsDraft): void {
+function checkWindow(draft: QuizSettingsDraft, locale?: SiteLocale): void {
   if (draft.openAt !== '' && draft.closeAt !== '' && draft.closeAt < draft.openAt) {
-    throw invalidField('close_at', 'Waktu tutup tidak boleh lebih awal daripada waktu buka.')
+    throw invalidField(
+      'close_at',
+      isEnLocale(locale)
+        ? 'Closing time cannot be earlier than opening time.'
+        : 'Waktu tutup tidak boleh lebih awal daripada waktu buka.',
+    )
   }
 }
 
@@ -86,17 +114,21 @@ export interface QuizBase {
   readonly is_visible: boolean
 }
 
-export function toCreateQuiz(base: QuizBase, draft: QuizSettingsDraft): CreateQuizRequest {
-  checkWindow(draft)
-  const timeLimit = parseTimeLimit(draft.timeLimitMinutes)
+export function toCreateQuiz(
+  base: QuizBase,
+  draft: QuizSettingsDraft,
+  locale?: SiteLocale,
+): CreateQuizRequest {
+  checkWindow(draft, locale)
+  const timeLimit = parseTimeLimit(draft.timeLimitMinutes, locale)
   return {
     ...base,
     instructions: draft.instructions,
-    max_attempts: parseMaxAttempts(draft.maxAttempts),
+    max_attempts: parseMaxAttempts(draft.maxAttempts, locale),
     shuffle_questions: draft.shuffleQuestions,
     shuffle_options: draft.shuffleOptions,
     show_results_mode: draft.showResultsMode,
-    max_score: parseMaxScore(draft.maxScore),
+    max_score: parseMaxScore(draft.maxScore, locale),
     ...(timeLimit !== null ? { time_limit_seconds: timeLimit } : {}),
     ...(draft.openAt !== '' ? { open_at: toIso(draft.openAt) } : {}),
     ...(draft.closeAt !== '' ? { close_at: toIso(draft.closeAt) } : {}),
@@ -120,24 +152,25 @@ export function toUpdateQuiz(
   draft: QuizSettingsDraft,
   originalBase: QuizBase,
   original: QuizSettingsDraft,
+  locale?: SiteLocale,
 ): UpdateQuizRequest {
-  checkWindow(draft)
+  checkWindow(draft, locale)
   const openAt = changedTime(draft.openAt, original.openAt)
   const closeAt = changedTime(draft.closeAt, original.closeAt)
   const timeLimit =
     draft.timeLimitMinutes === original.timeLimitMinutes
       ? undefined
-      : parseTimeLimit(draft.timeLimitMinutes)
+      : parseTimeLimit(draft.timeLimitMinutes, locale)
   return {
     ...(base.title !== originalBase.title ? { title: base.title } : {}),
     ...(base.summary !== originalBase.summary ? { summary: base.summary } : {}),
     ...(base.is_visible !== originalBase.is_visible ? { is_visible: base.is_visible } : {}),
     instructions: draft.instructions,
-    max_attempts: parseMaxAttempts(draft.maxAttempts),
+    max_attempts: parseMaxAttempts(draft.maxAttempts, locale),
     shuffle_questions: draft.shuffleQuestions,
     shuffle_options: draft.shuffleOptions,
     show_results_mode: draft.showResultsMode,
-    max_score: parseMaxScore(draft.maxScore),
+    max_score: parseMaxScore(draft.maxScore, locale),
     ...(timeLimit !== undefined ? { time_limit_seconds: timeLimit } : {}),
     ...(openAt !== undefined ? { open_at: openAt } : {}),
     ...(closeAt !== undefined ? { close_at: closeAt } : {}),

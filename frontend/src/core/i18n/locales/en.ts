@@ -1,6 +1,14 @@
+import { activitiesEnMessages } from './activities.en.ts'
+import { coursesEnMessages } from './courses.en.ts'
+import { gradebookEnMessages } from './gradebook.en.ts'
+import { quizzesEnMessages } from './quizzes.en.ts'
 import type { TranslationDictionary } from './id.ts'
 
 export const enMessages: TranslationDictionary = {
+  ...coursesEnMessages,
+  ...activitiesEnMessages,
+  ...gradebookEnMessages,
+  ...quizzesEnMessages,
   // Common
   'common.save': 'Save',
   'common.saveChanges': 'Save changes',

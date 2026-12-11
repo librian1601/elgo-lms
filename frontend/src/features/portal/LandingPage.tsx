@@ -1,9 +1,18 @@
-import { Award, BookOpen, CalendarDays, ClipboardList, Timer } from 'lucide-react'
+import {
+  Award,
+  BookOpen,
+  CalendarDays,
+  ClipboardList,
+  Compass,
+  LayoutDashboard,
+  LogIn,
+  Timer,
+} from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { useHealthQuery } from '../../api/client.ts'
 import { CampusStudyDoodle } from '../../components/illustrations/index.ts'
-import { StatusIndicator } from '../../components/ui/index.ts'
+import { StatusIndicator, cn } from '../../components/ui/index.ts'
 import { useAuthStore } from '../../core/auth/index.ts'
 import { useI18n } from '../../core/i18n/index.ts'
 import type { TranslationKey } from '../../core/i18n/index.ts'
@@ -33,6 +42,7 @@ interface PortalServiceDef {
   readonly titleKey: TranslationKey
   readonly descKey: TranslationKey
   readonly icon: typeof BookOpen
+  readonly tintClass: string
 }
 
 const PORTAL_ANNOUNCEMENTS: readonly PortalAnnouncementDef[] = [
@@ -94,24 +104,28 @@ const PORTAL_SERVICES: readonly PortalServiceDef[] = [
     titleKey: 'home.serviceClassesTitle',
     descKey: 'home.serviceClassesDesc',
     icon: BookOpen,
+    tintClass: 'bg-activity-page-bg text-activity-page-fg',
   },
   {
     id: 'assignments',
     titleKey: 'home.serviceAssignmentsTitle',
     descKey: 'home.serviceAssignmentsDesc',
     icon: ClipboardList,
+    tintClass: 'bg-activity-assignment-bg text-activity-assignment-fg',
   },
   {
     id: 'realtime-exams',
     titleKey: 'home.serviceExamsTitle',
     descKey: 'home.serviceExamsDesc',
     icon: Timer,
+    tintClass: 'bg-activity-quiz-bg text-activity-quiz-fg',
   },
   {
     id: 'grades',
     titleKey: 'home.serviceGradesTitle',
     descKey: 'home.serviceGradesDesc',
     icon: Award,
+    tintClass: 'bg-activity-resource-bg text-activity-resource-fg',
   },
 ]
 
@@ -123,8 +137,6 @@ export function LandingPage() {
 
   const institutionName = theme.institution_name.trim() || 'elgo-lms'
   const isAuthenticated = status === 'authenticated'
-  const ctaHref = isAuthenticated ? '/dashboard' : '/login'
-  const ctaLabel = isAuthenticated ? t('home.openDashboard') : t('home.signIn')
 
   const landingContext = useMemo(
     () => ({
@@ -139,11 +151,11 @@ export function LandingPage() {
 
   return (
     <div className="flex flex-1 flex-col bg-bg text-foreground">
-      {/* Hero: 2-column responsive editorial opening */}
+      {/* Hero: Warm Studio Campus 2-column opening */}
       <section className="mx-auto w-full max-w-6xl px-5 py-14 sm:px-8 sm:py-20">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 text-sm text-text-muted">
+            <div className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-3 py-1 text-xs font-medium text-text-muted shadow-sm">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
               <span>{t('home.semesterLabel')}</span>
             </div>
@@ -157,16 +169,47 @@ export function LandingPage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                to={ctaHref}
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-primary bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:border-primary-hover hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <span>{ctaLabel}</span>
-              </Link>
+              {isAuthenticated ? (
+                <>
+                  <Link
+                    to="/dashboard"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-primary bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:border-primary-hover hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
+                    <span>{t('home.openDashboard')}</span>
+                  </Link>
+
+                  <Link
+                    to="/my-courses"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <BookOpen className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <span>{t('home.openMyCourses')}</span>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-primary bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-colors hover:border-primary-hover hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <LogIn className="h-4 w-4" aria-hidden="true" />
+                    <span>{t('home.signIn')}</span>
+                  </Link>
+
+                  <Link
+                    to="/courses"
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    <Compass className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <span>{t('home.browseCatalog')}</span>
+                  </Link>
+                </>
+              )}
 
               <a
                 href="#pengumuman"
-                className="inline-flex h-10 items-center justify-center rounded-sm border border-border bg-surface px-4 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex h-10 items-center justify-center rounded-sm px-3 text-sm font-medium text-text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 {t('home.viewAnnouncements')}
               </a>
@@ -179,11 +222,14 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Announcements & Active Semester Agenda */}
+      {/* Featured Public Catalog with Deterministic CourseCover Cards */}
+      <PublicCatalogSection />
+
+      {/* Announcements & Active Semester Agenda — Tactile Elevated Cards on Studio Canvas */}
       <section id="pengumuman" className="border-t border-border">
         <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-12">
-            <div className="space-y-6 lg:col-span-7">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+            <div className="space-y-5 rounded-md border border-border bg-surface p-6 shadow-card sm:p-7 lg:col-span-7">
               <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
                 <h2 className="font-display text-2xl font-medium tracking-tight text-foreground">
                   {t('home.announcementsTitle')}
@@ -238,7 +284,7 @@ export function LandingPage() {
 
             <aside
               aria-label={t('home.agendaTitle')}
-              className="space-y-6 lg:col-span-5 lg:border-s lg:border-border lg:ps-10"
+              className="space-y-5 rounded-md border border-border bg-surface p-6 shadow-card sm:p-7 lg:col-span-5"
             >
               <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
                 <h2 className="flex items-center gap-2 font-display text-2xl font-medium tracking-tight text-foreground">
@@ -297,9 +343,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <PublicCatalogSection />
-
-      {/* Core Portal Services */}
+      {/* Core Portal Services — Tactile Cards with Activity Soft Tints */}
       <section className="border-t border-border">
         <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
           <div className="max-w-xl space-y-2">
@@ -311,14 +355,23 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-x-8 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-9 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {PORTAL_SERVICES.map((service) => {
               const Icon = service.icon
               return (
-                <div key={service.id} className="space-y-3 border-t border-border pt-5">
+                <article
+                  key={service.id}
+                  className={cn(
+                    'space-y-3 rounded-md border border-border bg-surface p-5 shadow-card',
+                    'transition-[transform,box-shadow] duration-150 motion-reduce:transition-none hover:-translate-y-0.5 hover:shadow-card-hover',
+                  )}
+                >
                   <span
                     aria-hidden="true"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-sm bg-accent-soft text-accent-foreground"
+                    className={cn(
+                      'inline-flex h-9 w-9 items-center justify-center rounded-sm',
+                      service.tintClass,
+                    )}
                   >
                     <Icon className="h-4 w-4" />
                   </span>
@@ -326,7 +379,7 @@ export function LandingPage() {
                     {t(service.titleKey)}
                   </h3>
                   <p className="text-sm leading-relaxed text-text-muted">{t(service.descKey)}</p>
-                </div>
+                </article>
               )
             })}
           </div>

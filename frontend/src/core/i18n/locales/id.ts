@@ -1,4 +1,13 @@
+import { activitiesIdMessages } from './activities.id.ts'
+import { coursesIdMessages } from './courses.id.ts'
+import { gradebookIdMessages } from './gradebook.id.ts'
+import { quizzesIdMessages } from './quizzes.id.ts'
+
 export const idMessages = {
+  ...coursesIdMessages,
+  ...activitiesIdMessages,
+  ...gradebookIdMessages,
+  ...quizzesIdMessages,
   // Common
   'common.save': 'Simpan',
   'common.saveChanges': 'Simpan perubahan',

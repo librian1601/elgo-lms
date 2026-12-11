@@ -13,60 +13,27 @@ import {
   TableHeaderCell,
   TableRow,
 } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { formatDateTime, formatScore } from '../../activities/utils/format.ts'
 import { ConfirmDialog } from '../../courses/components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useStartAttemptMutation } from '../hooks/useQuizQueries.ts'
 import type { AttemptSummary, QuizDetail } from '../types.ts'
-import { ATTEMPT_STATUS, attemptRoute, formatDuration, isFinalStatus } from '../utils/format.ts'
+import {
+  attemptRoute,
+  formatDuration,
+  getAttemptStatusMeta,
+  isFinalStatus,
+} from '../utils/format.ts'
 
 export type QuizWindow = 'upcoming' | 'open' | 'closed'
-
-const START_ERRORS_BY_STATUS: Readonly<Record<number, string>> = {
-  403: 'Kuis hanya bisa dikerjakan peserta yang terdaftar aktif di kelas ini.',
-}
-
-const START_ERRORS_BY_CODE: Readonly<Record<string, string>> = {
-  quiz_not_open: 'Kuis belum dibuka. Coba lagi saat waktunya tiba.',
-  quiz_closed: 'Kuis sudah ditutup.',
-  no_attempts_left: 'Kesempatan mengerjakan kuis ini sudah habis.',
-  quiz_empty: 'Kuis ini belum memiliki soal.',
-  attempt_closed: 'Percobaan sebelumnya sedang ditutup. Coba lagi beberapa detik lagi.',
-}
 
 function isRunning(attempt: AttemptSummary, now: number): boolean {
   return (
     attempt.status === 'in_progress' &&
     (attempt.deadline_at === undefined || Date.parse(attempt.deadline_at) > now)
   )
-}
-
-/** Why a new attempt cannot start, or null when it can. */
-function startBlocker(quiz: QuizDetail, opening: QuizWindow, used: number): string | null {
-  if (quiz.question_count === 0) {
-    return 'Pengajar belum menambahkan soal ke kuis ini.'
-  }
-  if (opening === 'upcoming' && quiz.open_at !== undefined) {
-    return `Kuis dibuka pada ${formatDateTime(quiz.open_at)}.`
-  }
-  if (opening === 'closed') {
-    return 'Kuis sudah ditutup.'
-  }
-  if (used >= quiz.max_attempts) {
-    return 'Kesempatan mengerjakan kuis ini sudah habis.'
-  }
-  return null
-}
-
-function scoreText(attempt: AttemptSummary): string {
-  if (attempt.score !== undefined) {
-    return `${formatScore(attempt.score)} / ${formatScore(attempt.max_score)}`
-  }
-  if (attempt.status === 'grading') {
-    return 'Menunggu esai dinilai'
-  }
-  return isFinalStatus(attempt.status) ? 'Belum ditampilkan' : '–'
 }
 
 export interface QuizTakerPanelProps {
@@ -78,6 +45,7 @@ export interface QuizTakerPanelProps {
 
 /** A student's side of a quiz: start or resume, and earlier attempts. */
 export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelProps) {
+  const { t, locale, formatNumber } = useI18n()
   const navigate = useNavigate()
   const start = useStartAttemptMutation(quiz.id)
   const [confirming, setConfirming] = useState(false)
@@ -85,8 +53,41 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
   const attempts = [...quiz.my_attempts].sort((a, b) => b.attempt_number - a.attempt_number)
   const running = attempts.find((attempt) => isRunning(attempt, now))
   const used = attempts.reduce((highest, attempt) => Math.max(highest, attempt.attempt_number), 0)
-  const blocker = running === undefined ? startBlocker(quiz, opening, used) : null
   const left = Math.max(0, quiz.max_attempts - used)
+
+  const startErrorsByStatus: Readonly<Record<number, string>> = {
+    403: t('quiz.taker.err403'),
+  }
+  const startErrorsByCode: Readonly<Record<string, string>> = {
+    quiz_not_open: t('quiz.taker.errNotOpen'),
+    quiz_closed: t('quiz.taker.errClosed'),
+    no_attempts_left: t('quiz.taker.errNoAttempts'),
+    quiz_empty: t('quiz.taker.errEmpty'),
+    attempt_closed: t('quiz.taker.errAttemptClosed'),
+  }
+
+  let blocker: string | null = null
+  if (running === undefined) {
+    if (quiz.question_count === 0) {
+      blocker = t('quiz.taker.blockerEmpty')
+    } else if (opening === 'upcoming' && quiz.open_at !== undefined) {
+      blocker = t('quiz.taker.blockerUpcoming', { date: formatDateTime(quiz.open_at, locale) })
+    } else if (opening === 'closed') {
+      blocker = t('quiz.taker.blockerClosed')
+    } else if (used >= quiz.max_attempts) {
+      blocker = t('quiz.taker.blockerExhausted')
+    }
+  }
+
+  const scoreText = (attempt: AttemptSummary): string => {
+    if (attempt.score !== undefined) {
+      return `${formatScore(attempt.score, locale)} / ${formatScore(attempt.max_score, locale)}`
+    }
+    if (attempt.status === 'grading') {
+      return t('quiz.taker.scoreAwaitingEssay')
+    }
+    return isFinalStatus(attempt.status) ? t('quiz.taker.scoreHidden') : '–'
+  }
 
   /** The server resumes an open attempt rather than starting another. */
   const enter = async () => {
@@ -108,7 +109,7 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
     try {
       await enter()
     } catch (cause: unknown) {
-      setError(toFormError(cause, START_ERRORS_BY_STATUS, START_ERRORS_BY_CODE).message)
+      setError(toFormError(cause, startErrorsByStatus, startErrorsByCode, locale).message)
     }
   }
 
@@ -116,12 +117,16 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
     <section aria-labelledby="attempt-heading" className="space-y-4 border-t border-border pt-6">
       <div className="space-y-1">
         <h2 id="attempt-heading" className="font-display text-xl font-semibold text-foreground">
-          Kerjakan Kuis
+          {t('quiz.taker.title')}
         </h2>
         <p className="text-sm text-text-muted">
           {running !== undefined
-            ? 'Anda punya ujian yang belum selesai. Waktunya tetap berjalan meski halaman ditutup.'
-            : blocker ?? `Sisa kesempatan: ${left} dari ${quiz.max_attempts}.`}
+            ? t('quiz.taker.runningNote')
+            : blocker ??
+              t('quiz.taker.attemptsLeft', {
+                left: formatNumber(left),
+                max: formatNumber(quiz.max_attempts),
+              })}
         </p>
       </div>
 
@@ -130,39 +135,41 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
       {running !== undefined ? (
         <Button variant="primary" loading={start.isPending} onClick={() => void resume()}>
           <Play className="h-4 w-4" aria-hidden="true" />
-          <span>{start.isPending ? 'Membuka ujian…' : 'Lanjutkan Ujian'}</span>
+          <span>{start.isPending ? t('quiz.taker.openingExam') : t('quiz.taker.resumeExam')}</span>
         </Button>
       ) : (
         blocker === null && (
           <Button variant="primary" onClick={() => setConfirming(true)}>
             <Play className="h-4 w-4" aria-hidden="true" />
-            <span>Mulai Ujian</span>
+            <span>{t('quiz.taker.startExam')}</span>
           </Button>
         )
       )}
 
       {attempts.length > 0 && (
         <div className="space-y-2 pt-2">
-          <h3 className="text-sm font-medium text-foreground">Riwayat percobaan</h3>
+          <h3 className="text-sm font-medium text-foreground">{t('quiz.taker.historyTitle')}</h3>
           <Table>
             <TableHead>
               <TableRow>
-                <TableHeaderCell>Percobaan</TableHeaderCell>
-                <TableHeaderCell>Dimulai</TableHeaderCell>
-                <TableHeaderCell>Status</TableHeaderCell>
-                <TableHeaderCell>Nilai</TableHeaderCell>
-                <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+                <TableHeaderCell>{t('quiz.taker.colAttempt')}</TableHeaderCell>
+                <TableHeaderCell>{t('quiz.taker.colStarted')}</TableHeaderCell>
+                <TableHeaderCell>{t('quiz.taker.colStatus')}</TableHeaderCell>
+                <TableHeaderCell>{t('quiz.taker.colScore')}</TableHeaderCell>
+                <TableHeaderCell className="text-end">{t('quiz.taker.colAction')}</TableHeaderCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {attempts.map((attempt) => {
-                const status = ATTEMPT_STATUS[attempt.status]
+                const status = getAttemptStatusMeta(attempt.status, locale)
                 const live = isRunning(attempt, now)
                 return (
                   <TableRow key={attempt.id}>
-                    <TableCell mono>ke-{attempt.attempt_number}</TableCell>
-                    <TableCell mono className="whitespace-nowrap text-text-muted">
-                      {formatDateTime(attempt.started_at)}
+                    <TableCell mono>
+                      {t('quiz.attemptNumber', { number: attempt.attempt_number })}
+                    </TableCell>
+                    <TableCell className="text-xs whitespace-nowrap text-text-muted tabular-nums">
+                      {formatDateTime(attempt.started_at, locale)}
                     </TableCell>
                     <TableCell>
                       <StatusIndicator label={status.label} tone={status.tone} />
@@ -174,14 +181,16 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
                     >
                       {scoreText(attempt)}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {!live && (
                         <Link
                           to={attemptRoute(courseId, quiz.id, attempt.id)}
-                          aria-label={`Lihat hasil percobaan ke-${attempt.attempt_number}`}
+                          aria-label={t('quiz.taker.viewResultAria', {
+                            number: attempt.attempt_number,
+                          })}
                           className={buttonClassName('ghost', 'sm')}
                         >
-                          Lihat hasil
+                          {t('quiz.taker.viewResult')}
                         </Link>
                       )}
                     </TableCell>
@@ -195,23 +204,27 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
 
       {confirming && (
         <ConfirmDialog
-          title="Mulai ujian sekarang?"
-          confirmLabel="Mulai"
-          pendingLabel="Menyiapkan ujian…"
+          title={t('quiz.taker.confirmTitle')}
+          confirmLabel={t('quiz.taker.confirmSubmit')}
+          pendingLabel={t('quiz.taker.confirmPending')}
           tone="primary"
-          errorByStatus={START_ERRORS_BY_STATUS}
-          errorByCode={START_ERRORS_BY_CODE}
+          errorByStatus={startErrorsByStatus}
+          errorByCode={startErrorsByCode}
           onConfirm={enter}
           onClose={() => setConfirming(false)}
         >
           <p>
             {quiz.time_limit_seconds !== undefined
-              ? `Waktu ${formatDuration(quiz.time_limit_seconds)} mulai berjalan begitu Anda menekan Mulai, dan tidak berhenti meski halaman ditutup.`
-              : 'Kuis ini tanpa batas waktu, tetapi tetap harus dikumpulkan sebelum kuis ditutup.'}
+              ? t('quiz.taker.confirmTimedBody', {
+                  duration: formatDuration(quiz.time_limit_seconds, locale),
+                })
+              : t('quiz.taker.confirmUntimedBody')}
           </p>
           <p className="text-text-muted">
-            Ini percobaan ke-{used + 1} dari {quiz.max_attempts}. Jawaban tersimpan otomatis, juga
-            saat koneksi terputus.
+            {t('quiz.taker.confirmAttemptNote', {
+              next: formatNumber(used + 1),
+              max: formatNumber(quiz.max_attempts),
+            })}
           </p>
         </ConfirmDialog>
       )}

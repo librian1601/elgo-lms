@@ -1,3 +1,4 @@
+import { useI18n } from '../../../core/i18n/index.ts'
 import { StudentGradebook } from './StudentGradebook.tsx'
 import { TeacherGradebook } from './TeacherGradebook.tsx'
 
@@ -9,12 +10,13 @@ export interface GradebookPanelProps {
   readonly canEdit: boolean
 }
 
-/** The course's Nilai tab. The server decides again on every request. */
+/** The course's Grades tab. The server decides again on every request. */
 export function GradebookPanel({ courseId, courseCode, canViewAll, canEdit }: GradebookPanelProps) {
+  const { t } = useI18n()
   return (
     <section aria-labelledby="gradebook-heading" className="space-y-6">
       <h2 id="gradebook-heading" className="sr-only">
-        Nilai
+        {t('gradebook.heading')}
       </h2>
       {canViewAll ? (
         <TeacherGradebook courseId={courseId} courseCode={courseCode} canEdit={canEdit} />

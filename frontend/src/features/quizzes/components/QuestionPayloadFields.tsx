@@ -1,6 +1,7 @@
 import { Plus, X } from 'lucide-react'
 import { useId } from 'react'
 import { Button, Checkbox, cn, RadioGroup, Select, Textarea } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { optionLetter } from '../utils/format.ts'
 import { MAX_OPTIONS, nextOptionId } from '../utils/questionDraft.ts'
 import type { OptionDraft, QuestionDraft } from '../utils/questionDraft.ts'
@@ -10,11 +11,6 @@ export interface QuestionPayloadFieldsProps {
   readonly onChange: (changes: Partial<QuestionDraft>) => void
   readonly errors: Readonly<Record<string, string>>
 }
-
-const SCORING_OPTIONS = [
-  { value: 'all_or_nothing', label: 'Semua atau tidak sama sekali' },
-  { value: 'partial', label: 'Sebagian (benar menambah, salah mengurangi)' },
-]
 
 function FieldError({ id, message }: { readonly id: string; readonly message: string | undefined }) {
   if (message === undefined || message === '') {
@@ -29,6 +25,7 @@ function FieldError({ id, message }: { readonly id: string; readonly message: st
 
 /** The options of an mcq or multi_select question, each marked right or not. */
 function OptionsEditor({ draft, onChange, errors }: QuestionPayloadFieldsProps) {
+  const { t } = useI18n()
   const id = useId()
   const multiple = draft.kind === 'multi_select'
   const error =
@@ -40,7 +37,9 @@ function OptionsEditor({ draft, onChange, errors }: QuestionPayloadFieldsProps) 
     onChange({
       options,
       correctOptionId:
-        draft.correctOptionId !== null && ids.has(draft.correctOptionId) ? draft.correctOptionId : null,
+        draft.correctOptionId !== null && ids.has(draft.correctOptionId)
+          ? draft.correctOptionId
+          : null,
       correctOptionIds: draft.correctOptionIds.filter((correct) => ids.has(correct)),
     })
   }
@@ -58,12 +57,15 @@ function OptionsEditor({ draft, onChange, errors }: QuestionPayloadFieldsProps) 
   }
 
   return (
-    <fieldset className="space-y-2" aria-describedby={error !== undefined ? `${id}-error` : undefined}>
-      <legend className="text-sm font-medium text-foreground">Opsi jawaban</legend>
+    <fieldset
+      className="space-y-2"
+      aria-describedby={error !== undefined ? `${id}-error` : undefined}
+    >
+      <legend className="text-sm font-medium text-foreground">
+        {t('quiz.payload.optionsLegend')}
+      </legend>
       <p className="text-xs text-text-muted">
-        {multiple
-          ? 'Centang setiap opsi yang benar. Opsi kosong diabaikan.'
-          : 'Pilih satu opsi yang benar. Opsi kosong diabaikan.'}
+        {multiple ? t('quiz.payload.optionsHintMulti') : t('quiz.payload.optionsHintSingle')}
       </p>
       <ol className="divide-y divide-border border-y border-border">
         {draft.options.map((option, index) => {
@@ -73,7 +75,7 @@ function OptionsEditor({ draft, onChange, errors }: QuestionPayloadFieldsProps) 
             : draft.correctOptionId === option.id
           return (
             <li key={option.id} className="flex items-center gap-2 py-2">
-              <label className="flex shrink-0 cursor-pointer items-center gap-2 py-1 pr-1">
+              <label className="flex shrink-0 cursor-pointer items-center gap-2 py-1 pe-1">
                 <input
                   type={multiple ? 'checkbox' : 'radio'}
                   name={`${id}-correct`}
@@ -81,18 +83,18 @@ function OptionsEditor({ draft, onChange, errors }: QuestionPayloadFieldsProps) 
                   onChange={() => toggleCorrect(option.id)}
                   className="h-4 w-4 cursor-pointer accent-primary"
                 />
-                <span className="sr-only">Opsi {letter} benar</span>
+                <span className="sr-only">{t('quiz.payload.optionCorrectSr', { letter })}</span>
                 <span aria-hidden="true" className="w-5 font-mono text-sm text-text-muted">
                   {letter}
                 </span>
               </label>
               <input
-                aria-label={`Teks opsi ${letter}`}
+                aria-label={t('quiz.payload.optionTextAria', { letter })}
                 name={`option-${option.id}`}
                 value={option.text}
                 maxLength={2000}
                 autoComplete="off"
-                placeholder={`Opsi ${letter}…`}
+                placeholder={t('quiz.payload.optionPlaceholder', { letter })}
                 onChange={(event) =>
                   setOptions(
                     draft.options.map((item) =>
@@ -110,7 +112,7 @@ function OptionsEditor({ draft, onChange, errors }: QuestionPayloadFieldsProps) 
                 variant="ghost"
                 size="sm"
                 className="shrink-0 px-2"
-                aria-label={`Hapus opsi ${letter}`}
+                aria-label={t('quiz.payload.removeOptionAria', { letter })}
                 disabled={draft.options.length <= 2}
                 onClick={() => setOptions(draft.options.filter((item) => item.id !== option.id))}
               >
@@ -124,14 +126,14 @@ function OptionsEditor({ draft, onChange, errors }: QuestionPayloadFieldsProps) 
       <Button
         variant="ghost"
         size="sm"
-        className="-ml-2.5"
+        className="-ms-2.5"
         disabled={draft.options.length >= MAX_OPTIONS}
         onClick={() =>
           setOptions([...draft.options, { id: nextOptionId(draft.options), text: '' }])
         }
       >
         <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Tambah opsi</span>
+        <span>{t('quiz.payload.addOption')}</span>
       </Button>
     </fieldset>
   )
@@ -139,8 +141,14 @@ function OptionsEditor({ draft, onChange, errors }: QuestionPayloadFieldsProps) 
 
 /** The answer key and extras of each kind of question. */
 export function QuestionPayloadFields(props: QuestionPayloadFieldsProps) {
+  const { t } = useI18n()
   const { draft, onChange, errors } = props
   const id = useId()
+
+  const scoringOptions = [
+    { value: 'all_or_nothing', label: t('quiz.payload.scoringAllOrNothing') },
+    { value: 'partial', label: t('quiz.payload.scoringPartial') },
+  ]
 
   switch (draft.kind) {
     case 'mcq':
@@ -150,10 +158,10 @@ export function QuestionPayloadFields(props: QuestionPayloadFieldsProps) {
         <>
           <OptionsEditor {...props} />
           <Select
-            label="Cara penilaian"
+            label={t('quiz.payload.scoringLabel')}
             name="scoring"
             value={draft.scoring}
-            options={SCORING_OPTIONS}
+            options={scoringOptions}
             onChange={(event) =>
               onChange({ scoring: event.target.value === 'partial' ? 'partial' : 'all_or_nothing' })
             }
@@ -165,12 +173,12 @@ export function QuestionPayloadFields(props: QuestionPayloadFieldsProps) {
       return (
         <div className="space-y-1.5">
           <RadioGroup
-            legend="Jawaban yang benar"
+            legend={t('quiz.payload.trueFalseLegend')}
             name={`${id}-truth`}
             value={draft.correctAnswer === null ? '' : draft.correctAnswer ? 'true' : 'false'}
             options={[
-              { value: 'true', label: 'Benar' },
-              { value: 'false', label: 'Salah' },
+              { value: 'true', label: t('quiz.true') },
+              { value: 'false', label: t('quiz.false') },
             ]}
             onChange={(value) => onChange({ correctAnswer: value === 'true' })}
           />
@@ -181,17 +189,17 @@ export function QuestionPayloadFields(props: QuestionPayloadFieldsProps) {
       return (
         <>
           <Textarea
-            label="Jawaban yang diterima"
+            label={t('quiz.payload.acceptedAnswersLabel')}
             name="accepted_answers"
             rows={4}
-            hint="Satu jawaban per baris. Spasi di awal dan akhir diabaikan."
+            hint={t('quiz.payload.acceptedAnswersHint')}
             value={draft.acceptedAnswers}
             onChange={(event) => onChange({ acceptedAnswers: event.target.value })}
             error={errors['payload.accepted_answers']}
             spellCheck={false}
           />
           <Checkbox
-            label="Bedakan huruf besar dan kecil"
+            label={t('quiz.payload.caseSensitiveLabel')}
             checked={draft.caseSensitive}
             onChange={(event) => onChange({ caseSensitive: event.target.checked })}
           />
@@ -201,20 +209,20 @@ export function QuestionPayloadFields(props: QuestionPayloadFieldsProps) {
       return (
         <>
           <Textarea
-            label="Panduan untuk peserta (opsional, Markdown)"
+            label={t('quiz.payload.guidanceLabel')}
             name="guidance"
             rows={4}
-            hint="Tampil di bawah soal saat ujian."
+            hint={t('quiz.payload.guidanceHint')}
             value={draft.guidance}
             onChange={(event) => onChange({ guidance: event.target.value })}
             error={errors['payload.guidance']}
             maxLength={20000}
           />
           <Textarea
-            label="Rubrik penilaian (opsional, Markdown)"
+            label={t('quiz.payload.rubricLabel')}
             name="rubric"
             rows={5}
-            hint="Hanya terlihat oleh pengajar saat menilai."
+            hint={t('quiz.payload.rubricHint')}
             value={draft.rubric}
             onChange={(event) => onChange({ rubric: event.target.value })}
             error={errors['payload.rubric']}

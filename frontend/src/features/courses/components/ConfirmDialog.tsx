@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, Dialog } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { toFormError } from '../utils/format.ts'
 import { ErrorNotice } from './Feedback.tsx'
 
@@ -29,6 +30,7 @@ export function ConfirmDialog({
   onClose,
   children,
 }: ConfirmDialogProps) {
+  const { t, locale } = useI18n()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -39,7 +41,7 @@ export function ConfirmDialog({
       await onConfirm()
       onClose()
     } catch (cause: unknown) {
-      setError(toFormError(cause, errorByStatus, errorByCode).message)
+      setError(toFormError(cause, errorByStatus, errorByCode, locale).message)
       setPending(false)
     }
   }
@@ -54,7 +56,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button onClick={onClose} disabled={pending}>
-            Batal
+            {t('common.cancel')}
           </Button>
           <Button variant={tone} loading={pending} onClick={() => void confirm()}>
             {pending ? pendingLabel : confirmLabel}

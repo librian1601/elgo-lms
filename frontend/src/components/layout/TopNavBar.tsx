@@ -192,9 +192,9 @@ export function TopNavBar({
 
             <Link
               to="/"
-              className="min-w-0 shrink-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="min-w-0 overflow-hidden rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <BrandLogo compact subtitle={brandSubtitle} />
+              <BrandLogo compact subtitle={brandSubtitle} className="max-w-full" />
             </Link>
 
             <nav

@@ -1,6 +1,7 @@
 import { StatusIndicator } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import type {
   AnswerPayload,
   AttemptQuestion,
@@ -10,11 +11,18 @@ import type {
 } from '../types.ts'
 import { isAnswered, optionLetter } from '../utils/format.ts'
 
-function OptionLine({ options, id }: { readonly options: readonly QuestionOption[]; readonly id: string }) {
+function OptionLine({
+  options,
+  id,
+}: {
+  readonly options: readonly QuestionOption[]
+  readonly id: string
+}) {
+  const { t } = useI18n()
   const index = options.findIndex((option) => option.id === id)
   const option = options[index]
   if (option === undefined) {
-    return <p className="text-sm text-text-muted">Opsi sudah tidak tersedia.</p>
+    return <p className="text-sm text-text-muted">{t('quiz.answer.optionUnavailable')}</p>
   }
   return (
     <div className="flex items-start gap-2">
@@ -54,8 +62,9 @@ export function AnswerText({
   readonly question: AttemptQuestion
   readonly answer: AnswerPayload | undefined
 }) {
+  const { t } = useI18n()
   if (answer === undefined || !isAnswered(answer)) {
-    return <p className="text-sm text-text-muted">Tidak dijawab.</p>
+    return <p className="text-sm text-text-muted">{t('quiz.answer.unanswered')}</p>
   }
   const options = question.options ?? []
   switch (question.kind) {
@@ -66,7 +75,11 @@ export function AnswerText({
     case 'multi_select':
       return <OptionList options={options} ids={answer.option_ids ?? []} />
     case 'true_false':
-      return <p className="text-base text-foreground">{answer.value === true ? 'Benar' : 'Salah'}</p>
+      return (
+        <p className="text-base text-foreground">
+          {answer.value === true ? t('quiz.true') : t('quiz.false')}
+        </p>
+      )
     case 'short_answer':
     case 'essay':
       return <SafeContent content={answer.text ?? ''} format="text" className="text-base" />
@@ -81,6 +94,7 @@ export function AnswerKeyText({
   readonly question: AttemptQuestion
   readonly answerKey: QuestionPayload
 }) {
+  const { t } = useI18n()
   const options = question.options ?? []
   switch (question.kind) {
     case 'mcq':
@@ -93,14 +107,16 @@ export function AnswerKeyText({
           <OptionList options={options} ids={answerKey.correct_option_ids ?? []} />
           <p className="text-xs text-text-muted">
             {answerKey.scoring === 'partial'
-              ? 'Dinilai sebagian: pilihan benar menambah, pilihan salah mengurangi.'
-              : 'Poin penuh hanya jika semua pilihan tepat.'}
+              ? t('quiz.answer.partialScoringHint')
+              : t('quiz.answer.allOrNothingHint')}
           </p>
         </div>
       )
     case 'true_false':
       return answerKey.correct_answer === undefined ? null : (
-        <p className="text-base text-foreground">{answerKey.correct_answer ? 'Benar' : 'Salah'}</p>
+        <p className="text-base text-foreground">
+          {answerKey.correct_answer ? t('quiz.true') : t('quiz.false')}
+        </p>
       )
     case 'short_answer':
       return (
@@ -114,8 +130,8 @@ export function AnswerKeyText({
           </ul>
           <p className="text-xs text-text-muted">
             {answerKey.case_sensitive === true
-              ? 'Huruf besar dan kecil dibedakan.'
-              : 'Huruf besar dan kecil tidak dibedakan.'}
+              ? t('quiz.answer.caseSensitive')
+              : t('quiz.answer.caseInsensitive')}
           </p>
         </div>
       )
@@ -132,30 +148,31 @@ export function ResponseOutcome({
   readonly question: AttemptQuestion
   readonly response: AttemptResponse | undefined
 }) {
+  const { t } = useI18n()
   let label: string
   let tone: StatusTone
   if (question.kind === 'essay') {
     if (response === undefined || !isAnswered(response.answer_payload)) {
-      label = 'Tidak dijawab'
+      label = t('quiz.outcome.unanswered')
       tone = 'neutral'
     } else if (response.points_awarded === undefined) {
-      label = 'Menunggu penilaian pengajar'
+      label = t('quiz.outcome.awaitingEssay')
       tone = 'warning'
     } else {
-      label = 'Sudah dinilai'
+      label = t('quiz.outcome.graded')
       tone = 'success'
     }
   } else if (response?.is_correct === true) {
-    label = 'Benar'
+    label = t('quiz.outcome.correct')
     tone = 'success'
   } else if (response === undefined || !isAnswered(response.answer_payload)) {
-    label = 'Tidak dijawab'
+    label = t('quiz.outcome.unanswered')
     tone = 'neutral'
   } else if (response.points_awarded !== undefined && response.points_awarded > 0) {
-    label = 'Benar sebagian'
+    label = t('quiz.outcome.partial')
     tone = 'warning'
   } else {
-    label = 'Salah'
+    label = t('quiz.outcome.incorrect')
     tone = 'danger'
   }
   return <StatusIndicator label={label} tone={tone} />

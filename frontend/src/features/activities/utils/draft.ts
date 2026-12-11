@@ -1,3 +1,4 @@
+import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { EMPTY_QUIZ_SETTINGS, toCreateQuiz } from '../../quizzes/utils/quizDraft.ts'
 import type { QuizSettingsDraft } from '../../quizzes/utils/quizDraft.ts'
 import type { ActivityChange, NewActivityInput } from '../hooks/useActivityQueries.ts'
@@ -14,6 +15,16 @@ import {
   parseDecimal,
   toLocalInput,
 } from './format.ts'
+
+function resolveLocale(locale?: SiteLocale): SiteLocale {
+  if (locale !== undefined) {
+    return locale
+  }
+  if (typeof document !== 'undefined' && document.documentElement.lang === 'en') {
+    return 'en'
+  }
+  return 'id'
+}
 
 export type DraftType = 'file' | 'url' | 'page' | 'assignment' | 'quiz'
 
@@ -91,35 +102,53 @@ export function draftFromAssignment(assignment: AssignmentDetail): ActivityDraft
   }
 }
 
-function parseMaxScore(input: string): number {
+function parseMaxScore(input: string, locale?: SiteLocale): number {
   const value = parseDecimal(input)
   if (value === null) {
-    throw invalidField('max_score', 'Isi nilai maksimal dengan angka, misalnya 100.')
+    const isEn = resolveLocale(locale) === 'en'
+    throw invalidField(
+      'max_score',
+      isEn
+        ? 'Enter a number for the maximum score, such as 100.'
+        : 'Isi nilai maksimal dengan angka, misalnya 100.',
+    )
   }
   return value
 }
 
-function parseMaxFileBytes(input: string): number {
+function parseMaxFileBytes(input: string, locale?: SiteLocale): number {
   const value = parseDecimal(input)
   const bytes = value === null ? 0 : Math.round(value * BYTES_PER_MB)
   if (bytes < 1 || bytes > MAX_UPLOAD_BYTES) {
-    throw invalidField('max_file_size_bytes', 'Isi batas ukuran antara 0 dan 25 MB.')
+    const isEn = resolveLocale(locale) === 'en'
+    throw invalidField(
+      'max_file_size_bytes',
+      isEn ? 'Enter a size limit between 0 and 25 MB.' : 'Isi batas ukuran antara 0 dan 25 MB.',
+    )
   }
   return bytes
 }
 
 const toIso = (local: string): string => new Date(local).toISOString()
 
-export function toNewActivity(draft: ActivityDraft): NewActivityInput {
+export function toNewActivity(draft: ActivityDraft, locale?: SiteLocale): NewActivityInput {
+  const active = resolveLocale(locale)
+  const isEn = active === 'en'
   const base = { title: draft.title, summary: draft.summary, is_visible: draft.isVisible }
 
   switch (draft.type) {
     case 'file': {
       if (draft.file === null) {
-        throw invalidField('file', 'Pilih file yang akan diunggah.')
+        throw invalidField(
+          'file',
+          isEn ? 'Select a file to upload.' : 'Pilih file yang akan diunggah.',
+        )
       }
       if (draft.file.size > MAX_UPLOAD_BYTES) {
-        throw invalidField('file', 'Ukuran file maksimal 25 MB.')
+        throw invalidField(
+          'file',
+          isEn ? 'Maximum file size is 25 MB.' : 'Ukuran file maksimal 25 MB.',
+        )
       }
       return { type: 'file', body: { ...base, file: draft.file } }
     }
@@ -137,14 +166,14 @@ export function toNewActivity(draft: ActivityDraft): NewActivityInput {
           ...base,
           instructions: draft.instructions,
           submission_type: draft.submissionType,
-          max_score: parseMaxScore(draft.maxScore),
+          max_score: parseMaxScore(draft.maxScore, active),
           allow_late: draft.allowLate,
           ...(draft.dueAt !== '' ? { due_at: toIso(draft.dueAt) } : {}),
           ...(draft.allowLate && draft.lateCutoffAt !== ''
             ? { late_cutoff_at: toIso(draft.lateCutoffAt) }
             : {}),
           ...(draft.submissionType !== 'text'
-            ? { max_file_size_bytes: parseMaxFileBytes(draft.maxFileMb) }
+            ? { max_file_size_bytes: parseMaxFileBytes(draft.maxFileMb, active) }
             : {}),
         },
       }
@@ -165,7 +194,9 @@ export function toActivityChange(
   id: string,
   draft: ActivityDraft,
   original: ActivityDraft,
+  locale?: SiteLocale,
 ): ActivityChange {
+  const active = resolveLocale(locale)
   const base = { title: draft.title, summary: draft.summary, is_visible: draft.isVisible }
 
   if (draft.type === 'assignment') {
@@ -181,12 +212,12 @@ export function toActivityChange(
         ...base,
         instructions: draft.instructions,
         submission_type: draft.submissionType,
-        max_score: parseMaxScore(draft.maxScore),
+        max_score: parseMaxScore(draft.maxScore, active),
         allow_late: draft.allowLate,
         ...(dueAt !== undefined ? { due_at: dueAt } : {}),
         ...(lateCutoffAt !== undefined ? { late_cutoff_at: lateCutoffAt } : {}),
         ...(draft.submissionType !== 'text' && draft.maxFileMb !== original.maxFileMb
-          ? { max_file_size_bytes: parseMaxFileBytes(draft.maxFileMb) }
+          ? { max_file_size_bytes: parseMaxFileBytes(draft.maxFileMb, active) }
           : {}),
       },
     }

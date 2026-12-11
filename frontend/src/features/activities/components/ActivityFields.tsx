@@ -1,7 +1,9 @@
 import { Checkbox, FileInput, Input, Select, Textarea } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { QuizSettingsFields } from '../../quizzes/components/QuizSettingsFields.tsx'
+import type { SubmissionType } from '../types.ts'
 import type { ActivityDraft } from '../utils/draft.ts'
-import { SUBMISSION_TYPE_LABELS } from '../utils/format.ts'
+import { getSubmissionTypeLabel } from '../utils/format.ts'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -10,10 +12,7 @@ const FORMAT_OPTIONS = [
   { value: 'html', label: 'HTML' },
 ]
 
-const SUBMISSION_TYPE_OPTIONS = Object.entries(SUBMISSION_TYPE_LABELS).map(([value, label]) => ({
-  value,
-  label,
-}))
+const SUBMISSION_TYPES: readonly SubmissionType[] = ['both', 'text', 'file']
 
 export interface ActivityFieldsProps {
   readonly draft: ActivityDraft
@@ -24,13 +23,15 @@ export interface ActivityFieldsProps {
 }
 
 export function ActivityFields({ draft, onChange, errors, editing }: ActivityFieldsProps) {
+  const { t } = useI18n()
+
   return (
     <>
       {draft.type === 'file' && !editing && (
         <FileInput
-          label="File materi"
+          label={t('activity.field.file')}
           name="file"
-          hint="Maksimal 25 MB."
+          hint={t('activity.field.fileHint')}
           error={errors['file']}
           onFileChange={(file) =>
             onChange(
@@ -42,13 +43,11 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
         />
       )}
       {draft.type === 'file' && editing && (
-        <p className="text-sm text-text-muted">
-          File tidak dapat diganti. Untuk memakai file lain, hapus materi ini lalu unggah yang baru.
-        </p>
+        <p className="text-sm text-text-muted">{t('activity.edit.fileImmutable')}</p>
       )}
 
       <Input
-        label="Judul"
+        label={t('activity.field.title')}
         name="title"
         value={draft.title}
         onChange={(event) => onChange({ title: event.target.value })}
@@ -60,13 +59,13 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
 
       {draft.type === 'url' && (
         <Input
-          label="Alamat tautan"
+          label={t('activity.field.url')}
           name="external_url"
           type="url"
           inputMode="url"
           value={draft.url}
           onChange={(event) => onChange({ url: event.target.value })}
-          placeholder="https://contoh.ac.id/bacaan…"
+          placeholder={t('activity.field.urlPlaceholder')}
           error={errors['external_url']}
           maxLength={2048}
           autoComplete="off"
@@ -76,7 +75,7 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
       )}
 
       <Textarea
-        label="Ringkasan (opsional)"
+        label={t('activity.field.summary')}
         name="summary"
         rows={2}
         value={draft.summary}
@@ -88,7 +87,7 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
       {draft.type === 'page' && (
         <>
           <Select
-            label="Format isi"
+            label={t('activity.field.contentFormat')}
             name="content_format"
             value={draft.contentFormat}
             options={FORMAT_OPTIONS}
@@ -98,7 +97,7 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
             error={errors['content_format']}
           />
           <Textarea
-            label="Isi halaman"
+            label={t('activity.field.body')}
             name="body"
             rows={12}
             value={draft.body}
@@ -122,7 +121,7 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
       )}
 
       <Checkbox
-        label="Tampilkan kepada peserta didik"
+        label={t('activity.field.visible')}
         checked={draft.isVisible}
         onChange={(event) => onChange({ isVisible: event.target.checked })}
       />
@@ -131,12 +130,17 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
 }
 
 function AssignmentFields({ draft, onChange, errors }: Omit<ActivityFieldsProps, 'editing'>) {
+  const { t, locale } = useI18n()
   const acceptsFile = draft.submissionType !== 'text'
+  const submissionTypeOptions = SUBMISSION_TYPES.map((value) => ({
+    value,
+    label: getSubmissionTypeLabel(value, locale),
+  }))
 
   return (
     <>
       <Textarea
-        label="Instruksi (Markdown)"
+        label={t('activity.field.instructions')}
         name="instructions"
         rows={8}
         value={draft.instructions}
@@ -146,10 +150,10 @@ function AssignmentFields({ draft, onChange, errors }: Omit<ActivityFieldsProps,
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Select
-          label="Jenis pengumpulan"
+          label={t('activity.field.submissionType')}
           name="submission_type"
           value={draft.submissionType}
-          options={SUBMISSION_TYPE_OPTIONS}
+          options={submissionTypeOptions}
           onChange={(event) => {
             const value = event.target.value
             onChange({ submissionType: value === 'text' || value === 'file' ? value : 'both' })
@@ -157,7 +161,7 @@ function AssignmentFields({ draft, onChange, errors }: Omit<ActivityFieldsProps,
           error={errors['submission_type']}
         />
         <Input
-          label="Nilai maksimal"
+          label={t('activity.field.maxScore')}
           name="max_score"
           inputMode="decimal"
           mono
@@ -168,22 +172,20 @@ function AssignmentFields({ draft, onChange, errors }: Omit<ActivityFieldsProps,
           required
         />
         <Input
-          label="Tenggat (opsional)"
+          label={t('activity.field.dueAt')}
           name="due_at"
           type="datetime-local"
-          mono
-          hint={`Zona waktu ${TIME_ZONE}.`}
+          hint={t('activity.field.timezoneHint', { tz: TIME_ZONE })}
           value={draft.dueAt}
           onChange={(event) => onChange({ dueAt: event.target.value })}
           error={errors['due_at']}
         />
         {draft.allowLate && (
           <Input
-            label="Batas akhir terlambat (opsional)"
+            label={t('activity.field.lateCutoff')}
             name="late_cutoff_at"
             type="datetime-local"
-            mono
-            hint="Setelah waktu ini tidak ada yang diterima."
+            hint={t('activity.field.lateCutoffHint')}
             value={draft.lateCutoffAt}
             onChange={(event) => onChange({ lateCutoffAt: event.target.value })}
             error={errors['late_cutoff_at']}
@@ -191,11 +193,11 @@ function AssignmentFields({ draft, onChange, errors }: Omit<ActivityFieldsProps,
         )}
         {acceptsFile && (
           <Input
-            label="Batas ukuran file (MB)"
+            label={t('activity.field.maxFileMb')}
             name="max_file_size_bytes"
             inputMode="decimal"
             mono
-            hint="Paling besar 25 MB."
+            hint={t('activity.field.maxFileMbHint')}
             value={draft.maxFileMb}
             onChange={(event) => onChange({ maxFileMb: event.target.value })}
             error={errors['max_file_size_bytes']}
@@ -204,8 +206,8 @@ function AssignmentFields({ draft, onChange, errors }: Omit<ActivityFieldsProps,
         )}
       </div>
       <Checkbox
-        label="Terima pengumpulan setelah tenggat"
-        hint="Pengumpulan setelah tenggat ditandai terlambat."
+        label={t('activity.field.allowLate')}
+        hint={t('activity.field.allowLateHint')}
         checked={draft.allowLate}
         onChange={(event) => onChange({ allowLate: event.target.checked })}
       />

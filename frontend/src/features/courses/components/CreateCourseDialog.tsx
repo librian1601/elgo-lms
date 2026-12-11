@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Button, Checkbox, Dialog, Input } from '../../../components/ui/index.ts'
 import { useHasCapability } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useCategoriesQuery, useCreateCourseMutation } from '../hooks/useCourseQueries.ts'
 import { useCreatableCategories } from '../hooks/useCoursePermissions.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
@@ -27,6 +28,7 @@ export interface CreateCourseDialogProps {
 }
 
 export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
+  const { t, locale } = useI18n()
   const navigate = useNavigate()
   const canManageCategories = useHasCapability('category:manage')
   const categoriesQuery = useCategoriesQuery(canManageCategories)
@@ -47,26 +49,26 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
       <Dialog
         open
         onClose={onClose}
-        title="Buat Kelas Baru"
+        title={t('course.dialog.createTitle')}
         size="sm"
-        footer={<Button onClick={onClose}>Tutup</Button>}
+        footer={<Button onClick={onClose}>{t('common.close')}</Button>}
       >
         {categoriesQuery.isPending ? (
-          <p className="text-sm text-text-muted">Memuat kategori…</p>
+          <p className="text-sm text-text-muted">{t('course.field.categoryLoading')}</p>
         ) : categoriesQuery.isError ? (
           <ErrorNotice
-            message={toFormError(categoriesQuery.error).message}
+            message={toFormError(categoriesQuery.error, undefined, undefined, locale).message}
             onRetry={() => void categoriesQuery.refetch()}
           />
         ) : (
           <p className="text-sm text-text-muted">
-            Belum ada kategori yang bisa Anda pakai untuk membuat kelas.{' '}
+            {t('course.dialog.noCategoriesPrefix')}{' '}
             {canManageCategories ? (
               <Link to="/admin/categories" className="font-medium text-primary underline">
-                Buat kategori terlebih dahulu
+                {t('course.dialog.createCategoryLink')}
               </Link>
             ) : (
-              'Minta administrator menyiapkan kategori.'
+              t('course.dialog.noCategoriesHint')
             )}
           </p>
         )}
@@ -75,7 +77,7 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
   }
 
   const submit = async () => {
-    const maxStudents = parseSeatLimit(values.maxStudents)
+    const maxStudents = parseSeatLimit(values.maxStudents, locale)
     const course = await createCourse.mutateAsync({
       category_id: values.categoryId,
       code: values.code,
@@ -92,14 +94,14 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
 
   return (
     <FormDialog
-      title="Buat Kelas Baru"
-      description="Kelas dibuat sebagai draft. Anda terdaftar sebagai pengajarnya."
+      title={t('course.dialog.createTitle')}
+      description={t('course.dialog.createDesc')}
       size="lg"
-      submitLabel="Buat kelas"
-      pendingLabel="Membuat…"
+      submitLabel={t('course.dialog.createSubmit')}
+      pendingLabel={t('course.dialog.creating')}
       errorByStatus={{
-        403: 'Anda tidak berwenang membuat kelas di kategori ini.',
-        409: 'Kode kelas sudah dipakai. Gunakan kode lain.',
+        403: t('course.dialog.createForbidden'),
+        409: t('course.dialog.codeConflict'),
       }}
       onSubmit={submit}
       onClose={onClose}
@@ -114,17 +116,18 @@ export function CreateCourseDialog({ onClose }: CreateCourseDialogProps) {
           />
           <div className="space-y-3 border-t border-border pt-4">
             <Checkbox
-              label="Izinkan pendaftaran mandiri"
-              hint="Berlaku setelah kelas di-publish."
+              label={t('course.field.selfEnrol')}
+              hint={t('course.field.selfEnrolHint')}
               checked={selfEnrol}
               onChange={(event) => setSelfEnrol(event.target.checked)}
             />
             {selfEnrol && (
               <Input
-                label="Kunci pendaftaran (opsional)"
+                label={t('course.field.enrolKey')}
                 name="enrollment_key"
                 value={enrollmentKey}
                 onChange={(event) => setEnrollmentKey(event.target.value)}
+                placeholder={t('course.field.enrolKeyPlaceholder')}
                 error={errors['enrollment_key']}
                 maxLength={128}
                 autoComplete="off"
