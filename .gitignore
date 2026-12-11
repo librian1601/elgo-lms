@@ -14,3 +14,10 @@ data/
 *.out
 frontend/node_modules/
 frontend/dist/
+.agent/
+.agents/skills/
+.claude/skills/
+.clinerules
+AGENTS.md
+CLAUDE.md
+GEMINI.md
