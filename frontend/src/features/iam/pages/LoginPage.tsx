@@ -4,7 +4,6 @@ import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { isRecord } from '../../../api/types.ts'
 import { BrandLogo } from '../../../components/layout/BrandLogo.tsx'
-import { LocaleSwitcher } from '../../../components/layout/LocaleSwitcher.tsx'
 import { Button, Input } from '../../../components/ui/index.ts'
 import { loginWithCredentials, useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
@@ -98,8 +97,6 @@ export function LoginPage() {
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('auth.backToPortal')}</span>
           </Link>
-
-          <LocaleSwitcher />
 
           <Button
             variant="ghost"

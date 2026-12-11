@@ -1,8 +1,19 @@
-import { isSiteLocale, isSiteSettings } from '../../api/types.ts'
+import { isSiteSettings } from '../../api/types.ts'
 import type { SiteLocale, SiteSettings } from '../../api/types.ts'
 
+/**
+ * Light, non-sensitive cache of the public GET /api/v1/site response, so the
+ * first paint already uses the institution's language.
+ */
 export const SITE_SETTINGS_STORAGE_KEY = 'elgo-lms:site-settings:v1'
-export const USER_LOCALE_STORAGE_KEY = 'elgo-lms:user-locale:v1'
+
+/**
+ * Per-user locale override written by earlier releases. The site locale is now
+ * the only locale, so boot removes this leftover from the browser.
+ */
+const LEGACY_USER_LOCALE_STORAGE_KEY = 'elgo-lms:user-locale:v1'
+
+const FALLBACK_LOCALE: SiteLocale = 'id'
 
 export type TextDirection = 'ltr' | 'rtl'
 
@@ -15,8 +26,7 @@ export interface LocaleDescriptor {
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  default_locale: 'id',
-  allow_user_locale_override: true,
+  default_locale: FALLBACK_LOCALE,
   supported_locales: ['id', 'en'],
 }
 
@@ -43,21 +53,24 @@ export function getLocaleDirection(locale: SiteLocale): TextDirection {
   return RTL_LOCALE_CODES.has(locale) ? 'rtl' : LOCALE_DESCRIPTORS[locale].dir
 }
 
-export function resolveEffectiveLocale(
-  settings: SiteSettings,
-  userPreference: SiteLocale | null,
-): SiteLocale {
-  if (
-    settings.allow_user_locale_override &&
-    userPreference !== null &&
-    settings.supported_locales.includes(userPreference)
-  ) {
-    return userPreference
-  }
+/**
+ * The locale of every page and every user: the institution's `default_locale`,
+ * or the first supported locale should the server ever stop supporting it.
+ */
+export function resolveSiteLocale(settings: SiteSettings): SiteLocale {
   if (settings.supported_locales.includes(settings.default_locale)) {
     return settings.default_locale
   }
-  return settings.supported_locales[0] ?? 'id'
+  return settings.supported_locales[0] ?? FALLBACK_LOCALE
+}
+
+/** Keeps only the fields of the current contract, dropping keys an older payload carried. */
+function pickSiteSettings(settings: SiteSettings): SiteSettings {
+  return {
+    default_locale: settings.default_locale,
+    supported_locales: settings.supported_locales,
+    ...(settings.updated_at !== undefined ? { updated_at: settings.updated_at } : {}),
+  }
 }
 
 export function readCachedSiteSettings(): SiteSettings | null {
@@ -70,7 +83,7 @@ export function readCachedSiteSettings(): SiteSettings | null {
       return null
     }
     const parsed: unknown = JSON.parse(raw)
-    return isSiteSettings(parsed) ? parsed : null
+    return isSiteSettings(parsed) ? pickSiteSettings(parsed) : null
   } catch {
     return null
   }
@@ -81,30 +94,18 @@ export function writeCachedSiteSettings(settings: SiteSettings): void {
     return
   }
   try {
-    window.localStorage.setItem(SITE_SETTINGS_STORAGE_KEY, JSON.stringify(settings))
+    window.localStorage.setItem(SITE_SETTINGS_STORAGE_KEY, JSON.stringify(pickSiteSettings(settings)))
   } catch {
     // Ignore storage errors in restricted browsing contexts.
   }
 }
 
-export function readUserLocalePreference(): SiteLocale | null {
-  if (typeof window === 'undefined') {
-    return null
-  }
-  try {
-    const raw = window.localStorage.getItem(USER_LOCALE_STORAGE_KEY)
-    return isSiteLocale(raw) ? raw : null
-  } catch {
-    return null
-  }
-}
-
-export function writeUserLocalePreference(locale: SiteLocale): void {
+export function clearLegacyUserLocalePreference(): void {
   if (typeof window === 'undefined') {
     return
   }
   try {
-    window.localStorage.setItem(USER_LOCALE_STORAGE_KEY, locale)
+    window.localStorage.removeItem(LEGACY_USER_LOCALE_STORAGE_KEY)
   } catch {
     // Ignore storage errors in restricted browsing contexts.
   }

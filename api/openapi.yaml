@@ -3032,10 +3032,11 @@ paths:
       summary: Get institution site and locale settings
       description: >-
         Public endpoint used before sign-in (Home and Login) to learn the
-        institution's default locale, whether users may pick their own locale,
-        and which locales the server supports. Returns the built-in defaults
-        (`id`, override allowed) when no settings have been saved. Supports
-        conditional requests via `If-None-Match` and `ETag`.
+        institution's locale and which locales the server supports. Every page
+        and every user follows `default_locale`; only an administrator can
+        change it, through `PUT /api/v1/site`. Returns the built-in default
+        (`id`) when no settings have been saved. Supports conditional requests
+        via `If-None-Match` and `ETag`.
       parameters:
         - name: If-None-Match
           in: header
@@ -6013,16 +6014,10 @@ components:
       additionalProperties: false
       required:
         - default_locale
-        - allow_user_locale_override
         - supported_locales
       properties:
         default_locale:
           $ref: "#/components/schemas/SiteLocale"
-        allow_user_locale_override:
-          type: boolean
-          description: >-
-            Whether users may choose their own locale from their profile or the
-            header. When false, everyone sees `default_locale`.
         supported_locales:
           type: array
           readOnly: true
@@ -6044,9 +6039,6 @@ components:
       additionalProperties: false
       required:
         - default_locale
-        - allow_user_locale_override
       properties:
         default_locale:
           $ref: "#/components/schemas/SiteLocale"
-        allow_user_locale_override:
-          type: boolean

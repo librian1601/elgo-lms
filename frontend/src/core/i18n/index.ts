@@ -9,8 +9,7 @@ export {
   DEFAULT_SITE_SETTINGS,
   LOCALE_DESCRIPTORS,
   SITE_SETTINGS_STORAGE_KEY,
-  USER_LOCALE_STORAGE_KEY,
   getLocaleDirection,
-  resolveEffectiveLocale,
+  resolveSiteLocale,
 } from './storage.ts'
 export type { LocaleDescriptor, TextDirection } from './storage.ts'

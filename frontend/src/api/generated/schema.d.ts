@@ -1348,7 +1348,7 @@ export interface paths {
         };
         /**
          * Get institution site and locale settings
-         * @description Public endpoint used before sign-in (Home and Login) to learn the institution's default locale, whether users may pick their own locale, and which locales the server supports. Returns the built-in defaults (`id`, override allowed) when no settings have been saved. Supports conditional requests via `If-None-Match` and `ETag`.
+         * @description Public endpoint used before sign-in (Home and Login) to learn the institution's locale and which locales the server supports. Every page and every user follows `default_locale`; only an administrator can change it, through `PUT /api/v1/site`. Returns the built-in default (`id`) when no settings have been saved. Supports conditional requests via `If-None-Match` and `ETag`.
          */
         get: operations["getSiteSettings"];
         /**
@@ -2586,8 +2586,6 @@ export interface components {
         SiteLocale: "id" | "en";
         SiteSettings: {
             default_locale: components["schemas"]["SiteLocale"];
-            /** @description Whether users may choose their own locale from their profile or the header. When false, everyone sees `default_locale`. */
-            allow_user_locale_override: boolean;
             /** @description Locales the server currently supports, in display order. */
             readonly supported_locales: components["schemas"]["SiteLocale"][];
             /**
@@ -2598,7 +2596,6 @@ export interface components {
         };
         UpdateSiteSettingsRequest: {
             default_locale: components["schemas"]["SiteLocale"];
-            allow_user_locale_override: boolean;
         };
     };
     responses: {

@@ -11,10 +11,9 @@ const EventSettingsUpdated = "site.settings_updated"
 
 // SettingsUpdated carries the committed site settings.
 type SettingsUpdated struct {
-	ActorID                 uuid.UUID
-	DefaultLocale           Locale
-	AllowUserLocaleOverride bool
-	OccurredAt              time.Time
+	ActorID       uuid.UUID
+	DefaultLocale Locale
+	OccurredAt    time.Time
 }
 
 // EventName implements eventbus.Event.

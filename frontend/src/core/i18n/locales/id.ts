@@ -58,7 +58,6 @@ export const idMessages = {
   'nav.closeSectionMenu': 'Tutup menu seksi',
   'nav.profileMenu': 'Menu profil pengguna',
   'nav.mainNavigation': 'Navigasi utama',
-  'nav.languageSelector': 'Pilih bahasa tampilan',
   'nav.defaultTagline': 'Portal e-learning akademik',
   'nav.memberRoleFallback': 'Anggota portal',
 
@@ -423,25 +422,22 @@ export const idMessages = {
   'admin.navSystem': 'Status Sistem',
   'admin.general.title': 'Umum & Bahasa',
   'admin.general.subtitle':
-    'Atur bahasa bawaan portal institusi dan kebijakan kebebasan ganti bahasa bagi setiap pengguna.',
-  'admin.general.defaultLocaleTitle': 'Bahasa bawaan institusi',
-  'admin.general.defaultLocaleHint':
-    'Digunakan bagi pengunjung baru dan seluruh pengguna jika pergantian bahasa mandiri dinonaktifkan.',
-  'admin.general.defaultLocaleGroupAria': 'Pilih bahasa bawaan institusi',
-  'admin.general.overrideSectionTitle': 'Kebijakan pilihan bahasa pengguna',
-  'admin.general.allowOverrideLabel': 'Izinkan pengguna memilih bahasa tampilan sendiri',
-  'admin.general.allowOverrideHint':
-    'Jika aktif, pemilih bahasa ringkas tampil di bilah navigasi atas. Jika nonaktif, seluruh pengguna mengikuti bahasa bawaan institusi.',
+    'Atur bahasa antarmuka portal institusi. Hanya administrator situs yang dapat mengubahnya.',
+  'admin.general.defaultLocaleTitle': 'Bahasa institusi',
+  'admin.general.defaultLocaleHint': 'Pilih satu bahasa untuk seluruh antarmuka aplikasi.',
+  'admin.general.defaultLocaleGroupAria': 'Pilih bahasa institusi',
+  'admin.general.scopeNotice':
+    'Berlaku global untuk seluruh pengguna (siswa, pengajar, dan administrator) serta halaman publik seperti beranda, katalog kelas, dan halaman masuk. Pengguna tidak dapat mengganti bahasa sendiri.',
   'admin.general.supportedTitle': 'Bahasa yang didukung server',
   'admin.general.supportedHint': 'Daftar bahasa aktif yang dilaporkan oleh layanan konfigurasi situs.',
   'admin.general.directionLtr': 'Kiri ke kanan (LTR)',
   'admin.general.directionRtl': 'Kanan ke kiri (RTL)',
-  'admin.general.defaultBadge': 'Bawaan aktif',
+  'admin.general.defaultBadge': 'Sedang digunakan',
   'admin.general.statusUnsaved': 'Perubahan belum disimpan',
   'admin.general.statusDefaults': 'Menggunakan pengaturan bawaan server',
   'admin.general.statusSaved': 'Terakhir disimpan · {date}',
   'admin.general.savedNotice':
-    'Pengaturan bahasa situs berhasil disimpan dan langsung diterapkan.',
+    'Bahasa institusi berhasil disimpan dan langsung diterapkan ke seluruh antarmuka.',
   'admin.general.saveError': 'Gagal menyimpan pengaturan situs.',
   'admin.general.loadError': 'Gagal memuat pengaturan situs dari server.',
 

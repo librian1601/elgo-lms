@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -204,15 +205,59 @@ func TestGetSurvivesCacheFailures(t *testing.T) {
 	f := newFixture(t)
 	f.cache.getErr = errors.New("redis down")
 	f.cache.setErr = errors.New("redis down")
-	f.store.record = &Record{Payload: []byte(`{"default_locale":"en","allow_user_locale_override":false}`), UpdatedAt: f.store.now}
+	f.store.record = &Record{Payload: []byte(`{"default_locale":"en"}`), UpdatedAt: f.store.now}
 
 	got, err := f.service.Get(t.Context())
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	if got.DefaultLocale != LocaleEN || got.AllowUserLocaleOverride {
+	if got.DefaultLocale != LocaleEN {
 		t.Errorf("Get = %+v, want the stored settings", got)
 	}
+}
+
+// Rows and cache entries written before the per-user override was removed
+// still carry allow_user_locale_override; they must keep serving the locale.
+func TestGetServesLegacyPayloads(t *testing.T) {
+	t.Parallel()
+
+	t.Run("stored row", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		f.store.record = &Record{
+			Payload:   []byte(`{"default_locale":"en","allow_user_locale_override":false}`),
+			UpdatedAt: f.store.now,
+		}
+
+		got, err := f.service.Get(t.Context())
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if got.DefaultLocale != LocaleEN || got.UpdatedAt == nil || !got.UpdatedAt.Equal(f.store.now) {
+			t.Fatalf("Get = %+v, want en saved at %v", got, f.store.now)
+		}
+		// The entry it caches is in the current shape.
+		f.cache.mu.Lock()
+		raw := string(f.cache.entries[CacheKey])
+		f.cache.mu.Unlock()
+		if strings.Contains(raw, "allow_user_locale_override") {
+			t.Errorf("cached entry %s still carries the removed key", raw)
+		}
+	})
+
+	t.Run("cache entry", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t)
+		f.cache.entries[CacheKey] = []byte(`{"default_locale":"en","allow_user_locale_override":true,"updated_at":"2026-12-09T12:00:00Z"}`)
+
+		got, err := f.service.Get(t.Context())
+		if err != nil {
+			t.Fatalf("Get: %v", err)
+		}
+		if got.DefaultLocale != LocaleEN || got.UpdatedAt == nil || f.store.gets != 0 {
+			t.Fatalf("Get = %+v after %d store reads, want en from the cache", got, f.store.gets)
+		}
+	})
 }
 
 func TestGetReadsThroughUnusableCacheEntries(t *testing.T) {
@@ -220,7 +265,7 @@ func TestGetReadsThroughUnusableCacheEntries(t *testing.T) {
 
 	for name, entry := range map[string]string{
 		"garbage":            `not json`,
-		"unsupported locale": `{"default_locale":"ar","allow_user_locale_override":true}`,
+		"unsupported locale": `{"default_locale":"ar"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -259,11 +304,11 @@ func TestUpdate(t *testing.T) {
 		t.Fatalf("Get: %v", err)
 	}
 
-	saved, err := f.service.Update(t.Context(), f.admin, Input{DefaultLocale: LocaleEN, AllowUserLocaleOverride: false})
+	saved, err := f.service.Update(t.Context(), f.admin, Input{DefaultLocale: LocaleEN})
 	if err != nil {
 		t.Fatalf("Update: %v", err)
 	}
-	if saved.DefaultLocale != LocaleEN || saved.AllowUserLocaleOverride || saved.UpdatedAt == nil || !saved.UpdatedAt.Equal(f.store.now) {
+	if saved.DefaultLocale != LocaleEN || saved.UpdatedAt == nil || !saved.UpdatedAt.Equal(f.store.now) {
 		t.Fatalf("Update = %+v", saved)
 	}
 	if f.store.updatedBy != f.admin {
@@ -273,8 +318,8 @@ func TestUpdate(t *testing.T) {
 	if err = json.Unmarshal(f.store.record.Payload, &stored); err != nil {
 		t.Fatalf("stored payload: %v", err)
 	}
-	if len(stored) != 2 || stored["default_locale"] != "en" || stored["allow_user_locale_override"] != false {
-		t.Errorf("stored payload = %v", stored)
+	if len(stored) != 1 || stored["default_locale"] != "en" {
+		t.Errorf("stored payload = %v, want only default_locale", stored)
 	}
 
 	// The stale defaults were dropped and replaced by what was saved.
@@ -296,7 +341,7 @@ func TestUpdate(t *testing.T) {
 	}
 	event, ok := events[0].(SettingsUpdated)
 	if !ok || event.EventName() != "site.settings_updated" || event.ActorID != f.admin ||
-		event.DefaultLocale != LocaleEN || event.AllowUserLocaleOverride || !event.OccurredAt.Equal(f.store.now) {
+		event.DefaultLocale != LocaleEN || !event.OccurredAt.Equal(f.store.now) {
 		t.Errorf("event = %#v", events[0])
 	}
 }
@@ -327,7 +372,7 @@ func TestUpdateRejections(t *testing.T) {
 		{
 			name:    "unknown locale",
 			actor:   func(f *fixture) uuid.UUID { return f.admin },
-			input:   Input{DefaultLocale: "fr", AllowUserLocaleOverride: true},
+			input:   Input{DefaultLocale: "fr"},
 			wantErr: apperr.ErrValidation,
 		},
 		{
@@ -409,9 +454,8 @@ func TestGetSiteSettingsHandler(t *testing.T) {
 	}
 	// updated_at is omitted while the defaults are in effect.
 	want := map[string]string{
-		"default_locale":             `"id"`,
-		"allow_user_locale_override": `true`,
-		"supported_locales":          `["id","en"]`,
+		"default_locale":    `"id"`,
+		"supported_locales": `["id","en"]`,
 	}
 	if len(body) != len(want) {
 		t.Errorf("body = %s, want only %v", rec.Body, want)
@@ -443,7 +487,7 @@ func TestUpdateSiteSettingsHandler(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	h := NewHandler(f.service)
-	body := &generated.UpdateSiteSettingsRequest{DefaultLocale: generated.En, AllowUserLocaleOverride: false}
+	body := &generated.UpdateSiteSettingsRequest{DefaultLocale: generated.En}
 
 	if _, err := h.UpdateSiteSettings(t.Context(), generated.UpdateSiteSettingsRequestObject{Body: body}); !errors.Is(err, apperr.ErrUnauthorized) {
 		t.Errorf("anonymous update = %v, want ErrUnauthorized", err)
@@ -461,7 +505,7 @@ func TestUpdateSiteSettingsHandler(t *testing.T) {
 	if !isOK {
 		t.Fatalf("response = %T", response)
 	}
-	if updated.Body.DefaultLocale != generated.En || updated.Body.AllowUserLocaleOverride ||
+	if updated.Body.DefaultLocale != generated.En ||
 		updated.Body.UpdatedAt == nil || updated.Body.SupportedLocales == nil || len(*updated.Body.SupportedLocales) != 2 {
 		t.Errorf("body = %+v", updated.Body)
 	}

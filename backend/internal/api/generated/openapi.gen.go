@@ -1534,9 +1534,6 @@ type SiteLocale string
 
 // SiteSettings defines model for SiteSettings.
 type SiteSettings struct {
-	// AllowUserLocaleOverride Whether users may choose their own locale from their profile or the header. When false, everyone sees `default_locale`.
-	AllowUserLocaleOverride bool `json:"allow_user_locale_override"`
-
 	// DefaultLocale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
 	DefaultLocale SiteLocale `json:"default_locale"`
 
@@ -1830,8 +1827,6 @@ type UpdateSectionRequest struct {
 
 // UpdateSiteSettingsRequest defines model for UpdateSiteSettingsRequest.
 type UpdateSiteSettingsRequest struct {
-	AllowUserLocaleOverride bool `json:"allow_user_locale_override"`
-
 	// DefaultLocale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
 	DefaultLocale SiteLocale `json:"default_locale"`
 }

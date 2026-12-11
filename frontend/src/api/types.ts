@@ -221,7 +221,6 @@ export function isSiteSettings(value: unknown): value is SiteSettings {
   const updatedAt = value['updated_at']
   return (
     isSiteLocale(value['default_locale']) &&
-    typeof value['allow_user_locale_override'] === 'boolean' &&
     Array.isArray(value['supported_locales']) &&
     value['supported_locales'].length > 0 &&
     value['supported_locales'].every(isSiteLocale) &&

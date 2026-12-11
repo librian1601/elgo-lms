@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { SiteLocale, SiteSettings } from '../../api/types.ts'
+import type { SiteSettings } from '../../api/types.ts'
 import { I18nContext } from './i18nContext.ts'
 import type { I18nContextValue, TranslationParams } from './i18nContext.ts'
 import { idMessages } from './locales/id.ts'
@@ -10,12 +10,11 @@ import { fetchSiteSettings, siteSettingsQueryKey } from './siteApi.ts'
 import {
   DEFAULT_SITE_SETTINGS,
   LOCALE_DESCRIPTORS,
+  clearLegacyUserLocalePreference,
   getLocaleDirection,
   readCachedSiteSettings,
-  readUserLocalePreference,
-  resolveEffectiveLocale,
+  resolveSiteLocale,
   writeCachedSiteSettings,
-  writeUserLocalePreference,
 } from './storage.ts'
 
 let loadedEnDictionary: TranslationDictionary | null = null
@@ -26,10 +25,17 @@ function loadEnDictionary(): Promise<TranslationDictionary> {
     return Promise.resolve(loadedEnDictionary)
   }
   if (enLoadPromise === null) {
-    enLoadPromise = import('./locales/en.ts').then((module) => {
-      loadedEnDictionary = module.enMessages
-      return module.enMessages
-    })
+    enLoadPromise = import('./locales/en.ts').then(
+      (module) => {
+        loadedEnDictionary = module.enMessages
+        return module.enMessages
+      },
+      (error: unknown) => {
+        // Let a later call retry a chunk that failed to load.
+        enLoadPromise = null
+        throw error
+      },
+    )
   }
   return enLoadPromise
 }
@@ -88,16 +94,23 @@ export interface I18nProviderProps {
 export function I18nProvider({ children }: I18nProviderProps) {
   const queryClient = useQueryClient()
 
-  const [cachedSettings, setCachedSettings] = useState<SiteSettings>(
+  // Until GET /api/v1/site answers, paint with the settings this browser last
+  // saw, or the built-in default ('id').
+  const [bootSettings] = useState<SiteSettings>(
     () => readCachedSiteSettings() ?? DEFAULT_SITE_SETTINGS,
   )
-  const [userLocale, setUserLocale] = useState<SiteLocale | null>(() => readUserLocalePreference())
   const [enDictionary, setEnDictionary] = useState<TranslationDictionary | null>(
     () => loadedEnDictionary,
   )
 
-  // Non-blocking boot fetch: renders immediately from cache / built-in defaults,
-  // then seamlessly reconciles with GET /api/v1/site.
+  // Earlier releases let each user pick a locale. Drop that leftover so this
+  // browser follows the site locale.
+  useEffect(() => {
+    clearLegacyUserLocalePreference()
+  }, [])
+
+  // Non-blocking boot fetch: renders immediately from the cache or the
+  // built-in default, then reconciles with GET /api/v1/site.
   const siteQuery = useQuery<SiteSettings, Error>({
     queryKey: siteSettingsQueryKey,
     queryFn: ({ signal }) => fetchSiteSettings(signal),
@@ -105,7 +118,7 @@ export function I18nProvider({ children }: I18nProviderProps) {
     retry: 1,
   })
 
-  const siteSettings = siteQuery.data ?? cachedSettings
+  const siteSettings = siteQuery.data ?? bootSettings
 
   useEffect(() => {
     if (siteQuery.data !== undefined) {
@@ -113,10 +126,8 @@ export function I18nProvider({ children }: I18nProviderProps) {
     }
   }, [siteQuery.data])
 
-  const locale = resolveEffectiveLocale(siteSettings, userLocale)
+  const locale = resolveSiteLocale(siteSettings)
   const dir = getLocaleDirection(locale)
-  const canOverrideLocale =
-    siteSettings.allow_user_locale_override && siteSettings.supported_locales.length > 1
   const bcp47 = LOCALE_DESCRIPTORS[locale].bcp47
 
   // Load the English dictionary chunk on demand only when English is active.
@@ -143,30 +154,21 @@ export function I18nProvider({ children }: I18nProviderProps) {
     document.documentElement.dir = dir
   }, [dir, locale])
 
-  const setLocale = useCallback(
-    (nextLocale: SiteLocale) => {
-      if (
-        !siteSettings.allow_user_locale_override ||
-        !siteSettings.supported_locales.includes(nextLocale)
-      ) {
-        return
+  const applySiteSettings = useCallback(
+    async (savedSettings: SiteSettings): Promise<void> => {
+      // Load the English dictionary first, so every string switches in the
+      // same render. If the chunk fails, the locale still switches and t()
+      // falls back to Indonesian until the effect above loads it.
+      if (resolveSiteLocale(savedSettings) === 'en') {
+        const dictionary = await loadEnDictionary().catch(() => null)
+        if (dictionary !== null) {
+          setEnDictionary(dictionary)
+        }
       }
-      if (nextLocale === 'en') {
-        void loadEnDictionary().then((dict) => {
-          setEnDictionary(dict)
-        })
-      }
-      setUserLocale(nextLocale)
-      writeUserLocalePreference(nextLocale)
-    },
-    [siteSettings.allow_user_locale_override, siteSettings.supported_locales],
-  )
-
-  const syncSiteSettings = useCallback(
-    (nextSettings: SiteSettings) => {
-      setCachedSettings(nextSettings)
-      queryClient.setQueryData<SiteSettings>(siteSettingsQueryKey, nextSettings)
-      writeCachedSiteSettings(nextSettings)
+      // A GET started before the save must not land afterwards and bring the
+      // old locale back. The query data also refreshes the localStorage cache.
+      await queryClient.cancelQueries({ queryKey: siteSettingsQueryKey })
+      queryClient.setQueryData<SiteSettings>(siteSettingsQueryKey, savedSettings)
     },
     [queryClient],
   )
@@ -205,10 +207,8 @@ export function I18nProvider({ children }: I18nProviderProps) {
       locale,
       dir,
       siteSettings,
-      canOverrideLocale,
       isSyncing: siteQuery.isFetching,
-      setLocale,
-      syncSiteSettings,
+      applySiteSettings,
       t,
       formatDate,
       formatNumber,
@@ -217,10 +217,8 @@ export function I18nProvider({ children }: I18nProviderProps) {
       locale,
       dir,
       siteSettings,
-      canOverrideLocale,
       siteQuery.isFetching,
-      setLocale,
-      syncSiteSettings,
+      applySiteSettings,
       t,
       formatDate,
       formatNumber,
