@@ -52,10 +52,7 @@ func (h *Handler) UpdateSiteSettings(ctx context.Context, request generated.Upda
 	if request.Body == nil {
 		return nil, apperr.ErrValidation
 	}
-	saved, err := h.service.Update(ctx, actorID, Input{
-		DefaultLocale:           Locale(request.Body.DefaultLocale),
-		AllowUserLocaleOverride: request.Body.AllowUserLocaleOverride,
-	})
+	saved, err := h.service.Update(ctx, actorID, Input{DefaultLocale: Locale(request.Body.DefaultLocale)})
 	if err != nil {
 		return nil, err
 	}
@@ -73,10 +70,9 @@ func toResponse(settings Settings) generated.SiteSettings {
 		locales[i] = generated.SiteLocale(l)
 	}
 	return generated.SiteSettings{
-		DefaultLocale:           generated.SiteLocale(settings.DefaultLocale),
-		AllowUserLocaleOverride: settings.AllowUserLocaleOverride,
-		SupportedLocales:        &locales,
-		UpdatedAt:               settings.UpdatedAt,
+		DefaultLocale:    generated.SiteLocale(settings.DefaultLocale),
+		SupportedLocales: &locales,
+		UpdatedAt:        settings.UpdatedAt,
 	}
 }
 

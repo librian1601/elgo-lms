@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -16,6 +17,10 @@ import (
 )
 
 const sitePath = "/api/v1/site"
+
+// legacyOverrideKey is the per-user override flag that earlier releases stored
+// and served. It must never appear in a response again.
+const legacyOverrideKey = "allow_user_locale_override"
 
 // siteSnapshot is the state the site test must leave as it found it: the other
 // rows of institution_settings (such as the theme's) and the test Redis keys.
@@ -89,14 +94,36 @@ func (it *integration) siteRows(ctx context.Context, t *testing.T) int {
 	return rows
 }
 
-func assertSite(t *testing.T, step string, got generated.SiteSettings, locale generated.SiteLocale, allowOverride bool) {
+func assertSite(t *testing.T, step string, r reply, locale generated.SiteLocale) generated.SiteSettings {
 	t.Helper()
-	if got.DefaultLocale != locale || got.AllowUserLocaleOverride != allowOverride {
-		t.Fatalf("%s: settings = %s/%t, want %s/%t", step, got.DefaultLocale, got.AllowUserLocaleOverride, locale, allowOverride)
+	got := decode[generated.SiteSettings](t, r)
+	if got.DefaultLocale != locale {
+		t.Fatalf("%s: default_locale = %s, want %s", step, got.DefaultLocale, locale)
 	}
 	if got.SupportedLocales == nil || !slices.Equal(*got.SupportedLocales, []generated.SiteLocale{generated.Id, generated.En}) {
 		t.Fatalf("%s: supported_locales = %v, want [id en]", step, got.SupportedLocales)
 	}
+	if bytes.Contains(r.body, []byte(legacyOverrideKey)) {
+		t.Fatalf("%s: body still carries %s: %s", step, legacyOverrideKey, r.body)
+	}
+	return got
+}
+
+// storedSite returns the site_settings payload and who saved it.
+func (it *integration) storedSite(t *testing.T) (map[string]any, uuid.UUID) {
+	t.Helper()
+	var updatedBy uuid.UUID
+	var payload []byte
+	if err := it.pool.QueryRow(t.Context(),
+		"SELECT updated_by, payload FROM institution_settings WHERE key = $1", site.SettingKey,
+	).Scan(&updatedBy, &payload); err != nil {
+		t.Fatalf("read site_settings row: %v", err)
+	}
+	var stored map[string]any
+	if err := json.Unmarshal(payload, &stored); err != nil {
+		t.Fatalf("stored payload %s: %v", payload, err)
+	}
+	return stored, updatedBy
 }
 
 func nextSiteEvent(t *testing.T, ch <-chan eventbus.Event) site.SettingsUpdated {
@@ -128,8 +155,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 
 	// 1. Anonymous visitors get the built-in defaults, with a validator.
 	defaultReply := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: sitePath})
-	defaults := decode[generated.SiteSettings](t, defaultReply)
-	assertSite(t, "defaults", defaults, generated.Id, true)
+	defaults := assertSite(t, "defaults", defaultReply, generated.Id)
 	if defaults.UpdatedAt != nil || bytes.Contains(defaultReply.body, []byte("updated_at")) {
 		t.Errorf("defaults carry updated_at: %s", defaultReply.body)
 	}
@@ -146,7 +172,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 	}
 
 	// 2. Only system:manage may change the settings.
-	english := generated.UpdateSiteSettingsRequest{DefaultLocale: generated.En, AllowUserLocaleOverride: false}
+	english := generated.UpdateSiteSettingsRequest{DefaultLocale: generated.En}
 	it.expect(t, http.StatusUnauthorized, call{method: http.MethodPut, path: sitePath, body: english})
 	for _, nonAdmin := range []member{teacher, student} {
 		it.expect(t, http.StatusForbidden, call{method: http.MethodPut, path: sitePath, token: nonAdmin.token, body: english})
@@ -156,10 +182,9 @@ func TestIntegrationSiteSettings(t *testing.T) {
 	}
 	assertNoEvent(t, events)
 
-	// 3. The admin switches to English and locks the locale.
+	// 3. The admin switches the whole site to English.
 	savedReply := it.expect(t, http.StatusOK, call{method: http.MethodPut, path: sitePath, token: admin.token, body: english})
-	saved := decode[generated.SiteSettings](t, savedReply)
-	assertSite(t, "saved", saved, generated.En, false)
+	saved := assertSite(t, "saved", savedReply, generated.En)
 	if saved.UpdatedAt == nil {
 		t.Fatal("saved settings have no updated_at")
 	}
@@ -168,24 +193,11 @@ func TestIntegrationSiteSettings(t *testing.T) {
 		t.Fatalf("ETag after saving = %q, want a new one (default %q)", savedETag, defaultETag)
 	}
 	event := nextSiteEvent(t, events)
-	if event.ActorID != admin.ID || event.DefaultLocale != site.LocaleEN || event.AllowUserLocaleOverride ||
-		!event.OccurredAt.Equal(*saved.UpdatedAt) {
+	if event.ActorID != admin.ID || event.DefaultLocale != site.LocaleEN || !event.OccurredAt.Equal(*saved.UpdatedAt) {
 		t.Errorf("site.settings_updated = %+v", event)
 	}
-
-	var updatedBy uuid.UUID
-	var payload []byte
-	if err := it.pool.QueryRow(t.Context(),
-		"SELECT updated_by, payload FROM institution_settings WHERE key = $1", site.SettingKey,
-	).Scan(&updatedBy, &payload); err != nil {
-		t.Fatalf("read site_settings row: %v", err)
-	}
-	var stored map[string]any
-	if err := json.Unmarshal(payload, &stored); err != nil {
-		t.Fatalf("stored payload %s: %v", payload, err)
-	}
-	if updatedBy != admin.ID || len(stored) != 2 || stored["default_locale"] != "en" || stored["allow_user_locale_override"] != false {
-		t.Errorf("stored row = %s by %s, want en/false by %s", payload, updatedBy, admin.ID)
+	if stored, updatedBy := it.storedSite(t); updatedBy != admin.ID || len(stored) != 1 || stored["default_locale"] != "en" {
+		t.Errorf("stored row = %v by %s, want only default_locale en by %s", stored, updatedBy, admin.ID)
 	}
 
 	// 4. Visitors see the change: the old ETag misses, the new one is 304.
@@ -193,7 +205,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 	if stale.status != http.StatusOK || stale.header.Get("ETag") != savedETag {
 		t.Fatalf("GET with the stale ETag = %d (ETag %q), want 200 with %q", stale.status, stale.header.Get("ETag"), savedETag)
 	}
-	assertSite(t, "after saving", decode[generated.SiteSettings](t, stale), generated.En, false)
+	assertSite(t, "after saving", stale, generated.En)
 	fresh := it.getWithHeaders(t, sitePath, map[string]string{"If-None-Match": `W/"other", ` + savedETag})
 	if fresh.status != http.StatusNotModified {
 		t.Fatalf("GET with the saved ETag = %d, want 304", fresh.status)
@@ -203,21 +215,21 @@ func TestIntegrationSiteSettings(t *testing.T) {
 		t.Fatalf("flush %s: %v", site.CacheKey, err)
 	}
 	fromDB := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: sitePath})
-	assertSite(t, "from PostgreSQL", decode[generated.SiteSettings](t, fromDB), generated.En, false)
+	assertSite(t, "from PostgreSQL", fromDB, generated.En)
 	if fromDB.header.Get("ETag") != savedETag {
 		t.Errorf("ETag from PostgreSQL = %q, want %q", fromDB.header.Get("ETag"), savedETag)
 	}
 
 	// 5. Saving again updates the existing row.
-	indonesian := generated.UpdateSiteSettingsRequest{DefaultLocale: generated.Id, AllowUserLocaleOverride: true}
+	indonesian := generated.UpdateSiteSettingsRequest{DefaultLocale: generated.Id}
 	resavedReply := it.expect(t, http.StatusOK, call{method: http.MethodPut, path: sitePath, token: admin.token, body: indonesian})
-	assertSite(t, "saved again", decode[generated.SiteSettings](t, resavedReply), generated.Id, true)
+	assertSite(t, "saved again", resavedReply, generated.Id)
 	resavedETag := resavedReply.header.Get("ETag")
 	// The values equal the defaults, but updated_at tells them apart.
 	if resavedETag == savedETag || resavedETag == defaultETag {
 		t.Errorf("ETag after saving again = %q, want a new one", resavedETag)
 	}
-	if event = nextSiteEvent(t, events); event.DefaultLocale != site.LocaleID || !event.AllowUserLocaleOverride {
+	if event = nextSiteEvent(t, events); event.DefaultLocale != site.LocaleID {
 		t.Errorf("second site.settings_updated = %+v", event)
 	}
 	if rows := it.siteRows(t.Context(), t); rows != 1 {
@@ -228,7 +240,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 	for _, locale := range []string{"fr", "ar", "EN", "en-US", " en", ""} {
 		refused := it.expect(t, http.StatusBadRequest, call{
 			method: http.MethodPut, path: sitePath, token: admin.token,
-			body: generated.UpdateSiteSettingsRequest{DefaultLocale: generated.SiteLocale(locale), AllowUserLocaleOverride: false},
+			body: generated.UpdateSiteSettingsRequest{DefaultLocale: generated.SiteLocale(locale)},
 		})
 		problem := decode[generated.ProblemDetail](t, refused)
 		if problem.Details == nil || (*problem.Details)["default_locale"] == "" {
@@ -238,11 +250,59 @@ func TestIntegrationSiteSettings(t *testing.T) {
 	// Not a string at all: refused before it reaches the handler.
 	it.expect(t, http.StatusBadRequest, call{
 		method: http.MethodPut, path: sitePath, token: admin.token,
-		body: map[string]any{"default_locale": 7, "allow_user_locale_override": false},
+		body: map[string]any{"default_locale": 7},
 	})
 	assertNoEvent(t, events)
 	unchanged := it.getWithHeaders(t, sitePath, map[string]string{"If-None-Match": resavedETag})
 	if unchanged.status != http.StatusNotModified {
 		t.Errorf("refused updates changed the settings: GET = %d %s", unchanged.status, unchanged.body)
+	}
+
+	// 7. Rows and cache entries written by earlier releases still carry the
+	// per-user override flag. They keep serving the locale, without the flag,
+	// and the next save drops it from the row.
+	if _, err := it.pool.Exec(t.Context(),
+		"UPDATE institution_settings SET payload = $2 WHERE key = $1",
+		site.SettingKey, []byte(`{"default_locale":"en","`+legacyOverrideKey+`":false}`),
+	); err != nil {
+		t.Fatalf("store a legacy payload: %v", err)
+	}
+	if err := it.redis.Del(t.Context(), site.CacheKey).Err(); err != nil {
+		t.Fatalf("flush %s: %v", site.CacheKey, err)
+	}
+	legacyRow := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: sitePath})
+	assertSite(t, "legacy row", legacyRow, generated.En)
+
+	cachedRaw, err := it.redis.Get(t.Context(), site.CacheKey).Bytes()
+	if err != nil {
+		t.Fatalf("read %s: %v", site.CacheKey, err)
+	}
+	var cachedEntry map[string]any
+	if err = json.Unmarshal(cachedRaw, &cachedEntry); err != nil {
+		t.Fatalf("cached entry %s: %v", cachedRaw, err)
+	}
+	if _, found := cachedEntry[legacyOverrideKey]; found {
+		t.Errorf("cached entry %s still carries %s", cachedRaw, legacyOverrideKey)
+	}
+	cachedEntry[legacyOverrideKey] = true
+	legacyEntry, err := json.Marshal(cachedEntry)
+	if err != nil {
+		t.Fatalf("encode legacy cache entry: %v", err)
+	}
+	if err = it.redis.Set(t.Context(), site.CacheKey, legacyEntry, time.Minute).Err(); err != nil {
+		t.Fatalf("store a legacy cache entry: %v", err)
+	}
+	legacyCached := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: sitePath})
+	assertSite(t, "legacy cache entry", legacyCached, generated.En)
+	if legacyCached.header.Get("ETag") != legacyRow.header.Get("ETag") {
+		t.Errorf("ETag from the legacy cache entry = %q, want %q", legacyCached.header.Get("ETag"), legacyRow.header.Get("ETag"))
+	}
+
+	it.expect(t, http.StatusOK, call{method: http.MethodPut, path: sitePath, token: admin.token, body: indonesian})
+	if event = nextSiteEvent(t, events); event.DefaultLocale != site.LocaleID {
+		t.Errorf("site.settings_updated after the legacy row = %+v", event)
+	}
+	if stored, _ := it.storedSite(t); len(stored) != 1 || stored["default_locale"] != "id" {
+		t.Errorf("stored row after saving over the legacy row = %v, want only default_locale id", stored)
 	}
 }

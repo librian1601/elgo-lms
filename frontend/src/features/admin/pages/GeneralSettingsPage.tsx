@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { Check, Globe, Save } from 'lucide-react'
+import { Check, Globe, Info, Save } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { SiteLocale, SiteSettings, UpdateSiteSettingsRequest } from '../../../api/types.ts'
-import { Button, Checkbox, StatusIndicator, cn } from '../../../components/ui/index.ts'
+import { Button, StatusIndicator, cn } from '../../../components/ui/index.ts'
 import {
   LOCALE_DESCRIPTORS,
   getLocaleDirection,
@@ -12,68 +12,43 @@ import {
 } from '../../../core/i18n/index.ts'
 import { extractProblemError } from '../../iam/utils/formatters.ts'
 
-interface DraftSiteSettings {
-  readonly default_locale: SiteLocale
-  readonly allow_user_locale_override: boolean
-}
-
-interface NoticeState {
-  readonly tone: 'success' | 'danger'
-  readonly message: string
-}
+// The success notice is translated when it renders, so it appears in the
+// language that was just saved rather than the one it replaced.
+type NoticeState =
+  | { readonly tone: 'success' }
+  | { readonly tone: 'danger'; readonly message: string }
 
 export function GeneralSettingsPage() {
-  const { siteSettings, syncSiteSettings, t, formatDate } = useI18n()
+  const { siteSettings, applySiteSettings, t, formatDate } = useI18n()
 
-  const [editedDraft, setEditedDraft] = useState<DraftSiteSettings | null>(null)
+  const [editedLocale, setEditedLocale] = useState<SiteLocale | null>(null)
   const [notice, setNotice] = useState<NoticeState | null>(null)
 
   const saveMutation = useMutation<SiteSettings, Error, UpdateSiteSettingsRequest>({
     mutationFn: updateSiteSettings,
-    onSuccess: (saved) => {
-      syncSiteSettings(saved)
-    },
+    // Returned, so mutateAsync settles only once the new language is on screen.
+    onSuccess: (saved) => applySiteSettings(saved),
   })
 
-  const savedDraft: DraftSiteSettings = {
-    default_locale: siteSettings.default_locale,
-    allow_user_locale_override: siteSettings.allow_user_locale_override,
-  }
-
-  const draft = editedDraft ?? savedDraft
-  const isDirty =
-    editedDraft !== null &&
-    (editedDraft.default_locale !== savedDraft.default_locale ||
-      editedDraft.allow_user_locale_override !== savedDraft.allow_user_locale_override)
+  const selectedLocale = editedLocale ?? siteSettings.default_locale
+  const isDirty = editedLocale !== null && editedLocale !== siteSettings.default_locale
 
   const handleSave = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     setNotice(null)
 
-    // Always submit the complete payload so the server never treats omitted booleans as false.
-    const payload: UpdateSiteSettingsRequest = {
-      default_locale: draft.default_locale,
-      allow_user_locale_override: draft.allow_user_locale_override,
-    }
-
     try {
-      await saveMutation.mutateAsync(payload)
-      setEditedDraft(null)
-      setNotice({
-        tone: 'success',
-        message: t('admin.general.savedNotice'),
-      })
+      await saveMutation.mutateAsync({ default_locale: selectedLocale })
+      setEditedLocale(null)
+      setNotice({ tone: 'success' })
     } catch (error: unknown) {
       const parsed = extractProblemError(error, t('admin.general.saveError'))
-      setNotice({
-        tone: 'danger',
-        message: parsed.message,
-      })
+      setNotice({ tone: 'danger', message: parsed.message })
     }
   }
 
   const handleCancel = (): void => {
-    setEditedDraft(null)
+    setEditedLocale(null)
     setNotice(null)
   }
 
@@ -96,7 +71,7 @@ export function GeneralSettingsPage() {
             notice.tone === 'danger' && 'border-danger bg-danger-soft text-danger-foreground',
           )}
         >
-          {notice.message}
+          {notice.tone === 'success' ? t('admin.general.savedNotice') : notice.message}
         </div>
       )}
 
@@ -108,11 +83,11 @@ export function GeneralSettingsPage() {
           noValidate
           className="space-y-7 rounded-md border border-border bg-surface p-6 shadow-card lg:col-span-7"
         >
-          {/* Default institution locale */}
-          <section aria-labelledby="default-locale-heading" className="space-y-3">
+          {/* Institution language */}
+          <section aria-labelledby="site-locale-heading" className="space-y-3">
             <div className="space-y-0.5">
               <h2
-                id="default-locale-heading"
+                id="site-locale-heading"
                 className="font-display text-lg font-medium tracking-tight text-foreground"
               >
                 {t('admin.general.defaultLocaleTitle')}
@@ -123,11 +98,12 @@ export function GeneralSettingsPage() {
             <div
               role="radiogroup"
               aria-label={t('admin.general.defaultLocaleGroupAria')}
+              aria-describedby="site-locale-scope"
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
               {siteSettings.supported_locales.map((code) => {
                 const descriptor = LOCALE_DESCRIPTORS[code]
-                const selected = draft.default_locale === code
+                const selected = selectedLocale === code
                 const direction = getLocaleDirection(code)
                 return (
                   <button
@@ -136,7 +112,7 @@ export function GeneralSettingsPage() {
                     role="radio"
                     aria-checked={selected}
                     onClick={() => {
-                      setEditedDraft({ ...draft, default_locale: code })
+                      setEditedLocale(code)
                       setNotice(null)
                     }}
                     className={cn(
@@ -148,7 +124,9 @@ export function GeneralSettingsPage() {
                     )}
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <p className="text-sm font-medium text-foreground">{descriptor.nativeName}</p>
+                      <p className="text-sm font-medium text-foreground" lang={code}>
+                        {descriptor.nativeName}
+                      </p>
                       <p className="text-xs text-text-muted">
                         <span translate="no" className="font-mono">
                           {descriptor.code}
@@ -168,31 +146,14 @@ export function GeneralSettingsPage() {
             </div>
           </section>
 
-          {/* User override toggle */}
-          <section
-            aria-labelledby="locale-override-heading"
-            className="space-y-3 border-t border-border pt-6"
+          {/* Global scope */}
+          <p
+            id="site-locale-scope"
+            className="flex items-start gap-2.5 border-t border-border pt-6 text-sm text-text-muted"
           >
-            <h2
-              id="locale-override-heading"
-              className="font-display text-lg font-medium tracking-tight text-foreground"
-            >
-              {t('admin.general.overrideSectionTitle')}
-            </h2>
-
-            <Checkbox
-              label={t('admin.general.allowOverrideLabel')}
-              hint={t('admin.general.allowOverrideHint')}
-              checked={draft.allow_user_locale_override}
-              onChange={(event) => {
-                setEditedDraft({
-                  ...draft,
-                  allow_user_locale_override: event.target.checked,
-                })
-                setNotice(null)
-              }}
-            />
-          </section>
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            <span>{t('admin.general.scopeNotice')}</span>
+          </p>
 
           {/* Footer action bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
@@ -276,7 +237,7 @@ export function GeneralSettingsPage() {
           <ul className="divide-y divide-border border-t border-border">
             {siteSettings.supported_locales.map((code) => {
               const descriptor = LOCALE_DESCRIPTORS[code]
-              const isDefault = siteSettings.default_locale === code
+              const isActive = siteSettings.default_locale === code
               const direction = getLocaleDirection(code)
               return (
                 <li
@@ -284,7 +245,9 @@ export function GeneralSettingsPage() {
                   className="flex items-center justify-between gap-3 py-3 first:pt-3 last:pb-0"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground">{descriptor.nativeName}</p>
+                    <p className="text-sm font-medium text-foreground" lang={code}>
+                      {descriptor.nativeName}
+                    </p>
                     <p className="text-xs text-text-muted">
                       <span translate="no" className="font-mono">
                         {descriptor.bcp47}
@@ -295,7 +258,7 @@ export function GeneralSettingsPage() {
                         : t('admin.general.directionLtr')}
                     </p>
                   </div>
-                  {isDefault && (
+                  {isActive && (
                     <span className="shrink-0 rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-foreground">
                       {t('admin.general.defaultBadge')}
                     </span>

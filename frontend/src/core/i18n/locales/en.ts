@@ -59,7 +59,6 @@ export const enMessages: TranslationDictionary = {
   'nav.closeSectionMenu': 'Close section menu',
   'nav.profileMenu': 'User profile menu',
   'nav.mainNavigation': 'Main navigation',
-  'nav.languageSelector': 'Select display language',
   'nav.defaultTagline': 'Academic learning portal',
   'nav.memberRoleFallback': 'Portal member',
 
@@ -424,24 +423,22 @@ export const enMessages: TranslationDictionary = {
   'admin.navSystem': 'System Health',
   'admin.general.title': 'General & Language',
   'admin.general.subtitle':
-    'Configure the institution default language and whether users may switch languages individually.',
-  'admin.general.defaultLocaleTitle': 'Default institution language',
-  'admin.general.defaultLocaleHint':
-    'Applied to new visitors and to every user whenever individual language switching is turned off.',
-  'admin.general.defaultLocaleGroupAria': 'Choose default institution language',
-  'admin.general.overrideSectionTitle': 'User language preference policy',
-  'admin.general.allowOverrideLabel': 'Allow users to pick their own interface language',
-  'admin.general.allowOverrideHint':
-    'When enabled, a compact language switcher appears in the top bar. When disabled, everyone sees the default institution language.',
+    'Set the interface language of the institution portal. Only site administrators can change it.',
+  'admin.general.defaultLocaleTitle': 'Institution language',
+  'admin.general.defaultLocaleHint': 'Choose one language for the entire application interface.',
+  'admin.general.defaultLocaleGroupAria': 'Choose the institution language',
+  'admin.general.scopeNotice':
+    'Applies globally to every user (students, teachers, and administrators) and to public pages such as the home page, course catalog, and sign-in page. Users cannot change the language themselves.',
   'admin.general.supportedTitle': 'Server-supported languages',
   'admin.general.supportedHint': 'Active locales advertised by the site settings service.',
   'admin.general.directionLtr': 'Left-to-right (LTR)',
   'admin.general.directionRtl': 'Right-to-left (RTL)',
-  'admin.general.defaultBadge': 'Active default',
+  'admin.general.defaultBadge': 'In use',
   'admin.general.statusUnsaved': 'Unsaved changes',
   'admin.general.statusDefaults': 'Using server built-in defaults',
   'admin.general.statusSaved': 'Last saved · {date}',
-  'admin.general.savedNotice': 'Site language settings saved and applied immediately.',
+  'admin.general.savedNotice':
+    'Institution language saved and applied to the entire interface immediately.',
   'admin.general.saveError': 'Unable to save site settings.',
   'admin.general.loadError': 'Unable to load site settings from the server.',
 

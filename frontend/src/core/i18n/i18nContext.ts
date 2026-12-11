@@ -6,13 +6,17 @@ import type { TextDirection } from './storage.ts'
 export type TranslationParams = Readonly<Record<string, string | number>>
 
 export interface I18nContextValue {
+  /** Always the site locale (`siteSettings.default_locale`); users cannot pick their own. */
   readonly locale: SiteLocale
   readonly dir: TextDirection
   readonly siteSettings: SiteSettings
-  readonly canOverrideLocale: boolean
   readonly isSyncing: boolean
-  readonly setLocale: (nextLocale: SiteLocale) => void
-  readonly syncSiteSettings: (nextSettings: SiteSettings) => void
+  /**
+   * Applies settings an administrator has just saved with PUT /api/v1/site, so
+   * the whole interface switches language at once, without a reload. Only Site
+   * Administration calls it; the server enforces who may save.
+   */
+  readonly applySiteSettings: (savedSettings: SiteSettings) => Promise<void>
   readonly t: (key: TranslationKey, params?: TranslationParams) => string
   readonly formatDate: (value: string | Date, options?: Intl.DateTimeFormatOptions) => string
   readonly formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string

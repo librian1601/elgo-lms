@@ -26,7 +26,6 @@ import { ExtensionSlot } from '../../core/plugins/index.ts'
 import { useTheme } from '../../core/theme/index.ts'
 import { Button, buttonClassName, cn } from '../ui/index.ts'
 import { BrandLogo } from './BrandLogo.tsx'
-import { LocaleSwitcher } from './LocaleSwitcher.tsx'
 
 export interface TopNavBarProps {
   readonly hasContextualSidebar: boolean
@@ -231,10 +230,8 @@ export function TopNavBar({
             </nav>
           </div>
 
-          {/* End: Language Switcher + Light/Dark + User Profile Popover (or Sign In) + Mobile Menu */}
+          {/* End: Light/Dark + User Profile Popover (or Sign In) + Mobile Menu */}
           <div className="flex shrink-0 items-center gap-2">
-            <LocaleSwitcher className="hidden sm:inline-flex" />
-
             <Button
               variant="ghost"
               size="sm"
@@ -486,14 +483,12 @@ export function TopNavBar({
             </div>
 
             <div className="shrink-0 space-y-3 border-t border-border px-4 py-4">
-              <div className="flex items-center justify-between gap-2">
-                <LocaleSwitcher />
+              <div className="flex items-center justify-end">
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={toggleMode}
                   aria-label={mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
-                  className="ms-auto"
                 >
                   {mode === 'dark' ? (
                     <Sun className="h-3.5 w-3.5" aria-hidden="true" />

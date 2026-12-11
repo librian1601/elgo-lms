@@ -64,12 +64,12 @@ func NewService(deps Dependencies) *Service {
 	}
 }
 
-// storedPayload is the JSON kept in institution_settings.payload.
+// storedPayload is the JSON kept in institution_settings.payload. Decoding
+// ignores keys it does not name, so rows saved by earlier releases, which also
+// stored the since-removed per-user locale override flag, still read cleanly;
+// the next save rewrites the payload without it.
 type storedPayload struct {
 	DefaultLocale Locale `json:"default_locale"`
-	// A pointer, so that a payload written before the field existed keeps the
-	// default (true) instead of turning the override off.
-	AllowUserLocaleOverride *bool `json:"allow_user_locale_override,omitempty"`
 }
 
 // Get returns the site settings, falling back to Default when none have been
@@ -107,8 +107,7 @@ func (s *Service) Update(ctx context.Context, actorID uuid.UUID, in Input) (Sett
 		return Settings{}, err
 	}
 
-	allow := in.AllowUserLocaleOverride
-	payload, err := json.Marshal(storedPayload{DefaultLocale: in.DefaultLocale, AllowUserLocaleOverride: &allow})
+	payload, err := json.Marshal(storedPayload(in))
 	if err != nil {
 		return Settings{}, fmt.Errorf("site.Update: marshal payload: %w", err)
 	}
@@ -129,10 +128,9 @@ func (s *Service) Update(ctx context.Context, actorID uuid.UUID, in Input) (Sett
 
 	if s.publisher != nil {
 		event := SettingsUpdated{
-			ActorID:                 actorID,
-			DefaultLocale:           settings.DefaultLocale,
-			AllowUserLocaleOverride: settings.AllowUserLocaleOverride,
-			OccurredAt:              saved.UpdatedAt,
+			ActorID:       actorID,
+			DefaultLocale: settings.DefaultLocale,
+			OccurredAt:    saved.UpdatedAt,
 		}
 		if publishErr := s.publisher.PublishAsync(ctx, event); publishErr != nil {
 			s.logger.WarnContext(ctx, "publish site.settings_updated failed", slog.Any("error", publishErr))
@@ -164,9 +162,6 @@ func decodeRecord(record Record) (Settings, error) {
 	if payload.DefaultLocale.Supported() {
 		settings.DefaultLocale = payload.DefaultLocale
 	}
-	if payload.AllowUserLocaleOverride != nil {
-		settings.AllowUserLocaleOverride = *payload.AllowUserLocaleOverride
-	}
 	updatedAt := record.UpdatedAt.UTC()
 	settings.UpdatedAt = &updatedAt
 	return settings, nil
@@ -185,7 +180,8 @@ func (s *Service) readCache(ctx context.Context) (Settings, bool) {
 		return Settings{}, false
 	}
 	// Unusable entries are read through to PostgreSQL; the next write replaces
-	// them.
+	// them. Keys Settings does not name, such as the per-user locale override
+	// flag of entries cached by earlier releases, are ignored.
 	var cached Settings
 	if err = json.Unmarshal(raw, &cached); err != nil {
 		s.logger.WarnContext(ctx, "site cache entry unreadable", slog.Any("error", err))

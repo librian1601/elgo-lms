@@ -29,16 +29,14 @@ func TestValidate(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			for _, allow := range []bool{true, false} {
-				err := Validate(Input{DefaultLocale: tt.locale, AllowUserLocaleOverride: allow})
-				if tt.valid {
-					if err != nil {
-						t.Fatalf("Validate(%q, %t) = %v, want nil", tt.locale, allow, err)
-					}
-					continue
+			err := Validate(Input{DefaultLocale: tt.locale})
+			if tt.valid {
+				if err != nil {
+					t.Fatalf("Validate(%q) = %v, want nil", tt.locale, err)
 				}
-				assertInvalidLocale(t, err)
+				return
 			}
+			assertInvalidLocale(t, err)
 		})
 	}
 }
@@ -61,10 +59,10 @@ func TestDefault(t *testing.T) {
 	t.Parallel()
 
 	def := Default()
-	if def.DefaultLocale != LocaleID || !def.AllowUserLocaleOverride || def.UpdatedAt != nil {
-		t.Fatalf("Default() = %+v, want id, override allowed, no updated_at", def)
+	if def.DefaultLocale != LocaleID || def.UpdatedAt != nil {
+		t.Fatalf("Default() = %+v, want id, no updated_at", def)
 	}
-	if err := Validate(Input{DefaultLocale: def.DefaultLocale, AllowUserLocaleOverride: def.AllowUserLocaleOverride}); err != nil {
+	if err := Validate(Input{DefaultLocale: def.DefaultLocale}); err != nil {
 		t.Fatalf("Default() does not validate: %v", err)
 	}
 	if def.ETag() != Default().ETag() {
@@ -92,10 +90,9 @@ func TestETagTracksEveryField(t *testing.T) {
 	later := saved.Add(time.Microsecond)
 	variants := map[string]Settings{
 		"default":           Default(),
-		"english":           {DefaultLocale: LocaleEN, AllowUserLocaleOverride: true},
-		"locked":            {DefaultLocale: LocaleID, AllowUserLocaleOverride: false},
-		"saved":             {DefaultLocale: LocaleID, AllowUserLocaleOverride: true, UpdatedAt: &saved},
-		"saved again later": {DefaultLocale: LocaleID, AllowUserLocaleOverride: true, UpdatedAt: &later},
+		"english":           {DefaultLocale: LocaleEN},
+		"saved":             {DefaultLocale: LocaleID, UpdatedAt: &saved},
+		"saved again later": {DefaultLocale: LocaleID, UpdatedAt: &later},
 	}
 	seen := map[string]string{}
 	for name, settings := range variants {
@@ -120,10 +117,14 @@ func TestDecodeRecord(t *testing.T) {
 		want    Settings
 		wantErr bool
 	}{
-		{"saved", `{"default_locale":"en","allow_user_locale_override":false}`, Settings{DefaultLocale: LocaleEN}, false},
-		{"override omitted keeps default", `{"default_locale":"en"}`, Settings{DefaultLocale: LocaleEN, AllowUserLocaleOverride: true}, false},
-		{"removed locale falls back", `{"default_locale":"ar","allow_user_locale_override":false}`, Settings{DefaultLocale: LocaleID}, false},
-		{"empty object", `{}`, Settings{DefaultLocale: LocaleID, AllowUserLocaleOverride: true}, false},
+		{"saved", `{"default_locale":"en"}`, Settings{DefaultLocale: LocaleEN}, false},
+		// Rows saved before the per-user override was removed still decode.
+		{"legacy override off", `{"default_locale":"en","allow_user_locale_override":false}`, Settings{DefaultLocale: LocaleEN}, false},
+		{"legacy override on", `{"default_locale":"en","allow_user_locale_override":true}`, Settings{DefaultLocale: LocaleEN}, false},
+		{"legacy override only", `{"allow_user_locale_override":false}`, Settings{DefaultLocale: LocaleID}, false},
+		{"unknown future key", `{"default_locale":"en","timezone":"Asia/Jakarta"}`, Settings{DefaultLocale: LocaleEN}, false},
+		{"removed locale falls back", `{"default_locale":"ar"}`, Settings{DefaultLocale: LocaleID}, false},
+		{"empty object", `{}`, Settings{DefaultLocale: LocaleID}, false},
 		{"corrupt", `{"default_locale":`, Settings{}, true},
 	}
 	for _, tt := range tests {
@@ -139,7 +140,7 @@ func TestDecodeRecord(t *testing.T) {
 			if err != nil {
 				t.Fatalf("decodeRecord: %v", err)
 			}
-			if got.DefaultLocale != tt.want.DefaultLocale || got.AllowUserLocaleOverride != tt.want.AllowUserLocaleOverride {
+			if got.DefaultLocale != tt.want.DefaultLocale {
 				t.Errorf("decodeRecord = %+v, want %+v", got, tt.want)
 			}
 			if got.UpdatedAt == nil || !got.UpdatedAt.Equal(updated) || got.UpdatedAt.Location() != time.UTC {

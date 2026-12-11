@@ -14,11 +14,8 @@ export async function fetchSiteSettings(signal?: AbortSignal): Promise<SiteSetti
 }
 
 export async function updateSiteSettings(body: UpdateSiteSettingsRequest): Promise<SiteSettings> {
-  // Always transmit the complete request object so omitted booleans are never coerced to false.
-  const payload: UpdateSiteSettingsRequest = {
-    default_locale: body.default_locale,
-    allow_user_locale_override: body.allow_user_locale_override,
-  }
+  // Send only the contract's fields, whatever else the caller's object carries.
+  const payload: UpdateSiteSettingsRequest = { default_locale: body.default_locale }
   return apiRequest<SiteSettings>('/api/v1/site', {
     method: 'PUT',
     auth: true,

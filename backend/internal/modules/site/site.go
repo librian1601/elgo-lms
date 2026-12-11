@@ -1,6 +1,6 @@
 // Package site manages institution-wide site settings that the SPA needs before
-// sign-in, starting with the default UI locale and whether users may override
-// it.
+// sign-in, starting with the UI locale. The locale applies to every user and
+// every page; only an administrator (system:manage) can change it.
 package site
 
 import (
@@ -52,24 +52,19 @@ func (l Locale) Supported() bool {
 // SupportedLocales is not part of them: the list always comes from the running
 // binary.
 type Settings struct {
-	DefaultLocale           Locale `json:"default_locale"`
-	AllowUserLocaleOverride bool   `json:"allow_user_locale_override"`
+	DefaultLocale Locale `json:"default_locale"`
 	// UpdatedAt is nil while the built-in defaults are in effect.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 // Input holds the settings an administrator may change.
 type Input struct {
-	DefaultLocale           Locale
-	AllowUserLocaleOverride bool
+	DefaultLocale Locale
 }
 
 // Default returns the built-in settings used until an administrator saves any.
 func Default() Settings {
-	return Settings{
-		DefaultLocale:           LocaleID,
-		AllowUserLocaleOverride: true,
-	}
+	return Settings{DefaultLocale: LocaleID}
 }
 
 // ETag returns a strong quoted ETag of the settings as served, including the
@@ -81,7 +76,7 @@ func (s Settings) ETag() string {
 	}{s, supportedLocales})
 	if err != nil {
 		// Unreachable: every field marshals. Still yield a usable validator.
-		return fmt.Sprintf(`"%s-%t"`, s.DefaultLocale, s.AllowUserLocaleOverride)
+		return fmt.Sprintf(`"%s"`, s.DefaultLocale)
 	}
 	sum := sha256.Sum256(raw)
 	return `"` + hex.EncodeToString(sum[:16]) + `"`
