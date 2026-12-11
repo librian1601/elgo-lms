@@ -17,6 +17,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
@@ -52,6 +53,7 @@ func acceptsFile(route string) bool {
 var routeAccess = map[string]iam.Access{
 	"GET /api/v1/health":        iam.AccessPublic,
 	"GET /api/v1/theme":         iam.AccessPublic,
+	"GET /api/v1/site":          iam.AccessPublic, // Home and Login need the default locale before sign-in.
 	logoGetRoute:                iam.AccessPublic,
 	loginRoute:                  iam.AccessPublic,
 	"POST /api/v1/auth/refresh": iam.AccessPublic,
@@ -73,6 +75,7 @@ type (
 	quizHandler       = quiz.Handler
 	gradebookHandler  = gradebook.Handler
 	themeHandler      = theme.Handler
+	siteHandler       = site.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -85,6 +88,7 @@ type Server struct {
 	*quizHandler
 	*gradebookHandler
 	*themeHandler
+	*siteHandler
 	downloadHandler
 }
 
@@ -94,11 +98,12 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 // serves its own signed URLs.
 func NewServer(systemModule *system.Handler, iamModule *iam.Handler, courseModule *course.Handler,
 	activityModule *activity.Handler, assignmentModule *assignment.Handler, quizModule *quiz.Handler,
-	gradebookModule *gradebook.Handler, themeModule *theme.Handler, downloads storage.SelfServed) *Server {
+	gradebookModule *gradebook.Handler, themeModule *theme.Handler, siteModule *site.Handler,
+	downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, courseHandler: courseModule,
 		activityHandler: activityModule, assignmentHandler: assignmentModule, quizHandler: quizModule,
-		gradebookHandler: gradebookModule, themeHandler: themeModule,
+		gradebookHandler: gradebookModule, themeHandler: themeModule, siteHandler: siteModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}
 }

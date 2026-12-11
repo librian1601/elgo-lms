@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { Input, Textarea } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { FormDialog } from '../../courses/components/FormDialog.tsx'
 import { useSetEntryMutation } from '../hooks/useGradebookQueries.ts'
 import type { GradebookItem, GradeEntry, Participant } from '../types.ts'
 import {
   formatDateTime,
   formatScore,
+  getSourceLabel,
   invalidField,
   MAX_FEEDBACK_LENGTH,
   parseHundredths,
-  SOURCE_LABELS,
 } from '../utils/format.ts'
 
 export interface EntryDialogProps {
@@ -22,13 +23,15 @@ export interface EntryDialogProps {
 
 /** Sets or clears a teacher's grade for one cell, with its feedback. */
 export function EntryDialog({ courseId, item, student, entry, onClose }: EntryDialogProps) {
+  const { t, locale } = useI18n()
   const save = useSetEntryMutation(courseId)
   const manual = item.source_type === 'manual'
   const [score, setScore] = useState(
     entry?.override_score === undefined ? '' : String(entry.override_score),
   )
   const [feedback, setFeedback] = useState(entry?.feedback ?? '')
-  const range = `0–${formatScore(item.max_score)}`
+  const maxScoreText = formatScore(item.max_score, locale)
+  const range = `0–${maxScoreText}`
 
   const submit = async () => {
     let overrideScore: number | null = null
@@ -37,7 +40,7 @@ export function EntryDialog({ courseId, item, student, entry, onClose }: EntryDi
       if (overrideScore === null || overrideScore > item.max_score) {
         throw invalidField(
           'override_score',
-          `Isi angka dari 0 sampai ${formatScore(item.max_score)}, maksimal dua desimal.`,
+          t('gradebook.entry.scoreRangeError', { max: maxScoreText }),
         )
       }
     }
@@ -50,14 +53,14 @@ export function EntryDialog({ courseId, item, student, entry, onClose }: EntryDi
 
   return (
     <FormDialog
-      title={manual ? 'Nilai & Umpan Balik' : 'Sesuaikan Nilai & Umpan Balik'}
-      description={`${item.title} untuk ${student.full_name}`}
+      title={manual ? t('gradebook.entry.titleManual') : t('gradebook.entry.titleOverride')}
+      description={t('gradebook.entry.desc', { item: item.title, student: student.full_name })}
       size="md"
-      submitLabel="Simpan"
+      submitLabel={t('common.save')}
       closeOnBackdrop={false}
       errorByStatus={{
-        403: 'Anda tidak berwenang mengubah nilai kelas ini.',
-        404: 'Peserta atau item nilai tidak ditemukan. Mungkin sudah dihapus atau tidak lagi aktif di kelas ini.',
+        403: t('gradebook.entry.forbidden'),
+        404: t('gradebook.entry.notFound'),
       }}
       onSubmit={submit}
       onClose={onClose}
@@ -66,30 +69,36 @@ export function EntryDialog({ courseId, item, student, entry, onClose }: EntryDi
         <>
           {!manual && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-b border-border pb-4 text-sm">
-              <dt className="text-text-muted">Nilai dari {SOURCE_LABELS[item.source_type].toLowerCase()}</dt>
+              <dt className="text-text-muted">
+                {t('gradebook.entry.sourceScoreLabel', {
+                  source: getSourceLabel(item.source_type, locale).toLowerCase(),
+                })}
+              </dt>
               <dd className="font-mono text-foreground tabular-nums">
                 {entry?.raw_score === undefined ? (
-                  <span className="font-sans text-text-muted">Belum dinilai</span>
+                  <span className="font-sans text-text-muted">
+                    {t('gradebook.student.notGraded')}
+                  </span>
                 ) : (
                   <>
-                    {formatScore(entry.raw_score)}
-                    <span className="text-text-muted"> / {formatScore(item.max_score)}</span>
+                    {formatScore(entry.raw_score, locale)}
+                    <span className="text-text-muted"> / {maxScoreText}</span>
                   </>
                 )}
               </dd>
               {entry?.graded_at !== undefined && (
                 <>
-                  <dt className="text-text-muted">Dinilai</dt>
-                  <dd className="font-mono text-foreground tabular-nums">
-                    {formatDateTime(entry.graded_at)}
+                  <dt className="text-text-muted">{t('gradebook.student.gradedAt')}</dt>
+                  <dd className="text-foreground tabular-nums">
+                    {formatDateTime(entry.graded_at, locale)}
                   </dd>
                 </>
               )}
               {entry?.overridden_at !== undefined && (
                 <>
-                  <dt className="text-text-muted">Disesuaikan</dt>
-                  <dd className="font-mono text-foreground tabular-nums">
-                    {formatDateTime(entry.overridden_at)}
+                  <dt className="text-text-muted">{t('gradebook.entry.overriddenAt')}</dt>
+                  <dd className="text-foreground tabular-nums">
+                    {formatDateTime(entry.overridden_at, locale)}
                   </dd>
                 </>
               )}
@@ -97,12 +106,12 @@ export function EntryDialog({ courseId, item, student, entry, onClose }: EntryDi
           )}
           <div className="sm:w-64">
             <Input
-              label={manual ? `Nilai (${range})` : `Nilai pengganti (${range})`}
-              hint={
+              label={
                 manual
-                  ? 'Kosongkan untuk menghapus nilai.'
-                  : 'Kosongkan untuk memakai nilai dari tugas atau kuis. Nilai pengganti tidak berubah saat dinilai ulang.'
+                  ? t('gradebook.entry.scoreLabelManual', { range })
+                  : t('gradebook.entry.scoreLabelOverride', { range })
               }
+              hint={manual ? t('gradebook.entry.hintManual') : t('gradebook.entry.hintOverride')}
               name="override_score"
               inputMode="decimal"
               mono
@@ -113,7 +122,7 @@ export function EntryDialog({ courseId, item, student, entry, onClose }: EntryDi
             />
           </div>
           <Textarea
-            label="Umpan balik (opsional)"
+            label={t('grading.feedbackLabel')}
             name="feedback"
             rows={5}
             maxLength={MAX_FEEDBACK_LENGTH}

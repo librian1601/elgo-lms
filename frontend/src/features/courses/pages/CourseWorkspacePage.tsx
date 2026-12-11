@@ -1,9 +1,11 @@
 import { ArrowLeft, LogIn } from 'lucide-react'
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
-import { buttonClassName, StatusIndicator } from '../../../components/ui/index.ts'
+import { StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
+import type { StatusTone } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import {
   useCanEditGrades,
@@ -13,19 +15,28 @@ import {
   useIsStudentOf,
 } from '../../activities/hooks/useActivityPermissions.ts'
 import { CourseActions } from '../components/CourseActions.tsx'
+import { CourseCover } from '../components/CourseCover.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
 import { ParticipantsPanel } from '../components/ParticipantsPanel.tsx'
 import { SectionsPanel } from '../components/SectionsPanel.tsx'
 import { SelfEnrolPanel } from '../components/SelfEnrolPanel.tsx'
 import { WorkspaceTabs } from '../components/WorkspaceTabs.tsx'
-import { useCategoriesQuery, useCourseQuery } from '../hooks/useCourseQueries.ts'
+import { useCourseIndexSidebar } from '../hooks/useCourseIndexSidebar.tsx'
 import { useCanDeleteCourse } from '../hooks/useCoursePermissions.ts'
+import { useCategoriesQuery, useCourseQuery } from '../hooks/useCourseQueries.ts'
 import { PARTICIPANTS_PAGE_SIZE, useEnrollmentsQuery } from '../hooks/useEnrollmentQueries.ts'
-import type { CourseDetail } from '../types.ts'
+import type { CourseDetail, CourseStatus } from '../types.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
-import { COURSE_STATUS, toFormError, VISIBILITY_LABELS } from '../utils/format.ts'
+import { toFormError } from '../utils/format.ts'
+import { recordLastVisitedCourse } from '../utils/lastCourse.ts'
 
 const FIRST_PARTICIPANTS_PAGE = { limit: PARTICIPANTS_PAGE_SIZE, offset: 0 }
+
+const STATUS_TONES: Readonly<Record<CourseStatus, StatusTone>> = {
+  draft: 'warning',
+  published: 'success',
+  archived: 'neutral',
+}
 
 // Loaded on demand: it brings the content renderer, which most visits never need.
 const QuestionBankPanel = lazy(async () => {
@@ -40,15 +51,17 @@ const GradebookPanel = lazy(async () => {
 })
 
 function BackToCatalog() {
+  const { t } = useI18n()
   return (
-    <Link to="/courses" className={buttonClassName('ghost', 'sm', '-ml-2.5')}>
+    <Link to="/courses" className={buttonClassName('ghost', 'sm', '-ms-2.5')}>
       <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-      <span>Katalog kelas</span>
+      <span>{t('course.backToCatalog')}</span>
     </Link>
   )
 }
 
 function Unavailable({ error, onRetry }: { readonly error: Error; readonly onRetry: () => void }) {
+  const { t, locale } = useI18n()
   const location = useLocation()
   const isSignedIn = useAuthStore((state) => state.status === 'authenticated')
   const status = error instanceof ApiError ? error.status : 0
@@ -58,30 +71,29 @@ function Unavailable({ error, onRetry }: { readonly error: Error; readonly onRet
     <div className="space-y-5">
       <BackToCatalog />
       {missing ? (
-        <div className="space-y-3 border-y border-border py-8">
+        <div className="space-y-3 rounded-md border border-border bg-surface p-6 shadow-card sm:p-8">
           <h1 className="font-display text-2xl font-medium text-foreground">
-            {status === 403 ? 'Anda belum punya akses ke kelas ini' : 'Kelas tidak ditemukan'}
+            {status === 403 ? t('course.forbiddenTitle') : t('course.notFoundTitle')}
           </h1>
           <p className="max-w-prose text-sm text-text-muted">
-            {isSignedIn
-              ? 'Minta pengajar mendaftarkan Anda, atau pilih kelas lain di katalog.'
-              : 'Kelas privat atau belum terbit hanya terlihat setelah Anda masuk dengan akun yang terdaftar.'}
+            {isSignedIn ? t('course.unavailableAuth') : t('course.unavailableGuest')}
           </p>
           {!isSignedIn && (
             <Link to="/login" state={{ from: location }} className={buttonClassName('primary')}>
               <LogIn className="h-4 w-4" aria-hidden="true" />
-              <span>Masuk</span>
+              <span>{t('nav.signIn')}</span>
             </Link>
           )}
         </div>
       ) : (
-        <ErrorNotice message={toFormError(error).message} onRetry={onRetry} />
+        <ErrorNotice message={toFormError(error, {}, {}, locale).message} onRetry={onRetry} />
       )}
     </div>
   )
 }
 
 function Workspace({ course }: { readonly course: CourseDetail }) {
+  const { t } = useI18n()
   const [params] = useSearchParams()
   const categoriesQuery = useCategoriesQuery(useHasCapability('category:manage'))
   const categories = useMemo(
@@ -89,6 +101,14 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
     [categoriesQuery.data],
   )
   const category = categories.find((node) => node.category.id === course.category_id)
+
+  // Register contextual Course Index in AppShell sidebar.
+  useCourseIndexSidebar({ course })
+
+  // Remember last opened course for Dashboard Bento's "Continue Last Course" shortcut.
+  useEffect(() => {
+    recordLastVisitedCourse({ id: course.id, code: course.code, title: course.title })
+  }, [course.code, course.id, course.title])
 
   // The server answers this only for people who may manage the course.
   const canManage = useEnrollmentsQuery(course.id, FIRST_PARTICIPANTS_PAGE).isSuccess
@@ -100,83 +120,108 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
   const canViewGrades = useIsStudentOf(course.id) || canViewAllGrades
 
   const tabs = [
-    { id: 'sections', label: 'Materi & Silabus' },
-    ...(canManageQuizzes ? [{ id: 'questions', label: 'Bank Soal' }] : []),
-    ...(canViewGrades ? [{ id: 'grades', label: 'Nilai' }] : []),
-    ...(canManage ? [{ id: 'participants', label: 'Peserta' }] : []),
+    { id: 'sections', label: t('course.tabSections') },
+    ...(canManageQuizzes ? [{ id: 'questions', label: t('course.tabQuestions') }] : []),
+    ...(canViewGrades ? [{ id: 'grades', label: t('course.tabGrades') }] : []),
+    ...(canManage ? [{ id: 'participants', label: t('course.tabParticipants') }] : []),
   ]
   const activeTab = params.get('tab') ?? 'sections'
-  const status = COURSE_STATUS[course.status]
+  const statusLabel =
+    course.status === 'published'
+      ? t('myCourses.statusPublished')
+      : course.status === 'archived'
+        ? t('myCourses.statusArchived')
+        : t('myCourses.statusDraft')
 
   return (
     <div className="space-y-6">
       <BackToCatalog />
 
-      <header className="space-y-4">
-        <div className="space-y-2">
-          <p translate="no" className="font-mono text-sm text-text-muted tabular-nums">
-            {course.code}
-          </p>
-          <h1 className="font-display text-3xl leading-tight font-medium tracking-tight break-words text-foreground">
-            {course.title}
-          </h1>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-text-muted">
-            {category !== undefined && <span className="break-words">{category.category.name}</span>}
-            <StatusIndicator label={status.label} tone={status.tone} />
-            {canManage && <span>{VISIBILITY_LABELS[course.visibility]}</span>}
-          </div>
-          {course.summary !== '' && (
-            <p className="max-w-prose text-sm break-words whitespace-pre-line text-foreground">
-              {course.summary}
-            </p>
-          )}
-        </div>
-        <CourseActions
-          course={course}
-          categories={categories}
-          canEdit={canManage}
-          canDelete={canDelete}
+      {/* Warm Studio Campus Course Banner Header Card */}
+      <header className="overflow-hidden rounded-md border border-border bg-surface shadow-card">
+        <CourseCover
+          seed={`${course.id}:${course.category_id}:${course.code}`}
+          code={course.code}
+          variant="banner"
         />
+        <div className="space-y-4 p-6 sm:p-7">
+          <div className="space-y-2">
+            <h1 className="font-display text-2xl leading-tight font-medium tracking-tight break-words text-foreground sm:text-3xl">
+              {course.title}
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-text-muted">
+              {category !== undefined && (
+                <span className="break-words">{category.category.name}</span>
+              )}
+              <StatusIndicator label={statusLabel} tone={STATUS_TONES[course.status]} />
+              {canManage && (
+                <span>
+                  {course.visibility === 'public'
+                    ? t('course.visibilityPublic')
+                    : t('course.visibilityPrivate')}
+                </span>
+              )}
+            </div>
+            {course.summary !== '' && (
+              <p className="max-w-prose pt-1 text-sm leading-relaxed break-words whitespace-pre-line text-text-muted">
+                {course.summary}
+              </p>
+            )}
+          </div>
+          <CourseActions
+            course={course}
+            categories={categories}
+            canEdit={canManage}
+            canDelete={canDelete}
+          />
+        </div>
       </header>
 
       <SelfEnrolPanel course={course} />
 
       <WorkspaceTabs courseId={course.id} tabs={tabs} activeTab={activeTab} />
 
-      {activeTab === 'sections' ? (
-        <SectionsPanel
-          courseId={course.id}
-          sections={course.sections}
-          canEdit={canManage}
-          canManageActivities={canManageActivities}
-        />
-      ) : activeTab === 'questions' && canManageQuizzes ? (
-        <Suspense fallback={<p className="text-sm text-text-muted">Memuat bank soal…</p>}>
-          <QuestionBankPanel courseId={course.id} />
-        </Suspense>
-      ) : activeTab === 'grades' && canViewGrades ? (
-        <Suspense fallback={<p className="text-sm text-text-muted">Memuat nilai…</p>}>
-          <GradebookPanel
+      <div className="pt-1">
+        {activeTab === 'sections' ? (
+          <SectionsPanel
             courseId={course.id}
-            courseCode={course.code}
-            canViewAll={canViewAllGrades}
-            canEdit={canEditGrades}
+            sections={course.sections}
+            canEdit={canManage}
+            canManageActivities={canManageActivities}
           />
-        </Suspense>
-      ) : activeTab === 'participants' && canManage ? (
-        <ParticipantsPanel courseId={course.id} />
-      ) : (
-        <ExtensionSlot
-          name="course.tabs.panel"
-          context={{ courseId: course.id, activeTab }}
-          fallback={<p className="text-sm text-text-muted">Tab ini tidak tersedia.</p>}
-        />
-      )}
+        ) : activeTab === 'questions' && canManageQuizzes ? (
+          <Suspense
+            fallback={<p className="text-sm text-text-muted">{t('course.loadingQuestionBank')}</p>}
+          >
+            <QuestionBankPanel courseId={course.id} />
+          </Suspense>
+        ) : activeTab === 'grades' && canViewGrades ? (
+          <Suspense
+            fallback={<p className="text-sm text-text-muted">{t('course.loadingGrades')}</p>}
+          >
+            <GradebookPanel
+              courseId={course.id}
+              courseCode={course.code}
+              canViewAll={canViewAllGrades}
+              canEdit={canEditGrades}
+            />
+          </Suspense>
+        ) : activeTab === 'participants' && canManage ? (
+          <ParticipantsPanel courseId={course.id} />
+        ) : (
+          <ExtensionSlot
+            name="course.tabs.panel"
+            context={{ courseId: course.id, activeTab }}
+            fallback={<p className="text-sm text-text-muted">{t('course.tabUnavailable')}</p>}
+          />
+        )}
+      </div>
     </div>
   )
 }
 
 export function CourseWorkspacePage() {
+  const { t } = useI18n()
   const { id = '' } = useParams()
   const courseQuery = useCourseQuery(id)
 
@@ -189,7 +234,7 @@ export function CourseWorkspacePage() {
   }
   return (
     <p aria-live="polite" className="text-sm text-text-muted">
-      Memuat kelas…
+      {t('course.loading')}
     </p>
   )
 }

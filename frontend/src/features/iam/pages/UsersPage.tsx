@@ -14,17 +14,19 @@ import {
   TableRow,
 } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { CreateUserDialog } from '../components/CreateUserDialog.tsx'
 import { DeleteUserDialog } from '../components/DeleteUserDialog.tsx'
 import { EditUserDialog } from '../components/EditUserDialog.tsx'
 import { ManageRolesDialog } from '../components/ManageRolesDialog.tsx'
 import { useDebouncedValue } from '../hooks/useDebouncedValue.ts'
 import { useUsersQuery } from '../hooks/useIamQueries.ts'
-import { extractProblemError, formatReadableDate } from '../utils/formatters.ts'
+import { extractProblemError } from '../utils/formatters.ts'
 
 const PAGE_SIZE = 20
 
 export function UsersPage() {
+  const { t, formatDate, formatNumber } = useI18n()
   const currentUser = useAuthStore((state) => state.user)
   const canManageUsers = useHasCapability('user:manage')
   const canAssignRoles = useHasCapability('role:assign')
@@ -69,23 +71,23 @@ export function UsersPage() {
         <div className="space-y-1">
           <div className="flex items-baseline gap-3">
             <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-              Users
+              {t('users.title')}
             </h1>
             {usersQuery.data !== undefined && (
               <span className="text-xs tabular-nums text-text-muted">
-                {total} {total === 1 ? 'account' : 'accounts'}
+                {t(total === 1 ? 'users.accountOne' : 'users.accountMany', {
+                  count: formatNumber(total),
+                })}
               </span>
             )}
           </div>
-          <p className="text-sm text-text-muted">
-            Manage institutional accounts, active status, and role assignments.
-          </p>
+          <p className="text-sm text-text-muted">{t('users.subtitle')}</p>
         </div>
 
         {canManageUsers && (
           <Button variant="primary" onClick={() => setCreateOpen(true)}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />
-            <span>Create user</span>
+            <span>{t('users.createUser')}</span>
           </Button>
         )}
       </header>
@@ -95,10 +97,10 @@ export function UsersPage() {
           <Input
             type="search"
             name="user-search"
-            aria-label="Search users"
+            aria-label={t('users.searchLabel')}
             value={searchInput}
             onChange={(event) => handleSearchChange(event.target.value)}
-            placeholder="Search by name, username, or email…"
+            placeholder={t('users.searchPlaceholder')}
             spellCheck={false}
           />
         </div>
@@ -106,11 +108,11 @@ export function UsersPage() {
         <div className="flex items-center gap-2 text-xs text-text-muted">
           {searchInput.length > 0 && (
             <Button variant="ghost" size="sm" onClick={() => handleSearchChange('')}>
-              Clear search
+              {t('common.clearSearch')}
             </Button>
           )}
           {usersQuery.isFetching && !usersQuery.isPending && (
-            <span aria-live="polite">Updating…</span>
+            <span aria-live="polite">{t('common.updating')}</span>
           )}
         </div>
       </div>
@@ -120,7 +122,7 @@ export function UsersPage() {
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-danger bg-danger-soft px-4 py-3 text-sm text-danger-foreground"
         >
-          <span>{extractProblemError(usersQuery.error, 'Could not load users.').message}</span>
+          <span>{extractProblemError(usersQuery.error, t('users.loadError')).message}</span>
           <Button
             variant="secondary"
             size="sm"
@@ -128,7 +130,7 @@ export function UsersPage() {
               void usersQuery.refetch()
             }}
           >
-            Retry
+            {t('common.retry')}
           </Button>
         </div>
       )}
@@ -136,24 +138,26 @@ export function UsersPage() {
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell>Full name</TableHeaderCell>
-            <TableHeaderCell>Username</TableHeaderCell>
-            <TableHeaderCell>Email</TableHeaderCell>
-            <TableHeaderCell>Status</TableHeaderCell>
-            <TableHeaderCell>Created</TableHeaderCell>
-            {showActionsColumn && <TableHeaderCell className="text-right">Actions</TableHeaderCell>}
+            <TableHeaderCell>{t('users.colFullName')}</TableHeaderCell>
+            <TableHeaderCell>{t('users.colUsername')}</TableHeaderCell>
+            <TableHeaderCell>{t('users.colEmail')}</TableHeaderCell>
+            <TableHeaderCell>{t('users.colStatus')}</TableHeaderCell>
+            <TableHeaderCell>{t('users.colCreated')}</TableHeaderCell>
+            {showActionsColumn && (
+              <TableHeaderCell className="text-end">{t('users.colActions')}</TableHeaderCell>
+            )}
           </TableRow>
         </TableHead>
         <TableBody>
           {usersQuery.isPending ? (
-            <TableEmpty colSpan={showActionsColumn ? 6 : 5} message="Loading users…" />
+            <TableEmpty colSpan={showActionsColumn ? 6 : 5} message={t('users.loading')} />
           ) : items.length === 0 ? (
             <TableEmpty
               colSpan={showActionsColumn ? 6 : 5}
               message={
                 debouncedSearch.trim().length > 0
-                  ? `No users match “${debouncedSearch.trim()}”.`
-                  : 'No users found.'
+                  ? t('users.emptySearch', { query: debouncedSearch.trim() })
+                  : t('users.empty')
               }
             />
           ) : (
@@ -163,31 +167,31 @@ export function UsersPage() {
                 <TableRow key={row.id}>
                   <TableCell>
                     <span className="font-medium text-foreground">{row.full_name}</span>
-                    {isSelf && <span className="ml-2 text-xs text-text-muted">(you)</span>}
+                    {isSelf && (
+                      <span className="ms-2 text-xs text-text-muted">{t('users.youTag')}</span>
+                    )}
                   </TableCell>
                   <TableCell className="text-text-muted">@{row.username}</TableCell>
                   <TableCell className="text-text-muted">{row.email}</TableCell>
                   <TableCell>
                     <StatusIndicator
-                      label={row.is_active ? 'Active' : 'Inactive'}
+                      label={row.is_active ? t('common.active') : t('common.inactive')}
                       tone={row.is_active ? 'success' : 'neutral'}
                       variant="quiet"
                     />
                   </TableCell>
-                  <TableCell className="text-text-muted">
-                    {formatReadableDate(row.created_at)}
-                  </TableCell>
+                  <TableCell className="text-text-muted">{formatDate(row.created_at)}</TableCell>
                   {showActionsColumn && (
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <div className="inline-flex items-center justify-end gap-1">
                         {canManageUsers && (
                           <Button variant="ghost" size="sm" onClick={() => setEditingUser(row)}>
-                            Edit
+                            {t('common.edit')}
                           </Button>
                         )}
                         {canAssignRoles && (
                           <Button variant="ghost" size="sm" onClick={() => setRolesUser(row)}>
-                            Roles
+                            {t('users.roles')}
                           </Button>
                         )}
                         {canManageUsers && (
@@ -197,12 +201,12 @@ export function UsersPage() {
                             disabled={isSelf}
                             title={
                               isSelf
-                                ? 'You cannot delete your own account.'
-                                : `Delete ${row.full_name}`
+                                ? t('users.deleteSelfTooltip')
+                                : t('users.deleteUserTooltip', { name: row.full_name })
                             }
                             onClick={() => setDeletingUser(row)}
                           >
-                            Delete
+                            {t('common.delete')}
                           </Button>
                         )}
                       </div>
@@ -217,7 +221,13 @@ export function UsersPage() {
 
       <div className="flex flex-col items-center justify-between gap-3 pt-1 text-xs text-text-muted sm:flex-row">
         <p className="tabular-nums">
-          {total === 0 ? 'Showing 0 of 0' : `Showing ${rangeStart}–${rangeEnd} of ${total}`}
+          {total === 0
+            ? t('common.showingEmpty')
+            : t('common.showingRange', {
+                start: formatNumber(rangeStart),
+                end: formatNumber(rangeEnd),
+                total: formatNumber(total),
+              })}
         </p>
 
         <div className="flex items-center gap-2">
@@ -228,7 +238,7 @@ export function UsersPage() {
             onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
           >
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Previous</span>
+            <span>{t('common.previous')}</span>
           </Button>
           <Button
             variant="secondary"
@@ -236,7 +246,7 @@ export function UsersPage() {
             disabled={!hasNext || usersQuery.isFetching}
             onClick={() => setOffset((current) => current + PAGE_SIZE)}
           >
-            <span>Next</span>
+            <span>{t('common.next')}</span>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         </div>

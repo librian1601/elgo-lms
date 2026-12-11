@@ -1,0 +1,56 @@
+import { BookOpenText, ClipboardList, FileText, Link2, ListChecks } from 'lucide-react'
+import { cn } from '../../../components/ui/cn.ts'
+import type { Activity, ActivityKind } from '../types.ts'
+
+export type ActivityIconSize = 'sm' | 'md'
+
+export interface ActivityKindIconProps {
+  readonly activity: Pick<Activity, 'kind' | 'resource'>
+  readonly size?: ActivityIconSize
+  readonly className?: string
+}
+
+const TINT_CLASSES: Readonly<Record<ActivityKind, string>> = {
+  page: 'bg-activity-page-bg text-activity-page-fg',
+  resource: 'bg-activity-resource-bg text-activity-resource-fg',
+  assignment: 'bg-activity-assignment-bg text-activity-assignment-fg',
+  quiz: 'bg-activity-quiz-bg text-activity-quiz-fg',
+}
+
+const BOX_SIZE_CLASSES: Readonly<Record<ActivityIconSize, string>> = {
+  sm: 'h-6 w-6 rounded-sm',
+  md: 'h-8 w-8 rounded-sm',
+}
+
+const ICON_SIZE_CLASSES: Readonly<Record<ActivityIconSize, string>> = {
+  sm: 'h-3.5 w-3.5',
+  md: 'h-4 w-4',
+}
+
+/** Tinted semantic activity icon container using Warm Studio Campus activity tokens. */
+export function ActivityKindIcon({ activity, size = 'md', className }: ActivityKindIconProps) {
+  const Icon =
+    activity.kind === 'assignment'
+      ? ClipboardList
+      : activity.kind === 'quiz'
+        ? ListChecks
+        : activity.kind === 'page'
+          ? BookOpenText
+          : activity.resource?.resource_type === 'url'
+            ? Link2
+            : FileText
+
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center',
+        TINT_CLASSES[activity.kind],
+        BOX_SIZE_CLASSES[size],
+        className,
+      )}
+    >
+      <Icon className={ICON_SIZE_CLASSES[size]} />
+    </span>
+  )
+}

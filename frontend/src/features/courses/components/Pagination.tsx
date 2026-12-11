@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 
 export interface PaginationProps {
   readonly page: number
@@ -10,6 +11,7 @@ export interface PaginationProps {
 }
 
 export function Pagination({ page, pageSize, total, busy, onPageChange }: PaginationProps) {
+  const { t, formatNumber } = useI18n()
   const pages = Math.max(1, Math.ceil(total / pageSize))
   if (pages === 1 && page === 1) {
     return null
@@ -17,11 +19,15 @@ export function Pagination({ page, pageSize, total, busy, onPageChange }: Pagina
 
   return (
     <nav
-      aria-label="Halaman daftar"
+      aria-label={t('pagination.navAria')}
       className="flex flex-wrap items-center justify-between gap-3 text-xs text-text-muted"
     >
       <p className="tabular-nums">
-        Halaman {page} dari {pages} ({total} entri)
+        {t('pagination.pageOfWithCount', {
+          page: formatNumber(page),
+          pages: formatNumber(pages),
+          total: formatNumber(total),
+        })}
       </p>
       <div className="flex items-center gap-2">
         <Button
@@ -30,10 +36,10 @@ export function Pagination({ page, pageSize, total, busy, onPageChange }: Pagina
           onClick={() => onPageChange(Math.min(page - 1, pages))}
         >
           <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Sebelumnya</span>
+          <span>{t('common.previous')}</span>
         </Button>
         <Button size="sm" disabled={page >= pages || busy} onClick={() => onPageChange(page + 1)}>
-          <span>Berikutnya</span>
+          <span>{t('common.next')}</span>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       </div>

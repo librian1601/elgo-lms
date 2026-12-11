@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Checkbox, Input } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useCourseMutations } from '../hooks/useCourseQueries.ts'
 import { useCreatableCategories } from '../hooks/useCoursePermissions.ts'
 import type { Course, UpdateCourseRequest } from '../types.ts'
@@ -16,6 +17,7 @@ export interface CourseSettingsDialogProps {
 }
 
 export function CourseSettingsDialog({ course, categories, onClose }: CourseSettingsDialogProps) {
+  const { t, locale } = useI18n()
   const { update } = useCourseMutations(course.id)
   const creatable = useCreatableCategories(categories)
   // Moving needs course:create at the destination; staying is always offered.
@@ -37,7 +39,7 @@ export function CourseSettingsDialog({ course, categories, onClose }: CourseSett
   const [removeKey, setRemoveKey] = useState(false)
 
   const submit = async () => {
-    const maxStudents = parseSeatLimit(values.maxStudents)
+    const maxStudents = parseSeatLimit(values.maxStudents, locale)
     // Send only what changed, so concurrent edits to other fields survive.
     const body: UpdateCourseRequest = {
       ...(values.categoryId !== course.category_id ? { category_id: values.categoryId } : {}),
@@ -61,12 +63,12 @@ export function CourseSettingsDialog({ course, categories, onClose }: CourseSett
 
   return (
     <FormDialog
-      title="Edit Settings"
+      title={t('course.dialog.settingsTitle')}
       size="lg"
-      submitLabel="Simpan perubahan"
+      submitLabel={t('common.saveChanges')}
       errorByStatus={{
-        403: 'Anda tidak berwenang melakukan perubahan ini.',
-        409: 'Kode kelas sudah dipakai, atau kelas baru saja dipindahkan. Muat ulang lalu coba lagi.',
+        403: t('course.dialog.settingsForbidden'),
+        409: t('course.dialog.settingsConflict'),
       }}
       onSubmit={submit}
       onClose={onClose}
@@ -81,20 +83,25 @@ export function CourseSettingsDialog({ course, categories, onClose }: CourseSett
           />
           <div className="space-y-3 border-t border-border pt-4">
             <Checkbox
-              label="Izinkan pendaftaran mandiri"
-              hint="Berlaku selama kelas berstatus published."
+              label={t('course.field.selfEnrol')}
+              hint={t('course.field.selfEnrolHint')}
               checked={selfEnrol}
               onChange={(event) => setSelfEnrol(event.target.checked)}
             />
             <Input
-              label={course.has_enrollment_key ? 'Ganti kunci pendaftaran' : 'Kunci pendaftaran'}
+              label={
+                course.has_enrollment_key
+                  ? t('course.field.enrolKeyEdit')
+                  : t('course.field.enrolKey')
+              }
               name="enrollment_key"
               value={newKey}
               onChange={(event) => setNewKey(event.target.value)}
+              placeholder={t('course.field.enrolKeyPlaceholder')}
               hint={
                 course.has_enrollment_key
-                  ? 'Kunci saat ini tidak ditampilkan. Kosongkan agar tidak berubah.'
-                  : 'Opsional. Tanpa kunci, siapa pun yang login dapat mendaftar.'
+                  ? t('course.field.enrolKeyHintHasKey')
+                  : t('course.field.enrolKeyHintNew')
               }
               error={errors['enrollment_key']}
               disabled={removeKey}
@@ -104,7 +111,7 @@ export function CourseSettingsDialog({ course, categories, onClose }: CourseSett
             />
             {course.has_enrollment_key && (
               <Checkbox
-                label="Hapus kunci pendaftaran"
+                label={t('course.field.clearEnrolKey')}
                 checked={removeKey}
                 onChange={(event) => setRemoveKey(event.target.checked)}
               />

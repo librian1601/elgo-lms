@@ -67,7 +67,7 @@ export function BrandLogo({
           {displayName}
         </span>
         {subtitle !== undefined && subtitle.trim().length > 0 && (
-          <span className="block truncate text-xs text-text-muted">{subtitle}</span>
+          <span className="hidden truncate text-xs text-text-muted sm:block">{subtitle}</span>
         )}
       </span>
     </span>

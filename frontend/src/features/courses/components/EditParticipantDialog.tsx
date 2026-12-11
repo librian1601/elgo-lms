@@ -1,20 +1,18 @@
 import { useState } from 'react'
 import { Select } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useEnrollmentMutations } from '../hooks/useEnrollmentQueries.ts'
-import type { Enrollment, UpdateEnrollmentRequest } from '../types.ts'
+import type { CourseRole, Enrollment, EnrollmentStatus, UpdateEnrollmentRequest } from '../types.ts'
 import {
-  ENROLLMENT_STATUS,
+  getCourseRoleLabel,
+  getEnrollmentStatusMeta,
   isCourseRole,
   isEnrollmentStatus,
-  ROLE_LABELS,
 } from '../utils/format.ts'
 import { FormDialog } from './FormDialog.tsx'
 
-const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }))
-const STATUS_OPTIONS = Object.entries(ENROLLMENT_STATUS).map(([value, { label }]) => ({
-  value,
-  label,
-}))
+const COURSE_ROLES: readonly CourseRole[] = ['student', 'teacher']
+const ENROLLMENT_STATUSES: readonly EnrollmentStatus[] = ['active', 'suspended', 'completed']
 
 export interface EditParticipantDialogProps {
   readonly enrollment: Enrollment
@@ -23,9 +21,19 @@ export interface EditParticipantDialogProps {
 }
 
 export function EditParticipantDialog({ enrollment, name, onClose }: EditParticipantDialogProps) {
+  const { t, locale } = useI18n()
   const { update } = useEnrollmentMutations(enrollment.course_id)
   const [role, setRole] = useState(enrollment.role_slug)
   const [status, setStatus] = useState(enrollment.status)
+
+  const roleOptions = COURSE_ROLES.map((value) => ({
+    value,
+    label: getCourseRoleLabel(value, locale),
+  }))
+  const statusOptions = ENROLLMENT_STATUSES.map((value) => ({
+    value,
+    label: getEnrollmentStatusMeta(value, locale).label,
+  }))
 
   const submit = async () => {
     const body: UpdateEnrollmentRequest = {
@@ -39,13 +47,13 @@ export function EditParticipantDialog({ enrollment, name, onClose }: EditPartici
 
   return (
     <FormDialog
-      title="Ubah peserta"
+      title={t('course.participants.editTitle')}
       description={name}
       size="sm"
-      submitLabel="Simpan perubahan"
+      submitLabel={t('common.saveChanges')}
       errorByStatus={{
-        403: 'Anda tidak berwenang mengubah peserta.',
-        409: 'Perubahan ditolak, kemungkinan karena kuota kelas sudah penuh.',
+        403: t('course.participants.editForbidden'),
+        409: t('course.participants.editConflict'),
       }}
       onSubmit={submit}
       onClose={onClose}
@@ -53,7 +61,7 @@ export function EditParticipantDialog({ enrollment, name, onClose }: EditPartici
       {(errors) => (
         <>
           <Select
-            label="Peran"
+            label={t('course.participants.colRole')}
             name="role_slug"
             value={role}
             onChange={(event) => {
@@ -61,11 +69,11 @@ export function EditParticipantDialog({ enrollment, name, onClose }: EditPartici
                 setRole(event.target.value)
               }
             }}
-            options={ROLE_OPTIONS}
+            options={roleOptions}
             error={errors['role_slug']}
           />
           <Select
-            label="Status"
+            label={t('course.participants.colStatus')}
             name="status"
             value={status}
             onChange={(event) => {
@@ -73,7 +81,7 @@ export function EditParticipantDialog({ enrollment, name, onClose }: EditPartici
                 setStatus(event.target.value)
               }
             }}
-            options={STATUS_OPTIONS}
+            options={statusOptions}
             error={errors['status']}
           />
         </>

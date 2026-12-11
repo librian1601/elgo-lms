@@ -11,6 +11,8 @@ import {
   TableHeaderCell,
   TableRow,
 } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
+import type { SiteLocale, TranslationKey } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { exportGradebook } from '../api.ts'
@@ -42,6 +44,7 @@ function ExportButton({
   readonly courseCode: string
   readonly onError: (message: string | null) => void
 }) {
+  const { t, locale } = useI18n()
   const [pending, setPending] = useState(false)
 
   const run = async () => {
@@ -51,7 +54,10 @@ function ExportButton({
       const file = await exportGradebook(courseId)
       saveFile(file.blob, file.filename ?? `gradebook-${courseCode}.csv`)
     } catch (cause: unknown) {
-      onError(toFormError(cause, { 403: 'Anda tidak berwenang mengekspor nilai kelas ini.' }).message)
+      onError(
+        toFormError(cause, { 403: t('gradebook.teacher.exportForbidden') }, undefined, locale)
+          .message,
+      )
     } finally {
       setPending(false)
     }
@@ -60,54 +66,75 @@ function ExportButton({
   return (
     <Button loading={pending} onClick={() => void run()}>
       <Download className="h-4 w-4" aria-hidden="true" />
-      <span>{pending ? 'Mengekspor…' : 'Ekspor CSV'}</span>
+      <span>{pending ? t('gradebook.teacher.exporting') : t('gradebook.teacher.exportCsv')}</span>
     </Button>
   )
 }
 
 function ItemHeader({ item }: { readonly item: GradebookItem }) {
+  const { t, locale } = useI18n()
+
   return (
-    <TableHeaderCell className="min-w-28 align-bottom text-right font-normal">
+    <TableHeaderCell className="min-w-28 align-bottom text-end font-normal">
       <span title={item.title} className="line-clamp-2 font-semibold break-words text-foreground">
         {item.title}
       </span>
-      <span className="mt-1 block font-mono tabular-nums">maks {formatScore(item.max_score)}</span>
+      <span className="mt-1 block font-mono tabular-nums">
+        {t('gradebook.teacher.maxShort', { score: formatScore(item.max_score, locale) })}
+      </span>
       <span className="block">
         {item.counts ? (
-          <>
-            porsi <span className="font-mono tabular-nums">{formatPercent(item.nominal_weight)}%</span>
-          </>
+          <span className="font-mono tabular-nums">
+            {t('gradebook.teacher.shareShort', {
+              percent: formatPercent(item.nominal_weight, locale),
+            })}
+          </span>
         ) : (
-          'tidak dihitung'
+          t('gradebook.student.notCounted')
         )}
       </span>
       {item.is_hidden && (
         <span className="flex items-center justify-end gap-1">
           <EyeOff className="h-3 w-3" aria-hidden="true" />
-          tersembunyi
+          {t('gradebook.teacher.hiddenShort')}
         </span>
       )}
     </TableHeaderCell>
   )
 }
 
-function cellLabel(student: GradebookStudent, item: GradebookItem, entry: GradeEntry | undefined) {
+function buildCellLabel(
+  student: GradebookStudent,
+  item: GradebookItem,
+  entry: GradeEntry | undefined,
+  t: (key: TranslationKey, params?: Readonly<Record<string, string | number>>) => string,
+  locale: SiteLocale,
+) {
   const parts = [`${item.title}, ${student.user.full_name}`]
   parts.push(
     entry?.score === undefined
-      ? 'belum dinilai'
-      : `${formatScore(entry.score)} dari ${formatScore(item.max_score)}`,
+      ? t('gradebook.teacher.cellNotGraded')
+      : t('gradebook.teacher.cellScoreOf', {
+          score: formatScore(entry.score, locale),
+          max: formatScore(item.max_score, locale),
+        }),
   )
   if (entry?.is_overridden === true) {
-    parts.push('disesuaikan')
+    parts.push(t('gradebook.teacher.cellOverridden'))
   }
   if (entry !== undefined && entry.feedback !== '') {
-    parts.push('ada umpan balik')
+    parts.push(t('gradebook.teacher.cellHasFeedback'))
   }
   return parts.join(', ')
 }
 
-function CellContent({ entry }: { readonly entry: GradeEntry | undefined }) {
+function CellContent({
+  entry,
+  locale,
+}: {
+  readonly entry: GradeEntry | undefined
+  readonly locale: SiteLocale
+}) {
   return (
     <span className="inline-flex items-center justify-end gap-1.5">
       {entry !== undefined && entry.feedback !== '' && (
@@ -116,11 +143,14 @@ function CellContent({ entry }: { readonly entry: GradeEntry | undefined }) {
       {entry?.score === undefined ? (
         <span className="text-text-muted">—</span>
       ) : (
-        <span>{formatScore(entry.score)}</span>
+        <span>{formatScore(entry.score, locale)}</span>
       )}
       <span
         aria-hidden="true"
-        className={cn('h-1.5 w-1.5 rounded-full', entry?.is_overridden === true ? 'bg-primary' : 'bg-transparent')}
+        className={cn(
+          'h-1.5 w-1.5 rounded-full',
+          entry?.is_overridden === true ? 'bg-primary' : 'bg-transparent',
+        )}
       />
     </span>
   )
@@ -141,24 +171,29 @@ function StudentRow({
   readonly canEdit: boolean
   readonly onEdit: (editing: Editing) => void
 }) {
+  const { t, locale } = useI18n()
+
   return (
     <TableRow className="group">
       <th
         scope="row"
-        className="sticky left-0 z-10 min-w-48 bg-surface px-4 py-3 text-left font-normal group-hover:bg-surface-muted"
+        className="sticky start-0 z-10 min-w-48 bg-surface px-4 py-3 text-start font-normal group-hover:bg-surface-muted"
       >
-        <span className="block font-medium break-words text-foreground">{student.user.full_name}</span>
-        <span translate="no" className="block font-mono text-xs text-text-muted">
+        <span className="block font-medium break-words text-foreground">
+          {student.user.full_name}
+        </span>
+        <span translate="no" className="block text-xs text-text-muted">
           {student.user.username}
         </span>
       </th>
       {items.map((item) => {
         const entry = lookup.cells.get(item.id)
+        const label = buildCellLabel(student, item, entry, t, locale)
         return canEdit ? (
           <td key={item.id} className="p-0 font-mono text-xs text-foreground tabular-nums">
             <button
               type="button"
-              aria-label={cellLabel(student, item, entry)}
+              aria-label={label}
               onClick={() => onEdit({ userId: student.user.id, itemId: item.id })}
               className={cn(
                 'flex h-full min-h-12 w-full cursor-pointer items-center justify-end px-4 py-3',
@@ -166,14 +201,14 @@ function StudentRow({
                 CELL_FOCUS,
               )}
             >
-              <CellContent entry={entry} />
+              <CellContent entry={entry} locale={locale} />
             </button>
           </td>
         ) : (
-          <TableCell key={item.id} mono className="text-right">
-            <span className="sr-only">{cellLabel(student, item, entry)}</span>
+          <TableCell key={item.id} mono className="text-end">
+            <span className="sr-only">{label}</span>
             <span aria-hidden="true">
-              <CellContent entry={entry} />
+              <CellContent entry={entry} locale={locale} />
             </span>
           </TableCell>
         )
@@ -181,16 +216,20 @@ function StudentRow({
       {categoryIds.map((categoryId) => {
         const percent = lookup.categories.get(categoryId)
         return (
-          <TableCell key={categoryId} mono className="border-l border-border text-right">
-            {percent === undefined ? <span className="text-text-muted">—</span> : formatPercent(percent)}
+          <TableCell key={categoryId} mono className="border-s border-border text-end">
+            {percent === undefined ? (
+              <span className="text-text-muted">—</span>
+            ) : (
+              formatPercent(percent, locale)
+            )}
           </TableCell>
         )
       })}
-      <TableCell mono className="border-l border-border text-right font-semibold">
+      <TableCell mono className="border-s border-border text-end font-semibold">
         {student.final_percentage === undefined ? (
           <span className="text-text-muted">—</span>
         ) : (
-          formatPercent(student.final_percentage)
+          formatPercent(student.final_percentage, locale)
         )}
       </TableCell>
       <TableCell className="text-center font-display text-base font-medium">
@@ -211,6 +250,7 @@ function Matrix({
   readonly matrix: GradebookMatrix
   readonly canEdit: boolean
 }) {
+  const { t, locale, formatNumber } = useI18n()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -248,17 +288,24 @@ function Matrix({
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="text-sm text-text-muted">
-          <span className="font-mono text-foreground tabular-nums">{matrix.students.length}</span>{' '}
-          peserta aktif,{' '}
-          <span className="font-mono text-foreground tabular-nums">{matrix.items.length}</span> item
-          nilai. Nilai akhir dihitung dari bobot{' '}
-          {matrix.weighted ? 'kategori' : 'item'}; item yang belum dinilai tidak dihitung.
+          <span className="font-mono text-foreground tabular-nums">
+            {formatNumber(matrix.students.length)}
+          </span>{' '}
+          {t('gradebook.teacher.summaryStudents')}{' '}
+          <span className="font-mono text-foreground tabular-nums">
+            {formatNumber(matrix.items.length)}
+          </span>{' '}
+          {t('gradebook.teacher.summaryItems')}{' '}
+          {matrix.weighted
+            ? t('gradebook.teacher.summaryByCategory')
+            : t('gradebook.teacher.summaryByItem')}
+          {t('gradebook.teacher.summaryTail')}
         </p>
         <div className="flex flex-wrap gap-2">
           {canEdit && (
             <Button onClick={() => setSettingsOpen(true)}>
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>Atur kategori & item</span>
+              <span>{t('gradebook.teacher.manageSettings')}</span>
             </Button>
           )}
           <ExportButton courseId={courseId} courseCode={courseCode} onError={setExportError} />
@@ -268,13 +315,11 @@ function Matrix({
       {exportError !== null && <ErrorNotice message={exportError} />}
 
       <Table>
-        <caption className="sr-only">
-          Matriks nilai: satu baris per peserta, satu kolom per item nilai
-        </caption>
+        <caption className="sr-only">{t('gradebook.teacher.caption')}</caption>
         <TableHead>
           <tr>
-            <TableHeaderCell className="sticky left-0 z-20 bg-surface-muted align-bottom">
-              Peserta
+            <TableHeaderCell className="sticky start-0 z-20 bg-surface-muted align-bottom">
+              {t('gradebook.teacher.colStudent')}
             </TableHeaderCell>
             {matrix.items.map((item) => (
               <ItemHeader key={item.id} item={item} />
@@ -282,28 +327,29 @@ function Matrix({
             {weightedCategories.map((category) => (
               <TableHeaderCell
                 key={category.id}
-                className="min-w-24 border-l border-border align-bottom text-right font-normal"
+                className="min-w-24 border-s border-border align-bottom text-end font-normal"
               >
                 <span className="block font-semibold break-words text-foreground">
                   {category.name} (%)
                 </span>
                 <span className="mt-1 block">
-                  bobot <span className="font-mono tabular-nums">{formatWeight(category.weight)}</span>
+                  {t('gradebook.student.weightNote', {
+                    weight: formatWeight(category.weight, locale),
+                  })}
                 </span>
               </TableHeaderCell>
             ))}
-            <TableHeaderCell className="border-l border-border align-bottom text-right">
-              Akhir (%)
+            <TableHeaderCell className="border-s border-border align-bottom text-end">
+              {t('gradebook.teacher.colFinal')}
             </TableHeaderCell>
-            <TableHeaderCell className="align-bottom text-center">Huruf</TableHeaderCell>
+            <TableHeaderCell className="align-bottom text-center">
+              {t('gradebook.teacher.colLetter')}
+            </TableHeaderCell>
           </tr>
         </TableHead>
         <TableBody>
           {matrix.students.length === 0 ? (
-            <TableEmpty
-              colSpan={columns}
-              message="Belum ada peserta aktif. Nilai muncul di sini setelah peserta terdaftar."
-            />
+            <TableEmpty colSpan={columns} message={t('gradebook.teacher.emptyStudents')} />
           ) : (
             matrix.students.map((student) => (
               <StudentRow
@@ -325,21 +371,21 @@ function Matrix({
       <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-text-muted">
         {matrix.items.length === 0 ? (
           <p>
-            Belum ada item nilai. Tugas dan kuis muncul di sini setelah dibuat
-            {canEdit ? '; item manual dapat ditambahkan lewat Atur kategori & item.' : '.'}
+            {t('gradebook.teacher.emptyItemsBase')}
+            {canEdit ? t('gradebook.teacher.emptyItemsManageHint') : '.'}
           </p>
         ) : (
           <>
             <p className="flex items-center gap-1.5">
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Disesuaikan pengajar
+              {t('gradebook.teacher.legendOverridden')}
             </p>
             <p className="flex items-center gap-1.5">
               <MessageSquareText className="h-3 w-3" aria-hidden="true" />
-              Ada umpan balik
+              {t('gradebook.teacher.legendFeedback')}
             </p>
-            <p>— Belum dinilai</p>
-            {canEdit && <p>Pilih sel untuk mengubah nilai atau umpan balik.</p>}
+            <p>{t('gradebook.teacher.legendUngraded')}</p>
+            {canEdit && <p>{t('gradebook.teacher.legendClickHint')}</p>}
           </>
         )}
       </div>
@@ -371,6 +417,7 @@ export interface TeacherGradebookProps {
 }
 
 export function TeacherGradebook({ courseId, courseCode, canEdit }: TeacherGradebookProps) {
+  const { t, locale } = useI18n()
   const query = useGradebookQuery(courseId)
 
   if (query.data !== undefined) {
@@ -382,7 +429,8 @@ export function TeacherGradebook({ courseId, courseCode, canEdit }: TeacherGrade
     return (
       <ErrorNotice
         message={
-          toFormError(query.error, { 403: 'Anda tidak berwenang melihat nilai kelas ini.' }).message
+          toFormError(query.error, { 403: t('gradebook.teacher.forbidden') }, undefined, locale)
+            .message
         }
         onRetry={() => void query.refetch()}
       />
@@ -390,7 +438,7 @@ export function TeacherGradebook({ courseId, courseCode, canEdit }: TeacherGrade
   }
   return (
     <p aria-live="polite" className="text-sm text-text-muted">
-      Memuat nilai…
+      {t('gradebook.loading')}
     </p>
   )
 }

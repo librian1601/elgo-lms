@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 import { StatusIndicator } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import type { Course } from '../types.ts'
-import { COURSE_STATUS } from '../utils/format.ts'
+import { getCourseStatusMeta } from '../utils/format.ts'
 
 export interface CourseRegisterProps {
   readonly courses: readonly Course[]
@@ -18,10 +19,11 @@ export function CourseRegister({
   showStatus = false,
   headingLevel: Heading = 'h2',
 }: CourseRegisterProps) {
+  const { t, locale } = useI18n()
   return (
     <ul className="divide-y divide-border border-y border-border">
       {courses.map((course) => {
-        const status = COURSE_STATUS[course.status]
+        const status = getCourseStatusMeta(course.status, locale)
         const category = categoryNames.get(course.category_id)
         return (
           <li
@@ -52,7 +54,7 @@ export function CourseRegister({
                 {category !== undefined && <span className="break-words">{category}</span>}
                 {showStatus && <StatusIndicator label={status.label} tone={status.tone} />}
                 {course.self_enrol_enabled && course.status === 'published' && (
-                  <span>Pendaftaran mandiri dibuka</span>
+                  <span>{t('course.selfEnrol.title')}</span>
                 )}
               </div>
             </div>

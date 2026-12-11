@@ -1,23 +1,25 @@
 import { useEffect, useId, useState } from 'react'
 import { cn } from '../../../../components/ui/index.ts'
+import { useI18n } from '../../../../core/i18n/index.ts'
+import type { TranslationKey } from '../../../../core/i18n/index.ts'
 import { formatCountdown, spokenCountdown } from '../../utils/format.ts'
 
 const WARM_BELOW_MS = 5 * 60_000
 const TICK_MS = 250
 
 /** Thresholds read out once to screen readers; the digits themselves stay silent. */
-function milestone(remainingMs: number): string | null {
+function milestoneKey(remainingMs: number): TranslationKey | null {
   if (remainingMs <= 0) {
-    return 'Waktu ujian habis.'
+    return 'exam.timer.milestoneExpired'
   }
   if (remainingMs <= 60_000) {
-    return 'Sisa waktu kurang dari 1 menit.'
+    return 'exam.timer.milestone1m'
   }
   if (remainingMs <= WARM_BELOW_MS) {
-    return 'Sisa waktu kurang dari 5 menit.'
+    return 'exam.timer.milestone5m'
   }
   if (remainingMs <= 15 * 60_000) {
-    return 'Sisa waktu kurang dari 15 menit.'
+    return 'exam.timer.milestone15m'
   }
   return null
 }
@@ -34,6 +36,7 @@ export interface ExamTimerProps {
  * passes, and only when the shown second changes.
  */
 export function ExamTimer({ deadlineMs, serverNow }: ExamTimerProps) {
+  const { t, locale } = useI18n()
   const labelId = useId()
   const remainingOf = () =>
     deadlineMs === null ? 0 : Math.max(0, Math.ceil((deadlineMs - serverNow()) / 1000)) * 1000
@@ -58,18 +61,19 @@ export function ExamTimer({ deadlineMs, serverNow }: ExamTimerProps) {
 
   if (deadlineMs === null) {
     return (
-      <div className="shrink-0 text-right">
-        <p className="text-xs text-text-muted">Waktu</p>
-        <p className="text-sm text-foreground">Tanpa batas</p>
+      <div className="shrink-0 text-end">
+        <p className="text-xs text-text-muted">{t('exam.timer.timeLabel')}</p>
+        <p className="text-sm text-foreground">{t('exam.timer.unlimited')}</p>
       </div>
     )
   }
 
   const warm = remaining < WARM_BELOW_MS
+  const activeMilestone = milestoneKey(remaining)
   return (
-    <div className="shrink-0 text-right">
+    <div className="shrink-0 text-end">
       <p id={labelId} className={cn('text-xs', warm ? 'text-accent-foreground' : 'text-text-muted')}>
-        Sisa waktu
+        {t('exam.timer.remainingLabel')}
       </p>
       <p
         role="timer"
@@ -84,10 +88,10 @@ export function ExamTimer({ deadlineMs, serverNow }: ExamTimerProps) {
         {formatCountdown(remaining)}
       </p>
       <span id={`${labelId}-spoken`} className="sr-only">
-        {spokenCountdown(remaining)}
+        {spokenCountdown(remaining, locale)}
       </span>
       <span aria-live="polite" className="sr-only">
-        {milestone(remaining)}
+        {activeMilestone !== null ? t(activeMilestone) : null}
       </span>
     </div>
   )

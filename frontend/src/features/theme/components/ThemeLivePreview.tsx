@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import type { CSSProperties } from 'react'
 import { BrandLogo } from '../../../components/layout/BrandLogo.tsx'
 import { Button, cn } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import {
   DEFAULT_THEME_CONFIG,
   deriveThemeCssVariables,
@@ -21,6 +22,8 @@ export function ThemeLivePreview({
   previewMode,
   onChangePreviewMode,
 }: ThemeLivePreviewProps) {
+  const { t } = useI18n()
+
   const previewStyle = useMemo<CSSProperties>(() => {
     const safeLight = isThemePalette(draft.light) ? draft.light : DEFAULT_THEME_CONFIG.light
     const safeDark = isThemePalette(draft.dark) ? draft.dark : DEFAULT_THEME_CONFIG.dark
@@ -37,23 +40,21 @@ export function ThemeLivePreview({
   }, [draft.dark, draft.font_preset, draft.light, draft.radius_preset, previewMode])
 
   const displayName = draft.institution_name.trim() || 'elgo-lms'
-  const displayTagline = draft.institution_tagline?.trim() || 'Portal e-learning akademik'
+  const displayTagline = draft.institution_tagline?.trim() || t('nav.defaultTagline')
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-lg font-medium tracking-tight text-foreground">
-            Pratinjau langsung
+            {t('theme.livePreviewTitle')}
           </h2>
-          <p className="text-xs text-text-muted">
-            Terisolasi dari tema aktif hingga perubahan disimpan.
-          </p>
+          <p className="text-xs text-text-muted">{t('theme.livePreviewSubtitle')}</p>
         </div>
 
         <div
           role="group"
-          aria-label="Mode pratinjau"
+          aria-label={t('theme.livePreviewModeAria')}
           className="inline-flex rounded-sm border border-border bg-surface p-0.5"
         >
           <button
@@ -69,7 +70,7 @@ export function ThemeLivePreview({
             )}
           >
             <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Terang</span>
+            <span>{t('nav.lightMode')}</span>
           </button>
           <button
             type="button"
@@ -84,7 +85,7 @@ export function ThemeLivePreview({
             )}
           >
             <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Gelap</span>
+            <span>{t('nav.darkMode')}</span>
           </button>
         </div>
       </div>
@@ -93,10 +94,9 @@ export function ThemeLivePreview({
       <div
         data-theme={previewMode}
         style={previewStyle}
-        aria-label="Pratinjau mini portal akademik"
-        className="overflow-hidden rounded-md border border-border bg-bg font-sans text-foreground shadow-sm"
+        aria-label={t('theme.livePreviewCanvasAria')}
+        className="overflow-hidden rounded-md border border-border bg-bg font-sans text-foreground shadow-card"
       >
-        {/* Mini portal header */}
         <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
           <BrandLogo
             compact
@@ -106,36 +106,33 @@ export function ThemeLivePreview({
             className="min-w-0"
           />
           <span className="inline-flex h-7 shrink-0 items-center rounded-sm border border-primary bg-primary px-3 text-xs font-medium text-primary-foreground">
-            Masuk
+            {t('nav.signIn')}
           </span>
         </div>
 
-        {/* Mini hero & action specimen */}
         <div className="space-y-4 px-5 py-5">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 text-xs text-text-muted">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
-              <span>Semester Ganjil 2026/2027</span>
+              <span>{t('home.semesterLabel')}</span>
             </div>
             <h3 className="font-display text-xl leading-snug font-medium tracking-tight text-foreground">
-              Ruang belajar terpadu untuk sivitas akademika.
+              {t('theme.livePreviewHeroTitle')}
             </h3>
             <p className="text-xs leading-relaxed text-text-muted">
-              Bahan ajar, tugas terjadwal, dan ujian realtime dalam satu portal institusi yang
-              tenang serta mudah dibaca.
+              {t('theme.livePreviewHeroBody')}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="primary" size="sm" tabIndex={-1}>
-              Buka Kelas
+              {t('theme.livePreviewOpenCourse')}
             </Button>
             <Button type="button" variant="secondary" size="sm" tabIndex={-1}>
-              Lihat Silabus
+              {t('theme.livePreviewSyllabus')}
             </Button>
           </div>
 
-          {/* Hairline-separated course preview & search input (no card-in-card nesting) */}
           <div className="space-y-3 border-t border-border pt-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-0.5">
@@ -148,16 +145,16 @@ export function ThemeLivePreview({
                 <p className="truncate text-sm font-semibold text-foreground">
                   Algoritma &amp; Struktur Data
                 </p>
-                <p className="text-xs text-text-muted">Dr. Nadia Kusuma · 42 mahasiswa</p>
+                <p className="text-xs text-text-muted">Dr. Nadia Kusuma</p>
               </div>
               <span className="shrink-0 rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-foreground">
-                Ujian Aktif
+                {t('theme.livePreviewExamLive')}
               </span>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs text-text-muted">
-                <span>Progres perkuliahan</span>
+                <span>{t('theme.livePreviewProgress')}</span>
                 <span className="font-mono tabular-nums text-foreground">82%</span>
               </div>
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted">
@@ -167,15 +164,15 @@ export function ThemeLivePreview({
 
             <div className="relative flex items-center">
               <Search
-                className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-text-muted"
+                className="pointer-events-none absolute start-3 h-3.5 w-3.5 text-text-muted"
                 aria-hidden="true"
               />
               <input
                 type="search"
-                aria-label="Contoh kolom pencarian pratinjau"
+                aria-label={t('theme.livePreviewSearchAria')}
                 autoComplete="off"
-                placeholder="Cari mata kuliah atau pengajar…"
-                className="h-9 w-full rounded-sm border border-border bg-surface pr-3 pl-8 text-xs text-foreground placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                placeholder={t('theme.livePreviewSearchPlaceholder')}
+                className="h-9 w-full rounded-sm border border-border bg-surface pe-3 ps-8 text-xs text-foreground placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               />
             </div>
           </div>

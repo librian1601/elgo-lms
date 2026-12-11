@@ -1,27 +1,24 @@
-import { Plus } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Button, Input, Select } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
-import { CourseRegister } from '../components/CourseRegister.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
+import { CourseCardGrid } from '../components/CourseCardGrid.tsx'
 import { CreateCourseDialog } from '../components/CreateCourseDialog.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
 import { Pagination } from '../components/Pagination.tsx'
 import { useCategoryNames } from '../hooks/useCategoryNames.ts'
-import { useCategoriesQuery, useCoursesQuery } from '../hooks/useCourseQueries.ts'
 import { useCanCreateCourse } from '../hooks/useCoursePermissions.ts'
+import { useCategoriesQuery, useCoursesQuery } from '../hooks/useCourseQueries.ts'
 import { usePageParam, useSearchParamInput, useUpdateParams } from '../hooks/useUrlState.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
-import { COURSE_STATUS, isCourseStatus, toFormError } from '../utils/format.ts'
+import { isCourseStatus, toFormError } from '../utils/format.ts'
 
-const PAGE_SIZE = 20
-
-const STATUS_OPTIONS = Object.entries(COURSE_STATUS).map(([value, { label }]) => ({
-  value,
-  label,
-}))
+const PAGE_SIZE = 18
 
 export function CourseCatalogPage() {
+  const { t, locale, formatNumber } = useI18n()
   const isSignedIn = useAuthStore((state) => state.status === 'authenticated')
   const canCreate = useCanCreateCourse()
   const [params] = useSearchParams()
@@ -40,6 +37,15 @@ export function CourseCatalogPage() {
   const categories = useMemo(
     () => buildCategoryTree(categoriesQuery.data?.items ?? []),
     [categoriesQuery.data],
+  )
+
+  const statusOptions = useMemo(
+    () => [
+      { value: 'published', label: t('myCourses.filterPublished') },
+      { value: 'draft', label: t('myCourses.filterDraft') },
+      { value: 'archived', label: t('myCourses.filterArchived') },
+    ],
+    [t],
   )
 
   const coursesQuery = useCoursesQuery({
@@ -61,18 +67,16 @@ export function CourseCatalogPage() {
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-            Katalog kelas
+            {t('catalog.pageTitle')}
           </h1>
           <p className="text-sm text-text-muted">
-            {isSignedIn
-              ? 'Kelas publik beserta kelas yang dapat Anda akses.'
-              : 'Kelas publik yang sedang diterbitkan.'}
+            {isSignedIn ? t('catalog.pageSubtitleAuth') : t('catalog.pageSubtitleGuest')}
           </p>
         </div>
         {canCreate && (
           <Button variant="primary" onClick={() => setCreating(true)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Buat Kelas Baru</span>
+            <span>{t('myCourses.createCourse')}</span>
           </Button>
         )}
       </header>
@@ -80,92 +84,103 @@ export function CourseCatalogPage() {
       <form
         role="search"
         onSubmit={(event) => event.preventDefault()}
-        className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+        className="flex flex-col gap-3 rounded-md border border-border bg-surface p-4 shadow-card sm:flex-row sm:flex-wrap sm:items-end"
       >
-        <div className="min-w-0 flex-1 sm:min-w-56">
+        <div className="relative min-w-0 flex-1 sm:min-w-56">
+          <Search
+            className="pointer-events-none absolute start-3 bottom-2.5 h-4 w-4 text-text-muted"
+            aria-hidden="true"
+          />
           <Input
-            label="Cari kelas"
+            label={t('catalog.searchLabel')}
             type="search"
             name="q"
             value={search.input}
             onChange={(event) => search.onChange(event.target.value)}
-            placeholder="Judul atau kode kelas…"
+            placeholder={t('catalog.searchPlaceholder')}
             maxLength={100}
             autoComplete="off"
             spellCheck={false}
+            className="ps-9"
           />
         </div>
         <div className="sm:w-56">
           <Select
-            label="Kategori"
+            label={t('catalog.categoryLabel')}
             name="category"
             value={categoryId}
             onChange={(event) => updateParams({ category: event.target.value, page: null })}
-            placeholder="Semua kategori"
+            placeholder={t('catalog.allCategories')}
             options={categories.map((node) => ({ value: node.category.id, label: node.path }))}
           />
         </div>
         {isSignedIn && (
-          <div className="sm:w-40">
+          <div className="sm:w-44">
             <Select
-              label="Status"
+              label={t('catalog.statusLabel')}
               name="status"
               value={status ?? ''}
               onChange={(event) => updateParams({ status: event.target.value, page: null })}
-              placeholder="Semua status"
-              options={STATUS_OPTIONS}
+              placeholder={t('catalog.allStatuses')}
+              options={statusOptions}
             />
           </div>
         )}
         {hasFilters && (
           <Button variant="ghost" onClick={clearFilters}>
-            Hapus filter
+            {t('catalog.clearFilters')}
           </Button>
         )}
       </form>
 
       {categoriesQuery.isError && (
         <ErrorNotice
-          message="Daftar kategori gagal dimuat."
+          message={t('catalog.categoriesLoadError')}
           onRetry={() => void categoriesQuery.refetch()}
         />
       )}
 
       <p aria-live="polite" className="text-xs text-text-muted tabular-nums">
         {coursesQuery.isFetching
-          ? 'Memuat…'
+          ? t('catalog.loadingCount')
           : coursesQuery.data !== undefined
-            ? `${coursesQuery.data.total} kelas`
+            ? t(coursesQuery.data.total === 1 ? 'myCourses.countOne' : 'myCourses.countMany', {
+                count: formatNumber(coursesQuery.data.total),
+              })
             : ''}
       </p>
 
       {coursesQuery.isError ? (
         <ErrorNotice
-          message={toFormError(coursesQuery.error).message}
+          message={toFormError(coursesQuery.error, {}, {}, locale).message}
           onRetry={() => void coursesQuery.refetch()}
         />
       ) : coursesQuery.data === undefined ? null : courses.length === 0 ? (
-        <div className="space-y-3 border-y border-border py-8">
+        <div className="space-y-3 rounded-md border border-border bg-surface px-6 py-8 shadow-card">
           <p className="text-sm text-text-muted">
             {page > 1
-              ? 'Halaman ini kosong.'
+              ? t('catalog.emptyPage')
               : hasFilters
-                ? 'Tidak ada kelas yang cocok dengan filter.'
-                : 'Belum ada kelas di katalog.'}
+                ? t('catalog.emptyFiltered')
+                : t('catalog.emptyAll')}
           </p>
           {page > 1 ? (
             <Button size="sm" onClick={() => setPage(1)}>
-              Ke halaman pertama
+              {t('catalog.firstPage')}
             </Button>
           ) : hasFilters ? (
             <Button size="sm" onClick={clearFilters}>
-              Hapus filter
+              {t('catalog.clearFilters')}
             </Button>
           ) : null}
         </div>
       ) : (
         <>
-          <CourseRegister courses={courses} categoryNames={categoryNames} showStatus={isSignedIn} />
+          <CourseCardGrid
+            courses={courses}
+            categoryNames={categoryNames}
+            showStatus={isSignedIn}
+          />
           <Pagination
             page={page}
             pageSize={PAGE_SIZE}

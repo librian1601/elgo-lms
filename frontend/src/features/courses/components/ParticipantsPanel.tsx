@@ -12,6 +12,7 @@ import {
   TableRow,
 } from '../../../components/ui/index.ts'
 import { useAuthStore } from '../../../core/auth/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import {
   PARTICIPANTS_PAGE_SIZE,
   useEnrollmentMutations,
@@ -19,18 +20,19 @@ import {
 } from '../hooks/useEnrollmentQueries.ts'
 import { usePageParam } from '../hooks/useUrlState.ts'
 import type { Enrollment } from '../types.ts'
-import { ENROLLMENT_STATUS, formatDate, ROLE_LABELS, toFormError } from '../utils/format.ts'
+import {
+  getCourseRoleLabel,
+  getEnrollmentStatusMeta,
+  toFormError,
+} from '../utils/format.ts'
 import { AddParticipantDialog } from './AddParticipantDialog.tsx'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { EditParticipantDialog } from './EditParticipantDialog.tsx'
 import { ErrorNotice } from './Feedback.tsx'
 import { Pagination } from './Pagination.tsx'
 
-function participantName(enrollment: Enrollment): string {
-  return enrollment.user?.full_name ?? 'Akun tidak tersedia'
-}
-
 export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
+  const { t, locale, formatDate, formatNumber } = useI18n()
   const currentUserId = useAuthStore((state) => state.user?.id)
   const [page, setPage] = usePageParam()
   const query = useEnrollmentsQuery(courseId, {
@@ -43,22 +45,27 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
   const [removing, setRemoving] = useState<Enrollment | null>(null)
   const items = query.data?.items ?? []
 
+  const participantName = (enrollment: Enrollment): string =>
+    enrollment.user?.full_name ?? t('course.participants.unavailableAccount')
+
   return (
     <div className="space-y-4">
-      <h2 className="sr-only">Peserta</h2>
+      <h2 className="sr-only">{t('course.tabParticipants')}</h2>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-text-muted tabular-nums">
-          {query.data !== undefined ? `${query.data.total} peserta terdaftar` : ''}
+          {query.data !== undefined
+            ? t('course.participants.count', { count: formatNumber(query.data.total) })
+            : ''}
         </p>
         <Button variant="primary" onClick={() => setAdding(true)}>
           <UserPlus className="h-4 w-4" aria-hidden="true" />
-          <span>Tambah Peserta Manual</span>
+          <span>{t('course.participants.addManual')}</span>
         </Button>
       </div>
 
       {query.isError && (
         <ErrorNotice
-          message={toFormError(query.error).message}
+          message={toFormError(query.error, undefined, undefined, locale).message}
           onRetry={() => void query.refetch()}
         />
       )}
@@ -66,24 +73,24 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell>Nama</TableHeaderCell>
-            <TableHeaderCell>Peran</TableHeaderCell>
-            <TableHeaderCell>Status</TableHeaderCell>
-            <TableHeaderCell>Terdaftar</TableHeaderCell>
-            <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+            <TableHeaderCell>{t('course.participants.colName')}</TableHeaderCell>
+            <TableHeaderCell>{t('course.participants.colRole')}</TableHeaderCell>
+            <TableHeaderCell>{t('course.participants.colStatus')}</TableHeaderCell>
+            <TableHeaderCell>{t('course.participants.colEnrolled')}</TableHeaderCell>
+            <TableHeaderCell className="text-end">{t('course.participants.colActions')}</TableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>
           {query.isPending ? (
-            <TableEmpty colSpan={5} message="Memuat peserta…" />
+            <TableEmpty colSpan={5} message={t('course.participants.loading')} />
           ) : items.length === 0 ? (
             <TableEmpty
               colSpan={5}
-              message={page > 1 ? 'Halaman ini kosong.' : 'Belum ada peserta.'}
+              message={page > 1 ? t('catalog.emptyPage') : t('course.participants.empty')}
             />
           ) : (
             items.map((enrollment) => {
-              const status = ENROLLMENT_STATUS[enrollment.status]
+              const status = getEnrollmentStatusMeta(enrollment.status, locale)
               const name = participantName(enrollment)
               return (
                 <TableRow key={enrollment.id}>
@@ -92,7 +99,10 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
                       <span className="block truncate font-medium" title={name}>
                         {name}
                         {enrollment.user_id === currentUserId && (
-                          <span className="font-normal text-text-muted"> (Anda)</span>
+                          <span className="font-normal text-text-muted">
+                            {' '}
+                            {t('course.participants.you')}
+                          </span>
                         )}
                       </span>
                       <span className="block truncate text-xs text-text-muted">
@@ -101,30 +111,34 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
                     </span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {ROLE_LABELS[enrollment.role_slug]}
+                    {getCourseRoleLabel(enrollment.role_slug, locale)}
                   </TableCell>
                   <TableCell>
                     <StatusIndicator label={status.label} tone={status.tone} />
                   </TableCell>
-                  <TableCell className="font-mono text-xs whitespace-nowrap text-text-muted tabular-nums">
-                    {formatDate(enrollment.created_at)}
+                  <TableCell className="text-xs whitespace-nowrap text-text-muted tabular-nums">
+                    {formatDate(enrollment.created_at, {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })}
                   </TableCell>
-                  <TableCell className="text-right whitespace-nowrap">
+                  <TableCell className="text-end whitespace-nowrap">
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Ubah ${name}`}
+                      aria-label={t('course.participants.editAria', { name })}
                       onClick={() => setEditing(enrollment)}
                     >
-                      Ubah
+                      {t('course.participants.edit')}
                     </Button>
                     <Button
                       variant="ghost-danger"
                       size="sm"
-                      aria-label={`Hapus ${name}`}
+                      aria-label={t('course.participants.removeAria', { name })}
                       onClick={() => setRemoving(enrollment)}
                     >
-                      Hapus
+                      {t('common.delete')}
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -154,21 +168,20 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
 
       {removing !== null && (
         <ConfirmDialog
-          title="Hapus peserta"
-          confirmLabel="Hapus peserta"
-          pendingLabel="Menghapus…"
-          errorByStatus={{ 403: 'Anda tidak berwenang menghapus peserta.' }}
+          title={t('course.participants.removeTitle')}
+          confirmLabel={t('course.participants.removeConfirm')}
+          pendingLabel={t('common.deleting')}
+          errorByStatus={{ 403: t('course.participants.removeForbidden') }}
           onConfirm={() => remove.mutateAsync(removing.id)}
           onClose={() => setRemoving(null)}
         >
           <p>
-            Keluarkan <span className="font-semibold">{participantName(removing)}</span> dari kelas
-            ini?
+            {t('course.participants.removeBodyPrefix')}{' '}
+            <span className="font-semibold">{participantName(removing)}</span>{' '}
+            {t('course.participants.removeBodySuffix')}
           </p>
           {removing.user_id === currentUserId && (
-            <p className="text-text-muted">
-              Ini adalah pendaftaran Anda sendiri. Anda dapat kehilangan akses ke kelas ini.
-            </p>
+            <p className="text-text-muted">{t('course.participants.removeSelfWarning')}</p>
           )}
         </ConfirmDialog>
       )}

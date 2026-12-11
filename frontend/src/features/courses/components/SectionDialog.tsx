@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Checkbox, Input, Textarea } from '../../../components/ui/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { useSectionMutations } from '../hooks/useCourseQueries.ts'
 import type { Section } from '../types.ts'
 import { FormDialog } from './FormDialog.tsx'
@@ -12,6 +13,7 @@ export interface SectionDialogProps {
 }
 
 export function SectionDialog({ courseId, section, onClose }: SectionDialogProps) {
+  const { t } = useI18n()
   const { create, update } = useSectionMutations(courseId)
   const [title, setTitle] = useState(section?.title ?? '')
   const [summary, setSummary] = useState(section?.summary ?? '')
@@ -28,27 +30,33 @@ export function SectionDialog({ courseId, section, onClose }: SectionDialogProps
 
   return (
     <FormDialog
-      title={section === null ? 'Tambah bagian' : 'Edit bagian'}
-      submitLabel={section === null ? 'Tambah bagian' : 'Simpan perubahan'}
-      errorByStatus={{ 403: 'Anda tidak berwenang mengubah materi kelas ini.' }}
+      title={
+        section === null
+          ? t('course.sectionDialog.createTitle')
+          : t('course.sectionDialog.editTitle')
+      }
+      submitLabel={
+        section === null ? t('course.sectionDialog.createSubmit') : t('common.saveChanges')
+      }
+      errorByStatus={{ 403: t('course.sectionDialog.forbidden') }}
       onSubmit={submit}
       onClose={onClose}
     >
       {(errors) => (
         <>
           <Input
-            label="Judul bagian"
+            label={t('course.sectionDialog.titleLabel')}
             name="title"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="Pekan 1: Pengantar…"
+            placeholder={t('course.sectionDialog.titlePlaceholder')}
             error={errors['title']}
             maxLength={200}
             autoComplete="off"
             required
           />
           <Textarea
-            label="Ringkasan (opsional)"
+            label={t('course.sectionDialog.summaryLabel')}
             name="summary"
             rows={5}
             value={summary}
@@ -57,7 +65,7 @@ export function SectionDialog({ courseId, section, onClose }: SectionDialogProps
             maxLength={10000}
           />
           <Checkbox
-            label="Tampilkan kepada peserta didik"
+            label={t('course.sectionDialog.visibleLabel')}
             checked={isVisible}
             onChange={(event) => setIsVisible(event.target.checked)}
           />

@@ -1,37 +1,37 @@
 import { StatusIndicator } from '../../../../components/ui/index.ts'
 import type { StatusTone } from '../../../../components/ui/index.ts'
+import { useI18n } from '../../../../core/i18n/index.ts'
 import type { ExamState } from '../../offline/examSession.ts'
-
-const TIME_FORMATTER = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit' })
-
-function describe(state: ExamState): { readonly label: string; readonly tone: StatusTone } {
-  if (!state.online || state.socket === 'offline') {
-    return {
-      label:
-        state.unsynced > 0
-          ? `Offline — ${state.unsynced} jawaban tersimpan di perangkat`
-          : 'Offline — semua jawaban sudah tersimpan di server',
-      tone: 'warning',
-    }
-  }
-  if (state.rejected > 0) {
-    return { label: `${state.rejected} jawaban ditolak server, periksa kembali`, tone: 'danger' }
-  }
-  if (state.syncing || state.unsynced > 0) {
-    return { label: 'Menyimpan…', tone: 'neutral' }
-  }
-  if (state.socket === 'reconnecting') {
-    return { label: 'Menyambung ulang…', tone: 'warning' }
-  }
-  if (state.socket === 'connecting' || state.socket === 'idle') {
-    return { label: 'Menghubungkan…', tone: 'neutral' }
-  }
-  return { label: 'Terhubung & tersimpan', tone: 'success' }
-}
 
 /** One line on the connection and on where the answers are. */
 export function SyncStatus({ state }: { readonly state: ExamState }) {
-  const { label, tone } = describe(state)
+  const { t, formatDate, formatNumber } = useI18n()
+
+  let label: string
+  let tone: StatusTone
+  if (!state.online || state.socket === 'offline') {
+    label =
+      state.unsynced > 0
+        ? t('exam.sync.offlineUnsynced', { count: formatNumber(state.unsynced) })
+        : t('exam.sync.offlineSynced')
+    tone = 'warning'
+  } else if (state.rejected > 0) {
+    label = t('exam.sync.rejected', { count: formatNumber(state.rejected) })
+    tone = 'danger'
+  } else if (state.syncing || state.unsynced > 0) {
+    label = t('exam.sync.saving')
+    tone = 'neutral'
+  } else if (state.socket === 'reconnecting') {
+    label = t('exam.sync.reconnecting')
+    tone = 'warning'
+  } else if (state.socket === 'connecting' || state.socket === 'idle') {
+    label = t('exam.sync.connecting')
+    tone = 'neutral'
+  } else {
+    label = t('exam.sync.connected')
+    tone = 'success'
+  }
+
   return (
     <p
       role="status"
@@ -42,8 +42,10 @@ export function SyncStatus({ state }: { readonly state: ExamState }) {
       <StatusIndicator label={label} tone={tone} className="min-w-0" />
       {state.lastSavedAt !== null && tone === 'success' && (
         <span className="hidden text-xs text-text-muted sm:inline">
-          Terakhir tersimpan{' '}
-          <span className="font-mono tabular-nums">{TIME_FORMATTER.format(state.lastSavedAt)}</span>
+          {t('exam.sync.lastSaved')}{' '}
+          <span className="tabular-nums">
+            {formatDate(new Date(state.lastSavedAt), { hour: '2-digit', minute: '2-digit' })}
+          </span>
         </span>
       )}
     </p>

@@ -1,4 +1,5 @@
 import { ApiError } from '../../../api/types.ts'
+import type { SiteLocale } from '../../../api/types.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import type { CourseRole, CourseStatus, CourseVisibility, EnrollmentStatus } from '../types.ts'
 
@@ -28,6 +29,46 @@ export const ENROLLMENT_STATUS: Readonly<
   completed: { label: 'Selesai', tone: 'neutral' },
 }
 
+export function getCourseStatusMeta(
+  status: CourseStatus,
+  locale: SiteLocale = 'id',
+): { readonly label: string; readonly tone: StatusTone } {
+  const labels: Readonly<Record<SiteLocale, Readonly<Record<CourseStatus, string>>>> = {
+    id: { draft: 'Draf', published: 'Terbit', archived: 'Arsip' },
+    en: { draft: 'Draft', published: 'Published', archived: 'Archived' },
+  }
+  return { label: labels[locale][status], tone: COURSE_STATUS[status].tone }
+}
+
+export function getVisibilityLabel(visibility: CourseVisibility, locale: SiteLocale = 'id'): string {
+  if (locale === 'en') {
+    return visibility === 'public' ? 'Public' : 'Private'
+  }
+  return VISIBILITY_LABELS[visibility]
+}
+
+export function getCourseRoleLabel(role: CourseRole, locale: SiteLocale = 'id'): string {
+  if (locale === 'en') {
+    return role === 'teacher' ? 'Teacher' : 'Student'
+  }
+  return ROLE_LABELS[role]
+}
+
+export function getEnrollmentStatusMeta(
+  status: EnrollmentStatus,
+  locale: SiteLocale = 'id',
+): { readonly label: string; readonly tone: StatusTone } {
+  if (locale === 'en') {
+    const enLabels: Readonly<Record<EnrollmentStatus, string>> = {
+      active: 'Active',
+      suspended: 'Suspended',
+      completed: 'Completed',
+    }
+    return { label: enLabels[status], tone: ENROLLMENT_STATUS[status].tone }
+  }
+  return ENROLLMENT_STATUS[status]
+}
+
 export function isCourseStatus(value: string | null): value is CourseStatus {
   return value !== null && Object.hasOwn(COURSE_STATUS, value)
 }
@@ -40,15 +81,14 @@ export function isEnrollmentStatus(value: string): value is EnrollmentStatus {
   return Object.hasOwn(ENROLLMENT_STATUS, value)
 }
 
-const DATE_FORMATTER = new Intl.DateTimeFormat('id-ID', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
+const DATE_FORMATTERS: Readonly<Record<SiteLocale, Intl.DateTimeFormat>> = {
+  id: new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+  en: new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }),
+}
 
-export function formatDate(timestamp: string): string {
+export function formatDate(timestamp: string, locale: SiteLocale = 'id'): string {
   const parsed = new Date(timestamp)
-  return Number.isNaN(parsed.getTime()) ? timestamp : DATE_FORMATTER.format(parsed)
+  return Number.isNaN(parsed.getTime()) ? timestamp : DATE_FORMATTERS[locale].format(parsed)
 }
 
 export interface FormError {
@@ -58,7 +98,7 @@ export interface FormError {
 
 export const NO_FIELD_ERRORS: Readonly<Record<string, string>> = Object.freeze({})
 
-const STATUS_MESSAGES: Readonly<Record<number, string>> = {
+const STATUS_MESSAGES_ID: Readonly<Record<number, string>> = {
   400: 'Periksa kembali isian Anda.',
   401: 'Sesi Anda berakhir. Silakan masuk lagi.',
   403: 'Anda tidak berwenang melakukan tindakan ini.',
@@ -67,8 +107,17 @@ const STATUS_MESSAGES: Readonly<Record<number, string>> = {
   429: 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.',
 }
 
+const STATUS_MESSAGES_EN: Readonly<Record<number, string>> = {
+  400: 'Please review the highlighted fields.',
+  401: 'Your session has expired. Please sign in again.',
+  403: 'You do not have permission to perform this action.',
+  404: 'Record not found. It may have been deleted.',
+  409: 'This change conflicts with another update. Reload and try again.',
+  429: 'Too many requests. Wait a moment and try again.',
+}
+
 // The server's per-field messages are English fragments.
-const FIELD_MESSAGES: Readonly<Record<string, string>> = {
+const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'is required': 'Wajib diisi.',
   'is too long': 'Terlalu panjang.',
   'is invalid': 'Isian tidak valid.',
@@ -100,7 +149,6 @@ const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   'is lower than a score already given': 'Lebih rendah daripada nilai yang sudah diberikan.',
   'must be between 1 byte and 25 MiB': 'Batas ukuran harus antara 1 byte dan 25 MB.',
   'must not be before due_at': 'Tidak boleh lebih awal daripada tenggat.',
-  // Quizzes and the question bank.
   'must not be before open_at': 'Tidak boleh lebih awal daripada waktu dibuka.',
   'must be between 1 and 100': 'Isi bilangan bulat dari 1 sampai 100.',
   'must be between 1 second and 365 days': 'Isi durasi antara 1 detik dan 365 hari.',
@@ -118,7 +166,6 @@ const FIELD_MESSAGES: Readonly<Record<string, string>> = {
   'must not repeat an option': 'Satu opsi tercantum dua kali.',
   'lists a question twice': 'Satu soal tercantum dua kali.',
   'at most 500 questions': 'Maksimal 500 soal dalam satu kuis.',
-  // Gradebook.
   'must be at most 200 characters': 'Maksimal 200 karakter.',
   'must be at most 20000 characters': 'Maksimal 20.000 karakter.',
   'must not be negative': 'Tidak boleh negatif.',
@@ -133,6 +180,77 @@ const FIELD_MESSAGES: Readonly<Record<string, string>> = {
     'Judul mengikuti tugas atau kuis dan tidak dapat diubah di sini.',
 }
 
+const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
+  'is required': 'This field is required.',
+  'is too long': 'Value is too long.',
+  'is invalid': 'Invalid value.',
+  'is incorrect': 'Incorrect enrolment key. Check again or ask your instructor.',
+  'is out of range': 'Number is outside the allowed range.',
+  'contains invalid characters': 'Contains disallowed characters.',
+  'unknown category': 'Category not found.',
+  'unknown or inactive user': 'User not found or inactive.',
+  'must be letters and digits separated by single hyphens':
+    'Use letters and digits separated by single hyphens.',
+  'a category cannot be its own parent': 'A category cannot be its own parent.',
+  'a category cannot move below its own subcategory':
+    'A category cannot move under its own subcategory.',
+  'the category tree would be too deep': 'The category hierarchy would become too deep.',
+  'must be an http or https URL': 'Enter a full URL starting with http:// or https://.',
+  'needs a file name': 'File must have a name.',
+  'is empty': 'File is empty.',
+  'must not be larger than 25 MiB': 'Maximum file size is 25 MB.',
+  'exactly one file is required': 'Select one file.',
+  'only one file can be submitted': 'Only one file can be submitted.',
+  'is larger than this assignment allows': 'File exceeds the assignment size limit.',
+  'this assignment accepts text only': 'This assignment accepts text only.',
+  'this assignment accepts a file only': 'This assignment accepts a file only.',
+  'write a text or attach a file': 'Write a text response or attach a file.',
+  'must be between 0 and the maximum score': 'Score must be between 0 and the maximum score.',
+  'must not have more than two decimals': 'Use at most two decimal places.',
+  'must be above 0, at most 9999.99, with two decimals':
+    'Enter a number above 0, up to 9999.99, with at most two decimals.',
+  'is lower than a score already given': 'Lower than a score already recorded.',
+  'must be between 1 byte and 25 MiB': 'Size limit must be between 1 byte and 25 MB.',
+  'must not be before due_at': 'Cannot be earlier than the due date.',
+  'must not be before open_at': 'Cannot be earlier than the opening time.',
+  'must be between 1 and 100': 'Enter a whole number between 1 and 100.',
+  'must be between 1 second and 365 days': 'Enter a duration between 1 second and 365 days.',
+  'must be immediately, after_close or never': 'Choose when results are shown.',
+  'must be between 0 and the points of the question':
+    'Points must be between 0 and the question maximum.',
+  'at most 20 tags': 'At most 20 tags.',
+  'each tag must have 1 to 50 characters': 'Each tag must be 1 to 50 characters.',
+  'needs 2 to 50 options': 'Provide between 2 and 50 options.',
+  'every option needs a text': 'Every option must contain text.',
+  'ids must be unique': 'Option identifiers must be unique.',
+  'must be the id of one of the options': 'Mark one option as the correct answer.',
+  'needs at least one option': 'Mark at least one correct option.',
+  'must list ids of the options': 'Correct answers must match existing options.',
+  'must not repeat an option': 'An option is listed more than once.',
+  'lists a question twice': 'A question is listed more than once.',
+  'at most 500 questions': 'At most 500 questions per quiz.',
+  'must be at most 200 characters': 'At most 200 characters.',
+  'must be at most 20000 characters': 'At most 20,000 characters.',
+  'must not be negative': 'Cannot be negative.',
+  'must be between 0 and 100, with two decimals':
+    'Enter a number from 0 to 100 with at most two decimals.',
+  'must be between 0 and 999.99, with two decimals':
+    'Enter a number from 0 to 999.99 with at most two decimals.',
+  'must be between 0 and the maximum score, with two decimals':
+    'Enter a number from 0 to the maximum score with at most two decimals.',
+  'must not exceed the maximum score of the item': 'Cannot exceed the item maximum score.',
+  'is not a category of this course': 'Category not found in this course.',
+  'follows the assignment or quiz and cannot be changed here':
+    'Title follows the linked assignment or quiz and cannot be edited here.',
+}
+
+function activeDocumentLocale(): SiteLocale {
+  if (typeof document !== 'undefined' && document.documentElement.lang === 'en') {
+    return 'en'
+  }
+  return 'id'
+}
+
 /**
  * Turns a failed request into form feedback. `byCode` and `byStatus` replace the
  * default message where the screen knows what the failure means.
@@ -141,24 +259,32 @@ export function toFormError(
   error: unknown,
   byStatus: Readonly<Record<number, string>> = {},
   byCode: Readonly<Record<string, string>> = {},
+  locale: SiteLocale = activeDocumentLocale(),
 ): FormError {
   if (!(error instanceof ApiError)) {
     return {
-      message: 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
+      message:
+        locale === 'en'
+          ? 'Unable to connect to the server. Check your connection and try again.'
+          : 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
       fields: NO_FIELD_ERRORS,
     }
   }
+  const fieldTable = locale === 'en' ? FIELD_MESSAGES_EN : FIELD_MESSAGES_ID
+  const statusTable = locale === 'en' ? STATUS_MESSAGES_EN : STATUS_MESSAGES_ID
   const fields = Object.fromEntries(
     Object.entries(error.details ?? NO_FIELD_ERRORS).map(([field, text]) => [
       field,
-      FIELD_MESSAGES[text] ?? text,
+      fieldTable[text] ?? text,
     ]),
   )
   const message =
     byCode[error.code] ??
     byStatus[error.status] ??
-    STATUS_MESSAGES[error.status] ??
-    'Server sedang bermasalah. Coba lagi sebentar lagi.'
+    statusTable[error.status] ??
+    (locale === 'en'
+      ? 'The server encountered an error. Please try again shortly.'
+      : 'Server sedang bermasalah. Coba lagi sebentar lagi.')
   return { message, fields }
 }
 

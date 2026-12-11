@@ -1,17 +1,20 @@
 import { ExternalLink } from 'lucide-react'
 import { buttonClassName } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useI18n } from '../../../core/i18n/index.ts'
 import type { ActivityDetail } from '../types.ts'
 import { safeWebUrl } from '../utils/format.ts'
 import { FileAttachment } from './FileAttachment.tsx'
 
 /** The body of a page or resource. Assignments have their own view. */
 export function ActivityContent({ activity }: { readonly activity: ActivityDetail }) {
+  const { t } = useI18n()
+
   if (activity.page !== undefined) {
     return activity.page.body.trim() === '' ? (
-      <p className="text-sm text-text-muted">Halaman ini belum berisi tulisan.</p>
+      <p className="text-sm text-text-muted">{t('activity.content.emptyPage')}</p>
     ) : (
-      <article>
+      <article className="rounded-md border border-border bg-surface p-6 shadow-card">
         <SafeContent content={activity.page.body} format={activity.page.content_format} />
       </article>
     )
@@ -32,7 +35,7 @@ export function ActivityContent({ activity }: { readonly activity: ActivityDetai
   const url = safeWebUrl(resource?.external_url)
   if (url !== null) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-3 rounded-md border border-border bg-surface p-5 shadow-card">
         <p translate="no" className="max-w-prose font-mono text-xs break-all text-text-muted">
           {url.href}
         </p>
@@ -43,11 +46,11 @@ export function ActivityContent({ activity }: { readonly activity: ActivityDetai
           className={buttonClassName('primary')}
         >
           <ExternalLink className="h-4 w-4" aria-hidden="true" />
-          <span>Buka tautan di {url.hostname}</span>
+          <span>{t('activity.content.openLink', { host: url.hostname })}</span>
         </a>
       </div>
     )
   }
 
-  return <p className="text-sm text-text-muted">Isi materi ini belum dapat ditampilkan.</p>
+  return <p className="text-sm text-text-muted">{t('activity.content.unavailable')}</p>
 }

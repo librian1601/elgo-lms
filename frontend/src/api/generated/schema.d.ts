@@ -1339,6 +1339,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get institution site and locale settings
+         * @description Public endpoint used before sign-in (Home and Login) to learn the institution's locale and which locales the server supports. Every page and every user follows `default_locale`; only an administrator can change it, through `PUT /api/v1/site`. Returns the built-in default (`id`) when no settings have been saved. Supports conditional requests via `If-None-Match` and `ETag`.
+         */
+        get: operations["getSiteSettings"];
+        /**
+         * Save institution site and locale settings
+         * @description Requires `system:manage` in the system context. `default_locale` must be one of the supported locales. Publishes `site.settings_updated` after the change is committed.
+         */
+        put: operations["updateSiteSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2554,6 +2578,24 @@ export interface components {
             content_type: string;
             /** Format: int64 */
             file_size: number;
+        };
+        /**
+         * @description UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+         * @enum {string}
+         */
+        SiteLocale: "id" | "en";
+        SiteSettings: {
+            default_locale: components["schemas"]["SiteLocale"];
+            /** @description Locales the server currently supports, in display order. */
+            readonly supported_locales: components["schemas"]["SiteLocale"][];
+            /**
+             * Format: date-time
+             * @description When the settings were last saved. Omitted while the built-in defaults are in effect.
+             */
+            readonly updated_at?: string;
+        };
+        UpdateSiteSettingsRequest: {
+            default_locale: components["schemas"]["SiteLocale"];
         };
     };
     responses: {
@@ -5008,6 +5050,70 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getSiteSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current site settings */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+            /** @description Site settings have not changed since the provided ETag */
+            304: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateSiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSiteSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved site settings */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             default: components["responses"]["UnexpectedError"];
         };
     };

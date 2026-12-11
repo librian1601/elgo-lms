@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #FAF9F6;
+  --color-bg: #F5F3EE;
   --color-surface: #FFFFFF;
-  --color-surface-muted: #F2F0EB;
+  --color-surface-muted: #ECE9E1;
   --color-text: #1C1B18;
   --color-text-muted: #62605B;
-  --color-border: #E5E2DC;
+  --color-border: #E2DFD7;
   --color-primary: #1F4E46;
   --color-primary-hover: #183D37;
   --color-primary-foreground: #FAF9F6;
@@ -25,12 +25,28 @@
   --color-danger-foreground: #74221D;
   --color-overlay: rgb(28 27 24 / 0.42);
 
+  /* Activity soft tint tokens */
+  --color-activity-page-bg: #EAF2EF;
+  --color-activity-page-fg: #1F4E46;
+  --color-activity-resource-bg: #EAEFF6;
+  --color-activity-resource-fg: #2B4C7E;
+  --color-activity-assignment-bg: #FBF0E6;
+  --color-activity-assignment-fg: #8F4716;
+  --color-activity-quiz-bg: #F4ECF2;
+  --color-activity-quiz-fg: #6B2D5C;
+
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
-  --radius-lg: 0.375rem;
+  --radius-lg: 0.5rem;
 
   --shadow-sm: 0 1px 2px 0 rgb(28 27 24 / 0.04);
+  --shadow-card: 0 1px 2px 0 rgb(28 27 24 / 0.05), 0 4px 12px -4px rgb(28 27 24 / 0.06);
+  --shadow-card-hover: 0 2px 4px 0 rgb(28 27 24 / 0.06), 0 10px 24px -8px rgb(28 27 24 / 0.11);
+  --shadow-popover: 0 4px 12px -2px rgb(28 27 24 / 0.08), 0 14px 32px -10px rgb(28 27 24 / 0.16);
   --shadow-md: 0 8px 20px -8px rgb(28 27 24 / 0.14);
+
+  --transition-fast: 140ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-base: 220ms cubic-bezier(0.2, 0, 0, 1);
 
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -45,12 +61,12 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --color-bg: #FAF9F6;
+  --color-bg: #F5F3EE;
   --color-surface: #FFFFFF;
-  --color-surface-muted: #F2F0EB;
+  --color-surface-muted: #ECE9E1;
   --color-text: #1C1B18;
   --color-text-muted: #62605B;
-  --color-border: #E5E2DC;
+  --color-border: #E2DFD7;
   --color-primary: #1F4E46;
   --color-primary-hover: #183D37;
   --color-primary-foreground: #FAF9F6;
@@ -69,12 +85,27 @@
   --color-danger-foreground: #74221D;
   --color-overlay: rgb(28 27 24 / 0.42);
 
+  --color-activity-page-bg: #EAF2EF;
+  --color-activity-page-fg: #1F4E46;
+  --color-activity-resource-bg: #EAEFF6;
+  --color-activity-resource-fg: #2B4C7E;
+  --color-activity-assignment-bg: #FBF0E6;
+  --color-activity-assignment-fg: #8F4716;
+  --color-activity-quiz-bg: #F4ECF2;
+  --color-activity-quiz-fg: #6B2D5C;
+
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
-  --radius-lg: 0.375rem;
+  --radius-lg: 0.5rem;
 
   --shadow-sm: 0 1px 2px 0 rgb(28 27 24 / 0.04);
+  --shadow-card: 0 1px 2px 0 rgb(28 27 24 / 0.05), 0 4px 12px -4px rgb(28 27 24 / 0.06);
+  --shadow-card-hover: 0 2px 4px 0 rgb(28 27 24 / 0.06), 0 10px 24px -8px rgb(28 27 24 / 0.11);
+  --shadow-popover: 0 4px 12px -2px rgb(28 27 24 / 0.08), 0 14px 32px -10px rgb(28 27 24 / 0.16);
   --shadow-md: 0 8px 20px -8px rgb(28 27 24 / 0.14);
+
+  --transition-fast: 140ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-base: 220ms cubic-bezier(0.2, 0, 0, 1);
 
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
   --font-sans: "Source Sans 3", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -83,12 +114,12 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --color-bg: #151513;
-  --color-surface: #1D1D1A;
-  --color-surface-muted: #262622;
+  --color-bg: #131311;
+  --color-surface: #1E1E1B;
+  --color-surface-muted: #272723;
   --color-text: #F1EFEA;
   --color-text-muted: #A4A19A;
-  --color-border: #32322D;
+  --color-border: #33332E;
   --color-primary: #4F9A8B;
   --color-primary-hover: #5EAB9C;
   --color-primary-foreground: #151513;
@@ -107,6 +138,18 @@
   --color-danger-foreground: #F0C2BD;
   --color-overlay: rgb(10 10 9 / 0.68);
 
+  --color-activity-page-bg: #1B2B28;
+  --color-activity-page-fg: #8CC8BC;
+  --color-activity-resource-bg: #1E2633;
+  --color-activity-resource-fg: #99B7E0;
+  --color-activity-assignment-bg: #2E231B;
+  --color-activity-assignment-fg: #F4BA8D;
+  --color-activity-quiz-bg: #2C202A;
+  --color-activity-quiz-fg: #D9A4CC;
+
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.24);
+  --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 4px 14px -4px rgb(0 0 0 / 0.36);
+  --shadow-card-hover: 0 2px 6px 0 rgb(0 0 0 / 0.36), 0 12px 28px -8px rgb(0 0 0 / 0.48);
+  --shadow-popover: 0 6px 16px -2px rgb(0 0 0 / 0.42), 0 18px 36px -10px rgb(0 0 0 / 0.6);
   --shadow-md: 0 12px 28px -10px rgb(0 0 0 / 0.5);
 }
