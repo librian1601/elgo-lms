@@ -6,7 +6,9 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -20,6 +22,13 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
 )
 
+// Build metadata populated at release time via -ldflags.
+var (
+	version   = "dev"
+	commit    = "none"
+	buildDate = "unknown"
+)
+
 const (
 	shutdownTimeout = 15 * time.Second
 
@@ -30,6 +39,11 @@ const (
 )
 
 func main() {
+	exitCode, handled := handleCLI(os.Args[1:], os.Stdout, os.Stderr)
+	if handled {
+		os.Exit(exitCode)
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	// After the first signal, restore the default so a second one kills at once.
 	context.AfterFunc(ctx, stop)
@@ -40,6 +54,29 @@ func main() {
 		slog.Error("server stopped", slog.Any("error", err))
 		os.Exit(1)
 	}
+}
+
+func versionLine() string {
+	return fmt.Sprintf("elgo-lms %s (commit %s, built %s)", version, commit, buildDate)
+}
+
+func handleCLI(args []string, stdout, stderr io.Writer) (exitCode int, handled bool) {
+	flags := flag.NewFlagSet("elgo-lms", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	showVersion := flags.Bool("version", false, "print build version and exit")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0, true
+		}
+		return 2, true
+	}
+	if *showVersion {
+		if _, err := fmt.Fprintln(stdout, versionLine()); err != nil {
+			return 1, true
+		}
+		return 0, true
+	}
+	return 0, false
 }
 
 // run serves until ctx is cancelled, then shuts down: the HTTP server first,
@@ -78,8 +115,13 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return errors.Join(fmt.Errorf("listen: %w", err), closeApplication(ctx, application))
 	}
-	logger.Info("server listening", slog.String("addr", listener.Addr().String()),
-		slog.String("env", srv.AppEnv), slog.String("mode", string(application.Mode())))
+	logger.Info("server listening",
+		slog.String("version", version),
+		slog.String("commit", commit),
+		slog.String("addr", listener.Addr().String()),
+		slog.String("env", srv.AppEnv),
+		slog.String("mode", string(application.Mode())),
+	)
 
 	return serve(ctx, logger, server, listener, application)
 }

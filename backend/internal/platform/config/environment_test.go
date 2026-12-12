@@ -375,3 +375,32 @@ func TestWriteFileAtomicS3RoundTrip(t *testing.T) {
 		t.Errorf("cfg S3 mismatch: %+v", cfg)
 	}
 }
+
+func TestTrustedProxiesYAMLList(t *testing.T) {
+	t.Parallel()
+
+	path := writeConfig(t, `
+app:
+  trusted_proxies:
+    - 127.0.0.1/32
+    - "::1/128"
+    - 10.0.0.0/8
+database:
+  url: postgres://file/db
+redis:
+  addr: 127.0.0.1:6379
+jwt:
+  secret: `+testSecret+`
+`)
+	env, err := ReadEnvironment(Source{ConfigPath: path, LookupEnv: fakeEnv(nil)})
+	if err != nil {
+		t.Fatalf("ReadEnvironment: %v", err)
+	}
+	cfg, err := env.Config()
+	if err != nil {
+		t.Fatalf("Config: %v", err)
+	}
+	if len(cfg.TrustedProxies) != 3 {
+		t.Fatalf("TrustedProxies = %v, want 3 entries", cfg.TrustedProxies)
+	}
+}
