@@ -1414,7 +1414,7 @@ export interface paths {
         put?: never;
         /**
          * Try the database, Redis and storage settings
-         * @description Connects to PostgreSQL and Redis with the given settings (or the ones of the environment when `use_env` is true), each within 5 seconds, and checks that a local storage directory is writable. Nothing is saved. A database that already holds a system administrator is reported as `already_installed`: completing the installation against it is refused. Messages never contain passwords, connection strings or other secrets.
+         * @description Connects to PostgreSQL and Redis with the given settings (or the ones of the environment when `use_env` is true), each within 5 seconds, and checks that the configured storage (a local directory or an S3-compatible bucket) is reachable and writable. Nothing is saved. A database that already holds a system administrator is reported as `already_installed`: completing the installation against it is refused. Messages never contain passwords, connection strings or other secrets.
          */
         post: operations["testInstallConnections"];
         delete?: never;
@@ -2727,14 +2727,42 @@ export interface components {
             db: number;
         };
         /**
-         * @description Where uploaded files are kept. This release supports `local` only; `s3` is reported as unsupported.
+         * @description Where uploaded files are kept: either `local` (directory on this server) or `s3` (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces, or other S3-compatible object store).
          * @enum {string}
          */
         InstallStorageDriver: "local" | "s3";
+        InstallS3Settings: {
+            /**
+             * @description Custom S3-compatible endpoint URL (http:// or https://), required for MinIO, Cloudflare R2, or DigitalOcean Spaces. Leave empty for standard AWS S3.
+             * @example https://s3.example.edu
+             */
+            endpoint?: string;
+            /**
+             * @default us-east-1
+             * @example us-east-1
+             */
+            region: string;
+            /** @example elgo-uploads */
+            bucket: string;
+            access_key_id: string;
+            secret_access_key: string;
+            /**
+             * @description Optional slash-separated folder prefix inside the bucket.
+             * @example campus
+             */
+            prefix?: string;
+            /**
+             * @description Use path-style bucket URLs (required for MinIO and some S3-compatible object stores).
+             * @default false
+             */
+            force_path_style: boolean;
+        };
         InstallStorageSettings: {
             driver: components["schemas"]["InstallStorageDriver"];
             /** @description Directory of the local driver, relative to the working directory of the server. Defaults to ./data/uploads. */
             local_dir?: string;
+            /** @description Required when `driver` is `s3`. */
+            s3?: components["schemas"]["InstallS3Settings"];
         };
         InstallConnectionsRequest: {
             database: components["schemas"]["InstallDatabaseSettings"];
@@ -2749,7 +2777,7 @@ export interface components {
         InstallCheck: {
             status: components["schemas"]["InstallCheckStatus"];
             /**
-             * @description Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
+             * @description Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `bucket_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
              * @example ok
              */
             code: string;

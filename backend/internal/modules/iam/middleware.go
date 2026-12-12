@@ -3,7 +3,6 @@ package iam
 import (
 	"context"
 	"errors"
-	"net"
 	"net/http"
 	"strings"
 
@@ -74,14 +73,10 @@ func Authenticate(authenticator Authenticator, accessOf func(*http.Request) Acce
 	}
 }
 
-// clientInfoFrom uses the peer address. Forwarding headers can be forged, so
-// they are ignored until a trusted proxy is configured.
+// clientInfoFrom uses the trusted-proxy-aware client IP attached by NewRouter
+// (falling back to the direct peer address when called outside NewRouter).
 func clientInfoFrom(r *http.Request) ClientInfo {
-	ip, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		ip = r.RemoteAddr
-	}
-	return ClientInfo{UserAgent: r.UserAgent(), IPAddress: ip}
+	return ClientInfo{UserAgent: r.UserAgent(), IPAddress: httpserver.RequestClientIP(r)}
 }
 
 func clientInfo(ctx context.Context) ClientInfo {

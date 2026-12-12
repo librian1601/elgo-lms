@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Cross-Compile & Publish Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend SPA & stage embedded UI
+        run: |
+          cd frontend
+          npm ci
+          VITE_API_BASE_URL=/ npm run build
+          cd ..
+          find backend/internal/webui/dist -mindepth 1 ! -name .gitkeep -delete
+          cp -R frontend/dist/. backend/internal/webui/dist/
+
+      - name: Verify embedded UI package
+        working-directory: backend
+        run: go test -tags embed_ui -race -count=1 ./internal/webui/...
+
+      - name: Cross-compile & package archives
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          VERSION="${GITHUB_REF_NAME}"
+          COMMIT="${GITHUB_SHA:0:7}"
+          BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          LDFLAGS="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}"
+
+          mkdir -p dist
+
+          targets=(
+            "linux amd64"
+            "linux arm64"
+            "darwin arm64"
+          )
+
+          for target in "${targets[@]}"; do
+            read -r GOOS GOARCH <<< "${target}"
+            PKG="elgo-lms_${VERSION}_${GOOS}_${GOARCH}"
+            STAGE="$(mktemp -d)"
+            BUNDLE="${STAGE}/${PKG}"
+            mkdir -p "${BUNDLE}/docs"
+
+            echo "Building ${PKG}..."
+            (
+              cd backend
+              CGO_ENABLED=0 GOOS="${GOOS}" GOARCH="${GOARCH}" \
+                go build -tags embed_ui -trimpath -ldflags "${LDFLAGS}" \
+                -o "${BUNDLE}/elgo-lms" ./cmd/server
+            )
+
+            cp README.md "${BUNDLE}/README.md"
+            cp docs/DEPLOYMENT.md "${BUNDLE}/docs/DEPLOYMENT.md"
+            cp -R deploy "${BUNDLE}/deploy"
+
+            tar -C "${STAGE}" -czf "dist/${PKG}.tar.gz" "${PKG}"
+            rm -rf "${STAGE}"
+          done
+
+          (
+            cd dist
+            sha256sum *.tar.gz > SHA256SUMS.txt
+          )
+          cat dist/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt

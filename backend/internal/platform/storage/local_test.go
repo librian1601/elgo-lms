@@ -366,13 +366,22 @@ func TestContentDisposition(t *testing.T) {
 func TestNew(t *testing.T) {
 	t.Parallel()
 
-	if _, err := New(Options{Driver: DriverS3, S3: S3Options{Bucket: "b", Region: "r"}}); !errors.Is(err, ErrS3Unavailable) {
-		t.Errorf("s3 = %v", err)
+	if _, err := New(Options{Driver: DriverS3, S3: S3Options{Bucket: "b", Region: "r"}}); !errors.Is(err, apperr.ErrValidation) {
+		t.Errorf("incomplete s3 = %v, want ErrValidation", err)
 	}
-	if _, err := New(Options{Driver: "ftp"}); !errors.Is(err, apperr.ErrValidation) {
+	s3Store, err := New(Options{Driver: DriverS3, S3: S3Options{
+		Bucket: "b", Region: "us-east-1", AccessKeyID: "AKIAEXAMPLE", SecretAccessKey: "secret",
+	}})
+	if err != nil {
+		t.Fatalf("s3: %v", err)
+	}
+	if _, ok := s3Store.(SelfServed); ok {
+		t.Error("the s3 store must not be self served")
+	}
+	if _, err = New(Options{Driver: "ftp"}); !errors.Is(err, apperr.ErrValidation) {
 		t.Errorf("unknown driver = %v", err)
 	}
-	if _, err := New(Options{Driver: DriverLocal, LocalDir: t.TempDir(), SigningSecret: "short"}); !errors.Is(err, apperr.ErrValidation) {
+	if _, err = New(Options{Driver: DriverLocal, LocalDir: t.TempDir(), SigningSecret: "short"}); !errors.Is(err, apperr.ErrValidation) {
 		t.Errorf("short secret = %v", err)
 	}
 	store, err := New(Options{Driver: DriverLocal, LocalDir: t.TempDir(), SigningSecret: testSecret})

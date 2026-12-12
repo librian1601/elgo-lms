@@ -39,6 +39,7 @@ export const STEP_LABEL_KEYS: Readonly<Record<InstallerStepId, TranslationKey>> 
 
 export const INSTALLER_ADMIN_USERNAME = 'admin'
 export const DEFAULT_LOCAL_STORAGE_DIR = './data/uploads'
+export const DEFAULT_S3_REGION = 'us-east-1'
 export const MAX_LOGO_BYTES = 2 * 1024 * 1024
 export const MAX_INSTITUTION_NAME_LENGTH = 80
 export const MAX_FULL_NAME_LENGTH = 200
@@ -48,6 +49,11 @@ export const MAX_HOST_LENGTH = 253
 export const MAX_REDIS_ADDR_LENGTH = 260
 export const MAX_SECRET_LENGTH = 1024
 export const MAX_LOCAL_DIR_LENGTH = 1024
+export const MAX_S3_ENDPOINT_LENGTH = 512
+export const MAX_S3_REGION_LENGTH = 64
+export const MAX_S3_BUCKET_LENGTH = 63
+export const MAX_S3_ACCESS_KEY_LENGTH = 256
+export const MAX_S3_PREFIX_LENGTH = 256
 export const MIN_ADMIN_PASSWORD_LENGTH = 10
 export const MAX_ADMIN_PASSWORD_LENGTH = 128
 
@@ -58,6 +64,9 @@ const ALLOWED_LOGO_MIME_TYPES: ReadonlySet<string> = new Set([
 ])
 
 const HOST_PATTERN = /^[A-Za-z0-9._:-]+$/
+const BUCKET_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+const REGION_PATTERN = /^[A-Za-z0-9-]+$/
+const PREFIX_SEGMENT_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/
 const EMAIL_PATTERN = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/
 const INTEGER_PATTERN = /^\d+$/
 const UNICODE_LETTER_PATTERN = /\p{L}/u
@@ -121,9 +130,20 @@ export interface RedisDraft {
   readonly db: string
 }
 
+export interface S3Draft {
+  readonly endpoint: string
+  readonly region: string
+  readonly bucket: string
+  readonly accessKeyId: string
+  readonly secretAccessKey: string
+  readonly prefix: string
+  readonly forcePathStyle: boolean
+}
+
 export interface StorageDraft {
   readonly driver: InstallStorageDriver
   readonly localDir: string
+  readonly s3: S3Draft
 }
 
 export interface InstitutionDraft {
@@ -184,6 +204,15 @@ export function createInitialDraft(status: InstallStatus, preferredLocale: SiteL
     storage: {
       driver: 'local',
       localDir: DEFAULT_LOCAL_STORAGE_DIR,
+      s3: {
+        endpoint: '',
+        region: DEFAULT_S3_REGION,
+        bucket: '',
+        accessKeyId: '',
+        secretAccessKey: '',
+        prefix: '',
+        forcePathStyle: false,
+      },
     },
     institution: {
       name: '',
@@ -207,6 +236,10 @@ export function redactDraftSecrets(draft: InstallerDraft): InstallerDraft {
     token: '',
     database: { ...draft.database, password: '' },
     redis: { ...draft.redis, password: '' },
+    storage: {
+      ...draft.storage,
+      s3: { ...draft.storage.s3, accessKeyId: '', secretAccessKey: '' },
+    },
     admin: { ...draft.admin, password: '', confirmPassword: '' },
   }
 }
@@ -283,6 +316,36 @@ export function isValidHttpUrl(raw: string): boolean {
   }
 }
 
+export function isValidS3Endpoint(raw: string): boolean {
+  if (raw.length > MAX_S3_ENDPOINT_LENGTH) {
+    return false
+  }
+  try {
+    const parsed = new URL(raw)
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      parsed.hostname.length > 0 &&
+      parsed.username === '' &&
+      parsed.password === '' &&
+      parsed.search === '' &&
+      parsed.hash === ''
+    )
+  } catch {
+    return false
+  }
+}
+
+export function isValidS3Prefix(raw: string): boolean {
+  const cleaned = raw.trim().replace(/^\/+|\/+$/g, '')
+  if (cleaned.length === 0) {
+    return true
+  }
+  if (cleaned.length > MAX_S3_PREFIX_LENGTH) {
+    return false
+  }
+  return cleaned.split('/').every((segment) => PREFIX_SEGMENT_PATTERN.test(segment))
+}
+
 export function isStrongAdminPassword(password: string): boolean {
   const length = countRunes(password)
   if (length < MIN_ADMIN_PASSWORD_LENGTH || length > MAX_ADMIN_PASSWORD_LENGTH) {
@@ -354,11 +417,57 @@ export function validateConnectionsDraft(
     }
   }
 
-  const localDir = draft.storage.localDir.trim()
-  if (localDir.length === 0) {
-    errors['storage.local_dir'] = t('install.validation.required')
-  } else if (localDir.length > MAX_LOCAL_DIR_LENGTH || hasControlCharacter(localDir)) {
-    errors['storage.local_dir'] = t('install.validation.tooLong', { max: MAX_LOCAL_DIR_LENGTH })
+  if (draft.storage.driver === 's3') {
+    const endpoint = draft.storage.s3.endpoint.trim()
+    if (endpoint.length > 0 && !isValidS3Endpoint(endpoint)) {
+      errors['storage.s3.endpoint'] = t('install.validation.url')
+    }
+
+    const region = draft.storage.s3.region.trim()
+    if (region.length > 0 && (region.length > MAX_S3_REGION_LENGTH || !REGION_PATTERN.test(region))) {
+      errors['storage.s3.region'] = t('install.validation.region')
+    }
+
+    const bucket = draft.storage.s3.bucket.trim()
+    if (bucket.length === 0) {
+      errors['storage.s3.bucket'] = t('install.validation.required')
+    } else if (
+      bucket.length > MAX_S3_BUCKET_LENGTH ||
+      !BUCKET_PATTERN.test(bucket) ||
+      bucket.includes('..')
+    ) {
+      errors['storage.s3.bucket'] = t('install.validation.bucket')
+    }
+
+    const accessKeyId = draft.storage.s3.accessKeyId.trim()
+    if (accessKeyId.length === 0) {
+      errors['storage.s3.access_key_id'] = t('install.validation.required')
+    } else if (accessKeyId.length > MAX_S3_ACCESS_KEY_LENGTH || hasControlCharacter(accessKeyId)) {
+      errors['storage.s3.access_key_id'] = t('install.validation.tooLong', {
+        max: MAX_S3_ACCESS_KEY_LENGTH,
+      })
+    }
+
+    const secretAccessKey = draft.storage.s3.secretAccessKey
+    if (secretAccessKey.length === 0) {
+      errors['storage.s3.secret_access_key'] = t('install.validation.required')
+    } else if (secretAccessKey.length > MAX_SECRET_LENGTH || secretAccessKey.includes('\0')) {
+      errors['storage.s3.secret_access_key'] = t('install.validation.tooLong', {
+        max: MAX_SECRET_LENGTH,
+      })
+    }
+
+    const prefix = draft.storage.s3.prefix.trim()
+    if (prefix.length > 0 && !isValidS3Prefix(prefix)) {
+      errors['storage.s3.prefix'] = t('install.validation.prefix')
+    }
+  } else {
+    const localDir = draft.storage.localDir.trim()
+    if (localDir.length === 0) {
+      errors['storage.local_dir'] = t('install.validation.required')
+    } else if (localDir.length > MAX_LOCAL_DIR_LENGTH || hasControlCharacter(localDir)) {
+      errors['storage.local_dir'] = t('install.validation.tooLong', { max: MAX_LOCAL_DIR_LENGTH })
+    }
   }
 
   return errors
@@ -470,9 +579,26 @@ export function buildRedisSettings(draft: RedisDraft): InstallRedisSettings {
 }
 
 export function buildStorageSettings(draft: StorageDraft): InstallStorageSettings {
+  if (draft.driver === 's3') {
+    const endpoint = draft.s3.endpoint.trim()
+    const region = draft.s3.region.trim() || DEFAULT_S3_REGION
+    const prefix = draft.s3.prefix.trim().replace(/^\/+|\/+$/g, '')
+    return {
+      driver: 's3',
+      s3: {
+        ...(endpoint.length > 0 ? { endpoint } : {}),
+        region,
+        bucket: draft.s3.bucket.trim(),
+        access_key_id: draft.s3.accessKeyId.trim(),
+        secret_access_key: draft.s3.secretAccessKey,
+        ...(prefix.length > 0 ? { prefix } : {}),
+        force_path_style: draft.s3.forcePathStyle,
+      },
+    }
+  }
   const localDir = draft.localDir.trim() || DEFAULT_LOCAL_STORAGE_DIR
   return {
-    driver: draft.driver,
+    driver: 'local',
     local_dir: localDir,
   }
 }
@@ -514,6 +640,7 @@ const CHECK_ERROR_KEYS: Readonly<Record<string, TranslationKey>> = {
   timeout: 'install.check.timeout',
   auth_failed: 'install.check.authFailed',
   database_missing: 'install.check.databaseMissing',
+  bucket_missing: 'install.check.bucketMissing',
   unsupported_version: 'install.check.unsupportedVersion',
   already_installed: 'install.check.alreadyInstalled',
   not_writable: 'install.check.notWritable',
@@ -533,8 +660,12 @@ export function translateCheckCode(
   component: ConnectionComponent,
   code: string,
   t: TranslateFn,
+  storageDriver?: InstallStorageDriver,
 ): string {
   if (code === 'ok') {
+    if (component === 'storage' && storageDriver === 's3') {
+      return t('install.check.ok.storageS3')
+    }
     return t(CHECK_OK_KEYS[component])
   }
   const key = CHECK_ERROR_KEYS[code]
@@ -647,6 +778,14 @@ const ERROR_FIELD_LABEL_KEYS: Readonly<Record<string, TranslationKey>> = {
   storage: 'install.storage.title',
   'storage.driver': 'install.storage.driver',
   'storage.local_dir': 'install.storage.localDir',
+  'storage.s3': 'install.storage.s3',
+  'storage.s3.endpoint': 'install.storage.s3Endpoint',
+  'storage.s3.region': 'install.storage.s3Region',
+  'storage.s3.bucket': 'install.storage.s3Bucket',
+  'storage.s3.access_key_id': 'install.storage.s3AccessKeyId',
+  'storage.s3.secret_access_key': 'install.storage.s3SecretAccessKey',
+  'storage.s3.prefix': 'install.storage.s3Prefix',
+  'storage.s3.force_path_style': 'install.storage.s3ForcePathStyle',
   'institution.name': 'install.institution.name',
   'institution.app_url': 'install.institution.appUrl',
   'institution.preset_id': 'install.institution.presetLegend',

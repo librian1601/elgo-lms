@@ -3,10 +3,15 @@ import { StatusIndicator } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { checkStatusLabel, checkStatusTone, translateCheckCode } from '../draft.ts'
 import type { ConnectionComponent } from '../draft.ts'
-import type { InstallCheck, InstallConnectionsReport } from '../types.ts'
+import type {
+  InstallCheck,
+  InstallConnectionsReport,
+  InstallStorageDriver,
+} from '../types.ts'
 
 export interface ConnectionReportProps {
   readonly report: InstallConnectionsReport
+  readonly storageDriver?: InstallStorageDriver
 }
 
 interface ReportRow {
@@ -16,7 +21,7 @@ interface ReportRow {
   readonly serverVersion?: string
 }
 
-export function ConnectionReport({ report }: ConnectionReportProps) {
+export function ConnectionReport({ report, storageDriver }: ConnectionReportProps) {
   const { t } = useI18n()
 
   const rows: readonly ReportRow[] = [
@@ -61,7 +66,12 @@ export function ConnectionReport({ report }: ConnectionReportProps) {
 
       <ul className="divide-y divide-border border-y border-border">
         {rows.map((row) => {
-          const summary = translateCheckCode(row.component, row.check.code, t)
+          const summary = translateCheckCode(
+            row.component,
+            row.check.code,
+            t,
+            row.component === 'storage' ? storageDriver : undefined,
+          )
           const showServerMessage =
             row.check.status !== 'ok' &&
             row.check.code !== 'already_installed' &&

@@ -144,7 +144,7 @@ type InstallAdminAccount struct {
 
 // InstallCheck defines model for InstallCheck.
 type InstallCheck struct {
-	// Code Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
+	// Code Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `bucket_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
 	//
 	// Example: ok
 	Code string `json:"code"`
@@ -276,6 +276,31 @@ type InstallRedisSettings struct {
 	UseEnv   *bool   `json:"use_env,omitempty"`
 }
 
+// InstallS3Settings defines model for InstallS3Settings.
+type InstallS3Settings struct {
+	AccessKeyId *string `json:"access_key_id,omitempty"`
+
+	// Bucket Example: elgo-uploads
+	Bucket string `json:"bucket"`
+
+	// Endpoint Custom S3-compatible endpoint URL (http:// or https://), required for MinIO, Cloudflare R2, or DigitalOcean Spaces. Leave empty for standard AWS S3.
+	//
+	// Example: https://s3.example.edu
+	Endpoint *string `json:"endpoint,omitempty"`
+
+	// ForcePathStyle Use path-style bucket URLs (required for MinIO and some S3-compatible object stores).
+	ForcePathStyle *bool `json:"force_path_style,omitempty"`
+
+	// Prefix Optional slash-separated folder prefix inside the bucket.
+	//
+	// Example: campus
+	Prefix *string `json:"prefix,omitempty"`
+
+	// Region Example: us-east-1
+	Region          *string `json:"region,omitempty"`
+	SecretAccessKey *string `json:"secret_access_key,omitempty"`
+}
+
 // InstallSslMode libpq `sslmode` of the PostgreSQL connection.
 type InstallSslMode string
 
@@ -289,16 +314,17 @@ type InstallStatus struct {
 	SupportedLocales []SiteLocale `json:"supported_locales"`
 }
 
-// InstallStorageDriver Where uploaded files are kept. This release supports `local` only; `s3` is reported as unsupported.
+// InstallStorageDriver Where uploaded files are kept: either `local` (directory on this server) or `s3` (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces, or other S3-compatible object store).
 type InstallStorageDriver string
 
 // InstallStorageSettings defines model for InstallStorageSettings.
 type InstallStorageSettings struct {
-	// Driver Where uploaded files are kept. This release supports `local` only; `s3` is reported as unsupported.
+	// Driver Where uploaded files are kept: either `local` (directory on this server) or `s3` (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces, or other S3-compatible object store).
 	Driver InstallStorageDriver `json:"driver"`
 
 	// LocalDir Directory of the local driver, relative to the working directory of the server. Defaults to ./data/uploads.
-	LocalDir *string `json:"local_dir,omitempty"`
+	LocalDir *string            `json:"local_dir,omitempty"`
+	S3       *InstallS3Settings `json:"s3,omitempty"`
 }
 
 // InstallThemePreset Curated palette, typography and radius of the institution theme.
