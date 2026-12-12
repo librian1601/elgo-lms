@@ -44,3 +44,9 @@ skills-lock.json
 .windsurf/
 .windsurfrules
 .mcp.json
+
+# Internal planning & AI agent guidelines in docs/ (local only)
+docs/BACKLOG.md
+docs/PROJECT_SPEC.md
+docs/STYLE_GO.md
+docs/STYLE_TS.md
