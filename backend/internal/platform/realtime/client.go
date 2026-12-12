@@ -24,11 +24,15 @@ type client struct {
 
 	send chan []byte
 
-	// done is closed by shutdown, after closeCode and closeReason are set.
+	// done is closed by shutdown/drop after closeCode, closeReason, and
+	// forceClose are set. cancelWrite interrupts an in-flight Write when a
+	// connection is forcibly dropped (such as a slow consumer or dead peer).
 	done        chan struct{}
 	closeOnce   sync.Once
 	closeCode   websocket.StatusCode
 	closeReason string
+	forceClose  bool
+	cancelWrite context.CancelFunc
 
 	// handling and received tell pingLoop that the reader is alive even when a
 	// pong is stuck behind data it has not read yet.
@@ -58,8 +62,12 @@ func newClient(h *Hub, conn *websocket.Conn, info ConnInfo, logger *slog.Logger)
 func (c *client) serve(ctx context.Context) {
 	c.conn.SetReadLimit(c.hub.opts.ReadLimit)
 
+	writeCtx, cancelWrite := context.WithCancel(ctx)
+	defer cancelWrite()
+	c.cancelWrite = cancelWrite
+
 	var pumps sync.WaitGroup
-	pumps.Go(func() { c.writeLoop(ctx) })
+	pumps.Go(func() { c.writeLoop(writeCtx) })
 	pumps.Go(func() { c.pingLoop(ctx) })
 	defer pumps.Wait()
 
@@ -199,18 +207,36 @@ func (c *client) replyError(ctx context.Context, room, code, message string) {
 func (c *client) enqueue(data []byte) {
 	select {
 	case <-c.done:
+		return
+	default:
+	}
+	select {
+	case <-c.done:
 	case c.send <- data:
 	default:
-		c.shutdown(websocket.StatusTryAgainLater, "slow consumer")
+		c.drop(websocket.StatusTryAgainLater, "slow consumer")
 	}
 }
 
-// shutdown asks writeLoop to close the connection. It never blocks, and only the
-// first call decides the close code.
+// shutdown asks writeLoop to close the connection gracefully with a WebSocket
+// close handshake. It never blocks, and only the first call decides the mode.
 func (c *client) shutdown(code websocket.StatusCode, reason string) {
+	c.shutdownWithMode(code, reason, false)
+}
+
+// drop immediately tears down a stalled or dead connection without waiting for
+// WriteTimeout or a close handshake. It never blocks.
+func (c *client) drop(code websocket.StatusCode, reason string) {
+	c.shutdownWithMode(code, reason, true)
+}
+
+func (c *client) shutdownWithMode(code websocket.StatusCode, reason string, force bool) {
 	c.closeOnce.Do(func() {
-		c.closeCode, c.closeReason = code, reason
+		c.closeCode, c.closeReason, c.forceClose = code, reason, force
 		close(c.done)
+		if force && c.cancelWrite != nil {
+			c.cancelWrite()
+		}
 	})
 }
 
@@ -229,7 +255,7 @@ func (c *client) writeLoop(ctx context.Context) {
 		case data := <-c.send:
 			if err := c.write(ctx, data); err != nil {
 				c.logger.DebugContext(ctx, "realtime: write failed", slog.Any("error", err))
-				c.shutdown(websocket.StatusInternalError, "write failed")
+				c.drop(websocket.StatusInternalError, "write failed")
 			}
 		}
 	}
@@ -242,6 +268,14 @@ func (c *client) write(ctx context.Context, data []byte) error {
 }
 
 func (c *client) close(ctx context.Context) {
+	// A slow consumer or dead peer cannot read or echo a close handshake,
+	// which would otherwise stall teardown for coder/websocket's 5s timeout.
+	if c.forceClose {
+		if err := c.conn.CloseNow(); err != nil {
+			c.logger.DebugContext(ctx, "realtime: close", slog.Any("error", err))
+		}
+		return
+	}
 	// Fails routinely when the peer is already gone.
 	if err := c.conn.Close(c.closeCode, c.closeReason); err != nil {
 		c.logger.DebugContext(ctx, "realtime: close", slog.Any("error", err))
@@ -271,7 +305,7 @@ func (c *client) pingLoop(ctx context.Context) {
 		case <-c.done:
 		default:
 			c.logger.InfoContext(ctx, "realtime: dropping unresponsive connection", slog.Any("error", err))
-			c.shutdown(websocket.StatusPolicyViolation, "ping timeout")
+			c.drop(websocket.StatusPolicyViolation, "ping timeout")
 			// A dead peer cannot complete a close handshake.
 			if closeErr := c.conn.CloseNow(); closeErr != nil {
 				c.logger.DebugContext(ctx, "realtime: close", slog.Any("error", closeErr))
