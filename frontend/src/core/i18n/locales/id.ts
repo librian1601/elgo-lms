@@ -10,6 +10,28 @@ export const idMessages = {
   ...gradebookIdMessages,
   ...quizzesIdMessages,
   ...installerIdMessages,
+  // Rich text editor (components/editor)
+  'editor.toolbar': 'Format teks',
+  'editor.loading': 'Memuat editor…',
+  'editor.bold': 'Tebal',
+  'editor.italic': 'Miring',
+  'editor.underline': 'Garis bawah',
+  'editor.strike': 'Coret',
+  'editor.heading2': 'Judul bagian',
+  'editor.heading3': 'Subjudul',
+  'editor.bulletList': 'Daftar berpoin',
+  'editor.orderedList': 'Daftar bernomor',
+  'editor.blockquote': 'Kutipan',
+  'editor.code': 'Kode',
+  'editor.codeBlock': 'Blok kode',
+  'editor.link': 'Tautan',
+  'editor.undo': 'Urungkan',
+  'editor.redo': 'Ulangi',
+  'editor.linkUrl': 'Alamat tautan',
+  'editor.linkPlaceholder': 'https://contoh.sch.id atau nama@contoh.sch.id',
+  'editor.linkApply': 'Pasang tautan',
+  'editor.linkRemove': 'Hapus tautan',
+  'editor.linkInvalid': 'Gunakan alamat web http/https atau alamat email.',
   // Common
   'common.save': 'Simpan',
   'common.saveChanges': 'Simpan perubahan',
@@ -89,6 +111,14 @@ export const idMessages = {
   'nav.defaultTagline': 'Portal e-learning akademik',
   'nav.memberRoleFallback': 'Anggota portal',
 
+  // Global Edit Mode
+  'editMode.label': 'Mode edit',
+  'editMode.activeBadge': 'Mode edit aktif',
+  'editMode.courseBanner':
+    'Mode edit aktif — Anda dapat menyusun bagian, materi, pengaturan kelas, dan bank soal.',
+  'editMode.activityBanner':
+    'Mode edit aktif — Anda dapat mengubah atau menghapus aktivitas ini.',
+
   // Auth & RBAC
   'auth.signInTitle': 'Masuk',
   'auth.signInSubtitle': 'Masukkan email institusi atau nama pengguna untuk melanjutkan.',
@@ -161,6 +191,14 @@ export const idMessages = {
   'home.milestone3Note': '14–19 Desember 2026',
   'home.milestone4Label': 'Penerbitan rekap nilai semester',
   'home.milestone4Note': 'Tersedia di buku nilai',
+  'home.editModeTitle': 'Mode edit portal aktif',
+  'home.editModeSubtitle': 'Akses cepat untuk mengelola tampilan, bahasa, dan konten beranda portal.',
+  'home.editModeThemeShortcut': 'Identitas & Tema',
+  'home.editModeSiteShortcut': 'Bahasa & Situs',
+  'home.editModeManageAnnouncements': 'Kelola pengumuman',
+  'home.editModeManageAgenda': 'Kelola agenda',
+  'home.editModeComingSoonHint':
+    'Penyuntingan langsung pengumuman & agenda portal akan segera hadir.',
 
   // Dashboard
   'dashboard.activeAccount': 'Akun aktif',

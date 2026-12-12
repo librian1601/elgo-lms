@@ -1,6 +1,7 @@
 import { cn, StatusIndicator } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useEditMode } from '../../../core/editmode/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import {
   useCanGradeQuizzes,
@@ -108,6 +109,7 @@ export function QuizView({ quizId, courseId, categoryId }: QuizViewProps) {
   const canManage = useCanManageQuizzes(courseId, categoryId)
   const canGrade = useCanGradeQuizzes(courseId, categoryId)
   const isStudent = useIsStudentOf(courseId)
+  const { effectiveEditMode } = useEditMode()
   const now = useNow()
   const quiz = query.data
 
@@ -155,7 +157,7 @@ export function QuizView({ quizId, courseId, categoryId }: QuizViewProps) {
       </section>
 
       {showTaker && <QuizTakerPanel quiz={quiz} courseId={courseId} opening={opening} now={now} />}
-      {canManage && quiz.questions !== undefined && (
+      {canManage && effectiveEditMode && quiz.questions !== undefined && (
         <QuizQuestionsEditor quiz={quiz} questions={quiz.questions} courseId={courseId} />
       )}
       {canGrade && <QuizAttemptsPanel quiz={quiz} />}

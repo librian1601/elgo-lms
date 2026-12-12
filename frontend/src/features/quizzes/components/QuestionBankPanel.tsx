@@ -42,8 +42,14 @@ const QUESTION_KINDS: readonly QuestionKind[] = [
   'essay',
 ]
 
+export interface QuestionBankPanelProps {
+  readonly courseId: string
+  /** Authoring actions (add/edit/delete) appear only when Edit Mode is active. */
+  readonly canEdit?: boolean
+}
+
 /** The question bank of a course: every question its quizzes can use. */
-export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
+export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPanelProps) {
   const { t, locale, formatDate, formatNumber } = useI18n()
   const [params] = useSearchParams()
   const update = useUpdateParams()
@@ -84,14 +90,16 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
               : ''}
           </p>
         </div>
-        <Link
-          to={newQuestionRoute(courseId)}
-          state={returnTo}
-          className={buttonClassName('primary')}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{t('quiz.bank.addQuestion')}</span>
-        </Link>
+        {canEdit && (
+          <Link
+            to={newQuestionRoute(courseId)}
+            state={returnTo}
+            className={buttonClassName('primary')}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('quiz.bank.addQuestion')}</span>
+          </Link>
+        )}
       </div>
 
       <div role="search" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_12rem]">
@@ -140,15 +148,17 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
             <TableHeaderCell>{t('quiz.bank.colKind')}</TableHeaderCell>
             <TableHeaderCell className="text-end">{t('quiz.bank.colPoints')}</TableHeaderCell>
             <TableHeaderCell>{t('quiz.bank.colUpdated')}</TableHeaderCell>
-            <TableHeaderCell className="text-end">{t('quiz.bank.colActions')}</TableHeaderCell>
+            {canEdit && (
+              <TableHeaderCell className="text-end">{t('quiz.bank.colActions')}</TableHeaderCell>
+            )}
           </TableRow>
         </TableHead>
         <TableBody>
           {query.isPending ? (
-            <TableEmpty colSpan={5} message={t('quiz.bank.loading')} />
+            <TableEmpty colSpan={canEdit ? 5 : 4} message={t('quiz.bank.loading')} />
           ) : items.length === 0 ? (
             <TableEmpty
-              colSpan={5}
+              colSpan={canEdit ? 5 : 4}
               message={
                 page > 1
                   ? t('catalog.emptyPage')
@@ -185,26 +195,28 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
                     year: 'numeric',
                   })}
                 </TableCell>
-                <TableCell className="text-end whitespace-nowrap">
-                  <Link
-                    to={editQuestionRoute(courseId, question.id)}
-                    state={returnTo}
-                    aria-label={t('quiz.bank.editQuestion')}
-                    title={t('quiz.bank.editQuestion')}
-                    className={buttonClassName('ghost', 'sm')}
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                  <Button
-                    variant="ghost-danger"
-                    size="sm"
-                    aria-label={t('quiz.bank.deleteQuestion')}
-                    title={t('quiz.bank.deleteQuestion')}
-                    onClick={() => setDeleting(question)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
-                </TableCell>
+                {canEdit && (
+                  <TableCell className="text-end whitespace-nowrap">
+                    <Link
+                      to={editQuestionRoute(courseId, question.id)}
+                      state={returnTo}
+                      aria-label={t('quiz.bank.editQuestion')}
+                      title={t('quiz.bank.editQuestion')}
+                      className={buttonClassName('ghost', 'sm')}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                    <Button
+                      variant="ghost-danger"
+                      size="sm"
+                      aria-label={t('quiz.bank.deleteQuestion')}
+                      title={t('quiz.bank.deleteQuestion')}
+                      onClick={() => setDeleting(question)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </TableCell>
+                )}
               </TableRow>
             ))
           )}

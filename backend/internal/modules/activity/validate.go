@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/sanitize"
 )
 
 const (
@@ -71,6 +72,12 @@ func normalizePage(page Page) (Page, error) {
 	}
 	if err := prose("body", page.Body, maxBodyLen); err != nil {
 		return Page{}, err
+	}
+	if page.Format == FormatHTML {
+		// Stored clean, so that no reader of the body depends on sanitizing it
+		// first. Markdown stays as written: cleaning it as HTML would mangle
+		// it, and it only becomes markup when it is rendered.
+		page.Body = sanitize.HTML(page.Body)
 	}
 	return page, nil
 }

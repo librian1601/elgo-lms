@@ -21,6 +21,7 @@ import {
   useAuthStore,
   useHasAnyCapability,
 } from '../../core/auth/index.ts'
+import { EditModeToggle } from '../../core/editmode/index.ts'
 import { useI18n } from '../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../core/plugins/index.ts'
 import { useTheme } from '../../core/theme/index.ts'
@@ -230,8 +231,10 @@ export function TopNavBar({
             </nav>
           </div>
 
-          {/* End: Light/Dark + User Profile Popover (or Sign In) + Mobile Menu */}
+          {/* End: Edit Mode + Light/Dark + User Profile Popover (or Sign In) + Mobile Menu */}
           <div className="flex shrink-0 items-center gap-2">
+            <EditModeToggle compactOnMobile />
+
             <Button
               variant="ghost"
               size="sm"
@@ -483,6 +486,8 @@ export function TopNavBar({
             </div>
 
             <div className="shrink-0 space-y-3 border-t border-border px-4 py-4">
+              <EditModeToggle fullWidth />
+
               <div className="flex items-center justify-end">
                 <Button
                   variant="secondary"

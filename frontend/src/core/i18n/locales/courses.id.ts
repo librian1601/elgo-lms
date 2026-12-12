@@ -172,6 +172,8 @@ export const coursesIdMessages = {
     'Daftar bagian sudah berubah. Urutan telah dimuat ulang, silakan coba lagi.',
   'course.sections.emptyTeacher':
     'Silabus masih kosong. Tambahkan bagian pertama, misalnya satu bagian per pekan.',
+  'course.sections.emptyEditHint':
+    'Silabus masih kosong. Aktifkan Mode edit di bilah atas untuk menambahkan bagian pertama.',
   'course.sections.emptyStudent': 'Pengajar belum menambahkan materi.',
   'course.sections.hiddenBadge': 'Tersembunyi dari peserta didik',
   'course.sections.moveUp': 'Naikkan {title}',

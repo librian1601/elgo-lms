@@ -77,7 +77,9 @@ type Resource struct {
 type Page struct {
 	ActivityID uuid.UUID
 	Format     string
-	// Body is untrusted input, stored as written. Whoever renders it sanitizes it.
+	// Body is author content. HTML is sanitized before it is stored
+	// (platform/sanitize); Markdown is stored as written. Whoever renders
+	// either sanitizes it again.
 	Body      string
 	UpdatedAt time.Time
 }

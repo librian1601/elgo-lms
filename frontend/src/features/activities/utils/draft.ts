@@ -56,7 +56,9 @@ export const EMPTY_DRAFT: ActivityDraft = {
   isVisible: true,
   url: '',
   file: null,
-  contentFormat: 'markdown',
+  // New pages are written in the rich text editor; Markdown is kept for
+  // pages written before it.
+  contentFormat: 'html',
   body: '',
   instructions: '',
   submissionType: 'both',

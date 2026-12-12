@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { MeResponse } from '../../api/types.ts'
+import { resetEditMode } from '../editmode/editModeStore.ts'
 
 export type AuthStatus = 'booting' | 'authenticated' | 'unauthenticated'
 
@@ -55,6 +56,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   clearSession: (notice) => {
+    resetEditMode()
     set({
       status: 'unauthenticated',
       accessToken: null,
