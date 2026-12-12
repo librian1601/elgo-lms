@@ -189,14 +189,17 @@ func (e CreateActivityRequestKind) Valid() bool {
 
 // Defines values for DependencyStatus.
 const (
-	Down DependencyStatus = "down"
-	Up   DependencyStatus = "up"
+	Down         DependencyStatus = "down"
+	Unconfigured DependencyStatus = "unconfigured"
+	Up           DependencyStatus = "up"
 )
 
 // Valid indicates whether the value is a known member of the DependencyStatus enum.
 func (e DependencyStatus) Valid() bool {
 	switch e {
 	case Down:
+		return true
+	case Unconfigured:
 		return true
 	case Up:
 		return true
@@ -294,8 +297,9 @@ func (e GradeSourceType) Valid() bool {
 
 // Defines values for HealthStatus.
 const (
-	Degraded HealthStatus = "degraded"
-	Ok       HealthStatus = "ok"
+	Degraded      HealthStatus = "degraded"
+	Ok            HealthStatus = "ok"
+	SetupRequired HealthStatus = "setup_required"
 )
 
 // Valid indicates whether the value is a known member of the HealthStatus enum.
@@ -304,6 +308,8 @@ func (e HealthStatus) Valid() bool {
 	case Degraded:
 		return true
 	case Ok:
+		return true
+	case SetupRequired:
 		return true
 	default:
 		return false
@@ -1019,7 +1025,7 @@ type CreateUserRequest struct {
 	Username string `json:"username"`
 }
 
-// DependencyStatus Connectivity status of a backing dependency.
+// DependencyStatus Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
 type DependencyStatus string
 
 // EnrolMethod defines model for EnrolMethod.
@@ -1207,13 +1213,13 @@ type GradebookStudent struct {
 
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
-	// Database Connectivity status of a backing dependency.
+	// Database Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
 	Database DependencyStatus `json:"database"`
 
-	// Redis Connectivity status of a backing dependency.
+	// Redis Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
 	Redis DependencyStatus `json:"redis"`
 
-	// Status Overall status of the API server.
+	// Status Overall status of the API server. `setup_required` means it runs in Setup Mode and waits for the web installer.
 	Status HealthStatus `json:"status"`
 
 	// Timestamp Server UTC timestamp in RFC 3339 format.
@@ -1222,7 +1228,7 @@ type HealthResponse struct {
 	Timestamp time.Time `json:"timestamp"`
 }
 
-// HealthStatus Overall status of the API server.
+// HealthStatus Overall status of the API server. `setup_required` means it runs in Setup Mode and waits for the web installer.
 type HealthStatus string
 
 // LoginRequest defines model for LoginRequest.

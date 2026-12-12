@@ -8,9 +8,10 @@ export
 .PHONY: gen migrate-up migrate-down migrate-status seed-admin lint test check dev-backend dev-frontend loadtest-exam
 
 gen:
-	@mkdir -p backend/internal/api/generated backend/internal/db frontend/src/api/generated
+	@mkdir -p backend/internal/api/generated/installapi backend/internal/db frontend/src/api/generated
 	cd backend && sqlc generate
 	cd backend && oapi-codegen -config oapi-codegen.yaml ../api/openapi.yaml
+	cd backend && oapi-codegen -config oapi-codegen.installer.yaml ../api/openapi.yaml
 	cd frontend && npx --no-install openapi-typescript ../api/openapi.yaml -o src/api/generated/schema.d.ts
 
 migrate-up:

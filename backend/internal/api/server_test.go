@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -49,6 +50,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	protected := 0
 	err := chi.Walk(router, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		registered[method+" "+route] = true
+		// The installer has its own server, mounted only in Setup Mode.
+		if strings.HasPrefix(route, "/api/v1/install") {
+			t.Errorf("Live Mode registers the installer route %s %s", method, route)
+		}
 		headers := []string{"", "Bearer ", "Bearer not-a-token", "Basic dXNlcjpwYXNz"}
 		switch routeAccess[method+" "+route] {
 		case iam.AccessPublic:
