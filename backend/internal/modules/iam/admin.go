@@ -26,6 +26,9 @@ const RoleSystemAdmin = "system_admin"
 
 const maxPageSize = 100
 
+var errSystemAdminGrantForbidden = apperr.Forbidden("forbidden_role",
+	"only a system administrator may assign the system_admin role")
+
 // NewUser is the input of CreateUser.
 type NewUser struct {
 	Email     string
@@ -225,6 +228,37 @@ func (s *Service) require(ctx context.Context, actorID uuid.UUID, capability str
 	return s.authorizer.Require(ctx, actorID, capability, rbac.ContextSystem, nil)
 }
 
+// isSystemAdmin reports whether userID holds system_admin in the system context.
+func (s *Service) isSystemAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
+	roles, err := s.store.ListRoleAssignments(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(roles, func(a RoleAssignment) bool {
+		return a.RoleSlug == RoleSystemAdmin && a.ContextType == rbac.ContextSystem
+	}), nil
+}
+
+// requireRoleGrant verifies that actorID holds role:assign in the target context
+// and, when granting system_admin, holds system_admin in the system context.
+func (s *Service) requireRoleGrant(ctx context.Context, actorID uuid.UUID, roleSlug string,
+	contextType rbac.ContextType, contextID *uuid.UUID,
+) error {
+	if err := s.authorizer.Require(ctx, actorID, CapRoleAssign, contextType, contextID); err != nil {
+		return err
+	}
+	if strings.EqualFold(strings.TrimSpace(roleSlug), RoleSystemAdmin) {
+		isAdmin, err := s.isSystemAdmin(ctx, actorID)
+		if err != nil {
+			return err
+		}
+		if !isAdmin {
+			return errSystemAdminGrantForbidden
+		}
+	}
+	return nil
+}
+
 // ListUsers returns one page of users and the total number of matches.
 func (s *Service) ListUsers(ctx context.Context, actorID uuid.UUID, search string, limit, offset int) ([]User, int64, error) {
 	if err := s.require(ctx, actorID, CapUserRead); err != nil {
@@ -295,7 +329,7 @@ func (s *Service) CreateUser(ctx context.Context, actorID uuid.UUID, input NewUs
 		return CreatedUser{}, fmt.Errorf("iam.CreateUser: %w", err)
 	}
 	if input.RoleSlug != "" {
-		if err := s.require(ctx, actorID, CapRoleAssign); err != nil {
+		if err := s.requireRoleGrant(ctx, actorID, input.RoleSlug, rbac.ContextSystem, nil); err != nil {
 			return CreatedUser{}, fmt.Errorf("iam.CreateUser: %w", err)
 		}
 	}
@@ -538,14 +572,15 @@ func (s *Service) ListRoles(ctx context.Context, actorID uuid.UUID) ([]Role, err
 	return roles, nil
 }
 
-// AssignRole grants a role in a context. The caller needs role:assign there.
+// AssignRole grants a role in a context. The caller needs role:assign there;
+// granting system_admin additionally requires holding system_admin at system scope.
 func (s *Service) AssignRole(ctx context.Context, actorID, userID uuid.UUID, roleSlug string,
 	contextType rbac.ContextType, contextID *uuid.UUID,
 ) (RoleAssignment, error) {
 	if _, err := rbac.NewContextRef(contextType, contextID); err != nil {
 		return RoleAssignment{}, fmt.Errorf("iam.AssignRole: %w", err)
 	}
-	if err := s.authorizer.Require(ctx, actorID, CapRoleAssign, contextType, contextID); err != nil {
+	if err := s.requireRoleGrant(ctx, actorID, roleSlug, contextType, contextID); err != nil {
 		return RoleAssignment{}, fmt.Errorf("iam.AssignRole: %w", err)
 	}
 

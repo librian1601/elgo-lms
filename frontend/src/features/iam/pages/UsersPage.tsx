@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Upload, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { User } from '../../../api/types.ts'
@@ -26,7 +26,12 @@ import {
 import { DeleteUserDialog } from '../components/DeleteUserDialog.tsx'
 import { useUsersQuery } from '../hooks/useIamQueries.ts'
 import { extractProblemError } from '../utils/formatters.ts'
-import { editUserRoute, NEW_USER_ROUTE, userRolesRoute } from '../utils/routes.ts'
+import {
+  editUserRoute,
+  IMPORT_USERS_ROUTE,
+  NEW_USER_ROUTE,
+  userRolesRoute,
+} from '../utils/routes.ts'
 
 const PAGE_SIZE = 20
 
@@ -92,10 +97,20 @@ export function UsersPage() {
         </div>
 
         {canManageUsers && (
-          <Link to={NEW_USER_ROUTE} state={returnTo} className={buttonClassName('primary')}>
-            <UserPlus className="h-4 w-4" aria-hidden="true" />
-            <span>{t('users.createUser')}</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={IMPORT_USERS_ROUTE}
+              state={returnTo}
+              className={buttonClassName('secondary')}
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              <span>{t('users.importCsv')}</span>
+            </Link>
+            <Link to={NEW_USER_ROUTE} state={returnTo} className={buttonClassName('primary')}>
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              <span>{t('users.createUser')}</span>
+            </Link>
+          </div>
         )}
       </header>
 

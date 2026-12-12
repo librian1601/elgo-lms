@@ -42,6 +42,90 @@ func (q *Queries) AvatarInUse(ctx context.Context, storageKey *string) (bool, er
 	return in_use, err
 }
 
+const bulkCreateSystemRoleAssignments = `-- name: BulkCreateSystemRoleAssignments :exec
+INSERT INTO role_assignments (id, user_id, role_id, context_type, context_id)
+SELECT
+    unnest($1::uuid[]),
+    unnest($2::uuid[]),
+    unnest($3::uuid[]),
+    'system',
+    NULL
+ON CONFLICT (user_id, role_id) WHERE context_type = 'system' DO NOTHING
+`
+
+type BulkCreateSystemRoleAssignmentsParams struct {
+	Ids     []uuid.UUID `json:"ids"`
+	UserIds []uuid.UUID `json:"user_ids"`
+	RoleIds []uuid.UUID `json:"role_ids"`
+}
+
+// Assigns system-context roles for a batch of newly imported users.
+func (q *Queries) BulkCreateSystemRoleAssignments(ctx context.Context, arg BulkCreateSystemRoleAssignmentsParams) error {
+	_, err := q.db.Exec(ctx, bulkCreateSystemRoleAssignments, arg.Ids, arg.UserIds, arg.RoleIds)
+	return err
+}
+
+const bulkCreateUsers = `-- name: BulkCreateUsers :many
+INSERT INTO users (
+    id, email, username, first_name, last_name, password_hash,
+    auth_method, suspended, force_password_change, email_visibility
+)
+SELECT
+    unnest($1::uuid[]),
+    unnest($2::text[]),
+    unnest($3::text[]),
+    unnest($4::text[]),
+    unnest($5::text[]),
+    unnest($6::text[]),
+    'manual',
+    FALSE,
+    unnest($7::boolean[]),
+    'course_participants'
+ON CONFLICT DO NOTHING
+RETURNING id
+`
+
+type BulkCreateUsersParams struct {
+	Ids                  []uuid.UUID `json:"ids"`
+	Emails               []string    `json:"emails"`
+	Usernames            []string    `json:"usernames"`
+	FirstNames           []string    `json:"first_names"`
+	LastNames            []string    `json:"last_names"`
+	PasswordHashes       []string    `json:"password_hashes"`
+	ForcePasswordChanges []bool      `json:"force_password_changes"`
+}
+
+// Inserts a batch of imported users in one round trip. ON CONFLICT DO NOTHING
+// skips any row that raced against a concurrent create on username or email,
+// returning only the IDs that were actually inserted.
+func (q *Queries) BulkCreateUsers(ctx context.Context, arg BulkCreateUsersParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, bulkCreateUsers,
+		arg.Ids,
+		arg.Emails,
+		arg.Usernames,
+		arg.FirstNames,
+		arg.LastNames,
+		arg.PasswordHashes,
+		arg.ForcePasswordChanges,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countUsers = `-- name: CountUsers :one
 SELECT COUNT(*)
 FROM users
@@ -547,6 +631,60 @@ func (q *Queries) GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listExistingEmailsLower = `-- name: ListExistingEmailsLower :many
+SELECT LOWER(email)::text AS email
+FROM users
+WHERE LOWER(email) = ANY($1::text[])
+`
+
+// Includes soft-deleted accounts because uq_users_email_lower is globally unique.
+func (q *Queries) ListExistingEmailsLower(ctx context.Context, emailsLower []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listExistingEmailsLower, emailsLower)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var email string
+		if err := rows.Scan(&email); err != nil {
+			return nil, err
+		}
+		items = append(items, email)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExistingUsernames = `-- name: ListExistingUsernames :many
+SELECT username
+FROM users
+WHERE username = ANY($1::text[])
+`
+
+// Includes soft-deleted accounts because users.username is globally unique.
+func (q *Queries) ListExistingUsernames(ctx context.Context, usernames []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listExistingUsernames, usernames)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var username string
+		if err := rows.Scan(&username); err != nil {
+			return nil, err
+		}
+		items = append(items, username)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listRoles = `-- name: ListRoles :many

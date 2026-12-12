@@ -559,6 +559,45 @@ func (e ThemeRadiusPreset) Valid() bool {
 	}
 }
 
+// Defines values for UserImportPreviewStatus.
+const (
+	Error UserImportPreviewStatus = "error"
+	Valid UserImportPreviewStatus = "valid"
+)
+
+// Valid indicates whether the value is a known member of the UserImportPreviewStatus enum.
+func (e UserImportPreviewStatus) Valid() bool {
+	switch e {
+	case Error:
+		return true
+	case Valid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UserImportRowStatus.
+const (
+	Created UserImportRowStatus = "created"
+	Failed  UserImportRowStatus = "failed"
+	Skipped UserImportRowStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the UserImportRowStatus enum.
+func (e UserImportRowStatus) Valid() bool {
+	switch e {
+	case Created:
+		return true
+	case Failed:
+		return true
+	case Skipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Activity defines model for Activity.
 type Activity struct {
 	CourseId  openapi_types.UUID `json:"course_id"`
@@ -2189,6 +2228,90 @@ type UserDetail struct {
 	Username  string           `json:"username"`
 }
 
+// UserImportExecuteResponse defines model for UserImportExecuteResponse.
+type UserImportExecuteResponse struct {
+	CreatedRows int `json:"created_rows"`
+	FailedRows  int `json:"failed_rows"`
+
+	// ReportCsv Formula-injection-safe UTF-8 CSV report (with byte order mark) for one-click download, including generated passwords shown once.
+	ReportCsv   string                `json:"report_csv"`
+	Rows        []UserImportResultRow `json:"rows"`
+	SkippedRows int                   `json:"skipped_rows"`
+	TotalRows   int                   `json:"total_rows"`
+}
+
+// UserImportPreviewResponse defines model for UserImportPreviewResponse.
+type UserImportPreviewResponse struct {
+	ErrorRows int                    `json:"error_rows"`
+	Rows      []UserImportPreviewRow `json:"rows"`
+	TotalRows int                    `json:"total_rows"`
+	ValidRows int                    `json:"valid_rows"`
+}
+
+// UserImportPreviewRow defines model for UserImportPreviewRow.
+type UserImportPreviewRow struct {
+	Cohort *string `json:"cohort,omitempty"`
+	Email  string  `json:"email"`
+
+	// ErrorCode Machine-readable error code when `status` is `error`.
+	ErrorCode *string `json:"error_code,omitempty"`
+	FirstName string  `json:"first_name"`
+	LastName  string  `json:"last_name"`
+
+	// Message Human-readable reason when `status` is `error`.
+	Message *string `json:"message,omitempty"`
+	Role    string  `json:"role"`
+
+	// RowNumber 1-based line number in the uploaded CSV file (header is line 1).
+	RowNumber int                     `json:"row_number"`
+	Status    UserImportPreviewStatus `json:"status"`
+	Username  string                  `json:"username"`
+
+	// WillGeneratePassword True when the row has an empty password and will receive a generated password on import.
+	WillGeneratePassword bool `json:"will_generate_password"`
+}
+
+// UserImportPreviewStatus defines model for UserImportPreviewStatus.
+type UserImportPreviewStatus string
+
+// UserImportResultRow defines model for UserImportResultRow.
+type UserImportResultRow struct {
+	Cohort *string `json:"cohort,omitempty"`
+	Email  string  `json:"email"`
+
+	// ErrorCode Machine-readable reason code when `status` is `skipped` or `failed`.
+	ErrorCode *string `json:"error_code,omitempty"`
+	FirstName string  `json:"first_name"`
+
+	// GeneratedPassword Generated plaintext password, returned once when `status` is `created` and `password_generated` is true. Never stored or logged.
+	GeneratedPassword *string `json:"generated_password,omitempty"`
+	LastName          string  `json:"last_name"`
+
+	// Message Human-readable reason when `status` is `skipped` or `failed`.
+	Message *string `json:"message,omitempty"`
+
+	// PasswordGenerated True when a strong random password was generated and `force_password_change` was enabled.
+	PasswordGenerated bool   `json:"password_generated"`
+	Role              string `json:"role"`
+
+	// RowNumber 1-based line number in the uploaded CSV file (header is line 1).
+	RowNumber int                 `json:"row_number"`
+	Status    UserImportRowStatus `json:"status"`
+
+	// UserId Created user's UUID when `status` is `created`.
+	UserId   *openapi_types.UUID `json:"user_id,omitempty"`
+	Username string              `json:"username"`
+}
+
+// UserImportRowStatus defines model for UserImportRowStatus.
+type UserImportRowStatus string
+
+// UserImportUploadRequest defines model for UserImportUploadRequest.
+type UserImportUploadRequest struct {
+	// File UTF-8 CSV file (UTF-8 BOM tolerated), at most 2 MiB and 1,000 data rows.
+	File openapi_types.File `json:"file"`
+}
+
 // UserList defines model for UserList.
 type UserList struct {
 	Items  []User `json:"items"`
@@ -2479,6 +2602,12 @@ type UploadThemeLogoMultipartRequestBody = UploadThemeLogoRequest
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = CreateUserRequest
 
+// ImportUsersMultipartRequestBody defines body for ImportUsers for multipart/form-data ContentType.
+type ImportUsersMultipartRequestBody = UserImportUploadRequest
+
+// PreviewUserImportMultipartRequestBody defines body for PreviewUserImport for multipart/form-data ContentType.
+type PreviewUserImportMultipartRequestBody = UserImportUploadRequest
+
 // UpdateUserJSONRequestBody defines body for UpdateUser for application/json ContentType.
 type UpdateUserJSONRequestBody = UpdateUserRequest
 
@@ -2745,6 +2874,15 @@ type ServerInterface interface {
 	// CreateUser Create a user
 	// (POST /api/v1/users)
 	CreateUser(w http.ResponseWriter, r *http.Request)
+	// ImportUsers Execute a CSV bulk user import
+	// (POST /api/v1/users/import)
+	ImportUsers(w http.ResponseWriter, r *http.Request)
+	// PreviewUserImport Preview a CSV bulk user import (dry-run)
+	// (POST /api/v1/users/import/preview)
+	PreviewUserImport(w http.ResponseWriter, r *http.Request)
+	// GetUserImportTemplate Download a CSV template for bulk user import
+	// (GET /api/v1/users/import/template)
+	GetUserImportTemplate(w http.ResponseWriter, r *http.Request)
 	// DeleteUser Delete a user
 	// (DELETE /api/v1/users/{id})
 	DeleteUser(w http.ResponseWriter, r *http.Request, id UserId)
@@ -3278,6 +3416,24 @@ func (_ Unimplemented) ListUsers(w http.ResponseWriter, r *http.Request, params 
 // CreateUser Create a user
 // (POST /api/v1/users)
 func (_ Unimplemented) CreateUser(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportUsers Execute a CSV bulk user import
+// (POST /api/v1/users/import)
+func (_ Unimplemented) ImportUsers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewUserImport Preview a CSV bulk user import (dry-run)
+// (POST /api/v1/users/import/preview)
+func (_ Unimplemented) PreviewUserImport(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetUserImportTemplate Download a CSV template for bulk user import
+// (GET /api/v1/users/import/template)
+func (_ Unimplemented) GetUserImportTemplate(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5859,6 +6015,48 @@ func (siw *ServerInterfaceWrapper) CreateUser(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ImportUsers operation middleware
+func (siw *ServerInterfaceWrapper) ImportUsers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportUsers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewUserImport operation middleware
+func (siw *ServerInterfaceWrapper) PreviewUserImport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewUserImport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUserImportTemplate operation middleware
+func (siw *ServerInterfaceWrapper) GetUserImportTemplate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUserImportTemplate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteUser operation middleware
 func (siw *ServerInterfaceWrapper) DeleteUser(w http.ResponseWriter, r *http.Request) {
 
@@ -6184,6 +6382,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/users", wrapper.CreateUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users/import/preview", wrapper.PreviewUserImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users/import", wrapper.ImportUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/users/import/template", wrapper.GetUserImportTemplate)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/users/{id}", wrapper.DeleteUser)
@@ -15046,6 +15253,280 @@ func (response CreateUserdefaultApplicationProblemPlusJSONResponse) VisitCreateU
 	return err
 }
 
+type ImportUsersRequestObject struct {
+	Body *multipart.Reader
+}
+
+type ImportUsersResponseObject interface {
+	VisitImportUsersResponse(w http.ResponseWriter) error
+}
+
+type ImportUsers200JSONResponse UserImportExecuteResponse
+
+func (response ImportUsers200JSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ImportUsers400ApplicationProblemPlusJSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportUsers401ApplicationProblemPlusJSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportUsers403ApplicationProblemPlusJSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ImportUsersdefaultApplicationProblemPlusJSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImportRequestObject struct {
+	Body *multipart.Reader
+}
+
+type PreviewUserImportResponseObject interface {
+	VisitPreviewUserImportResponse(w http.ResponseWriter) error
+}
+
+type PreviewUserImport200JSONResponse UserImportPreviewResponse
+
+func (response PreviewUserImport200JSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImport400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewUserImport400ApplicationProblemPlusJSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewUserImport401ApplicationProblemPlusJSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewUserImport403ApplicationProblemPlusJSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response PreviewUserImportdefaultApplicationProblemPlusJSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserImportTemplateRequestObject struct {
+}
+
+type GetUserImportTemplateResponseObject interface {
+	VisitGetUserImportTemplateResponse(w http.ResponseWriter) error
+}
+
+type GetUserImportTemplate200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+}
+
+type GetUserImportTemplate200TextcsvCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       GetUserImportTemplate200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetUserImportTemplate200TextcsvCharsetUtf8Response) VisitGetUserImportTemplateResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetUserImportTemplate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetUserImportTemplate401ApplicationProblemPlusJSONResponse) VisitGetUserImportTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserImportTemplate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetUserImportTemplate403ApplicationProblemPlusJSONResponse) VisitGetUserImportTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserImportTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetUserImportTemplatedefaultApplicationProblemPlusJSONResponse) VisitGetUserImportTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteUserRequestObject struct {
 	Id UserId `json:"id"`
 }
@@ -16058,6 +16539,15 @@ type StrictServerInterface interface {
 	// CreateUser Create a user
 	// (POST /api/v1/users)
 	CreateUser(ctx context.Context, request CreateUserRequestObject) (CreateUserResponseObject, error)
+	// ImportUsers Execute a CSV bulk user import
+	// (POST /api/v1/users/import)
+	ImportUsers(ctx context.Context, request ImportUsersRequestObject) (ImportUsersResponseObject, error)
+	// PreviewUserImport Preview a CSV bulk user import (dry-run)
+	// (POST /api/v1/users/import/preview)
+	PreviewUserImport(ctx context.Context, request PreviewUserImportRequestObject) (PreviewUserImportResponseObject, error)
+	// GetUserImportTemplate Download a CSV template for bulk user import
+	// (GET /api/v1/users/import/template)
+	GetUserImportTemplate(ctx context.Context, request GetUserImportTemplateRequestObject) (GetUserImportTemplateResponseObject, error)
 	// DeleteUser Delete a user
 	// (DELETE /api/v1/users/{id})
 	DeleteUser(ctx context.Context, request DeleteUserRequestObject) (DeleteUserResponseObject, error)
@@ -18589,6 +19079,92 @@ func (sh *strictHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateUserResponseObject); ok {
 		if err := validResponse.VisitCreateUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportUsers operation middleware
+func (sh *strictHandler) ImportUsers(w http.ResponseWriter, r *http.Request) {
+	var request ImportUsersRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportUsers(ctx, request.(ImportUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportUsersResponseObject); ok {
+		if err := validResponse.VisitImportUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewUserImport operation middleware
+func (sh *strictHandler) PreviewUserImport(w http.ResponseWriter, r *http.Request) {
+	var request PreviewUserImportRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewUserImport(ctx, request.(PreviewUserImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewUserImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewUserImportResponseObject); ok {
+		if err := validResponse.VisitPreviewUserImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUserImportTemplate operation middleware
+func (sh *strictHandler) GetUserImportTemplate(w http.ResponseWriter, r *http.Request) {
+	var request GetUserImportTemplateRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUserImportTemplate(ctx, request.(GetUserImportTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUserImportTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUserImportTemplateResponseObject); ok {
+		if err := validResponse.VisitGetUserImportTemplateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

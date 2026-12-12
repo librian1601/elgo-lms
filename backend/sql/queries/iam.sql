@@ -293,3 +293,48 @@ WHERE t.name_key LIKE @prefix_pattern::text
   AND EXISTS (SELECT 1 FROM user_interests ui WHERE ui.tag_id = t.id)
 ORDER BY t.name_key
 LIMIT @max_results;
+
+-- name: ListExistingUsernames :many
+-- Includes soft-deleted accounts because users.username is globally unique.
+SELECT username
+FROM users
+WHERE username = ANY(@usernames::text[]);
+
+-- name: ListExistingEmailsLower :many
+-- Includes soft-deleted accounts because uq_users_email_lower is globally unique.
+SELECT LOWER(email)::text AS email
+FROM users
+WHERE LOWER(email) = ANY(@emails_lower::text[]);
+
+-- name: BulkCreateUsers :many
+-- Inserts a batch of imported users in one round trip. ON CONFLICT DO NOTHING
+-- skips any row that raced against a concurrent create on username or email,
+-- returning only the IDs that were actually inserted.
+INSERT INTO users (
+    id, email, username, first_name, last_name, password_hash,
+    auth_method, suspended, force_password_change, email_visibility
+)
+SELECT
+    unnest(@ids::uuid[]),
+    unnest(@emails::text[]),
+    unnest(@usernames::text[]),
+    unnest(@first_names::text[]),
+    unnest(@last_names::text[]),
+    unnest(@password_hashes::text[]),
+    'manual',
+    FALSE,
+    unnest(@force_password_changes::boolean[]),
+    'course_participants'
+ON CONFLICT DO NOTHING
+RETURNING id;
+
+-- name: BulkCreateSystemRoleAssignments :exec
+-- Assigns system-context roles for a batch of newly imported users.
+INSERT INTO role_assignments (id, user_id, role_id, context_type, context_id)
+SELECT
+    unnest(@ids::uuid[]),
+    unnest(@user_ids::uuid[]),
+    unnest(@role_ids::uuid[]),
+    'system',
+    NULL
+ON CONFLICT (user_id, role_id) WHERE context_type = 'system' DO NOTHING;

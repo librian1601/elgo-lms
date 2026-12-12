@@ -83,10 +83,11 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	}
 	// 58 before the 10 operations of the gradebook, the 3 protected
 	// operations of the theme (getTheme and getThemeLogo are public),
-	// updateSiteSettings (getSiteSettings is public) and the 8 protected
-	// operations of pictures, interests and the account (getAvatar is public).
-	if protected != 80 {
-		t.Errorf("protected routes = %d, want 80", protected)
+	// updateSiteSettings (getSiteSettings is public), the 8 protected
+	// operations of pictures, interests and the account (getAvatar is public),
+	// and the 3 protected operations of CSV bulk user import.
+	if protected != 83 {
+		t.Errorf("protected routes = %d, want 83", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

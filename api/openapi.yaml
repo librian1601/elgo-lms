@@ -279,6 +279,117 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/users/import/preview:
+    post:
+      tags:
+        - Users
+      operationId: previewUserImport
+      summary: Preview a CSV bulk user import (dry-run)
+      description: >-
+        Requires `user:manage`. Parses and validates a UTF-8 CSV file (UTF-8 BOM
+        tolerated, up to 2 MiB and 1,000 data rows) without writing anything to
+        the database. Required headers (case-insensitive, any order): `username`,
+        `firstname`, `lastname`, `email`, `password`, `role`. Extra columns such
+        as `cohort` are accepted and ignored for now. Assigning any role requires
+        `role:assign`; assigning `system_admin` additionally requires the caller
+        to hold `system_admin` in the system context.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UserImportUploadRequest"
+      responses:
+        "200":
+          description: Dry-run validation summary and per-row status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserImportPreviewResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/import:
+    post:
+      tags:
+        - Users
+      operationId: importUsers
+      summary: Execute a CSV bulk user import
+      description: >-
+        Requires `user:manage`. Re-validates the uploaded UTF-8 CSV file on the
+        server (up to 2 MiB and 1,000 data rows) and creates all valid rows in
+        batches. Rows whose `password` column is blank receive a strong random
+        password with `force_password_change` enabled; each generated password is
+        returned once in the response and inside `report_csv`, and is never
+        stored in plain text or logged. Duplicate accounts are reported as
+        `skipped`; invalid or forbidden rows are reported as `failed` and never
+        silently downgraded. `report_csv` is a formula-injection-safe UTF-8 CSV
+        (with BOM) ready for download.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UserImportUploadRequest"
+      responses:
+        "200":
+          description: Bulk import execution report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserImportExecuteResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/import/template:
+    get:
+      tags:
+        - Users
+      operationId: getUserImportTemplate
+      summary: Download a CSV template for bulk user import
+      description: >-
+        Requires `user:manage`. Returns a UTF-8 CSV (with byte order mark)
+        containing the canonical bulk-import headers and example rows.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: CSV import template
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/users/{id}:
     parameters:
       - $ref: "#/components/parameters/UserId"
@@ -4227,6 +4338,177 @@ components:
           type: array
           items:
             type: string
+
+    UserImportUploadRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: UTF-8 CSV file (UTF-8 BOM tolerated), at most 2 MiB and 1,000 data rows.
+
+    UserImportPreviewStatus:
+      type: string
+      enum:
+        - valid
+        - error
+
+    UserImportPreviewRow:
+      type: object
+      additionalProperties: false
+      required:
+        - row_number
+        - username
+        - first_name
+        - last_name
+        - email
+        - role
+        - will_generate_password
+        - status
+      properties:
+        row_number:
+          type: integer
+          minimum: 2
+          description: 1-based line number in the uploaded CSV file (header is line 1).
+        username:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        cohort:
+          type: string
+        will_generate_password:
+          type: boolean
+          description: True when the row has an empty password and will receive a generated password on import.
+        status:
+          $ref: "#/components/schemas/UserImportPreviewStatus"
+        error_code:
+          type: string
+          description: Machine-readable error code when `status` is `error`.
+        message:
+          type: string
+          description: Human-readable reason when `status` is `error`.
+
+    UserImportPreviewResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - total_rows
+        - valid_rows
+        - error_rows
+        - rows
+      properties:
+        total_rows:
+          type: integer
+          minimum: 0
+        valid_rows:
+          type: integer
+          minimum: 0
+        error_rows:
+          type: integer
+          minimum: 0
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserImportPreviewRow"
+
+    UserImportRowStatus:
+      type: string
+      enum:
+        - created
+        - skipped
+        - failed
+
+    UserImportResultRow:
+      type: object
+      additionalProperties: false
+      required:
+        - row_number
+        - username
+        - first_name
+        - last_name
+        - email
+        - role
+        - status
+        - password_generated
+      properties:
+        row_number:
+          type: integer
+          minimum: 2
+          description: 1-based line number in the uploaded CSV file (header is line 1).
+        username:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        cohort:
+          type: string
+        status:
+          $ref: "#/components/schemas/UserImportRowStatus"
+        user_id:
+          type: string
+          format: uuid
+          description: Created user's UUID when `status` is `created`.
+        password_generated:
+          type: boolean
+          description: True when a strong random password was generated and `force_password_change` was enabled.
+        generated_password:
+          type: string
+          format: password
+          description: >-
+            Generated plaintext password, returned once when `status` is `created`
+            and `password_generated` is true. Never stored or logged.
+        error_code:
+          type: string
+          description: Machine-readable reason code when `status` is `skipped` or `failed`.
+        message:
+          type: string
+          description: Human-readable reason when `status` is `skipped` or `failed`.
+
+    UserImportExecuteResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - total_rows
+        - created_rows
+        - skipped_rows
+        - failed_rows
+        - rows
+        - report_csv
+      properties:
+        total_rows:
+          type: integer
+          minimum: 0
+        created_rows:
+          type: integer
+          minimum: 0
+        skipped_rows:
+          type: integer
+          minimum: 0
+        failed_rows:
+          type: integer
+          minimum: 0
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserImportResultRow"
+        report_csv:
+          type: string
+          description: >-
+            Formula-injection-safe UTF-8 CSV report (with byte order mark) for
+            one-click download, including generated passwords shown once.
 
     Role:
       type: object

@@ -32,8 +32,10 @@ const (
 	maxLogoUploadBytes = theme.MaxLogoSize + maxBodyBytes
 	// maxAvatarUploadBytes does the same for user pictures.
 	maxAvatarUploadBytes = iam.MaxAvatarSize + maxBodyBytes
+	// maxCSVUploadBytes caps bulk CSV import multipart bodies tightly around 2 MiB.
+	maxCSVUploadBytes = iam.MaxImportSize + maxBodyBytes
 	// transferTimeout replaces the server's timeouts, which are too short for
-	// moving a file over a slow connection.
+	// moving a file over a slow connection or running synchronous bulk imports.
 	transferTimeout = 5 * time.Minute
 
 	uploadRoute     = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
@@ -42,19 +44,26 @@ const (
 	logoGetRoute    = "GET /api/v1/theme/logo/{filename}"
 	downloadRoute   = "GET " + storage.DownloadPath
 
-	userAvatarRoute    = "POST /api/v1/users/{id}/avatar"
-	accountAvatarRoute = "POST /api/v1/account/avatar"
-	avatarGetRoute     = "GET /api/v1/avatars/{filename}"
-	meRoute            = "GET /api/v1/auth/me"
+	userAvatarRoute        = "POST /api/v1/users/{id}/avatar"
+	accountAvatarRoute     = "POST /api/v1/account/avatar"
+	avatarGetRoute         = "GET /api/v1/avatars/{filename}"
+	userImportPreviewRoute = "POST /api/v1/users/import/preview"
+	userImportRoute        = "POST /api/v1/users/import"
+	meRoute                = "GET /api/v1/auth/me"
 )
 
 // acceptsFile reports whether the route receives an uploaded file.
 func acceptsFile(route string) bool {
-	return route == uploadRoute || route == submissionRoute || route == logoUploadRoute || isAvatarUpload(route)
+	return route == uploadRoute || route == submissionRoute || route == logoUploadRoute ||
+		isAvatarUpload(route) || isCSVImportUpload(route)
 }
 
 func isAvatarUpload(route string) bool {
 	return route == userAvatarRoute || route == accountAvatarRoute
+}
+
+func isCSVImportUpload(route string) bool {
+	return route == userImportPreviewRoute || route == userImportRoute
 }
 
 // routeAccess lists the operations of api/openapi.yaml that anonymous callers may
@@ -167,6 +176,8 @@ func limitBody(next http.Handler) http.Handler {
 			limit = maxLogoUploadBytes
 		case isAvatarUpload(route):
 			limit = maxAvatarUploadBytes
+		case isCSVImportUpload(route):
+			limit = maxCSVUploadBytes
 		case acceptsFile(route):
 			limit = maxUploadBytes
 		}

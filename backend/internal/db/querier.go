@@ -22,6 +22,12 @@ type Querier interface {
 	AutoGradeResponses(ctx context.Context, arg AutoGradeResponsesParams) error
 	// Whether a picture belongs to an account that is not deleted.
 	AvatarInUse(ctx context.Context, storageKey *string) (bool, error)
+	// Assigns system-context roles for a batch of newly imported users.
+	BulkCreateSystemRoleAssignments(ctx context.Context, arg BulkCreateSystemRoleAssignmentsParams) error
+	// Inserts a batch of imported users in one round trip. ON CONFLICT DO NOTHING
+	// skips any row that raced against a concurrent create on username or email,
+	// returning only the IDs that were actually inserted.
+	BulkCreateUsers(ctx context.Context, arg BulkCreateUsersParams) ([]uuid.UUID, error)
 	// The open attempt whose deadline passed longest ago, skipping those another
 	// worker or request holds and those in exclude_ids, which the sweeper failed to
 	// close a moment ago. The predicate matches the partial index
@@ -189,6 +195,10 @@ type Querier interface {
 	ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error)
 	// Enrollments -----------------------------------------------------------------
 	ListEnrollments(ctx context.Context, arg ListEnrollmentsParams) ([]ListEnrollmentsRow, error)
+	// Includes soft-deleted accounts because uq_users_email_lower is globally unique.
+	ListExistingEmailsLower(ctx context.Context, emailsLower []string) ([]string, error)
+	// Includes soft-deleted accounts because users.username is globally unique.
+	ListExistingUsernames(ctx context.Context, usernames []string) ([]string, error)
 	// Queries owned by modules/gradebook: grade_categories, grade_items,
 	// grade_entries and grade_entry_sources. Courses, enrolments and users are
 	// asked for through the module's interfaces, never joined here.

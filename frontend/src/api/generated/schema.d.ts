@@ -128,6 +128,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a CSV bulk user import (dry-run)
+         * @description Requires `user:manage`. Parses and validates a UTF-8 CSV file (UTF-8 BOM tolerated, up to 2 MiB and 1,000 data rows) without writing anything to the database. Required headers (case-insensitive, any order): `username`, `firstname`, `lastname`, `email`, `password`, `role`. Extra columns such as `cohort` are accepted and ignored for now. Assigning any role requires `role:assign`; assigning `system_admin` additionally requires the caller to hold `system_admin` in the system context.
+         */
+        post: operations["previewUserImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Execute a CSV bulk user import
+         * @description Requires `user:manage`. Re-validates the uploaded UTF-8 CSV file on the server (up to 2 MiB and 1,000 data rows) and creates all valid rows in batches. Rows whose `password` column is blank receive a strong random password with `force_password_change` enabled; each generated password is returned once in the response and inside `report_csv`, and is never stored in plain text or logged. Duplicate accounts are reported as `skipped`; invalid or forbidden rows are reported as `failed` and never silently downgraded. `report_csv` is a formula-injection-safe UTF-8 CSV (with BOM) ready for download.
+         */
+        post: operations["importUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a CSV template for bulk user import
+         * @description Requires `user:manage`. Returns a UTF-8 CSV (with byte order mark) containing the canonical bulk-import headers and example rows.
+         */
+        get: operations["getUserImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{id}": {
         parameters: {
             query?: never;
@@ -1787,6 +1847,76 @@ export interface components {
         InterestList: {
             items: string[];
         };
+        UserImportUploadRequest: {
+            /**
+             * Format: binary
+             * @description UTF-8 CSV file (UTF-8 BOM tolerated), at most 2 MiB and 1,000 data rows.
+             */
+            file: string;
+        };
+        /** @enum {string} */
+        UserImportPreviewStatus: "valid" | "error";
+        UserImportPreviewRow: {
+            /** @description 1-based line number in the uploaded CSV file (header is line 1). */
+            row_number: number;
+            username: string;
+            first_name: string;
+            last_name: string;
+            email: string;
+            role: string;
+            cohort?: string;
+            /** @description True when the row has an empty password and will receive a generated password on import. */
+            will_generate_password: boolean;
+            status: components["schemas"]["UserImportPreviewStatus"];
+            /** @description Machine-readable error code when `status` is `error`. */
+            error_code?: string;
+            /** @description Human-readable reason when `status` is `error`. */
+            message?: string;
+        };
+        UserImportPreviewResponse: {
+            total_rows: number;
+            valid_rows: number;
+            error_rows: number;
+            rows: components["schemas"]["UserImportPreviewRow"][];
+        };
+        /** @enum {string} */
+        UserImportRowStatus: "created" | "skipped" | "failed";
+        UserImportResultRow: {
+            /** @description 1-based line number in the uploaded CSV file (header is line 1). */
+            row_number: number;
+            username: string;
+            first_name: string;
+            last_name: string;
+            email: string;
+            role: string;
+            cohort?: string;
+            status: components["schemas"]["UserImportRowStatus"];
+            /**
+             * Format: uuid
+             * @description Created user's UUID when `status` is `created`.
+             */
+            user_id?: string;
+            /** @description True when a strong random password was generated and `force_password_change` was enabled. */
+            password_generated: boolean;
+            /**
+             * Format: password
+             * @description Generated plaintext password, returned once when `status` is `created` and `password_generated` is true. Never stored or logged.
+             */
+            generated_password?: string;
+            /** @description Machine-readable reason code when `status` is `skipped` or `failed`. */
+            error_code?: string;
+            /** @description Human-readable reason when `status` is `skipped` or `failed`. */
+            message?: string;
+        };
+        UserImportExecuteResponse: {
+            total_rows: number;
+            created_rows: number;
+            skipped_rows: number;
+            failed_rows: number;
+            rows: components["schemas"]["UserImportResultRow"][];
+            /** @description Formula-injection-safe UTF-8 CSV report (with byte order mark) for one-click download, including generated passwords shown once. */
+            report_csv: string;
+        };
         Role: {
             /** Format: uuid */
             id: string;
@@ -3386,6 +3516,87 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    previewUserImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UserImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Dry-run validation summary and per-row status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportPreviewResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    importUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UserImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Bulk import execution report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportExecuteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getUserImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV import template */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             default: components["responses"]["UnexpectedError"];
         };
     };

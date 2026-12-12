@@ -230,11 +230,75 @@ func (d *fakeData) SessionState(ctx context.Context, userID, familyID uuid.UUID,
 	return SessionState{}, nil
 }
 
+func (d *fakeData) ListRoles(_ context.Context) ([]Role, error) {
+	slugs := []string{RoleSystemAdmin, "course_creator", "teacher", "student"}
+	roles := make([]Role, len(slugs))
+	for i, slug := range slugs {
+		roles[i] = Role{ID: uuid.NewSHA1(uuid.Nil, []byte(slug)), Slug: slug, Name: slug, IsSystem: true}
+	}
+	return roles, nil
+}
+
 func (d *fakeData) GetRoleBySlug(_ context.Context, slug string) (Role, error) {
-	if !slices.Contains([]string{RoleSystemAdmin, "teacher", "student"}, slug) {
+	if !slices.Contains([]string{RoleSystemAdmin, "course_creator", "teacher", "student"}, slug) {
 		return Role{}, apperr.ErrNotFound
 	}
-	return Role{ID: uuid.NewSHA1(uuid.Nil, []byte(slug)), Slug: slug, Name: slug}, nil
+	return Role{ID: uuid.NewSHA1(uuid.Nil, []byte(slug)), Slug: slug, Name: slug, IsSystem: true}, nil
+}
+
+func (d *fakeData) ListExistingUsernames(_ context.Context, usernames []string) ([]string, error) {
+	want := make(map[string]bool, len(usernames))
+	for _, u := range usernames {
+		want[u] = true
+	}
+	var out []string
+	for _, user := range d.users {
+		if want[user.Username] {
+			out = append(out, user.Username)
+		}
+	}
+	return out, nil
+}
+
+func (d *fakeData) ListExistingEmailsLower(_ context.Context, emailsLower []string) ([]string, error) {
+	want := make(map[string]bool, len(emailsLower))
+	for _, e := range emailsLower {
+		want[strings.ToLower(e)] = true
+	}
+	var out []string
+	for _, user := range d.users {
+		lower := strings.ToLower(user.Email)
+		if want[lower] {
+			out = append(out, lower)
+		}
+	}
+	return out, nil
+}
+
+func (d *fakeData) BulkCreateUsers(ctx context.Context, users []User) ([]uuid.UUID, error) {
+	var inserted []uuid.UUID
+	for _, u := range users {
+		if _, err := d.CreateUser(ctx, u); err == nil {
+			inserted = append(inserted, u.ID)
+		}
+	}
+	return inserted, nil
+}
+
+func (d *fakeData) BulkCreateSystemRoleAssignments(_ context.Context, assignments []RoleAssignment) error {
+	for _, a := range assignments {
+		dup := false
+		for _, existing := range d.assignments {
+			if existing.UserID == a.UserID && existing.RoleID == a.RoleID && existing.ContextType == rbac.ContextSystem {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			d.assignments[a.ID] = a
+		}
+	}
+	return nil
 }
 
 func (d *fakeData) CreateRoleAssignment(_ context.Context, a RoleAssignment) (RoleAssignment, error) {
@@ -384,6 +448,12 @@ func newFixture(t *testing.T) *fixture {
 	f.authorizer = &fakeAuthorizer{granted: map[uuid.UUID][]string{
 		f.adminID: {CapUserRead, CapUserManage, CapRoleAssign},
 	}}
+	adminRoleID := uuid.NewSHA1(uuid.Nil, []byte(RoleSystemAdmin))
+	adminAssignID := uuid.New()
+	f.store.assignments[adminAssignID] = RoleAssignment{
+		ID: adminAssignID, UserID: f.adminID, RoleID: adminRoleID,
+		RoleSlug: RoleSystemAdmin, RoleName: RoleSystemAdmin, ContextType: rbac.ContextSystem,
+	}
 	hash, err := HashPassword(t.Context(), userPassword)
 	if err != nil {
 		t.Fatalf("HashPassword: %v", err)

@@ -59,6 +59,11 @@ type Querier interface {
 	ListRoleAssignments(ctx context.Context, userID uuid.UUID) ([]RoleAssignment, error)
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) error
 	ListSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
+
+	ListExistingUsernames(ctx context.Context, usernames []string) ([]string, error)
+	ListExistingEmailsLower(ctx context.Context, emailsLower []string) ([]string, error)
+	BulkCreateUsers(ctx context.Context, users []User) ([]uuid.UUID, error)
+	BulkCreateSystemRoleAssignments(ctx context.Context, assignments []RoleAssignment) error
 }
 
 // Store is a Querier that can also run transactions.
