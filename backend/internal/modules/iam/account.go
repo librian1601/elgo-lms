@@ -78,7 +78,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, current,
 	if next == current {
 		return Session{}, apperr.Invalid("new_password", "must differ from the current password")
 	}
-	hash, err := HashPassword(ctx, next)
+	hash, err := s.hash(ctx, next)
 	if err != nil {
 		return Session{}, fmt.Errorf("iam.ChangePassword: %w", err)
 	}

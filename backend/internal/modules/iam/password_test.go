@@ -70,6 +70,30 @@ func TestVerifyPasswordMalformedHash(t *testing.T) {
 	}
 }
 
+func TestHashPasswordFastForTest(t *testing.T) {
+	t.Parallel()
+
+	encoded, err := HashPasswordFastForTest(t.Context(), "fixture-secret")
+	if err != nil {
+		t.Fatalf("HashPasswordFastForTest: %v", err)
+	}
+	if !strings.HasPrefix(encoded, "$argon2id$v=19$m=64,t=1,p=1$") {
+		t.Errorf("unexpected test PHC argon2id prefix: %s", encoded)
+	}
+	again, err := HashPasswordFastForTest(t.Context(), "fixture-secret")
+	if err != nil || again == encoded {
+		t.Errorf("salt is not random: %v", err)
+	}
+	ok, err := VerifyPassword(t.Context(), "fixture-secret", encoded)
+	if err != nil || !ok {
+		t.Errorf("VerifyPassword(match) = %v, %v; want true, nil", ok, err)
+	}
+	ok, err = VerifyPassword(t.Context(), "wrong-secret", encoded)
+	if err != nil || ok {
+		t.Errorf("VerifyPassword(wrong) = %v, %v; want false, nil", ok, err)
+	}
+}
+
 func TestHashPasswordStopsWaitingWhenCancelled(t *testing.T) {
 	// Not parallel: it occupies every hashing slot.
 	for range cap(hashSlots) {

@@ -270,7 +270,7 @@ func (s *Service) ExecuteUserImport(ctx context.Context, actorID uuid.UUID, r io
 	if len(prepared) > 0 {
 		// Hash passwords outside any DB transaction so locks are never held
 		// while Argon2id runs.
-		if err = hashPreparedImportUsers(ctx, prepared); err != nil {
+		if err = s.hashPreparedImportUsers(ctx, prepared); err != nil {
 			return ImportResult{}, fmt.Errorf("iam.ExecuteUserImport: %w", err)
 		}
 		if err = s.commitImportBatches(ctx, actorID, prepared, &result); err != nil {
@@ -907,7 +907,7 @@ type preparedImportUser struct {
 	passwordHash      string
 }
 
-func hashPreparedImportUsers(ctx context.Context, items []preparedImportUser) error {
+func (s *Service) hashPreparedImportUsers(ctx context.Context, items []preparedImportUser) error {
 	// Cap bulk-import hashing to half the available cores so a large upload
 	// never starves interactive logins sharing hashSlots.
 	workers := min(len(items), max(1, runtime.GOMAXPROCS(0)/2))
@@ -927,7 +927,7 @@ func hashPreparedImportUsers(ctx context.Context, items []preparedImportUser) er
 				if workCtx.Err() != nil {
 					return
 				}
-				hash, err := HashPassword(workCtx, items[idx].plaintextPassword)
+				hash, err := s.hash(workCtx, items[idx].plaintextPassword)
 				if err != nil {
 					cancel(err)
 					return

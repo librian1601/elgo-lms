@@ -37,11 +37,12 @@ const (
 	// installDatabase is created empty for the test and dropped afterwards.
 	// Its _test suffix marks it as disposable.
 	installDatabase = "elgo_lms_install_test"
-	// defaultTestRedisDB is the Redis database of the integration tests, see
-	// internal/api.
-	defaultTestRedisDB = 14
-	testSetupToken     = "ELGO-TEST-0000-0001"
-	testCleanupTimeout = 30 * time.Second
+	// defaultInstallerTestRedisDB isolates installer's FlushDB and singleton
+	// theme/site cache writes from the shared TEST_REDIS_DB (14) used by
+	// internal/api and platform tests running concurrently under `go test ./...`.
+	defaultInstallerTestRedisDB = 13
+	testSetupToken              = "ELGO-TEST-0000-0001"
+	testCleanupTimeout          = 30 * time.Second
 
 	// testIndex stands in for the index.html of the embedded interface.
 	testIndex = `<!doctype html><div id="root"></div>`
@@ -402,8 +403,10 @@ func testSetting(t *testing.T, key string) string {
 	return ""
 }
 
-// testRedisDB is TEST_REDIS_DB, never the REDIS_DB of development, which
-// the test flushes.
+// testRedisDB is INSTALLER_TEST_REDIS_DB (default 13), isolated from both the
+// development Redis database (REDIS_DB) and the shared integration test Redis
+// database (TEST_REDIS_DB, default 14) because installer integration flushes
+// its entire Redis DB and writes singleton theme/site cache keys.
 func testRedisDB(t *testing.T) int {
 	t.Helper()
 	parse := func(key string, fallback int) int {
@@ -417,9 +420,12 @@ func testRedisDB(t *testing.T) int {
 		}
 		return value
 	}
-	testDB := parse("TEST_REDIS_DB", defaultTestRedisDB)
+	testDB := parse("INSTALLER_TEST_REDIS_DB", defaultInstallerTestRedisDB)
 	if devDB := parse("REDIS_DB", 0); testDB == devDB {
-		t.Fatalf("TEST_REDIS_DB=%d is the Redis database of development (REDIS_DB); choose another one", testDB)
+		t.Fatalf("INSTALLER_TEST_REDIS_DB=%d is the Redis database of development (REDIS_DB); choose another one", testDB)
+	}
+	if sharedDB := parse("TEST_REDIS_DB", 14); testDB == sharedDB {
+		t.Fatalf("INSTALLER_TEST_REDIS_DB=%d collides with TEST_REDIS_DB; choose another one", testDB)
 	}
 	return testDB
 }

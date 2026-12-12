@@ -205,10 +205,18 @@ func TestIntegrationUserImportPreviewAndExecute(t *testing.T) {
 			execRes.TotalRows, execRes.CreatedRows, execRes.SkippedRows, execRes.FailedRows)
 	}
 
-	// Explicit password user can log in immediately without forced password change.
+	// Explicit password user can log in immediately without forced password change,
+	// and uses full production OWASP Argon2id parameters (m=19456, t=2, p=1).
 	expRow := execRes.Rows[0]
 	if expRow.Status != generated.Created || expRow.PasswordGenerated || expRow.GeneratedPassword != nil || expRow.UserId == nil {
 		t.Fatalf("expRow = %+v", expRow)
+	}
+	var storedHash string
+	if err := it.pool.QueryRow(t.Context(), "SELECT password_hash FROM users WHERE id = $1", *expRow.UserId).Scan(&storedHash); err != nil {
+		t.Fatalf("read stored password_hash: %v", err)
+	}
+	if !strings.HasPrefix(storedHash, "$argon2id$v=19$m=19456,t=2,p=1$") {
+		t.Errorf("production CSV import hash = %q, want OWASP Argon2id m=19456,t=2,p=1", storedHash)
 	}
 	expSession := sessionFrom(t, it.expect(t, http.StatusOK, loginCall(uExplicit, "ExplicitPass99!")))
 	if decode[generated.MeResponse](t, it.expect(t, http.StatusOK, meCall(expSession.access))).ForcePasswordChange {
@@ -465,9 +473,15 @@ func TestIntegrationUserImportLimitsAndTemplate(t *testing.T) {
 }
 
 func TestIntegrationUserImport1000Rows(t *testing.T) {
-	// Not parallel: hashing 1,000 real Argon2id passwords under -race is
-	// CPU-heavy; running solo in package api avoids starving parallel tests.
+	t.Parallel()
+
+	// Use the lightweight test-only Argon2id cost (m=64 KiB, t=1, p=1) on this
+	// 1,000-row fixture so -race CI runs finish in seconds while still testing
+	// real PHC Argon2id encoding, VerifyPassword login, batched DB writes, role
+	// assignments, and cohort sync. Full production OWASP Argon2id parameters
+	// (m=19456, t=2, p=1) are verified in TestIntegrationUserImportPreviewAndExecute.
 	it := newIntegration(t, nil)
+	it.service.SetPasswordHasherForTest(iam.HashPasswordFastForTest)
 	admin := it.login(t, it.createAccount(t, "system_admin").Username).access
 	prefix := uniqueName()[:10]
 	for i := range 5 {
