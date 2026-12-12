@@ -5,7 +5,7 @@ export PATH
 -include .env
 export
 
-.PHONY: gen migrate-up migrate-down migrate-status seed-admin lint test check dev-backend dev-frontend loadtest-exam
+.PHONY: gen migrate-up migrate-down migrate-status seed-admin lint test check dev-backend dev-frontend build-release loadtest-exam
 
 gen:
 	@mkdir -p backend/internal/api/generated/installapi backend/internal/db frontend/src/api/generated
@@ -41,6 +41,19 @@ dev-backend:
 
 dev-frontend:
 	cd frontend && npm run dev
+
+# Single binary with the web interface embedded (build tag embed_ui), which
+# serves the SPA and the API on one origin. RELEASE_API_BASE_URL=/ makes the
+# SPA call the API on the origin it was loaded from.
+RELEASE_API_BASE_URL ?= /
+WEBUI_DIST := backend/internal/webui/dist
+build-release:
+	cd frontend && VITE_API_BASE_URL=$(RELEASE_API_BASE_URL) npm run build
+	find $(WEBUI_DIST) -mindepth 1 ! -name .gitkeep -delete
+	cp -R frontend/dist/. $(WEBUI_DIST)/
+	@mkdir -p bin
+	cd backend && go build -tags embed_ui -trimpath -o ../bin/elgo-lms ./cmd/server
+	@echo "Built bin/elgo-lms with the web interface embedded."
 
 # M4-06 exam load test: 1,000 students against a throwaway elgo_lms_loadtest
 # database that is created, migrated and dropped (see docs/LOADTEST_M4.md).

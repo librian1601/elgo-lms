@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -29,6 +30,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/app"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
+	"github.com/librian1601/elgo-lms/backend/internal/webui"
 )
 
 const (
@@ -40,6 +42,9 @@ const (
 	defaultTestRedisDB = 14
 	testSetupToken     = "ELGO-TEST-0000-0001"
 	testCleanupTimeout = 30 * time.Second
+
+	// testIndex stands in for the index.html of the embedded interface.
+	testIndex = `<!doctype html><div id="root"></div>`
 
 	adminEmail    = "founder@example.test"
 	adminPassword = "correct-horse-42"
@@ -85,7 +90,14 @@ func TestInstallerIntegration(t *testing.T) {
 		t.Fatalf("server settings: %v", err)
 	}
 	logger := slog.New(slog.NewTextHandler(t.Output(), &slog.HandlerOptions{Level: slog.LevelError}))
-	application, err := app.Boot(t.Context(), app.Options{Env: env, Server: srv, Logger: logger, Banner: io.Discard})
+	// The web interface of the single binary, served in both modes.
+	ui, err := webui.New(fstest.MapFS{"index.html": {Data: []byte(testIndex)}}, logger)
+	if err != nil {
+		t.Fatalf("web interface: %v", err)
+	}
+	application, err := app.Boot(t.Context(), app.Options{
+		Env: env, Server: srv, Logger: logger, Banner: io.Discard, UI: ui,
+	})
 	if err != nil {
 		t.Fatalf("boot: %v", err)
 	}
@@ -100,7 +112,10 @@ func TestInstallerIntegration(t *testing.T) {
 	t.Cleanup(server.Close)
 	c := client{t: t, base: server.URL}
 
-	// 1. Setup Mode: only the installer answers.
+	// 1. Setup Mode: only the installer answers, next to the interface.
+	if page := c.do(http.MethodGet, "/install", nil, "", nil).expect(http.StatusOK); string(page.body) != testIndex {
+		t.Errorf("Setup Mode /install = %q, want index.html", page.body)
+	}
 	notInstalled := c.do(http.MethodGet, "/api/v1/site", nil, "", nil)
 	notInstalled.expect(http.StatusServiceUnavailable)
 	if code := notInstalled.problemCode(); code != "setup_required" {
@@ -224,8 +239,17 @@ func TestInstallerIntegration(t *testing.T) {
 		t.Errorf("application mode = %v, want Live Mode", application.Mode())
 	}
 
-	// 5. Live Mode, without a restart.
-	c.do(http.MethodGet, "/api/v1/install/status", nil, "", nil).expect(http.StatusNotFound)
+	// 5. Live Mode, without a restart. The installer routes are gone: a JSON
+	// 404 of the API, never the index.html of the interface.
+	gone := c.do(http.MethodGet, "/api/v1/install/status", nil, "", nil).expect(http.StatusNotFound)
+	if code := gone.problemCode(); code != "not_found" {
+		t.Errorf("Live Mode /install/status code = %q, want not_found", code)
+	}
+	for _, page := range []string{"/install", "/login"} {
+		if served := c.do(http.MethodGet, page, nil, "", nil).expect(http.StatusOK); string(served.body) != testIndex {
+			t.Errorf("Live Mode %s = %q, want index.html", page, served.body)
+		}
+	}
 	c.do(http.MethodPost, "/api/v1/install/complete", form, contentType, tokenHeader(testSetupToken)).
 		expect(http.StatusNotFound)
 

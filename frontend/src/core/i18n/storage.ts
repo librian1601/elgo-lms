@@ -100,6 +100,21 @@ export function writeCachedSiteSettings(settings: SiteSettings): void {
   }
 }
 
+/**
+ * Forgets the cached settings, so that the next boot paints with the server's
+ * answer only: after the web installer saved the first ones, say.
+ */
+export function clearCachedSiteSettings(): void {
+  if (typeof window === 'undefined') {
+    return
+  }
+  try {
+    window.localStorage.removeItem(SITE_SETTINGS_STORAGE_KEY)
+  } catch {
+    // Ignore storage errors in restricted browsing contexts.
+  }
+}
+
 export function clearLegacyUserLocalePreference(): void {
   if (typeof window === 'undefined') {
     return

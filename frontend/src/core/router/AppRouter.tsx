@@ -5,9 +5,15 @@ import { AppShell } from '../../components/layout/AppShell.tsx'
 import { ADMIN_HUB_CAPABILITIES } from '../auth/index.ts'
 import { useI18n } from '../i18n/index.ts'
 import type { TranslationKey } from '../i18n/index.ts'
+import { INSTALL_PATH, SetupModeGuard } from '../setup/index.ts'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
 import { RequireAnyCapability, RequireCapability } from './RequireCapability.tsx'
 import { RouteErrorPage } from './RouteErrorPage.tsx'
+
+const InstallPage = lazy(async () => {
+  const module = await import('../../features/installer/InstallPage.tsx')
+  return { default: module.InstallPage }
+})
 
 const LandingPage = lazy(async () => {
   const module = await import('../../features/portal/LandingPage.tsx')
@@ -231,8 +237,18 @@ function FullscreenFallback({ labelKey }: { readonly labelKey: TranslationKey })
 const router = createBrowserRouter(
   createRoutesFromElements(
     <Route errorElement={<RouteErrorPage />}>
-      <Route
-        path="/login"
+      <Route element={<SetupModeGuard />}>
+        <Route
+          path={INSTALL_PATH}
+          element={
+            <Suspense fallback={<FullscreenFallback labelKey="install.checkingServer" />}>
+              <InstallPage />
+            </Suspense>
+          }
+        />
+
+        <Route
+          path="/login"
         element={
           <Suspense fallback={<FullscreenFallback labelKey="common.restoringSession" />}>
             <LoginPage />
@@ -560,7 +576,8 @@ const router = createBrowserRouter(
         </Route>
       </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
     </Route>,
   ),
 )

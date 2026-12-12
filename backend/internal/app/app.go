@@ -9,11 +9,13 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"strconv"
 	"sync"
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/webui"
 )
 
 // errShuttingDown refuses to start Live Mode once Close has run.
@@ -27,6 +29,10 @@ type Options struct {
 	// Banner receives the Setup Mode banner with the setup token; nil means
 	// standard output.
 	Banner io.Writer
+	// UI serves the web interface next to the API in both modes. Nil means
+	// webui.Handler(), which is nil too unless the binary embeds the
+	// interface (make build-release).
+	UI http.Handler
 }
 
 // App serves either the application (Live Mode) or the web installer (Setup
@@ -34,7 +40,9 @@ type Options struct {
 // installation completes.
 type App struct {
 	handler *httpserver.SwitchableHandler
-	logger  *slog.Logger
+	// ui is the web interface, or nil; see Options.UI.
+	ui     http.Handler
+	logger *slog.Logger
 	// baseCtx is the context of Boot, which outlives the request that
 	// completes an installation.
 	baseCtx context.Context //nolint:containedctx // the application outlives every request
@@ -47,7 +55,15 @@ type App struct {
 
 // Boot starts the mode that opts.Env calls for.
 func Boot(ctx context.Context, opts Options) (*App, error) {
-	a := &App{logger: opts.Logger, baseCtx: ctx, mode: opts.Env.Mode()}
+	ui := opts.UI
+	if ui == nil {
+		embedded, err := webui.Handler()
+		if err != nil {
+			return nil, err
+		}
+		ui = embedded
+	}
+	a := &App{ui: ui, logger: opts.Logger, baseCtx: ctx, mode: opts.Env.Mode()}
 	if a.mode == config.ModeLive {
 		cfg, err := opts.Env.Config()
 		if err != nil {
@@ -58,7 +74,7 @@ func Boot(ctx context.Context, opts Options) (*App, error) {
 			return nil, err
 		}
 		a.live = live
-		a.handler = httpserver.NewSwitchableHandler(live.Handler())
+		a.handler = httpserver.NewSwitchableHandler(webui.Wrap(live.Handler(), a.ui))
 		return a, nil
 	}
 
@@ -66,7 +82,7 @@ func Boot(ctx context.Context, opts Options) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	a.handler = httpserver.NewSwitchableHandler(setup)
+	a.handler = httpserver.NewSwitchableHandler(webui.Wrap(setup, a.ui))
 	return a, nil
 }
 
@@ -94,6 +110,11 @@ func (a *App) setupHandler(opts Options) (http.Handler, error) {
 	})
 
 	installURL := opts.Server.FrontendOrigin + "/install"
+	if a.ui != nil && !opts.Env.EnvSet("FRONTEND_ORIGIN") {
+		// This server serves the installer itself, whatever the default
+		// FRONTEND_ORIGIN of development says.
+		installURL = "http://localhost:" + strconv.Itoa(opts.Server.AppPort) + "/install"
+	}
 	a.logger.Warn("not installed: serving the web installer only (Setup Mode)",
 		slog.String("install_url", installURL), slog.String("config_path", opts.Env.ConfigPath()))
 	banner := opts.Banner
@@ -154,7 +175,7 @@ func (x *activation) Activate() error {
 	}
 	a.live = x.live
 	a.mode = config.ModeLive
-	a.handler.Swap(x.live.Handler())
+	a.handler.Swap(webui.Wrap(x.live.Handler(), a.ui))
 	return nil
 }
 

@@ -58,7 +58,7 @@ func NewRouter(opts RouterOptions) http.Handler {
 		},
 	})
 
-	r.Handle("/api/v1/install/*", http.NotFoundHandler())
+	r.Handle("/api/v1/install/*", httpserver.NotFound(logger))
 	setupRequired := httpserver.NewProblem(http.StatusServiceUnavailable, "setup_required", "Application is not installed yet", nil)
 	r.Handle("/api/v1/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		httpserver.WriteProblem(logger, w, req, setupRequired)

@@ -8,6 +8,10 @@
 elgo.yaml
 backend/tmp/
 backend/bin/
+# make build-release: the binary and the copy of frontend/dist it embeds.
+/bin/
+backend/internal/webui/dist/*
+!backend/internal/webui/dist/.gitkeep
 data/
 # data/ above is local upload storage; source folders named data/ are code.
 !frontend/src/**/data/

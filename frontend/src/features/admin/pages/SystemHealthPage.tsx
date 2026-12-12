@@ -1,7 +1,30 @@
 import { Cpu, Database, RefreshCw, Server } from 'lucide-react'
 import { useHealthQuery } from '../../../api/client.ts'
+import type { DependencyStatus, HealthStatus } from '../../../api/client.ts'
 import { Button, StatusIndicator, cn } from '../../../components/ui/index.ts'
+import type { StatusTone, StatusVariant } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
+
+interface StatusPresentation {
+  readonly labelKey: TranslationKey
+  readonly tone: StatusTone
+  readonly variant: StatusVariant
+}
+
+// Exhaustive: a status the contract adds fails to compile until it is mapped.
+const OVERALL_STATUS: Readonly<Record<HealthStatus, StatusPresentation>> = {
+  ok: { labelKey: 'admin.system.operational', tone: 'success', variant: 'quiet' },
+  degraded: { labelKey: 'admin.system.degraded', tone: 'warning', variant: 'badge' },
+  // Only a server in Setup Mode reports it; Live Mode never does.
+  setup_required: { labelKey: 'admin.system.setupRequired', tone: 'warning', variant: 'badge' },
+}
+
+const DEPENDENCY_STATUS: Readonly<Record<DependencyStatus, StatusPresentation>> = {
+  up: { labelKey: 'common.online', tone: 'success', variant: 'quiet' },
+  down: { labelKey: 'common.offline', tone: 'danger', variant: 'badge' },
+  unconfigured: { labelKey: 'admin.system.unconfigured', tone: 'neutral', variant: 'quiet' },
+}
 
 export function SystemHealthPage() {
   const { t, formatDate } = useI18n()
@@ -60,13 +83,9 @@ export function SystemHealthPage() {
               />
             ) : health !== undefined ? (
               <StatusIndicator
-                label={
-                  health.status === 'ok'
-                    ? t('admin.system.operational')
-                    : t('admin.system.degraded')
-                }
-                tone={health.status === 'ok' ? 'success' : 'warning'}
-                variant={health.status === 'ok' ? 'quiet' : 'badge'}
+                label={t(OVERALL_STATUS[health.status].labelKey)}
+                tone={OVERALL_STATUS[health.status].tone}
+                variant={OVERALL_STATUS[health.status].variant}
               />
             ) : null}
           </div>
@@ -145,9 +164,9 @@ export function SystemHealthPage() {
               <StatusIndicator label={t('common.offline')} tone="danger" variant="badge" />
             ) : (
               <StatusIndicator
-                label={health.database === 'up' ? t('common.online') : t('common.offline')}
-                tone={health.database === 'up' ? 'success' : 'danger'}
-                variant={health.database === 'up' ? 'quiet' : 'badge'}
+                label={t(DEPENDENCY_STATUS[health.database].labelKey)}
+                tone={DEPENDENCY_STATUS[health.database].tone}
+                variant={DEPENDENCY_STATUS[health.database].variant}
               />
             )}
           </div>
@@ -175,9 +194,9 @@ export function SystemHealthPage() {
               <StatusIndicator label={t('common.offline')} tone="danger" variant="badge" />
             ) : (
               <StatusIndicator
-                label={health.redis === 'up' ? t('common.online') : t('common.offline')}
-                tone={health.redis === 'up' ? 'success' : 'danger'}
-                variant={health.redis === 'up' ? 'quiet' : 'badge'}
+                label={t(DEPENDENCY_STATUS[health.redis].labelKey)}
+                tone={DEPENDENCY_STATUS[health.redis].tone}
+                variant={DEPENDENCY_STATUS[health.redis].variant}
               />
             )}
           </div>
