@@ -2,21 +2,22 @@ import { ArrowRight, BookOpen, CalendarDays, Compass, Plus, Users } from 'lucide
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { CampusStudyDoodle, WelcomeDeskDoodle } from '../../../components/illustrations/index.ts'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import { MiniAcademicCalendar } from '../../../components/layout/widgets/MiniAcademicCalendarWidget.tsx'
-import { Button, StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
+import { StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
 import { CourseCardGrid } from '../../courses/components/CourseCardGrid.tsx'
-import { CreateCourseDialog } from '../../courses/components/CreateCourseDialog.tsx'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { useCategoryNames } from '../../courses/hooks/useCategoryNames.ts'
 import { useCanCreateCourse } from '../../courses/hooks/useCoursePermissions.ts'
 import { useCategoriesQuery, useMyCoursesQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { toFormError } from '../../courses/utils/format.ts'
 import { readLastVisitedCourse } from '../../courses/utils/lastCourse.ts'
+import { COURSE_CREATE_ROUTE } from '../../courses/utils/routes.ts'
 import {
   formatCapabilityLabel,
   formatContextTypeLabel,
@@ -47,7 +48,7 @@ export function DashboardPage() {
   const { mode } = useTheme()
   const { t, locale, formatDate, formatNumber } = useI18n()
 
-  const [creatingCourse, setCreatingCourse] = useState(false)
+  const returnTo = useReturnToState()
 
   const coursesQuery = useMyCoursesQuery(DASHBOARD_COURSES_PARAMS)
   const categoriesQuery = useCategoriesQuery(canManageCategories)
@@ -249,10 +250,14 @@ export function DashboardPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             {canCreateCourse && (
-              <Button variant="secondary" size="sm" onClick={() => setCreatingCourse(true)}>
+              <Link
+                to={COURSE_CREATE_ROUTE}
+                state={returnTo}
+                className={buttonClassName('secondary', 'sm')}
+              >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('myCourses.createCourse')}</span>
-              </Button>
+              </Link>
             )}
             <Link to="/my-courses" className={buttonClassName('ghost', 'sm')}>
               <span>{t('dashboard.viewAllMyCourses')}</span>
@@ -283,10 +288,14 @@ export function DashboardPage() {
                   <span>{t('myCourses.browseCatalog')}</span>
                 </Link>
                 {canCreateCourse && (
-                  <Button variant="secondary" size="sm" onClick={() => setCreatingCourse(true)}>
+                  <Link
+                    to={COURSE_CREATE_ROUTE}
+                    state={returnTo}
+                    className={buttonClassName('secondary', 'sm')}
+                  >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                     <span>{t('myCourses.createCourse')}</span>
-                  </Button>
+                  </Link>
                 )}
               </div>
             </div>
@@ -382,8 +391,6 @@ export function DashboardPage() {
           )}
         </div>
       </section>
-
-      {creatingCourse && <CreateCourseDialog onClose={() => setCreatingCourse(false)} />}
     </div>
   )
 }

@@ -129,6 +129,13 @@ export const coursesIdMessages = {
   'course.dialog.createCategoryLink': 'Buat kategori terlebih dahulu',
   'course.dialog.noCategoriesHint':
     'Belum ada kategori. Minta administrator membuat kategori terlebih dahulu.',
+  'course.create.forbiddenBody':
+    'Akun Anda belum punya izin membuat kelas. Hubungi administrator situs bila Anda perlu mengajar di sini.',
+  'course.form.identityHeading': 'Identitas kelas',
+  'course.form.enrolHeading': 'Pendaftaran',
+  'course.settings.desc': 'Ubah identitas, visibilitas, dan cara peserta mendaftar ke kelas ini.',
+  'course.manage.forbiddenBody':
+    'Hanya pengajar dan pengelola kelas ini yang dapat membuka halaman ini.',
   'course.field.code': 'Kode kelas',
   'course.field.codePlaceholder': 'IF-101…',
   'course.field.codeHint': 'Huruf besar, angka, atau tanda hubung. Unik di antara kelas aktif.',
@@ -191,6 +198,12 @@ export const coursesIdMessages = {
   'course.sectionDialog.visibleLabel': 'Tampilkan ke peserta didik',
   'course.sectionDialog.expandSection': 'Buka bagian {title}',
   'course.sectionDialog.collapseSection': 'Tutup bagian {title}',
+  'course.sectionForm.createDesc':
+    'Bagian mengelompokkan materi, tugas, dan kuis, misalnya per pekan atau per topik.',
+  'course.sectionForm.editDesc': 'Ubah judul, ringkasan, atau visibilitas bagian ini.',
+  'course.sectionForm.notFoundTitle': 'Bagian tidak ditemukan',
+  'course.sectionForm.notFoundBody':
+    'Bagian ini mungkin sudah dihapus. Kembali ke kelas untuk melihat daftar terbarunya.',
   'course.sections.activityCountOne': '1 aktivitas',
   'course.sections.activityCount': '{count} aktivitas',
 
@@ -261,6 +274,11 @@ export const coursesIdMessages = {
   'course.participants.editConflict':
     'Perubahan ditolak, kemungkinan karena kuota kelas sudah penuh.',
   'course.participants.editDesc': 'Mengubah peran atau status untuk {name}.',
+  'course.participants.addDesc': 'Daftarkan pengguna yang sudah memiliki akun ke kelas ini.',
+  'course.participants.loadingOne': 'Memuat data peserta…',
+  'course.participants.notFoundTitle': 'Peserta tidak ditemukan',
+  'course.participants.notFoundBody':
+    'Pengguna ini tidak lagi terdaftar di kelas. Kembali ke daftar peserta untuk melihat data terbaru.',
 
   // Pagination & Common Form
   'pagination.navAria': 'Halaman daftar',

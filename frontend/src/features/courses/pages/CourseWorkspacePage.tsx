@@ -111,7 +111,8 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
   }, [course.code, course.id, course.title])
 
   // The server answers this only for people who may manage the course.
-  const canManage = useEnrollmentsQuery(course.id, FIRST_PARTICIPANTS_PAGE).isSuccess
+  const manageCheck = useEnrollmentsQuery(course.id, FIRST_PARTICIPANTS_PAGE)
+  const canManage = manageCheck.isSuccess
   const canManageActivities = useCanManageActivities(course.id, course.category_id)
   const canManageQuizzes = useCanManageQuizzes(course.id, course.category_id)
   const canDelete = useCanDeleteCourse(course.id, category?.lineage ?? [course.category_id])
@@ -168,12 +169,7 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
               </p>
             )}
           </div>
-          <CourseActions
-            course={course}
-            categories={categories}
-            canEdit={canManage}
-            canDelete={canDelete}
-          />
+          <CourseActions course={course} canEdit={canManage} canDelete={canDelete} />
         </div>
       </header>
 
@@ -208,6 +204,11 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
           </Suspense>
         ) : activeTab === 'participants' && canManage ? (
           <ParticipantsPanel courseId={course.id} />
+        ) : activeTab === 'participants' && manageCheck.isLoading ? (
+          // Returning to ?tab=participants: wait for the check rather than flash "unavailable".
+          <p aria-live="polite" className="text-sm text-text-muted">
+            {t('course.participants.loading')}
+          </p>
         ) : (
           <ExtensionSlot
             name="course.tabs.panel"

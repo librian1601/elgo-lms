@@ -1,8 +1,11 @@
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
   Button,
   StatusIndicator,
+  buttonClassName,
   Table,
   TableBody,
   TableCell,
@@ -25,9 +28,8 @@ import {
   getEnrollmentStatusMeta,
   toFormError,
 } from '../utils/format.ts'
-import { AddParticipantDialog } from './AddParticipantDialog.tsx'
+import { editParticipantRoute, newParticipantRoute } from '../utils/routes.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
-import { EditParticipantDialog } from './EditParticipantDialog.tsx'
 import { ErrorNotice } from './Feedback.tsx'
 import { Pagination } from './Pagination.tsx'
 
@@ -40,8 +42,8 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
     offset: (page - 1) * PARTICIPANTS_PAGE_SIZE,
   })
   const { remove } = useEnrollmentMutations(courseId)
-  const [adding, setAdding] = useState(false)
-  const [editing, setEditing] = useState<Enrollment | null>(null)
+  // Carries ?tab=participants&page=…, so saving lands back on this page of the list.
+  const returnTo = useReturnToState()
   const [removing, setRemoving] = useState<Enrollment | null>(null)
   const items = query.data?.items ?? []
 
@@ -57,10 +59,14 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
             ? t('course.participants.count', { count: formatNumber(query.data.total) })
             : ''}
         </p>
-        <Button variant="primary" onClick={() => setAdding(true)}>
+        <Link
+          to={newParticipantRoute(courseId)}
+          state={returnTo}
+          className={buttonClassName('primary')}
+        >
           <UserPlus className="h-4 w-4" aria-hidden="true" />
           <span>{t('course.participants.addManual')}</span>
-        </Button>
+        </Link>
       </div>
 
       {query.isError && (
@@ -124,14 +130,14 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
                     })}
                   </TableCell>
                   <TableCell className="text-end whitespace-nowrap">
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                    <Link
+                      to={editParticipantRoute(courseId, enrollment.user_id)}
+                      state={returnTo}
                       aria-label={t('course.participants.editAria', { name })}
-                      onClick={() => setEditing(enrollment)}
+                      className={buttonClassName('ghost', 'sm')}
                     >
                       {t('course.participants.edit')}
-                    </Button>
+                    </Link>
                     <Button
                       variant="ghost-danger"
                       size="sm"
@@ -155,16 +161,6 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
         busy={query.isFetching}
         onPageChange={setPage}
       />
-
-      {adding && <AddParticipantDialog courseId={courseId} onClose={() => setAdding(false)} />}
-
-      {editing !== null && (
-        <EditParticipantDialog
-          enrollment={editing}
-          name={participantName(editing)}
-          onClose={() => setEditing(null)}
-        />
-      )}
 
       {removing !== null && (
         <ConfirmDialog

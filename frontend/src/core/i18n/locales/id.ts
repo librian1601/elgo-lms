@@ -37,6 +37,22 @@ export const idMessages = {
   'common.loadingExam': 'Menyiapkan ujian…',
   'common.loadingThemeStudio': 'Memuat studio tema…',
 
+  // Form Pages & Unsaved Changes
+  'formPage.back': 'Kembali',
+  'formPage.breadcrumbAria': 'Jejak halaman',
+  'formPage.loading': 'Memuat formulir…',
+  'formPage.unsavedIndicator': 'Ada perubahan yang belum disimpan',
+  'formPage.unsaved.title': 'Tinggalkan halaman ini?',
+  'formPage.unsaved.body':
+    'Perubahan yang belum disimpan akan hilang. Pilih Lanjutkan mengisi bila Anda ingin menyimpannya terlebih dahulu.',
+  'formPage.unsaved.stay': 'Lanjutkan mengisi',
+  'formPage.unsaved.discard': 'Buang perubahan',
+  'formPage.forbiddenTitle': 'Anda tidak punya akses ke halaman ini',
+  'formPage.forbiddenBody':
+    'Halaman ini hanya untuk pengguna dengan izin yang sesuai. Hubungi pengajar atau administrator bila Anda memerlukannya.',
+  'formPage.notFoundTitle': 'Data tidak ditemukan',
+  'formPage.notFoundBody': 'Data ini mungkin sudah dihapus, atau tautan yang Anda buka keliru.',
+
   // Navigation & Top Bar
   'nav.home': 'Beranda',
   'nav.dashboard': 'Dashboard',

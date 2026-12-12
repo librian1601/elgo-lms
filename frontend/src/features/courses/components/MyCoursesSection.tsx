@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
 import { Link } from 'react-router'
-import { Button, buttonClassName } from '../../../components/ui/index.ts'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
+import { buttonClassName } from '../../../components/ui/index.ts'
 import { useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { useCategoryNames } from '../hooks/useCategoryNames.ts'
@@ -9,8 +9,8 @@ import { useCanCreateCourse } from '../hooks/useCoursePermissions.ts'
 import { useCategoriesQuery, useMyCoursesQuery } from '../hooks/useCourseQueries.ts'
 import { usePageParam } from '../hooks/useUrlState.ts'
 import { toFormError } from '../utils/format.ts'
+import { COURSE_CREATE_ROUTE } from '../utils/routes.ts'
 import { CourseRegister } from './CourseRegister.tsx'
-import { CreateCourseDialog } from './CreateCourseDialog.tsx'
 import { ErrorNotice } from './Feedback.tsx'
 import { Pagination } from './Pagination.tsx'
 
@@ -20,7 +20,7 @@ export function MyCoursesSection() {
   const { t } = useI18n()
   const canCreate = useCanCreateCourse()
   const [page, setPage] = usePageParam()
-  const [creating, setCreating] = useState(false)
+  const returnTo = useReturnToState()
   const coursesQuery = useMyCoursesQuery({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE })
   const categoriesQuery = useCategoriesQuery(useHasCapability('category:manage'))
   const categoryNames = useCategoryNames(categoriesQuery.data?.items)
@@ -36,10 +36,10 @@ export function MyCoursesSection() {
           {t('myCourses.title')}
         </h2>
         {canCreate && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Link to={COURSE_CREATE_ROUTE} state={returnTo} className={buttonClassName('primary')}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{t('myCourses.createCourse')}</span>
-          </Button>
+          </Link>
         )}
       </div>
 
@@ -76,8 +76,6 @@ export function MyCoursesSection() {
           />
         </>
       )}
-
-      {creating && <CreateCourseDialog onClose={() => setCreating(false)} />}
     </section>
   )
 }

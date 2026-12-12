@@ -42,6 +42,48 @@ const ActivityDetailPage = lazy(async () => {
   return { default: module.ActivityDetailPage }
 })
 
+// Form pages: each insert or update form has its own address, so nothing typed
+// is lost to a stray click or Esc, and a reload lands back on the same form.
+const CourseCreatePage = lazy(async () => {
+  const module = await import('../../features/courses/pages/CourseCreatePage.tsx')
+  return { default: module.CourseCreatePage }
+})
+
+const CourseSettingsPage = lazy(async () => {
+  const module = await import('../../features/courses/pages/CourseSettingsPage.tsx')
+  return { default: module.CourseSettingsPage }
+})
+
+const SectionFormPage = lazy(async () => {
+  const module = await import('../../features/courses/pages/SectionFormPage.tsx')
+  return { default: module.SectionFormPage }
+})
+
+const ParticipantAddPage = lazy(async () => {
+  const module = await import('../../features/courses/pages/ParticipantAddPage.tsx')
+  return { default: module.ParticipantAddPage }
+})
+
+const ParticipantEditPage = lazy(async () => {
+  const module = await import('../../features/courses/pages/ParticipantEditPage.tsx')
+  return { default: module.ParticipantEditPage }
+})
+
+const ActivityCreatePage = lazy(async () => {
+  const module = await import('../../features/activities/pages/ActivityCreatePage.tsx')
+  return { default: module.ActivityCreatePage }
+})
+
+const ActivityEditPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/ActivityEditPage.tsx')
+  return { default: module.ActivityEditPage }
+})
+
+const SubmissionGradePage = lazy(async () => {
+  const module = await import('../../features/activities/pages/SubmissionGradePage.tsx')
+  return { default: module.SubmissionGradePage }
+})
+
 // Also on demand, and outside the app shell: an exam runs without distractions.
 const ExamRunnerPage = lazy(async () => {
   const module = await import('../../features/quizzes/pages/ExamRunnerPage.tsx')
@@ -101,6 +143,20 @@ function WorkspaceFallback({ label }: { readonly label?: string }) {
         <div className="hidden h-36 animate-pulse rounded-md border border-border bg-surface shadow-card lg:block" />
       </div>
       {label !== undefined && <p className="text-xs text-text-muted">{label}</p>}
+    </div>
+  )
+}
+
+function FormFallback() {
+  const { t } = useI18n()
+  return (
+    <div role="status" aria-live="polite" className="mx-auto w-full max-w-3xl space-y-6">
+      <div className="space-y-3">
+        <div className="h-4 w-48 animate-pulse rounded-sm bg-surface-muted" />
+        <div className="h-8 w-72 max-w-full animate-pulse rounded-sm bg-surface-muted" />
+      </div>
+      <div className="h-80 animate-pulse rounded-md border border-border bg-surface shadow-card" />
+      <p className="sr-only">{t('formPage.loading')}</p>
     </div>
   )
 }
@@ -193,6 +249,80 @@ export function AppRouter() {
               element={
                 <Suspense fallback={<WorkspaceFallback label={t('common.loadingActivity')} />}>
                   <ActivityDetailPage />
+                </Suspense>
+              }
+            />
+
+            {/* Dedicated form pages: permission is checked on each page against the course */}
+            <Route
+              path="/courses/new"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <CourseCreatePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/settings"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <CourseSettingsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/sections/new"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <SectionFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/sections/:sectionId/edit"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <SectionFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/participants/new"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <ParticipantAddPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/participants/:userId/edit"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <ParticipantEditPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/sections/:sectionId/activities/new"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <ActivityCreatePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/activities/:activityId/edit"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <ActivityEditPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/activities/:activityId/submissions/:submissionId"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <SubmissionGradePage />
                 </Suspense>
               }
             />

@@ -1,11 +1,11 @@
 import { Plus, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
-import { Button, Input, Select } from '../../../components/ui/index.ts'
+import { useMemo } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
+import { Button, Input, Select, buttonClassName } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { CourseCardGrid } from '../components/CourseCardGrid.tsx'
-import { CreateCourseDialog } from '../components/CreateCourseDialog.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
 import { Pagination } from '../components/Pagination.tsx'
 import { useCategoryNames } from '../hooks/useCategoryNames.ts'
@@ -14,6 +14,7 @@ import { useCategoriesQuery, useCoursesQuery } from '../hooks/useCourseQueries.t
 import { usePageParam, useSearchParamInput, useUpdateParams } from '../hooks/useUrlState.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
 import { isCourseStatus, toFormError } from '../utils/format.ts'
+import { COURSE_CREATE_ROUTE } from '../utils/routes.ts'
 
 const PAGE_SIZE = 18
 
@@ -25,7 +26,7 @@ export function CourseCatalogPage() {
   const updateParams = useUpdateParams()
   const [page, setPage] = usePageParam()
   const search = useSearchParamInput('q')
-  const [creating, setCreating] = useState(false)
+  const returnTo = useReturnToState()
 
   const categoryId = params.get('category') ?? ''
   const statusParam = params.get('status')
@@ -74,10 +75,10 @@ export function CourseCatalogPage() {
           </p>
         </div>
         {canCreate && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Link to={COURSE_CREATE_ROUTE} state={returnTo} className={buttonClassName('primary')}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{t('myCourses.createCourse')}</span>
-          </Button>
+          </Link>
         )}
       </header>
 
@@ -190,8 +191,6 @@ export function CourseCatalogPage() {
           />
         </>
       )}
-
-      {creating && <CreateCourseDialog onClose={() => setCreating(false)} />}
     </div>
   )
 }

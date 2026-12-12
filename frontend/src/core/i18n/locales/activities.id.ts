@@ -55,6 +55,7 @@ export const activitiesIdMessages = {
   'activity.edit.forbidden': 'Anda tidak berwenang mengubah materi ini.',
   'activity.edit.fileImmutable':
     'File tidak dapat diganti. Untuk memakai file lain, hapus materi ini lalu unggah yang baru.',
+  'activity.edit.desc': 'Peserta melihat perubahan begitu Anda menyimpannya.',
 
   'activity.delete.titleMaterial': 'Hapus materi',
   'activity.delete.titleAssignment': 'Hapus tugas',
@@ -170,6 +171,12 @@ export const activitiesIdMessages = {
   'grading.scoreRequired': 'Nilai wajib diisi.',
   'grading.scoreRangeError': 'Isi angka dari 0 sampai {max}.',
   'grading.feedbackLabel': 'Umpan balik (opsional)',
+  'grading.pageDesc': 'Pengumpulan {name} untuk “{assignment}”.',
+  'grading.submissionHeading': 'Pengumpulan peserta',
+  'grading.noText': 'Tidak ada jawaban tertulis.',
+  'grading.notFoundTitle': 'Pengumpulan tidak ditemukan',
+  'grading.notFoundBody':
+    'Pengumpulan ini mungkin sudah tidak ada, atau tautan yang Anda buka keliru.',
 } as const
 
 export type ActivitiesTranslationKey = keyof typeof activitiesIdMessages

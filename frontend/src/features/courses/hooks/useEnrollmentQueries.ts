@@ -21,6 +21,17 @@ export function useEnrollmentsQuery(courseId: string, params: PageParams) {
   })
 }
 
+/** One user's enrolment, read fresh so that an edit starts from the current values. */
+export function useEnrollmentByUserQuery(courseId: string, userId: string) {
+  const viewer = useAuthStore((state) => state.user?.id ?? null)
+  return useQuery({
+    queryKey: [...courseKeys.enrollments(courseId), viewer, 'user', userId],
+    queryFn: ({ signal }) => api.findEnrollmentByUser(courseId, userId, signal),
+    enabled: viewer !== null,
+    retry: false,
+  })
+}
+
 export function useEnrollmentMutations(courseId: string) {
   const client = useQueryClient()
   const syncCurrentUser = useSyncCurrentUser()
