@@ -6,7 +6,7 @@ import { Button, StatusIndicator, buttonClassName } from '../../../components/ui
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
-import { EditQuizDialog } from '../../quizzes/components/EditQuizDialog.tsx'
+import { editQuizRoute } from '../../quizzes/utils/routes.ts'
 import { useActivityMutations } from '../hooks/useActivityQueries.ts'
 import type { Activity } from '../types.ts'
 import {
@@ -40,7 +40,6 @@ export function SectionActivities({
   const { reorder } = useActivityMutations(courseId)
   const returnTo = useReturnToState()
   // Quiz settings still open in a dialog; every other kind has its own edit page.
-  const [editingQuiz, setEditingQuiz] = useState<Activity | null>(null)
   const [deleting, setDeleting] = useState<Activity | null>(null)
 
   const isEn = locale === 'en'
@@ -131,25 +130,18 @@ export function SectionActivities({
                   >
                     <ChevronDown className="h-4 w-4" aria-hidden="true" />
                   </Button>
-                  {activity.kind === 'quiz' ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={isEn ? `Edit ${activity.title}` : `Edit ${activity.title}`}
-                      onClick={() => setEditingQuiz(activity)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Button>
-                  ) : (
-                    <Link
-                      to={editActivityRoute(activity)}
-                      state={returnTo}
-                      aria-label={isEn ? `Edit ${activity.title}` : `Edit ${activity.title}`}
-                      className={buttonClassName('ghost', 'sm')}
-                    >
-                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  )}
+                  <Link
+                    to={
+                      activity.kind === 'quiz'
+                        ? editQuizRoute(activity.course_id, activity.id)
+                        : editActivityRoute(activity)
+                    }
+                    state={returnTo}
+                    aria-label={isEn ? `Edit ${activity.title}` : `Edit ${activity.title}`}
+                    className={buttonClassName('ghost', 'sm')}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
                   <Button
                     variant="ghost-danger"
                     size="sm"
@@ -183,13 +175,6 @@ export function SectionActivities({
         </div>
       )}
 
-      {editingQuiz !== null && (
-        <EditQuizDialog
-          quizId={editingQuiz.id}
-          courseId={courseId}
-          onClose={() => setEditingQuiz(null)}
-        />
-      )}
       {deleting !== null && (
         <DeleteActivityDialog activity={deleting} onClose={() => setDeleting(null)} />
       )}

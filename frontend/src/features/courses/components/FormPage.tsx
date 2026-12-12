@@ -4,7 +4,7 @@ import { FormPageLayout } from '../../../components/layout/FormPageLayout.tsx'
 import type { FormPageCrumb, FormPageWidth } from '../../../components/layout/FormPageLayout.tsx'
 import { useFormPageNavigation } from '../../../components/layout/formPageNavigation.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
-import { focusFirstInvalid, NO_FIELD_ERRORS, toFormError } from '../utils/format.ts'
+import { NO_FIELD_ERRORS, revealFormError, toFormError } from '../utils/format.ts'
 import type { FormError } from '../utils/format.ts'
 import { ErrorNotice } from './Feedback.tsx'
 
@@ -25,17 +25,6 @@ export interface FormPageProps {
   /** Saves the form and resolves with the path to show next. */
   readonly onSubmit: () => Promise<string>
   readonly children: (fieldErrors: Readonly<Record<string, string>>) => ReactNode
-}
-
-/** Shows a failure where it can be seen: the first rejected field, else the notice. */
-function revealError(formId: string): void {
-  focusFirstInvalid(formId)
-  window.requestAnimationFrame(() => {
-    const form = document.getElementById(formId)
-    if (form?.querySelector('[aria-invalid="true"]') === null) {
-      form.querySelector<HTMLElement>('[data-form-error]')?.scrollIntoView({ block: 'center' })
-    }
-  })
 }
 
 /** A page around one form: submit state, server errors, focus, and the way back. */
@@ -71,7 +60,7 @@ export function FormPage({
     } catch (cause: unknown) {
       setError(toFormError(cause, errorByStatus, errorByCode, locale))
       setPending(false)
-      revealError(formId)
+      revealFormError(formId)
     }
   }
 

@@ -67,7 +67,7 @@ export const gradebookIdMessages = {
   'gradebook.teacher.legendClickHint': 'Pilih sel untuk mengubah nilai atau umpan balik.',
   'gradebook.teacher.forbidden': 'Anda tidak berwenang melihat nilai kelas ini.',
 
-  // Entry Override Dialog
+  // Entry Override Page
   'gradebook.entry.titleManual': 'Nilai & Umpan Balik',
   'gradebook.entry.titleOverride': 'Sesuaikan Nilai & Umpan Balik',
   'gradebook.entry.desc': '{item} untuk {student}',
@@ -83,12 +83,12 @@ export const gradebookIdMessages = {
     'Kosongkan untuk memakai nilai dari tugas atau kuis. Nilai pengganti tidak berubah saat dinilai ulang.',
   'gradebook.entry.scoreRangeError': 'Isi angka dari 0 sampai {max}, maksimal dua desimal.',
 
-  // Settings Dialog
+  // Settings Page
   'gradebook.settings.title': 'Atur Kategori & Item Nilai',
   'gradebook.settings.desc':
     'Setiap baris disimpan sendiri. Nilai akhir dihitung ulang setelah disimpan.',
   'gradebook.settings.err403': 'Anda tidak berwenang mengatur nilai kelas ini.',
-  'gradebook.settings.err404': 'Data ini sudah dihapus. Tutup lalu buka lagi pengaturan.',
+  'gradebook.settings.err404': 'Data ini sudah dihapus. Muat ulang halaman ini.',
   'gradebook.settings.errSourced':
     'Item dari tugas atau kuis hilang sendiri saat aktivitasnya dihapus.',
   'gradebook.settings.required': 'Wajib diisi.',

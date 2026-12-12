@@ -89,6 +89,13 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.questionDialog.defaultPointsLabel': 'Default points',
   'quiz.questionDialog.tagsLabel': 'Tags (optional)',
   'quiz.questionDialog.tagsHint': 'Separate with commas, e.g.: algebra, midterm.',
+  'quiz.questionDialog.sectionQuestion': 'Question',
+  'quiz.questionDialog.sectionAnswer': 'Answer',
+  'quiz.questionDialog.sectionScoring': 'Points & tags',
+  'quiz.questionDialog.loading': 'Loading the latest question…',
+  'quiz.questionDialog.notFoundTitle': 'Question not found',
+  'quiz.questionDialog.notFoundBody':
+    'This question may have been deleted from the question bank, or the link is wrong.',
 
   'quiz.payload.optionsLegend': 'Answer options',
   'quiz.payload.optionsHintMulti': 'Check every correct option. Blank options are ignored.',
@@ -126,6 +133,9 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.settings.shuffleQuestions': 'Shuffle question order',
   'quiz.settings.shuffleQuestionsHint': 'Each attempt receives its own question order.',
   'quiz.settings.shuffleOptions': 'Shuffle answer options',
+  'quiz.settings.pageDesc': 'Set the details, schedule, and attempt rules of {title}.',
+  'quiz.settings.sectionGeneral': 'General',
+  'quiz.settings.sectionRules': 'Schedule & attempt rules',
 
   // Quiz View & Facts
   'quiz.view.loading': 'Loading quiz…',
@@ -272,6 +282,10 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.review.essaySaved': 'Score saved.',
   'quiz.review.gradeForbidden': 'You do not have permission to grade this quiz.',
   'quiz.review.attemptNotSubmitted': 'The student has not submitted this exam yet.',
+  'quiz.review.pageDesc': "{name}'s answers to {quiz}.",
+  'quiz.review.saveGrades': 'Save essay grades',
+  'quiz.review.notFoundTitle': 'Attempt not found',
+  'quiz.review.notFoundBody': 'This attempt may have been deleted, or the link is wrong.',
 
   // Exam Runner (Distraction-Free)
   'exam.skipToQuestion': 'Skip to question',

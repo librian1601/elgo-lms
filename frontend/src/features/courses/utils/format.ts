@@ -295,6 +295,17 @@ export function focusFirstInvalid(formId: string): void {
   })
 }
 
+/** Shows a failure where it can be seen: the first rejected field, else the notice. */
+export function revealFormError(formId: string): void {
+  focusFirstInvalid(formId)
+  window.requestAnimationFrame(() => {
+    const form = document.getElementById(formId)
+    if (form?.querySelector('[aria-invalid="true"]') === null) {
+      form.querySelector<HTMLElement>('[data-form-error]')?.scrollIntoView({ block: 'center' })
+    }
+  })
+}
+
 export function slugify(name: string): string {
   return name
     .normalize('NFKD')

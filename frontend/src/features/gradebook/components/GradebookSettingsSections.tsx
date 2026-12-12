@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Button, Checkbox, Dialog, Input, Select } from '../../../components/ui/index.ts'
+import { Button, Checkbox, Input, Select } from '../../../components/ui/index.ts'
 import type { SelectOption } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { SiteLocale, TranslationKey } from '../../../core/i18n/index.ts'
@@ -19,7 +19,6 @@ import {
 } from '../hooks/useGradebookQueries.ts'
 import type {
   GradebookItem,
-  GradebookMatrix,
   GradeCategory,
   GradeItem,
   UpdateGradeItemRequest,
@@ -41,6 +40,20 @@ type TranslateFn = (
   key: TranslationKey,
   params?: Readonly<Record<string, string | number>>,
 ) => string
+
+/**
+ * Tells the page whether a row holds edits not yet saved, so that leaving can
+ * warn about them. Must keep its identity between renders.
+ */
+export type ReportDirty = (key: string, dirty: boolean) => void
+
+function useReportDirty(report: ReportDirty, key: string, dirty: boolean): void {
+  useEffect(() => {
+    report(key, dirty)
+  }, [report, key, dirty])
+  // A deleted row takes its edits with it.
+  useEffect(() => () => report(key, false), [report, key])
+}
 
 function checkName(field: string, value: string, t: TranslateFn): string {
   const trimmed = value.trim()
@@ -161,10 +174,12 @@ function CategoryRow({
   courseId,
   category,
   total,
+  onDirtyChange,
 }: {
   readonly courseId: string
   readonly category: GradeCategory
   readonly total: number
+  readonly onDirtyChange: ReportDirty
 }) {
   const { t, locale } = useI18n()
   const update = useUpdateCategoryMutation(courseId)
@@ -174,6 +189,7 @@ function CategoryRow({
   const [weight, setWeight] = useState(String(category.weight))
   const [confirming, setConfirming] = useState(false)
   const dirty = name !== category.name || weight !== String(category.weight)
+  useReportDirty(onDirtyChange, `category:${category.id}`, dirty)
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -261,15 +277,19 @@ function CategoryRow({
 function NewCategoryForm({
   courseId,
   sortOrder,
+  onDirtyChange,
 }: {
   readonly courseId: string
   readonly sortOrder: number
+  readonly onDirtyChange: ReportDirty
 }) {
   const { t, locale } = useI18n()
   const create = useCreateCategoryMutation(courseId)
   const form = useRowForm()
   const [name, setName] = useState('')
   const [weight, setWeight] = useState('')
+  // A weight alone is not a category yet.
+  useReportDirty(onDirtyChange, 'category:new', name.trim() !== '')
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -322,12 +342,14 @@ function NewCategoryForm({
   )
 }
 
-function CategoriesSection({
+export function CategoriesSection({
   courseId,
   categories,
+  onDirtyChange,
 }: {
   readonly courseId: string
   readonly categories: readonly GradeCategory[]
+  readonly onDirtyChange: ReportDirty
 }) {
   const { t, locale } = useI18n()
   const headingId = useId()
@@ -337,9 +359,9 @@ function CategoriesSection({
   return (
     <section aria-labelledby={headingId} className="space-y-3">
       <div className="space-y-1">
-        <h3 id={headingId} className="font-display text-lg font-medium text-foreground">
+        <h2 id={headingId} className="font-display text-lg font-medium text-foreground">
           {t('gradebook.settings.categoriesTitle')}
-        </h3>
+        </h2>
         <p className="max-w-prose text-sm text-text-muted">
           {t('gradebook.settings.categoriesDesc')}
         </p>
@@ -362,6 +384,7 @@ function CategoriesSection({
                 courseId={courseId}
                 category={category}
                 total={total}
+                onDirtyChange={onDirtyChange}
               />
             ))}
           </ul>
@@ -374,7 +397,11 @@ function CategoriesSection({
           </p>
         </div>
       )}
-      <NewCategoryForm courseId={courseId} sortOrder={sortOrder} />
+      <NewCategoryForm
+        courseId={courseId}
+        sortOrder={sortOrder}
+        onDirtyChange={onDirtyChange}
+      />
     </section>
   )
 }
@@ -439,6 +466,7 @@ function ItemRow({
   last,
   moving,
   onMove,
+  onDirtyChange,
 }: {
   readonly courseId: string
   readonly item: GradebookItem
@@ -447,6 +475,7 @@ function ItemRow({
   readonly last: boolean
   readonly moving: boolean
   readonly onMove: (direction: -1 | 1) => void
+  readonly onDirtyChange: ReportDirty
 }) {
   const { t, locale } = useI18n()
   const update = useUpdateItemMutation(courseId)
@@ -462,6 +491,7 @@ function ItemRow({
     draft.weight !== saved.weight ||
     draft.maxScore !== saved.maxScore ||
     draft.hidden !== saved.hidden
+  useReportDirty(onDirtyChange, `item:${item.id}`, dirty)
   const edit = (patch: Partial<ItemDraft>) => setDraft((current) => ({ ...current, ...patch }))
 
   const save = (event: FormEvent<HTMLFormElement>) => {
@@ -623,9 +653,11 @@ function ItemRow({
 function NewItemForm({
   courseId,
   options,
+  onDirtyChange,
 }: {
   readonly courseId: string
   readonly options: readonly SelectOption[]
+  readonly onDirtyChange: ReportDirty
 }) {
   const { t, locale } = useI18n()
   const create = useCreateItemMutation(courseId)
@@ -634,6 +666,8 @@ function NewItemForm({
   const [categoryId, setCategoryId] = useState('')
   const [weight, setWeight] = useState('1')
   const [maxScore, setMaxScore] = useState('100')
+  // The other fields keep their values between items: only a title is work.
+  useReportDirty(onDirtyChange, 'item:new', title.trim() !== '')
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -733,14 +767,16 @@ function movesFor(items: readonly GradebookItem[], from: number, to: number) {
   )
 }
 
-function ItemsSection({
+export function ItemsSection({
   courseId,
   items,
   categories,
+  onDirtyChange,
 }: {
   readonly courseId: string
   readonly items: readonly GradebookItem[]
   readonly categories: readonly GradeCategory[]
+  readonly onDirtyChange: ReportDirty
 }) {
   const { t, locale } = useI18n()
   const headingId = useId()
@@ -762,9 +798,9 @@ function ItemsSection({
   return (
     <section aria-labelledby={headingId} className="space-y-3">
       <div className="space-y-1">
-        <h3 id={headingId} className="font-display text-lg font-medium text-foreground">
+        <h2 id={headingId} className="font-display text-lg font-medium text-foreground">
           {t('gradebook.settings.itemsTitle')}
-        </h3>
+        </h2>
         <p className="max-w-prose text-sm text-text-muted">{t('gradebook.settings.itemsDesc')}</p>
       </div>
       {moveError !== null && <ErrorNotice message={moveError} />}
@@ -784,46 +820,12 @@ function ItemsSection({
               last={index === items.length - 1}
               moving={move.isPending}
               onMove={(direction) => move.mutate(movesFor(items, index, index + direction))}
+              onDirtyChange={onDirtyChange}
             />
           ))}
         </ul>
       )}
-      <NewItemForm courseId={courseId} options={options} />
+      <NewItemForm courseId={courseId} options={options} onDirtyChange={onDirtyChange} />
     </section>
-  )
-}
-
-export interface GradebookSettingsDialogProps {
-  readonly courseId: string
-  readonly matrix: GradebookMatrix
-  readonly onClose: () => void
-}
-
-export function GradebookSettingsDialog({
-  courseId,
-  matrix,
-  onClose,
-}: GradebookSettingsDialogProps) {
-  const { t } = useI18n()
-
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('gradebook.settings.title')}
-      description={t('gradebook.settings.desc')}
-      size="lg"
-      closeOnBackdrop={false}
-      footer={
-        <Button variant="primary" onClick={onClose}>
-          {t('common.done')}
-        </Button>
-      }
-    >
-      <div className="space-y-10">
-        <CategoriesSection courseId={courseId} categories={matrix.categories} />
-        <ItemsSection courseId={courseId} items={matrix.items} categories={matrix.categories} />
-      </div>
-    </Dialog>
   )
 }
