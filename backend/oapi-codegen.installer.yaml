@@ -1,0 +1,12 @@
+# The web installer of Setup Mode, generated apart from the Live Mode server
+# (oapi-codegen.yaml) so that neither can ever mount the routes of the other.
+package: installapi
+output: internal/api/generated/installapi/installapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  nullable-type: true
+  include-tags:
+    - Installer

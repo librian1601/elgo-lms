@@ -7,3 +7,7 @@ generate:
 output-options:
   # `nullable: true` fields distinguish "omitted" from null in PATCH bodies.
   nullable-type: true
+  # The installer has its own server (oapi-codegen.installer.yaml), mounted only
+  # in Setup Mode, so the routes of Live Mode never include /api/v1/install/*.
+  exclude-tags:
+    - Installer

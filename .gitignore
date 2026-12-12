@@ -4,6 +4,8 @@
 .env
 .env.*
 !.env.example
+# Written by the web installer: holds the database password and secrets.
+elgo.yaml
 backend/tmp/
 backend/bin/
 data/

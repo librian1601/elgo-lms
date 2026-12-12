@@ -92,6 +92,26 @@ func ResponseErrorHandler(logger *slog.Logger) func(http.ResponseWriter, *http.R
 	}
 }
 
+// NewProblem builds a response for a case that no domain error describes, such
+// as a server that is not installed yet.
+func NewProblem(status int, code, message string, details map[string]string) Problem {
+	return Problem{Code: code, Message: message, Details: details, status: status}
+}
+
+// WithRetryAfter sets the Retry-After header of the response.
+func (p Problem) WithRetryAfter(wait time.Duration) Problem {
+	p.retryAfter = wait
+	return p
+}
+
+// Status is the HTTP status of the response.
+func (p Problem) Status() int { return p.status }
+
+// WriteProblem writes problem as an application/problem+json response.
+func WriteProblem(logger *slog.Logger, w http.ResponseWriter, r *http.Request, problem Problem) {
+	writeProblem(logger, w, r, problem)
+}
+
 func writeProblem(logger *slog.Logger, w http.ResponseWriter, r *http.Request, problem Problem) {
 	if problem.retryAfter > 0 {
 		// Whole seconds, rounded up, so that a client that waits as told is

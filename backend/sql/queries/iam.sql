@@ -174,3 +174,18 @@ WHERE r.id = ra.role_id
   AND ra.user_id = @user_id
   AND ra.context_type = @context_type
   AND ra.context_id = @context_id::uuid;
+
+-- name: SystemAdminExists :one
+-- Whether any account, even a deactivated or deleted one, holds system_admin in
+-- the system context: the web installer refuses to touch such a database.
+SELECT EXISTS (
+    SELECT 1
+    FROM role_assignments ra
+    JOIN roles r ON r.id = ra.role_id
+    WHERE r.slug = 'system_admin' AND ra.context_type = 'system'
+) AS installed;
+
+-- name: LockInstallation :exec
+-- Serializes the creation of the first administrator, across servers sharing
+-- the database, until the transaction ends. The key spells "elgo-ins".
+SELECT pg_advisory_xact_lock(7308330022516387443);
