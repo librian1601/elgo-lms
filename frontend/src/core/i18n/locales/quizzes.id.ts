@@ -87,6 +87,13 @@ export const quizzesIdMessages = {
   'quiz.questionDialog.defaultPointsLabel': 'Poin bawaan',
   'quiz.questionDialog.tagsLabel': 'Tag (opsional)',
   'quiz.questionDialog.tagsHint': 'Pisahkan dengan koma, misalnya: aljabar, uts.',
+  'quiz.questionDialog.sectionQuestion': 'Pertanyaan',
+  'quiz.questionDialog.sectionAnswer': 'Jawaban',
+  'quiz.questionDialog.sectionScoring': 'Poin & tag',
+  'quiz.questionDialog.loading': 'Memuat soal terbaru…',
+  'quiz.questionDialog.notFoundTitle': 'Soal tidak ditemukan',
+  'quiz.questionDialog.notFoundBody':
+    'Soal ini mungkin sudah dihapus dari bank soal, atau tautan yang Anda buka keliru.',
 
   'quiz.payload.optionsLegend': 'Opsi jawaban',
   'quiz.payload.optionsHintMulti': 'Centang setiap opsi yang benar. Opsi kosong diabaikan.',
@@ -124,6 +131,9 @@ export const quizzesIdMessages = {
   'quiz.settings.shuffleQuestions': 'Acak urutan soal',
   'quiz.settings.shuffleQuestionsHint': 'Setiap percobaan mendapat urutan sendiri.',
   'quiz.settings.shuffleOptions': 'Acak urutan opsi jawaban',
+  'quiz.settings.pageDesc': 'Atur identitas, jadwal, dan aturan pengerjaan {title}.',
+  'quiz.settings.sectionGeneral': 'Informasi umum',
+  'quiz.settings.sectionRules': 'Jadwal & aturan pengerjaan',
 
   // Quiz View & Facts
   'quiz.view.loading': 'Memuat kuis…',
@@ -270,6 +280,11 @@ export const quizzesIdMessages = {
   'quiz.review.essaySaved': 'Nilai tersimpan.',
   'quiz.review.gradeForbidden': 'Anda tidak berwenang menilai kuis ini.',
   'quiz.review.attemptNotSubmitted': 'Peserta belum mengumpulkan ujian ini.',
+  'quiz.review.pageDesc': 'Jawaban {name} pada {quiz}.',
+  'quiz.review.saveGrades': 'Simpan nilai esai',
+  'quiz.review.notFoundTitle': 'Percobaan tidak ditemukan',
+  'quiz.review.notFoundBody':
+    'Percobaan ini mungkin sudah dihapus, atau tautan yang Anda buka keliru.',
 
   // Exam Runner (Distraction-Free)
   'exam.skipToQuestion': 'Langsung ke soal',

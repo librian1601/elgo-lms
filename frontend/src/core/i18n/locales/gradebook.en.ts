@@ -69,7 +69,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.teacher.legendClickHint': 'Select any cell to edit score or feedback.',
   'gradebook.teacher.forbidden': 'You do not have permission to view grades for this course.',
 
-  // Entry Override Dialog
+  // Entry Override Page
   'gradebook.entry.titleManual': 'Score & Feedback',
   'gradebook.entry.titleOverride': 'Override Score & Feedback',
   'gradebook.entry.desc': '{item} for {student}',
@@ -85,12 +85,12 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
     'Leave blank to use the score from the assignment or quiz. An override is preserved if regraded.',
   'gradebook.entry.scoreRangeError': 'Enter a number from 0 to {max}, up to two decimal places.',
 
-  // Settings Dialog
+  // Settings Page
   'gradebook.settings.title': 'Manage Categories & Grade Items',
   'gradebook.settings.desc':
     'Each row saves independently. Final grades recalculate automatically after saving.',
   'gradebook.settings.err403': 'You do not have permission to configure grades for this course.',
-  'gradebook.settings.err404': 'This record was already deleted. Close and reopen settings.',
+  'gradebook.settings.err404': 'This record was already deleted. Reload this page.',
   'gradebook.settings.errSourced':
     'Assignment and quiz items are removed automatically when their activity is deleted.',
   'gradebook.settings.required': 'Required.',

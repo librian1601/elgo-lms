@@ -1,7 +1,11 @@
 import { Download, EyeOff, MessageSquareText, SlidersHorizontal } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
+import type { ReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
   Button,
+  buttonClassName,
   cn,
   Table,
   TableBody,
@@ -19,8 +23,7 @@ import { exportGradebook } from '../api.ts'
 import { useGradebookQuery } from '../hooks/useGradebookQueries.ts'
 import type { GradebookItem, GradebookMatrix, GradebookStudent, GradeEntry } from '../types.ts'
 import { formatPercent, formatScore, formatWeight, saveFile } from '../utils/format.ts'
-import { EntryDialog } from './EntryDialog.tsx'
-import { GradebookSettingsDialog } from './GradebookSettingsDialog.tsx'
+import { gradebookEntryRoute, gradebookSettingsRoute } from '../utils/routes.ts'
 
 const CELL_FOCUS =
   'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary'
@@ -28,11 +31,6 @@ const CELL_FOCUS =
 interface Lookup {
   readonly cells: ReadonlyMap<string, GradeEntry>
   readonly categories: ReadonlyMap<string, number | undefined>
-}
-
-interface Editing {
-  readonly userId: string
-  readonly itemId: string
 }
 
 function ExportButton({
@@ -157,19 +155,22 @@ function CellContent({
 }
 
 function StudentRow({
+  courseId,
   student,
   lookup,
   items,
   categoryIds,
   canEdit,
-  onEdit,
+  returnTo,
 }: {
+  readonly courseId: string
   readonly student: GradebookStudent
   readonly lookup: Lookup
   readonly items: readonly GradebookItem[]
   readonly categoryIds: readonly string[]
   readonly canEdit: boolean
-  readonly onEdit: (editing: Editing) => void
+  /** Brings the grade page back to this tab when it closes. */
+  readonly returnTo: ReturnToState
 }) {
   const { t, locale } = useI18n()
 
@@ -191,18 +192,18 @@ function StudentRow({
         const label = buildCellLabel(student, item, entry, t, locale)
         return canEdit ? (
           <td key={item.id} className="p-0 font-mono text-xs text-foreground tabular-nums">
-            <button
-              type="button"
+            <Link
+              to={gradebookEntryRoute(courseId, item.id, student.user.id)}
+              state={returnTo}
               aria-label={label}
-              onClick={() => onEdit({ userId: student.user.id, itemId: item.id })}
               className={cn(
-                'flex h-full min-h-12 w-full cursor-pointer items-center justify-end px-4 py-3',
+                'flex h-full min-h-12 w-full items-center justify-end px-4 py-3',
                 'hover:shadow-[inset_0_0_0_1px_var(--color-primary)]',
                 CELL_FOCUS,
               )}
             >
               <CellContent entry={entry} locale={locale} />
-            </button>
+            </Link>
           </td>
         ) : (
           <TableCell key={item.id} mono className="text-end">
@@ -251,8 +252,7 @@ function Matrix({
   readonly canEdit: boolean
 }) {
   const { t, locale, formatNumber } = useI18n()
-  const [editing, setEditing] = useState<Editing | null>(null)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  const returnTo = useReturnToState()
   const [exportError, setExportError] = useState<string | null>(null)
 
   const lookups = useMemo(
@@ -277,13 +277,6 @@ function Matrix({
   const categoryIds = weightedCategories.map((category) => category.id)
   const columns = 1 + matrix.items.length + weightedCategories.length + 2
 
-  const editedStudent =
-    editing === null
-      ? undefined
-      : matrix.students.find((student) => student.user.id === editing.userId)
-  const editedItem =
-    editing === null ? undefined : matrix.items.find((item) => item.id === editing.itemId)
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -303,10 +296,14 @@ function Matrix({
         </p>
         <div className="flex flex-wrap gap-2">
           {canEdit && (
-            <Button onClick={() => setSettingsOpen(true)}>
+            <Link
+              to={gradebookSettingsRoute(courseId)}
+              state={returnTo}
+              className={buttonClassName('secondary')}
+            >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               <span>{t('gradebook.teacher.manageSettings')}</span>
-            </Button>
+            </Link>
           )}
           <ExportButton courseId={courseId} courseCode={courseCode} onError={setExportError} />
         </div>
@@ -354,6 +351,7 @@ function Matrix({
             matrix.students.map((student) => (
               <StudentRow
                 key={student.user.id}
+                courseId={courseId}
                 student={student}
                 lookup={
                   lookups.get(student.user.id) ?? { cells: new Map(), categories: new Map() }
@@ -361,7 +359,7 @@ function Matrix({
                 items={matrix.items}
                 categoryIds={categoryIds}
                 canEdit={canEdit}
-                onEdit={setEditing}
+                returnTo={returnTo}
               />
             ))
           )}
@@ -389,23 +387,6 @@ function Matrix({
           </>
         )}
       </div>
-
-      {editing !== null && editedStudent !== undefined && editedItem !== undefined && (
-        <EntryDialog
-          courseId={courseId}
-          item={editedItem}
-          student={editedStudent.user}
-          entry={lookups.get(editedStudent.user.id)?.cells.get(editedItem.id)}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {settingsOpen && (
-        <GradebookSettingsDialog
-          courseId={courseId}
-          matrix={matrix}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
     </div>
   )
 }

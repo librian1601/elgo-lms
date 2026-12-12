@@ -84,6 +84,31 @@ const SubmissionGradePage = lazy(async () => {
   return { default: module.SubmissionGradePage }
 })
 
+const QuizEditPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/QuizEditPage.tsx')
+  return { default: module.QuizEditPage }
+})
+
+const QuestionFormPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/QuestionFormPage.tsx')
+  return { default: module.QuestionFormPage }
+})
+
+const AttemptReviewPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/AttemptReviewPage.tsx')
+  return { default: module.AttemptReviewPage }
+})
+
+const GradebookSettingsPage = lazy(async () => {
+  const module = await import('../../features/gradebook/pages/GradebookSettingsPage.tsx')
+  return { default: module.GradebookSettingsPage }
+})
+
+const GradebookEntryPage = lazy(async () => {
+  const module = await import('../../features/gradebook/pages/GradebookEntryPage.tsx')
+  return { default: module.GradebookEntryPage }
+})
+
 // Also on demand, and outside the app shell: an exam runs without distractions.
 const ExamRunnerPage = lazy(async () => {
   const module = await import('../../features/quizzes/pages/ExamRunnerPage.tsx')
@@ -323,6 +348,55 @@ export function AppRouter() {
               element={
                 <Suspense fallback={<FormFallback />}>
                   <SubmissionGradePage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/quizzes/:quizId/edit"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <QuizEditPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/questions/new"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <QuestionFormPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/questions/:questionId/edit"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <QuestionFormPage />
+                </Suspense>
+              }
+            />
+            {/* Inside the shell, unlike the exam runner one level up */}
+            <Route
+              path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId/review"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <AttemptReviewPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/gradebook/settings"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <GradebookSettingsPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="/courses/:courseId/gradebook/entries/:itemId/:studentId"
+              element={
+                <Suspense fallback={<FormFallback />}>
+                  <GradebookEntryPage />
                 </Suspense>
               }
             />

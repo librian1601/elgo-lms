@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate, useParams } from 'react-router'
+import { Navigate, useLocation, useParams } from 'react-router'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
@@ -16,6 +16,7 @@ import {
 import type { Activity } from '../types.ts'
 import { draftFromActivity, draftFromAssignment, toActivityChange } from '../utils/draft.ts'
 import type { ActivityDraft } from '../utils/draft.ts'
+import { editQuizRoute } from '../../quizzes/utils/routes.ts'
 import { activityRoute, editActivityRoute } from '../utils/format.ts'
 
 interface ActivityEditorProps {
@@ -105,6 +106,7 @@ function ActivityEditor({ activity, breadcrumbs }: ActivityEditorProps) {
 export function ActivityEditPage() {
   const { t } = useI18n()
   const { courseId = '', activityId = '' } = useParams()
+  const { state } = useLocation()
   const activityQuery = useActivityQuery(activityId)
   const access = useActivityManagedCourse(courseId)
   const activity = activityQuery.data
@@ -129,8 +131,8 @@ export function ActivityEditPage() {
     return <Navigate to={editActivityRoute(activity)} replace />
   }
   if (activity.kind === 'quiz') {
-    // Quiz settings are still edited in their dialog on the quiz's own page.
-    return <Navigate to={activityRoute(activity)} replace />
+    // A quiz has its own settings page; the history entry and its way back stay.
+    return <Navigate to={editQuizRoute(activity.course_id, activity.id)} replace state={state} />
   }
 
   const pageTitle = t(editTitleKey(activity))

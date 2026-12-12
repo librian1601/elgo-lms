@@ -43,6 +43,11 @@ export interface FormPageLayoutProps {
   readonly reference?: ReactNode
   /** Omitted while the form cannot be shown, such as during loading. */
   readonly actions?: FormPageActions
+  /**
+   * For a page whose parts each save on their own: the label of the one
+   * button that leaves, shown in place of Cancel and Save. Ignored with actions.
+   */
+  readonly doneLabel?: string
   readonly children: ReactNode
 }
 
@@ -74,6 +79,7 @@ export function FormPageLayout({
   width = 'default',
   reference,
   actions,
+  doneLabel,
   children,
 }: FormPageLayoutProps) {
   const { t } = useI18n()
@@ -173,7 +179,7 @@ export function FormPageLayout({
         >
           <div className="px-5 py-6 sm:px-8 sm:py-7">{children}</div>
 
-          {actions !== undefined && (
+          {(actions !== undefined || doneLabel !== undefined) && (
             <div className="sticky bottom-0 z-10 flex flex-col-reverse gap-2 rounded-b-md border-t border-border bg-surface px-5 py-3.5 sm:flex-row sm:items-center sm:justify-end sm:px-8">
               {isDirty && !pending && (
                 <StatusIndicator
@@ -182,23 +188,35 @@ export function FormPageLayout({
                   className="justify-center sm:me-auto sm:justify-start"
                 />
               )}
-              <Button
-                onClick={() => guard.confirmLeave(onLeave)}
-                disabled={pending}
-                className="w-full sm:w-auto"
-              >
-                {t('common.cancel')}
-              </Button>
-              <Button
-                type="submit"
-                form={actions.formId}
-                variant="primary"
-                loading={pending}
-                disabled={actions.submitDisabled}
-                className="w-full sm:w-auto"
-              >
-                {pending ? actions.pendingLabel : actions.submitLabel}
-              </Button>
+              {actions !== undefined ? (
+                <>
+                  <Button
+                    onClick={() => guard.confirmLeave(onLeave)}
+                    disabled={pending}
+                    className="w-full sm:w-auto"
+                  >
+                    {t('common.cancel')}
+                  </Button>
+                  <Button
+                    type="submit"
+                    form={actions.formId}
+                    variant="primary"
+                    loading={pending}
+                    disabled={actions.submitDisabled}
+                    className="w-full sm:w-auto"
+                  >
+                    {pending ? actions.pendingLabel : actions.submitLabel}
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="primary"
+                  onClick={() => guard.confirmLeave(onLeave)}
+                  className="w-full sm:w-auto"
+                >
+                  {doneLabel}
+                </Button>
+              )}
             </div>
           )}
         </section>
