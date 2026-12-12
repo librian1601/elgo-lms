@@ -112,29 +112,107 @@ func TestForceSubmit(t *testing.T) {
 	}
 }
 
+func TestDeliverDropsSlowConsumerWithoutBlocking(t *testing.T) {
+	t.Parallel()
+
+	hub := NewHub(NewInMemoryBroker(), discard, Options{SendBuffer: 2})
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+		defer cancel()
+		if err := hub.Close(ctx); err != nil {
+			t.Errorf("close hub: %v", err)
+		}
+	})
+	select {
+	case <-hub.Ready():
+	case <-time.After(waitFor):
+		t.Fatal("hub never became ready")
+	}
+
+	room := QuizRoom(uuid.New())
+	writeCancelled := false
+	slow := &client{
+		hub:         hub,
+		info:        ConnInfo{ID: uuid.New(), UserID: uuid.New(), Rooms: []string{room}},
+		logger:      discard,
+		send:        make(chan []byte, 2),
+		done:        make(chan struct{}),
+		cancelWrite: func() { writeCancelled = true },
+	}
+	fast := &client{
+		hub:    hub,
+		info:   ConnInfo{ID: uuid.New(), UserID: uuid.New(), Rooms: []string{room}},
+		logger: discard,
+		send:   make(chan []byte, 8),
+		done:   make(chan struct{}),
+	}
+	if !hub.register(slow) || !hub.register(fast) {
+		t.Fatal("register failed")
+	}
+	t.Cleanup(func() {
+		hub.unregister(slow)
+		hub.unregister(fast)
+	})
+
+	// Nothing ever drains slow.send; if deliver blocked on a full send buffer,
+	// the third deliver call would deadlock deterministically.
+	for i := range 4 {
+		hub.deliver(room, fmt.Appendf(nil, "msg-%d", i))
+	}
+
+	select {
+	case <-slow.done:
+	default:
+		t.Fatal("slow consumer was not dropped after overflowing SendBuffer")
+	}
+	if slow.closeCode != websocket.StatusTryAgainLater || !slow.forceClose || !writeCancelled {
+		t.Errorf("slow drop state = code:%v force:%v writeCancelled:%v", slow.closeCode, slow.forceClose, writeCancelled)
+	}
+
+	// Healthy consumer received every broadcast in order without being blocked.
+	for i := range 4 {
+		select {
+		case got := <-fast.send:
+			if want := fmt.Sprintf("msg-%d", i); string(got) != want {
+				t.Errorf("fast[%d] = %q, want %q", i, got, want)
+			}
+		default:
+			t.Fatalf("fast missing message %d", i)
+		}
+	}
+	select {
+	case <-fast.done:
+		t.Error("healthy consumer was unexpectedly closed")
+	default:
+	}
+}
+
 func TestSlowConsumerIsDroppedWithoutBlockingOthers(t *testing.T) {
 	t.Parallel()
-	s := startServer(t, NewInMemoryBroker(), Options{SendBuffer: 4, WriteTimeout: time.Second}, nil)
+	// WriteTimeout is intentionally far longer than waitFor (5s): if the slow
+	// consumer's stalled write or close handshake blocked broadcast or teardown,
+	// fast reads or the connection-count check below would time out at waitFor.
+	s := startServer(t, NewInMemoryBroker(), Options{SendBuffer: 4, WriteTimeout: 30 * time.Second}, nil)
 	room := QuizRoom(uuid.New())
 	s.connect(t, uuid.New(), room) // never reads again
 	fast := s.connect(t, uuid.New(), room)
+	fast.SetReadLimit(1 << 20)
 
-	// Far more than the socket buffers hold, so the slow writer has to stall.
+	// Far more than the loopback socket buffers hold, so the slow writer stalls
+	// and overflows SendBuffer while the healthy client keeps up.
 	big := strings.Repeat("x", 512<<10)
 	const messages = 64
-	var published time.Duration
 	for i := range messages {
-		start := time.Now()
 		publish(t, s.hub, room, fmt.Sprintf("%d %s", i, big))
-		published += time.Since(start)
-		// The healthy client keeps up and sees every message, in order.
-		fast.SetReadLimit(1 << 20)
 		expectText(t, fast, fmt.Sprintf("%d ", i))
 	}
-	if published > 2*time.Second {
-		t.Errorf("publishing took %s: the slow consumer blocked the broadcast", published)
-	}
+
+	// The slow consumer is actively dropped and unregistered well before the
+	// 30s WriteTimeout, leaving only the healthy connection in the room.
 	eventually(t, func() bool { return s.hub.ConnectionCount(room) == 1 })
+
+	publish(t, s.hub, room, "after-drop")
+	expectText(t, fast, "after-drop")
 }
 
 func TestClientMessages(t *testing.T) {
