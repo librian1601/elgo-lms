@@ -12,6 +12,36 @@ import (
 	"github.com/google/uuid"
 )
 
+const addUserInterest = `-- name: AddUserInterest :exec
+INSERT INTO user_interests (user_id, tag_id, position)
+VALUES ($1, $2, $3)
+`
+
+type AddUserInterestParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	TagID    uuid.UUID `json:"tag_id"`
+	Position int16     `json:"position"`
+}
+
+func (q *Queries) AddUserInterest(ctx context.Context, arg AddUserInterestParams) error {
+	_, err := q.db.Exec(ctx, addUserInterest, arg.UserID, arg.TagID, arg.Position)
+	return err
+}
+
+const avatarInUse = `-- name: AvatarInUse :one
+SELECT EXISTS (
+    SELECT 1 FROM users WHERE avatar_storage_key = $1 AND deleted_at IS NULL
+) AS in_use
+`
+
+// Whether a picture belongs to an account that is not deleted.
+func (q *Queries) AvatarInUse(ctx context.Context, storageKey *string) (bool, error) {
+	row := q.db.QueryRow(ctx, avatarInUse, storageKey)
+	var in_use bool
+	err := row.Scan(&in_use)
+	return in_use, err
+}
+
 const countUsers = `-- name: CountUsers :one
 SELECT COUNT(*)
 FROM users
@@ -87,48 +117,83 @@ func (q *Queries) CreateRoleAssignment(ctx context.Context, arg CreateRoleAssign
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (id, email, username, full_name, password_hash, is_active)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, email, username, full_name, password_hash, is_active, created_at, updated_at
+INSERT INTO users (
+    id, email, username, first_name, last_name, password_hash, auth_method,
+    suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description
+)
+VALUES (
+    $1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11, $12
+)
+RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 `
 
 type CreateUserParams struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	Username     string    `json:"username"`
-	FullName     string    `json:"full_name"`
-	PasswordHash string    `json:"password_hash"`
-	IsActive     bool      `json:"is_active"`
+	ID                  uuid.UUID `json:"id"`
+	Email               string    `json:"email"`
+	Username            string    `json:"username"`
+	FirstName           string    `json:"first_name"`
+	LastName            string    `json:"last_name"`
+	PasswordHash        string    `json:"password_hash"`
+	AuthMethod          string    `json:"auth_method"`
+	Suspended           bool      `json:"suspended"`
+	ForcePasswordChange bool      `json:"force_password_change"`
+	EmailVisibility     string    `json:"email_visibility"`
+	AvatarStorageKey    *string   `json:"avatar_storage_key"`
+	AvatarDescription   *string   `json:"avatar_description"`
 }
 
 type CreateUserRow struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	Username     string    `json:"username"`
-	FullName     string    `json:"full_name"`
-	PasswordHash string    `json:"password_hash"`
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                  uuid.UUID `json:"id"`
+	Email               string    `json:"email"`
+	Username            string    `json:"username"`
+	FirstName           string    `json:"first_name"`
+	LastName            string    `json:"last_name"`
+	FullName            string    `json:"full_name"`
+	PasswordHash        string    `json:"password_hash"`
+	AuthMethod          string    `json:"auth_method"`
+	Suspended           bool      `json:"suspended"`
+	ForcePasswordChange bool      `json:"force_password_change"`
+	EmailVisibility     string    `json:"email_visibility"`
+	AvatarStorageKey    *string   `json:"avatar_storage_key"`
+	AvatarDescription   *string   `json:"avatar_description"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
+// full_name and is_active are derived by the database.
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
 	row := q.db.QueryRow(ctx, createUser,
 		arg.ID,
 		arg.Email,
 		arg.Username,
-		arg.FullName,
+		arg.FirstName,
+		arg.LastName,
 		arg.PasswordHash,
-		arg.IsActive,
+		arg.AuthMethod,
+		arg.Suspended,
+		arg.ForcePasswordChange,
+		arg.EmailVisibility,
+		arg.AvatarStorageKey,
+		arg.AvatarDescription,
 	)
 	var i CreateUserRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
 		&i.Username,
+		&i.FirstName,
+		&i.LastName,
 		&i.FullName,
 		&i.PasswordHash,
-		&i.IsActive,
+		&i.AuthMethod,
+		&i.Suspended,
+		&i.ForcePasswordChange,
+		&i.EmailVisibility,
+		&i.AvatarStorageKey,
+		&i.AvatarDescription,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -146,6 +211,37 @@ func (q *Queries) DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteUserInterests = `-- name: DeleteUserInterests :exec
+DELETE FROM user_interests
+WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserInterests(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserInterests, userID)
+	return err
+}
+
+const ensureInterestTag = `-- name: EnsureInterestTag :one
+INSERT INTO interest_tags (id, name)
+VALUES ($1, $2)
+ON CONFLICT (name_key) DO UPDATE SET name = interest_tags.name
+RETURNING id
+`
+
+type EnsureInterestTagParams struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// Returns the tag spelled like name in any case, creating it if needed. The
+// no-op update locks an existing tag, so the id stays valid until commit.
+func (q *Queries) EnsureInterestTag(ctx context.Context, arg EnsureInterestTagParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, ensureInterestTag, arg.ID, arg.Name)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getRefreshTokenByHash = `-- name: GetRefreshTokenByHash :one
@@ -239,26 +335,66 @@ func (q *Queries) GetRoleBySlug(ctx context.Context, slug string) (GetRoleBySlug
 	return i, err
 }
 
+const getSessionState = `-- name: GetSessionState :one
+SELECT u.force_password_change
+FROM refresh_tokens rt
+JOIN users u ON u.id = rt.user_id
+    AND NOT u.suspended
+    AND u.auth_method <> 'nologin'
+    AND u.deleted_at IS NULL
+WHERE rt.family_id = $1
+  AND rt.user_id = $2
+  AND rt.revoked_at IS NULL
+  AND rt.expires_at > $3::timestamptz
+LIMIT 1
+`
+
+type GetSessionStateParams struct {
+	FamilyID uuid.UUID `json:"family_id"`
+	UserID   uuid.UUID `json:"user_id"`
+	Now      time.Time `json:"now"`
+}
+
+// Run on every authenticated request. A session is a token family; rotation
+// leaves it exactly one unrevoked token, and ending it leaves none. No row means
+// the session has ended, or its user may no longer sign in.
+func (q *Queries) GetSessionState(ctx context.Context, arg GetSessionStateParams) (bool, error) {
+	row := q.db.QueryRow(ctx, getSessionState, arg.FamilyID, arg.UserID, arg.Now)
+	var force_password_change bool
+	err := row.Scan(&force_password_change)
+	return force_password_change, err
+}
+
 const getUserByID = `-- name: GetUserByID :one
 
-SELECT id, email, username, full_name, password_hash, is_active, created_at, updated_at
+SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 FROM users
 WHERE id = $1 AND deleted_at IS NULL
 `
 
 type GetUserByIDRow struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	Username     string    `json:"username"`
-	FullName     string    `json:"full_name"`
-	PasswordHash string    `json:"password_hash"`
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                  uuid.UUID `json:"id"`
+	Email               string    `json:"email"`
+	Username            string    `json:"username"`
+	FirstName           string    `json:"first_name"`
+	LastName            string    `json:"last_name"`
+	FullName            string    `json:"full_name"`
+	PasswordHash        string    `json:"password_hash"`
+	AuthMethod          string    `json:"auth_method"`
+	Suspended           bool      `json:"suspended"`
+	ForcePasswordChange bool      `json:"force_password_change"`
+	EmailVisibility     string    `json:"email_visibility"`
+	AvatarStorageKey    *string   `json:"avatar_storage_key"`
+	AvatarDescription   *string   `json:"avatar_description"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
-// Queries owned by modules/iam: users, refresh_tokens, roles, capabilities,
-// role_capabilities and role_assignments.
+// Queries owned by modules/iam: users, user_profiles, interest_tags,
+// user_interests, refresh_tokens, roles, capabilities, role_capabilities and
+// role_assignments.
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
 	var i GetUserByIDRow
@@ -266,9 +402,16 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 		&i.ID,
 		&i.Email,
 		&i.Username,
+		&i.FirstName,
+		&i.LastName,
 		&i.FullName,
 		&i.PasswordHash,
-		&i.IsActive,
+		&i.AuthMethod,
+		&i.Suspended,
+		&i.ForcePasswordChange,
+		&i.EmailVisibility,
+		&i.AvatarStorageKey,
+		&i.AvatarDescription,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -276,21 +419,30 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 }
 
 const getUserByLogin = `-- name: GetUserByLogin :one
-SELECT id, email, username, full_name, password_hash, is_active, created_at, updated_at
+SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 FROM users
 WHERE (LOWER(email) = LOWER($1::text) OR username = LOWER($1::text))
   AND deleted_at IS NULL
 `
 
 type GetUserByLoginRow struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	Username     string    `json:"username"`
-	FullName     string    `json:"full_name"`
-	PasswordHash string    `json:"password_hash"`
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                  uuid.UUID `json:"id"`
+	Email               string    `json:"email"`
+	Username            string    `json:"username"`
+	FirstName           string    `json:"first_name"`
+	LastName            string    `json:"last_name"`
+	FullName            string    `json:"full_name"`
+	PasswordHash        string    `json:"password_hash"`
+	AuthMethod          string    `json:"auth_method"`
+	Suspended           bool      `json:"suspended"`
+	ForcePasswordChange bool      `json:"force_password_change"`
+	EmailVisibility     string    `json:"email_visibility"`
+	AvatarStorageKey    *string   `json:"avatar_storage_key"`
+	AvatarDescription   *string   `json:"avatar_description"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 // Usernames cannot contain '@', so at most one row matches.
@@ -301,11 +453,67 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (GetUserByLo
 		&i.ID,
 		&i.Email,
 		&i.Username,
+		&i.FirstName,
+		&i.LastName,
 		&i.FullName,
 		&i.PasswordHash,
-		&i.IsActive,
+		&i.AuthMethod,
+		&i.Suspended,
+		&i.ForcePasswordChange,
+		&i.EmailVisibility,
+		&i.AvatarStorageKey,
+		&i.AvatarDescription,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserProfile = `-- name: GetUserProfile :one
+SELECT city, country, timezone, preferred_language, description,
+       first_name_phonetic, last_name_phonetic, middle_name, alternate_name,
+       id_number, institution, department, phone, mobile_phone, address
+FROM user_profiles
+WHERE user_id = $1
+`
+
+type GetUserProfileRow struct {
+	City              string `json:"city"`
+	Country           string `json:"country"`
+	Timezone          string `json:"timezone"`
+	PreferredLanguage string `json:"preferred_language"`
+	Description       string `json:"description"`
+	FirstNamePhonetic string `json:"first_name_phonetic"`
+	LastNamePhonetic  string `json:"last_name_phonetic"`
+	MiddleName        string `json:"middle_name"`
+	AlternateName     string `json:"alternate_name"`
+	IDNumber          string `json:"id_number"`
+	Institution       string `json:"institution"`
+	Department        string `json:"department"`
+	Phone             string `json:"phone"`
+	MobilePhone       string `json:"mobile_phone"`
+	Address           string `json:"address"`
+}
+
+func (q *Queries) GetUserProfile(ctx context.Context, userID uuid.UUID) (GetUserProfileRow, error) {
+	row := q.db.QueryRow(ctx, getUserProfile, userID)
+	var i GetUserProfileRow
+	err := row.Scan(
+		&i.City,
+		&i.Country,
+		&i.Timezone,
+		&i.PreferredLanguage,
+		&i.Description,
+		&i.FirstNamePhonetic,
+		&i.LastNamePhonetic,
+		&i.MiddleName,
+		&i.AlternateName,
+		&i.IDNumber,
+		&i.Institution,
+		&i.Department,
+		&i.Phone,
+		&i.MobilePhone,
+		&i.Address,
 	)
 	return i, err
 }
@@ -339,33 +547,6 @@ func (q *Queries) GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
-}
-
-const isSessionActive = `-- name: IsSessionActive :one
-SELECT EXISTS (
-    SELECT 1
-    FROM refresh_tokens rt
-    JOIN users u ON u.id = rt.user_id AND u.is_active AND u.deleted_at IS NULL
-    WHERE rt.family_id = $1
-      AND rt.user_id = $2
-      AND rt.revoked_at IS NULL
-      AND rt.expires_at > $3::timestamptz
-)
-`
-
-type IsSessionActiveParams struct {
-	FamilyID uuid.UUID `json:"family_id"`
-	UserID   uuid.UUID `json:"user_id"`
-	Now      time.Time `json:"now"`
-}
-
-// Run on every authenticated request. A session is a token family; rotation
-// leaves it exactly one unrevoked token, and ending it leaves none.
-func (q *Queries) IsSessionActive(ctx context.Context, arg IsSessionActiveParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isSessionActive, arg.FamilyID, arg.UserID, arg.Now)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
 }
 
 const listRoles = `-- name: ListRoles :many
@@ -411,7 +592,7 @@ func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 const listUserCapabilityScopes = `-- name: ListUserCapabilityScopes :many
 SELECT DISTINCT ra.context_type, ra.context_id
 FROM role_assignments ra
-JOIN users u ON u.id = ra.user_id AND u.is_active AND u.deleted_at IS NULL
+JOIN users u ON u.id = ra.user_id AND NOT u.suspended AND u.deleted_at IS NULL
 JOIN role_capabilities rc ON rc.role_id = ra.role_id
 JOIN capabilities c ON c.id = rc.capability_id
 WHERE ra.user_id = $1 AND c.key = $2
@@ -427,7 +608,7 @@ type ListUserCapabilityScopesRow struct {
 	ContextID   *uuid.UUID `json:"context_id"`
 }
 
-// The contexts in which a user holds a capability. Inactive and deleted users
+// The contexts in which a user holds a capability. Suspended and deleted users
 // hold none.
 func (q *Queries) ListUserCapabilityScopes(ctx context.Context, arg ListUserCapabilityScopesParams) ([]ListUserCapabilityScopesRow, error) {
 	rows, err := q.db.Query(ctx, listUserCapabilityScopes, arg.UserID, arg.Capability)
@@ -442,6 +623,34 @@ func (q *Queries) ListUserCapabilityScopes(ctx context.Context, arg ListUserCapa
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserInterests = `-- name: ListUserInterests :many
+SELECT t.name
+FROM user_interests ui
+JOIN interest_tags t ON t.id = ui.tag_id
+WHERE ui.user_id = $1
+ORDER BY ui.position
+`
+
+func (q *Queries) ListUserInterests(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listUserInterests, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -499,17 +708,18 @@ func (q *Queries) ListUserRoleAssignments(ctx context.Context, userID uuid.UUID)
 }
 
 const listUserSummaries = `-- name: ListUserSummaries :many
-SELECT id, email, username, full_name, is_active
+SELECT id, email, username, full_name, is_active, email_visibility
 FROM users
 WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
 `
 
 type ListUserSummariesRow struct {
-	ID       uuid.UUID `json:"id"`
-	Email    string    `json:"email"`
-	Username string    `json:"username"`
-	FullName string    `json:"full_name"`
-	IsActive bool      `json:"is_active"`
+	ID              uuid.UUID `json:"id"`
+	Email           string    `json:"email"`
+	Username        string    `json:"username"`
+	FullName        string    `json:"full_name"`
+	IsActive        bool      `json:"is_active"`
+	EmailVisibility string    `json:"email_visibility"`
 }
 
 func (q *Queries) ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]ListUserSummariesRow, error) {
@@ -527,6 +737,7 @@ func (q *Queries) ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]Lis
 			&i.Username,
 			&i.FullName,
 			&i.IsActive,
+			&i.EmailVisibility,
 		); err != nil {
 			return nil, err
 		}
@@ -568,7 +779,9 @@ func (q *Queries) ListUserSystemCapabilities(ctx context.Context, userID uuid.UU
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, username, full_name, password_hash, is_active, created_at, updated_at
+SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 FROM users
 WHERE deleted_at IS NULL
   AND (
@@ -588,14 +801,21 @@ type ListUsersParams struct {
 }
 
 type ListUsersRow struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	Username     string    `json:"username"`
-	FullName     string    `json:"full_name"`
-	PasswordHash string    `json:"password_hash"`
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                  uuid.UUID `json:"id"`
+	Email               string    `json:"email"`
+	Username            string    `json:"username"`
+	FirstName           string    `json:"first_name"`
+	LastName            string    `json:"last_name"`
+	FullName            string    `json:"full_name"`
+	PasswordHash        string    `json:"password_hash"`
+	AuthMethod          string    `json:"auth_method"`
+	Suspended           bool      `json:"suspended"`
+	ForcePasswordChange bool      `json:"force_password_change"`
+	EmailVisibility     string    `json:"email_visibility"`
+	AvatarStorageKey    *string   `json:"avatar_storage_key"`
+	AvatarDescription   *string   `json:"avatar_description"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
@@ -611,9 +831,16 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.ID,
 			&i.Email,
 			&i.Username,
+			&i.FirstName,
+			&i.LastName,
 			&i.FullName,
 			&i.PasswordHash,
-			&i.IsActive,
+			&i.AuthMethod,
+			&i.Suspended,
+			&i.ForcePasswordChange,
+			&i.EmailVisibility,
+			&i.AvatarStorageKey,
+			&i.AvatarDescription,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -639,21 +866,30 @@ func (q *Queries) LockInstallation(ctx context.Context) error {
 }
 
 const lockUserByID = `-- name: LockUserByID :one
-SELECT id, email, username, full_name, password_hash, is_active, created_at, updated_at
+SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 FROM users
 WHERE id = $1 AND deleted_at IS NULL
 FOR NO KEY UPDATE
 `
 
 type LockUserByIDRow struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	Username     string    `json:"username"`
-	FullName     string    `json:"full_name"`
-	PasswordHash string    `json:"password_hash"`
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                  uuid.UUID `json:"id"`
+	Email               string    `json:"email"`
+	Username            string    `json:"username"`
+	FirstName           string    `json:"first_name"`
+	LastName            string    `json:"last_name"`
+	FullName            string    `json:"full_name"`
+	PasswordHash        string    `json:"password_hash"`
+	AuthMethod          string    `json:"auth_method"`
+	Suspended           bool      `json:"suspended"`
+	ForcePasswordChange bool      `json:"force_password_change"`
+	EmailVisibility     string    `json:"email_visibility"`
+	AvatarStorageKey    *string   `json:"avatar_storage_key"`
+	AvatarDescription   *string   `json:"avatar_description"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 // Serializes every change to a user's sessions until the transaction ends.
@@ -664,9 +900,16 @@ func (q *Queries) LockUserByID(ctx context.Context, id uuid.UUID) (LockUserByIDR
 		&i.ID,
 		&i.Email,
 		&i.Username,
+		&i.FirstName,
+		&i.LastName,
 		&i.FullName,
 		&i.PasswordHash,
-		&i.IsActive,
+		&i.AuthMethod,
+		&i.Suspended,
+		&i.ForcePasswordChange,
+		&i.EmailVisibility,
+		&i.AvatarStorageKey,
+		&i.AvatarDescription,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -741,6 +984,42 @@ func (q *Queries) RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID)
 	return err
 }
 
+const searchInterestTags = `-- name: SearchInterestTags :many
+SELECT t.name
+FROM interest_tags t
+WHERE t.name_key LIKE $1::text
+  AND EXISTS (SELECT 1 FROM user_interests ui WHERE ui.tag_id = t.id)
+ORDER BY t.name_key
+LIMIT $2
+`
+
+type SearchInterestTagsParams struct {
+	PrefixPattern string `json:"prefix_pattern"`
+	MaxResults    int32  `json:"max_results"`
+}
+
+// Tags that some account still lists, for autocomplete. The pattern escapes
+// LIKE wildcards and ends in %.
+func (q *Queries) SearchInterestTags(ctx context.Context, arg SearchInterestTagsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, searchInterestTags, arg.PrefixPattern, arg.MaxResults)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const softDeleteUser = `-- name: SoftDeleteUser :execrows
 UPDATE users
 SET deleted_at = NOW(), updated_at = NOW()
@@ -776,39 +1055,66 @@ func (q *Queries) SystemAdminExists(ctx context.Context) (bool, error) {
 const updateUser = `-- name: UpdateUser :one
 UPDATE users
 SET email = $1,
-    full_name = $2,
-    is_active = $3,
+    first_name = $2,
+    last_name = $3,
     password_hash = $4,
+    auth_method = $5,
+    suspended = $6,
+    force_password_change = $7,
+    email_visibility = $8,
+    avatar_storage_key = $9,
+    avatar_description = $10,
     updated_at = NOW()
-WHERE id = $5 AND deleted_at IS NULL
-RETURNING id, email, username, full_name, password_hash, is_active, created_at, updated_at
+WHERE id = $11 AND deleted_at IS NULL
+RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 `
 
 type UpdateUserParams struct {
-	Email        string    `json:"email"`
-	FullName     string    `json:"full_name"`
-	IsActive     bool      `json:"is_active"`
-	PasswordHash string    `json:"password_hash"`
-	ID           uuid.UUID `json:"id"`
+	Email               string    `json:"email"`
+	FirstName           string    `json:"first_name"`
+	LastName            string    `json:"last_name"`
+	PasswordHash        string    `json:"password_hash"`
+	AuthMethod          string    `json:"auth_method"`
+	Suspended           bool      `json:"suspended"`
+	ForcePasswordChange bool      `json:"force_password_change"`
+	EmailVisibility     string    `json:"email_visibility"`
+	AvatarStorageKey    *string   `json:"avatar_storage_key"`
+	AvatarDescription   *string   `json:"avatar_description"`
+	ID                  uuid.UUID `json:"id"`
 }
 
 type UpdateUserRow struct {
-	ID           uuid.UUID `json:"id"`
-	Email        string    `json:"email"`
-	Username     string    `json:"username"`
-	FullName     string    `json:"full_name"`
-	PasswordHash string    `json:"password_hash"`
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                  uuid.UUID `json:"id"`
+	Email               string    `json:"email"`
+	Username            string    `json:"username"`
+	FirstName           string    `json:"first_name"`
+	LastName            string    `json:"last_name"`
+	FullName            string    `json:"full_name"`
+	PasswordHash        string    `json:"password_hash"`
+	AuthMethod          string    `json:"auth_method"`
+	Suspended           bool      `json:"suspended"`
+	ForcePasswordChange bool      `json:"force_password_change"`
+	EmailVisibility     string    `json:"email_visibility"`
+	AvatarStorageKey    *string   `json:"avatar_storage_key"`
+	AvatarDescription   *string   `json:"avatar_description"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
 }
 
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error) {
 	row := q.db.QueryRow(ctx, updateUser,
 		arg.Email,
-		arg.FullName,
-		arg.IsActive,
+		arg.FirstName,
+		arg.LastName,
 		arg.PasswordHash,
+		arg.AuthMethod,
+		arg.Suspended,
+		arg.ForcePasswordChange,
+		arg.EmailVisibility,
+		arg.AvatarStorageKey,
+		arg.AvatarDescription,
 		arg.ID,
 	)
 	var i UpdateUserRow
@@ -816,11 +1122,89 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateU
 		&i.ID,
 		&i.Email,
 		&i.Username,
+		&i.FirstName,
+		&i.LastName,
 		&i.FullName,
 		&i.PasswordHash,
-		&i.IsActive,
+		&i.AuthMethod,
+		&i.Suspended,
+		&i.ForcePasswordChange,
+		&i.EmailVisibility,
+		&i.AvatarStorageKey,
+		&i.AvatarDescription,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const upsertUserProfile = `-- name: UpsertUserProfile :exec
+INSERT INTO user_profiles (
+    user_id, city, country, timezone, preferred_language, description,
+    first_name_phonetic, last_name_phonetic, middle_name, alternate_name,
+    id_number, institution, department, phone, mobile_phone, address
+)
+VALUES (
+    $1, $2, $3, $4, $5, $6,
+    $7, $8, $9, $10,
+    $11, $12, $13, $14, $15, $16
+)
+ON CONFLICT (user_id) DO UPDATE
+SET city = EXCLUDED.city,
+    country = EXCLUDED.country,
+    timezone = EXCLUDED.timezone,
+    preferred_language = EXCLUDED.preferred_language,
+    description = EXCLUDED.description,
+    first_name_phonetic = EXCLUDED.first_name_phonetic,
+    last_name_phonetic = EXCLUDED.last_name_phonetic,
+    middle_name = EXCLUDED.middle_name,
+    alternate_name = EXCLUDED.alternate_name,
+    id_number = EXCLUDED.id_number,
+    institution = EXCLUDED.institution,
+    department = EXCLUDED.department,
+    phone = EXCLUDED.phone,
+    mobile_phone = EXCLUDED.mobile_phone,
+    address = EXCLUDED.address,
+    updated_at = NOW()
+`
+
+type UpsertUserProfileParams struct {
+	UserID            uuid.UUID `json:"user_id"`
+	City              string    `json:"city"`
+	Country           string    `json:"country"`
+	Timezone          string    `json:"timezone"`
+	PreferredLanguage string    `json:"preferred_language"`
+	Description       string    `json:"description"`
+	FirstNamePhonetic string    `json:"first_name_phonetic"`
+	LastNamePhonetic  string    `json:"last_name_phonetic"`
+	MiddleName        string    `json:"middle_name"`
+	AlternateName     string    `json:"alternate_name"`
+	IDNumber          string    `json:"id_number"`
+	Institution       string    `json:"institution"`
+	Department        string    `json:"department"`
+	Phone             string    `json:"phone"`
+	MobilePhone       string    `json:"mobile_phone"`
+	Address           string    `json:"address"`
+}
+
+func (q *Queries) UpsertUserProfile(ctx context.Context, arg UpsertUserProfileParams) error {
+	_, err := q.db.Exec(ctx, upsertUserProfile,
+		arg.UserID,
+		arg.City,
+		arg.Country,
+		arg.Timezone,
+		arg.PreferredLanguage,
+		arg.Description,
+		arg.FirstNamePhonetic,
+		arg.LastNamePhonetic,
+		arg.MiddleName,
+		arg.AlternateName,
+		arg.IDNumber,
+		arg.Institution,
+		arg.Department,
+		arg.Phone,
+		arg.MobilePhone,
+		arg.Address,
+	)
+	return err
 }

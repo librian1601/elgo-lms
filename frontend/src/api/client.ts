@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useAuthStore } from '../core/auth/authStore.ts'
+import { isPasswordChangeRequired } from '../core/auth/passwordChange.ts'
 import {
   clearSessionAndBroadcast,
   refreshSessionSingleFlight,
@@ -18,8 +19,16 @@ export { API_BASE_URL, ApiError } from './types.ts'
 export type {
   ApiPath,
   AssignRoleRequest,
+  AuthMethod,
+  AvatarUploadResponse,
+  ChangePasswordRequest,
   ContextType,
   CreateUserRequest,
+  CreateUserResponse,
+  EmailVisibility,
+  InterestList,
+  UpdateAccountProfileRequest,
+  UserProfile,
   DependencyStatus,
   GetHealthResponse,
   HealthResponse,
@@ -36,6 +45,16 @@ export type {
   UserDetail,
   UserList,
 } from './types.ts'
+
+/**
+ * Sends the app to the password change when the server held a request there,
+ * such as after an administrator set the flag on an open session.
+ */
+function notePasswordChangeRequired(status: number, payload: unknown): void {
+  if (isPasswordChangeRequired(status, payload)) {
+    useAuthStore.getState().requirePasswordChange()
+  }
+}
 
 export interface ApiRequestOptions<T> {
   readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
@@ -133,6 +152,9 @@ export async function apiRequest<T>(
       : response.ok
 
   if (!isAccepted) {
+    if (requiresAuth) {
+      notePasswordChangeRequired(response.status, payload)
+    }
     throw toApiError(response.status, payload)
   }
 
@@ -206,7 +228,9 @@ export async function apiDownload(
     }
   }
   if (!response.ok) {
-    throw toApiError(response.status, await readJsonSafely(response))
+    const payload = await readJsonSafely(response)
+    notePasswordChangeRequired(response.status, payload)
+    throw toApiError(response.status, payload)
   }
   return {
     blob: await response.blob(),

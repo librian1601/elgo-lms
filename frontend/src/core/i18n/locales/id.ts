@@ -1,3 +1,4 @@
+import { accountsIdMessages } from './accounts.id.ts'
 import { activitiesIdMessages } from './activities.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
@@ -10,6 +11,7 @@ export const idMessages = {
   ...gradebookIdMessages,
   ...quizzesIdMessages,
   ...installerIdMessages,
+  ...accountsIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',
@@ -241,9 +243,6 @@ export const idMessages = {
   'users.createUser': 'Tambah pengguna',
   'users.editAria': 'Edit {name}',
   'users.rolesAria': 'Kelola peran {name}',
-  'users.form.sectionAccount': 'Identitas akun',
-  'users.form.sectionAccess': 'Akses masuk',
-  'users.form.sectionSecurity': 'Status & keamanan',
   'users.searchLabel': 'Cari pengguna',
   'users.searchPlaceholder': 'Cari berdasarkan nama, nama pengguna, atau email…',
   'users.loadError': 'Gagal memuat daftar pengguna.',
@@ -269,13 +268,10 @@ export const idMessages = {
   'users.create.error': 'Gagal membuat pengguna.',
   'users.create.forbidden': 'Anda tidak berwenang menambah pengguna.',
   'users.create.conflict': 'Nama pengguna atau email sudah dipakai akun lain.',
-  'users.create.fullNamePlaceholder': 'Dr. Nadira Santoso…',
   'users.create.usernamePlaceholder': 'nadira.santoso…',
   'users.create.usernameHint': '3–64 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.',
   'users.create.emailLabel': 'Alamat email',
   'users.create.emailPlaceholder': 'nadira@universitas.ac.id…',
-  'users.create.passwordLabel': 'Kata sandi',
-  'users.create.passwordPlaceholder': 'Minimal 8 karakter…',
   'users.create.passwordHint': '8–128 karakter.',
   'users.create.initialRoleLabel': 'Peran sistem awal (opsional)',
   'users.create.initialRoleNoCap': 'Membutuhkan izin tetapkan peran',
@@ -293,11 +289,6 @@ export const idMessages = {
   'users.edit.loading': 'Memuat data pengguna…',
   'users.edit.notFoundTitle': 'Pengguna tidak ditemukan',
   'users.edit.notFoundBody': 'Akun ini mungkin sudah dihapus, atau tautan yang Anda buka keliru.',
-  'users.edit.accountActive': 'Akun aktif',
-  'users.edit.cannotDeactivateSelf': 'Anda tidak dapat menonaktifkan akun sendiri.',
-  'users.edit.deactivateHint': 'Menonaktifkan akun langsung mencabut seluruh sesi aktif.',
-  'users.edit.newPasswordLabel': 'Kata sandi baru (opsional)',
-  'users.edit.newPasswordPlaceholder': 'Kosongkan untuk mempertahankan kata sandi saat ini…',
   'users.edit.selfPasswordHint':
     'Mengganti kata sandi sendiri akan mengakhiri seluruh sesi aktif dan mengarahkan Anda ke halaman masuk.',
   'users.edit.otherPasswordHint':

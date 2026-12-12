@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 const maxUserAgentLen = 512
@@ -29,15 +31,26 @@ type Querier interface {
 	CreateUser(ctx context.Context, user User) (User, error)
 	UpdateUser(ctx context.Context, user User) (User, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) error
+	// AvatarInUse reports whether a picture belongs to an account that is not
+	// deleted.
+	AvatarInUse(ctx context.Context, key string) (bool, error)
+	// GetUserProfile returns DefaultProfile for a user who never saved one.
+	GetUserProfile(ctx context.Context, userID uuid.UUID) (UserProfile, error)
+	SaveUserProfile(ctx context.Context, userID uuid.UUID, profile UserProfile) error
+	ListUserInterests(ctx context.Context, userID uuid.UUID) ([]string, error)
+	// ReplaceUserInterests must run in a transaction.
+	ReplaceUserInterests(ctx context.Context, userID uuid.UUID, tags []string) error
+	SearchInterests(ctx context.Context, pattern string, limit int32) ([]string, error)
 
 	CreateRefreshToken(ctx context.Context, token RefreshToken) error
 	GetRefreshToken(ctx context.Context, tokenHash string) (RefreshToken, error)
 	MarkRefreshTokenReplaced(ctx context.Context, id, replacedByID uuid.UUID) error
 	RevokeTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeUserTokens(ctx context.Context, userID uuid.UUID) error
-	// SessionActive reports whether an active user still has a usable token in
-	// the family.
-	SessionActive(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (bool, error)
+	// SessionState reports whether a user who may sign in still has a usable
+	// token in the family.
+	SessionState(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (SessionState, error)
+	ListUserSummaryRecords(ctx context.Context, ids []uuid.UUID) ([]SummaryRecord, error)
 
 	ListRoles(ctx context.Context) ([]Role, error)
 	GetRoleBySlug(ctx context.Context, slug string) (Role, error)
@@ -80,11 +93,57 @@ type Session struct {
 	User             User
 }
 
-// Profile is a user with their roles and system capabilities.
+// SessionState is the state of a session as of one request.
+type SessionState struct {
+	Active bool
+	// MustChangePassword limits the session to changing the password.
+	MustChangePassword bool
+}
+
+// Caller is the user behind a live session.
+type Caller struct {
+	UserID uuid.UUID
+	// MustChangePassword limits the session to changing the password.
+	MustChangePassword bool
+}
+
+// Profile is a user with their roles and system capabilities, and with their
+// profile details where the operation returns them.
 type Profile struct {
 	User         User
 	Roles        []RoleAssignment
 	Capabilities []string
+	Details      UserProfile
+	Interests    []string
+}
+
+// Files stores pictures. platform/storage.Store implements it.
+type Files interface {
+	Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) (storage.ObjectInfo, error)
+	Open(ctx context.Context, key string) (io.ReadCloser, storage.ObjectInfo, error)
+	Delete(ctx context.Context, key string) error
+}
+
+// The reasons a correct password still does not sign in. They are only given
+// once the password has been checked, so that they reveal nothing to others.
+var (
+	errAccountSuspended = apperr.Unauthorized("account_suspended",
+		"this account is suspended; contact an administrator")
+	errLoginDisabled          = apperr.Unauthorized("login_disabled", "this account cannot sign in")
+	errPasswordChangeRequired = apperr.Forbidden("password_change_required",
+		"change your password before you continue")
+)
+
+// signInRefusal is why user may not sign in, or nil.
+func signInRefusal(user User) error {
+	switch {
+	case user.AuthMethod == AuthNoLogin:
+		return errLoginDisabled
+	case user.Suspended:
+		return errAccountSuspended
+	default:
+		return nil
+	}
 }
 
 // Service holds the IAM business rules and permission checks.
@@ -92,6 +151,8 @@ type Service struct {
 	store      Store
 	authorizer Authorizer
 	publisher  Publisher
+	// files is nil where pictures are not handled, such as in operator tools.
+	files      Files
 	tokens     *TokenIssuer
 	refreshTTL time.Duration
 	logger     *slog.Logger
@@ -101,8 +162,9 @@ type Service struct {
 	decoyHash string
 }
 
-// NewService creates a Service.
-func NewService(ctx context.Context, store Store, authorizer Authorizer, publisher Publisher,
+// NewService creates a Service. files may be nil where pictures are not
+// handled.
+func NewService(ctx context.Context, store Store, authorizer Authorizer, publisher Publisher, files Files,
 	tokens *TokenIssuer, refreshTTL time.Duration, logger *slog.Logger,
 ) (*Service, error) {
 	decoyHash, err := HashPassword(ctx, uuid.NewString())
@@ -110,12 +172,13 @@ func NewService(ctx context.Context, store Store, authorizer Authorizer, publish
 		return nil, fmt.Errorf("iam.NewService: %w", err)
 	}
 	return &Service{
-		store: store, authorizer: authorizer, publisher: publisher, tokens: tokens,
+		store: store, authorizer: authorizer, publisher: publisher, files: files, tokens: tokens,
 		refreshTTL: refreshTTL, logger: logger, now: time.Now, decoyHash: decoyHash,
 	}, nil
 }
 
-// Login starts a new token family for valid credentials of an active user.
+// Login starts a new token family for valid credentials of a user who may sign
+// in. A suspended or nologin account is told so only after its password matched.
 func (s *Service) Login(ctx context.Context, login, password string, client ClientInfo) (Session, error) {
 	login = strings.TrimSpace(login)
 	if !validText(login) || password == "" || utf8.RuneCountInString(password) > maxPasswordLen {
@@ -135,8 +198,11 @@ func (s *Service) Login(ctx context.Context, login, password string, client Clie
 	if err != nil {
 		return Session{}, fmt.Errorf("iam.Login: %w", err)
 	}
-	if !found || !matches || !user.IsActive {
+	if !found || !matches {
 		return Session{}, fmt.Errorf("iam.Login: %w", apperr.ErrUnauthorized)
+	}
+	if refusal := signInRefusal(user); refusal != nil {
+		return Session{}, fmt.Errorf("iam.Login: %w", refusal)
 	}
 
 	familyID, err := uuid.NewV7()
@@ -145,7 +211,7 @@ func (s *Service) Login(ctx context.Context, login, password string, client Clie
 	}
 	var session Session
 	err = s.store.InTx(ctx, func(q Querier) error {
-		// A password change or deactivation may have happened while hashing.
+		// A password change or suspension may have happened while hashing.
 		locked, lockErr := q.LockUser(ctx, user.ID)
 		if errors.Is(lockErr, apperr.ErrNotFound) {
 			return apperr.ErrUnauthorized
@@ -153,8 +219,11 @@ func (s *Service) Login(ctx context.Context, login, password string, client Clie
 		if lockErr != nil {
 			return lockErr
 		}
-		if !locked.IsActive || locked.PasswordHash != user.PasswordHash {
+		if locked.PasswordHash != user.PasswordHash {
 			return apperr.ErrUnauthorized
+		}
+		if refusal := signInRefusal(locked); refusal != nil {
+			return refusal
 		}
 		issued, _, issueErr := s.issueSession(ctx, q, locked, familyID, client)
 		session = issued
@@ -168,7 +237,8 @@ func (s *Service) Login(ctx context.Context, login, password string, client Clie
 
 // Refresh exchanges a refresh token for a new one. Presenting a token that was
 // already rotated or revoked means it may have been stolen, so the whole family
-// is revoked.
+// is revoked. So is the family of a user who may no longer sign in, who is told
+// why.
 func (s *Service) Refresh(ctx context.Context, raw string, client ClientInfo) (Session, error) {
 	if raw == "" {
 		return Session{}, fmt.Errorf("iam.Refresh: %w", apperr.ErrUnauthorized)
@@ -176,7 +246,8 @@ func (s *Service) Refresh(ctx context.Context, raw string, client ClientInfo) (S
 	hash := hashRefreshToken(raw)
 
 	var session Session
-	var rejected bool
+	// rejection is returned once the transaction has committed the revocation.
+	var rejection error
 	var reused *RefreshToken
 	// Rejections that revoke tokens return nil so that the revocation commits.
 	err := s.store.InTx(ctx, func(q Querier) error {
@@ -190,7 +261,7 @@ func (s *Service) Refresh(ctx context.Context, raw string, client ClientInfo) (S
 
 		user, err := q.LockUser(ctx, token.UserID)
 		if errors.Is(err, apperr.ErrNotFound) {
-			rejected = true
+			rejection = apperr.ErrUnauthorized
 			return q.RevokeTokenFamily(ctx, token.FamilyID)
 		}
 		if err != nil {
@@ -201,15 +272,18 @@ func (s *Service) Refresh(ctx context.Context, raw string, client ClientInfo) (S
 			return err
 		}
 
+		// First: suspending a user revokes their tokens, which must then not
+		// look like a stolen token being reused.
+		if refusal := signInRefusal(user); refusal != nil {
+			rejection = refusal
+			return q.RevokeTokenFamily(ctx, token.FamilyID)
+		}
 		switch {
 		case token.RevokedAt != nil || token.ReplacedByID != nil:
-			rejected, reused = true, &token
+			rejection, reused = apperr.ErrUnauthorized, &token
 			return q.RevokeTokenFamily(ctx, token.FamilyID)
 		case !s.now().Before(token.ExpiresAt):
 			return apperr.ErrUnauthorized
-		case !user.IsActive:
-			rejected = true
-			return q.RevokeTokenFamily(ctx, token.FamilyID)
 		}
 
 		next, nextID, err := s.issueSession(ctx, q, user, token.FamilyID, client)
@@ -226,8 +300,8 @@ func (s *Service) Refresh(ctx context.Context, raw string, client ClientInfo) (S
 		s.logger.WarnContext(ctx, "refresh token reuse detected, family revoked",
 			slog.String("user_id", reused.UserID.String()), slog.String("family_id", reused.FamilyID.String()))
 	}
-	if rejected {
-		return Session{}, fmt.Errorf("iam.Refresh: %w", apperr.ErrUnauthorized)
+	if rejection != nil {
+		return Session{}, fmt.Errorf("iam.Refresh: %w", rejection)
 	}
 	return session, nil
 }
@@ -286,28 +360,44 @@ func (s *Service) Logout(ctx context.Context, raw string) error {
 	return nil
 }
 
-// Authenticate returns the user of an access token whose session has not ended.
-// It reads the database on every call, so that revocation takes effect at once.
-func (s *Service) Authenticate(ctx context.Context, accessToken string) (uuid.UUID, error) {
+// AuthenticateSession returns the caller of an access token whose session has
+// not ended. It reads the database on every call, so that revocation and
+// suspension take effect at once. The caller may still have to change their
+// password before doing anything else.
+func (s *Service) AuthenticateSession(ctx context.Context, accessToken string) (Caller, error) {
 	claims, err := s.tokens.Verify(accessToken)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("iam.Authenticate: %w", err)
+		return Caller{}, fmt.Errorf("iam.Authenticate: %w", err)
 	}
-	active, err := s.store.SessionActive(ctx, claims.UserID, claims.SessionID, s.now().UTC())
+	state, err := s.store.SessionState(ctx, claims.UserID, claims.SessionID, s.now().UTC())
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("iam.Authenticate: %w", err)
+		return Caller{}, fmt.Errorf("iam.Authenticate: %w", err)
 	}
-	if !active {
-		return uuid.Nil, fmt.Errorf("iam.Authenticate: session ended: %w", apperr.ErrUnauthorized)
+	if !state.Active {
+		return Caller{}, fmt.Errorf("iam.Authenticate: session ended: %w", apperr.ErrUnauthorized)
 	}
-	return claims.UserID, nil
+	return Caller{UserID: claims.UserID, MustChangePassword: state.MustChangePassword}, nil
+}
+
+// Authenticate returns the user of an access token whose session has not ended
+// and may do more than change its password.
+func (s *Service) Authenticate(ctx context.Context, accessToken string) (uuid.UUID, error) {
+	caller, err := s.AuthenticateSession(ctx, accessToken)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if caller.MustChangePassword {
+		return uuid.Nil, fmt.Errorf("iam.Authenticate: %w", errPasswordChangeRequired)
+	}
+	return caller.UserID, nil
 }
 
 // Me returns the profile of the caller.
 func (s *Service) Me(ctx context.Context, userID uuid.UUID) (Profile, error) {
 	user, err := s.store.GetUser(ctx, userID)
-	// A valid token of a removed or deactivated account is no longer accepted.
-	if errors.Is(err, apperr.ErrNotFound) || (err == nil && !user.IsActive) {
+	// A valid token of a removed account, or of one that may no longer sign in,
+	// is no longer accepted.
+	if errors.Is(err, apperr.ErrNotFound) || (err == nil && signInRefusal(user) != nil) {
 		return Profile{}, fmt.Errorf("iam.Me: %w", apperr.ErrUnauthorized)
 	}
 	if err != nil {

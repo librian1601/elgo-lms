@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Log in
-         * @description Verifies the credentials, returns an access token and sets the refresh token cookie. Attempts are limited per client address and login name (20 a minute by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is refused with 429 before the password is checked.
+         * @description Verifies the credentials, returns an access token and sets the refresh token cookie. Attempts are limited per client address and login name (20 a minute by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is refused with 429 before the password is checked. A correct password of an account that may not sign in is refused with 401 and the code `account_suspended` or `login_disabled`. When the session's `user.force_password_change` is true, every endpoint but `GET /auth/me`, `POST /account/password`, refresh and logout answers 403 `password_change_required`.
          */
         post: operations["login"];
         delete?: never;
@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Rotate the refresh token
-         * @description Reads the refresh token cookie and rotates it. Presenting a token that was already rotated or revoked revokes its whole token family.
+         * @description Reads the refresh token cookie and rotates it. Presenting a token that was already rotated or revoked revokes its whole token family, and so does the token of an account that was suspended (401 `account_suspended`) or set to nologin (401 `login_disabled`).
          */
         post: operations["refreshSession"];
         delete?: never;
@@ -93,7 +93,7 @@ export interface paths {
         };
         /**
          * Current user
-         * @description Returns the profile, role assignments and system capabilities of the caller.
+         * @description Returns the account, role assignments and system capabilities of the caller. Also answers a session that must change its password first (`force_password_change`).
          */
         get: operations["getMe"];
         put?: never;
@@ -119,7 +119,7 @@ export interface paths {
         put?: never;
         /**
          * Create a user
-         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`.
+         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`. With `generate_password` the server makes a random password, returns it once as `generated_password`, and requires it to be changed at the first sign-in. No email is sent yet (`email_notified` is false): email delivery is not configured.
          */
         post: operations["createUser"];
         delete?: never;
@@ -153,9 +153,139 @@ export interface paths {
         head?: never;
         /**
          * Update a user
-         * @description Requires `user:manage`. Changing the password or deactivating the user ends their sessions.
+         * @description Requires `user:manage`. Changing the password, suspending the user or setting `auth_method` to nologin ends all of their sessions at once. Administrators cannot suspend themselves (409 `cannot_suspend_self`) or set their own account to nologin (409 `cannot_disable_own_login`).
          */
         patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/api/v1/users/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a user's picture
+         * @description Requires `user:manage`, unless it is the caller's own picture. Accepts a PNG, JPEG or WebP image of at most 2 MiB and 4096 pixels a side; SVG, GIF and anything else are refused. The picture is stored under a new random name and replaces the previous one.
+         */
+        post: operations["uploadUserAvatar"];
+        /**
+         * Remove a user's picture
+         * @description Requires `user:manage`, unless it is the caller's own picture.
+         */
+        delete: operations["deleteUserAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/avatars/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch a user's picture
+         * @description Public, so that an `<img>` can show it: the random file name is the only key. Serves only pictures of accounts that are not deleted, as the image type they were checked to be, with `nosniff` and a sandboxing CSP.
+         */
+        get: operations["getAvatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest interests
+         * @description Interests that accounts list and that start with `q`, in any case, for autocomplete. Any signed-in user may ask.
+         */
+        get: operations["listInterests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own account and profile */
+        get: operations["getAccountProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the caller's own profile
+         * @description Users change their names, email visibility, picture description, profile and interests. Username, email, sign-in method, suspension, ID number and roles are for administrators only and cannot be sent here.
+         */
+        patch: operations["updateAccountProfile"];
+        trace?: never;
+    };
+    "/api/v1/account/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload the caller's own picture
+         * @description Same rules as `POST /api/v1/users/{id}/avatar`.
+         */
+        post: operations["uploadAccountAvatar"];
+        /** Remove the caller's own picture */
+        delete: operations["deleteAccountAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the caller's own password
+         * @description Checks the current password, then ends every session of the user and starts a new one for this device: the response is a login response, with a new refresh token cookie. Clears `force_password_change`; also allowed while it is set. Attempts are limited per user like logins (429).
+         */
+        post: operations["changeAccountPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/roles": {
@@ -1494,22 +1624,68 @@ export interface components {
             expires_in: number;
             user: components["schemas"]["User"];
         };
+        /**
+         * @description How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+         * @enum {string}
+         */
+        AuthMethod: "manual" | "nologin";
+        /**
+         * @description Who may see the account's email address.
+         * @enum {string}
+         */
+        EmailVisibility: "course_participants" | "hidden" | "everyone";
         User: {
             /** Format: uuid */
             id: string;
             email: string;
             username: string;
+            first_name: string;
+            last_name: string;
+            /** @description The first and last name, kept for older clients. */
             full_name: string;
+            auth_method: components["schemas"]["AuthMethod"];
+            suspended: boolean;
+            /** @description Read-only; the opposite of `suspended`. */
             is_active: boolean;
+            /** @description The user must change their password before anything else. */
+            force_password_change: boolean;
+            email_visibility: components["schemas"]["EmailVisibility"];
+            /** @description Path of the user's picture, if they have one. */
+            avatar_url?: string;
+            /** @description Text alternative of the picture. */
+            avatar_description?: string;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
         };
+        UserProfile: {
+            city: string;
+            /** @description ISO 3166-1 alpha-2 code, or empty. */
+            country: string;
+            /** @description IANA time zone name, such as Asia/Jakarta, or UTC. */
+            timezone: string;
+            preferred_language: components["schemas"]["SiteLocale"];
+            /** @description Sanitized HTML. */
+            description: string;
+            first_name_phonetic: string;
+            last_name_phonetic: string;
+            middle_name: string;
+            alternate_name: string;
+            id_number: string;
+            institution: string;
+            department: string;
+            phone: string;
+            mobile_phone: string;
+            address: string;
+            interests: string[];
+        };
         UserDetail: components["schemas"]["User"] & {
             roles: components["schemas"]["RoleAssignment"][];
+            profile: components["schemas"]["UserProfile"];
         };
-        MeResponse: components["schemas"]["UserDetail"] & {
+        MeResponse: components["schemas"]["User"] & {
+            roles: components["schemas"]["RoleAssignment"][];
             /** @description Capability keys granted in the system context. */
             capabilities: string[];
         };
@@ -1520,23 +1696,96 @@ export interface components {
             limit: number;
             offset: number;
         };
-        CreateUserRequest: {
+        /** @description Profile fields a request may change; each one left out stays as it is. `description` is HTML, of which only a safe subset is kept. */
+        ProfileFields: {
+            city?: string;
+            /** @description ISO 3166-1 alpha-2 code, or empty. */
+            country?: string;
+            timezone?: string;
+            preferred_language?: components["schemas"]["SiteLocale"];
+            description?: string;
+            first_name_phonetic?: string;
+            last_name_phonetic?: string;
+            middle_name?: string;
+            alternate_name?: string;
+            institution?: string;
+            department?: string;
+            phone?: string;
+            mobile_phone?: string;
+            address?: string;
+            /** @description Replaces the user's interests, in this order. */
+            interests?: string[];
+        };
+        CreateUserRequest: components["schemas"]["ProfileFields"] & {
             email: string;
             /** @description Stored in lower case. Letters, digits, dot, underscore and hyphen. */
             username: string;
-            full_name: string;
-            /** Format: password */
-            password: string;
+            first_name: string;
+            last_name: string;
+            auth_method?: components["schemas"]["AuthMethod"];
+            suspended?: boolean;
+            /**
+             * Format: password
+             * @description Required unless `generate_password` is set or `auth_method` is nologin.
+             */
+            password?: string;
+            /** @description Make a random password; see `generated_password`. */
+            generate_password?: boolean;
+            /** @description Email the new password to the user. Email delivery is not configured yet, so nothing is sent; see `email_notified`. */
+            notify_user?: boolean;
+            force_password_change?: boolean;
+            email_visibility?: components["schemas"]["EmailVisibility"];
+            avatar_description?: string;
+            id_number?: string;
             /** @description Role to assign in the system context. */
             role_slug?: string;
         };
-        /** @description Omitted fields are left unchanged. */
-        UpdateUserRequest: {
+        CreateUserResponse: components["schemas"]["UserDetail"] & {
+            /**
+             * Format: password
+             * @description The password made for `generate_password`. It is shown this once and cannot be read again.
+             */
+            generated_password?: string;
+            /** @description Whether the user was emailed; always false for now. */
+            email_notified: boolean;
+        };
+        UpdateUserRequest: components["schemas"]["ProfileFields"] & {
             email?: string;
-            full_name?: string;
-            is_active?: boolean;
+            first_name?: string;
+            last_name?: string;
+            auth_method?: components["schemas"]["AuthMethod"];
+            suspended?: boolean;
+            force_password_change?: boolean;
+            email_visibility?: components["schemas"]["EmailVisibility"];
             /** Format: password */
             password?: string;
+            avatar_description?: string;
+            id_number?: string;
+        };
+        UpdateAccountProfileRequest: components["schemas"]["ProfileFields"] & {
+            first_name?: string;
+            last_name?: string;
+            email_visibility?: components["schemas"]["EmailVisibility"];
+            avatar_description?: string;
+        };
+        ChangePasswordRequest: {
+            /** Format: password */
+            current_password: string;
+            /** Format: password */
+            new_password: string;
+        };
+        UploadAvatarRequest: {
+            /** Format: binary */
+            file: string;
+        };
+        AvatarUploadResponse: {
+            avatar_url: string;
+            content_type: string;
+            /** Format: int64 */
+            file_size: number;
+        };
+        InterestList: {
+            items: string[];
         };
         Role: {
             /** Format: uuid */
@@ -1732,7 +1981,8 @@ export interface components {
             id: string;
             username: string;
             full_name: string;
-            email: string;
+            /** @description Left out when the user hides their email (`email_visibility` is `hidden`), unless the caller is that user or holds `user:read`. */
+            email?: string;
         };
         Enrollment: {
             /** Format: uuid */
@@ -3129,7 +3379,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserDetail"];
+                    "application/json": components["schemas"]["CreateUserResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -3221,6 +3471,244 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadUserAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadAvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description Picture stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarUploadResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteUserAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Picture removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listInterests: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 10 suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterestList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAccountProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAccountProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAccountProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Profile updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadAccountAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadAvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description Picture stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarUploadResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteAccountAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Picture removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    changeAccountPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password changed; a new session started */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };

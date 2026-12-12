@@ -314,8 +314,17 @@ func submissionResponse(detail SubmissionDetail) generated.Submission {
 	}
 	if user := detail.User; user != nil {
 		response.User = &generated.Participant{
-			Id: user.ID, Username: user.Username, FullName: user.FullName, Email: user.Email,
+			Id: user.ID, Username: user.Username, FullName: user.FullName, Email: participantEmail(user.Email),
 		}
 	}
 	return response
+}
+
+// participantEmail is the email of a participant, left out when its user
+// hides it from the caller (iam gives it empty then).
+func participantEmail(email string) *string {
+	if email == "" {
+		return nil
+	}
+	return &email
 }

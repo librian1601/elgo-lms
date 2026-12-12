@@ -6,6 +6,8 @@ import { ADMIN_HUB_CAPABILITIES } from '../auth/index.ts'
 import { useI18n } from '../i18n/index.ts'
 import type { TranslationKey } from '../i18n/index.ts'
 import { INSTALL_PATH, SetupModeGuard } from '../setup/index.ts'
+import { ACCOUNT_PROFILE_ROUTE, CHANGE_PASSWORD_ROUTE } from '../../features/iam/utils/routes.ts'
+import { PasswordChangeGuard } from './PasswordChangeGuard.tsx'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
 import { RequireAnyCapability, RequireCapability } from './RequireCapability.tsx'
 import { RouteErrorPage } from './RouteErrorPage.tsx'
@@ -23,6 +25,16 @@ const LandingPage = lazy(async () => {
 const LoginPage = lazy(async () => {
   const module = await import('../../features/iam/pages/LoginPage.tsx')
   return { default: module.LoginPage }
+})
+
+const ChangePasswordPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/ChangePasswordPage.tsx')
+  return { default: module.ChangePasswordPage }
+})
+
+const AccountProfilePage = lazy(async () => {
+  const module = await import('../../features/iam/pages/AccountProfilePage.tsx')
+  return { default: module.AccountProfilePage }
 })
 
 const DashboardPage = lazy(async () => {
@@ -238,6 +250,8 @@ const router = createBrowserRouter(
   createRoutesFromElements(
     <Route errorElement={<RouteErrorPage />}>
       <Route element={<SetupModeGuard />}>
+      {/* A session that must change its password is held at the change */}
+      <Route element={<PasswordChangeGuard />}>
         <Route
           path={INSTALL_PATH}
           element={
@@ -263,6 +277,15 @@ const router = createBrowserRouter(
           element={
             <Suspense fallback={<FullscreenFallback labelKey="common.loadingExam" />}>
               <ExamRunnerPage />
+            </Suspense>
+          }
+        />
+        {/* Outside AppShell too: a session held here can open nothing else */}
+        <Route
+          path={CHANGE_PASSWORD_ROUTE}
+          element={
+            <Suspense fallback={<FullscreenFallback labelKey="common.restoringSession" />}>
+              <ChangePasswordPage />
             </Suspense>
           }
         />
@@ -309,6 +332,14 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<WorkspaceFallback labelKey="myCourses.loading" />}>
                 <MyCoursesPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path={ACCOUNT_PROFILE_ROUTE}
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <AccountProfilePage />
               </Suspense>
             }
           />
@@ -577,6 +608,7 @@ const router = createBrowserRouter(
       </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
       </Route>
     </Route>,
   ),

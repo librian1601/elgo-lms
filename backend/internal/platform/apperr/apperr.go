@@ -60,6 +60,31 @@ func (e *ConflictError) Error() string {
 
 func (e *ConflictError) Unwrap() error { return ErrConflict }
 
+// DeniedError is an ErrUnauthorized or ErrForbidden that tells clients why,
+// such as a suspended account. Code and Message are shown to them, so they must
+// not contain internal details.
+type DeniedError struct {
+	Err     error
+	Code    string
+	Message string
+}
+
+// Unauthorized returns an ErrUnauthorized with a code for clients.
+func Unauthorized(code, message string) error {
+	return &DeniedError{Err: ErrUnauthorized, Code: code, Message: message}
+}
+
+// Forbidden returns an ErrForbidden with a code for clients.
+func Forbidden(code, message string) error {
+	return &DeniedError{Err: ErrForbidden, Code: code, Message: message}
+}
+
+func (e *DeniedError) Error() string {
+	return fmt.Sprintf("%v: %s", e.Err, e.Code)
+}
+
+func (e *DeniedError) Unwrap() error { return e.Err }
+
 // RateLimitedError is an ErrRateLimited that tells clients how long to wait.
 type RateLimitedError struct {
 	RetryAfter time.Duration

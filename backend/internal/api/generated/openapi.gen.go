@@ -70,6 +70,24 @@ func (e AttemptStatus) Valid() bool {
 	}
 }
 
+// Defines values for AuthMethod.
+const (
+	Manual  AuthMethod = "manual"
+	Nologin AuthMethod = "nologin"
+)
+
+// Valid indicates whether the value is a known member of the AuthMethod enum.
+func (e AuthMethod) Valid() bool {
+	switch e {
+	case Manual:
+		return true
+	case Nologin:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ContentFormat.
 const (
 	ContentFormatHtml     ContentFormat = "html"
@@ -202,6 +220,27 @@ func (e DependencyStatus) Valid() bool {
 	case Unconfigured:
 		return true
 	case Up:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailVisibility.
+const (
+	CourseParticipants EmailVisibility = "course_participants"
+	Everyone           EmailVisibility = "everyone"
+	Hidden             EmailVisibility = "hidden"
+)
+
+// Valid indicates whether the value is a known member of the EmailVisibility enum.
+func (e EmailVisibility) Valid() bool {
+	switch e {
+	case CourseParticipants:
+		return true
+	case Everyone:
+		return true
+	case Hidden:
 		return true
 	default:
 		return false
@@ -771,6 +810,16 @@ type AttemptSummary struct {
 	UserId       openapi_types.UUID `json:"user_id"`
 }
 
+// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+type AuthMethod string
+
+// AvatarUploadResponse defines model for AvatarUploadResponse.
+type AvatarUploadResponse struct {
+	AvatarUrl   string `json:"avatar_url"`
+	ContentType string `json:"content_type"`
+	FileSize    int64  `json:"file_size"`
+}
+
 // Category defines model for Category.
 type Category struct {
 	CreatedAt   time.Time          `json:"created_at"`
@@ -797,6 +846,12 @@ type CategoryScore struct {
 
 	// Percent Absent while no counted item of the category is graded.
 	Percent *float64 `json:"percent,omitempty"`
+}
+
+// ChangePasswordRequest defines model for ChangePasswordRequest.
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
 }
 
 // ContentFormat defines model for ContentFormat.
@@ -1014,19 +1069,102 @@ type CreateSectionRequest struct {
 
 // CreateUserRequest defines model for CreateUserRequest.
 type CreateUserRequest struct {
-	Email    string `json:"email"`
-	FullName string `json:"full_name"`
-	Password string `json:"password"`
+	Address       *string `json:"address,omitempty"`
+	AlternateName *string `json:"alternate_name,omitempty"`
+
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
+	AvatarDescription *string     `json:"avatar_description,omitempty"`
+	City              *string     `json:"city,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country     *string `json:"country,omitempty"`
+	Department  *string `json:"department,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Email       string  `json:"email"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility     *EmailVisibility `json:"email_visibility,omitempty"`
+	FirstName           string           `json:"first_name"`
+	FirstNamePhonetic   *string          `json:"first_name_phonetic,omitempty"`
+	ForcePasswordChange *bool            `json:"force_password_change,omitempty"`
+
+	// GeneratePassword Make a random password; see `generated_password`.
+	GeneratePassword *bool   `json:"generate_password,omitempty"`
+	IdNumber         *string `json:"id_number,omitempty"`
+	Institution      *string `json:"institution,omitempty"`
+
+	// Interests Replaces the user's interests, in this order.
+	Interests        *[]string `json:"interests,omitempty"`
+	LastName         string    `json:"last_name"`
+	LastNamePhonetic *string   `json:"last_name_phonetic,omitempty"`
+	MiddleName       *string   `json:"middle_name,omitempty"`
+	MobilePhone      *string   `json:"mobile_phone,omitempty"`
+
+	// NotifyUser Email the new password to the user. Email delivery is not configured yet, so nothing is sent; see `email_notified`.
+	NotifyUser *bool `json:"notify_user,omitempty"`
+
+	// Password Required unless `generate_password` is set or `auth_method` is nologin.
+	Password *string `json:"password,omitempty"`
+	Phone    *string `json:"phone,omitempty"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
 
 	// RoleSlug Role to assign in the system context.
-	RoleSlug *string `json:"role_slug,omitempty"`
+	RoleSlug  *string `json:"role_slug,omitempty"`
+	Suspended *bool   `json:"suspended,omitempty"`
+	Timezone  *string `json:"timezone,omitempty"`
 
 	// Username Stored in lower case. Letters, digits, dot, underscore and hyphen.
 	Username string `json:"username"`
 }
 
+// CreateUserResponse defines model for CreateUserResponse.
+type CreateUserResponse struct {
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod AuthMethod `json:"auth_method"`
+
+	// AvatarDescription Text alternative of the picture.
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+
+	// AvatarUrl Path of the user's picture, if they have one.
+	AvatarUrl *string   `json:"avatar_url,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	Email     string    `json:"email"`
+
+	// EmailNotified Whether the user was emailed; always false for now.
+	EmailNotified bool `json:"email_notified"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility EmailVisibility `json:"email_visibility"`
+	FirstName       string          `json:"first_name"`
+
+	// ForcePasswordChange The user must change their password before anything else.
+	ForcePasswordChange bool `json:"force_password_change"`
+
+	// FullName The first and last name, kept for older clients.
+	FullName string `json:"full_name"`
+
+	// GeneratedPassword The password made for `generate_password`. It is shown this once and cannot be read again.
+	GeneratedPassword *string            `json:"generated_password,omitempty"`
+	Id                openapi_types.UUID `json:"id"`
+
+	// IsActive Read-only; the opposite of `suspended`.
+	IsActive  bool             `json:"is_active"`
+	LastName  string           `json:"last_name"`
+	Profile   UserProfile      `json:"profile"`
+	Roles     []RoleAssignment `json:"roles"`
+	Suspended bool             `json:"suspended"`
+	UpdatedAt time.Time        `json:"updated_at"`
+	Username  string           `json:"username"`
+}
+
 // DependencyStatus Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
 type DependencyStatus string
+
+// EmailVisibility Who may see the account's email address.
+type EmailVisibility string
 
 // EnrolMethod defines model for EnrolMethod.
 type EnrolMethod string
@@ -1231,6 +1369,11 @@ type HealthResponse struct {
 // HealthStatus Overall status of the API server. `setup_required` means it runs in Setup Mode and waits for the web installer.
 type HealthStatus string
 
+// InterestList defines model for InterestList.
+type InterestList struct {
+	Items []string `json:"items"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	// Login Email address or username.
@@ -1240,16 +1383,38 @@ type LoginRequest struct {
 
 // MeResponse defines model for MeResponse.
 type MeResponse struct {
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod AuthMethod `json:"auth_method"`
+
+	// AvatarDescription Text alternative of the picture.
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+
+	// AvatarUrl Path of the user's picture, if they have one.
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
 	// Capabilities Capability keys granted in the system context.
-	Capabilities []string           `json:"capabilities"`
-	CreatedAt    time.Time          `json:"created_at"`
-	Email        string             `json:"email"`
-	FullName     string             `json:"full_name"`
-	Id           openapi_types.UUID `json:"id"`
-	IsActive     bool               `json:"is_active"`
-	Roles        []RoleAssignment   `json:"roles"`
-	UpdatedAt    time.Time          `json:"updated_at"`
-	Username     string             `json:"username"`
+	Capabilities []string  `json:"capabilities"`
+	CreatedAt    time.Time `json:"created_at"`
+	Email        string    `json:"email"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility EmailVisibility `json:"email_visibility"`
+	FirstName       string          `json:"first_name"`
+
+	// ForcePasswordChange The user must change their password before anything else.
+	ForcePasswordChange bool `json:"force_password_change"`
+
+	// FullName The first and last name, kept for older clients.
+	FullName string             `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// IsActive Read-only; the opposite of `suspended`.
+	IsActive  bool             `json:"is_active"`
+	LastName  string           `json:"last_name"`
+	Roles     []RoleAssignment `json:"roles"`
+	Suspended bool             `json:"suspended"`
+	UpdatedAt time.Time        `json:"updated_at"`
+	Username  string           `json:"username"`
 }
 
 // MultiSelectScoring `all_or_nothing` awards the points only for exactly the correct set. `partial` awards points × (right choices − wrong choices) / correct options, never below 0.
@@ -1257,7 +1422,8 @@ type MultiSelectScoring string
 
 // Participant defines model for Participant.
 type Participant struct {
-	Email    string             `json:"email"`
+	// Email Left out when the user hides their email (`email_visibility` is `hidden`), unless the caller is that user or holds `user:read`.
+	Email    *string            `json:"email,omitempty"`
 	FullName string             `json:"full_name"`
 	Id       openapi_types.UUID `json:"id"`
 	Username string             `json:"username"`
@@ -1273,6 +1439,31 @@ type ProblemDetail struct {
 	// Details Per-field explanations, keyed by field name.
 	Details *map[string]string `json:"details,omitempty"`
 	Message string             `json:"message"`
+}
+
+// ProfileFields Profile fields a request may change; each one left out stays as it is. `description` is HTML, of which only a safe subset is kept.
+type ProfileFields struct {
+	Address       *string `json:"address,omitempty"`
+	AlternateName *string `json:"alternate_name,omitempty"`
+	City          *string `json:"city,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country           *string `json:"country,omitempty"`
+	Department        *string `json:"department,omitempty"`
+	Description       *string `json:"description,omitempty"`
+	FirstNamePhonetic *string `json:"first_name_phonetic,omitempty"`
+	Institution       *string `json:"institution,omitempty"`
+
+	// Interests Replaces the user's interests, in this order.
+	Interests        *[]string `json:"interests,omitempty"`
+	LastNamePhonetic *string   `json:"last_name_phonetic,omitempty"`
+	MiddleName       *string   `json:"middle_name,omitempty"`
+	MobilePhone      *string   `json:"mobile_phone,omitempty"`
+	Phone            *string   `json:"phone,omitempty"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
+	Timezone          *string     `json:"timezone,omitempty"`
 }
 
 // Question defines model for Question.
@@ -1715,6 +1906,37 @@ type ThemePalette struct {
 // ThemeRadiusPreset Curated border radius scale mapped to semantic CSS tokens.
 type ThemeRadiusPreset string
 
+// UpdateAccountProfileRequest defines model for UpdateAccountProfileRequest.
+type UpdateAccountProfileRequest struct {
+	Address           *string `json:"address,omitempty"`
+	AlternateName     *string `json:"alternate_name,omitempty"`
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+	City              *string `json:"city,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country     *string `json:"country,omitempty"`
+	Department  *string `json:"department,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility   *EmailVisibility `json:"email_visibility,omitempty"`
+	FirstName         *string          `json:"first_name,omitempty"`
+	FirstNamePhonetic *string          `json:"first_name_phonetic,omitempty"`
+	Institution       *string          `json:"institution,omitempty"`
+
+	// Interests Replaces the user's interests, in this order.
+	Interests        *[]string `json:"interests,omitempty"`
+	LastName         *string   `json:"last_name,omitempty"`
+	LastNamePhonetic *string   `json:"last_name_phonetic,omitempty"`
+	MiddleName       *string   `json:"middle_name,omitempty"`
+	MobilePhone      *string   `json:"mobile_phone,omitempty"`
+	Phone            *string   `json:"phone,omitempty"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
+	Timezone          *string     `json:"timezone,omitempty"`
+}
+
 // UpdateActivityRequest Omitted fields are left unchanged.
 type UpdateActivityRequest struct {
 	Body          *string        `json:"body,omitempty"`
@@ -1852,12 +2074,48 @@ type UpdateThemeRequest struct {
 	RadiusPreset ThemeRadiusPreset `json:"radius_preset"`
 }
 
-// UpdateUserRequest Omitted fields are left unchanged.
+// UpdateUserRequest defines model for UpdateUserRequest.
 type UpdateUserRequest struct {
-	Email    *string `json:"email,omitempty"`
-	FullName *string `json:"full_name,omitempty"`
-	IsActive *bool   `json:"is_active,omitempty"`
-	Password *string `json:"password,omitempty"`
+	Address       *string `json:"address,omitempty"`
+	AlternateName *string `json:"alternate_name,omitempty"`
+
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
+	AvatarDescription *string     `json:"avatar_description,omitempty"`
+	City              *string     `json:"city,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country     *string `json:"country,omitempty"`
+	Department  *string `json:"department,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Email       *string `json:"email,omitempty"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility     *EmailVisibility `json:"email_visibility,omitempty"`
+	FirstName           *string          `json:"first_name,omitempty"`
+	FirstNamePhonetic   *string          `json:"first_name_phonetic,omitempty"`
+	ForcePasswordChange *bool            `json:"force_password_change,omitempty"`
+	IdNumber            *string          `json:"id_number,omitempty"`
+	Institution         *string          `json:"institution,omitempty"`
+
+	// Interests Replaces the user's interests, in this order.
+	Interests        *[]string `json:"interests,omitempty"`
+	LastName         *string   `json:"last_name,omitempty"`
+	LastNamePhonetic *string   `json:"last_name_phonetic,omitempty"`
+	MiddleName       *string   `json:"middle_name,omitempty"`
+	MobilePhone      *string   `json:"mobile_phone,omitempty"`
+	Password         *string   `json:"password,omitempty"`
+	Phone            *string   `json:"phone,omitempty"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
+	Suspended         *bool       `json:"suspended,omitempty"`
+	Timezone          *string     `json:"timezone,omitempty"`
+}
+
+// UploadAvatarRequest defines model for UploadAvatarRequest.
+type UploadAvatarRequest struct {
+	File openapi_types.File `json:"file"`
 }
 
 // UploadThemeLogoRequest defines model for UploadThemeLogoRequest.
@@ -1867,25 +2125,68 @@ type UploadThemeLogoRequest struct {
 
 // User defines model for User.
 type User struct {
-	CreatedAt time.Time          `json:"created_at"`
-	Email     string             `json:"email"`
-	FullName  string             `json:"full_name"`
-	Id        openapi_types.UUID `json:"id"`
-	IsActive  bool               `json:"is_active"`
-	UpdatedAt time.Time          `json:"updated_at"`
-	Username  string             `json:"username"`
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod AuthMethod `json:"auth_method"`
+
+	// AvatarDescription Text alternative of the picture.
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+
+	// AvatarUrl Path of the user's picture, if they have one.
+	AvatarUrl *string   `json:"avatar_url,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	Email     string    `json:"email"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility EmailVisibility `json:"email_visibility"`
+	FirstName       string          `json:"first_name"`
+
+	// ForcePasswordChange The user must change their password before anything else.
+	ForcePasswordChange bool `json:"force_password_change"`
+
+	// FullName The first and last name, kept for older clients.
+	FullName string             `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// IsActive Read-only; the opposite of `suspended`.
+	IsActive  bool      `json:"is_active"`
+	LastName  string    `json:"last_name"`
+	Suspended bool      `json:"suspended"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Username  string    `json:"username"`
 }
 
 // UserDetail defines model for UserDetail.
 type UserDetail struct {
-	CreatedAt time.Time          `json:"created_at"`
-	Email     string             `json:"email"`
-	FullName  string             `json:"full_name"`
-	Id        openapi_types.UUID `json:"id"`
-	IsActive  bool               `json:"is_active"`
-	Roles     []RoleAssignment   `json:"roles"`
-	UpdatedAt time.Time          `json:"updated_at"`
-	Username  string             `json:"username"`
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod AuthMethod `json:"auth_method"`
+
+	// AvatarDescription Text alternative of the picture.
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+
+	// AvatarUrl Path of the user's picture, if they have one.
+	AvatarUrl *string   `json:"avatar_url,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	Email     string    `json:"email"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility EmailVisibility `json:"email_visibility"`
+	FirstName       string          `json:"first_name"`
+
+	// ForcePasswordChange The user must change their password before anything else.
+	ForcePasswordChange bool `json:"force_password_change"`
+
+	// FullName The first and last name, kept for older clients.
+	FullName string             `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// IsActive Read-only; the opposite of `suspended`.
+	IsActive  bool             `json:"is_active"`
+	LastName  string           `json:"last_name"`
+	Profile   UserProfile      `json:"profile"`
+	Roles     []RoleAssignment `json:"roles"`
+	Suspended bool             `json:"suspended"`
+	UpdatedAt time.Time        `json:"updated_at"`
+	Username  string           `json:"username"`
 }
 
 // UserList defines model for UserList.
@@ -1894,6 +2195,34 @@ type UserList struct {
 	Limit  int    `json:"limit"`
 	Offset int    `json:"offset"`
 	Total  int64  `json:"total"`
+}
+
+// UserProfile defines model for UserProfile.
+type UserProfile struct {
+	Address       string `json:"address"`
+	AlternateName string `json:"alternate_name"`
+	City          string `json:"city"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country    string `json:"country"`
+	Department string `json:"department"`
+
+	// Description Sanitized HTML.
+	Description       string   `json:"description"`
+	FirstNamePhonetic string   `json:"first_name_phonetic"`
+	IdNumber          string   `json:"id_number"`
+	Institution       string   `json:"institution"`
+	Interests         []string `json:"interests"`
+	LastNamePhonetic  string   `json:"last_name_phonetic"`
+	MiddleName        string   `json:"middle_name"`
+	MobilePhone       string   `json:"mobile_phone"`
+	Phone             string   `json:"phone"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage SiteLocale `json:"preferred_language"`
+
+	// Timezone IANA time zone name, such as Asia/Jakarta, or UTC.
+	Timezone string `json:"timezone"`
 }
 
 // CategoryId defines model for CategoryId.
@@ -1994,6 +2323,11 @@ type ListEnrollmentsParams struct {
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListInterestsParams defines parameters for ListInterests.
+type ListInterestsParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // ListQuizAttemptsParams defines parameters for ListQuizAttempts.
 type ListQuizAttemptsParams struct {
 	Limit  *PageLimit     `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2027,6 +2361,15 @@ type ListUsersParams struct {
 	// Search Case-insensitive substring of email, username or full name.
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
 }
+
+// UploadAccountAvatarMultipartRequestBody defines body for UploadAccountAvatar for multipart/form-data ContentType.
+type UploadAccountAvatarMultipartRequestBody = UploadAvatarRequest
+
+// ChangeAccountPasswordJSONRequestBody defines body for ChangeAccountPassword for application/json ContentType.
+type ChangeAccountPasswordJSONRequestBody = ChangePasswordRequest
+
+// UpdateAccountProfileJSONRequestBody defines body for UpdateAccountProfile for application/json ContentType.
+type UpdateAccountProfileJSONRequestBody = UpdateAccountProfileRequest
 
 // UpdateActivityJSONRequestBody defines body for UpdateActivity for application/json ContentType.
 type UpdateActivityJSONRequestBody = UpdateActivityRequest
@@ -2139,11 +2482,29 @@ type CreateUserJSONRequestBody = CreateUserRequest
 // UpdateUserJSONRequestBody defines body for UpdateUser for application/json ContentType.
 type UpdateUserJSONRequestBody = UpdateUserRequest
 
+// UploadUserAvatarMultipartRequestBody defines body for UploadUserAvatar for multipart/form-data ContentType.
+type UploadUserAvatarMultipartRequestBody = UploadAvatarRequest
+
 // AssignRoleJSONRequestBody defines body for AssignRole for application/json ContentType.
 type AssignRoleJSONRequestBody = AssignRoleRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// DeleteAccountAvatar Remove the caller's own picture
+	// (DELETE /api/v1/account/avatar)
+	DeleteAccountAvatar(w http.ResponseWriter, r *http.Request)
+	// UploadAccountAvatar Upload the caller's own picture
+	// (POST /api/v1/account/avatar)
+	UploadAccountAvatar(w http.ResponseWriter, r *http.Request)
+	// ChangeAccountPassword Change the caller's own password
+	// (POST /api/v1/account/password)
+	ChangeAccountPassword(w http.ResponseWriter, r *http.Request)
+	// GetAccountProfile The caller's own account and profile
+	// (GET /api/v1/account/profile)
+	GetAccountProfile(w http.ResponseWriter, r *http.Request)
+	// UpdateAccountProfile Change the caller's own profile
+	// (PATCH /api/v1/account/profile)
+	UpdateAccountProfile(w http.ResponseWriter, r *http.Request)
 	// DeleteActivity Delete an activity
 	// (DELETE /api/v1/activities/{id})
 	DeleteActivity(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -2183,6 +2544,9 @@ type ServerInterface interface {
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams)
+	// GetAvatar Fetch a user's picture
+	// (GET /api/v1/avatars/{filename})
+	GetAvatar(w http.ResponseWriter, r *http.Request, filename string)
 	// ListCategories List categories
 	// (GET /api/v1/categories)
 	ListCategories(w http.ResponseWriter, r *http.Request, params ListCategoriesParams)
@@ -2303,6 +2667,9 @@ type ServerInterface interface {
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListInterests Suggest interests
+	// (GET /api/v1/interests)
+	ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams)
 	// DeleteQuestion Delete a question
 	// (DELETE /api/v1/questions/{id})
 	DeleteQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -2387,6 +2754,12 @@ type ServerInterface interface {
 	// UpdateUser Update a user
 	// (PATCH /api/v1/users/{id})
 	UpdateUser(w http.ResponseWriter, r *http.Request, id UserId)
+	// DeleteUserAvatar Remove a user's picture
+	// (DELETE /api/v1/users/{id}/avatar)
+	DeleteUserAvatar(w http.ResponseWriter, r *http.Request, id UserId)
+	// UploadUserAvatar Upload a user's picture
+	// (POST /api/v1/users/{id}/avatar)
+	UploadUserAvatar(w http.ResponseWriter, r *http.Request, id UserId)
 	// AssignRole Assign a role
 	// (POST /api/v1/users/{id}/roles)
 	AssignRole(w http.ResponseWriter, r *http.Request, id UserId)
@@ -2397,6 +2770,36 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// DeleteAccountAvatar Remove the caller's own picture
+// (DELETE /api/v1/account/avatar)
+func (_ Unimplemented) DeleteAccountAvatar(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadAccountAvatar Upload the caller's own picture
+// (POST /api/v1/account/avatar)
+func (_ Unimplemented) UploadAccountAvatar(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChangeAccountPassword Change the caller's own password
+// (POST /api/v1/account/password)
+func (_ Unimplemented) ChangeAccountPassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAccountProfile The caller's own account and profile
+// (GET /api/v1/account/profile)
+func (_ Unimplemented) GetAccountProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAccountProfile Change the caller's own profile
+// (PATCH /api/v1/account/profile)
+func (_ Unimplemented) UpdateAccountProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // DeleteActivity Delete an activity
 // (DELETE /api/v1/activities/{id})
@@ -2473,6 +2876,12 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 // RefreshSession Rotate the refresh token
 // (POST /api/v1/auth/refresh)
 func (_ Unimplemented) RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAvatar Fetch a user's picture
+// (GET /api/v1/avatars/{filename})
+func (_ Unimplemented) GetAvatar(w http.ResponseWriter, r *http.Request, filename string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2716,6 +3125,12 @@ func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListInterests Suggest interests
+// (GET /api/v1/interests)
+func (_ Unimplemented) ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteQuestion Delete a question
 // (DELETE /api/v1/questions/{id})
 func (_ Unimplemented) DeleteQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -2884,6 +3299,18 @@ func (_ Unimplemented) UpdateUser(w http.ResponseWriter, r *http.Request, id Use
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DeleteUserAvatar Remove a user's picture
+// (DELETE /api/v1/users/{id}/avatar)
+func (_ Unimplemented) DeleteUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadUserAvatar Upload a user's picture
+// (POST /api/v1/users/{id}/avatar)
+func (_ Unimplemented) UploadUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AssignRole Assign a role
 // (POST /api/v1/users/{id}/roles)
 func (_ Unimplemented) AssignRole(w http.ResponseWriter, r *http.Request, id UserId) {
@@ -2904,6 +3331,76 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// DeleteAccountAvatar operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAccountAvatar(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAccountAvatar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadAccountAvatar operation middleware
+func (siw *ServerInterfaceWrapper) UploadAccountAvatar(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadAccountAvatar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeAccountPassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangeAccountPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeAccountPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccountProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetAccountProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccountProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAccountProfile operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAccountProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAccountProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // DeleteActivity operation middleware
 func (siw *ServerInterfaceWrapper) DeleteActivity(w http.ResponseWriter, r *http.Request) {
@@ -3279,6 +3776,32 @@ func (siw *ServerInterfaceWrapper) RefreshSession(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RefreshSession(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAvatar operation middleware
+func (siw *ServerInterfaceWrapper) GetAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "filename" -------------
+	var filename string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "filename", chi.URLParam(r, "filename"), &filename, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filename", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAvatar(w, r, filename)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4565,6 +5088,39 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListInterests operation middleware
+func (siw *ServerInterfaceWrapper) ListInterests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInterestsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInterests(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteQuestion operation middleware
 func (siw *ServerInterfaceWrapper) DeleteQuestion(w http.ResponseWriter, r *http.Request) {
 
@@ -5381,6 +5937,58 @@ func (siw *ServerInterfaceWrapper) UpdateUser(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteUserAvatar operation middleware
+func (siw *ServerInterfaceWrapper) DeleteUserAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteUserAvatar(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadUserAvatar operation middleware
+func (siw *ServerInterfaceWrapper) UploadUserAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadUserAvatar(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AssignRole operation middleware
 func (siw *ServerInterfaceWrapper) AssignRole(w http.ResponseWriter, r *http.Request) {
 
@@ -5585,6 +6193,33 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/users/{id}", wrapper.UpdateUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/users/{id}/avatar", wrapper.DeleteUserAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users/{id}/avatar", wrapper.UploadUserAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/avatars/{filename}", wrapper.GetAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/interests", wrapper.ListInterests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/account/profile", wrapper.GetAccountProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/account/profile", wrapper.UpdateAccountProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/account/avatar", wrapper.DeleteAccountAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/account/avatar", wrapper.UploadAccountAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/account/password", wrapper.ChangeAccountPassword)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/roles", wrapper.ListRoles)
@@ -5829,6 +6464,426 @@ type TooManyRequestsApplicationProblemPlusJSONResponse struct {
 type UnauthorizedApplicationProblemPlusJSONResponse ProblemDetail
 
 type UnexpectedErrorApplicationProblemPlusJSONResponse ProblemDetail
+
+type DeleteAccountAvatarRequestObject struct {
+}
+
+type DeleteAccountAvatarResponseObject interface {
+	VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error
+}
+
+type DeleteAccountAvatar204Response struct {
+}
+
+func (response DeleteAccountAvatar204Response) VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAccountAvatar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAccountAvatar401ApplicationProblemPlusJSONResponse) VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAccountAvatar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAccountAvatar403ApplicationProblemPlusJSONResponse) VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAccountAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteAccountAvatardefaultApplicationProblemPlusJSONResponse) VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatarRequestObject struct {
+	Body *multipart.Reader
+}
+
+type UploadAccountAvatarResponseObject interface {
+	VisitUploadAccountAvatarResponse(w http.ResponseWriter) error
+}
+
+type UploadAccountAvatar201JSONResponse AvatarUploadResponse
+
+func (response UploadAccountAvatar201JSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatar400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UploadAccountAvatar400ApplicationProblemPlusJSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadAccountAvatar401ApplicationProblemPlusJSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadAccountAvatar403ApplicationProblemPlusJSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UploadAccountAvatardefaultApplicationProblemPlusJSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPasswordRequestObject struct {
+	Body *ChangeAccountPasswordJSONRequestBody
+}
+
+type ChangeAccountPasswordResponseObject interface {
+	VisitChangeAccountPasswordResponse(w http.ResponseWriter) error
+}
+
+type ChangeAccountPassword200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type ChangeAccountPassword200JSONResponse struct {
+	Body    SessionResponse
+	Headers ChangeAccountPassword200ResponseHeaders
+}
+
+func (response ChangeAccountPassword200JSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPassword400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAccountPassword400ApplicationProblemPlusJSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPassword401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAccountPassword401ApplicationProblemPlusJSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPassword429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAccountPassword429ApplicationProblemPlusJSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPassworddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ChangeAccountPassworddefaultApplicationProblemPlusJSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountProfileRequestObject struct {
+}
+
+type GetAccountProfileResponseObject interface {
+	VisitGetAccountProfileResponse(w http.ResponseWriter) error
+}
+
+type GetAccountProfile200JSONResponse UserDetail
+
+func (response GetAccountProfile200JSONResponse) VisitGetAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountProfile401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAccountProfile401ApplicationProblemPlusJSONResponse) VisitGetAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountProfile403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAccountProfile403ApplicationProblemPlusJSONResponse) VisitGetAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetAccountProfiledefaultApplicationProblemPlusJSONResponse) VisitGetAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfileRequestObject struct {
+	Body *UpdateAccountProfileJSONRequestBody
+}
+
+type UpdateAccountProfileResponseObject interface {
+	VisitUpdateAccountProfileResponse(w http.ResponseWriter) error
+}
+
+type UpdateAccountProfile200JSONResponse UserDetail
+
+func (response UpdateAccountProfile200JSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfile400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccountProfile400ApplicationProblemPlusJSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfile401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccountProfile401ApplicationProblemPlusJSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfile403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccountProfile403ApplicationProblemPlusJSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateAccountProfiledefaultApplicationProblemPlusJSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type DeleteActivityRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
@@ -7076,6 +8131,102 @@ type RefreshSessiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RefreshSessiondefaultApplicationProblemPlusJSONResponse) VisitRefreshSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAvatarRequestObject struct {
+	Filename string `json:"filename"`
+}
+
+type GetAvatarResponseObject interface {
+	VisitGetAvatarResponse(w http.ResponseWriter) error
+}
+
+type GetAvatar200ResponseHeaders struct {
+	CacheControl          *string
+	ContentSecurityPolicy *string
+	XContentTypeOptions   *string
+}
+
+type GetAvatar200AsteriskResponse struct {
+	Body          io.Reader
+	Headers       GetAvatar200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetAvatar200AsteriskResponse) VisitGetAvatarResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Security-Policy", *response.Headers.ContentSecurityPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Security-Policy: %w", err)
+			}
+			w.Header().Set("Content-Security-Policy", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetAvatar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetAvatar404ApplicationProblemPlusJSONResponse) VisitGetAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetAvatardefaultApplicationProblemPlusJSONResponse) VisitGetAvatarResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -11141,6 +12292,93 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	return err
 }
 
+type ListInterestsRequestObject struct {
+	Params ListInterestsParams
+}
+
+type ListInterestsResponseObject interface {
+	VisitListInterestsResponse(w http.ResponseWriter) error
+}
+
+type ListInterests200JSONResponse InterestList
+
+func (response ListInterests200JSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInterests400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListInterests400ApplicationProblemPlusJSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInterests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListInterests401ApplicationProblemPlusJSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInterests403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListInterests403ApplicationProblemPlusJSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInterestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListInterestsdefaultApplicationProblemPlusJSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteQuestionRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -13713,7 +14951,7 @@ type CreateUserResponseObject interface {
 	VisitCreateUserResponse(w http.ResponseWriter) error
 }
 
-type CreateUser201JSONResponse UserDetail
+type CreateUser201JSONResponse CreateUserResponse
 
 func (response CreateUser201JSONResponse) VisitCreateUserResponse(w http.ResponseWriter) error {
 
@@ -14144,6 +15382,207 @@ func (response UpdateUserdefaultApplicationProblemPlusJSONResponse) VisitUpdateU
 	return err
 }
 
+type DeleteUserAvatarRequestObject struct {
+	Id UserId `json:"id"`
+}
+
+type DeleteUserAvatarResponseObject interface {
+	VisitDeleteUserAvatarResponse(w http.ResponseWriter) error
+}
+
+type DeleteUserAvatar204Response struct {
+}
+
+func (response DeleteUserAvatar204Response) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteUserAvatar400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteUserAvatar400ApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserAvatar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteUserAvatar401ApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserAvatar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteUserAvatar403ApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserAvatar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteUserAvatar404ApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteUserAvatardefaultApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatarRequestObject struct {
+	Id   UserId `json:"id"`
+	Body *multipart.Reader
+}
+
+type UploadUserAvatarResponseObject interface {
+	VisitUploadUserAvatarResponse(w http.ResponseWriter) error
+}
+
+type UploadUserAvatar201JSONResponse AvatarUploadResponse
+
+func (response UploadUserAvatar201JSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatar400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UploadUserAvatar400ApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadUserAvatar401ApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadUserAvatar403ApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UploadUserAvatar404ApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UploadUserAvatardefaultApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AssignRoleRequestObject struct {
 	Id   UserId `json:"id"`
 	Body *AssignRoleJSONRequestBody
@@ -14364,6 +15803,21 @@ func (response RevokeRoledefaultApplicationProblemPlusJSONResponse) VisitRevokeR
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// DeleteAccountAvatar Remove the caller's own picture
+	// (DELETE /api/v1/account/avatar)
+	DeleteAccountAvatar(ctx context.Context, request DeleteAccountAvatarRequestObject) (DeleteAccountAvatarResponseObject, error)
+	// UploadAccountAvatar Upload the caller's own picture
+	// (POST /api/v1/account/avatar)
+	UploadAccountAvatar(ctx context.Context, request UploadAccountAvatarRequestObject) (UploadAccountAvatarResponseObject, error)
+	// ChangeAccountPassword Change the caller's own password
+	// (POST /api/v1/account/password)
+	ChangeAccountPassword(ctx context.Context, request ChangeAccountPasswordRequestObject) (ChangeAccountPasswordResponseObject, error)
+	// GetAccountProfile The caller's own account and profile
+	// (GET /api/v1/account/profile)
+	GetAccountProfile(ctx context.Context, request GetAccountProfileRequestObject) (GetAccountProfileResponseObject, error)
+	// UpdateAccountProfile Change the caller's own profile
+	// (PATCH /api/v1/account/profile)
+	UpdateAccountProfile(ctx context.Context, request UpdateAccountProfileRequestObject) (UpdateAccountProfileResponseObject, error)
 	// DeleteActivity Delete an activity
 	// (DELETE /api/v1/activities/{id})
 	DeleteActivity(ctx context.Context, request DeleteActivityRequestObject) (DeleteActivityResponseObject, error)
@@ -14403,6 +15857,9 @@ type StrictServerInterface interface {
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(ctx context.Context, request RefreshSessionRequestObject) (RefreshSessionResponseObject, error)
+	// GetAvatar Fetch a user's picture
+	// (GET /api/v1/avatars/{filename})
+	GetAvatar(ctx context.Context, request GetAvatarRequestObject) (GetAvatarResponseObject, error)
 	// ListCategories List categories
 	// (GET /api/v1/categories)
 	ListCategories(ctx context.Context, request ListCategoriesRequestObject) (ListCategoriesResponseObject, error)
@@ -14523,6 +15980,9 @@ type StrictServerInterface interface {
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListInterests Suggest interests
+	// (GET /api/v1/interests)
+	ListInterests(ctx context.Context, request ListInterestsRequestObject) (ListInterestsResponseObject, error)
 	// DeleteQuestion Delete a question
 	// (DELETE /api/v1/questions/{id})
 	DeleteQuestion(ctx context.Context, request DeleteQuestionRequestObject) (DeleteQuestionResponseObject, error)
@@ -14607,6 +16067,12 @@ type StrictServerInterface interface {
 	// UpdateUser Update a user
 	// (PATCH /api/v1/users/{id})
 	UpdateUser(ctx context.Context, request UpdateUserRequestObject) (UpdateUserResponseObject, error)
+	// DeleteUserAvatar Remove a user's picture
+	// (DELETE /api/v1/users/{id}/avatar)
+	DeleteUserAvatar(ctx context.Context, request DeleteUserAvatarRequestObject) (DeleteUserAvatarResponseObject, error)
+	// UploadUserAvatar Upload a user's picture
+	// (POST /api/v1/users/{id}/avatar)
+	UploadUserAvatar(ctx context.Context, request UploadUserAvatarRequestObject) (UploadUserAvatarResponseObject, error)
 	// AssignRole Assign a role
 	// (POST /api/v1/users/{id}/roles)
 	AssignRole(ctx context.Context, request AssignRoleRequestObject) (AssignRoleResponseObject, error)
@@ -14655,6 +16121,147 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// DeleteAccountAvatar operation middleware
+func (sh *strictHandler) DeleteAccountAvatar(w http.ResponseWriter, r *http.Request) {
+	var request DeleteAccountAvatarRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAccountAvatar(ctx, request.(DeleteAccountAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAccountAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAccountAvatarResponseObject); ok {
+		if err := validResponse.VisitDeleteAccountAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadAccountAvatar operation middleware
+func (sh *strictHandler) UploadAccountAvatar(w http.ResponseWriter, r *http.Request) {
+	var request UploadAccountAvatarRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadAccountAvatar(ctx, request.(UploadAccountAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadAccountAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadAccountAvatarResponseObject); ok {
+		if err := validResponse.VisitUploadAccountAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeAccountPassword operation middleware
+func (sh *strictHandler) ChangeAccountPassword(w http.ResponseWriter, r *http.Request) {
+	var request ChangeAccountPasswordRequestObject
+
+	var body ChangeAccountPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeAccountPassword(ctx, request.(ChangeAccountPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeAccountPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeAccountPasswordResponseObject); ok {
+		if err := validResponse.VisitChangeAccountPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAccountProfile operation middleware
+func (sh *strictHandler) GetAccountProfile(w http.ResponseWriter, r *http.Request) {
+	var request GetAccountProfileRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAccountProfile(ctx, request.(GetAccountProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAccountProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAccountProfileResponseObject); ok {
+		if err := validResponse.VisitGetAccountProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAccountProfile operation middleware
+func (sh *strictHandler) UpdateAccountProfile(w http.ResponseWriter, r *http.Request) {
+	var request UpdateAccountProfileRequestObject
+
+	var body UpdateAccountProfileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAccountProfile(ctx, request.(UpdateAccountProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAccountProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAccountProfileResponseObject); ok {
+		if err := validResponse.VisitUpdateAccountProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // DeleteActivity operation middleware
@@ -15021,6 +16628,32 @@ func (sh *strictHandler) RefreshSession(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RefreshSessionResponseObject); ok {
 		if err := validResponse.VisitRefreshSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAvatar operation middleware
+func (sh *strictHandler) GetAvatar(w http.ResponseWriter, r *http.Request, filename string) {
+	var request GetAvatarRequestObject
+
+	request.Filename = filename
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAvatar(ctx, request.(GetAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAvatarResponseObject); ok {
+		if err := validResponse.VisitGetAvatarResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -16224,6 +17857,32 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListInterests operation middleware
+func (sh *strictHandler) ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams) {
+	var request ListInterestsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListInterests(ctx, request.(ListInterestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInterests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInterestsResponseObject); ok {
+		if err := validResponse.VisitListInterestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteQuestion operation middleware
 func (sh *strictHandler) DeleteQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request DeleteQuestionRequestObject
@@ -17015,6 +18674,65 @@ func (sh *strictHandler) UpdateUser(w http.ResponseWriter, r *http.Request, id U
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateUserResponseObject); ok {
 		if err := validResponse.VisitUpdateUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteUserAvatar operation middleware
+func (sh *strictHandler) DeleteUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
+	var request DeleteUserAvatarRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteUserAvatar(ctx, request.(DeleteUserAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteUserAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteUserAvatarResponseObject); ok {
+		if err := validResponse.VisitDeleteUserAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadUserAvatar operation middleware
+func (sh *strictHandler) UploadUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
+	var request UploadUserAvatarRequestObject
+
+	request.Id = id
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadUserAvatar(ctx, request.(UploadUserAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadUserAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadUserAvatarResponseObject); ok {
+		if err := validResponse.VisitUploadUserAvatarResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

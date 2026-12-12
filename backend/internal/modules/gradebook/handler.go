@@ -326,7 +326,7 @@ func matrixResponse(m Matrix) generated.GradebookMatrix {
 		students[i] = generated.GradebookStudent{
 			User: generated.Participant{
 				Id: student.User.ID, Username: student.User.Username,
-				FullName: student.User.FullName, Email: student.User.Email,
+				FullName: student.User.FullName, Email: participantEmail(student.User.Email),
 			},
 			FinalPercentage: student.Result.FinalPercentage, Letter: letterOf(student.Result),
 			Categories: scores, Cells: cells,
@@ -364,4 +364,13 @@ func studentResponse(v StudentView) generated.StudentGradebook {
 		CourseId: v.CourseID, Weighted: v.Result.Weighted, FinalPercentage: v.Result.FinalPercentage,
 		Letter: letterOf(v.Result), Categories: categories, Items: items,
 	}
+}
+
+// participantEmail is the email of a participant, left out when its user
+// hides it from the caller (iam gives it empty then).
+func participantEmail(email string) *string {
+	if email == "" {
+		return nil
+	}
+	return &email
 }

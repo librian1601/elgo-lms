@@ -560,7 +560,7 @@ func participantResponse(user *Participant) *generated.Participant {
 	if user == nil {
 		return nil
 	}
-	return &generated.Participant{Id: user.ID, Username: user.Username, FullName: user.FullName, Email: user.Email}
+	return &generated.Participant{Id: user.ID, Username: user.Username, FullName: user.FullName, Email: participantEmail(user.Email)}
 }
 
 func reasonResponse(reason string) *generated.SubmitReason {
@@ -626,4 +626,13 @@ func attemptResponse(view AttemptView) generated.Attempt {
 		response.Responses[i] = converted
 	}
 	return response
+}
+
+// participantEmail is the email of a participant, left out when its user
+// hides it from the caller (iam gives it empty then).
+func participantEmail(email string) *string {
+	if email == "" {
+		return nil
+	}
+	return &email
 }

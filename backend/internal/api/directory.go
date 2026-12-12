@@ -10,7 +10,8 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 )
 
-// UserSummaries is the part of iam the directory needs.
+// UserSummaries is the part of iam the directory needs: *iam.Service, which
+// leaves out the emails the caller may not see.
 type UserSummaries interface {
 	ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]iam.UserSummary, error)
 }

@@ -1,13 +1,8 @@
 package theme
 
 import (
-	"bytes"
-	"encoding/binary"
-	"image"
-	_ "image/jpeg" // register JPEG header decoding
-	_ "image/png"  // register PNG header decoding
+	"fmt"
 	"math"
-	"net/http"
 	"net/url"
 	"path"
 	"regexp"
@@ -16,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/imagecheck"
 )
 
 const (
@@ -34,11 +30,10 @@ const (
 	minUIContrastRatio   = 3.0
 )
 
-var (
-	hexColorPattern = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
-	// Strict UUID + raster extension only: blocks traversal, SVG, and arbitrary files.
-	logoFilenamePattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp)$`)
-)
+var hexColorPattern = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+
+// logoLimits bound an uploaded logo.
+var logoLimits = imagecheck.Limits{MaxBytes: MaxLogoSize, MaxDimension: maxLogoDimension}
 
 func validText(s string) bool {
 	return utf8.ValidString(s) && !strings.ContainsRune(s, 0)
@@ -114,8 +109,7 @@ func validateLogoURL(raw string) (string, string) {
 		return "", "must be a valid https URL or uploaded logo path"
 	}
 	if strings.HasPrefix(trimmed, LogoURLPrefix) {
-		filename := strings.TrimPrefix(trimmed, LogoURLPrefix)
-		if !logoFilenamePattern.MatchString(filename) {
+		if _, ok := imagecheck.ParseObjectName(strings.TrimPrefix(trimmed, LogoURLPrefix)); !ok {
 			return "", "must reference a valid uploaded logo asset"
 		}
 		return trimmed, ""
@@ -143,7 +137,7 @@ func ExtractLocalLogoKey(logoURL string) (string, bool) {
 		return "", false
 	}
 	filename := strings.TrimPrefix(logoURL, LogoURLPrefix)
-	if !logoFilenamePattern.MatchString(filename) {
+	if _, ok := imagecheck.ParseObjectName(filename); !ok {
 		return "", false
 	}
 	return LogoStoragePrefix + filename, true
@@ -151,98 +145,21 @@ func ExtractLocalLogoKey(logoURL string) (string, bool) {
 
 // ValidateLogoFilename validates the {filename} path parameter for GET /api/v1/theme/logo/{filename}.
 func ValidateLogoFilename(filename string) (storageKey string, contentType string, err error) {
-	if !logoFilenamePattern.MatchString(filename) {
+	format, ok := imagecheck.ParseObjectName(filename)
+	if !ok {
 		return "", "", apperr.Invalid("filename", "is not a valid logo asset")
 	}
-	switch strings.ToLower(path.Ext(filename)) {
-	case ".png":
-		return LogoStoragePrefix + filename, "image/png", nil
-	case ".jpg":
-		return LogoStoragePrefix + filename, "image/jpeg", nil
-	case ".webp":
-		return LogoStoragePrefix + filename, "image/webp", nil
-	default:
-		return "", "", apperr.Invalid("filename", "is not a supported image format")
-	}
+	return LogoStoragePrefix + filename, format.ContentType, nil
 }
 
-// ValidateLogoImage inspects raw uploaded bytes and guarantees a real PNG, JPEG,
-// or WebP image within size and dimension limits (never SVG or HTML/JS).
-func ValidateLogoImage(data []byte) (ext string, contentType string, err error) {
-	if len(data) == 0 {
-		return "", "", apperr.Invalid("file", "must not be empty")
+// ValidateLogoImage accepts raw only if it is a real PNG, JPEG or WebP image
+// within the logo's size and dimension limits (never SVG, GIF or HTML/JS).
+func ValidateLogoImage(raw []byte) (imagecheck.Image, error) {
+	img, err := imagecheck.Validate(raw, logoLimits)
+	if err != nil {
+		return imagecheck.Image{}, fmt.Errorf("theme.ValidateLogoImage: %w", err)
 	}
-	if len(data) > MaxLogoSize {
-		return "", "", apperr.Invalid("file", "must not be larger than 2 MiB")
-	}
-
-	detected := http.DetectContentType(data)
-	switch detected {
-	case "image/png":
-		cfg, format, decodeErr := image.DecodeConfig(bytes.NewReader(data))
-		if decodeErr != nil || format != "png" || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxLogoDimension || cfg.Height > maxLogoDimension {
-			return "", "", apperr.Invalid("file", "is not a valid PNG image")
-		}
-		return "png", "image/png", nil
-	case "image/jpeg":
-		cfg, format, decodeErr := image.DecodeConfig(bytes.NewReader(data))
-		if decodeErr != nil || format != "jpeg" || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > maxLogoDimension || cfg.Height > maxLogoDimension {
-			return "", "", apperr.Invalid("file", "is not a valid JPEG image")
-		}
-		return "jpg", "image/jpeg", nil
-	case "image/webp":
-		if !validWebPHeader(data) {
-			return "", "", apperr.Invalid("file", "is not a valid WebP image")
-		}
-		return "webp", "image/webp", nil
-	default:
-		return "", "", apperr.Invalid("file", "must be a PNG, JPEG, or WebP image")
-	}
-}
-
-// validWebPHeader verifies RIFF/WEBP container bounds and VP8/VP8L/VP8X chunk
-// dimensions without needing external codecs.
-func validWebPHeader(data []byte) bool {
-	if len(data) < 20 {
-		return false
-	}
-	if string(data[0:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
-		return false
-	}
-	riffSize := binary.LittleEndian.Uint32(data[4:8])
-	if uint64(riffSize)+8 > uint64(len(data)) {
-		return false
-	}
-	chunk := string(data[12:16])
-	switch chunk {
-	case "VP8 ":
-		// Lossy WebP bitstream starts with 3-byte frame tag + 0x9D 0x01 0x2A sync code.
-		if len(data) < 30 || data[23] != 0x9d || data[24] != 0x01 || data[25] != 0x2a {
-			return false
-		}
-		w := int(binary.LittleEndian.Uint16(data[26:28]) & 0x3fff)
-		h := int(binary.LittleEndian.Uint16(data[28:30]) & 0x3fff)
-		return w > 0 && h > 0 && w <= maxLogoDimension && h <= maxLogoDimension
-	case "VP8L":
-		// Lossless WebP starts with 0x2f signature followed by packed 14-bit w-1, h-1.
-		if len(data) < 25 || data[20] != 0x2f {
-			return false
-		}
-		bits := binary.LittleEndian.Uint32(data[21:25])
-		w := int(bits&0x3fff) + 1
-		h := int((bits>>14)&0x3fff) + 1
-		return w > 0 && h > 0 && w <= maxLogoDimension && h <= maxLogoDimension
-	case "VP8X":
-		// Extended WebP stores 24-bit canvas width-1 and height-1 at offsets 24..29.
-		if len(data) < 30 {
-			return false
-		}
-		w := (int(data[24]) | int(data[25])<<8 | int(data[26])<<16) + 1
-		h := (int(data[27]) | int(data[28])<<8 | int(data[29])<<16) + 1
-		return w > 0 && h > 0 && w <= maxLogoDimension && h <= maxLogoDimension
-	default:
-		return false
-	}
+	return img, nil
 }
 
 func validatePalette(prefix string, p Palette, isLight bool, fields map[string]string) Palette {

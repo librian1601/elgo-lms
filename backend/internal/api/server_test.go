@@ -27,8 +27,8 @@ import (
 // rejectAll accepts no token, so no request can reach a protected handler.
 type rejectAll struct{}
 
-func (rejectAll) Authenticate(context.Context, string) (uuid.UUID, error) {
-	return uuid.Nil, apperr.ErrUnauthorized
+func (rejectAll) AuthenticateSession(context.Context, string) (iam.Caller, error) {
+	return iam.Caller{}, apperr.ErrUnauthorized
 }
 
 var pathParam = regexp.MustCompile(`\{[^}]+\}`)
@@ -61,7 +61,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		case iam.AccessOptional:
 			// Without the header the request is anonymous and allowed.
 			headers = headers[1:]
-		case iam.AccessRequired:
+		case iam.AccessRequired, iam.AccessSession:
 			protected++
 		}
 		path := pathParam.ReplaceAllString(route, uuid.NewString())
@@ -82,10 +82,11 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		t.Fatalf("walk: %v", err)
 	}
 	// 58 before the 10 operations of the gradebook, the 3 protected
-	// operations of the theme (getTheme and getThemeLogo are public) and
-	// updateSiteSettings (getSiteSettings is public).
-	if protected != 72 {
-		t.Errorf("protected routes = %d, want 72", protected)
+	// operations of the theme (getTheme and getThemeLogo are public),
+	// updateSiteSettings (getSiteSettings is public) and the 8 protected
+	// operations of pictures, interests and the account (getAvatar is public).
+	if protected != 80 {
+		t.Errorf("protected routes = %d, want 80", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {
