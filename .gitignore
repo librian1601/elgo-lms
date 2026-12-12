@@ -27,3 +27,20 @@ frontend/dist/
 AGENTS.md
 CLAUDE.md
 GEMINI.md
+
+# AI coding assistants & agent configs (local only)
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+skills-lock.json
+.claude/
+.agent/
+.agents/
+.antigravity/
+.gemini/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.mcp.json
