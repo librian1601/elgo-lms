@@ -194,7 +194,7 @@ func (s *Service) TestConnections(ctx context.Context, in installapi.InstallConn
 			report.Storage = invalid.check()
 			return
 		}
-		report.Storage = probeStorage(target)
+		report.Storage = s.probeStorage(ctx, target)
 	})
 	wg.Wait()
 
@@ -237,7 +237,7 @@ func (s *Service) install(ctx context.Context, plan installPlan) (Admin, error) 
 	defer database.close()
 	cache := s.probeRedis(ctx, plan.redis)
 	defer cache.close(s.logger)
-	storageReport := probeStorage(plan.storage)
+	storageReport := s.probeStorage(ctx, plan.storage)
 	if failed := failedChecks(database.report, cache.report, storageReport); failed != nil {
 		if database.report.AlreadyInstalled {
 			return Admin{}, alreadyInstalled()
@@ -268,15 +268,22 @@ func (s *Service) install(ctx context.Context, plan installPlan) (Admin, error) 
 	if err != nil {
 		return Admin{}, err
 	}
-	files, err := storage.NewLocal(plan.storage.localDir, signingSecret)
+	files, err := storage.New(storage.Options{
+		Driver:        plan.storage.driver,
+		LocalDir:      plan.storage.localDir,
+		SigningSecret: signingSecret,
+		S3:            plan.storage.s3,
+	})
 	if err != nil {
 		return Admin{}, fmt.Errorf("installer: open storage: %w", err)
 	}
-	defer func() {
-		if closeErr := files.Close(); closeErr != nil {
-			s.logger.WarnContext(ctx, "close installer storage", slog.Any("error", closeErr))
-		}
-	}()
+	if closer, ok := files.(io.Closer); ok {
+		defer func() {
+			if closeErr := closer.Close(); closeErr != nil {
+				s.logger.WarnContext(ctx, "close installer storage", slog.Any("error", closeErr))
+			}
+		}()
+	}
 	logoURL := ""
 	if plan.logo != nil {
 		if logoURL, err = s.modules.SaveLogo(ctx, files, plan.logo); err != nil {
@@ -369,16 +376,33 @@ func (s *Service) secret() (string, error) {
 // configFile is the elgo.yaml of the installation. Settings taken from the
 // environment stay there and are not copied into the file.
 func (s *Service) configFile(plan installPlan, jwtSecret, signingSecret string) config.File {
+	storageFile := config.StorageFile{
+		Driver:        plan.storage.driver,
+		SigningSecret: signingSecret,
+	}
+	if plan.storage.driver == storage.DriverS3 {
+		forcePathStyle := plan.storage.s3.ForcePathStyle
+		storageFile.S3 = config.S3File{
+			Endpoint:        plan.storage.s3.Endpoint,
+			Region:          plan.storage.s3.Region,
+			Bucket:          plan.storage.s3.Bucket,
+			AccessKeyID:     plan.storage.s3.AccessKeyID,
+			SecretAccessKey: plan.storage.s3.SecretAccessKey,
+			Prefix:          plan.storage.s3.Prefix,
+			ForcePathStyle:  &forcePathStyle,
+		}
+	} else {
+		storageFile.LocalDir = plan.storage.localDir
+	}
+
 	file := config.File{
 		App: config.AppFile{
 			Env:            s.server.AppEnv,
 			Port:           s.server.AppPort,
 			FrontendOrigin: s.server.FrontendOrigin,
 		},
-		JWT: config.JWTFile{Secret: jwtSecret},
-		Storage: config.StorageFile{
-			Driver: storage.DriverLocal, LocalDir: plan.storage.localDir, SigningSecret: signingSecret,
-		},
+		JWT:     config.JWTFile{Secret: jwtSecret},
+		Storage: storageFile,
 	}
 	if plan.appURL != "" {
 		file.App.URL = plan.appURL

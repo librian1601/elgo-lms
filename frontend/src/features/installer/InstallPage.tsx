@@ -251,7 +251,19 @@ function InstallerWorkspace({
       ...current,
       storage: { ...current.storage, ...changes },
     }))
-    clearFieldErrorKeys(['storage', 'storage.driver', 'storage.local_dir'])
+    clearFieldErrorKeys([
+      'storage',
+      'storage.driver',
+      'storage.local_dir',
+      'storage.s3',
+      'storage.s3.endpoint',
+      'storage.s3.region',
+      'storage.s3.bucket',
+      'storage.s3.access_key_id',
+      'storage.s3.secret_access_key',
+      'storage.s3.prefix',
+      'storage.s3.force_path_style',
+    ])
   }
 
   const handleTestConnections = async (): Promise<void> => {

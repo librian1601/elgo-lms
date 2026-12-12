@@ -77,7 +77,7 @@ func TestPlanReportsEveryProblem(t *testing.T) {
 	want := []string{
 		"admin.email", "admin.password", "database.database", "database.host", "database.port", "database.ssl_mode",
 		"database.user", "institution.app_url", "institution.name", "institution.preset_id", "locale", "logo",
-		"redis.addr", "redis.db", "storage.driver",
+		"redis.addr", "redis.db", "storage.s3",
 	}
 	if got := slices.Sorted(maps.Keys(invalid.Fields)); !slices.Equal(got, want) {
 		t.Errorf("fields = %v\nwant     %v", got, want)
@@ -172,13 +172,83 @@ func TestCheckAdminPassword(t *testing.T) {
 func TestResolveStorage(t *testing.T) {
 	t.Parallel()
 
-	if _, v := resolveStorage(installapi.InstallStorageSettings{Driver: installapi.S3}); v == nil || v.code != codeUnsupportedDriver {
-		t.Errorf("s3 = %+v", v)
+	if _, v := resolveStorage(installapi.InstallStorageSettings{Driver: installapi.S3}); v == nil || v.code != codeInvalidSettings || v.fields["s3"] == "" {
+		t.Errorf("s3 without block = %+v", v)
 	}
+	if _, v := resolveStorage(installapi.InstallStorageSettings{
+		Driver: installapi.S3,
+		S3: &installapi.InstallS3Settings{
+			Endpoint: ptr("ftp://minio:9000"),
+			Region:   ptr("bad region"),
+			Bucket:   "",
+			Prefix:   ptr("../escape"),
+		},
+	}); v == nil || v.code != codeInvalidSettings ||
+		v.fields["s3.endpoint"] == "" || v.fields["s3.region"] == "" || v.fields["s3.bucket"] == "" ||
+		v.fields["s3.access_key_id"] == "" || v.fields["s3.secret_access_key"] == "" || v.fields["s3.prefix"] == "" {
+		t.Errorf("invalid s3 fields = %+v", v)
+	}
+
+	s3Target, v := resolveStorage(installapi.InstallStorageSettings{
+		Driver: installapi.S3,
+		S3: &installapi.InstallS3Settings{
+			Endpoint:        ptr("https://minio.local:9000/"),
+			Bucket:          "elgo-uploads",
+			AccessKeyId:     ptr("AKIAEXAMPLE"),
+			SecretAccessKey: ptr("secret-value"),
+			Prefix:          ptr("/campus/"),
+			ForcePathStyle:  ptr(true),
+		},
+	})
+	if v != nil {
+		t.Fatalf("valid s3 = %+v", v)
+	}
+	if s3Target.driver != "s3" || s3Target.s3.Endpoint != "https://minio.local:9000" ||
+		s3Target.s3.Region != "us-east-1" || s3Target.s3.Prefix != "campus" || !s3Target.s3.ForcePathStyle {
+		t.Errorf("s3Target = %+v", s3Target)
+	}
+
 	if _, v := resolveStorage(installapi.InstallStorageSettings{Driver: "ftp"}); v == nil || v.code != codeInvalidSettings {
 		t.Errorf("ftp = %+v", v)
 	}
 	if _, v := resolveStorage(installapi.InstallStorageSettings{Driver: installapi.Local, LocalDir: ptr("up\x00loads")}); v == nil {
 		t.Error("a NUL byte in the directory was accepted")
+	}
+}
+
+func TestConfigFileS3(t *testing.T) {
+	t.Parallel()
+
+	s := newTestService(t, nil)
+	payload := validPayload(t)
+	payload.Storage = installapi.InstallStorageSettings{
+		Driver: installapi.S3,
+		S3: &installapi.InstallS3Settings{
+			Endpoint:        ptr("https://r2.example.com"),
+			Region:          ptr("auto"),
+			Bucket:          "campus-lms",
+			AccessKeyId:     ptr("r2-access-key"),
+			SecretAccessKey: ptr("r2-secret-key"),
+			Prefix:          ptr("media"),
+			ForcePathStyle:  ptr(true),
+		},
+	}
+	plan, err := s.plan(payload, nil)
+	if err != nil {
+		t.Fatalf("plan: %v", err)
+	}
+	file := s.configFile(plan, strings.Repeat("a", 64), strings.Repeat("b", 64))
+	if file.Storage.Driver != "s3" || file.Storage.LocalDir != "" || file.Storage.S3.Bucket != "campus-lms" {
+		t.Errorf("storage file = %+v", file.Storage)
+	}
+	cfg, err := s.env.WithFile(file).Config()
+	if err != nil {
+		t.Fatalf("Config: %v", err)
+	}
+	if cfg.StorageDriver != "s3" || cfg.StorageS3Endpoint != "https://r2.example.com" ||
+		cfg.StorageS3Region != "auto" || cfg.StorageS3Bucket != "campus-lms" ||
+		cfg.StorageS3AccessKeyID != "r2-access-key" || cfg.StorageS3SecretAccessKey != "r2-secret-key" ||
+		cfg.StorageS3Prefix != "media" || !cfg.StorageS3ForcePathStyle {
+		t.Errorf("s3 config mismatch: %+v", cfg)
 	}
 }

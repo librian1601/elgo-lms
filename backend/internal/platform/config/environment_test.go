@@ -33,6 +33,7 @@ func TestEnvironmentLayers(t *testing.T) {
 app:
   port: 9100
   frontend_origin: https://lms.example.edu
+  trusted_proxies: 127.0.0.1,::1,10.0.0.0/8
 database:
   url: postgres://file/db
 redis:
@@ -77,6 +78,9 @@ storage:
 	}
 	if cfg.StorageLocalDir != "/srv/uploads" || cfg.JWTSecret != testSecret {
 		t.Errorf("storage dir = %q", cfg.StorageLocalDir)
+	}
+	if len(cfg.TrustedProxies) != 3 {
+		t.Errorf("TrustedProxies = %v, want 3 entries from elgo.yaml", cfg.TrustedProxies)
 	}
 }
 
@@ -321,5 +325,53 @@ func TestStagedFileDiscard(t *testing.T) {
 	entries, err := os.ReadDir(dir)
 	if err != nil || len(entries) != 0 {
 		t.Errorf("directory after Discard = %d entries, %v", len(entries), err)
+	}
+}
+
+func TestWriteFileAtomicS3RoundTrip(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "elgo.yaml")
+	fps := true
+	db := 0
+	want := File{
+		App:      AppFile{Env: EnvProduction, Port: 8080, FrontendOrigin: "https://lms.example.edu", TrustedProxies: "127.0.0.1/32,::1/128"},
+		Database: DatabaseFile{URL: "postgres://app:secret@db:5432/elgo?sslmode=require"},
+		Redis:    RedisFile{Addr: "cache:6379", DB: &db},
+		JWT:      JWTFile{Secret: testSecret},
+		Storage: StorageFile{
+			Driver:        "s3",
+			SigningSecret: testSecret,
+			S3: S3File{
+				Endpoint:        "https://minio.internal:9000",
+				Region:          "us-east-1",
+				Bucket:          "elgo-bucket",
+				AccessKeyID:     "AKIAEXAMPLE",
+				SecretAccessKey: "super-secret-value",
+				Prefix:          "campus",
+				ForcePathStyle:  &fps,
+			},
+		},
+	}
+	if err := WriteFileAtomic(path, want); err != nil {
+		t.Fatalf("WriteFileAtomic: %v", err)
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("stat mode = %v, %v", info, err)
+	}
+	env, err := ReadEnvironment(Source{ConfigPath: path, LookupEnv: fakeEnv(nil)})
+	if err != nil {
+		t.Fatalf("ReadEnvironment: %v", err)
+	}
+	cfg, err := env.Config()
+	if err != nil {
+		t.Fatalf("Config: %v", err)
+	}
+	if cfg.StorageDriver != "s3" || cfg.StorageS3Bucket != "elgo-bucket" || cfg.StorageS3Endpoint != "https://minio.internal:9000" ||
+		cfg.StorageS3AccessKeyID != "AKIAEXAMPLE" || cfg.StorageS3SecretAccessKey != "super-secret-value" ||
+		cfg.StorageS3Prefix != "campus" || !cfg.StorageS3ForcePathStyle {
+		t.Errorf("cfg S3 mismatch: %+v", cfg)
 	}
 }

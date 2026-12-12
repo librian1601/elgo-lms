@@ -1,7 +1,6 @@
 package installer
 
 import (
-	"net"
 	"net/netip"
 	"sync"
 	"time"
@@ -93,14 +92,4 @@ func clientKey(client string) string {
 		return addr.String()
 	}
 	return prefix.String()
-}
-
-// clientAddress is the address of the connection; like the rate limits of
-// Live Mode, it does not trust forwarding headers.
-func clientAddress(remoteAddr string) string {
-	host, _, err := net.SplitHostPort(remoteAddr)
-	if err != nil {
-		return remoteAddr
-	}
-	return host
 }
