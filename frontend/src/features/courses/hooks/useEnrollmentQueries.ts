@@ -5,6 +5,28 @@ import type { PageParams } from '../api.ts'
 import { courseKeys, useSyncCurrentUser } from './useCourseQueries.ts'
 
 export const PARTICIPANTS_PAGE_SIZE = 20
+export const ENROLMENT_CANDIDATE_MIN_QUERY_LEN = 2
+export const ENROLMENT_CANDIDATE_MAX_RESULTS = 20
+
+/**
+ * Course-scoped candidate search: requires only course:enroll_manage on the
+ * course (no system-wide user:read needed).
+ */
+export function useEnrollmentCandidatesQuery(courseId: string, query: string, offset = 0) {
+  const viewer = useAuthStore((state) => state.user?.id ?? null)
+  const trimmed = query.trim()
+  return useQuery({
+    queryKey: [...courseKeys.enrollments(courseId), 'candidates', viewer, trimmed, offset],
+    queryFn: ({ signal }) =>
+      api.searchEnrollmentCandidates(
+        courseId,
+        { q: trimmed, limit: ENROLMENT_CANDIDATE_MAX_RESULTS, offset },
+        signal,
+      ),
+    enabled: viewer !== null && courseId !== '' && trimmed.length >= ENROLMENT_CANDIDATE_MIN_QUERY_LEN,
+    retry: false,
+  })
+}
 
 /**
  * The participant list. Success also tells the workspace that the server lets

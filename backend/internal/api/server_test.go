@@ -14,6 +14,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
@@ -41,7 +42,8 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 	router := chi.NewRouter()
-	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false), course.NewHandler(nil),
+	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false),
+		cohort.NewHandler(nil), course.NewHandler(nil),
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
 		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
@@ -81,13 +83,11 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk: %v", err)
 	}
-	// 58 before the 10 operations of the gradebook, the 3 protected
-	// operations of the theme (getTheme and getThemeLogo are public),
-	// updateSiteSettings (getSiteSettings is public), the 8 protected
-	// operations of pictures, interests and the account (getAvatar is public),
-	// and the 3 protected operations of CSV bulk user import.
-	if protected != 83 {
-		t.Errorf("protected routes = %d, want 83", protected)
+	// 83 before the 14 protected operations of M6A-05: 5 cohort CRUD, 5 cohort
+	// membership/candidate routes, 3 course cohort-sync routes, and course
+	// enrolment candidate search.
+	if protected != 97 {
+		t.Errorf("protected routes = %d, want 97", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

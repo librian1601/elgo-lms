@@ -13,6 +13,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
@@ -95,6 +96,7 @@ var routeAccess = map[string]iam.Access{
 type (
 	systemHandler     = system.Handler
 	iamHandler        = iam.Handler
+	cohortHandler     = cohort.Handler
 	courseHandler     = course.Handler
 	activityHandler   = activity.Handler
 	assignmentHandler = assignment.Handler
@@ -108,6 +110,7 @@ type (
 type Server struct {
 	*systemHandler
 	*iamHandler
+	*cohortHandler
 	*courseHandler
 	*activityHandler
 	*assignmentHandler
@@ -122,15 +125,15 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 
 // NewServer composes the module handlers. downloads is nil when the object store
 // serves its own signed URLs.
-func NewServer(systemModule *system.Handler, iamModule *iam.Handler, courseModule *course.Handler,
-	activityModule *activity.Handler, assignmentModule *assignment.Handler, quizModule *quiz.Handler,
-	gradebookModule *gradebook.Handler, themeModule *theme.Handler, siteModule *site.Handler,
-	downloads storage.SelfServed) *Server {
+func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModule *cohort.Handler,
+	courseModule *course.Handler, activityModule *activity.Handler, assignmentModule *assignment.Handler,
+	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
+	siteModule *site.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
-		systemHandler: systemModule, iamHandler: iamModule, courseHandler: courseModule,
-		activityHandler: activityModule, assignmentHandler: assignmentModule, quizHandler: quizModule,
-		gradebookHandler: gradebookModule, themeHandler: themeModule, siteHandler: siteModule,
-		downloadHandler: downloadHandler{files: downloads},
+		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
+		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
+		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
+		siteHandler: siteModule, downloadHandler: downloadHandler{files: downloads},
 	}
 }
 

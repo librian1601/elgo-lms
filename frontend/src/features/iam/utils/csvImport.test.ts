@@ -39,11 +39,11 @@ describe('safeCsvCell and escapeCsvField', () => {
 })
 
 describe('buildImportTemplateCsv and buildImportReportCsv', () => {
-  it('builds a UTF-8 BOM template with the canonical required headers', () => {
+  it('builds a UTF-8 BOM template with the canonical headers including optional cohort', () => {
     const template = buildImportTemplateCsv()
     assert.ok(template.startsWith('\uFEFF'))
     const lines = template.slice(1).trim().split('\r\n')
-    assert.equal(lines[0], 'username,firstname,lastname,email,password,role')
+    assert.equal(lines[0], 'username,firstname,lastname,email,password,role,cohort')
     assert.equal(lines.length, 3)
   })
 

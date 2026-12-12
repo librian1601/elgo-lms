@@ -189,9 +189,78 @@ JOIN capabilities c ON c.id = rc.capability_id
 WHERE ra.user_id = @user_id AND c.key = @capability;
 
 -- name: ListUserSummaries :many
-SELECT id, email, username, full_name, is_active, email_visibility
+SELECT id, email, username, full_name, is_active, email_visibility, avatar_storage_key
 FROM users
 WHERE id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
+
+-- name: SearchActiveUserSummaries :many
+-- Searches active (non-suspended, non-deleted) accounts outside exclude_ids.
+-- When see_all_emails is false, email matching is restricted to accounts that
+-- opted into public email visibility ('everyone') or the viewer's own account,
+-- preventing email-enumeration probing.
+SELECT id, email, username, full_name, is_active, email_visibility, avatar_storage_key
+FROM users
+WHERE deleted_at IS NULL
+  AND NOT suspended
+  AND NOT (id = ANY(@exclude_ids::uuid[]))
+  AND (
+      username ILIKE @search_pattern::text
+      OR full_name ILIKE @search_pattern::text
+      OR (
+          (@see_all_emails::boolean OR email_visibility = 'everyone' OR id = @viewer_id)
+          AND email ILIKE @search_pattern::text
+      )
+  )
+ORDER BY full_name ASC, username ASC, id ASC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountActiveUserSummaries :one
+SELECT COUNT(*)
+FROM users
+WHERE deleted_at IS NULL
+  AND NOT suspended
+  AND NOT (id = ANY(@exclude_ids::uuid[]))
+  AND (
+      username ILIKE @search_pattern::text
+      OR full_name ILIKE @search_pattern::text
+      OR (
+          (@see_all_emails::boolean OR email_visibility = 'everyone' OR id = @viewer_id)
+          AND email ILIKE @search_pattern::text
+      )
+  );
+
+-- name: SearchUserSummariesInSet :many
+-- Paginated search restricted to a known set of user IDs (e.g. cohort members).
+SELECT id, email, username, full_name, is_active, email_visibility, avatar_storage_key
+FROM users
+WHERE id = ANY(@ids::uuid[])
+  AND deleted_at IS NULL
+  AND (
+      @search_pattern::text = ''
+      OR username ILIKE @search_pattern::text
+      OR full_name ILIKE @search_pattern::text
+      OR (
+          (@see_all_emails::boolean OR email_visibility = 'everyone' OR id = @viewer_id)
+          AND email ILIKE @search_pattern::text
+      )
+  )
+ORDER BY full_name ASC, username ASC, id ASC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountUserSummariesInSet :one
+SELECT COUNT(*)
+FROM users
+WHERE id = ANY(@ids::uuid[])
+  AND deleted_at IS NULL
+  AND (
+      @search_pattern::text = ''
+      OR username ILIKE @search_pattern::text
+      OR full_name ILIKE @search_pattern::text
+      OR (
+          (@see_all_emails::boolean OR email_visibility = 'everyone' OR id = @viewer_id)
+          AND email ILIKE @search_pattern::text
+      )
+  );
 
 -- name: GrantScopedRole :execrows
 -- Idempotent. Not for the system context, which has its own unique index.

@@ -1,5 +1,6 @@
 import { accountsIdMessages } from './accounts.id.ts'
 import { activitiesIdMessages } from './activities.id.ts'
+import { cohortsIdMessages } from './cohorts.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
 import { installerIdMessages } from './installer.id.ts'
@@ -12,6 +13,7 @@ export const idMessages = {
   ...quizzesIdMessages,
   ...installerIdMessages,
   ...accountsIdMessages,
+  ...cohortsIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',
@@ -497,6 +499,7 @@ export const idMessages = {
   'admin.navGeneral': 'Umum & Bahasa',
   'admin.navTheme': 'Tampilan & Tema',
   'admin.navUsers': 'Pengguna & Peran',
+  'admin.navCohorts': 'Cohort',
   'admin.navCategories': 'Kategori & Kelas',
   'admin.navSystem': 'Status Sistem',
   'admin.general.title': 'Umum & Bahasa',

@@ -135,9 +135,9 @@ function formatCsvLine(cells: readonly string[]): string {
  */
 export function buildImportTemplateCsv(): string {
   const rows: readonly (readonly string[])[] = [
-    ['username', 'firstname', 'lastname', 'email', 'password', 'role'],
-    ['ani.wijaya', 'Ani', 'Wijaya', 'ani.wijaya@example.edu', '', 'student'],
-    ['budi.santoso', 'Budi', 'Santoso', 'budi.santoso@example.edu', 'ChangeMe123!', 'teacher'],
+    ['username', 'firstname', 'lastname', 'email', 'password', 'role', 'cohort'],
+    ['ani.wijaya', 'Ani', 'Wijaya', 'ani.wijaya@example.edu', '', 'student', '2026-ipa-1'],
+    ['budi.santoso', 'Budi', 'Santoso', 'budi.santoso@example.edu', 'ChangeMe123!', 'teacher', ''],
   ]
   return `${UTF8_BOM}${rows.map(formatCsvLine).join('\r\n')}\r\n`
 }

@@ -129,14 +129,26 @@ func TestIntegrationUserImportPreviewAndExecute(t *testing.T) {
 	uGenerated := prefix + "_gen"
 	uFormula := prefix + "_frm"
 
+	// Create matching active cohorts so the CSV cohort column resolves cleanly.
+	cohortIPA := prefix + "-ipa"
+	cohortIPS := prefix + "-ips"
+	cohortFormula := "@" + prefix
+	for _, idNum := range []string{cohortIPA, cohortIPS, cohortFormula} {
+		it.createCohortViaAPI(t, admin, generated.CreateCohortRequest{
+			Name:     "Import Cohort " + idNum,
+			IdNumber: refOf(idNum),
+			Scope:    generated.CohortScopeSystem,
+		})
+	}
+
 	// UTF-8 BOM, reordered/case-insensitive/spaced headers, optional cohort & extra ignored column.
 	csvContent := csvBOM + strings.Join([]string{
 		" Role , EMAIL , Username , FirstName , LastName , Password , Cohort , Department ",
-		fmt.Sprintf("student,%s@example.test,%s,Budi,Santoso,ExplicitPass99!,2026-ipa,Science", uExplicit, strings.ToUpper(uExplicit)),
-		fmt.Sprintf("teacher,%s@example.test,%s,Citra,Dewi,,2026-ips,Arts", uGenerated, uGenerated),
-		fmt.Sprintf(",%s@example.test,%s,\"=HYPERLINK(\"\"http://evil\"\")\",+Formula,-PassWord99!,@cohort,Ignore", uFormula, uFormula),
-		fmt.Sprintf("student,%s@example.test,%s_dup1,Dup,Email,ExplicitPass99!,2026-ipa,Science", uExplicit, prefix),
-		fmt.Sprintf("student,%s_dup2@example.test,%s,Dup,User,ExplicitPass99!,2026-ipa,Science", prefix, uExplicit),
+		fmt.Sprintf("student,%s@example.test,%s,Budi,Santoso,ExplicitPass99!,%s,Science", uExplicit, strings.ToUpper(uExplicit), cohortIPA),
+		fmt.Sprintf("teacher,%s@example.test,%s,Citra,Dewi,,%s,Arts", uGenerated, uGenerated, cohortIPS),
+		fmt.Sprintf(",%s@example.test,%s,\"=HYPERLINK(\"\"http://evil\"\")\",+Formula,-PassWord99!,%s,Ignore", uFormula, uFormula, cohortFormula),
+		fmt.Sprintf("student,%s@example.test,%s_dup1,Dup,Email,ExplicitPass99!,%s,Science", uExplicit, prefix, cohortIPA),
+		fmt.Sprintf("student,%s_dup2@example.test,%s,Dup,User,ExplicitPass99!,%s,Science", prefix, uExplicit, cohortIPA),
 		fmt.Sprintf("student,%s,%s_dbemail,Existing,Email,ExplicitPass99!,,", strings.ToUpper(existing.Email), prefix),
 		fmt.Sprintf("student,%s_dbuser@example.test,%s,Existing,User,ExplicitPass99!,,", prefix, existing.Username),
 		fmt.Sprintf("wizard,%s_badrole@example.test,%s_badrole,Bad,Role,ExplicitPass99!,,", prefix, prefix),
@@ -159,7 +171,7 @@ func TestIntegrationUserImportPreviewAndExecute(t *testing.T) {
 		t.Fatalf("preview summary = total=%d valid=%d error=%d", preview.TotalRows, preview.ValidRows, preview.ErrorRows)
 	}
 	if preview.Rows[0].Status != generated.Valid || preview.Rows[0].WillGeneratePassword ||
-		preview.Rows[0].Username != uExplicit || preview.Rows[0].Cohort == nil || *preview.Rows[0].Cohort != "2026-ipa" {
+		preview.Rows[0].Username != uExplicit || preview.Rows[0].Cohort == nil || *preview.Rows[0].Cohort != cohortIPA {
 		t.Errorf("preview row 0 = %+v", preview.Rows[0])
 	}
 	if preview.Rows[1].Status != generated.Valid || !preview.Rows[1].WillGeneratePassword {
@@ -239,7 +251,7 @@ func TestIntegrationUserImportPreviewAndExecute(t *testing.T) {
 	if csvRows[2][8] != generatedPw {
 		t.Errorf("report_csv row 2 generated_password = %q, want %q", csvRows[2][8], generatedPw)
 	}
-	if csvRows[3][2] != `'=HYPERLINK("http://evil")` || csvRows[3][3] != `'+Formula` || csvRows[3][6] != `'@cohort` {
+	if csvRows[3][2] != `'=HYPERLINK("http://evil")` || csvRows[3][3] != `'+Formula` || csvRows[3][6] != "'"+cohortFormula {
 		t.Errorf("formula injection cells were not escaped: %q", csvRows[3])
 	}
 
@@ -458,6 +470,14 @@ func TestIntegrationUserImport1000Rows(t *testing.T) {
 	it := newIntegration(t, nil)
 	admin := it.login(t, it.createAccount(t, "system_admin").Username).access
 	prefix := uniqueName()[:10]
+	for i := range 5 {
+		idNum := fmt.Sprintf("%s-c%02d", prefix, i)
+		it.createCohortViaAPI(t, admin, generated.CreateCohortRequest{
+			Name:     "Fixture Cohort " + idNum,
+			IdNumber: refOf(idNum),
+			Scope:    generated.CohortScopeSystem,
+		})
+	}
 
 	var fixture bytes.Buffer
 	fixture.WriteString(csvBOM)
@@ -471,8 +491,8 @@ func TestIntegrationUserImport1000Rows(t *testing.T) {
 		if i%2 == 1 {
 			password = "" // exercise generated passwords on half of the 1,000 rows
 		}
-		fmt.Fprintf(&fixture, "%s_%04d,User%04d,Fixture,%s_%04d@example.test,%s,%s,cohort-%02d\n",
-			prefix, i, i, prefix, i, password, role, i%5)
+		fmt.Fprintf(&fixture, "%s_%04d,User%04d,Fixture,%s_%04d@example.test,%s,%s,%s-c%02d\n",
+			prefix, i, i, prefix, i, password, role, prefix, i%5)
 	}
 
 	preview := decode[generated.UserImportPreviewResponse](t,

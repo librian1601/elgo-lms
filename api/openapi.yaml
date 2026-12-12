@@ -15,6 +15,8 @@ tags:
     description: Sessions and the current user
   - name: Users
     description: User administration
+  - name: Cohorts
+    description: System and category user cohorts and course cohort syncs
   - name: Account
     description: The signed-in user's own account
   - name: Roles
@@ -289,10 +291,12 @@ paths:
         Requires `user:manage`. Parses and validates a UTF-8 CSV file (UTF-8 BOM
         tolerated, up to 2 MiB and 1,000 data rows) without writing anything to
         the database. Required headers (case-insensitive, any order): `username`,
-        `firstname`, `lastname`, `email`, `password`, `role`. Extra columns such
-        as `cohort` are accepted and ignored for now. Assigning any role requires
-        `role:assign`; assigning `system_admin` additionally requires the caller
-        to hold `system_admin` in the system context.
+        `firstname`, `lastname`, `email`, `password`, `role`. An optional
+        `cohort` column matches active cohorts by `id_number`
+        (case-insensitive); unknown cohorts or cohorts outside the caller's
+        `cohort:manage` scope are flagged as row errors. Assigning any role
+        requires `role:assign`; assigning `system_admin` additionally requires
+        the caller to hold `system_admin` in the system context.
       security:
         - bearerAuth: []
       requestBody:
@@ -329,10 +333,13 @@ paths:
         batches. Rows whose `password` column is blank receive a strong random
         password with `force_password_change` enabled; each generated password is
         returned once in the response and inside `report_csv`, and is never
-        stored in plain text or logged. Duplicate accounts are reported as
-        `skipped`; invalid or forbidden rows are reported as `failed` and never
-        silently downgraded. `report_csv` is a formula-injection-safe UTF-8 CSV
-        (with BOM) ready for download.
+        stored in plain text or logged. When the optional `cohort` column is
+        populated, created users are added to the matching active cohort (by
+        `id_number`, case-insensitive) and automatically synced into courses
+        linked to that cohort. Duplicate accounts are reported as `skipped`;
+        invalid or forbidden rows are reported as `failed` and never silently
+        downgraded. `report_csv` is a formula-injection-safe UTF-8 CSV (with
+        BOM) ready for download.
       security:
         - bearerAuth: []
       requestBody:
@@ -839,6 +846,403 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts:
+    get:
+      tags:
+        - Cohorts
+      operationId: listCohorts
+      summary: List cohorts
+      description: >-
+        Lists cohorts visible to the caller. Requires `cohort:view` in the
+        system or a category context, or — when `course_id` is provided —
+        `course:enroll_manage` and `cohort:view` on that course (returning
+        visible system cohorts and visible cohorts in the course's category
+        chain). `include_hidden=true` reveals hidden cohorts only in contexts
+        where the caller holds `cohort:manage`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CohortScope"
+        - name: category_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: course_id
+          in: query
+          required: false
+          description: >-
+            When set, restricts results to cohorts eligible to be synced with
+            this course (system cohorts plus category cohorts in the course's
+            category and ancestor categories).
+          schema:
+            type: string
+            format: uuid
+        - name: include_hidden
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive substring filter on cohort name or ID number.
+          schema:
+            type: string
+            maxLength: 200
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of cohorts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CohortList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Cohorts
+      operationId: createCohort
+      summary: Create a cohort
+      description: >-
+        Requires `cohort:manage` in the system context (for `scope=system`) or
+        in the target category context (for `scope=category`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCohortRequest"
+      responses:
+        "201":
+          description: Cohort created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cohort"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+    get:
+      tags:
+        - Cohorts
+      operationId: getCohort
+      summary: Get a cohort
+      description: >-
+        Requires `cohort:view` in the cohort's context, or `cohort:manage` when
+        the cohort is hidden.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The cohort
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cohort"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Cohorts
+      operationId: updateCohort
+      summary: Update a cohort
+      description: >-
+        Requires `cohort:manage` in the cohort's context (and in the destination
+        context if `scope` or `category_id` changes). Moving a cohort out of a
+        category that has linked course syncs returns 409 (`cohort_in_use_by_sync`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCohortRequest"
+      responses:
+        "200":
+          description: Cohort updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cohort"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Cohorts
+      operationId: deleteCohort
+      summary: Delete a cohort
+      description: >-
+        Soft-deletes the cohort and removes all of its course cohort syncs.
+        After commit, enrolments created exclusively by those syncs are removed
+        (or reassigned if another linked cohort covers the user); manual and
+        self-enrol enrolments are never touched. Requires `cohort:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Cohort deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}/members:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+    get:
+      tags:
+        - Cohorts
+      operationId: listCohortMembers
+      summary: List members of a cohort
+      description: >-
+        Requires `cohort:view` in the cohort's context (or `cohort:manage` for
+        hidden cohorts). Respects each user's `email_visibility`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive substring filter on username, full name, or visible email.
+          schema:
+            type: string
+            maxLength: 200
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of cohort members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CohortMemberList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Cohorts
+      operationId: addCohortMembers
+      summary: Add members to a cohort in bulk
+      description: >-
+        Requires `cohort:manage` in the cohort's context. Existing members are
+        idempotently skipped. After commit, newly added active members are
+        automatically enrolled into all courses synced with this cohort.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkCohortMembersRequest"
+      responses:
+        "200":
+          description: Members added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddCohortMembersResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}/members/remove:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+    post:
+      tags:
+        - Cohorts
+      operationId: removeCohortMembers
+      summary: Remove members from a cohort in bulk
+      description: >-
+        Requires `cohort:manage` in the cohort's context. After commit,
+        course enrolments created by this cohort's syncs are removed (or
+        reassigned if another synced cohort still covers the user); manual and
+        self-enrol enrolments are never removed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkCohortMembersRequest"
+      responses:
+        "200":
+          description: Members removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoveCohortMembersResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}/members/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Cohorts
+      operationId: removeCohortMember
+      summary: Remove one member from a cohort
+      description: >-
+        Requires `cohort:manage` in the cohort's context. Triggers the same
+        post-commit course sync cleanup as bulk removal.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Member removed
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}/candidates:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+    get:
+      tags:
+        - Cohorts
+      operationId: searchCohortCandidates
+      summary: Search active users eligible to join a cohort
+      description: >-
+        Requires `cohort:manage` in the cohort's context (does not require
+        system-wide `user:read`). Excludes suspended accounts and users already
+        in the cohort. Requires at least 2 characters in `q`, returns at most 20
+        users per page, respects `email_visibility`, and is rate-limited (429).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Required search query (at least 2 characters).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 20
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Matching candidate users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserCandidateList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -1540,6 +1944,177 @@ paths:
       responses:
         "204":
           description: Unenrolled
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/enrolments/candidates:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Enrolments
+      operationId: searchEnrollmentCandidates
+      summary: Search active users who can be enrolled into a course
+      description: >-
+        Requires `course:enroll_manage` on the course (does not require
+        system-wide `user:read`). Returns active, non-suspended users who are
+        not yet enrolled in the course. Requires at least 2 characters in `q`,
+        returns at most 20 users per page, respects `email_visibility`, and is
+        rate-limited per user and course (429).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Required search query on username, full name, or visible email (at least 2 characters).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 20
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Matching candidate users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserCandidateList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/cohort-syncs:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Cohorts
+      operationId: listCourseCohortSyncs
+      summary: List cohorts synced to a course
+      description: Requires `course:enroll_manage` on the course.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Cohort sync links on this course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseCohortSyncList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Cohorts
+      operationId: createCourseCohortSync
+      summary: Link a cohort to a course (Cohort Sync Enrolment)
+      description: >-
+        Requires `course:enroll_manage` on the course and `cohort:view` (or
+        `cohort:manage` for hidden cohorts). System cohorts and category cohorts
+        in the course's category or an ancestor category are eligible. After
+        commit, all active members of the cohort who are not yet enrolled are
+        enrolled idempotently with `enrol_method = cohort_sync`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourseCohortSyncRequest"
+      responses:
+        "201":
+          description: Cohort sync created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseCohortSync"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/cohort-syncs/{syncId}:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: syncId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Cohorts
+      operationId: deleteCourseCohortSync
+      summary: Unlink a cohort sync from a course
+      description: >-
+        Requires `course:enroll_manage` on the course. Removes the sync link
+        and, after commit, unenrols only users enrolled via this sync (or
+        reassigns them if another cohort sync on this course still covers them).
+        Manual and self-enrol enrolments are never touched.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Cohort sync removed
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3702,6 +4277,13 @@ components:
       schema:
         type: string
         format: uuid
+    CohortId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     CourseId:
       name: id
       in: path
@@ -4986,9 +5568,11 @@ components:
       enum:
         - manual
         - self_enrol_key
+        - cohort_sync
       x-enum-varnames:
         - EnrolMethodManual
         - EnrolMethodSelfEnrolKey
+        - EnrolMethodCohortSync
 
     Participant:
       type: object
@@ -5010,6 +5594,9 @@ components:
           description: >-
             Left out when the user hides their email (`email_visibility` is
             `hidden`), unless the caller is that user or holds `user:read`.
+        avatar_url:
+          type: string
+          description: Present when the user has a profile picture.
 
     Enrollment:
       type: object
@@ -5039,6 +5626,10 @@ components:
           $ref: "#/components/schemas/EnrollmentStatus"
         enrol_method:
           $ref: "#/components/schemas/EnrolMethod"
+        cohort_sync_id:
+          type: string
+          format: uuid
+          description: Present when `enrol_method` is `cohort_sync`.
         enrolled_by:
           type: string
           format: uuid
@@ -5101,6 +5692,351 @@ components:
         enrollment_key:
           type: string
           maxLength: 128
+
+    UserCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - full_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        full_name:
+          type: string
+        email:
+          type: string
+          description: >-
+            Left out unless `email_visibility` is `everyone`, the user is the
+            caller, or the caller holds `user:read` in the system context.
+        avatar_url:
+          type: string
+          description: Present when the user has a profile picture.
+
+    UserCandidateList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserCandidate"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CohortScope:
+      type: string
+      enum:
+        - system
+        - category
+      x-enum-varnames:
+        - CohortScopeSystem
+        - CohortScopeCategory
+
+    Cohort:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - scope
+        - visible
+        - member_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        id_number:
+          type: string
+          description: Unique identifier among active cohorts (case-insensitive); matches CSV `cohort` column.
+        description:
+          type: string
+          description: Sanitized HTML description.
+        scope:
+          $ref: "#/components/schemas/CohortScope"
+        category_id:
+          type: string
+          format: uuid
+          description: Present when `scope` is `category`.
+        visible:
+          type: boolean
+        member_count:
+          type: integer
+          format: int64
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CohortList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Cohort"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateCohortRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - scope
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        id_number:
+          type: string
+          maxLength: 100
+          description: Optional unique identifier used to match the CSV `cohort` column.
+        description:
+          type: string
+          maxLength: 10000
+          description: Optional HTML description (sanitized on write).
+        scope:
+          $ref: "#/components/schemas/CohortScope"
+        category_id:
+          type: string
+          format: uuid
+          description: Required when `scope` is `category`; must be omitted when `scope` is `system`.
+        visible:
+          type: boolean
+          default: true
+
+    UpdateCohortRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        id_number:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: null or empty string clears the ID number.
+        description:
+          type: string
+          maxLength: 10000
+        scope:
+          $ref: "#/components/schemas/CohortScope"
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Required when changing `scope` to `category`; null when changing `scope` to `system`.
+        visible:
+          type: boolean
+
+    CohortMember:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - username
+        - full_name
+        - is_active
+        - added_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        full_name:
+          type: string
+        email:
+          type: string
+          description: >-
+            Left out unless `email_visibility` is `everyone`, the user is the
+            caller, or the caller holds `user:read` in the system context.
+        avatar_url:
+          type: string
+          description: Present when the user has a profile picture.
+        is_active:
+          type: boolean
+        added_at:
+          type: string
+          format: date-time
+
+    CohortMemberList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CohortMember"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    BulkCohortMembersRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - user_ids
+      properties:
+        user_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+
+    AddCohortMembersResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - added_count
+        - already_member_count
+        - added_user_ids
+      properties:
+        added_count:
+          type: integer
+          minimum: 0
+        already_member_count:
+          type: integer
+          minimum: 0
+        added_user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    RemoveCohortMembersResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - removed_count
+        - removed_user_ids
+      properties:
+        removed_count:
+          type: integer
+          minimum: 0
+        removed_user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    CourseCohortSync:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - cohort_id
+        - cohort_name
+        - cohort_scope
+        - member_count
+        - role_slug
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        cohort_id:
+          type: string
+          format: uuid
+        cohort_name:
+          type: string
+        cohort_id_number:
+          type: string
+        cohort_scope:
+          $ref: "#/components/schemas/CohortScope"
+        cohort_category_id:
+          type: string
+          format: uuid
+        member_count:
+          type: integer
+          format: int64
+        role_slug:
+          $ref: "#/components/schemas/CourseRole"
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+
+    CourseCohortSyncList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourseCohortSync"
+
+    CreateCourseCohortSyncRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - cohort_id
+      properties:
+        cohort_id:
+          type: string
+          format: uuid
+        role_slug:
+          $ref: "#/components/schemas/CourseRole"
+          description: Defaults to `student`.
 
     ActivityKind:
       type: string

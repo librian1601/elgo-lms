@@ -31,6 +31,8 @@ const ROW_ERROR_KEYS: Readonly<Record<string, TranslationKey>> = {
   invalid_password: 'users.import.rowErr.invalid_password',
   invalid_role: 'users.import.rowErr.invalid_role',
   forbidden_role: 'users.import.rowErr.forbidden_role',
+  unknown_cohort: 'users.import.rowErr.unknown_cohort',
+  forbidden_cohort: 'users.import.rowErr.forbidden_cohort',
   duplicate_in_file: 'users.import.rowErr.duplicate_in_file',
   already_exists: 'users.import.rowErr.already_exists',
 }
@@ -196,6 +198,7 @@ export function ImportPreviewTable({ rows, validCount, errorCount }: ImportPrevi
               <TableHeaderCell>{t('users.import.colUser')}</TableHeaderCell>
               <TableHeaderCell>{t('users.import.colEmail')}</TableHeaderCell>
               <TableHeaderCell>{t('users.import.colRole')}</TableHeaderCell>
+              <TableHeaderCell>{t('users.import.colCohort')}</TableHeaderCell>
               <TableHeaderCell>{t('users.import.colPassword')}</TableHeaderCell>
               <TableHeaderCell>{t('users.import.colStatus')}</TableHeaderCell>
               <TableHeaderCell>{t('users.import.colDetails')}</TableHeaderCell>
@@ -203,7 +206,7 @@ export function ImportPreviewTable({ rows, validCount, errorCount }: ImportPrevi
           </TableHead>
           <TableBody>
             {pageRows.length === 0 ? (
-              <TableEmpty colSpan={7} message={t('users.import.emptyFilter')} />
+              <TableEmpty colSpan={8} message={t('users.import.emptyFilter')} />
             ) : (
               pageRows.map((row) => {
                 const fullName = `${row.first_name} ${row.last_name}`.trim()
@@ -235,6 +238,23 @@ export function ImportPreviewTable({ rows, validCount, errorCount }: ImportPrevi
                         <span className="font-mono text-xs text-foreground">{row.role}</span>
                       ) : (
                         t('users.import.noRole')
+                      )}
+                    </TableCell>
+                    <TableCell className="text-text-muted">
+                      {row.cohort !== undefined && row.cohort !== '' ? (
+                        <span
+                          className={cn(
+                            'font-mono text-xs',
+                            row.error_code === 'unknown_cohort' ||
+                              row.error_code === 'forbidden_cohort'
+                              ? 'font-medium text-danger-foreground'
+                              : 'text-foreground',
+                          )}
+                        >
+                          {row.cohort}
+                        </span>
+                      ) : (
+                        '—'
                       )}
                     </TableCell>
                     <TableCell className="text-xs text-text-muted">
@@ -403,13 +423,14 @@ export function ImportResultsTable({
               <TableHeaderCell>{t('users.import.colUser')}</TableHeaderCell>
               <TableHeaderCell>{t('users.import.colEmail')}</TableHeaderCell>
               <TableHeaderCell>{t('users.import.colRole')}</TableHeaderCell>
+              <TableHeaderCell>{t('users.import.colCohort')}</TableHeaderCell>
               <TableHeaderCell>{t('users.import.colStatus')}</TableHeaderCell>
               <TableHeaderCell>{t('users.import.colCredentials')}</TableHeaderCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {pageRows.length === 0 ? (
-              <TableEmpty colSpan={6} message={t('users.import.emptyFilter')} />
+              <TableEmpty colSpan={7} message={t('users.import.emptyFilter')} />
             ) : (
               pageRows.map((row) => {
                 const fullName = `${row.first_name} ${row.last_name}`.trim()
@@ -458,6 +479,13 @@ export function ImportResultsTable({
                         <span className="font-mono text-xs text-foreground">{row.role}</span>
                       ) : (
                         t('users.import.noRole')
+                      )}
+                    </TableCell>
+                    <TableCell className="text-text-muted">
+                      {row.cohort !== undefined && row.cohort !== '' ? (
+                        <span className="font-mono text-xs text-foreground">{row.cohort}</span>
+                      ) : (
+                        '—'
                       )}
                     </TableCell>
                     <TableCell>

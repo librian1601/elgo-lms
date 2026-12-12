@@ -146,7 +146,7 @@ export const accountsIdMessages = {
   'users.import.stepsAria': 'Tahapan impor pengguna CSV',
   'users.import.formatTitle': 'Format berkas CSV',
   'users.import.formatDescription':
-    'Kolom wajib: username, firstname, lastname, email, password, role (urutan bebas, tidak peka huruf besar/kecil, UTF-8 dengan atau tanpa BOM). Biarkan kolom password kosong untuk membuat kata sandi acak otomatis. Maksimal 2 MB dan 1.000 baris data.',
+    'Kolom wajib: username, firstname, lastname, email, password, role; kolom opsional: cohort (dicocokkan dengan kode ID cohort aktif, tidak peka huruf besar/kecil, dan otomatis menyinkronkan ke kelas terkait). Urutan kolom bebas, UTF-8 dengan atau tanpa BOM. Biarkan kolom password kosong untuk kata sandi acak otomatis. Maksimal 2 MB dan 1.000 baris data.',
   'users.import.downloadTemplate': 'Unduh contoh template CSV',
   'users.import.dropzoneLabel': 'Berkas CSV pengguna',
   'users.import.dropzonePrompt': 'Seret berkas .csv ke sini, atau pilih dari perangkat Anda.',
@@ -188,6 +188,7 @@ export const accountsIdMessages = {
   'users.import.colUser': 'Pengguna',
   'users.import.colEmail': 'Email',
   'users.import.colRole': 'Peran',
+  'users.import.colCohort': 'Cohort',
   'users.import.colPassword': 'Kata sandi',
   'users.import.colStatus': 'Status',
   'users.import.colDetails': 'Keterangan',
@@ -237,6 +238,8 @@ export const accountsIdMessages = {
   'users.import.rowErr.invalid_password': 'Kata sandi harus 8–128 karakter',
   'users.import.rowErr.invalid_role': 'Peran tidak dikenal',
   'users.import.rowErr.forbidden_role': 'Tidak berwenang menetapkan peran ini',
+  'users.import.rowErr.unknown_cohort': 'Kode ID cohort tidak ditemukan',
+  'users.import.rowErr.forbidden_cohort': 'Tidak berwenang menambahkan ke cohort ini',
   'users.import.rowErr.duplicate_in_file': 'Duplikat di dalam berkas CSV',
   'users.import.rowErr.already_exists': 'Akun sudah terdaftar di sistem',
 } as const

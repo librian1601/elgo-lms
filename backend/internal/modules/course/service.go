@@ -60,10 +60,14 @@ type Querier interface {
 	ListEnrollments(ctx context.Context, courseID uuid.UUID, page Page) ([]Enrollment, int64, error)
 	GetEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) (Enrollment, error)
 	GetEnrollmentByUser(ctx context.Context, courseID, userID uuid.UUID) (Enrollment, error)
+	ListEnrolledUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
 	CreateEnrollment(ctx context.Context, enrollment Enrollment) (Enrollment, error)
 	UpdateEnrollment(ctx context.Context, enrollment Enrollment) (Enrollment, error)
 	DeleteEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) error
+	ListEnrollmentsByCohortSync(ctx context.Context, courseID, cohortSyncID uuid.UUID) ([]Enrollment, error)
+	ListEnrollmentsByCohortSyncAndUsers(ctx context.Context, courseID, cohortSyncID uuid.UUID, userIDs []uuid.UUID) ([]Enrollment, error)
+	ReassignCohortSyncEnrollment(ctx context.Context, courseID, enrollmentID, newCohortSyncID uuid.UUID, roleSlug string) (Enrollment, error)
 
 	// GrantCourseRole and RevokeCourseRole work inside InTx only.
 	GrantCourseRole(ctx context.Context, userID, courseID uuid.UUID, roleSlug string) error
@@ -86,6 +90,7 @@ type Authorizer interface {
 // Directory looks users up. Unknown and deleted users are absent from the result.
 type Directory interface {
 	Participants(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Participant, error)
+	SearchCandidates(ctx context.Context, query string, excludeIDs []uuid.UUID, limit, offset int) ([]Participant, int64, error)
 }
 
 // Publisher is satisfied by *eventbus.Bus.

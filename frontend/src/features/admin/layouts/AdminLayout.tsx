@@ -1,4 +1,4 @@
-import { Activity, FolderTree, Globe, Palette, Users } from 'lucide-react'
+import { Activity, FolderTree, Globe, Palette, Users, UsersRound } from 'lucide-react'
 import { useMemo } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useContextualSidebar } from '../../../components/layout/contextualSidebarContext.ts'
@@ -23,6 +23,7 @@ export function AdminLayout() {
   const canManageSystem = useHasCapability('system:manage')
   const canReadUsers = useHasCapability('user:read')
   const canManageUsersOrRoles = useHasAnyCapability(['user:manage', 'role:assign'])
+  const canViewCohorts = useHasAnyCapability(['cohort:view', 'cohort:manage'])
   const canManageCategories = useHasCapability('category:manage')
   const canAccessAdmin = useHasAnyCapability(ADMIN_HUB_CAPABILITIES)
 
@@ -92,6 +93,17 @@ export function AdminLayout() {
               </NavLink>
             )}
 
+            {canViewCohorts && (
+              <NavLink
+                to="/admin/cohorts"
+                onClick={onNavigate}
+                className={({ isActive }) => itemClass(isActive)}
+              >
+                <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('admin.navCohorts')}</span>
+              </NavLink>
+            )}
+
             {canManageCategories && (
               <NavLink
                 to="/admin/categories"
@@ -127,6 +139,7 @@ export function AdminLayout() {
       canAccessAdmin,
       canManageCategories,
       canManageSystem,
+      canViewCohorts,
       isGeneralRoute,
       showUsersSection,
       slotContext,

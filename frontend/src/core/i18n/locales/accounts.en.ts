@@ -144,7 +144,7 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'users.import.stepsAria': 'CSV user import steps',
   'users.import.formatTitle': 'CSV file format',
   'users.import.formatDescription':
-    'Required columns: username, firstname, lastname, email, password, role (any column order, case-insensitive, UTF-8 with or without BOM). Leave password blank to generate a strong random password automatically. Maximum 2 MB and 1,000 data rows.',
+    'Required columns: username, firstname, lastname, email, password, role; optional column: cohort (matched case-insensitively against an active cohort’s ID number and automatically synced into linked courses). Any column order, UTF-8 with or without BOM. Leave password blank to generate a strong random password automatically. Maximum 2 MB and 1,000 data rows.',
   'users.import.downloadTemplate': 'Download CSV template',
   'users.import.dropzoneLabel': 'Users CSV file',
   'users.import.dropzonePrompt': 'Drag a .csv file here, or choose one from your device.',
@@ -186,6 +186,7 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'users.import.colUser': 'User',
   'users.import.colEmail': 'Email',
   'users.import.colRole': 'Role',
+  'users.import.colCohort': 'Cohort',
   'users.import.colPassword': 'Password',
   'users.import.colStatus': 'Status',
   'users.import.colDetails': 'Details',
@@ -235,6 +236,8 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'users.import.rowErr.invalid_password': 'Password must be 8–128 characters',
   'users.import.rowErr.invalid_role': 'Unknown role',
   'users.import.rowErr.forbidden_role': 'Not permitted to assign this role',
+  'users.import.rowErr.unknown_cohort': 'Cohort ID number not found',
+  'users.import.rowErr.forbidden_cohort': 'Not permitted to add users to this cohort',
   'users.import.rowErr.duplicate_in_file': 'Duplicate inside CSV file',
   'users.import.rowErr.already_exists': 'Account already exists',
 } as const
