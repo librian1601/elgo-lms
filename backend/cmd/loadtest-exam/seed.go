@@ -88,12 +88,12 @@ func bootstrapAdmin(ctx context.Context, env *environment, jwtSecret, email, pas
 	}()
 	repository := iam.NewRepository(env.pool)
 	checker := rbac.NewChecker(repository, rbac.NewRedisCache(env.redis), nil, logger)
-	service, err := iam.NewService(ctx, repository, checker, bus, iam.NewTokenIssuer(jwtSecret, time.Hour), time.Hour, logger)
+	service, err := iam.NewService(ctx, repository, checker, bus, nil, iam.NewTokenIssuer(jwtSecret, time.Hour), time.Hour, logger)
 	if err != nil {
 		return fmt.Errorf("bootstrap admin: %w", err)
 	}
 	_, err = service.EnsureAdmin(ctx, iam.NewUser{
-		Email: email, Username: "loadtest-admin", FullName: "Load Test Admin", Password: password,
+		Email: email, Username: "loadtest-admin", FirstName: "Load Test", LastName: "Admin", Password: password,
 	})
 	if err != nil {
 		return fmt.Errorf("bootstrap admin: %w", err)
@@ -271,7 +271,7 @@ func (s *seeder) students(ctx context.Context, courseID uuid.UUID, password stri
 		var user generated.UserDetail
 		err := s.call(ctx, http.MethodPost, "/api/v1/users", s.admin, generated.CreateUserRequest{
 			Email: st.Username + "@loadtest.invalid", Username: st.Username,
-			FullName: fmt.Sprintf("Load Test Student %d", i+1), Password: password,
+			FirstName: "Load Test", LastName: fmt.Sprintf("Student %d", i+1), Password: &password,
 		}, &user)
 		if err != nil {
 			return fmt.Errorf("create student %d: %w", i, err)

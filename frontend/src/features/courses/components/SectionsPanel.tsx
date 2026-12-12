@@ -20,6 +20,8 @@ export interface SectionsPanelProps {
   readonly sections: readonly Section[]
   readonly canEdit: boolean
   readonly canManageActivities: boolean
+  /** Shows an "enable Edit mode" empty-state hint when the viewer can edit this course. */
+  readonly canEnableEditHint?: boolean
 }
 
 const NO_ACTIVITIES: readonly Activity[] = Object.freeze([])
@@ -58,6 +60,7 @@ export function SectionsPanel({
   sections,
   canEdit,
   canManageActivities,
+  canEnableEditHint = false,
 }: SectionsPanelProps) {
   const { t, locale, formatNumber } = useI18n()
   const { remove, reorder } = useSectionMutations(courseId)
@@ -124,7 +127,11 @@ export function SectionsPanel({
 
       {ordered.length === 0 ? (
         <p className="rounded-md border border-border bg-surface px-6 py-8 text-sm text-text-muted shadow-card">
-          {canEdit ? t('course.sections.emptyTeacher') : t('course.sections.emptyStudent')}
+          {canEdit
+            ? t('course.sections.emptyTeacher')
+            : canEnableEditHint
+              ? t('course.sections.emptyEditHint')
+              : t('course.sections.emptyStudent')}
         </p>
       ) : (
         <ol className="space-y-4">

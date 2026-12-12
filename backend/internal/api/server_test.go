@@ -14,6 +14,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
@@ -27,8 +28,8 @@ import (
 // rejectAll accepts no token, so no request can reach a protected handler.
 type rejectAll struct{}
 
-func (rejectAll) Authenticate(context.Context, string) (uuid.UUID, error) {
-	return uuid.Nil, apperr.ErrUnauthorized
+func (rejectAll) AuthenticateSession(context.Context, string) (iam.Caller, error) {
+	return iam.Caller{}, apperr.ErrUnauthorized
 }
 
 var pathParam = regexp.MustCompile(`\{[^}]+\}`)
@@ -41,7 +42,8 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 	router := chi.NewRouter()
-	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false), course.NewHandler(nil),
+	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false),
+		cohort.NewHandler(nil), course.NewHandler(nil),
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
 		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
@@ -61,7 +63,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		case iam.AccessOptional:
 			// Without the header the request is anonymous and allowed.
 			headers = headers[1:]
-		case iam.AccessRequired:
+		case iam.AccessRequired, iam.AccessSession:
 			protected++
 		}
 		path := pathParam.ReplaceAllString(route, uuid.NewString())
@@ -81,11 +83,11 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk: %v", err)
 	}
-	// 58 before the 10 operations of the gradebook, the 3 protected
-	// operations of the theme (getTheme and getThemeLogo are public) and
-	// updateSiteSettings (getSiteSettings is public).
-	if protected != 72 {
-		t.Errorf("protected routes = %d, want 72", protected)
+	// 83 before the 14 protected operations of M6A-05: 5 cohort CRUD, 5 cohort
+	// membership/candidate routes, 3 course cohort-sync routes, and course
+	// enrolment candidate search.
+	if protected != 97 {
+		t.Errorf("protected routes = %d, want 97", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

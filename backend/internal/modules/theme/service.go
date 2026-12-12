@@ -14,6 +14,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/imagecheck"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
@@ -239,7 +240,7 @@ func (s *Service) Reset(ctx context.Context, actorID uuid.UUID) (Config, error) 
 }
 
 // UploadLogo validates a raster logo (PNG, JPEG, WebP up to 2 MiB) and stores
-// it in platform/storage under a fresh UUIDv7 filename.
+// it in platform/storage under a fresh random filename.
 func (s *Service) UploadLogo(ctx context.Context, actorID uuid.UUID, r io.Reader) (LogoUpload, error) {
 	if err := s.AuthorizeManage(ctx, actorID); err != nil {
 		return LogoUpload{}, err
@@ -256,28 +257,26 @@ func (s *Service) UploadLogo(ctx context.Context, actorID uuid.UUID, r io.Reader
 }
 
 // SaveLogo validates a raster logo (PNG, JPEG, WebP up to 2 MiB) and stores it
-// in files under a fresh UUIDv7 filename. The web installer uses it too.
+// in files under a fresh random filename. The web installer uses it too.
 func SaveLogo(ctx context.Context, files Files, raw []byte) (LogoUpload, error) {
-	ext, contentType, err := ValidateLogoImage(raw)
+	img, err := ValidateLogoImage(raw)
 	if err != nil {
 		return LogoUpload{}, err
 	}
-
-	assetID, err := uuid.NewV7()
+	filename, err := imagecheck.ObjectName(img.Format)
 	if err != nil {
-		return LogoUpload{}, fmt.Errorf("theme.SaveLogo: generate id: %w", err)
+		return LogoUpload{}, fmt.Errorf("theme.SaveLogo: %w", err)
 	}
-	filename := assetID.String() + "." + ext
 	key := LogoStoragePrefix + filename
 
-	info, err := files.Put(ctx, key, bytes.NewReader(raw), int64(len(raw)), contentType)
+	info, err := files.Put(ctx, key, bytes.NewReader(raw), int64(len(raw)), img.ContentType)
 	if err != nil {
 		return LogoUpload{}, fmt.Errorf("theme.SaveLogo: store file: %w", err)
 	}
 
 	return LogoUpload{
 		LogoURL:     LogoURLPrefix + filename,
-		ContentType: contentType,
+		ContentType: img.ContentType,
 		FileSize:    info.Size,
 	}, nil
 }

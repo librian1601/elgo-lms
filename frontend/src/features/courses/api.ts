@@ -12,6 +12,7 @@ import {
   isEnrollmentList,
   isSection,
   isSectionList,
+  isUserCandidateList,
 } from './guards.ts'
 import type {
   Category,
@@ -34,6 +35,7 @@ import type {
   UpdateCourseRequest,
   UpdateEnrollmentRequest,
   UpdateSectionRequest,
+  UserCandidateList,
 } from './types.ts'
 
 export interface PageParams {
@@ -247,4 +249,26 @@ export function updateEnrollment(
 
 export function deleteEnrollment(courseId: string, enrollmentId: string): Promise<void> {
   return remove(enrollmentPath(courseId, enrollmentId))
+}
+
+export interface SearchEnrollmentCandidatesParams {
+  readonly q: string
+  readonly limit: number
+  readonly offset: number
+}
+
+export function searchEnrollmentCandidates(
+  courseId: string,
+  params: SearchEnrollmentCandidatesParams,
+  signal?: AbortSignal,
+): Promise<UserCandidateList> {
+  const query = new URLSearchParams({
+    q: params.q.trim(),
+    limit: String(params.limit),
+    offset: String(params.offset),
+  })
+  return apiRequest<UserCandidateList>(
+    `${coursePath(courseId)}/enrolments/candidates?${query.toString()}`,
+    { auth: true, signal, validate: isUserCandidateList },
+  )
 }

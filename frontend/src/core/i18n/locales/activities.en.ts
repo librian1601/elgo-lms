@@ -85,8 +85,11 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.field.url': 'Link URL',
   'activity.field.urlPlaceholder': 'https://example.edu/reading…',
   'activity.field.summary': 'Summary (optional)',
-  'activity.field.contentFormat': 'Content format',
   'activity.field.body': 'Page content',
+  'activity.field.bodyPlaceholder': 'Write the page content here…',
+  'activity.field.bodyMarkdown': 'Page content (Markdown)',
+  'activity.field.markdownNotice':
+    'This page was written in Markdown before the rich text editor existed, so it is still edited as Markdown.',
   'activity.field.visible': 'Show to students',
   'activity.field.instructions': 'Instructions (Markdown)',
   'activity.field.submissionType': 'Submission type',

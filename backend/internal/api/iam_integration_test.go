@@ -36,6 +36,7 @@ import (
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
@@ -215,7 +216,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 	checker := rbac.NewChecker(repo, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(integrationSecret, 15*time.Minute)
-	service, err := iam.NewService(t.Context(), repo, checker, bus, tokens, time.Hour, logger)
+	service, err := iam.NewService(t.Context(), repo, checker, bus, files, tokens, time.Hour, logger)
 	if err != nil {
 		t.Fatalf("iam.NewService: %v", err)
 	}
@@ -226,7 +227,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Store:      assignmentRepo,
 		Activities: NewAssignmentActivities(activityService),
 		Enrolments: NewEnrolments(courseRepo),
-		Directory:  NewAssignmentDirectory(repo),
+		Directory:  NewAssignmentDirectory(service),
 		Authorizer: checker,
 		Files:      files,
 		Publisher:  bus,
@@ -240,7 +241,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Activities: NewQuizActivities(activityService),
 		Courses:    NewQuizCourses(courseRepo),
 		Enrolments: NewEnrolments(courseRepo),
-		Directory:  NewQuizDirectory(repo),
+		Directory:  NewQuizDirectory(service),
 		Authorizer: checker,
 		Publisher:  bus,
 		Signals:    hub,
@@ -251,7 +252,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Store:      gradebook.NewRepository(pool),
 		Courses:    NewGradebookCourses(courseRepo),
 		Roster:     NewGradebookRoster(courseRepo),
-		Directory:  NewGradebookDirectory(repo),
+		Directory:  NewGradebookDirectory(service),
 		Activities: NewGradebookActivities(activityService),
 		Authorizer: checker,
 		Logger:     logger,
@@ -285,13 +286,27 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:     logger,
 	})
 
+	courseService := course.NewService(courseRepo, checker, NewDirectory(service), bus, logger)
+	cohortService := cohort.NewService(
+		cohort.NewRepository(pool),
+		checker,
+		NewCohortDirectory(service),
+		NewCohortCategories(courseService),
+		NewCohortCourses(courseService),
+		bus,
+		logger,
+	)
+	t.Cleanup(cohortService.Subscribe(bus))
+	service.SetCohorts(NewIAMCohorts(cohortService))
+
 	limits := NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		integrationLoginsPerMinute, integrationEnrolmentsPerMinute)
 	router := httpserver.NewRouter(logger, frontendOrigin)
 	Mount(router, NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(service, false),
-		course.NewHandler(course.NewService(courseRepo, checker, NewDirectory(repo), bus, logger)),
+		cohort.NewHandler(cohortService),
+		course.NewHandler(courseService),
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),
@@ -382,8 +397,8 @@ func (it *integration) createAccount(t *testing.T, roleSlug string) account {
 	}
 	it.removeAfterTest(t, id)
 	_, err = it.repo.CreateUser(t.Context(), iam.User{
-		ID: id, Email: created.Email, Username: name, FullName: "Integration " + name,
-		PasswordHash: hash, IsActive: true,
+		ID: id, Email: created.Email, Username: name, FirstName: "Integration", LastName: name,
+		PasswordHash: hash, AuthMethod: iam.AuthManual, EmailVisibility: iam.EmailVisibleToCourseParticipants,
 	})
 	if err != nil {
 		t.Fatalf("create user: %v", err)
@@ -422,8 +437,10 @@ func (it *integration) removeAfterTest(t *testing.T, userID uuid.UUID) {
 			t.Errorf("delete user %s: %v", userID, err)
 		}
 		keys := append(it.scanKeys(ctx, t, "rbac:s:"+userID.String()+":*"), "rbac:v:"+userID.String())
-		// The self enrolment counters of the user.
-		keys = append(keys, it.scanKeys(ctx, t, ratelimit.KeyPrefix+it.limits.Enrol.Name+":"+userID.String()+":*")...)
+		// The self enrolment and password change counters of the user.
+		for _, rule := range []ratelimit.Rule{it.limits.Enrol, it.limits.Password} {
+			keys = append(keys, it.scanKeys(ctx, t, ratelimit.KeyPrefix+rule.Name+":"+userID.String()+":*")...)
+		}
 		if err := it.redis.Del(ctx, keys...).Err(); err != nil {
 			t.Errorf("delete cache of %s: %v", userID, err)
 		}
@@ -841,7 +858,7 @@ func TestIntegrationAccountChangesEndSessions(t *testing.T) {
 	it := newIntegration(t, nil)
 	admin := it.login(t, it.createAccount(t, "system_admin").Username)
 
-	newPassword, inactive := "a-replacement-password", false
+	newPassword, suspended, nologin := "a-replacement-password", true, generated.AuthMethod(iam.AuthNoLogin)
 	tests := []struct {
 		name         string
 		method       string
@@ -855,7 +872,11 @@ func TestIntegrationAccountChangesEndSessions(t *testing.T) {
 			http.StatusOK, http.StatusOK, newPassword,
 		},
 		{
-			"deactivation", http.MethodPatch, generated.UpdateUserRequest{IsActive: &inactive},
+			"suspension", http.MethodPatch, generated.UpdateUserRequest{Suspended: &suspended},
+			http.StatusOK, http.StatusUnauthorized, integrationPassword,
+		},
+		{
+			"switch to nologin", http.MethodPatch, generated.UpdateUserRequest{AuthMethod: &nologin},
 			http.StatusOK, http.StatusUnauthorized, integrationPassword,
 		},
 		{
@@ -906,10 +927,17 @@ func (it *integration) createViaAPI(t *testing.T, status int, token string, body
 	return result
 }
 
+// newUserRequest names the user fullName, split as the installer would; a
+// one-word name gets a last name too.
 func newUserRequest(fullName string) generated.CreateUserRequest {
 	name := uniqueName()
+	first, last := iam.SplitFullName(fullName)
+	if last == "" {
+		last = "Tester"
+	}
+	password := integrationPassword
 	return generated.CreateUserRequest{
-		Email: name + "@example.test", Username: name, FullName: fullName, Password: integrationPassword,
+		Email: name + "@example.test", Username: name, FirstName: first, LastName: last, Password: &password,
 	}
 }
 
@@ -948,12 +976,12 @@ func TestIntegrationUserCRUD(t *testing.T) {
 		t.Errorf("fetched = %+v", fetched)
 	}
 
-	email, fullName := uniqueName()+"@example.test", "Renamed"
+	email, firstName, lastName := uniqueName()+"@example.test", "Renamed", "Person"
 	updated := decode[generated.UserDetail](t, it.expect(t, http.StatusOK, call{
 		method: http.MethodPatch, path: userPath(created.Id), token: admin,
-		body: generated.UpdateUserRequest{Email: &email, FullName: &fullName},
+		body: generated.UpdateUserRequest{Email: &email, FirstName: &firstName, LastName: &lastName},
 	}))
-	if updated.Email != email || updated.FullName != fullName || updated.Username != request.Username ||
+	if updated.Email != email || updated.FullName != "Renamed Person" || updated.Username != request.Username ||
 		!updated.IsActive || !updated.UpdatedAt.After(created.UpdatedAt) {
 		t.Errorf("updated = %+v", updated)
 	}
@@ -1130,13 +1158,13 @@ func TestIntegrationGuardrails(t *testing.T) {
 	before := targetDetail(t)
 
 	t.Run("student is forbidden", func(t *testing.T) {
-		name, inactive := "Hijacked", false
+		name, suspended := "Hijacked", true
 		forbidden := newUserRequest("Never Created")
 		for _, c := range []call{
 			{method: http.MethodGet, path: "/api/v1/users"},
 			{method: http.MethodPost, path: "/api/v1/users", body: forbidden},
 			{method: http.MethodGet, path: userPath(target.ID)},
-			{method: http.MethodPatch, path: userPath(target.ID), body: generated.UpdateUserRequest{FullName: &name, IsActive: &inactive}},
+			{method: http.MethodPatch, path: userPath(target.ID), body: generated.UpdateUserRequest{FirstName: &name, Suspended: &suspended}},
 			{method: http.MethodDelete, path: userPath(target.ID)},
 			{method: http.MethodGet, path: "/api/v1/roles"},
 			{method: http.MethodPost, path: userPath(target.ID) + "/roles", body: generated.AssignRoleRequest{RoleSlug: "system_admin"}},
@@ -1183,10 +1211,14 @@ func TestIntegrationGuardrails(t *testing.T) {
 	})
 
 	t.Run("admin cannot remove themselves", func(t *testing.T) {
-		inactive := false
+		suspended, nologin := true, generated.AuthMethod(iam.AuthNoLogin)
 		it.expect(t, http.StatusConflict, call{
 			method: http.MethodPatch, path: userPath(adminAccount.ID), token: admin,
-			body: generated.UpdateUserRequest{IsActive: &inactive},
+			body: generated.UpdateUserRequest{Suspended: &suspended},
+		})
+		it.expect(t, http.StatusConflict, call{
+			method: http.MethodPatch, path: userPath(adminAccount.ID), token: admin,
+			body: generated.UpdateUserRequest{AuthMethod: &nologin},
 		})
 		it.expect(t, http.StatusConflict, call{method: http.MethodDelete, path: userPath(adminAccount.ID), token: admin})
 		it.expect(t, http.StatusOK, meCall(admin))

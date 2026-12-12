@@ -10,6 +10,7 @@ import { GeneralSettingsPage } from './GeneralSettingsPage.tsx'
 export function AdminIndexPage() {
   const canManageSystem = useHasCapability('system:manage')
   const canManageUsersOrRoles = useHasAnyCapability(['user:manage', 'role:assign'])
+  const canViewCohorts = useHasAnyCapability(['cohort:view', 'cohort:manage'])
   const canManageCategories = useHasCapability('category:manage')
 
   if (canManageSystem) {
@@ -17,6 +18,9 @@ export function AdminIndexPage() {
   }
   if (canManageUsersOrRoles) {
     return <Navigate to="/admin/users" replace />
+  }
+  if (canViewCohorts) {
+    return <Navigate to="/admin/cohorts" replace />
   }
   if (canManageCategories) {
     return <Navigate to="/admin/categories" replace />

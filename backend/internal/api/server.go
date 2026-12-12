@@ -13,6 +13,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
@@ -30,8 +31,12 @@ const (
 	maxUploadBytes = max(activity.MaxFileSize, assignment.MaxFileSizeLimit) + maxBodyBytes
 	// maxLogoUploadBytes caps theme logo multipart bodies tightly around 2 MiB.
 	maxLogoUploadBytes = theme.MaxLogoSize + maxBodyBytes
+	// maxAvatarUploadBytes does the same for user pictures.
+	maxAvatarUploadBytes = iam.MaxAvatarSize + maxBodyBytes
+	// maxCSVUploadBytes caps bulk CSV import multipart bodies tightly around 2 MiB.
+	maxCSVUploadBytes = iam.MaxImportSize + maxBodyBytes
 	// transferTimeout replaces the server's timeouts, which are too short for
-	// moving a file over a slow connection.
+	// moving a file over a slow connection or running synchronous bulk imports.
 	transferTimeout = 5 * time.Minute
 
 	uploadRoute     = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
@@ -39,17 +44,34 @@ const (
 	logoUploadRoute = "POST /api/v1/theme/logo"
 	logoGetRoute    = "GET /api/v1/theme/logo/{filename}"
 	downloadRoute   = "GET " + storage.DownloadPath
+
+	userAvatarRoute        = "POST /api/v1/users/{id}/avatar"
+	accountAvatarRoute     = "POST /api/v1/account/avatar"
+	avatarGetRoute         = "GET /api/v1/avatars/{filename}"
+	userImportPreviewRoute = "POST /api/v1/users/import/preview"
+	userImportRoute        = "POST /api/v1/users/import"
+	meRoute                = "GET /api/v1/auth/me"
 )
 
 // acceptsFile reports whether the route receives an uploaded file.
 func acceptsFile(route string) bool {
-	return route == uploadRoute || route == submissionRoute || route == logoUploadRoute
+	return route == uploadRoute || route == submissionRoute || route == logoUploadRoute ||
+		isAvatarUpload(route) || isCSVImportUpload(route)
+}
+
+func isAvatarUpload(route string) bool {
+	return route == userAvatarRoute || route == accountAvatarRoute
+}
+
+func isCSVImportUpload(route string) bool {
+	return route == userImportPreviewRoute || route == userImportRoute
 }
 
 // routeAccess lists the operations of api/openapi.yaml that anonymous callers may
 // use: public ones have no `security`, optional ones also allow the empty
 // requirement. Every other route requires a Bearer token, so new endpoints are
-// protected by default.
+// protected by default. Session routes are the only ones a user who must
+// change their password can reach.
 var routeAccess = map[string]iam.Access{
 	"GET /api/v1/health":        iam.AccessPublic,
 	"GET /api/v1/theme":         iam.AccessPublic,
@@ -63,12 +85,18 @@ var routeAccess = map[string]iam.Access{
 	"GET /api/v1/courses/{id}":  iam.AccessOptional,
 	// Authorized by the signature in the URL instead of a token.
 	downloadRoute: iam.AccessPublic,
+	// Pictures are shown by <img>, which sends no token; their names are random.
+	avatarGetRoute: iam.AccessPublic,
+	// What a user who must change their password may still do.
+	meRoute:       iam.AccessSession,
+	passwordRoute: iam.AccessSession,
 }
 
 // The aliases give the embedded handlers distinct field names.
 type (
 	systemHandler     = system.Handler
 	iamHandler        = iam.Handler
+	cohortHandler     = cohort.Handler
 	courseHandler     = course.Handler
 	activityHandler   = activity.Handler
 	assignmentHandler = assignment.Handler
@@ -82,6 +110,7 @@ type (
 type Server struct {
 	*systemHandler
 	*iamHandler
+	*cohortHandler
 	*courseHandler
 	*activityHandler
 	*assignmentHandler
@@ -96,15 +125,15 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 
 // NewServer composes the module handlers. downloads is nil when the object store
 // serves its own signed URLs.
-func NewServer(systemModule *system.Handler, iamModule *iam.Handler, courseModule *course.Handler,
-	activityModule *activity.Handler, assignmentModule *assignment.Handler, quizModule *quiz.Handler,
-	gradebookModule *gradebook.Handler, themeModule *theme.Handler, siteModule *site.Handler,
-	downloads storage.SelfServed) *Server {
+func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModule *cohort.Handler,
+	courseModule *course.Handler, activityModule *activity.Handler, assignmentModule *assignment.Handler,
+	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
+	siteModule *site.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
-		systemHandler: systemModule, iamHandler: iamModule, courseHandler: courseModule,
-		activityHandler: activityModule, assignmentHandler: assignmentModule, quizHandler: quizModule,
-		gradebookHandler: gradebookModule, themeHandler: themeModule, siteHandler: siteModule,
-		downloadHandler: downloadHandler{files: downloads},
+		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
+		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
+		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
+		siteHandler: siteModule, downloadHandler: downloadHandler{files: downloads},
 	}
 }
 
@@ -148,6 +177,10 @@ func limitBody(next http.Handler) http.Handler {
 		switch route := routeOf(r); {
 		case route == logoUploadRoute:
 			limit = maxLogoUploadBytes
+		case isAvatarUpload(route):
+			limit = maxAvatarUploadBytes
+		case isCSVImportUpload(route):
+			limit = maxCSVUploadBytes
 		case acceptsFile(route):
 			limit = maxUploadBytes
 		}

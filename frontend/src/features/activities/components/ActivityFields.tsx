@@ -1,3 +1,4 @@
+import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
 import { Checkbox, FileInput, Input, Select, Textarea } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { QuizSettingsFields } from '../../quizzes/components/QuizSettingsFields.tsx'
@@ -6,11 +7,6 @@ import type { ActivityDraft } from '../utils/draft.ts'
 import { getSubmissionTypeLabel } from '../utils/format.ts'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
-
-const FORMAT_OPTIONS = [
-  { value: 'markdown', label: 'Markdown' },
-  { value: 'html', label: 'HTML' },
-]
 
 const SUBMISSION_TYPES: readonly SubmissionType[] = ['both', 'text', 'file']
 
@@ -84,29 +80,29 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
         maxLength={10000}
       />
 
-      {draft.type === 'page' && (
-        <>
-          <Select
-            label={t('activity.field.contentFormat')}
-            name="content_format"
-            value={draft.contentFormat}
-            options={FORMAT_OPTIONS}
-            onChange={(event) =>
-              onChange({ contentFormat: event.target.value === 'html' ? 'html' : 'markdown' })
-            }
-            error={errors['content_format']}
-          />
-          <Textarea
+      {draft.type === 'page' &&
+        (draft.contentFormat === 'html' ? (
+          <RichTextEditor
             label={t('activity.field.body')}
+            value={draft.body}
+            onChange={(body) => onChange({ body })}
+            placeholder={t('activity.field.bodyPlaceholder')}
+            error={errors['body'] ?? errors['content_format']}
+          />
+        ) : (
+          // Pages written before the editor stay Markdown: converting them
+          // could lose what the editor cannot hold, such as tables and images.
+          <Textarea
+            label={t('activity.field.bodyMarkdown')}
+            hint={t('activity.field.markdownNotice')}
             name="body"
             rows={18}
             value={draft.body}
             onChange={(event) => onChange({ body: event.target.value })}
-            error={errors['body']}
+            error={errors['body'] ?? errors['content_format']}
             maxLength={100000}
           />
-        </>
-      )}
+        ))}
 
       {draft.type === 'assignment' && (
         <AssignmentFields draft={draft} onChange={onChange} errors={errors} />

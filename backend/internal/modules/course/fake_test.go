@@ -209,6 +209,49 @@ func (f *fakeStore) GetEnrollmentByUser(_ context.Context, courseID, userID uuid
 	return Enrollment{}, apperr.ErrNotFound
 }
 
+func (f *fakeStore) ListEnrolledUserIDs(_ context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	for _, enrollment := range f.enrollments {
+		if enrollment.CourseID == courseID {
+			ids = append(ids, enrollment.UserID)
+		}
+	}
+	return ids, nil
+}
+
+func (f *fakeStore) ListEnrollmentsByCohortSync(_ context.Context, courseID, cohortSyncID uuid.UUID) ([]Enrollment, error) {
+	var out []Enrollment
+	for _, e := range f.enrollments {
+		if e.CourseID == courseID && e.EnrolMethod == MethodCohortSync && e.CohortSyncID != nil && *e.CohortSyncID == cohortSyncID {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ListEnrollmentsByCohortSyncAndUsers(_ context.Context, courseID, cohortSyncID uuid.UUID, userIDs []uuid.UUID) ([]Enrollment, error) {
+	var out []Enrollment
+	for _, e := range f.enrollments {
+		if e.CourseID == courseID && e.EnrolMethod == MethodCohortSync && e.CohortSyncID != nil && *e.CohortSyncID == cohortSyncID &&
+			slices.Contains(userIDs, e.UserID) {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ReassignCohortSyncEnrollment(_ context.Context, courseID, enrollmentID, newCohortSyncID uuid.UUID, roleSlug string) (Enrollment, error) {
+	e, ok := f.enrollments[enrollmentID]
+	if !ok || e.CourseID != courseID || e.EnrolMethod != MethodCohortSync {
+		return Enrollment{}, apperr.ErrNotFound
+	}
+	sid := newCohortSyncID
+	e.CohortSyncID = &sid
+	e.RoleSlug = roleSlug
+	f.enrollments[enrollmentID] = e
+	return e, nil
+}
+
 func (f *fakeStore) CountOccupiedSeats(_ context.Context, courseID uuid.UUID) (int64, error) {
 	var taken int64
 	for _, e := range f.enrollments {
@@ -267,14 +310,35 @@ func (f *fakeAuthorizer) Scopes(context.Context, uuid.UUID, string) ([]rbac.Cont
 
 func (f *fakeAuthorizer) InvalidateUser(context.Context, uuid.UUID) error { return nil }
 
-type fakeDirectory struct{}
+type fakeDirectory struct {
+	users map[uuid.UUID]Participant
+}
 
-func (fakeDirectory) Participants(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]Participant, error) {
+func (d fakeDirectory) Participants(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]Participant, error) {
 	users := make(map[uuid.UUID]Participant, len(ids))
 	for _, id := range ids {
+		if d.users != nil {
+			if p, ok := d.users[id]; ok {
+				users[id] = p
+			}
+			continue
+		}
 		users[id] = Participant{ID: id, IsActive: true}
 	}
 	return users, nil
+}
+
+func (d fakeDirectory) SearchCandidates(_ context.Context, _ string, excludeIDs []uuid.UUID, limit, offset int) ([]Participant, int64, error) {
+	var out []Participant
+	for id, p := range d.users {
+		if p.IsActive && !slices.Contains(excludeIDs, id) {
+			out = append(out, p)
+		}
+	}
+	total := int64(len(out))
+	start := min(offset, len(out))
+	end := min(start+limit, len(out))
+	return out[start:end], total, nil
 }
 
 type recorder struct {

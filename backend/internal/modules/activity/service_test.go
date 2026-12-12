@@ -302,6 +302,55 @@ func TestUpdateActivity(t *testing.T) {
 	}
 }
 
+func TestPageBodySanitizing(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	html, markdown := FormatHTML, FormatMarkdown
+	dirty := `<p onclick="alert(1)">Hi <a href="javascript:alert(1)">x</a></p><script>alert(1)</script>`
+	clean := `<p>Hi  x </p>`
+	// Markdown may hold raw HTML; it is kept as written and sanitized when rendered.
+	legacy := "# Bab 1\n\n<b>tebal</b> & 2 < 3 <script>alert(1)</script>"
+
+	stored := func(id uuid.UUID) Page { return f.store.pages[id] }
+
+	created, err := f.service.CreateActivity(t.Context(), f.teacher, f.course, f.visible,
+		NewActivity{Kind: KindPage, Title: "Rich", Format: &html, Body: &dirty})
+	if err != nil || created.Page.Body != clean || stored(created.ID).Body != clean {
+		t.Fatalf("html page = %+v, stored %q, %v; want body %q", created.Page, stored(created.ID).Body, err, clean)
+	}
+
+	md, err := f.service.CreateActivity(t.Context(), f.teacher, f.course, f.visible,
+		NewActivity{Kind: KindPage, Title: "Legacy", Format: &markdown, Body: &legacy})
+	if err != nil || stored(md.ID).Body != legacy {
+		t.Fatalf("markdown page stored %q, %v; want it unchanged", stored(md.ID).Body, err)
+	}
+
+	// Editing other fields leaves a markdown body alone.
+	title := "Renamed"
+	if _, err = f.service.UpdateActivity(t.Context(), f.teacher, md.ID, Changes{Title: &title}); err != nil || stored(md.ID).Body != legacy {
+		t.Fatalf("title change stored %q, %v; want the markdown unchanged", stored(md.ID).Body, err)
+	}
+
+	// In order: each step starts from what the one before stored.
+	steps := []struct {
+		name    string
+		page    uuid.UUID
+		changes Changes
+		want    string
+	}{
+		{"html body", created.ID, Changes{Body: &dirty}, clean},
+		{"markdown body", md.ID, Changes{Body: &legacy}, legacy},
+		{"markdown to html", md.ID, Changes{Format: &html}, "# Bab 1\n\n<b>tebal</b> &amp; 2 &lt; 3 "},
+		{"html to markdown", md.ID, Changes{Format: &markdown, Body: &legacy}, legacy},
+	}
+	for _, step := range steps {
+		detail, updateErr := f.service.UpdateActivity(t.Context(), f.teacher, step.page, step.changes)
+		if updateErr != nil || detail.Page.Body != step.want || stored(step.page).Body != step.want {
+			t.Errorf("%s: body %q, stored %q, %v; want %q", step.name, detail.Page.Body, stored(step.page).Body, updateErr, step.want)
+		}
+	}
+}
+
 func TestDeleteAndReorder(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

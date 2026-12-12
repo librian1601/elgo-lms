@@ -42,19 +42,36 @@ func argonKey(ctx context.Context, password string, salt []byte, time, memory ui
 	return argon2.IDKey([]byte(password), salt, time, memory, threads, keyLen), nil
 }
 
-// HashPassword returns an Argon2id hash in PHC string format.
-func HashPassword(ctx context.Context, password string) (string, error) {
+// PasswordHasher returns an Argon2id hash in PHC string format.
+type PasswordHasher func(ctx context.Context, password string) (string, error)
+
+func hashPasswordWithParams(ctx context.Context, password string, timeCost, memoryKiB uint32, threads uint8) (string, error) {
 	salt := make([]byte, argonSaltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("iam.HashPassword: %w", err)
 	}
-	key, err := argonKey(ctx, password, salt, argonTime, argonMemoryKiB, argonThreads, argonKeyLen)
+	key, err := argonKey(ctx, password, salt, timeCost, memoryKiB, threads, argonKeyLen)
 	if err != nil {
 		return "", fmt.Errorf("iam.HashPassword: %w", err)
 	}
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
-		argon2.Version, argonMemoryKiB, argonTime, argonThreads,
+		argon2.Version, memoryKiB, timeCost, threads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key)), nil
+}
+
+// HashPassword returns an Argon2id hash in PHC string format using OWASP
+// production parameters (19 MiB memory, 2 passes, 1 thread).
+func HashPassword(ctx context.Context, password string) (string, error) {
+	return hashPasswordWithParams(ctx, password, argonTime, argonMemoryKiB, argonThreads)
+}
+
+// HashPasswordFastForTest returns a valid PHC-encoded Argon2id hash using
+// minimal cost parameters (64 KiB memory, 1 pass, 1 thread) so high-volume
+// test fixtures (such as 1,000-row CSV imports under -race) finish in seconds
+// while still exercising real Argon2id encoding and VerifyPassword.
+// Never use outside tests.
+func HashPasswordFastForTest(ctx context.Context, password string) (string, error) {
+	return hashPasswordWithParams(ctx, password, 1, 64, 1)
 }
 
 // VerifyPassword reports whether password matches the PHC encoded hash. It uses
@@ -92,4 +109,31 @@ func VerifyPassword(ctx context.Context, password, encoded string) (bool, error)
 		return false, fmt.Errorf("iam.VerifyPassword: %w", err)
 	}
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
+}
+
+// generatedPasswordLen characters of generatedAlphabet carry 96 bits.
+const generatedPasswordLen = 16
+
+// generatedAlphabet leaves out characters that are easily confused when the
+// password is read out or copied by hand: 0 O o 1 l I.
+const generatedAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!#%+-=?@"
+
+// generatePassword returns a random password from crypto/rand. It is never
+// logged or stored: only its hash is.
+func generatePassword() (string, error) {
+	// Rejection sampling keeps every character equally likely.
+	limit := 256 - 256%len(generatedAlphabet)
+	out := make([]byte, 0, generatedPasswordLen)
+	buf := make([]byte, 2*generatedPasswordLen)
+	for len(out) < generatedPasswordLen {
+		if _, err := rand.Read(buf); err != nil {
+			return "", fmt.Errorf("iam.generatePassword: %w", err)
+		}
+		for _, b := range buf {
+			if int(b) < limit && len(out) < generatedPasswordLen {
+				out = append(out, generatedAlphabet[int(b)%len(generatedAlphabet)])
+			}
+		}
+	}
+	return string(out), nil
 }

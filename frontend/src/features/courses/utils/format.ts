@@ -178,6 +178,34 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'is not a category of this course': 'Kategori tidak ditemukan di kelas ini.',
   'follows the assignment or quiz and cannot be changed here':
     'Judul mengikuti tugas atau kuis dan tidak dapat diubah di sini.',
+  // Accounts and profiles
+  'must be a valid email address': 'Masukkan alamat email yang valid.',
+  'must be 8-128 characters': 'Isi 8 sampai 128 karakter.',
+  'must be 3-64 letters, digits, dots, underscores or hyphens':
+    'Gunakan 3–64 huruf, angka, titik, garis bawah, atau tanda hubung.',
+  'unknown role': 'Peran tidak ditemukan.',
+  'must be one line of at most 40 characters': 'Satu baris, maksimal 40 karakter.',
+  'must be one line of at most 100 characters': 'Satu baris, maksimal 100 karakter.',
+  'must be one line of at most 120 characters': 'Satu baris, maksimal 120 karakter.',
+  'must be one line of at most 255 characters': 'Satu baris, maksimal 255 karakter.',
+  'must differ from the current password': 'Harus berbeda dari kata sandi saat ini.',
+  'must be manual or nologin; other methods are not configured':
+    'Pilih akun manual atau tanpa login; metode lain belum dikonfigurasi.',
+  'must be course_participants, hidden or everyone': 'Pilih salah satu opsi visibilitas email.',
+  'must be an ISO 3166-1 alpha-2 country code': 'Pilih negara dari daftar.',
+  'must be an IANA time zone such as Asia/Jakarta, or UTC': 'Pilih zona waktu dari daftar.',
+  'must be id or en': 'Pilih bahasa dari daftar.',
+  'each interest must be one line of at most 50 characters':
+    'Setiap minat berisi satu baris, maksimal 50 karakter.',
+  'must list at most 50 interests': 'Maksimal 50 minat.',
+  'must not be empty': 'File kosong.',
+  'must not be larger than 2 MiB': 'Ukuran foto maksimal 2 MB.',
+  'must be a PNG, JPEG, or WebP image': 'Gunakan gambar PNG, JPEG, atau WebP.',
+  'is not a valid PNG image': 'Berkas PNG rusak atau tidak valid.',
+  'is not a valid JPEG image': 'Berkas JPEG rusak atau tidak valid.',
+  'is not a valid WEBP image': 'Berkas WebP rusak atau tidak valid.',
+  'has no pixels': 'Gambar tidak berisi piksel.',
+  'must not be wider or taller than 4096 pixels': 'Lebar dan tinggi gambar maksimal 4096 piksel.',
 }
 
 const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
@@ -242,6 +270,34 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'is not a category of this course': 'Category not found in this course.',
   'follows the assignment or quiz and cannot be changed here':
     'Title follows the linked assignment or quiz and cannot be edited here.',
+  // Accounts and profiles
+  'must be a valid email address': 'Enter a valid email address.',
+  'must be 8-128 characters': 'Use 8 to 128 characters.',
+  'must be 3-64 letters, digits, dots, underscores or hyphens':
+    'Use 3–64 letters, digits, dots, underscores or hyphens.',
+  'unknown role': 'Role not found.',
+  'must be one line of at most 40 characters': 'One line, at most 40 characters.',
+  'must be one line of at most 100 characters': 'One line, at most 100 characters.',
+  'must be one line of at most 120 characters': 'One line, at most 120 characters.',
+  'must be one line of at most 255 characters': 'One line, at most 255 characters.',
+  'must differ from the current password': 'Must differ from the current password.',
+  'must be manual or nologin; other methods are not configured':
+    'Choose manual accounts or no login; other methods are not configured.',
+  'must be course_participants, hidden or everyone': 'Choose one of the email visibility options.',
+  'must be an ISO 3166-1 alpha-2 country code': 'Choose a country from the list.',
+  'must be an IANA time zone such as Asia/Jakarta, or UTC': 'Choose a time zone from the list.',
+  'must be id or en': 'Choose a language from the list.',
+  'each interest must be one line of at most 50 characters':
+    'Each interest is one line of at most 50 characters.',
+  'must list at most 50 interests': 'At most 50 interests.',
+  'must not be empty': 'The file is empty.',
+  'must not be larger than 2 MiB': 'The picture must be at most 2 MB.',
+  'must be a PNG, JPEG, or WebP image': 'Use a PNG, JPEG or WebP image.',
+  'is not a valid PNG image': 'The PNG file is damaged or invalid.',
+  'is not a valid JPEG image': 'The JPEG file is damaged or invalid.',
+  'is not a valid WEBP image': 'The WebP file is damaged or invalid.',
+  'has no pixels': 'The image has no pixels.',
+  'must not be wider or taller than 4096 pixels': 'The image must be at most 4096 pixels wide and tall.',
 }
 
 function activeDocumentLocale(): SiteLocale {

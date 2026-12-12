@@ -4,8 +4,11 @@ import {
   CalendarDays,
   ClipboardList,
   Compass,
+  Globe,
   LayoutDashboard,
   LogIn,
+  Palette,
+  Pencil,
   Timer,
 } from 'lucide-react'
 import { useMemo } from 'react'
@@ -13,8 +16,9 @@ import { Link } from 'react-router'
 import { useHealthQuery } from '../../api/client.ts'
 import { CampusStudyDoodle } from '../../components/illustrations/index.ts'
 import { SourceAttribution } from '../../components/layout/SourceAttribution.tsx'
-import { StatusIndicator, cn } from '../../components/ui/index.ts'
+import { Button, StatusIndicator, buttonClassName, cn } from '../../components/ui/index.ts'
 import { useAuthStore } from '../../core/auth/index.ts'
+import { useEditMode } from '../../core/editmode/index.ts'
 import { useI18n } from '../../core/i18n/index.ts'
 import type { TranslationKey } from '../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../core/plugins/index.ts'
@@ -134,6 +138,7 @@ export function LandingPage() {
   const status = useAuthStore((state) => state.status)
   const { mode, theme } = useTheme()
   const { t, formatDate } = useI18n()
+  const { effectiveEditMode } = useEditMode()
   const healthQuery = useHealthQuery()
 
   const institutionName = theme.institution_name.trim() || 'elgo-lms'
@@ -144,14 +149,40 @@ export function LandingPage() {
       page: 'portal-landing',
       isAuthenticated,
       themeMode: mode,
+      editMode: effectiveEditMode,
     }),
-    [isAuthenticated, mode],
+    [effectiveEditMode, isAuthenticated, mode],
   )
 
   const health = healthQuery.data
 
   return (
     <div className="flex flex-1 flex-col bg-bg text-foreground">
+      {effectiveEditMode && (
+        <div role="region" aria-label={t('home.editModeTitle')} className="border-b border-border bg-accent-soft">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8">
+            <div className="flex min-w-0 items-center gap-2.5 text-accent-foreground">
+              <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{t('home.editModeTitle')}</p>
+                <p className="text-xs">{t('home.editModeSubtitle')}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link to="/admin/theme" className={buttonClassName('secondary', 'sm')}>
+                <Palette className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('home.editModeThemeShortcut')}</span>
+              </Link>
+              <Link to="/admin/general" className={buttonClassName('secondary', 'sm')}>
+                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t('home.editModeSiteShortcut')}</span>
+              </Link>
+              <ExtensionSlot name="portal.landing.editActions" context={landingContext} />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Hero: Warm Studio Campus 2-column opening */}
       <section className="mx-auto w-full max-w-6xl px-5 py-14 sm:px-8 sm:py-20">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
@@ -231,11 +262,30 @@ export function LandingPage() {
         <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-16">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
             <div className="space-y-5 rounded-md border border-border bg-surface p-6 shadow-card sm:p-7 lg:col-span-7">
-              <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
-                <h2 className="font-display text-2xl font-medium tracking-tight text-foreground">
-                  {t('home.announcementsTitle')}
-                </h2>
-                <span className="text-xs text-text-muted">{t('home.announcementsSubtitle')}</span>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="font-display text-2xl font-medium tracking-tight text-foreground">
+                    {t('home.announcementsTitle')}
+                  </h2>
+                  <span className="text-xs text-text-muted">{t('home.announcementsSubtitle')}</span>
+                </div>
+                {effectiveEditMode && (
+                  <ExtensionSlot
+                    name="portal.announcements.editActions"
+                    context={landingContext}
+                    fallback={
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled
+                        title={t('home.editModeComingSoonHint')}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t('home.editModeManageAnnouncements')}</span>
+                      </Button>
+                    }
+                  />
+                )}
               </div>
 
               <ol className="divide-y divide-border">
@@ -287,14 +337,33 @@ export function LandingPage() {
               aria-label={t('home.agendaTitle')}
               className="space-y-5 rounded-md border border-border bg-surface p-6 shadow-card sm:p-7 lg:col-span-5"
             >
-              <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
-                <h2 className="flex items-center gap-2 font-display text-2xl font-medium tracking-tight text-foreground">
-                  <CalendarDays className="h-5 w-5 text-accent" aria-hidden="true" />
-                  <span>{t('home.agendaTitle')}</span>
-                </h2>
-                <span className="text-xs tabular-nums text-text-muted">
-                  {t('home.weekProgress')}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="flex items-center gap-2 font-display text-2xl font-medium tracking-tight text-foreground">
+                    <CalendarDays className="h-5 w-5 text-accent" aria-hidden="true" />
+                    <span>{t('home.agendaTitle')}</span>
+                  </h2>
+                  <span className="text-xs tabular-nums text-text-muted">
+                    {t('home.weekProgress')}
+                  </span>
+                </div>
+                {effectiveEditMode && (
+                  <ExtensionSlot
+                    name="portal.agenda.editActions"
+                    context={landingContext}
+                    fallback={
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled
+                        title={t('home.editModeComingSoonHint')}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t('home.editModeManageAgenda')}</span>
+                      </Button>
+                    }
+                  />
+                )}
               </div>
 
               <div className="space-y-2">

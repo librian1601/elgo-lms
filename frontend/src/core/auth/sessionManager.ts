@@ -12,6 +12,17 @@ import type { LoginRequest, MeResponse, SessionResponse } from '../../api/types.
 import { reportSetupRequired } from '../setup/setupMode.ts'
 import { useAuthStore } from './authStore.ts'
 
+/**
+ * Codes with which the server refuses an account that may not sign in. They
+ * are kept as the session notice so that the sign-in page can say why.
+ */
+export const SIGN_IN_REFUSAL_CODES = ['account_suspended', 'login_disabled'] as const
+export type SignInRefusalCode = (typeof SIGN_IN_REFUSAL_CODES)[number]
+
+function refusalOf(error: ApiError): SignInRefusalCode | undefined {
+  return SIGN_IN_REFUSAL_CODES.find((code) => code === error.code)
+}
+
 const AUTH_CHANNEL_NAME = 'elgo-lms:auth'
 const REFRESH_LOCK_NAME = 'elgo-lms:auth-refresh'
 const RECENT_REFRESH_WINDOW_MS = 5_000
@@ -253,7 +264,9 @@ export async function refreshSessionSingleFlight(failedAccessToken: string | nul
       if (error instanceof ApiError && error.status === 401) {
         const clearedAt = Date.now()
         const hadUser = useAuthStore.getState().user !== null
-        const notice = hadUser ? 'Your session has expired. Please sign in again.' : undefined
+        const notice = hadUser
+          ? (refusalOf(error) ?? 'Your session has expired. Please sign in again.')
+          : undefined
         useAuthStore.getState().clearSession(notice)
         queryClient.clear()
         broadcast({
@@ -340,15 +353,24 @@ export async function loginWithCredentials(input: LoginRequest): Promise<MeRespo
     )
   }
 
-  const loggedInAt = Date.now()
-  const me = await fetchMeWithToken(payload.access_token)
-  useAuthStore.getState().setSession(payload.access_token, payload.expires_in, me, loggedInAt)
+  return adoptSession(payload)
+}
+
+/**
+ * Makes session the current one in every tab: after signing in, and after a
+ * password change, which ends all other sessions and opens this one.
+ */
+export async function adoptSession(session: SessionResponse): Promise<MeResponse> {
+  ensureAuthChannel()
+  const startedAt = Date.now()
+  const me = await fetchMeWithToken(session.access_token)
+  useAuthStore.getState().setSession(session.access_token, session.expires_in, me, startedAt)
   queryClient.clear()
   broadcast({
     type: 'session_logged_in',
-    accessToken: payload.access_token,
-    expiresIn: payload.expires_in,
-    refreshedAt: loggedInAt,
+    accessToken: session.access_token,
+    expiresIn: session.expires_in,
+    refreshedAt: startedAt,
   })
   return me
 }

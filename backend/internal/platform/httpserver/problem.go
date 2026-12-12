@@ -30,21 +30,28 @@ var internalProblem = Problem{
 
 // ProblemFor maps a domain error to a client-safe response. Error text is never
 // forwarded, so SQL and internal details cannot leak. Only the field reasons of
-// an apperr.ValidationError and the code and message of an apperr.ConflictError
-// are passed through, and the wait of an apperr.RateLimitedError.
+// an apperr.ValidationError, the code and message of an apperr.ConflictError or
+// apperr.DeniedError, and the wait of an apperr.RateLimitedError are passed
+// through.
 func ProblemFor(err error) Problem {
 	switch {
 	case errors.Is(err, apperr.ErrValidation):
 		problem := Problem{Code: "validation_failed", Message: "request is invalid", status: http.StatusBadRequest}
 		var invalid *apperr.ValidationError
 		if errors.As(err, &invalid) {
+			if invalid.Code != "" {
+				problem.Code = invalid.Code
+			}
+			if invalid.Message != "" {
+				problem.Message = invalid.Message
+			}
 			problem.Details = invalid.Fields
 		}
 		return problem
 	case errors.Is(err, apperr.ErrUnauthorized):
-		return Problem{Code: "unauthorized", Message: "authentication failed or is required", status: http.StatusUnauthorized}
+		return denied(err, Problem{Code: "unauthorized", Message: "authentication failed or is required", status: http.StatusUnauthorized})
 	case errors.Is(err, apperr.ErrForbidden):
-		return Problem{Code: "forbidden", Message: "you are not allowed to do this", status: http.StatusForbidden}
+		return denied(err, Problem{Code: "forbidden", Message: "you are not allowed to do this", status: http.StatusForbidden})
 	case errors.Is(err, apperr.ErrNotFound):
 		return Problem{Code: "not_found", Message: "resource not found", status: http.StatusNotFound}
 	case errors.Is(err, apperr.ErrConflict):
@@ -67,6 +74,15 @@ func ProblemFor(err error) Problem {
 	default:
 		return internalProblem
 	}
+}
+
+// denied takes the code and message of an apperr.DeniedError, if err is one.
+func denied(err error, problem Problem) Problem {
+	var coded *apperr.DeniedError
+	if errors.As(err, &coded) {
+		problem.Code, problem.Message = coded.Code, coded.Message
+	}
+	return problem
 }
 
 // RequestErrorHandler responds to requests the generated code cannot decode.

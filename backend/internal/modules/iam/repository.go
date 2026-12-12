@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -62,19 +64,40 @@ func translate(operation string, err error) error {
 	return fmt.Errorf("iam.%s: %w", operation, err)
 }
 
+// userFrom converts the row of any user query: they all select the same
+// columns, so their row types convert to one another.
+func userFrom(row sqlcdb.GetUserByIDRow) User {
+	return User{
+		ID: row.ID, Email: row.Email, Username: row.Username,
+		FirstName: row.FirstName, LastName: row.LastName, FullName: row.FullName,
+		PasswordHash: row.PasswordHash, AuthMethod: row.AuthMethod, Suspended: row.Suspended,
+		ForcePasswordChange: row.ForcePasswordChange, EmailVisibility: row.EmailVisibility,
+		AvatarKey: deref(row.AvatarStorageKey), AvatarDescription: deref(row.AvatarDescription),
+		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
+}
+
+// nullable stores an empty string as NULL.
+func nullable(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 func (s queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 	row, err := s.q.GetUserByID(ctx, id)
-	return User(row), translate("GetUser", err)
+	return userFrom(row), translate("GetUser", err)
 }
 
 func (s queries) GetUserByLogin(ctx context.Context, login string) (User, error) {
 	row, err := s.q.GetUserByLogin(ctx, login)
-	return User(row), translate("GetUserByLogin", err)
+	return userFrom(sqlcdb.GetUserByIDRow(row)), translate("GetUserByLogin", err)
 }
 
 func (s queries) LockUser(ctx context.Context, id uuid.UUID) (User, error) {
 	row, err := s.q.LockUserByID(ctx, id)
-	return User(row), translate("LockUser", err)
+	return userFrom(sqlcdb.GetUserByIDRow(row)), translate("LockUser", err)
 }
 
 func (s queries) ListUsers(ctx context.Context, pattern string, limit, offset int32) ([]User, int64, error) {
@@ -88,25 +111,102 @@ func (s queries) ListUsers(ctx context.Context, pattern string, limit, offset in
 	}
 	users := make([]User, len(rows))
 	for i, row := range rows {
-		users[i] = User(row)
+		users[i] = userFrom(sqlcdb.GetUserByIDRow(row))
 	}
 	return users, total, nil
 }
 
 func (s queries) CreateUser(ctx context.Context, user User) (User, error) {
 	row, err := s.q.CreateUser(ctx, sqlcdb.CreateUserParams{
-		ID: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
-		PasswordHash: user.PasswordHash, IsActive: user.IsActive,
+		ID: user.ID, Email: user.Email, Username: user.Username,
+		FirstName: user.FirstName, LastName: user.LastName, PasswordHash: user.PasswordHash,
+		AuthMethod: user.AuthMethod, Suspended: user.Suspended, ForcePasswordChange: user.ForcePasswordChange,
+		EmailVisibility: user.EmailVisibility, AvatarStorageKey: nullable(user.AvatarKey),
+		AvatarDescription: nullable(user.AvatarDescription),
 	})
-	return User(row), translate("CreateUser", err)
+	return userFrom(sqlcdb.GetUserByIDRow(row)), translate("CreateUser", err)
 }
 
 func (s queries) UpdateUser(ctx context.Context, user User) (User, error) {
 	row, err := s.q.UpdateUser(ctx, sqlcdb.UpdateUserParams{
-		ID: user.ID, Email: user.Email, FullName: user.FullName,
-		PasswordHash: user.PasswordHash, IsActive: user.IsActive,
+		ID: user.ID, Email: user.Email, FirstName: user.FirstName, LastName: user.LastName,
+		PasswordHash: user.PasswordHash, AuthMethod: user.AuthMethod, Suspended: user.Suspended,
+		ForcePasswordChange: user.ForcePasswordChange, EmailVisibility: user.EmailVisibility,
+		AvatarStorageKey: nullable(user.AvatarKey), AvatarDescription: nullable(user.AvatarDescription),
 	})
-	return User(row), translate("UpdateUser", err)
+	return userFrom(sqlcdb.GetUserByIDRow(row)), translate("UpdateUser", err)
+}
+
+func (s queries) AvatarInUse(ctx context.Context, key string) (bool, error) {
+	inUse, err := s.q.AvatarInUse(ctx, &key)
+	return inUse, translate("AvatarInUse", err)
+}
+
+// GetUserProfile returns DefaultProfile for a user who never saved one.
+func (s queries) GetUserProfile(ctx context.Context, userID uuid.UUID) (UserProfile, error) {
+	row, err := s.q.GetUserProfile(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return DefaultProfile(), nil
+	}
+	if err != nil {
+		return UserProfile{}, translate("GetUserProfile", err)
+	}
+	return UserProfile(row), nil
+}
+
+func (s queries) SaveUserProfile(ctx context.Context, userID uuid.UUID, p UserProfile) error {
+	return translate("SaveUserProfile", s.q.UpsertUserProfile(ctx, sqlcdb.UpsertUserProfileParams{
+		UserID: userID, City: p.City, Country: p.Country, Timezone: p.Timezone,
+		PreferredLanguage: p.PreferredLanguage, Description: p.Description,
+		FirstNamePhonetic: p.FirstNamePhonetic, LastNamePhonetic: p.LastNamePhonetic,
+		MiddleName: p.MiddleName, AlternateName: p.AlternateName, IDNumber: p.IDNumber,
+		Institution: p.Institution, Department: p.Department, Phone: p.Phone,
+		MobilePhone: p.MobilePhone, Address: p.Address,
+	}))
+}
+
+func (s queries) ListUserInterests(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	names, err := s.q.ListUserInterests(ctx, userID)
+	return names, translate("ListUserInterests", err)
+}
+
+// ReplaceUserInterests stores tags, which must be distinct in any case, as the
+// user's interests in their order. It must run in a transaction.
+func (s queries) ReplaceUserInterests(ctx context.Context, userID uuid.UUID, tags []string) error {
+	if len(tags) > maxInterests {
+		return fmt.Errorf("iam.ReplaceUserInterests: %d tags: %w", len(tags), apperr.ErrValidation)
+	}
+	if err := s.q.DeleteUserInterests(ctx, userID); err != nil {
+		return translate("ReplaceUserInterests", err)
+	}
+	// Tags are created in one order by every transaction, which therefore never
+	// wait for each other in a cycle.
+	byKey := slices.Clone(tags)
+	slices.SortFunc(byKey, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	ids := make(map[string]uuid.UUID, len(tags))
+	for _, tag := range byKey {
+		id, err := uuid.NewV7()
+		if err != nil {
+			return fmt.Errorf("iam.ReplaceUserInterests: %w", err)
+		}
+		if ids[tag], err = s.q.EnsureInterestTag(ctx, sqlcdb.EnsureInterestTagParams{ID: id, Name: tag}); err != nil {
+			return translate("ReplaceUserInterests", err)
+		}
+	}
+	for position, tag := range tags {
+		err := s.q.AddUserInterest(ctx, sqlcdb.AddUserInterestParams{
+			UserID: userID, TagID: ids[tag], Position: int16(position), // #nosec G115 -- at most maxInterests
+		})
+		if err != nil {
+			return translate("ReplaceUserInterests", err)
+		}
+	}
+	return nil
+}
+
+func (s queries) SearchInterests(ctx context.Context, pattern string, limit int32) ([]string, error) {
+	names, err := s.q.SearchInterestTags(ctx, sqlcdb.SearchInterestTagsParams{PrefixPattern: pattern, MaxResults: limit})
+	return names, translate("SearchInterests", err)
 }
 
 func (s queries) SoftDeleteUser(ctx context.Context, id uuid.UUID) error {
@@ -145,9 +245,15 @@ func (s queries) RevokeUserTokens(ctx context.Context, userID uuid.UUID) error {
 	return translate("RevokeUserTokens", s.q.RevokeUserRefreshTokens(ctx, userID))
 }
 
-func (s queries) SessionActive(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (bool, error) {
-	active, err := s.q.IsSessionActive(ctx, sqlcdb.IsSessionActiveParams{UserID: userID, FamilyID: familyID, Now: now})
-	return active, translate("SessionActive", err)
+func (s queries) SessionState(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (SessionState, error) {
+	mustChange, err := s.q.GetSessionState(ctx, sqlcdb.GetSessionStateParams{UserID: userID, FamilyID: familyID, Now: now})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return SessionState{}, nil
+	}
+	if err != nil {
+		return SessionState{}, translate("SessionState", err)
+	}
+	return SessionState{Active: true, MustChangePassword: mustChange}, nil
 }
 
 func (s queries) ListRoles(ctx context.Context) ([]Role, error) {
@@ -213,17 +319,157 @@ func (s queries) ListSystemCapabilities(ctx context.Context, userID uuid.UUID) (
 	return keys, translate("ListSystemCapabilities", err)
 }
 
-// ListUserSummaries returns the accounts that exist and are not deleted.
-func (s queries) ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]UserSummary, error) {
+func (s queries) ListExistingUsernames(ctx context.Context, usernames []string) ([]string, error) {
+	if len(usernames) == 0 {
+		return nil, nil
+	}
+	existing, err := s.q.ListExistingUsernames(ctx, usernames)
+	return existing, translate("ListExistingUsernames", err)
+}
+
+func (s queries) ListExistingEmailsLower(ctx context.Context, emailsLower []string) ([]string, error) {
+	if len(emailsLower) == 0 {
+		return nil, nil
+	}
+	existing, err := s.q.ListExistingEmailsLower(ctx, emailsLower)
+	return existing, translate("ListExistingEmailsLower", err)
+}
+
+func (s queries) BulkCreateUsers(ctx context.Context, users []User) ([]uuid.UUID, error) {
+	if len(users) == 0 {
+		return nil, nil
+	}
+	params := sqlcdb.BulkCreateUsersParams{
+		Ids:                  make([]uuid.UUID, len(users)),
+		Emails:               make([]string, len(users)),
+		Usernames:            make([]string, len(users)),
+		FirstNames:           make([]string, len(users)),
+		LastNames:            make([]string, len(users)),
+		PasswordHashes:       make([]string, len(users)),
+		ForcePasswordChanges: make([]bool, len(users)),
+	}
+	for i, u := range users {
+		params.Ids[i] = u.ID
+		params.Emails[i] = u.Email
+		params.Usernames[i] = u.Username
+		params.FirstNames[i] = u.FirstName
+		params.LastNames[i] = u.LastName
+		params.PasswordHashes[i] = u.PasswordHash
+		params.ForcePasswordChanges[i] = u.ForcePasswordChange
+	}
+	ids, err := s.q.BulkCreateUsers(ctx, params)
+	return ids, translate("BulkCreateUsers", err)
+}
+
+func (s queries) BulkCreateSystemRoleAssignments(ctx context.Context, assignments []RoleAssignment) error {
+	if len(assignments) == 0 {
+		return nil
+	}
+	params := sqlcdb.BulkCreateSystemRoleAssignmentsParams{
+		Ids:     make([]uuid.UUID, len(assignments)),
+		UserIds: make([]uuid.UUID, len(assignments)),
+		RoleIds: make([]uuid.UUID, len(assignments)),
+	}
+	for i, a := range assignments {
+		params.Ids[i] = a.ID
+		params.UserIds[i] = a.UserID
+		params.RoleIds[i] = a.RoleID
+	}
+	return translate("BulkCreateSystemRoleAssignments", s.q.BulkCreateSystemRoleAssignments(ctx, params))
+}
+
+// ListUserSummaryRecords returns the accounts that exist and are not deleted,
+// with whom each lets see the email. Service.ListUserSummaries applies that.
+func (s queries) ListUserSummaryRecords(ctx context.Context, ids []uuid.UUID) ([]SummaryRecord, error) {
 	rows, err := s.q.ListUserSummaries(ctx, ids)
 	if err != nil {
 		return nil, translate("ListUserSummaries", err)
 	}
-	users := make([]UserSummary, len(rows))
+	records := make([]SummaryRecord, len(rows))
 	for i, row := range rows {
-		users[i] = UserSummary(row)
+		records[i] = summaryRecordFrom(row)
 	}
-	return users, nil
+	return records, nil
+}
+
+func summaryRecordFrom(row sqlcdb.ListUserSummariesRow) SummaryRecord {
+	return SummaryRecord{
+		UserSummary: UserSummary{
+			ID:        row.ID,
+			Email:     row.Email,
+			Username:  row.Username,
+			FullName:  row.FullName,
+			AvatarURL: AvatarURL(deref(row.AvatarStorageKey)),
+			IsActive:  row.IsActive,
+		},
+		EmailVisibility: row.EmailVisibility,
+	}
+}
+
+func (s queries) SearchActiveUserSummaryRecords(ctx context.Context, pattern string, excludeIDs []uuid.UUID,
+	viewerID uuid.UUID, seeAllEmails bool, limit, offset int32,
+) ([]SummaryRecord, int64, error) {
+	if excludeIDs == nil {
+		excludeIDs = []uuid.UUID{}
+	}
+	rows, err := s.q.SearchActiveUserSummaries(ctx, sqlcdb.SearchActiveUserSummariesParams{
+		ExcludeIds:    excludeIDs,
+		SearchPattern: pattern,
+		SeeAllEmails:  seeAllEmails,
+		ViewerID:      viewerID,
+		PageLimit:     limit,
+		PageOffset:    offset,
+	})
+	if err != nil {
+		return nil, 0, translate("SearchActiveUserSummaries", err)
+	}
+	total, err := s.q.CountActiveUserSummaries(ctx, sqlcdb.CountActiveUserSummariesParams{
+		ExcludeIds:    excludeIDs,
+		SearchPattern: pattern,
+		SeeAllEmails:  seeAllEmails,
+		ViewerID:      viewerID,
+	})
+	if err != nil {
+		return nil, 0, translate("SearchActiveUserSummaries", err)
+	}
+	records := make([]SummaryRecord, len(rows))
+	for i, row := range rows {
+		records[i] = summaryRecordFrom(sqlcdb.ListUserSummariesRow(row))
+	}
+	return records, total, nil
+}
+
+func (s queries) SearchUserSummaryRecordsInSet(ctx context.Context, ids []uuid.UUID, pattern string,
+	viewerID uuid.UUID, seeAllEmails bool, limit, offset int32,
+) ([]SummaryRecord, int64, error) {
+	if len(ids) == 0 {
+		return []SummaryRecord{}, 0, nil
+	}
+	rows, err := s.q.SearchUserSummariesInSet(ctx, sqlcdb.SearchUserSummariesInSetParams{
+		Ids:           ids,
+		SearchPattern: pattern,
+		SeeAllEmails:  seeAllEmails,
+		ViewerID:      viewerID,
+		PageLimit:     limit,
+		PageOffset:    offset,
+	})
+	if err != nil {
+		return nil, 0, translate("SearchUserSummariesInSet", err)
+	}
+	total, err := s.q.CountUserSummariesInSet(ctx, sqlcdb.CountUserSummariesInSetParams{
+		Ids:           ids,
+		SearchPattern: pattern,
+		SeeAllEmails:  seeAllEmails,
+		ViewerID:      viewerID,
+	})
+	if err != nil {
+		return nil, 0, translate("SearchUserSummariesInSet", err)
+	}
+	records := make([]SummaryRecord, len(rows))
+	for i, row := range rows {
+		records[i] = summaryRecordFrom(sqlcdb.ListUserSummariesRow(row))
+	}
+	return records, total, nil
 }
 
 // GrantCourseRole assigns a role in a course context, inside the transaction of

@@ -1,0 +1,28 @@
+/** Props of the shared rich text field (`RichTextEditor`). */
+export interface RichTextEditorProps {
+  /** Shown above the editor. Omit it only when `aria-labelledby` names a label elsewhere. */
+  readonly label?: string
+  /** HTML. An empty document is the empty string. */
+  readonly value: string
+  /** Called with the new HTML on every edit by the user, never when `value` is set from outside. */
+  readonly onChange: (html: string) => void
+  /** Id of the editable area. */
+  readonly id?: string
+  readonly 'aria-labelledby'?: string
+  readonly placeholder?: string
+  readonly hint?: string
+  readonly error?: string
+  readonly disabled?: boolean
+}
+
+/** What the field hands to the editor it loads lazily. */
+export interface RichTextSurfaceProps {
+  readonly id: string
+  readonly value: string
+  readonly onChange: (html: string) => void
+  readonly labelledBy: string | undefined
+  readonly describedBy: string | undefined
+  readonly invalid: boolean
+  readonly disabled: boolean
+  readonly placeholder: string
+}

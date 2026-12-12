@@ -1,33 +1,30 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import type { UpdateUserRequest, User } from '../../../api/types.ts'
+import type { UserDetail } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
-import { Checkbox, Input } from '../../../components/ui/index.ts'
 import { endSessionAfterSelfPasswordChange, useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
-import { hasChanges } from '../../courses/utils/changes.ts'
-import { getMeApi } from '../api.ts'
+import { deleteUserAvatarApi, getMeApi, uploadUserAvatarApi } from '../api.ts'
+import { AvatarField } from '../components/AvatarField.tsx'
+import {
+  AccessFields,
+  AdditionalNamesSection,
+  InterestsSection,
+  OptionalSection,
+  PersonalFields,
+} from '../components/UserFormSections.tsx'
 import { iamQueryKeys, useUpdateUserMutation, useUserDetailQuery } from '../hooks/useIamQueries.ts'
+import { useUserDraft } from '../hooks/useUserDraft.ts'
 import { ADMIN_ROUTE, USERS_ROUTE } from '../utils/routes.ts'
-
-interface UserDraft {
-  readonly fullName: string
-  readonly email: string
-  readonly isActive: boolean
-  /** Empty keeps the current password. */
-  readonly password: string
-}
-
-function draftOf(user: User): UserDraft {
-  return { fullName: user.full_name, email: user.email, isActive: user.is_active, password: '' }
-}
+import { draftOf, isDraftDirty, isEmptyRequest, updateRequest } from '../utils/userDraft.ts'
+import type { UserDraft } from '../utils/userDraft.ts'
 
 interface UserEditFormProps {
-  readonly user: User
+  readonly user: UserDetail
   readonly initial: UserDraft
   readonly breadcrumbs: readonly FormPageCrumb[]
 }
@@ -38,29 +35,23 @@ function UserEditForm({ user, initial, breadcrumbs }: UserEditFormProps) {
   const currentUser = useAuthStore((state) => state.user)
   const setCurrentUser = useAuthStore((state) => state.setUser)
   const update = useUpdateUserMutation()
-  const [draft, setDraft] = useState(initial)
+  const [draft, change] = useUserDraft(initial)
   const isSelf = currentUser !== null && user.id === currentUser.id
-  const change = (changes: Partial<UserDraft>) =>
-    setDraft((current) => ({ ...current, ...changes }))
 
   const submit = async (): Promise<string> => {
-    const fullName = draft.fullName.trim()
-    const email = draft.email.trim()
-    const hasNewPassword = draft.password.length > 0
-    // Only what changed: the account may have been edited elsewhere meanwhile.
-    const changes: UpdateUserRequest = {
-      ...(fullName !== initial.fullName ? { full_name: fullName } : {}),
-      ...(email !== initial.email ? { email } : {}),
-      ...(!isSelf && draft.isActive !== initial.isActive ? { is_active: draft.isActive } : {}),
-      ...(hasNewPassword ? { password: draft.password } : {}),
-    }
-    if (Object.keys(changes).length === 0) {
-      return USERS_ROUTE
+    // The picture first: a refused file then leaves everything else unsaved.
+    if (draft.avatarFile !== null) {
+      await uploadUserAvatarApi(user.id, draft.avatarFile)
+    } else if (draft.deleteAvatar && user.avatar_url !== undefined) {
+      await deleteUserAvatarApi(user.id)
     }
 
-    await update.mutateAsync({ id: user.id, body: changes })
+    const changes = updateRequest(draft, initial)
+    if (!isEmptyRequest(changes)) {
+      await update.mutateAsync({ id: user.id, body: changes })
+    }
 
-    if (isSelf && hasNewPassword) {
+    if (isSelf && changes.password !== undefined) {
       // Every session ends, this one included: sign in again with the new password.
       await endSessionAfterSelfPasswordChange()
       return '/login'
@@ -83,62 +74,39 @@ function UserEditForm({ user, initial, breadcrumbs }: UserEditFormProps) {
       description={t('users.edit.description', { username: user.username })}
       breadcrumbs={breadcrumbs}
       fallbackPath={USERS_ROUTE}
-      isDirty={hasChanges(draft, initial)}
+      isDirty={isDraftDirty(draft, initial)}
       submitLabel={t('common.saveChanges')}
       errorByStatus={{
         403: t('users.edit.forbidden'),
         404: t('users.edit.notFoundBody'),
         409: t('users.edit.conflict'),
       }}
+      errorByCode={{
+        cannot_suspend_self: t('userForm.cannotSuspendSelf'),
+        cannot_disable_own_login: t('userForm.cannotChangeOwnAuth'),
+      }}
       onSubmit={submit}
     >
       {(errors) => (
         <>
-          <FormSection title={t('users.form.sectionAccount')}>
-            <Input
-              label={t('users.colFullName')}
-              name="full_name"
-              value={draft.fullName}
-              onChange={(event) => change({ fullName: event.target.value })}
-              error={errors['full_name']}
-              required
-              autoComplete="name"
-            />
-            <Input
-              label={t('users.create.emailLabel')}
-              name="email"
-              type="email"
-              value={draft.email}
-              onChange={(event) => change({ email: event.target.value })}
-              error={errors['email']}
-              spellCheck={false}
-              required
-              autoComplete="email"
+          <FormSection title={t('userForm.sectionGeneral')}>
+            <AccessFields mode="edit" isSelf={isSelf} draft={draft} change={change} errors={errors} />
+            <PersonalFields mode="edit" draft={draft} change={change} errors={errors} />
+          </FormSection>
+
+          <FormSection title={t('userForm.sectionPicture')} divided>
+            <AvatarField
+              draft={draft}
+              change={change}
+              currentUrl={user.avatar_url}
+              name={user.full_name}
+              errors={errors}
             />
           </FormSection>
 
-          <FormSection title={t('users.form.sectionSecurity')} divided>
-            <Checkbox
-              label={t('users.edit.accountActive')}
-              hint={isSelf ? t('users.edit.cannotDeactivateSelf') : t('users.edit.deactivateHint')}
-              checked={draft.isActive}
-              disabled={isSelf}
-              onChange={(event) => change({ isActive: event.target.checked })}
-            />
-            <div className="sm:w-96">
-              <Input
-                label={t('users.edit.newPasswordLabel')}
-                name="password"
-                type="password"
-                value={draft.password}
-                onChange={(event) => change({ password: event.target.value })}
-                placeholder={t('users.edit.newPasswordPlaceholder')}
-                hint={isSelf ? t('users.edit.selfPasswordHint') : t('users.edit.otherPasswordHint')}
-                error={errors['password']}
-                autoComplete="new-password"
-              />
-            </div>
-          </FormSection>
+          <AdditionalNamesSection draft={draft} change={change} errors={errors} />
+          <InterestsSection draft={draft} change={change} errors={errors} />
+          <OptionalSection mode="edit" draft={draft} change={change} errors={errors} />
         </>
       )}
     </FormPage>
@@ -152,7 +120,7 @@ function UserEditForm({ user, initial, breadcrumbs }: UserEditFormProps) {
 function UserEditor({ userId }: { readonly userId: string }) {
   const { t } = useI18n()
   const query = useUserDetailQuery(userId, userId !== '')
-  const [taken, setTaken] = useState<{ readonly user: User; readonly initial: UserDraft } | null>(
+  const [taken, setTaken] = useState<{ readonly user: UserDetail; readonly initial: UserDraft } | null>(
     null,
   )
   const title = t('users.edit.title')

@@ -18,14 +18,22 @@ func TestLogin(t *testing.T) {
 
 	tests := []struct {
 		name, login, password string
-		inactive              bool
+		mutate                func(*User)
 		ok                    bool
+		// code is that of an apperr.DeniedError, if the refusal has one.
+		code string
 	}{
 		{name: "username", login: "ani", password: userPassword, ok: true},
 		{name: "email ignores case and spaces", login: "  ANI@Example.com ", password: userPassword, ok: true},
 		{name: "wrong password", login: "ani", password: "nope-nope"},
 		{name: "unknown user", login: "budi", password: userPassword},
-		{name: "inactive user", login: "ani", password: userPassword, inactive: true},
+		{name: "suspended user", login: "ani", password: userPassword,
+			mutate: func(u *User) { u.Suspended = true }, code: "account_suspended"},
+		{name: "nologin user", login: "ani", password: userPassword,
+			mutate: func(u *User) { u.AuthMethod = AuthNoLogin }, code: "login_disabled"},
+		// The reason is only told to someone who knows the password.
+		{name: "suspended user, wrong password", login: "ani", password: "nope-nope",
+			mutate: func(u *User) { u.Suspended = true }},
 		{name: "empty login", password: userPassword},
 		{name: "empty password", login: "ani"},
 		{name: "nul byte", login: "ani\x00", password: userPassword},
@@ -36,15 +44,18 @@ func TestLogin(t *testing.T) {
 			t.Parallel()
 
 			f := newFixture(t)
-			if tt.inactive {
+			if tt.mutate != nil {
 				user := f.store.users[f.userID]
-				user.IsActive = false
+				tt.mutate(&user)
 				f.store.users[f.userID] = user
 			}
 			session, err := f.service.Login(t.Context(), tt.login, tt.password, ClientInfo{IPAddress: "127.0.0.1"})
 			if !tt.ok {
 				if !errors.Is(err, apperr.ErrUnauthorized) || len(f.store.tokens) != 0 {
 					t.Errorf("err = %v, tokens = %d", err, len(f.store.tokens))
+				}
+				if got := deniedCode(err); got != tt.code {
+					t.Errorf("code = %q, want %q", got, tt.code)
 				}
 				return
 			}
@@ -161,9 +172,15 @@ func TestRefreshRejections(t *testing.T) {
 				t.Fatalf("Logout: %v", err)
 			}
 		}},
-		{"deactivated", func(t *testing.T, f *fixture, _ *Session) {
-			inactive := false
-			if _, err := f.service.UpdateUser(t.Context(), f.adminID, f.userID, UserChanges{IsActive: &inactive}); err != nil {
+		{"suspended", func(t *testing.T, f *fixture, _ *Session) {
+			suspended := true
+			if _, err := f.service.UpdateUser(t.Context(), f.adminID, f.userID, UserChanges{Suspended: &suspended}); err != nil {
+				t.Fatalf("UpdateUser: %v", err)
+			}
+		}},
+		{"set to nologin", func(t *testing.T, f *fixture, _ *Session) {
+			method := AuthNoLogin
+			if _, err := f.service.UpdateUser(t.Context(), f.adminID, f.userID, UserChanges{AuthMethod: &method}); err != nil {
 				t.Fatalf("UpdateUser: %v", err)
 			}
 		}},
@@ -256,7 +273,8 @@ func TestPermissions(t *testing.T) {
 	// Creating with a role needs role:assign on top of user:manage.
 	f.authorizer.granted[actor] = []string{CapUserManage}
 	_, err := f.service.CreateUser(ctx, actor, NewUser{
-		Email: "x@example.com", Username: "xavier", FullName: "X", Password: "password-1", RoleSlug: RoleSystemAdmin,
+		Email: "x@example.com", Username: "xavier", FirstName: "X", LastName: "Avier", Password: "password-1",
+		RoleSlug: RoleSystemAdmin,
 	})
 	if !errors.Is(err, apperr.ErrForbidden) || len(f.store.users) != 1 {
 		t.Errorf("create with role: %v, users = %d", err, len(f.store.users))
@@ -266,7 +284,10 @@ func TestPermissions(t *testing.T) {
 func TestCreateUser(t *testing.T) {
 	t.Parallel()
 
-	valid := NewUser{Email: "budi@example.com", Username: " Budi ", FullName: "Budi", Password: "password-1", RoleSlug: "student"}
+	valid := NewUser{
+		Email: "budi@example.com", Username: " Budi ", FirstName: "Budi", LastName: "Santoso",
+		Password: "password-1", RoleSlug: "student",
+	}
 	tests := []struct {
 		name   string
 		mutate func(*NewUser)
@@ -277,7 +298,17 @@ func TestCreateUser(t *testing.T) {
 		{"without role", func(u *NewUser) { u.RoleSlug = "" }, nil, []string{EventUserCreated}},
 		{"bad email", func(u *NewUser) { u.Email = "Budi <budi@example.com>" }, apperr.ErrValidation, nil},
 		{"username like an email", func(u *NewUser) { u.Username = "a@b.com" }, apperr.ErrValidation, nil},
-		{"blank name", func(u *NewUser) { u.FullName = "  " }, apperr.ErrValidation, nil},
+		{"blank first name", func(u *NewUser) { u.FirstName = "  " }, apperr.ErrValidation, nil},
+		{"blank last name", func(u *NewUser) { u.LastName = "" }, apperr.ErrValidation, nil},
+		{"multi-line name", func(u *NewUser) { u.LastName = "San\ntoso" }, apperr.ErrValidation, nil},
+		{"unconfigured auth method", func(u *NewUser) { u.AuthMethod = "ldap" }, apperr.ErrValidation, nil},
+		{"nologin without password", func(u *NewUser) { u.AuthMethod, u.Password = AuthNoLogin, "" },
+			nil, []string{EventUserCreated, EventRoleAssigned}},
+		{"bad email visibility", func(u *NewUser) { u.EmailVisibility = "friends" }, apperr.ErrValidation, nil},
+		{"unknown country", func(u *NewUser) { u.Profile.Country = ptr("XX") }, apperr.ErrValidation, nil},
+		{"unknown time zone", func(u *NewUser) { u.Profile.Timezone = ptr("Mars/Olympus") }, apperr.ErrValidation, nil},
+		{"host time zone", func(u *NewUser) { u.Profile.Timezone = ptr("Local") }, apperr.ErrValidation, nil},
+		{"unsupported language", func(u *NewUser) { u.Profile.PreferredLanguage = ptr("fr") }, apperr.ErrValidation, nil},
 		{"short password", func(u *NewUser) { u.Password = "short" }, apperr.ErrValidation, nil},
 		{"duplicate email", func(u *NewUser) { u.Email = "ANI@example.com" }, apperr.ErrConflict, nil},
 		{"unknown role rolls back", func(u *NewUser) { u.RoleSlug = "wizard" }, apperr.ErrValidation, nil},
@@ -300,7 +331,8 @@ func TestCreateUser(t *testing.T) {
 			wantUsers := 1
 			if tt.want == nil {
 				wantUsers = 2
-				if profile.User.Username != "budi" || profile.User.ID.Version() != 7 {
+				if profile.User.Username != "budi" || profile.User.ID.Version() != 7 ||
+					profile.User.FullName != "Budi Santoso" || profile.User.Suspended {
 					t.Errorf("user = %+v", profile.User)
 				}
 			}
@@ -349,10 +381,14 @@ func TestCannotRemoveYourself(t *testing.T) {
 	t.Parallel()
 
 	f := newFixture(t)
-	inactive := false
-	_, err := f.service.UpdateUser(t.Context(), f.adminID, f.adminID, UserChanges{IsActive: &inactive})
+	suspended, nologin := true, AuthNoLogin
+	_, err := f.service.UpdateUser(t.Context(), f.adminID, f.adminID, UserChanges{Suspended: &suspended})
 	if !errors.Is(err, apperr.ErrConflict) {
-		t.Errorf("deactivate: %v", err)
+		t.Errorf("suspend: %v", err)
+	}
+	_, err = f.service.UpdateUser(t.Context(), f.adminID, f.adminID, UserChanges{AuthMethod: &nologin})
+	if !errors.Is(err, apperr.ErrConflict) {
+		t.Errorf("nologin: %v", err)
 	}
 	if err := f.service.DeleteUser(t.Context(), f.adminID, f.adminID); !errors.Is(err, apperr.ErrConflict) {
 		t.Errorf("delete: %v", err)
@@ -363,7 +399,10 @@ func TestEnsureAdminIsIdempotent(t *testing.T) {
 	t.Parallel()
 
 	f := newFixture(t)
-	input := NewUser{Email: "admin@elgo.local", Username: "admin", FullName: "Admin", Password: "elgo-dev-admin"}
+	input := NewUser{
+		Email: "admin@elgo.local", Username: "admin", FirstName: "Admin", LastNameOptional: true,
+		Password: "elgo-dev-admin",
+	}
 
 	first, err := f.service.EnsureAdmin(t.Context(), input)
 	if err != nil || !first.Created || !first.RoleGranted {
@@ -385,4 +424,15 @@ func TestEnsureAdminIsIdempotent(t *testing.T) {
 	if roles, err := f.store.ListRoleAssignments(t.Context(), f.userID); err != nil || len(roles) != 0 {
 		t.Errorf("ani was promoted: %v, %v", roles, err)
 	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// deniedCode is the code of an apperr.DeniedError in err, or empty.
+func deniedCode(err error) string {
+	var denied *apperr.DeniedError
+	if errors.As(err, &denied) {
+		return denied.Code
+	}
+	return ""
 }

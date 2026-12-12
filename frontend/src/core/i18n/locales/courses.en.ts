@@ -173,6 +173,8 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
     'The section list changed. The latest order has been loaded—please try again.',
   'course.sections.emptyTeacher':
     'The syllabus is empty. Add your first section, such as one section per week.',
+  'course.sections.emptyEditHint':
+    'The syllabus is empty. Turn on Edit mode in the top bar to add your first section.',
   'course.sections.emptyStudent': 'The instructor has not added materials yet.',
   'course.sections.hiddenBadge': 'Hidden from students',
   'course.sections.moveUp': 'Move {title} up',

@@ -38,7 +38,7 @@ func SystemAdminExists(ctx context.Context, conn sqlcdb.DBTX) (bool, error) {
 // CheckNewUser validates an account as CreateUser would, without saving it, so
 // that the installer can reject bad input before it changes anything.
 func CheckNewUser(input NewUser) error {
-	_, err := normalizeNewUser(input)
+	_, _, err := normalizeNewUser(input)
 	return err
 }
 
@@ -55,7 +55,7 @@ func errAlreadyInstalled() error {
 // events are published: the installer runs before the event bus does.
 func CreateFirstAdmin(ctx context.Context, tx pgx.Tx, input NewUser) (User, error) {
 	input.RoleSlug = RoleSystemAdmin
-	input, err := normalizeNewUser(input)
+	input, _, err := normalizeNewUser(input)
 	if err != nil {
 		return User{}, err
 	}
@@ -82,8 +82,9 @@ func CreateFirstAdmin(ctx context.Context, tx pgx.Tx, input NewUser) (User, erro
 	}
 	store := queries{q: q}
 	user, err := store.CreateUser(ctx, User{
-		ID: id, Email: input.Email, Username: input.Username, FullName: input.FullName,
-		PasswordHash: hash, IsActive: true,
+		ID: id, Email: input.Email, Username: input.Username,
+		FirstName: input.FirstName, LastName: input.LastName, PasswordHash: hash,
+		AuthMethod: AuthManual, EmailVisibility: EmailVisibleToCourseParticipants,
 	})
 	if err != nil {
 		return User{}, fmt.Errorf("iam.CreateFirstAdmin: %w", err)

@@ -13,18 +13,41 @@ const ROLES_WITH_CREATE_AND_DELETE: ReadonlySet<string> = new Set([
   'course_creator',
 ])
 
-function scopedContextIds(user: MeResponse | null, type: 'category' | 'course'): Set<string> {
+const ROLES_WITH_COURSE_EDIT: ReadonlySet<string> = new Set([
+  'system_admin',
+  'course_creator',
+  'teacher',
+])
+
+function scopedContextIds(
+  user: MeResponse | null,
+  type: 'category' | 'course',
+  roles: ReadonlySet<string> = ROLES_WITH_CREATE_AND_DELETE,
+): Set<string> {
   const ids = new Set<string>()
   for (const role of user?.roles ?? []) {
     if (
       role.context_type === type &&
       role.context_id !== undefined &&
-      ROLES_WITH_CREATE_AND_DELETE.has(role.role_slug)
+      roles.has(role.role_slug)
     ) {
       ids.add(role.context_id)
     }
   }
   return ids
+}
+
+export function useCanEditCourse(courseId: string, categoryLineage: readonly string[]): boolean {
+  const user = useAuthStore((state) => state.user)
+  if (user === null) {
+    return false
+  }
+  const categories = scopedContextIds(user, 'category', ROLES_WITH_COURSE_EDIT)
+  return (
+    user.capabilities.includes('course:edit') ||
+    scopedContextIds(user, 'course', ROLES_WITH_COURSE_EDIT).has(courseId) ||
+    categoryLineage.some((id) => categories.has(id))
+  )
 }
 
 export function useCanCreateCourse(): boolean {
