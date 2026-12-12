@@ -362,7 +362,7 @@ func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewU
 			return CreatedUser{}, err
 		}
 	}
-	hash, err := HashPassword(ctx, password)
+	hash, err := s.hash(ctx, password)
 	if err != nil {
 		return CreatedUser{}, err
 	}
@@ -449,7 +449,7 @@ func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes User
 	}
 	var hash string
 	if changes.Password != nil {
-		if hash, err = HashPassword(ctx, *changes.Password); err != nil {
+		if hash, err = s.hash(ctx, *changes.Password); err != nil {
 			return Profile{}, err
 		}
 	}

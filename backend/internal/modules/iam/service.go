@@ -178,12 +178,13 @@ type Service struct {
 	authorizer Authorizer
 	publisher  Publisher
 	// files is nil where pictures are not handled, such as in operator tools.
-	files      Files
-	cohorts    CohortResolver
-	tokens     *TokenIssuer
-	refreshTTL time.Duration
-	logger     *slog.Logger
-	now        func() time.Time
+	files        Files
+	cohorts      CohortResolver
+	tokens       *TokenIssuer
+	refreshTTL   time.Duration
+	logger       *slog.Logger
+	now          func() time.Time
+	hashPassword PasswordHasher
 	// decoyHash is verified for unknown logins, so that response times do not
 	// reveal which accounts exist.
 	decoyHash string
@@ -200,13 +201,31 @@ func NewService(ctx context.Context, store Store, authorizer Authorizer, publish
 	}
 	return &Service{
 		store: store, authorizer: authorizer, publisher: publisher, files: files, tokens: tokens,
-		refreshTTL: refreshTTL, logger: logger, now: time.Now, decoyHash: decoyHash,
+		refreshTTL: refreshTTL, logger: logger, now: time.Now, hashPassword: HashPassword, decoyHash: decoyHash,
 	}, nil
 }
 
 // SetCohorts attaches the cohort integration used by CSV bulk user import.
 func (s *Service) SetCohorts(cohorts CohortResolver) {
 	s.cohorts = cohorts
+}
+
+// SetPasswordHasherForTest overrides the password hasher for high-volume test
+// fixtures. Passing nil restores the production OWASP Argon2id HashPassword.
+// Callers must configure this before handling concurrent requests.
+func (s *Service) SetPasswordHasherForTest(hasher PasswordHasher) {
+	if hasher == nil {
+		s.hashPassword = HashPassword
+		return
+	}
+	s.hashPassword = hasher
+}
+
+func (s *Service) hash(ctx context.Context, password string) (string, error) {
+	if s.hashPassword != nil {
+		return s.hashPassword(ctx, password)
+	}
+	return HashPassword(ctx, password)
 }
 
 // Login starts a new token family for valid credentials of a user who may sign
