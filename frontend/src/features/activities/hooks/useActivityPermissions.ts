@@ -26,7 +26,7 @@ function useCategoryLineage(categoryId: string | undefined): readonly string[] {
   }, [query.data, categoryId])
 }
 
-type TeachingCapability =
+export type TeachingCapability =
   | 'activity:manage'
   | 'assignment:grade'
   | 'quiz:manage'
@@ -34,7 +34,8 @@ type TeachingCapability =
   | 'gradebook:view_all'
   | 'gradebook:edit'
 
-function useTeachingCapability(
+/** Whether the user holds a teaching capability in this course, directly or by role. */
+export function useTeachingCapability(
   capability: TeachingCapability,
   courseId: string,
   categoryId: string | undefined,

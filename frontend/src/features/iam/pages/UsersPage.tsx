@@ -1,8 +1,11 @@
 import { ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { User } from '../../../api/types.ts'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
   Button,
+  buttonClassName,
   Input,
   StatusIndicator,
   Table,
@@ -15,13 +18,15 @@ import {
 } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
-import { CreateUserDialog } from '../components/CreateUserDialog.tsx'
+import {
+  usePageParam,
+  useSearchParamInput,
+  useUpdateParams,
+} from '../../courses/hooks/useUrlState.ts'
 import { DeleteUserDialog } from '../components/DeleteUserDialog.tsx'
-import { EditUserDialog } from '../components/EditUserDialog.tsx'
-import { ManageRolesDialog } from '../components/ManageRolesDialog.tsx'
-import { useDebouncedValue } from '../hooks/useDebouncedValue.ts'
 import { useUsersQuery } from '../hooks/useIamQueries.ts'
 import { extractProblemError } from '../utils/formatters.ts'
+import { editUserRoute, NEW_USER_ROUTE, userRolesRoute } from '../utils/routes.ts'
 
 const PAGE_SIZE = 20
 
@@ -31,17 +36,19 @@ export function UsersPage() {
   const canManageUsers = useHasCapability('user:manage')
   const canAssignRoles = useHasCapability('role:assign')
 
-  const [searchInput, setSearchInput] = useState('')
-  const [offset, setOffset] = useState(0)
-  const debouncedSearch = useDebouncedValue(searchInput, 300)
+  // In the address, so that a form page opened from here returns to the same
+  // search and page.
+  const search = useSearchParamInput('search')
+  const [page, setPage] = usePageParam()
+  const updateParams = useUpdateParams()
+  const returnTo = useReturnToState()
+  const offset = (page - 1) * PAGE_SIZE
+  const committedSearch = search.committed.trim()
 
-  const [createOpen, setCreateOpen] = useState(false)
-  const [editingUser, setEditingUser] = useState<User | null>(null)
-  const [rolesUser, setRolesUser] = useState<User | null>(null)
   const [deletingUser, setDeletingUser] = useState<User | null>(null)
 
   const usersQuery = useUsersQuery({
-    search: debouncedSearch,
+    search: committedSearch,
     limit: PAGE_SIZE,
     offset,
   })
@@ -54,14 +61,14 @@ export function UsersPage() {
   const rangeEnd = offset + items.length
   const showActionsColumn = canManageUsers || canAssignRoles
 
-  const handleSearchChange = (nextValue: string): void => {
-    setSearchInput(nextValue)
-    setOffset(0)
+  const clearSearch = (): void => {
+    search.clear()
+    updateParams({ search: null, page: null })
   }
 
   const handleUserDeleted = (): void => {
-    if (items.length === 1 && offset > 0) {
-      setOffset((current) => Math.max(0, current - PAGE_SIZE))
+    if (items.length === 1 && page > 1) {
+      setPage(page - 1)
     }
   }
 
@@ -85,10 +92,10 @@ export function UsersPage() {
         </div>
 
         {canManageUsers && (
-          <Button variant="primary" onClick={() => setCreateOpen(true)}>
+          <Link to={NEW_USER_ROUTE} state={returnTo} className={buttonClassName('primary')}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />
             <span>{t('users.createUser')}</span>
-          </Button>
+          </Link>
         )}
       </header>
 
@@ -98,16 +105,16 @@ export function UsersPage() {
             type="search"
             name="user-search"
             aria-label={t('users.searchLabel')}
-            value={searchInput}
-            onChange={(event) => handleSearchChange(event.target.value)}
+            value={search.input}
+            onChange={(event) => search.onChange(event.target.value)}
             placeholder={t('users.searchPlaceholder')}
             spellCheck={false}
           />
         </div>
 
         <div className="flex items-center gap-2 text-xs text-text-muted">
-          {searchInput.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={() => handleSearchChange('')}>
+          {search.input.length > 0 && (
+            <Button variant="ghost" size="sm" onClick={clearSearch}>
               {t('common.clearSearch')}
             </Button>
           )}
@@ -155,8 +162,8 @@ export function UsersPage() {
             <TableEmpty
               colSpan={showActionsColumn ? 6 : 5}
               message={
-                debouncedSearch.trim().length > 0
-                  ? t('users.emptySearch', { query: debouncedSearch.trim() })
+                committedSearch.length > 0
+                  ? t('users.emptySearch', { query: committedSearch })
                   : t('users.empty')
               }
             />
@@ -185,14 +192,24 @@ export function UsersPage() {
                     <TableCell className="text-end">
                       <div className="inline-flex items-center justify-end gap-1">
                         {canManageUsers && (
-                          <Button variant="ghost" size="sm" onClick={() => setEditingUser(row)}>
+                          <Link
+                            to={editUserRoute(row.id)}
+                            state={returnTo}
+                            aria-label={t('users.editAria', { name: row.full_name })}
+                            className={buttonClassName('ghost', 'sm')}
+                          >
                             {t('common.edit')}
-                          </Button>
+                          </Link>
                         )}
                         {canAssignRoles && (
-                          <Button variant="ghost" size="sm" onClick={() => setRolesUser(row)}>
+                          <Link
+                            to={userRolesRoute(row.id)}
+                            state={returnTo}
+                            aria-label={t('users.rolesAria', { name: row.full_name })}
+                            className={buttonClassName('ghost', 'sm')}
+                          >
                             {t('users.roles')}
-                          </Button>
+                          </Link>
                         )}
                         {canManageUsers && (
                           <Button
@@ -235,7 +252,7 @@ export function UsersPage() {
             variant="secondary"
             size="sm"
             disabled={!hasPrevious || usersQuery.isFetching}
-            onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
+            onClick={() => setPage(page - 1)}
           >
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t('common.previous')}</span>
@@ -244,29 +261,13 @@ export function UsersPage() {
             variant="secondary"
             size="sm"
             disabled={!hasNext || usersQuery.isFetching}
-            onClick={() => setOffset((current) => current + PAGE_SIZE)}
+            onClick={() => setPage(page + 1)}
           >
             <span>{t('common.next')}</span>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         </div>
       </div>
-
-      {canManageUsers && (
-        <CreateUserDialog
-          open={createOpen}
-          onClose={() => setCreateOpen(false)}
-          onCreated={() => setOffset(0)}
-        />
-      )}
-
-      {canManageUsers && (
-        <EditUserDialog user={editingUser} onClose={() => setEditingUser(null)} />
-      )}
-
-      {canAssignRoles && (
-        <ManageRolesDialog user={rolesUser} onClose={() => setRolesUser(null)} />
-      )}
 
       {canManageUsers && (
         <DeleteUserDialog

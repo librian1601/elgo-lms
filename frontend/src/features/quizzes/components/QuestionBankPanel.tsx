@@ -1,8 +1,10 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
   Button,
+  buttonClassName,
   Input,
   Select,
   Table,
@@ -29,7 +31,7 @@ import { isQuestionKind } from '../guards.ts'
 import { useQuestionMutations, useQuestionsQuery } from '../hooks/useQuizQueries.ts'
 import type { Question, QuestionKind } from '../types.ts'
 import { getQuestionKindLabel } from '../utils/format.ts'
-import { QuestionDialog } from './QuestionDialog.tsx'
+import { editQuestionRoute, newQuestionRoute } from '../utils/routes.ts'
 
 const PAGE_SIZE = 20
 const QUESTION_KINDS: readonly QuestionKind[] = [
@@ -58,7 +60,8 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
     ...(search.committed.trim() !== '' ? { search: search.committed.trim() } : {}),
   })
   const { remove } = useQuestionMutations(courseId)
-  const [editing, setEditing] = useState<Question | 'new' | null>(null)
+  // The form page comes back here with the same search, filters and page.
+  const returnTo = useReturnToState()
   const [deleting, setDeleting] = useState<Question | null>(null)
   const items = query.data?.items ?? []
   const filtered = kind !== undefined || tag.committed !== '' || search.committed !== ''
@@ -81,10 +84,14 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
               : ''}
           </p>
         </div>
-        <Button variant="primary" onClick={() => setEditing('new')}>
+        <Link
+          to={newQuestionRoute(courseId)}
+          state={returnTo}
+          className={buttonClassName('primary')}
+        >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{t('quiz.bank.addQuestion')}</span>
-        </Button>
+        </Link>
       </div>
 
       <div role="search" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_12rem]">
@@ -179,15 +186,15 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
                   })}
                 </TableCell>
                 <TableCell className="text-end whitespace-nowrap">
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <Link
+                    to={editQuestionRoute(courseId, question.id)}
+                    state={returnTo}
                     aria-label={t('quiz.bank.editQuestion')}
                     title={t('quiz.bank.editQuestion')}
-                    onClick={() => setEditing(question)}
+                    className={buttonClassName('ghost', 'sm')}
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  </Link>
                   <Button
                     variant="ghost-danger"
                     size="sm"
@@ -211,14 +218,6 @@ export function QuestionBankPanel({ courseId }: { readonly courseId: string }) {
         busy={query.isFetching}
         onPageChange={setPage}
       />
-
-      {editing !== null && (
-        <QuestionDialog
-          courseId={courseId}
-          question={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-        />
-      )}
 
       {deleting !== null && (
         <ConfirmDialog

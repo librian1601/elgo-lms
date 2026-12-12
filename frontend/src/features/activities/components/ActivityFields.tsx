@@ -77,7 +77,7 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
       <Textarea
         label={t('activity.field.summary')}
         name="summary"
-        rows={2}
+        rows={3}
         value={draft.summary}
         onChange={(event) => onChange({ summary: event.target.value })}
         error={errors['summary']}
@@ -99,7 +99,7 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
           <Textarea
             label={t('activity.field.body')}
             name="body"
-            rows={12}
+            rows={18}
             value={draft.body}
             onChange={(event) => onChange({ body: event.target.value })}
             error={errors['body']}
@@ -142,7 +142,7 @@ function AssignmentFields({ draft, onChange, errors }: Omit<ActivityFieldsProps,
       <Textarea
         label={t('activity.field.instructions')}
         name="instructions"
-        rows={8}
+        rows={14}
         value={draft.instructions}
         onChange={(event) => onChange({ instructions: event.target.value })}
         error={errors['instructions']}

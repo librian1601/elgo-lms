@@ -37,6 +37,29 @@ export const idMessages = {
   'common.loadingExam': 'Menyiapkan ujian…',
   'common.loadingThemeStudio': 'Memuat studio tema…',
 
+  // Form Pages & Unsaved Changes
+  'formPage.back': 'Kembali',
+  'formPage.breadcrumbAria': 'Jejak halaman',
+  'formPage.loading': 'Memuat formulir…',
+  'formPage.unsavedIndicator': 'Ada perubahan yang belum disimpan',
+  'formPage.unsaved.title': 'Tinggalkan halaman ini?',
+  'formPage.unsaved.body':
+    'Perubahan yang belum disimpan akan hilang. Pilih Tetap di halaman bila Anda ingin menyimpannya terlebih dahulu.',
+  'formPage.unsaved.stay': 'Tetap di halaman',
+  'formPage.unsaved.discard': 'Lanjut keluar',
+  'formPage.forbiddenTitle': 'Anda tidak punya akses ke halaman ini',
+  'formPage.forbiddenBody':
+    'Halaman ini hanya untuk pengguna dengan izin yang sesuai. Hubungi pengajar atau administrator bila Anda memerlukannya.',
+  'formPage.notFoundTitle': 'Data tidak ditemukan',
+  'formPage.notFoundBody': 'Data ini mungkin sudah dihapus, atau tautan yang Anda buka keliru.',
+
+  // Router Errors
+  'router.errorTitle': 'Halaman gagal ditampilkan',
+  'router.errorBody':
+    'Terjadi kesalahan tak terduga saat menampilkan halaman ini. Muat ulang halaman, atau kembali ke beranda.',
+  'router.reload': 'Muat ulang',
+  'router.home': 'Ke beranda',
+
   // Navigation & Top Bar
   'nav.home': 'Beranda',
   'nav.dashboard': 'Dashboard',
@@ -173,6 +196,11 @@ export const idMessages = {
   'users.accountOne': '{count} akun',
   'users.accountMany': '{count} akun',
   'users.createUser': 'Tambah pengguna',
+  'users.editAria': 'Edit {name}',
+  'users.rolesAria': 'Kelola peran {name}',
+  'users.form.sectionAccount': 'Identitas akun',
+  'users.form.sectionAccess': 'Akses masuk',
+  'users.form.sectionSecurity': 'Status & keamanan',
   'users.searchLabel': 'Cari pengguna',
   'users.searchPlaceholder': 'Cari berdasarkan nama, nama pengguna, atau email…',
   'users.loadError': 'Gagal memuat daftar pengguna.',
@@ -196,6 +224,8 @@ export const idMessages = {
   'users.create.creating': 'Membuat…',
   'users.create.submit': 'Buat pengguna',
   'users.create.error': 'Gagal membuat pengguna.',
+  'users.create.forbidden': 'Anda tidak berwenang menambah pengguna.',
+  'users.create.conflict': 'Nama pengguna atau email sudah dipakai akun lain.',
   'users.create.fullNamePlaceholder': 'Dr. Nadira Santoso…',
   'users.create.usernamePlaceholder': 'nadira.santoso…',
   'users.create.usernameHint': '3–64 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.',
@@ -215,6 +245,11 @@ export const idMessages = {
   'users.edit.title': 'Edit pengguna',
   'users.edit.description': 'Perbarui profil dan status akses untuk @{username}.',
   'users.edit.error': 'Gagal memperbarui pengguna.',
+  'users.edit.forbidden': 'Anda tidak berwenang mengubah pengguna ini.',
+  'users.edit.conflict': 'Email sudah dipakai akun lain.',
+  'users.edit.loading': 'Memuat data pengguna…',
+  'users.edit.notFoundTitle': 'Pengguna tidak ditemukan',
+  'users.edit.notFoundBody': 'Akun ini mungkin sudah dihapus, atau tautan yang Anda buka keliru.',
   'users.edit.accountActive': 'Akun aktif',
   'users.edit.cannotDeactivateSelf': 'Anda tidak dapat menonaktifkan akun sendiri.',
   'users.edit.deactivateHint': 'Menonaktifkan akun langsung mencabut seluruh sesi aktif.',
@@ -260,6 +295,8 @@ export const idMessages = {
   'users.rolesDialog.assignSubmit': 'Tetapkan peran',
   'users.rolesDialog.assigning': 'Menetapkan…',
   'users.rolesDialog.assignError': 'Gagal menetapkan peran.',
+  'users.rolesDialog.assignConflict': 'Peran ini sudah ditetapkan pada konteks tersebut.',
+  'users.rolesDialog.forbidden': 'Anda tidak berwenang mengelola peran pengguna ini.',
 
   // Categories
   'categories.title': 'Kategori & Kelas',
@@ -287,6 +324,14 @@ export const idMessages = {
   'categories.deleteWarningSuffix': 'Tindakan ini tidak dapat dibatalkan.',
   'categories.dialog.createTitle': 'Buat kategori',
   'categories.dialog.editTitle': 'Edit kategori',
+  'categories.dialog.createDesc':
+    'Kategori mengelompokkan kelas di katalog. Slug dibuat otomatis dari nama bila tidak diubah.',
+  'categories.dialog.editDesc': 'Perbarui nama, letak, dan visibilitas kategori ini di katalog.',
+  'categories.dialog.sectionIdentity': 'Identitas',
+  'categories.dialog.sectionPlacement': 'Letak & visibilitas',
+  'categories.dialog.notFoundTitle': 'Kategori tidak ditemukan',
+  'categories.dialog.notFoundBody':
+    'Kategori ini mungkin sudah dihapus, atau tautan yang Anda buka keliru.',
   'categories.dialog.validationError': 'Periksa isian yang ditandai.',
   'categories.dialog.orderIntError': 'Isi dengan bilangan bulat.',
   'categories.dialog.forbidden': 'Anda tidak berwenang mengelola kategori ini.',

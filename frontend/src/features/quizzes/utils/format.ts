@@ -1,5 +1,5 @@
 import type { StatusTone } from '../../../components/ui/index.ts'
-import type { SiteLocale } from '../../../core/i18n/index.ts'
+import type { I18nContextValue, SiteLocale } from '../../../core/i18n/index.ts'
 import { parseDecimal } from '../../activities/utils/format.ts'
 import type {
   AnswerPayload,
@@ -241,12 +241,10 @@ export function parsePoints(input: string): number | null {
   return value === null || value <= 0 || value > MAX_POINTS ? null : value
 }
 
+/** The student behind an attempt; a deleted account still needs a name. */
 export function participantLabel(
   attempt: Pick<AttemptSummary, 'user'>,
-  locale?: SiteLocale,
+  t: I18nContextValue['t'],
 ): string {
-  if (attempt.user?.full_name !== undefined) {
-    return attempt.user.full_name
-  }
-  return resolveLocale(locale) === 'en' ? 'Account unavailable' : 'Akun tidak tersedia'
+  return attempt.user?.full_name ?? t('quiz.accountUnavailable')
 }

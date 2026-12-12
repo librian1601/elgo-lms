@@ -13,6 +13,7 @@ import type {
 
 export const quizKeys = {
   questions: (courseId: string) => ['quizzes', 'questions', courseId] as const,
+  question: (questionId: string) => ['quizzes', 'question', questionId] as const,
   detail: (quizId: string) => ['quizzes', 'detail', quizId] as const,
   attempts: (quizId: string) => ['quizzes', 'attempts', quizId] as const,
   attempt: (attemptId: string) => ['quizzes', 'attempt', attemptId] as const,
@@ -31,6 +32,16 @@ export function useQuestionsQuery(courseId: string, params: ListQuestionsParams,
   })
 }
 
+export function useQuestionQuery(questionId: string, enabled = true) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...quizKeys.question(questionId), viewer],
+    queryFn: ({ signal }) => api.getQuestion(questionId, signal),
+    enabled: enabled && viewer !== null,
+    retry: false,
+  })
+}
+
 export function useQuestionMutations(courseId: string) {
   const client = useQueryClient()
   const refresh = () => client.invalidateQueries({ queryKey: quizKeys.questions(courseId) })
@@ -43,8 +54,12 @@ export function useQuestionMutations(courseId: string) {
       mutationFn: ({ id, body }: { id: string; body: UpdateQuestionRequest }) =>
         api.updateQuestion(id, body),
       // A quiz lists its questions with their current text.
-      onSuccess: () =>
-        Promise.all([refresh(), client.invalidateQueries({ queryKey: ['quizzes', 'detail'] })]),
+      onSuccess: (_question, { id }) =>
+        Promise.all([
+          refresh(),
+          client.invalidateQueries({ queryKey: quizKeys.question(id) }),
+          client.invalidateQueries({ queryKey: ['quizzes', 'detail'] }),
+        ]),
     }),
     remove: useMutation({ mutationFn: api.deleteQuestion, onSuccess: refresh }),
   }

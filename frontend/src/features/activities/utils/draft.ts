@@ -45,7 +45,7 @@ export interface ActivityDraft {
   readonly allowLate: boolean
   readonly lateCutoffAt: string
   readonly maxFileMb: string
-  /** Edited later on the quiz's own page, with EditQuizDialog. */
+  /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
 

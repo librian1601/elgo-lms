@@ -1,4 +1,4 @@
-import type { SiteLocale } from '../../../core/i18n/index.ts'
+import type { I18nContextValue, SiteLocale, TranslationKey } from '../../../core/i18n/index.ts'
 import { parseDecimal } from '../../activities/utils/format.ts'
 import type { GradeSourceType } from '../types.ts'
 
@@ -21,22 +21,15 @@ function resolveLocale(locale?: SiteLocale): SiteLocale {
   return 'id'
 }
 
-const SOURCE_LABELS_ID: Readonly<Record<GradeSourceType, string>> = {
-  assignment: 'Tugas',
-  quiz: 'Kuis',
-  manual: 'Manual',
+const SOURCE_KEYS: Readonly<Record<GradeSourceType, TranslationKey>> = {
+  assignment: 'gradebook.source.assignment',
+  quiz: 'gradebook.source.quiz',
+  manual: 'gradebook.source.manual',
 }
 
-const SOURCE_LABELS_EN: Readonly<Record<GradeSourceType, string>> = {
-  assignment: 'Assignment',
-  quiz: 'Quiz',
-  manual: 'Manual',
-}
-
-export const SOURCE_LABELS = SOURCE_LABELS_ID
-
-export function getSourceLabel(source: GradeSourceType, locale?: SiteLocale): string {
-  return resolveLocale(locale) === 'en' ? SOURCE_LABELS_EN[source] : SOURCE_LABELS_ID[source]
+/** Where a grade item's scores come from: an assignment, a quiz, or the teacher. */
+export function getSourceLabel(source: GradeSourceType, t: I18nContextValue['t']): string {
+  return t(SOURCE_KEYS[source])
 }
 
 /** Final grades and percentages always show two decimals, so columns align. */

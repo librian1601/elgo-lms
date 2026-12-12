@@ -1,6 +1,6 @@
 import { apiRequest } from '../../api/client.ts'
 import type { ApiRequestOptions } from '../../api/client.ts'
-import { isEmptyPayload } from '../../api/types.ts'
+import { ApiError, isEmptyPayload } from '../../api/types.ts'
 import { useAuthStore } from '../../core/auth/authStore.ts'
 import {
   isCategory,
@@ -202,6 +202,28 @@ export function listEnrollments(
     `${coursePath(courseId)}/enrollments?${pageQuery(params).toString()}`,
     { auth: true, signal, validate: isEnrollmentList },
   )
+}
+
+/**
+ * The enrolment of one user. There is no single-enrolment read, so this walks
+ * the participant list; a user holds at most one enrolment per course.
+ */
+export async function findEnrollmentByUser(
+  courseId: string,
+  userId: string,
+  signal?: AbortSignal,
+): Promise<Enrollment> {
+  const limit = 100
+  for (let offset = 0; ; offset += limit) {
+    const page = await listEnrollments(courseId, { limit, offset }, signal)
+    const found = page.items.find((item) => item.user_id === userId)
+    if (found !== undefined) {
+      return found
+    }
+    if (offset + limit >= page.total) {
+      throw new ApiError(404, 'not_found', 'Enrollment not found')
+    }
+  }
 }
 
 export function createEnrollment(

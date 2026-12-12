@@ -1,18 +1,23 @@
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Button, StatusIndicator } from '../../../components/ui/index.ts'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
+import { Button, StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
-import { EditQuizDialog } from '../../quizzes/components/EditQuizDialog.tsx'
+import { editQuizRoute } from '../../quizzes/utils/routes.ts'
 import { useActivityMutations } from '../hooks/useActivityQueries.ts'
 import type { Activity } from '../types.ts'
-import { activityKindLabel, activityRoute, formatBytes } from '../utils/format.ts'
+import {
+  activityKindLabel,
+  activityRoute,
+  editActivityRoute,
+  formatBytes,
+  newActivityRoute,
+} from '../utils/format.ts'
 import { ActivityKindIcon } from './ActivityKindIcon.tsx'
-import { CreateActivityDialog } from './CreateActivityDialog.tsx'
 import { DeleteActivityDialog } from './DeleteActivityDialog.tsx'
-import { EditActivityDialog } from './EditActivityDialog.tsx'
 
 export interface SectionActivitiesProps {
   readonly courseId: string
@@ -31,13 +36,10 @@ export function SectionActivities({
   activities,
   canManage,
 }: SectionActivitiesProps) {
-  const { locale } = useI18n()
+  const { t, locale } = useI18n()
   const { reorder } = useActivityMutations(courseId)
-  const [adding, setAdding] = useState(false)
-  const [editing, setEditing] = useState<Activity | null>(null)
+  const returnTo = useReturnToState()
   const [deleting, setDeleting] = useState<Activity | null>(null)
-
-  const isEn = locale === 'en'
 
   const move = (index: number, offset: -1 | 1) => {
     const next = [...activities]
@@ -59,12 +61,8 @@ export function SectionActivities({
             toFormError(
               reorder.error,
               {
-                400: isEn
-                  ? 'The activity list changed. The latest order has been loaded—please try again.'
-                  : 'Daftar materi sudah berubah. Urutan telah dimuat ulang, silakan coba lagi.',
-                403: isEn
-                  ? 'You do not have permission to reorder activities.'
-                  : 'Anda tidak berwenang mengubah urutan materi.',
+                400: t('activity.reorderError'),
+                403: t('activity.reorderForbidden'),
               },
               {},
               locale,
@@ -75,7 +73,7 @@ export function SectionActivities({
 
       {activities.length > 0 && (
         <ul
-          aria-label={isEn ? `Activities in ${sectionTitle}` : `Materi di ${sectionTitle}`}
+          aria-label={t('activity.listAria', { section: sectionTitle })}
           className="divide-y divide-border"
         >
           {activities.map((activity, index) => (
@@ -100,7 +98,7 @@ export function SectionActivities({
                   )}
                   {!activity.is_visible && (
                     <StatusIndicator
-                      label={isEn ? 'Hidden from students' : 'Tersembunyi dari peserta didik'}
+                      label={t('course.sections.hiddenBadge')}
                     />
                   )}
                 </p>
@@ -110,7 +108,7 @@ export function SectionActivities({
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={isEn ? `Move ${activity.title} up` : `Naikkan ${activity.title}`}
+                    aria-label={t('activity.moveUp', { title: activity.title })}
                     disabled={index === 0 || reorder.isPending}
                     onClick={() => move(index, -1)}
                   >
@@ -119,24 +117,28 @@ export function SectionActivities({
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={isEn ? `Move ${activity.title} down` : `Turunkan ${activity.title}`}
+                    aria-label={t('activity.moveDown', { title: activity.title })}
                     disabled={index === activities.length - 1 || reorder.isPending}
                     onClick={() => move(index, 1)}
                   >
                     <ChevronDown className="h-4 w-4" aria-hidden="true" />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={isEn ? `Edit ${activity.title}` : `Edit ${activity.title}`}
-                    onClick={() => setEditing(activity)}
+                  <Link
+                    to={
+                      activity.kind === 'quiz'
+                        ? editQuizRoute(activity.course_id, activity.id)
+                        : editActivityRoute(activity)
+                    }
+                    state={returnTo}
+                    aria-label={t('activity.editAria', { title: activity.title })}
+                    className={buttonClassName('ghost', 'sm')}
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  </Link>
                   <Button
                     variant="ghost-danger"
                     size="sm"
-                    aria-label={isEn ? `Delete ${activity.title}` : `Hapus ${activity.title}`}
+                    aria-label={t('activity.deleteAria', { title: activity.title })}
                     onClick={() => setDeleting(activity)}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -150,41 +152,18 @@ export function SectionActivities({
 
       {canManage && (
         <div className={activities.length > 0 ? 'border-t border-border pt-2' : undefined}>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ms-2.5"
-            aria-label={
-              isEn
-                ? `Add material, assignment, or quiz to ${sectionTitle}`
-                : `Tambah materi, tugas, atau kuis ke ${sectionTitle}`
-            }
-            onClick={() => setAdding(true)}
+          <Link
+            to={newActivityRoute(courseId, sectionId)}
+            state={returnTo}
+            className={buttonClassName('ghost', 'sm', '-ms-2.5')}
+            aria-label={t('activity.addAria', { section: sectionTitle })}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isEn ? 'Add Activity / Assignment / Quiz' : 'Tambah Materi / Tugas / Kuis'}</span>
-          </Button>
+            <span>{t('activity.addAction')}</span>
+          </Link>
         </div>
       )}
 
-      {adding && (
-        <CreateActivityDialog
-          courseId={courseId}
-          sectionId={sectionId}
-          sectionTitle={sectionTitle}
-          onClose={() => setAdding(false)}
-        />
-      )}
-      {editing !== null &&
-        (editing.kind === 'quiz' ? (
-          <EditQuizDialog
-            quizId={editing.id}
-            courseId={courseId}
-            onClose={() => setEditing(null)}
-          />
-        ) : (
-          <EditActivityDialog activity={editing} onClose={() => setEditing(null)} />
-        ))}
       {deleting !== null && (
         <DeleteActivityDialog activity={deleting} onClose={() => setDeleting(null)} />
       )}

@@ -38,6 +38,29 @@ export const enMessages: TranslationDictionary = {
   'common.loadingExam': 'Preparing exam…',
   'common.loadingThemeStudio': 'Loading theme studio…',
 
+  // Form Pages & Unsaved Changes
+  'formPage.back': 'Back',
+  'formPage.breadcrumbAria': 'Breadcrumb',
+  'formPage.loading': 'Loading form…',
+  'formPage.unsavedIndicator': 'Unsaved changes',
+  'formPage.unsaved.title': 'Leave this page?',
+  'formPage.unsaved.body':
+    'Your unsaved changes will be lost. Choose Stay on page if you want to save them first.',
+  'formPage.unsaved.stay': 'Stay on page',
+  'formPage.unsaved.discard': 'Leave anyway',
+  'formPage.forbiddenTitle': 'You do not have access to this page',
+  'formPage.forbiddenBody':
+    'This page is limited to users with the right permission. Contact the instructor or an administrator if you need it.',
+  'formPage.notFoundTitle': 'Not found',
+  'formPage.notFoundBody': 'It may have been deleted, or the link you opened is incorrect.',
+
+  // Router Errors
+  'router.errorTitle': 'This page could not be shown',
+  'router.errorBody':
+    'Something unexpected went wrong while showing this page. Reload the page, or go back to the home page.',
+  'router.reload': 'Reload',
+  'router.home': 'Go to home',
+
   // Navigation & Top Bar
   'nav.home': 'Home',
   'nav.dashboard': 'Dashboard',
@@ -175,6 +198,11 @@ export const enMessages: TranslationDictionary = {
   'users.accountOne': '{count} account',
   'users.accountMany': '{count} accounts',
   'users.createUser': 'Create user',
+  'users.editAria': 'Edit {name}',
+  'users.rolesAria': 'Manage roles for {name}',
+  'users.form.sectionAccount': 'Account identity',
+  'users.form.sectionAccess': 'Sign-in access',
+  'users.form.sectionSecurity': 'Status & security',
   'users.searchLabel': 'Search users',
   'users.searchPlaceholder': 'Search by name, username, or email…',
   'users.loadError': 'Could not load users.',
@@ -198,6 +226,8 @@ export const enMessages: TranslationDictionary = {
   'users.create.creating': 'Creating…',
   'users.create.submit': 'Create user',
   'users.create.error': 'Unable to create user.',
+  'users.create.forbidden': 'You do not have permission to create users.',
+  'users.create.conflict': 'That username or email is already used by another account.',
   'users.create.fullNamePlaceholder': 'Dr. Nadira Santoso…',
   'users.create.usernamePlaceholder': 'nadira.santoso…',
   'users.create.usernameHint': '3–64 characters: letters, digits, dots, underscores, or hyphens.',
@@ -217,6 +247,11 @@ export const enMessages: TranslationDictionary = {
   'users.edit.title': 'Edit user',
   'users.edit.description': 'Update profile and access state for @{username}.',
   'users.edit.error': 'Unable to update user.',
+  'users.edit.forbidden': 'You do not have permission to edit this user.',
+  'users.edit.conflict': 'That email is already used by another account.',
+  'users.edit.loading': 'Loading user…',
+  'users.edit.notFoundTitle': 'User not found',
+  'users.edit.notFoundBody': 'This account may have been deleted, or the link you opened is incorrect.',
   'users.edit.accountActive': 'Account active',
   'users.edit.cannotDeactivateSelf': 'You cannot deactivate your own account.',
   'users.edit.deactivateHint': 'Deactivating an account immediately revokes all active sessions.',
@@ -262,6 +297,8 @@ export const enMessages: TranslationDictionary = {
   'users.rolesDialog.assignSubmit': 'Assign role',
   'users.rolesDialog.assigning': 'Assigning…',
   'users.rolesDialog.assignError': 'Unable to assign role.',
+  'users.rolesDialog.assignConflict': 'This role is already assigned in that context.',
+  'users.rolesDialog.forbidden': 'You do not have permission to manage this user’s roles.',
 
   // Categories
   'categories.title': 'Categories & Courses',
@@ -289,6 +326,14 @@ export const enMessages: TranslationDictionary = {
   'categories.deleteWarningSuffix': 'This action cannot be undone.',
   'categories.dialog.createTitle': 'Create category',
   'categories.dialog.editTitle': 'Edit category',
+  'categories.dialog.createDesc':
+    'Categories group courses in the catalog. The slug follows the name unless you change it.',
+  'categories.dialog.editDesc': 'Update this category’s name, placement, and catalog visibility.',
+  'categories.dialog.sectionIdentity': 'Identity',
+  'categories.dialog.sectionPlacement': 'Placement & visibility',
+  'categories.dialog.notFoundTitle': 'Category not found',
+  'categories.dialog.notFoundBody':
+    'This category may have been deleted, or the link you opened is incorrect.',
   'categories.dialog.validationError': 'Please review the highlighted fields.',
   'categories.dialog.orderIntError': 'Enter a whole number.',
   'categories.dialog.forbidden': 'You do not have permission to manage this category.',
