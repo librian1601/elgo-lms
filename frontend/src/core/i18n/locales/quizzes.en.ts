@@ -263,6 +263,7 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.attempts.forcing': 'Ending…',
   'quiz.attempts.forceAllBody': '{count} students currently taking the exam will be stopped right away.',
   'quiz.attempts.forceOneBody': '{name}’s exam will be stopped immediately.',
+  'quiz.accountUnavailable': 'Account unavailable',
   'quiz.attempts.forceWarning':
     'Answers already saved on the server are submitted and auto-graded. Student exam screens lock immediately and cannot be reopened.',
 

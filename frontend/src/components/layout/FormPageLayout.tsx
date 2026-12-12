@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { useId } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { Button, StatusIndicator, buttonClassName, cn } from '../ui/index.ts'
 import { useI18n } from '../../core/i18n/index.ts'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog.tsx'
@@ -32,7 +32,7 @@ export interface FormPageLayoutProps {
   /** The address of the Back link, for opening it in a new tab. */
   readonly backTo: string
   readonly backLabel: string
-  /** Goes back; called once nothing would be lost, or the user agreed to lose it. */
+  /** Goes back. Unsaved changes are guarded by the router, which asks first. */
   readonly onLeave: () => void
   readonly isDirty?: boolean
   readonly width?: FormPageWidth
@@ -65,8 +65,9 @@ function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
 
 /**
  * The frame of a page that holds one form: where it sits, what it is, and the
- * way back. Back, the breadcrumbs and Cancel ask first when changes would be
- * lost, and the browser warns on closing or reloading the tab.
+ * way back. While changes are unsaved, any way out of the page asks first:
+ * Back, Cancel, the breadcrumbs, the app's other links and the browser's back
+ * button. The browser warns on closing or reloading the tab.
  */
 export function FormPageLayout({
   title,
@@ -83,23 +84,21 @@ export function FormPageLayout({
   children,
 }: FormPageLayoutProps) {
   const { t } = useI18n()
-  const navigate = useNavigate()
   const titleId = useId()
   const pending = actions?.pending ?? false
-  // Still armed while saving: closing the tab then would abort the request.
+  // Still armed while saving: leaving then would abandon the request's outcome.
   const guard = useUnsavedChangesGuard(isDirty)
 
-  const guardLink =
-    (leave: () => void) =>
-    (event: MouseEvent<HTMLAnchorElement>): void => {
-      if (!isPlainClick(event)) {
-        return
-      }
-      event.preventDefault()
-      if (!pending) {
-        guard.confirmLeave(leave)
-      }
+  // Back steps through history when it can; other clicks open a new tab.
+  const goBack = (event: MouseEvent<HTMLAnchorElement>): void => {
+    if (!isPlainClick(event)) {
+      return
     }
+    event.preventDefault()
+    if (!pending) {
+      onLeave()
+    }
+  }
 
   const hasReference = reference !== undefined
 
@@ -109,7 +108,7 @@ export function FormPageLayout({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Link
             to={backTo}
-            onClick={guardLink(onLeave)}
+            onClick={goBack}
             aria-disabled={pending || undefined}
             className={buttonClassName('ghost', 'sm', '-ms-2.5 shrink-0')}
           >
@@ -130,7 +129,6 @@ export function FormPageLayout({
                   {crumb.to !== undefined ? (
                     <Link
                       to={crumb.to}
-                      onClick={guardLink(() => void navigate(crumb.to ?? backTo))}
                       className="block max-w-56 truncate rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       {crumb.label}
@@ -191,7 +189,7 @@ export function FormPageLayout({
               {actions !== undefined ? (
                 <>
                   <Button
-                    onClick={() => guard.confirmLeave(onLeave)}
+                    onClick={onLeave}
                     disabled={pending}
                     className="w-full sm:w-auto"
                   >
@@ -209,11 +207,7 @@ export function FormPageLayout({
                   </Button>
                 </>
               ) : (
-                <Button
-                  variant="primary"
-                  onClick={() => guard.confirmLeave(onLeave)}
-                  className="w-full sm:w-auto"
-                >
+                <Button variant="primary" onClick={onLeave} className="w-full sm:w-auto">
                   {doneLabel}
                 </Button>
               )}

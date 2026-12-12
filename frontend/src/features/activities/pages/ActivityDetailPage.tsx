@@ -25,7 +25,7 @@ import type { ActivityDetail } from '../types.ts'
 import { activityKindLabel, activityRoute, editActivityRoute } from '../utils/format.ts'
 
 function BackToCourse({ courseId, title }: { readonly courseId: string; readonly title?: string }) {
-  const { locale } = useI18n()
+  const { t } = useI18n()
   return (
     <Link
       to={`/courses/${encodeURIComponent(courseId)}`}
@@ -33,7 +33,7 @@ function BackToCourse({ courseId, title }: { readonly courseId: string; readonly
     >
       <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span className="truncate">
-        {title ?? (locale === 'en' ? 'Back to course' : 'Kembali ke kelas')}
+        {title ?? t('activity.backToCourse')}
       </span>
     </Link>
   )
@@ -41,7 +41,6 @@ function BackToCourse({ courseId, title }: { readonly courseId: string; readonly
 
 function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
   const { t, locale } = useI18n()
-  const isEn = locale === 'en'
   const navigate = useNavigate()
   const client = useQueryClient()
   const course = useCourseQuery(activity.course_id)
@@ -108,13 +107,7 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
       ) : course.isPending ? (
         // Who may grade depends on the course, so wait rather than flash a form.
         <p aria-live="polite" className="text-sm text-text-muted">
-          {activity.kind === 'quiz'
-            ? isEn
-              ? 'Loading quiz…'
-              : 'Memuat kuis…'
-            : isEn
-              ? 'Loading assignment…'
-              : 'Memuat tugas…'}
+          {activity.kind === 'quiz' ? t('quiz.view.loading') : t('assignment.loading')}
         </p>
       ) : activity.kind === 'quiz' ? (
         <QuizView quizId={activity.id} courseId={activity.course_id} categoryId={categoryId} />
@@ -144,7 +137,6 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
 
 export function ActivityDetailPage() {
   const { t, locale } = useI18n()
-  const isEn = locale === 'en'
   const { courseId = '', activityId = '' } = useParams()
   const query = useActivityQuery(activityId)
   const activity = query.data
@@ -172,22 +164,10 @@ export function ActivityDetailPage() {
       {status === 403 || status === 404 ? (
         <div className="space-y-2 rounded-md border border-border bg-surface p-6 shadow-card sm:p-8">
           <h1 className="font-display text-2xl font-medium text-foreground">
-            {status === 403
-              ? isEn
-                ? 'You do not have access to this activity'
-                : 'Anda belum punya akses ke materi ini'
-              : isEn
-                ? 'Activity not found'
-                : 'Materi tidak ditemukan'}
+            {status === 403 ? t('activity.forbiddenTitle') : t('activity.notFoundTitle')}
           </h1>
           <p className="max-w-prose text-sm text-text-muted">
-            {status === 403
-              ? isEn
-                ? 'This activity is open to enrolled participants. Open the course page to enrol, or contact the instructor.'
-                : 'Materi terbuka untuk peserta yang terdaftar. Buka halaman kelas untuk mendaftar, atau hubungi pengajar.'
-              : isEn
-                ? 'This activity may have been deleted or hidden by the instructor.'
-                : 'Materi mungkin sudah dihapus atau disembunyikan oleh pengajar.'}
+            {status === 403 ? t('activity.forbiddenBody') : t('activity.notFoundHiddenBody')}
           </p>
         </div>
       ) : (

@@ -10,15 +10,24 @@ export const activitiesIdMessages = {
   'activity.emptyTeacher': 'Belum ada materi, tugas, atau kuis di bagian ini.',
   'activity.emptyStudent': 'Belum ada materi di bagian ini.',
   'activity.addAction': 'Tambah materi, tugas, atau kuis',
+  'activity.addAria': 'Tambah materi, tugas, atau kuis ke {section}',
+  'activity.listAria': 'Materi di {section}',
+  'activity.editAria': 'Edit {title}',
+  'activity.deleteAria': 'Hapus {title}',
   'activity.hiddenFromStudents': 'Tersembunyi',
   'activity.moveUp': 'Naikkan {title}',
   'activity.moveDown': 'Turunkan {title}',
   'activity.reorderError':
     'Urutan materi sudah berubah. Daftar terbaru telah dimuat, silakan coba lagi.',
+  'activity.reorderForbidden': 'Anda tidak berwenang mengubah urutan materi.',
   'activity.loadingDetail': 'Memuat materi…',
   'activity.notFoundTitle': 'Materi tidak ditemukan',
   'activity.notFoundBody': 'Materi ini mungkin telah dihapus atau Anda belum memiliki akses.',
   'activity.backToCourse': 'Kembali ke kelas',
+  'activity.forbiddenTitle': 'Anda belum punya akses ke materi ini',
+  'activity.forbiddenBody':
+    'Materi terbuka untuk peserta yang terdaftar. Buka halaman kelas untuk mendaftar, atau hubungi pengajar.',
+  'activity.notFoundHiddenBody': 'Materi mungkin sudah dihapus atau disembunyikan oleh pengajar.',
 
   // Activity Content & File Attachment
   'activity.content.emptyPage': 'Halaman ini belum berisi tulisan.',

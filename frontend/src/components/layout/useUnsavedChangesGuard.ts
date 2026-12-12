@@ -1,33 +1,59 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
+import { useBlocker } from 'react-router'
+import type { BlockerFunction } from 'react-router'
 
 export interface UnsavedChangesGuard {
-  /**
-   * Runs `onLeave` at once when nothing would be lost; otherwise opens the
-   * confirmation first, and runs it only if the user chooses to discard.
-   */
-  readonly confirmLeave: (onLeave: () => void) => void
-  /** Whether the confirmation is open. */
+  /** Whether a navigation is held while the user decides. */
   readonly isConfirming: boolean
-  /** Closes the confirmation and keeps the user on the form. */
+  /** Cancels the held navigation and keeps the user on the form. */
   readonly stay: () => void
-  /** Closes the confirmation and runs the leave it was opened for. */
+  /** Lets the held navigation go on, dropping the changes. */
   readonly discard: () => void
+}
+
+/**
+ * Set by a form page that leaves on its own after a successful save, so its
+ * guard lets that one navigation through although the form still holds the
+ * values it just saved. The router asks the guard once per navigation, which
+ * consumes it.
+ */
+let releasedNavigation = false
+
+/** Lets the next in-app navigation pass the unsaved changes guard once. */
+export function releaseUnsavedChangesGuard(): void {
+  releasedNavigation = true
 }
 
 /**
  * Protects a form with unsaved changes.
  *
- * Closing or reloading the tab triggers the browser's own warning. Leaving in
- * the app goes through `confirmLeave`, which the Back, breadcrumb and Cancel
- * controls of a form page call; render `UnsavedChangesDialog` with the state
- * this returns.
- *
- * The app uses `<BrowserRouter>`, not a data router, so `useBlocker` is not
- * available: links elsewhere in the shell and the browser's back button are
- * not intercepted.
+ * While the form is dirty, every in-app navigation that would leave it is held
+ * by the router (`useBlocker`): links in the top bar and sidebars, breadcrumbs,
+ * Back and Cancel, and the browser's back and forward buttons. Render
+ * `UnsavedChangesDialog` with the state this returns to let the user decide.
+ * Closing or reloading the tab triggers the browser's own warning instead.
  */
 export function useUnsavedChangesGuard(isDirty: boolean): UnsavedChangesGuard {
-  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null)
+  // A release left over by a page that never navigated must not open this one.
+  useEffect(() => {
+    releasedNavigation = false
+  }, [])
+
+  const shouldBlock = useCallback<BlockerFunction>(
+    ({ currentLocation, nextLocation }) => {
+      if (releasedNavigation) {
+        releasedNavigation = false
+        return false
+      }
+      return (
+        isDirty &&
+        (currentLocation.pathname !== nextLocation.pathname ||
+          currentLocation.search !== nextLocation.search)
+      )
+    },
+    [isDirty],
+  )
+  const blocker = useBlocker(shouldBlock)
 
   useEffect(() => {
     if (!isDirty) {
@@ -44,25 +70,13 @@ export function useUnsavedChangesGuard(isDirty: boolean): UnsavedChangesGuard {
     }
   }, [isDirty])
 
-  const confirmLeave = useCallback(
-    (onLeave: () => void) => {
-      if (!isDirty) {
-        onLeave()
-        return
-      }
-      setPendingLeave(() => onLeave)
-    },
-    [isDirty],
-  )
-
   const stay = useCallback(() => {
-    setPendingLeave(null)
-  }, [])
+    blocker.reset?.()
+  }, [blocker])
 
   const discard = useCallback(() => {
-    setPendingLeave(null)
-    pendingLeave?.()
-  }, [pendingLeave])
+    blocker.proceed?.()
+  }, [blocker])
 
-  return { confirmLeave, isConfirming: pendingLeave !== null, stay, discard }
+  return { isConfirming: blocker.state === 'blocked', stay, discard }
 }

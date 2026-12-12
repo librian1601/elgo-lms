@@ -61,7 +61,7 @@ function CellDetails({ cell }: { readonly cell: Cell }) {
       <dt className="text-text-muted">{t('gradebook.student.colItem')}</dt>
       <dd className="min-w-0 break-words text-foreground">
         {item.title}
-        <span className="text-text-muted"> · {getSourceLabel(item.source_type, locale)}</span>
+        <span className="text-text-muted"> · {getSourceLabel(item.source_type, t)}</span>
       </dd>
       <dt className="text-text-muted">{t('gradebook.settings.maxScoreLabel')}</dt>
       <dd className="font-mono text-foreground tabular-nums">{maxScoreText}</dd>
@@ -69,7 +69,7 @@ function CellDetails({ cell }: { readonly cell: Cell }) {
         <>
           <dt className="text-text-muted">
             {t('gradebook.entry.sourceScoreLabel', {
-              source: getSourceLabel(item.source_type, locale).toLowerCase(),
+              source: getSourceLabel(item.source_type, t).toLowerCase(),
             })}
           </dt>
           <dd className="font-mono text-foreground tabular-nums">

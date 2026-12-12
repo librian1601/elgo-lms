@@ -30,6 +30,14 @@ export function editParticipantRoute(courseId: string, userId: string): string {
   return `${courseRoute(courseId)}/participants/${encodeURIComponent(userId)}/edit`
 }
 
+/** Categories are managed in Site Administration. */
+export const CATEGORIES_ROUTE = '/admin/categories'
+export const NEW_CATEGORY_ROUTE = `${CATEGORIES_ROUTE}/new`
+
+export function editCategoryRoute(categoryId: string): string {
+  return `${CATEGORIES_ROUTE}/${encodeURIComponent(categoryId)}/edit`
+}
+
 /** The breadcrumb that leads back to a course. */
 export function courseCrumb(course: Pick<Course, 'id' | 'title'>): FormPageCrumb {
   return { label: course.title, to: courseRoute(course.id) }

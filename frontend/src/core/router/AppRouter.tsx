@@ -1,10 +1,13 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { createBrowserRouter, createRoutesFromElements, Navigate, Outlet, Route } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { AppShell } from '../../components/layout/AppShell.tsx'
 import { ADMIN_HUB_CAPABILITIES } from '../auth/index.ts'
 import { useI18n } from '../i18n/index.ts'
+import type { TranslationKey } from '../i18n/index.ts'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
 import { RequireAnyCapability, RequireCapability } from './RequireCapability.tsx'
+import { RouteErrorPage } from './RouteErrorPage.tsx'
 
 const LandingPage = lazy(async () => {
   const module = await import('../../features/portal/LandingPage.tsx')
@@ -141,9 +144,29 @@ const UsersPage = lazy(async () => {
   return { default: module.UsersPage }
 })
 
+const UserCreatePage = lazy(async () => {
+  const module = await import('../../features/iam/pages/UserCreatePage.tsx')
+  return { default: module.UserCreatePage }
+})
+
+const UserEditPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/UserEditPage.tsx')
+  return { default: module.UserEditPage }
+})
+
+const UserRolesPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/UserRolesPage.tsx')
+  return { default: module.UserRolesPage }
+})
+
 const CategoriesPage = lazy(async () => {
   const module = await import('../../features/courses/pages/CategoriesPage.tsx')
   return { default: module.CategoriesPage }
+})
+
+const CategoryFormPage = lazy(async () => {
+  const module = await import('../../features/courses/pages/CategoryFormPage.tsx')
+  return { default: module.CategoryFormPage }
 })
 
 const SystemHealthPage = lazy(async () => {
@@ -151,7 +174,8 @@ const SystemHealthPage = lazy(async () => {
   return { default: module.SystemHealthPage }
 })
 
-function WorkspaceFallback({ label }: { readonly label?: string }) {
+function WorkspaceFallback({ labelKey }: { readonly labelKey?: TranslationKey }) {
+  const { t } = useI18n()
   return (
     <div
       role="status"
@@ -167,7 +191,7 @@ function WorkspaceFallback({ label }: { readonly label?: string }) {
         <div className="h-36 animate-pulse rounded-md border border-border bg-surface shadow-card" />
         <div className="hidden h-36 animate-pulse rounded-md border border-border bg-surface shadow-card lg:block" />
       </div>
-      {label !== undefined && <p className="text-xs text-text-muted">{label}</p>}
+      {labelKey !== undefined && <p className="text-xs text-text-muted">{t(labelKey)}</p>}
     </div>
   )
 }
@@ -186,294 +210,361 @@ function FormFallback() {
   )
 }
 
-function FullscreenFallback({ label }: { readonly label: string }) {
+function FullscreenFallback({ labelKey }: { readonly labelKey: TranslationKey }) {
+  const { t } = useI18n()
   return (
     <div
       role="status"
       aria-live="polite"
       className="flex min-h-svh items-center justify-center bg-bg px-6"
     >
-      <p className="text-sm text-text-muted">{label}</p>
+      <p className="text-sm text-text-muted">{t(labelKey)}</p>
     </div>
   )
 }
 
-export function AppRouter() {
-  const { t } = useI18n()
+/*
+ * A data router, so that form pages can hold any navigation away from unsaved
+ * changes (useBlocker). It is created once; the providers it relies on (query
+ * client, i18n, theme, auth) wrap it in App and need no route context.
+ */
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route errorElement={<RouteErrorPage />}>
+      <Route
+        path="/login"
+        element={
+          <Suspense fallback={<FullscreenFallback labelKey="common.restoringSession" />}>
+            <LoginPage />
+          </Suspense>
+        }
+      />
 
-  return (
-    <BrowserRouter>
-      <Routes>
+      {/* Distraction-free exam runner stays outside AppShell */}
+      <Route element={<ProtectedRoute />}>
         <Route
-          path="/login"
+          path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId"
           element={
-            <Suspense fallback={<FullscreenFallback label={t('common.restoringSession')} />}>
-              <LoginPage />
+            <Suspense fallback={<FullscreenFallback labelKey="common.loadingExam" />}>
+              <ExamRunnerPage />
+            </Suspense>
+          }
+        />
+      </Route>
+
+      {/* Unified Top Navigation Bar across Home, public catalog, workspace, and Site Admin Hub */}
+      <Route element={<AppShell />}>
+        <Route
+          path="/"
+          element={
+            <Suspense fallback={<WorkspaceFallback />}>
+              <LandingPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/courses"
+          element={
+            <Suspense fallback={<WorkspaceFallback labelKey="catalog.loading" />}>
+              <CourseCatalogPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/courses/:id"
+          element={
+            <Suspense fallback={<WorkspaceFallback labelKey="course.loading" />}>
+              <CourseWorkspacePage />
             </Suspense>
           }
         />
 
-        {/* Distraction-free exam runner stays outside AppShell */}
         <Route element={<ProtectedRoute />}>
           <Route
-            path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId"
-            element={
-              <Suspense fallback={<FullscreenFallback label={t('common.loadingExam')} />}>
-                <ExamRunnerPage />
-              </Suspense>
-            }
-          />
-        </Route>
-
-        {/* Unified Top Navigation Bar across Home, public catalog, workspace, and Site Admin Hub */}
-        <Route element={<AppShell />}>
-          <Route
-            path="/"
+            path="/dashboard"
             element={
               <Suspense fallback={<WorkspaceFallback />}>
-                <LandingPage />
+                <DashboardPage />
               </Suspense>
             }
           />
           <Route
-            path="/courses"
+            path="/my-courses"
             element={
-              <Suspense fallback={<WorkspaceFallback label={t('catalog.loading')} />}>
-                <CourseCatalogPage />
+              <Suspense fallback={<WorkspaceFallback labelKey="myCourses.loading" />}>
+                <MyCoursesPage />
               </Suspense>
             }
           />
           <Route
-            path="/courses/:id"
+            path="/courses/:courseId/activities/:activityId"
             element={
-              <Suspense fallback={<WorkspaceFallback label={t('course.loading')} />}>
-                <CourseWorkspacePage />
+              <Suspense fallback={<WorkspaceFallback labelKey="common.loadingActivity" />}>
+                <ActivityDetailPage />
               </Suspense>
             }
           />
 
-          <Route element={<ProtectedRoute />}>
+          {/* Dedicated form pages: permission is checked on each page against the course */}
+          <Route
+            path="/courses/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <CourseCreatePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/settings"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <CourseSettingsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/sections/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <SectionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/sections/:sectionId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <SectionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/participants/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <ParticipantAddPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/participants/:userId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <ParticipantEditPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/sections/:sectionId/activities/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <ActivityCreatePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <ActivityEditPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/submissions/:submissionId"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <SubmissionGradePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/quizzes/:quizId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuizEditPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/questions/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/questions/:questionId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionFormPage />
+              </Suspense>
+            }
+          />
+          {/* Inside the shell, unlike the exam runner one level up */}
+          <Route
+            path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId/review"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <AttemptReviewPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/gradebook/settings"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GradebookSettingsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/gradebook/entries/:itemId/:studentId"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GradebookEntryPage />
+              </Suspense>
+            }
+          />
+
+          {/* Site Administration Hub with Contextual Sidebar */}
+          <Route
+            path="/admin"
+            element={
+              <Suspense fallback={<WorkspaceFallback />}>
+                <AdminLayout />
+              </Suspense>
+            }
+          >
             <Route
-              path="/dashboard"
+              index
               element={
                 <Suspense fallback={<WorkspaceFallback />}>
-                  <DashboardPage />
+                  <AdminIndexPage />
                 </Suspense>
               }
             />
             <Route
-              path="/my-courses"
+              path="general"
               element={
-                <Suspense fallback={<WorkspaceFallback label={t('myCourses.loading')} />}>
-                  <MyCoursesPage />
-                </Suspense>
+                <RequireCapability capability="system:manage">
+                  <Suspense fallback={<WorkspaceFallback />}>
+                    <GeneralSettingsPage />
+                  </Suspense>
+                </RequireCapability>
               }
             />
             <Route
-              path="/courses/:courseId/activities/:activityId"
+              path="theme"
               element={
-                <Suspense fallback={<WorkspaceFallback label={t('common.loadingActivity')} />}>
-                  <ActivityDetailPage />
-                </Suspense>
+                <RequireCapability capability="system:manage">
+                  <Suspense fallback={<WorkspaceFallback labelKey="common.loadingThemeStudio" />}>
+                    <ThemeCustomizerPage />
+                  </Suspense>
+                </RequireCapability>
               }
             />
-
-            {/* Dedicated form pages: permission is checked on each page against the course */}
+            {/* The forms keep the capability their dialogs had: the list's, then their own */}
             <Route
-              path="/courses/new"
+              path="users"
               element={
-                <Suspense fallback={<FormFallback />}>
-                  <CourseCreatePage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/settings"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <CourseSettingsPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/sections/new"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <SectionFormPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/sections/:sectionId/edit"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <SectionFormPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/participants/new"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <ParticipantAddPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/participants/:userId/edit"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <ParticipantEditPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/sections/:sectionId/activities/new"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <ActivityCreatePage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/activities/:activityId/edit"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <ActivityEditPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/activities/:activityId/submissions/:submissionId"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <SubmissionGradePage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/quizzes/:quizId/edit"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <QuizEditPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/questions/new"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <QuestionFormPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/questions/:questionId/edit"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <QuestionFormPage />
-                </Suspense>
-              }
-            />
-            {/* Inside the shell, unlike the exam runner one level up */}
-            <Route
-              path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId/review"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <AttemptReviewPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/gradebook/settings"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <GradebookSettingsPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/courses/:courseId/gradebook/entries/:itemId/:studentId"
-              element={
-                <Suspense fallback={<FormFallback />}>
-                  <GradebookEntryPage />
-                </Suspense>
-              }
-            />
-
-            {/* Site Administration Hub with Contextual Sidebar */}
-            <Route
-              path="/admin"
-              element={
-                <Suspense fallback={<WorkspaceFallback />}>
-                  <AdminLayout />
-                </Suspense>
+                <RequireCapability capability="user:read">
+                  <Outlet />
+                </RequireCapability>
               }
             >
               <Route
                 index
                 element={
                   <Suspense fallback={<WorkspaceFallback />}>
-                    <AdminIndexPage />
+                    <UsersPage />
                   </Suspense>
                 }
               />
               <Route
-                path="general"
+                path="new"
                 element={
-                  <RequireCapability capability="system:manage">
-                    <Suspense fallback={<WorkspaceFallback />}>
-                      <GeneralSettingsPage />
+                  <RequireCapability capability="user:manage">
+                    <Suspense fallback={<FormFallback />}>
+                      <UserCreatePage />
                     </Suspense>
                   </RequireCapability>
                 }
               />
               <Route
-                path="theme"
+                path=":userId/edit"
                 element={
-                  <RequireCapability capability="system:manage">
-                    <Suspense fallback={<WorkspaceFallback label={t('common.loadingThemeStudio')} />}>
-                      <ThemeCustomizerPage />
+                  <RequireCapability capability="user:manage">
+                    <Suspense fallback={<FormFallback />}>
+                      <UserEditPage />
                     </Suspense>
                   </RequireCapability>
                 }
               />
               <Route
-                path="users"
+                path=":userId/roles"
                 element={
-                  <RequireCapability capability="user:read">
-                    <Suspense fallback={<WorkspaceFallback />}>
-                      <UsersPage />
+                  <RequireCapability capability="role:assign">
+                    <Suspense fallback={<FormFallback />}>
+                      <UserRolesPage />
                     </Suspense>
                   </RequireCapability>
-                }
-              />
-              <Route
-                path="categories"
-                element={
-                  <RequireCapability capability="category:manage">
-                    <Suspense fallback={<WorkspaceFallback />}>
-                      <CategoriesPage />
-                    </Suspense>
-                  </RequireCapability>
-                }
-              />
-              <Route
-                path="system"
-                element={
-                  <RequireAnyCapability capabilities={ADMIN_HUB_CAPABILITIES}>
-                    <Suspense fallback={<WorkspaceFallback />}>
-                      <SystemHealthPage />
-                    </Suspense>
-                  </RequireAnyCapability>
                 }
               />
             </Route>
+            <Route
+              path="categories"
+              element={
+                <RequireCapability capability="category:manage">
+                  <Outlet />
+                </RequireCapability>
+              }
+            >
+              <Route
+                index
+                element={
+                  <Suspense fallback={<WorkspaceFallback />}>
+                    <CategoriesPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="new"
+                element={
+                  <Suspense fallback={<FormFallback />}>
+                    <CategoryFormPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path=":categoryId/edit"
+                element={
+                  <Suspense fallback={<FormFallback />}>
+                    <CategoryFormPage />
+                  </Suspense>
+                }
+              />
+            </Route>
+            <Route
+              path="system"
+              element={
+                <RequireAnyCapability capabilities={ADMIN_HUB_CAPABILITIES}>
+                  <Suspense fallback={<WorkspaceFallback />}>
+                    <SystemHealthPage />
+                  </Suspense>
+                </RequireAnyCapability>
+              }
+            />
           </Route>
         </Route>
+      </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
-  )
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>,
+  ),
+)
+
+export function AppRouter() {
+  return <RouterProvider router={router} />
 }

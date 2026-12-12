@@ -12,15 +12,24 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.emptyTeacher': 'No materials, assignments, or quizzes in this section yet.',
   'activity.emptyStudent': 'No materials in this section yet.',
   'activity.addAction': 'Add material, assignment, or quiz',
+  'activity.addAria': 'Add material, assignment, or quiz to {section}',
+  'activity.listAria': 'Activities in {section}',
+  'activity.editAria': 'Edit {title}',
+  'activity.deleteAria': 'Delete {title}',
   'activity.hiddenFromStudents': 'Hidden',
   'activity.moveUp': 'Move {title} up',
   'activity.moveDown': 'Move {title} down',
   'activity.reorderError':
     'The activity order has changed. The latest list has been loaded—please try again.',
+  'activity.reorderForbidden': 'You do not have permission to reorder activities.',
   'activity.loadingDetail': 'Loading material…',
   'activity.notFoundTitle': 'Material not found',
   'activity.notFoundBody': 'This material may have been deleted or you do not have access to it.',
   'activity.backToCourse': 'Back to course',
+  'activity.forbiddenTitle': 'You do not have access to this activity',
+  'activity.forbiddenBody':
+    'This activity is open to enrolled participants. Open the course page to enrol, or contact the instructor.',
+  'activity.notFoundHiddenBody': 'This activity may have been deleted or hidden by the instructor.',
 
   // Activity Content & File Attachment
   'activity.content.emptyPage': 'This page does not contain any text yet.',
