@@ -38,6 +38,9 @@ export const idMessages = {
   'common.loadingActivity': 'Memuat materi…',
   'common.loadingExam': 'Menyiapkan ujian…',
   'common.loadingThemeStudio': 'Memuat studio tema…',
+  'common.poweredByPrefix': 'Didukung oleh',
+  'common.sourceCodeLinkAria':
+    'Kode sumber elgo-lms di GitHub (lisensi AGPL-3.0, membuka tab baru)',
 
   // Form Pages & Unsaved Changes
   'formPage.back': 'Kembali',
