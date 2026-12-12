@@ -6,7 +6,11 @@ import { ADMIN_HUB_CAPABILITIES } from '../auth/index.ts'
 import { useI18n } from '../i18n/index.ts'
 import type { TranslationKey } from '../i18n/index.ts'
 import { INSTALL_PATH, SetupModeGuard } from '../setup/index.ts'
-import { ACCOUNT_PROFILE_ROUTE, CHANGE_PASSWORD_ROUTE } from '../../features/iam/utils/routes.ts'
+import {
+  ACCOUNT_PROFILE_ROUTE,
+  CHANGE_PASSWORD_ROUTE,
+  IMPORT_USERS_ROUTE,
+} from '../../features/iam/utils/routes.ts'
 import { PasswordChangeGuard } from './PasswordChangeGuard.tsx'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
 import { RequireAnyCapability, RequireCapability } from './RequireCapability.tsx'
@@ -165,6 +169,11 @@ const UsersPage = lazy(async () => {
 const UserCreatePage = lazy(async () => {
   const module = await import('../../features/iam/pages/UserCreatePage.tsx')
   return { default: module.UserCreatePage }
+})
+
+const UserImportPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/UserImportPage.tsx')
+  return { default: module.UserImportPage }
 })
 
 const UserEditPage = lazy(async () => {
@@ -539,6 +548,17 @@ const router = createBrowserRouter(
                   </RequireCapability>
                 }
               />
+              <Route
+                path="import"
+                element={
+                  <RequireCapability capability="user:manage">
+                    <Suspense fallback={<FormFallback />}>
+                      <UserImportPage />
+                    </Suspense>
+                  </RequireCapability>
+                }
+              />
+              <Route path="upload" element={<Navigate to={IMPORT_USERS_ROUTE} replace />} />
               <Route
                 path=":userId/edit"
                 element={

@@ -101,6 +101,7 @@ func TestResponseErrorHandler(t *testing.T) {
 		code   string
 	}{
 		{apperr.ErrValidation, http.StatusBadRequest, "validation_failed"},
+		{apperr.InvalidCode("too_many_rows", "too many rows", map[string]string{"file": "over limit"}), http.StatusBadRequest, "too_many_rows"},
 		{apperr.ErrUnauthorized, http.StatusUnauthorized, "unauthorized"},
 		{apperr.ErrForbidden, http.StatusForbidden, "forbidden"},
 		{apperr.ErrNotFound, http.StatusNotFound, "not_found"},

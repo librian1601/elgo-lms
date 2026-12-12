@@ -39,6 +39,12 @@ func ProblemFor(err error) Problem {
 		problem := Problem{Code: "validation_failed", Message: "request is invalid", status: http.StatusBadRequest}
 		var invalid *apperr.ValidationError
 		if errors.As(err, &invalid) {
+			if invalid.Code != "" {
+				problem.Code = invalid.Code
+			}
+			if invalid.Message != "" {
+				problem.Message = invalid.Message
+			}
 			problem.Details = invalid.Fields
 		}
 		return problem

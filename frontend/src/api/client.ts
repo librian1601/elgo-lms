@@ -43,6 +43,12 @@ export type {
   UpdateUserRequest,
   User,
   UserDetail,
+  UserImportExecuteResponse,
+  UserImportPreviewResponse,
+  UserImportPreviewRow,
+  UserImportPreviewStatus,
+  UserImportResultRow,
+  UserImportRowStatus,
   UserList,
 } from './types.ts'
 

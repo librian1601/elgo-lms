@@ -25,10 +25,14 @@ var (
 	ErrRateLimited = errors.New("rate limited")
 )
 
-// ValidationError is an ErrValidation that names the offending fields. Its
-// reasons are shown to clients, so they must not contain internal details.
+// ValidationError is an ErrValidation that names the offending fields, and may
+// carry a specific client-facing Code and Message (for example when a CSV upload
+// exceeds the size or row limit). Its fields are shown to clients, so they must
+// not contain internal details.
 type ValidationError struct {
-	Fields map[string]string
+	Code    string
+	Message string
+	Fields  map[string]string
 }
 
 // Invalid returns a ValidationError for a single field.
@@ -36,7 +40,16 @@ func Invalid(field, reason string) error {
 	return &ValidationError{Fields: map[string]string{field: reason}}
 }
 
+// InvalidCode returns a ValidationError with a specific client-facing error code
+// and message, optionally naming offending fields.
+func InvalidCode(code, message string, fields map[string]string) error {
+	return &ValidationError{Code: code, Message: message, Fields: fields}
+}
+
 func (e *ValidationError) Error() string {
+	if e.Code != "" {
+		return fmt.Sprintf("%v: %s", ErrValidation, e.Code)
+	}
 	return fmt.Sprintf("%v: %v", ErrValidation, e.Fields)
 }
 

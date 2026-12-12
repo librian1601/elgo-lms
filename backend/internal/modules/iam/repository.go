@@ -319,6 +319,65 @@ func (s queries) ListSystemCapabilities(ctx context.Context, userID uuid.UUID) (
 	return keys, translate("ListSystemCapabilities", err)
 }
 
+func (s queries) ListExistingUsernames(ctx context.Context, usernames []string) ([]string, error) {
+	if len(usernames) == 0 {
+		return nil, nil
+	}
+	existing, err := s.q.ListExistingUsernames(ctx, usernames)
+	return existing, translate("ListExistingUsernames", err)
+}
+
+func (s queries) ListExistingEmailsLower(ctx context.Context, emailsLower []string) ([]string, error) {
+	if len(emailsLower) == 0 {
+		return nil, nil
+	}
+	existing, err := s.q.ListExistingEmailsLower(ctx, emailsLower)
+	return existing, translate("ListExistingEmailsLower", err)
+}
+
+func (s queries) BulkCreateUsers(ctx context.Context, users []User) ([]uuid.UUID, error) {
+	if len(users) == 0 {
+		return nil, nil
+	}
+	params := sqlcdb.BulkCreateUsersParams{
+		Ids:                  make([]uuid.UUID, len(users)),
+		Emails:               make([]string, len(users)),
+		Usernames:            make([]string, len(users)),
+		FirstNames:           make([]string, len(users)),
+		LastNames:            make([]string, len(users)),
+		PasswordHashes:       make([]string, len(users)),
+		ForcePasswordChanges: make([]bool, len(users)),
+	}
+	for i, u := range users {
+		params.Ids[i] = u.ID
+		params.Emails[i] = u.Email
+		params.Usernames[i] = u.Username
+		params.FirstNames[i] = u.FirstName
+		params.LastNames[i] = u.LastName
+		params.PasswordHashes[i] = u.PasswordHash
+		params.ForcePasswordChanges[i] = u.ForcePasswordChange
+	}
+	ids, err := s.q.BulkCreateUsers(ctx, params)
+	return ids, translate("BulkCreateUsers", err)
+}
+
+func (s queries) BulkCreateSystemRoleAssignments(ctx context.Context, assignments []RoleAssignment) error {
+	if len(assignments) == 0 {
+		return nil
+	}
+	params := sqlcdb.BulkCreateSystemRoleAssignmentsParams{
+		Ids:     make([]uuid.UUID, len(assignments)),
+		UserIds: make([]uuid.UUID, len(assignments)),
+		RoleIds: make([]uuid.UUID, len(assignments)),
+	}
+	for i, a := range assignments {
+		params.Ids[i] = a.ID
+		params.UserIds[i] = a.UserID
+		params.RoleIds[i] = a.RoleID
+	}
+	return translate("BulkCreateSystemRoleAssignments", s.q.BulkCreateSystemRoleAssignments(ctx, params))
+}
+
 // ListUserSummaryRecords returns the accounts that exist and are not deleted,
 // with whom each lets see the email. Service.ListUserSummaries applies that.
 func (s queries) ListUserSummaryRecords(ctx context.Context, ids []uuid.UUID) ([]SummaryRecord, error) {

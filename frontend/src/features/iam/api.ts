@@ -11,6 +11,10 @@ import {
   isUserDetail,
   isUserList,
 } from '../../api/types.ts'
+import {
+  isUserImportExecuteResponse,
+  isUserImportPreviewResponse,
+} from './utils/csvImport.ts'
 import type {
   AssignRoleRequest,
   AvatarUploadResponse,
@@ -25,6 +29,8 @@ import type {
   UpdateAccountProfileRequest,
   UpdateUserRequest,
   UserDetail,
+  UserImportExecuteResponse,
+  UserImportPreviewResponse,
   UserList,
 } from '../../api/types.ts'
 
@@ -218,5 +224,39 @@ export async function listInterestsApi(query: string, signal?: AbortSignal): Pro
     auth: true,
     signal,
     validate: isInterestList,
+  })
+}
+
+const IMPORT_CSV_FIELD = 'file'
+
+export async function previewUserImportApi(
+  file: File,
+  signal?: AbortSignal,
+): Promise<UserImportPreviewResponse> {
+  const form = new FormData()
+  form.append(IMPORT_CSV_FIELD, file)
+  return apiRequest<UserImportPreviewResponse>('/api/v1/users/import/preview', {
+    method: 'POST',
+    auth: true,
+    body: form,
+    signal,
+    acceptedStatuses: [200],
+    validate: isUserImportPreviewResponse,
+  })
+}
+
+export async function executeUserImportApi(
+  file: File,
+  signal?: AbortSignal,
+): Promise<UserImportExecuteResponse> {
+  const form = new FormData()
+  form.append(IMPORT_CSV_FIELD, file)
+  return apiRequest<UserImportExecuteResponse>('/api/v1/users/import', {
+    method: 'POST',
+    auth: true,
+    body: form,
+    signal,
+    acceptedStatuses: [200],
+    validate: isUserImportExecuteResponse,
   })
 }

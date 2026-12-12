@@ -14,17 +14,21 @@ import type {
   RoleList,
   UpdateUserRequest,
   UserDetail,
+  UserImportExecuteResponse,
+  UserImportPreviewResponse,
   UserList,
 } from '../../../api/types.ts'
 import {
   assignRoleApi,
   createUserApi,
   deleteUserApi,
+  executeUserImportApi,
   getAccountProfileApi,
   getUserApi,
   listInterestsApi,
   listRolesApi,
   listUsersApi,
+  previewUserImportApi,
   revokeRoleApi,
   updateUserApi,
 } from '../api.ts'
@@ -155,5 +159,31 @@ export function useInterestSuggestions(query: string): UseQueryResult<InterestLi
     staleTime: 60_000,
     placeholderData: keepPreviousData,
     retry: false,
+  })
+}
+
+export function usePreviewUserImportMutation(): UseMutationResult<
+  UserImportPreviewResponse,
+  Error,
+  File
+> {
+  return useMutation<UserImportPreviewResponse, Error, File>({
+    mutationFn: (file) => previewUserImportApi(file),
+  })
+}
+
+export function useExecuteUserImportMutation(): UseMutationResult<
+  UserImportExecuteResponse,
+  Error,
+  File
+> {
+  const client = useQueryClient()
+  return useMutation<UserImportExecuteResponse, Error, File>({
+    mutationFn: (file) => executeUserImportApi(file),
+    onSuccess: (result) => {
+      if (result.created_rows > 0) {
+        void client.invalidateQueries({ queryKey: iamQueryKeys.users() })
+      }
+    },
   })
 }
