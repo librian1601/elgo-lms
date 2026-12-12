@@ -119,7 +119,15 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 
 	files, err := storage.New(storage.Options{
 		Driver: cfg.StorageDriver, LocalDir: cfg.StorageLocalDir, SigningSecret: cfg.StorageSigningSecret,
-		S3: storage.S3Options{Bucket: cfg.StorageS3Bucket, Region: cfg.StorageS3Region, Endpoint: cfg.StorageS3Endpoint},
+		S3: storage.S3Options{
+			Endpoint:        cfg.StorageS3Endpoint,
+			Region:          cfg.StorageS3Region,
+			Bucket:          cfg.StorageS3Bucket,
+			AccessKeyID:     cfg.StorageS3AccessKeyID,
+			SecretAccessKey: cfg.StorageS3SecretAccessKey,
+			Prefix:          cfg.StorageS3Prefix,
+			ForcePathStyle:  cfg.StorageS3ForcePathStyle,
+		},
 	})
 	if err != nil {
 		return nil, err
@@ -233,8 +241,8 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	})
 
 	limits := api.NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
-		cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute)
-	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
+		cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute, cfg.TrustedProxies...)
+	router := httpserver.NewRouter(logger, cfg.FrontendOrigin, cfg.TrustedProxies...)
 	api.Mount(router, api.NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),

@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"crypto/rand"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"testing"
 	"testing/iotest"
 	"time"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 )
 
 var tokenFormat = regexp.MustCompile(`^ELGO-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$`)
@@ -140,8 +144,10 @@ func TestClientAddress(t *testing.T) {
 		"[2001:db8::1]:443": "2001:db8::1",
 		"unix-socket":       "unix-socket",
 	} {
-		if got := clientAddress(remote); got != want {
-			t.Errorf("clientAddress(%q) = %q, want %q", remote, got, want)
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+		req.RemoteAddr = remote
+		if got := httpserver.ClientIP(req, nil); got != want {
+			t.Errorf("httpserver.ClientIP(%q) = %q, want %q", remote, got, want)
 		}
 	}
 	if got := clientKey("::ffff:203.0.113.7"); got != "203.0.113.7" {

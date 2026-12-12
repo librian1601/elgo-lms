@@ -3174,7 +3174,8 @@ paths:
       description: >-
         Connects to PostgreSQL and Redis with the given settings (or the ones
         of the environment when `use_env` is true), each within 5 seconds, and
-        checks that a local storage directory is writable. Nothing is saved.
+        checks that the configured storage (a local directory or an
+        S3-compatible bucket) is reachable and writable. Nothing is saved.
         A database that already holds a system administrator is reported as
         `already_installed`: completing the installation against it is
         refused. Messages never contain passwords, connection strings or
@@ -6347,8 +6348,57 @@ components:
         - local
         - s3
       description: >-
-        Where uploaded files are kept. This release supports `local` only;
-        `s3` is reported as unsupported.
+        Where uploaded files are kept: either `local` (directory on this server)
+        or `s3` (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces, or other
+        S3-compatible object store).
+
+    InstallS3Settings:
+      type: object
+      additionalProperties: false
+      required:
+        - bucket
+        - access_key_id
+        - secret_access_key
+      properties:
+        endpoint:
+          type: string
+          maxLength: 512
+          description: >-
+            Custom S3-compatible endpoint URL (http:// or https://), required
+            for MinIO, Cloudflare R2, or DigitalOcean Spaces. Leave empty for
+            standard AWS S3.
+          example: https://s3.example.edu
+        region:
+          type: string
+          maxLength: 64
+          default: us-east-1
+          example: us-east-1
+        bucket:
+          type: string
+          minLength: 1
+          maxLength: 63
+          example: elgo-uploads
+        access_key_id:
+          type: string
+          minLength: 1
+          maxLength: 256
+          writeOnly: true
+        secret_access_key:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          writeOnly: true
+        prefix:
+          type: string
+          maxLength: 256
+          description: Optional slash-separated folder prefix inside the bucket.
+          example: campus
+        force_path_style:
+          type: boolean
+          default: false
+          description: >-
+            Use path-style bucket URLs (required for MinIO and some
+            S3-compatible object stores).
 
     InstallStorageSettings:
       type: object
@@ -6364,6 +6414,9 @@ components:
           description: >-
             Directory of the local driver, relative to the working directory
             of the server. Defaults to ./data/uploads.
+        s3:
+          $ref: "#/components/schemas/InstallS3Settings"
+          description: Required when `driver` is `s3`.
 
     InstallConnectionsRequest:
       type: object
@@ -6405,9 +6458,9 @@ components:
           description: >-
             Machine-readable result for localized messages: `ok`,
             `env_missing`, `invalid_settings`, `unreachable`, `timeout`,
-            `auth_failed`, `database_missing`, `unsupported_version`,
-            `already_installed`, `not_writable`, `unsupported_driver` or
-            `failed`.
+            `auth_failed`, `database_missing`, `bucket_missing`,
+            `unsupported_version`, `already_installed`, `not_writable`,
+            `unsupported_driver` or `failed`.
           example: ok
         message:
           type: string

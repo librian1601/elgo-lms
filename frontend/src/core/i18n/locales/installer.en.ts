@@ -69,10 +69,30 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.storage.local': 'Local disk',
   'install.storage.localHint': 'A folder on this server.',
   'install.storage.s3': 'S3 / S3-compatible',
-  'install.storage.s3Hint': 'Coming soon',
+  'install.storage.s3Hint': 'AWS S3, Cloudflare R2, MinIO or DigitalOcean Spaces.',
   'install.storage.localDir': 'Storage folder',
   'install.storage.localDirHint':
     "Relative to the server's working directory; created when it does not exist.",
+  'install.storage.s3Endpoint': 'S3 endpoint (optional)',
+  'install.storage.s3EndpointPlaceholder':
+    'e.g. https://s3.campus.edu or https://<account>.r2.cloudflarestorage.com',
+  'install.storage.s3EndpointHint':
+    'Leave empty for standard AWS S3; required for MinIO, Cloudflare R2 or DigitalOcean Spaces.',
+  'install.storage.s3Region': 'Region',
+  'install.storage.s3RegionHint':
+    'Examples: us-east-1 (AWS/MinIO), ap-southeast-1 (AWS Singapore) or auto (Cloudflare R2).',
+  'install.storage.s3Bucket': 'Bucket name',
+  'install.storage.s3BucketPlaceholder': 'e.g. elgo-uploads',
+  'install.storage.s3AccessKeyId': 'Access key ID',
+  'install.storage.s3SecretAccessKey': 'Secret access key',
+  'install.storage.s3CredentialsHint':
+    'Credentials stay in the memory of this page only and are never shown in the summary.',
+  'install.storage.s3Prefix': 'Folder prefix (optional)',
+  'install.storage.s3PrefixHint':
+    'Subfolder inside the bucket, such as campus/uploads. No leading dot or “..”.',
+  'install.storage.s3ForcePathStyle': 'Use path-style URLs (Force Path Style)',
+  'install.storage.s3ForcePathStyleHint':
+    'Enable for MinIO and some local S3-compatible services.',
   'install.connections.test': 'Test connections',
   'install.connections.testing': 'Testing connections…',
   'install.connections.resultsTitle': 'Connection test results',
@@ -89,10 +109,12 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.check.ok.database': 'Connected to PostgreSQL.',
   'install.check.ok.redis': 'Connected to Redis.',
   'install.check.ok.storage': 'The server can write to this folder.',
+  'install.check.ok.storageS3': 'Connected to the S3 bucket and writable.',
   'install.check.unreachable': 'Not reachable at this address.',
   'install.check.timeout': 'Did not answer within 5 seconds.',
-  'install.check.authFailed': 'The user name or password was rejected.',
+  'install.check.authFailed': 'The credentials were rejected by the server.',
   'install.check.databaseMissing': 'The database does not exist; create it first.',
+  'install.check.bucketMissing': 'The S3 bucket does not exist; create it first.',
   'install.check.unsupportedVersion': 'PostgreSQL is too old; version 16 or later is required.',
   'install.check.alreadyInstalled': 'Already holds an elgo-lms installation.',
   'install.check.notWritable': 'The server cannot create or write to this folder.',
@@ -144,6 +166,11 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.review.noPassword': 'no password',
   'install.review.redisDb': 'DB {db}',
   'install.review.localDisk': 'Local disk · {dir}',
+  'install.review.s3Endpoint': 'S3 endpoint',
+  'install.review.s3EndpointAws': 'AWS S3 (default)',
+  'install.review.s3Region': 'S3 region',
+  'install.review.s3Bucket': 'S3 bucket',
+  'install.review.s3Prefix': 'S3 prefix',
   'install.review.institutionName': 'Name',
   'install.review.appUrl': 'Public address',
   'install.review.notSet': 'Not set',
@@ -201,4 +228,9 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.validation.passwordMismatch': 'The passwords do not match.',
   'install.validation.logoType': 'Use a PNG, JPEG or WebP file.',
   'install.validation.logoSize': 'The logo must be at most 2 MiB.',
+  'install.validation.bucket':
+    'Use 1–63 letters, digits, dots, underscores or hyphens (without “..”).',
+  'install.validation.region': 'Use 1–64 letters, digits or hyphens.',
+  'install.validation.prefix':
+    'Use alphanumeric segments separated by “/” without “..” or leading dots.',
 }

@@ -36,6 +36,7 @@ type AppFile struct {
 	Port           int    `yaml:"port,omitempty"`            // APP_PORT
 	URL            string `yaml:"url,omitempty"`             // APP_URL
 	FrontendOrigin string `yaml:"frontend_origin,omitempty"` // FRONTEND_ORIGIN
+	TrustedProxies string `yaml:"trusted_proxies,omitempty"` // TRUSTED_PROXIES
 }
 
 // DatabaseFile holds the PostgreSQL connection.
@@ -62,6 +63,18 @@ type StorageFile struct {
 	Driver        string `yaml:"driver,omitempty"`         // STORAGE_DRIVER
 	LocalDir      string `yaml:"local_dir,omitempty"`      // STORAGE_LOCAL_DIR
 	SigningSecret string `yaml:"signing_secret,omitempty"` // STORAGE_SIGNING_SECRET
+	S3            S3File `yaml:"s3,omitempty"`
+}
+
+// S3File holds S3-compatible object storage settings.
+type S3File struct {
+	Endpoint        string `yaml:"endpoint,omitempty"`          // S3_ENDPOINT
+	Region          string `yaml:"region,omitempty"`            // S3_REGION
+	Bucket          string `yaml:"bucket,omitempty"`            // S3_BUCKET
+	AccessKeyID     string `yaml:"access_key_id,omitempty"`     // S3_ACCESS_KEY_ID
+	SecretAccessKey string `yaml:"secret_access_key,omitempty"` // S3_SECRET_ACCESS_KEY
+	Prefix          string `yaml:"prefix,omitempty"`            // S3_PREFIX
+	ForcePathStyle  *bool  `yaml:"force_path_style,omitempty"`  // S3_FORCE_PATH_STYLE
 }
 
 // values maps the file onto the environment variables it stands in for.
@@ -78,6 +91,7 @@ func (f File) values() map[string]string {
 	}
 	set("APP_URL", f.App.URL)
 	set("FRONTEND_ORIGIN", f.App.FrontendOrigin)
+	set("TRUSTED_PROXIES", f.App.TrustedProxies)
 	set("DATABASE_URL", f.Database.URL)
 	set("REDIS_ADDR", f.Redis.Addr)
 	set("REDIS_PASSWORD", f.Redis.Password)
@@ -90,6 +104,15 @@ func (f File) values() map[string]string {
 	set("STORAGE_DRIVER", f.Storage.Driver)
 	set("STORAGE_LOCAL_DIR", f.Storage.LocalDir)
 	set("STORAGE_SIGNING_SECRET", f.Storage.SigningSecret)
+	set("S3_ENDPOINT", f.Storage.S3.Endpoint)
+	set("S3_REGION", f.Storage.S3.Region)
+	set("S3_BUCKET", f.Storage.S3.Bucket)
+	set("S3_ACCESS_KEY_ID", f.Storage.S3.AccessKeyID)
+	set("S3_SECRET_ACCESS_KEY", f.Storage.S3.SecretAccessKey)
+	set("S3_PREFIX", f.Storage.S3.Prefix)
+	if f.Storage.S3.ForcePathStyle != nil {
+		set("S3_FORCE_PATH_STYLE", strconv.FormatBool(*f.Storage.S3.ForcePathStyle))
+	}
 	return values
 }
 

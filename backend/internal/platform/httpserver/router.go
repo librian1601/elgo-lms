@@ -6,7 +6,9 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
+	"slices"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -16,13 +18,14 @@ import (
 
 const corsMaxAgeSeconds = 300
 
-// NewRouter returns a router with request IDs, access logging, panic recovery and
-// CORS for frontendOrigin.
-func NewRouter(logger *slog.Logger, frontendOrigin string) *chi.Mux {
+// NewRouter returns a router with request IDs, trusted-proxy-aware access
+// logging, panic recovery and CORS for frontendOrigin.
+func NewRouter(logger *slog.Logger, frontendOrigin string, trustedProxies ...netip.Prefix) *chi.Mux {
+	trusted := slices.Clone(trustedProxies)
 	r := chi.NewRouter()
 	r.Use(
 		middleware.RequestID,
-		requestLogger(logger),
+		requestLogger(logger, trusted),
 		recoverer(logger),
 		cors.Handler(cors.Options{
 			AllowedOrigins: []string{frontendOrigin},
@@ -67,15 +70,16 @@ func logUserID(ctx context.Context) string {
 
 // requestLogger writes one structured line per request and echoes the request ID.
 // It logs the path only: query strings may carry tokens.
-func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
+func requestLogger(logger *slog.Logger, trustedProxies []netip.Prefix) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			requestID := middleware.GetReqID(r.Context())
+			clientIP := ClientIP(r, trustedProxies)
 			w.Header().Set(middleware.RequestIDHeader, requestID)
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			fields := &logFields{}
-			ctx := context.WithValue(r.Context(), logFieldsKey{}, fields)
+			ctx := WithClientIP(context.WithValue(r.Context(), logFieldsKey{}, fields), clientIP)
 
 			defer func() { //nolint:contextcheck // false positive: the context comes from r
 				status := ww.Status()
@@ -88,6 +92,7 @@ func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 				}
 				attrs := []slog.Attr{
 					slog.String("request_id", requestID),
+					slog.String("client_ip", clientIP),
 					slog.String("method", r.Method),
 					slog.String("path", r.URL.Path),
 					slog.Int("status", status),
