@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, Test & Release Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: elgo_lms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d elgo_lms_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint backend (golangci-lint)
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.15
+          working-directory: backend
+
+      - name: Lint frontend (oxlint)
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Apply migrations to test database
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/elgo_lms_test?sslmode=disable
+        run: |
+          go install -tags='no_clickhouse no_libsql no_mssql no_mysql no_sqlite no_turso no_vertica no_ydb' github.com/pressly/goose/v3/cmd/goose@v3.30.2
+          goose -dir backend/sql/migrations postgres "$TEST_DATABASE_URL" up
+
+      - name: Test backend (unit & integration with -race)
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/elgo_lms_test?sslmode=disable
+          REDIS_ADDR: 127.0.0.1:6379
+          TEST_REDIS_DB: "14"
+        run: go test -race -count=1 ./...
+
+      - name: Build release single binary & verify embedded UI
+        run: |
+          make build-release
+          cd backend
+          go test -tags embed_ui -race -count=1 ./internal/webui/...
+          cd ..
+          ./bin/elgo-lms --version
