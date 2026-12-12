@@ -1,0 +1,59 @@
+# systemd unit for running elgo-lms as a hardened single-binary service.
+#
+# Installation summary (see docs/DEPLOYMENT.md for full instructions):
+#   1. Create system user/group:
+#        sudo useradd --system --home-dir /var/lib/elgo-lms --shell /usr/sbin/nologin elgo
+#   2. Create state directory owned by elgo:elgo (0750) so the Web Installer
+#      can atomically write elgo.yaml (mode 0600) and default local uploads:
+#        sudo install -d -o elgo -g elgo -m 0750 /var/lib/elgo-lms
+#   3. Copy binary to /usr/local/bin/elgo-lms (0755) and this unit to
+#      /etc/systemd/system/elgo-lms.service.
+#   4. Enable & start:
+#        sudo systemctl daemon-reload
+#        sudo systemctl enable --now elgo-lms
+#   5. Retrieve the one-time Setup Token during Setup Mode:
+#        sudo journalctl -u elgo-lms -n 50 --no-pager
+
+[Unit]
+Description=elgo-lms — Realtime-First Learning Management System
+Documentation=https://github.com/librian1601/elgo-lms
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=elgo
+Group=elgo
+WorkingDirectory=/var/lib/elgo-lms
+ExecStart=/usr/local/bin/elgo-lms
+
+# Core runtime environment. The Web Installer writes elgo.yaml (mode 0600) at
+# ELGO_CONFIG_PATH once Setup Mode finishes. Any environment variable set here
+# or in EnvironmentFile overrides elgo.yaml.
+Environment=APP_ENV=production
+Environment=APP_PORT=8080
+Environment=ELGO_CONFIG_PATH=/var/lib/elgo-lms/elgo.yaml
+# Optional: uncomment to override settings (e.g. TRUSTED_PROXIES, ELGO_SETUP_TOKEN)
+# without editing elgo.yaml directly.
+# EnvironmentFile=-/etc/elgo-lms/env
+
+Restart=on-failure
+RestartSec=5
+
+# Raise open-file limit for high-concurrency realtime exam WebSockets.
+LimitNOFILE=65536
+
+# Security hardening (only /var/lib/elgo-lms is writable by the service).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/elgo-lms
+ProtectControlGroups=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

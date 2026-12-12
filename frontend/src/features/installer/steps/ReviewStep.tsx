@@ -4,6 +4,7 @@ import { LOCALE_DESCRIPTORS, useI18n } from '../../../core/i18n/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
 import {
   DEFAULT_LOCAL_STORAGE_DIR,
+  DEFAULT_S3_REGION,
   findInstallerThemePreset,
   formatFileSize,
   INSTALLER_ADMIN_USERNAME,
@@ -65,9 +66,46 @@ export function ReviewStep({
           : t('install.review.noPassword')
       }`
 
-  const storageSummary = t('install.review.localDisk', {
-    dir: draft.storage.localDir.trim() || DEFAULT_LOCAL_STORAGE_DIR,
-  })
+  const storageRows: readonly SummaryRow[] =
+    draft.storage.driver === 's3'
+      ? [
+          {
+            label: t('install.review.storage'),
+            value: t('install.storage.s3'),
+          },
+          {
+            label: t('install.review.s3Endpoint'),
+            value: draft.storage.s3.endpoint.trim() || t('install.review.s3EndpointAws'),
+            mono: draft.storage.s3.endpoint.trim().length > 0,
+          },
+          {
+            label: t('install.review.s3Region'),
+            value: draft.storage.s3.region.trim() || DEFAULT_S3_REGION,
+            mono: true,
+          },
+          {
+            label: t('install.review.s3Bucket'),
+            value: draft.storage.s3.bucket.trim(),
+            mono: true,
+          },
+          ...(draft.storage.s3.prefix.trim().length > 0
+            ? [
+                {
+                  label: t('install.review.s3Prefix'),
+                  value: draft.storage.s3.prefix.trim().replace(/^\/+|\/+$/g, ''),
+                  mono: true,
+                },
+              ]
+            : []),
+        ]
+      : [
+          {
+            label: t('install.review.storage'),
+            value: t('install.review.localDisk', {
+              dir: draft.storage.localDir.trim() || DEFAULT_LOCAL_STORAGE_DIR,
+            }),
+          },
+        ]
 
   const logoSummary =
     draft.institution.logo !== null
@@ -77,7 +115,7 @@ export function ReviewStep({
   const connectionRows: readonly SummaryRow[] = [
     { label: t('install.review.database'), value: databaseSummary, mono: !draft.database.useEnv },
     { label: t('install.review.redis'), value: redisSummary, mono: !draft.redis.useEnv },
-    { label: t('install.review.storage'), value: storageSummary },
+    ...storageRows,
   ]
 
   const adminRows: readonly SummaryRow[] = [

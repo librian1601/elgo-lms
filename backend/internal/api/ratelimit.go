@@ -6,8 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -16,6 +16,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/authctx"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 )
 
@@ -29,9 +30,10 @@ const (
 // a password at login and an enrolment key at self enrolment. A nil Limiter
 // turns them off.
 type RateLimits struct {
-	Limiter *ratelimit.Limiter
-	Login   ratelimit.Rule
-	Enrol   ratelimit.Rule
+	Limiter        *ratelimit.Limiter
+	Login          ratelimit.Rule
+	Enrol          ratelimit.Rule
+	TrustedProxies []netip.Prefix
 }
 
 // NewRateLimits limits logins per client address and login name, and self
@@ -40,13 +42,14 @@ type RateLimits struct {
 //
 // A login is counted per address and name, so that many users behind one
 // address, such as a school network, do not lock each other out. The address is
-// the peer of the connection: behind a reverse proxy that is the proxy, and
-// the limit is per login name.
-func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMinute int) RateLimits {
+// extracted via httpserver.ClientIP using trustedProxies (empty ignores
+// forwarding headers).
+func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMinute int, trustedProxies ...netip.Prefix) RateLimits {
 	return RateLimits{
-		Limiter: limiter,
-		Login:   ratelimit.PerMinute("login", loginsPerMinute),
-		Enrol:   ratelimit.PerMinute("enrol", enrolmentsPerMinute),
+		Limiter:        limiter,
+		Login:          ratelimit.PerMinute("login", loginsPerMinute),
+		Enrol:          ratelimit.PerMinute("enrol", enrolmentsPerMinute),
+		TrustedProxies: trustedProxies,
 	}
 }
 
@@ -71,7 +74,7 @@ func (l RateLimits) check(r *http.Request) error {
 	}
 	switch routeOf(r) {
 	case loginRoute:
-		return l.Limiter.Allow(r.Context(), l.Login, loginKey(clientAddress(r), peekLogin(r)))
+		return l.Limiter.Allow(r.Context(), l.Login, loginKey(httpserver.ClientIP(r, l.TrustedProxies), peekLogin(r)))
 	case enrolRoute:
 		userID, signedIn := authctx.UserID(r.Context())
 		if !signedIn {
@@ -98,15 +101,6 @@ func loginKey(address, login string) string {
 
 func enrolKey(userID, courseID uuid.UUID) string {
 	return userID.String() + ":" + courseID.String()
-}
-
-// clientAddress is the peer address of the request, without the port.
-func clientAddress(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return host
 }
 
 // peekLogin reads the login name of a login request. It leaves the body for

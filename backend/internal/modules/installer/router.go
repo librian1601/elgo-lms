@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
@@ -33,6 +34,7 @@ type RouterOptions struct {
 	Token          Token
 	Limiter        *FailureLimiter
 	FrontendOrigin string
+	TrustedProxies []netip.Prefix
 	Logger         *slog.Logger
 }
 
@@ -41,7 +43,7 @@ type RouterOptions struct {
 // the SPA knows to open /install.
 func NewRouter(opts RouterOptions) http.Handler {
 	logger := opts.Logger
-	r := httpserver.NewRouter(logger, opts.FrontendOrigin)
+	r := httpserver.NewRouter(logger, opts.FrontendOrigin, opts.TrustedProxies...)
 	r.Get(healthPath, health(logger))
 
 	strict := installapi.NewStrictHandlerWithOptions(NewHandler(opts.Service), nil, installapi.StrictHTTPServerOptions{
@@ -53,7 +55,7 @@ func NewRouter(opts RouterOptions) http.Handler {
 		ErrorHandlerFunc: httpserver.RequestErrorHandler(logger),
 		// The last middleware runs first.
 		Middlewares: []installapi.MiddlewareFunc{
-			requireToken(opts.Token, opts.Limiter, logger),
+			requireToken(opts.Token, opts.Limiter, opts.TrustedProxies, logger),
 			limitBody(logger),
 		},
 	})
@@ -68,7 +70,7 @@ func NewRouter(opts RouterOptions) http.Handler {
 
 // requireToken checks X-Setup-Token on every installer route but the status,
 // and locks out clients that guess.
-func requireToken(token Token, limiter *FailureLimiter, logger *slog.Logger) installapi.MiddlewareFunc {
+func requireToken(token Token, limiter *FailureLimiter, trustedProxies []netip.Prefix, logger *slog.Logger) installapi.MiddlewareFunc {
 	invalidToken := httpserver.NewProblem(http.StatusUnauthorized, "invalid_setup_token",
 		"the setup token is missing or wrong", nil)
 	return func(next http.Handler) http.Handler {
@@ -77,7 +79,7 @@ func requireToken(token Token, limiter *FailureLimiter, logger *slog.Logger) ins
 				next.ServeHTTP(w, r)
 				return
 			}
-			client := clientAddress(r.RemoteAddr)
+			client := httpserver.ClientIP(r, trustedProxies)
 			if wait, blocked := limiter.Blocked(client); blocked {
 				httpserver.WriteProblem(logger, w, r, httpserver.ProblemFor(apperr.RateLimited(wait)))
 				return

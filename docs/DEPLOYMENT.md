@@ -1,0 +1,349 @@
+# Deploying elgo-lms in Production (Linux Single Binary)
+
+This guide covers deploying `elgo-lms` on an Ubuntu 24.04 / Debian 12 VPS using the standalone binary, `systemd`, and Caddy or Nginx—without Docker.
+
+## Architecture on a Single Server
+
+```text
+Internet (HTTPS :443)
+   │
+   ▼
+[Caddy / Nginx] ──► reverse proxy (127.0.0.1:8080) + WebSocket (/api/v1/ws/*)
+   │
+   ▼
+[elgo-lms binary (systemd, user: elgo)]
+   ├── Embedded React SPA + REST API + Exam WebSocket Hub
+   ├── /var/lib/elgo-lms/elgo.yaml (mode 0600, written by Web Installer)
+   ├── PostgreSQL 16+ (local or managed)
+   ├── Redis 7+ (local or managed)
+   └── File Storage: /var/lib/elgo-lms/data/uploads OR S3-compatible bucket
+```
+
+---
+
+## 1. Install PostgreSQL 16+ and Redis 7+
+
+### Ubuntu / Debian
+
+```bash
+sudo apt update
+sudo apt install -y postgresql postgresql-client redis-server curl tar
+sudo systemctl enable --now postgresql redis-server
+```
+
+Verify PostgreSQL is version **16 or newer** and Redis responds:
+
+```bash
+psql --version
+redis-cli ping
+```
+
+Create a dedicated PostgreSQL role and an **empty** database for `elgo-lms`:
+
+```bash
+sudo -u postgres psql <<'SQL'
+CREATE ROLE elgo WITH LOGIN PASSWORD 'CHANGE_THIS_STRONG_DB_PASSWORD';
+CREATE DATABASE elgo_lms OWNER elgo ENCODING 'UTF8';
+SQL
+```
+
+> **Tip:** Keep PostgreSQL and Redis bound to `127.0.0.1` unless you run them on dedicated private-network hosts with TLS enabled.
+
+---
+
+## 2. Install the `elgo-lms` Binary and `systemd` Service
+
+1. Create a dedicated unprivileged system user and state directory:
+
+   ```bash
+   sudo useradd --system --home-dir /var/lib/elgo-lms --shell /usr/sbin/nologin elgo
+   sudo install -d -o elgo -g elgo -m 0750 /var/lib/elgo-lms
+   ```
+
+   `/var/lib/elgo-lms` is owned by `elgo:elgo` (`0750`) so the Web Installer can atomically stage and commit `/var/lib/elgo-lms/elgo.yaml` (`0600`) during Setup Mode and store local uploads under `/var/lib/elgo-lms/data/uploads`.
+
+2. Download the release archive (`linux_amd64` or `linux_arm64`) and verify its SHA-256 checksum:
+
+   ```bash
+   VERSION="v0.1.0"
+   ARCH="amd64" # or arm64
+   curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
+   curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/SHA256SUMS.txt"
+
+   sha256sum -c --ignore-missing SHA256SUMS.txt
+   tar -xzf "elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
+   ```
+
+3. Install the binary and `systemd` unit file:
+
+   ```bash
+   cd "elgo-lms_${VERSION}_linux_${ARCH}"
+   sudo install -o root -g root -m 0755 ./elgo-lms /usr/local/bin/elgo-lms
+   sudo install -o root -g root -m 0644 ./deploy/systemd/elgo-lms.service /etc/systemd/system/elgo-lms.service
+
+   /usr/local/bin/elgo-lms --version
+   ```
+
+4. Enable and start the service:
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now elgo-lms
+   sudo systemctl status elgo-lms --no-pager
+   ```
+
+---
+
+## 3. Configure a Reverse Proxy (Caddy or Nginx)
+
+Expose `elgo-lms` over HTTPS before running the Web Installer so your Setup Token, database password, S3 keys, and administrator password travel exclusively over TLS.
+
+### Option A: Caddy (Recommended — Automatic HTTPS & WebSockets)
+
+1. Install Caddy following the [official Caddy apt repository instructions](https://caddyserver.com/docs/install#debian-ubuntu-raspbian).
+2. Copy `deploy/caddy/Caddyfile.example` to `/etc/caddy/Caddyfile` and replace `lms.example.edu` with your domain:
+
+   ```caddyfile
+   lms.example.edu {
+       encode zstd gzip
+       request_body {
+           max_size 30MB
+       }
+       reverse_proxy 127.0.0.1:8080 {
+           header_up X-Real-IP {remote_host}
+       }
+   }
+   ```
+
+3. Validate and reload Caddy:
+
+   ```bash
+   sudo caddy validate --config /etc/caddy/Caddyfile
+   sudo systemctl reload caddy
+   ```
+
+### Option B: Nginx + Certbot
+
+1. Copy `deploy/nginx/elgo-lms.conf.example` to `/etc/nginx/sites-available/elgo-lms.conf`.
+2. Replace `lms.example.edu` and the `ssl_certificate` / `ssl_certificate_key` paths with your domain and Let's Encrypt certificates.
+3. Enable and reload Nginx:
+
+   ```bash
+   sudo ln -s /etc/nginx/sites-available/elgo-lms.conf /etc/nginx/sites-enabled/elgo-lms.conf
+   sudo nginx -t
+   sudo systemctl reload nginx
+   ```
+
+   Notice that the Nginx template explicitly handles:
+   - `client_max_body_size 30m;` (aligned with the backend's 25 MiB per-file limit + multipart framing overhead).
+   - WebSocket upgrades on `/api/v1/ws/` (`/api/v1/ws/quiz-attempts/{attemptId}`) with 1-hour read/send timeouts (`proxy_read_timeout 3600s;`) and `proxy_buffering off;` for live exams.
+
+---
+
+## 4. Complete the Web Installer (`/install`)
+
+Because `/var/lib/elgo-lms/elgo.yaml` does not exist yet, `elgo-lms` starts in **Setup Mode** and prints a one-time Setup Token to `journald`:
+
+```bash
+sudo journalctl -u elgo-lms -n 50 --no-pager
+```
+
+Look for the `Setup token:` line in the `elgo-lms is not installed yet` banner.
+
+1. Open `https://lms.example.edu/install` in your browser.
+2. **Step 1 — Language & Token:** Select the portal language (`Bahasa Indonesia` or `English`), enter the Setup Token, and click **Verify & continue**.
+3. **Step 2 — Database, Redis & Storage:** Enter your PostgreSQL credentials (`elgo` / `elgo_lms`), Redis address (`127.0.0.1:6379`), and choose either **Local disk** (`./data/uploads` -> `/var/lib/elgo-lms/data/uploads`) or **S3 / S3-compatible**. Click **Test connections** and confirm all three components report OK.
+4. **Step 3 — Institution & Theme:** Enter your institution name, verify the public portal URL (`https://lms.example.edu`), optionally upload a PNG/JPEG/WebP logo (max 2 MiB), and pick a starting theme preset.
+5. **Step 4 — Administrator:** Create the first System Administrator (its username is automatically `admin`).
+6. **Step 5 — Review & Install:** Click **Install elgo-lms**. The backend applies embedded migrations, seeds the admin account and theme, writes `/var/lib/elgo-lms/elgo.yaml` (mode `0600`) with freshly generated cryptographic secrets, and switches immediately to **Live Mode** without requiring a restart.
+
+Verify health after installation:
+
+```bash
+curl -fsS https://lms.example.edu/api/v1/health
+```
+
+---
+
+## 5. Configure `trusted_proxies` (Required Behind Reverse Proxies)
+
+By default, `elgo-lms` runs in **strict mode** and ignores `X-Forwarded-For` / `X-Real-IP` to prevent IP spoofing. Behind Caddy or Nginx on the same host, add the proxy loopback CIDRs to `/var/lib/elgo-lms/elgo.yaml` so login rate limiting and access logs record real client IPs:
+
+```yaml
+app:
+  env: production
+  port: 8080
+  url: https://lms.example.edu
+  frontend_origin: https://lms.example.edu
+  trusted_proxies:
+    - 127.0.0.1/32
+    - "::1/128"
+```
+
+(Inline syntax `trusted_proxies: ["127.0.0.1/32", "::1/128"]` or comma-separated `TRUSTED_PROXIES="127.0.0.1/32,::1/128"` are also accepted.)
+
+### Deploying Behind Cloudflare + Caddy/Nginx
+
+When traffic flows `Client -> Cloudflare -> Caddy/Nginx -> elgo-lms`, include **both** your local proxy loopback and Cloudflare's official edge CIDRs (check [cloudflare.com/ips](https://www.cloudflare.com/ips/) for the current list):
+
+```yaml
+app:
+  trusted_proxies:
+    - 127.0.0.1/32
+    - "::1/128"
+    # Cloudflare IPv4 (verify against https://www.cloudflare.com/ips-v4/)
+    - 173.245.48.0/20
+    - 103.21.244.0/22
+    - 103.22.200.0/22
+    - 103.31.4.0/22
+    - 141.101.64.0/18
+    - 108.162.192.0/18
+    - 190.93.240.0/20
+    - 188.114.96.0/20
+    - 197.234.240.0/22
+    - 198.41.128.0/17
+    - 162.158.0.0/15
+    - 104.16.0.0/13
+    - 104.24.0.0/14
+    - 172.64.0.0/13
+    - 131.0.72.0/22
+    # Cloudflare IPv6 (verify against https://www.cloudflare.com/ips-v6/)
+    - 2400:cb00::/32
+    - 2606:4700::/32
+    - 2803:f800::/32
+    - 2405:b500::/32
+    - 2405:8100::/32
+    - 2a06:98c0::/29
+    - 2c0f:f248::/32
+```
+
+Restart `elgo-lms` after editing `elgo.yaml`:
+
+```bash
+sudo systemctl restart elgo-lms
+```
+
+---
+
+## 6. S3-Compatible Object Storage
+
+You can configure S3-compatible storage directly in Step 2 of the Web Installer, or later in `/var/lib/elgo-lms/elgo.yaml` (or via environment variables `STORAGE_DRIVER=s3`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PREFIX`, `S3_FORCE_PATH_STYLE`).
+
+### Provider Examples
+
+**AWS S3** (leave `endpoint` empty and `force_path_style: false`):
+
+```yaml
+storage:
+  driver: s3
+  signing_secret: "<keep-existing-secret>"
+  s3:
+    region: ap-southeast-1
+    bucket: campus-elgo-uploads
+    access_key_id: "AKIA..."
+    secret_access_key: "..."
+    prefix: production
+    force_path_style: false
+```
+
+**Cloudflare R2** (`region: auto`, endpoint `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`):
+
+```yaml
+storage:
+  driver: s3
+  signing_secret: "<keep-existing-secret>"
+  s3:
+    endpoint: https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+    region: auto
+    bucket: campus-elgo-uploads
+    access_key_id: "..."
+    secret_access_key: "..."
+    force_path_style: true
+```
+
+**Self-Hosted MinIO** (`force_path_style: true` required):
+
+```yaml
+storage:
+  driver: s3
+  signing_secret: "<keep-existing-secret>"
+  s3:
+    endpoint: https://s3.internal.campus.edu
+    region: us-east-1
+    bucket: elgo-uploads
+    access_key_id: "..."
+    secret_access_key: "..."
+    force_path_style: true
+```
+
+> **Note:** Make sure the bucket CORS policy allows `GET` requests from your portal origin if browsers download presigned URLs via `fetch`, and ensure the server's clock is synchronized via NTP/chrony (SigV4 presigned URLs fail if clock skew exceeds 5 minutes).
+
+---
+
+## 7. Backup & Recovery
+
+Back up these three assets regularly (store encrypted copies off-server):
+
+1. **PostgreSQL database:**
+
+   ```bash
+   sudo -u postgres pg_dump -Fc elgo_lms > "elgo_lms_$(date +%F).dump"
+   ```
+
+2. **Configuration & secret keys (`/var/lib/elgo-lms/elgo.yaml`):**
+   `elgo.yaml` holds your `jwt.secret`, `storage.signing_secret`, and database/S3 credentials. Keep backups strictly encrypted and readable only by authorized operators (`chmod 0600`).
+
+3. **Uploaded files:**
+   - **Local storage:** archive `/var/lib/elgo-lms/data/uploads`:
+     ```bash
+     sudo tar -czf "elgo_uploads_$(date +%F).tar.gz" -C /var/lib/elgo-lms data/uploads
+     ```
+   - **S3 storage:** enable bucket versioning and lifecycle/cross-region replication at your storage provider.
+
+*(Redis stores ephemeral cache, rate-limit counters, and realtime exam pub/sub signals—it does not require cold backups.)*
+
+---
+
+## 8. Upgrading `elgo-lms`
+
+1. Check your running version and read the release notes for the target version:
+
+   ```bash
+   /usr/local/bin/elgo-lms --version
+   ```
+
+2. Take a fresh PostgreSQL backup (`pg_dump`) and verify your `elgo.yaml` backup.
+
+3. Download and verify the new release archive:
+
+   ```bash
+   VERSION="v0.2.0"
+   ARCH="amd64"
+   curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
+   curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/SHA256SUMS.txt"
+   sha256sum -c --ignore-missing SHA256SUMS.txt
+   tar -xzf "elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
+   ```
+
+4. If the release notes include new database migrations, apply them before restarting the service using `goose` (the Web Installer applies embedded migrations automatically on fresh installs; existing Live Mode upgrades apply new SQL migrations via `goose`):
+
+   ```bash
+   # From a checkout of the matching release tag:
+   goose -dir backend/sql/migrations postgres "$DATABASE_URL" up
+   ```
+
+5. Atomically replace the binary and restart the service:
+
+   ```bash
+   sudo install -o root -g root -m 0755 "elgo-lms_${VERSION}_linux_${ARCH}/elgo-lms" /usr/local/bin/elgo-lms.new
+   sudo mv /usr/local/bin/elgo-lms.new /usr/local/bin/elgo-lms
+   sudo systemctl restart elgo-lms
+   ```
+
+6. Verify the new version, logs, and health endpoint:
+
+   ```bash
+   /usr/local/bin/elgo-lms --version
+   sudo journalctl -u elgo-lms -n 30 --no-pager
+   curl -fsS https://lms.example.edu/api/v1/health
+   ```

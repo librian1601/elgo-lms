@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"sync"
 	"testing"
@@ -185,5 +186,45 @@ func TestLoginKeyHidesTheName(t *testing.T) {
 	}
 	if key != loginKey("198.51.100.7", " ANA@example.test") {
 		t.Error("the same name typed differently has another key")
+	}
+}
+
+func TestRateLimitLoginTrustedProxies(t *testing.T) {
+	t.Parallel()
+
+	postWithXFF := func(handler http.Handler, remoteAddr, xff, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/auth/login", strings.NewReader(body))
+		req.RemoteAddr = remoteAddr
+		if xff != "" {
+			req.Header.Set("X-Forwarded-For", xff)
+		}
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// Without trusted proxies, rotating spoofed XFF headers must not bypass the limit.
+	strictLimits, _ := testLimits(1, 0)
+	strictHandler := limitedRouter(strictLimits, uuid.New())
+	if rec := postWithXFF(strictHandler, "203.0.113.7:4000", "198.51.100.1", `{"login":"ana"}`); rec.Code != http.StatusOK {
+		t.Fatalf("first strict attempt = %d", rec.Code)
+	}
+	assertRateLimited(t, postWithXFF(strictHandler, "203.0.113.7:4001", "198.51.100.2", `{"login":"ana"}`))
+
+	// With trusted proxies, different clients behind the same proxy have independent buckets,
+	// while one client cannot spoof its way around the limit.
+	counter := &memoryCounter{counts: map[string]int64{}}
+	limiter := ratelimit.New(counter, slog.New(slog.DiscardHandler))
+	trustedLimits := NewRateLimits(limiter, 1, 0, netip.MustParsePrefix("10.0.0.0/8"))
+	trustedHandler := limitedRouter(trustedLimits, uuid.New())
+
+	if rec := postWithXFF(trustedHandler, "10.0.0.5:4000", "1.1.1.1, 198.51.100.10", `{"login":"ana"}`); rec.Code != http.StatusOK {
+		t.Fatalf("client A first attempt = %d", rec.Code)
+	}
+	// Same client A trying to spoof a different left-most IP is still rate-limited.
+	assertRateLimited(t, postWithXFF(trustedHandler, "10.0.0.5:4001", "2.2.2.2, 198.51.100.10", `{"login":"ana"}`))
+	// Distinct client B behind the same proxy is allowed.
+	if rec := postWithXFF(trustedHandler, "10.0.0.5:4002", "198.51.100.20", `{"login":"ana"}`); rec.Code != http.StatusOK {
+		t.Fatalf("client B behind proxy = %d", rec.Code)
 	}
 }

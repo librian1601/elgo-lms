@@ -3,11 +3,22 @@ import { Button, Checkbox, Input, RadioGroup, Select } from '../../../components
 import type { RadioOption } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ConnectionReport } from '../components/ConnectionReport.tsx'
-import { isInstallSslMode, SSL_MODE_OPTIONS } from '../draft.ts'
+import {
+  DEFAULT_S3_REGION,
+  isInstallSslMode,
+  MAX_S3_ACCESS_KEY_LENGTH,
+  MAX_S3_BUCKET_LENGTH,
+  MAX_S3_ENDPOINT_LENGTH,
+  MAX_S3_PREFIX_LENGTH,
+  MAX_S3_REGION_LENGTH,
+  MAX_SECRET_LENGTH,
+  SSL_MODE_OPTIONS,
+} from '../draft.ts'
 import type {
   ConnectionsApiErrorInfo,
   DatabaseDraft,
   RedisDraft,
+  S3Draft,
   StorageDraft,
 } from '../draft.ts'
 import type {
@@ -63,9 +74,12 @@ export function ConnectionsStep({
       value: 's3',
       label: t('install.storage.s3'),
       hint: t('install.storage.s3Hint'),
-      disabled: true,
     },
   ]
+
+  const updateS3 = (changes: Partial<S3Draft>): void => {
+    onStorageChange({ s3: { ...storage.s3, ...changes } })
+  }
 
   const canProceed = report?.ready === true && !isTesting
 
@@ -268,18 +282,111 @@ export function ConnectionsStep({
             onChange={(driver) => onStorageChange({ driver })}
           />
 
-          <Input
-            label={t('install.storage.localDir')}
-            name="storage.local_dir"
-            mono
-            value={storage.localDir}
-            onChange={(event) => onStorageChange({ localDir: event.target.value })}
-            hint={t('install.storage.localDirHint')}
-            error={fieldErrors['storage.local_dir']}
-            autoComplete="off"
-            spellCheck={false}
-            required
-          />
+          {storage.driver === 'local' ? (
+            <Input
+              label={t('install.storage.localDir')}
+              name="storage.local_dir"
+              mono
+              value={storage.localDir}
+              onChange={(event) => onStorageChange({ localDir: event.target.value })}
+              hint={t('install.storage.localDirHint')}
+              error={fieldErrors['storage.local_dir']}
+              autoComplete="off"
+              spellCheck={false}
+              required
+            />
+          ) : (
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Input
+                  label={t('install.storage.s3Endpoint')}
+                  name="storage.s3.endpoint"
+                  type="url"
+                  mono
+                  value={storage.s3.endpoint}
+                  onChange={(event) => updateS3({ endpoint: event.target.value })}
+                  placeholder={t('install.storage.s3EndpointPlaceholder')}
+                  hint={t('install.storage.s3EndpointHint')}
+                  maxLength={MAX_S3_ENDPOINT_LENGTH}
+                  error={fieldErrors['storage.s3.endpoint']}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <Input
+                  label={t('install.storage.s3Region')}
+                  name="storage.s3.region"
+                  mono
+                  value={storage.s3.region}
+                  onChange={(event) => updateS3({ region: event.target.value })}
+                  placeholder={DEFAULT_S3_REGION}
+                  hint={t('install.storage.s3RegionHint')}
+                  maxLength={MAX_S3_REGION_LENGTH}
+                  error={fieldErrors['storage.s3.region']}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <Input
+                  label={t('install.storage.s3Bucket')}
+                  name="storage.s3.bucket"
+                  mono
+                  value={storage.s3.bucket}
+                  onChange={(event) => updateS3({ bucket: event.target.value })}
+                  placeholder={t('install.storage.s3BucketPlaceholder')}
+                  maxLength={MAX_S3_BUCKET_LENGTH}
+                  error={fieldErrors['storage.s3.bucket']}
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                />
+                <Input
+                  label={t('install.storage.s3Prefix')}
+                  name="storage.s3.prefix"
+                  mono
+                  value={storage.s3.prefix}
+                  onChange={(event) => updateS3({ prefix: event.target.value })}
+                  hint={t('install.storage.s3PrefixHint')}
+                  maxLength={MAX_S3_PREFIX_LENGTH}
+                  error={fieldErrors['storage.s3.prefix']}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <Input
+                  label={t('install.storage.s3AccessKeyId')}
+                  name="storage.s3.access_key_id"
+                  type="password"
+                  mono
+                  value={storage.s3.accessKeyId}
+                  onChange={(event) => updateS3({ accessKeyId: event.target.value })}
+                  maxLength={MAX_S3_ACCESS_KEY_LENGTH}
+                  error={fieldErrors['storage.s3.access_key_id']}
+                  autoComplete="off"
+                  spellCheck={false}
+                  required
+                />
+                <Input
+                  label={t('install.storage.s3SecretAccessKey')}
+                  name="storage.s3.secret_access_key"
+                  type="password"
+                  mono
+                  value={storage.s3.secretAccessKey}
+                  onChange={(event) => updateS3({ secretAccessKey: event.target.value })}
+                  maxLength={MAX_SECRET_LENGTH}
+                  error={fieldErrors['storage.s3.secret_access_key']}
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+
+              <p className="text-xs text-text-muted">{t('install.storage.s3CredentialsHint')}</p>
+
+              <Checkbox
+                label={t('install.storage.s3ForcePathStyle')}
+                hint={t('install.storage.s3ForcePathStyleHint')}
+                checked={storage.s3.forcePathStyle}
+                onChange={(event) => updateS3({ forcePathStyle: event.target.checked })}
+              />
+            </div>
+          )}
         </section>
 
         {/* Connection probe trigger & results */}
@@ -320,7 +427,7 @@ export function ConnectionsStep({
             </div>
           )}
 
-          {report !== null && <ConnectionReport report={report} />}
+          {report !== null && <ConnectionReport report={report} storageDriver={storage.driver} />}
         </section>
       </div>
 

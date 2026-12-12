@@ -1,0 +1,32 @@
+# Example Caddy reverse-proxy configuration for elgo-lms.
+#
+# Caddy automatically provisions and renews Let's Encrypt TLS certificates and
+# proxies WebSocket upgrades (used by realtime exams at /api/v1/ws/*) out of
+# the box.
+#
+# IMPORTANT — Trusted Reverse Proxy setting:
+#   After completing the Web Installer, add the local Caddy address to
+#   /var/lib/elgo-lms/elgo.yaml so rate limiting and access logs record real
+#   client IPs instead of 127.0.0.1:
+#
+#     app:
+#       trusted_proxies: ["127.0.0.1/32", "::1/128"]
+#
+#   (Or set TRUSTED_PROXIES="127.0.0.1/32,::1/128" in the systemd service.)
+#   If Cloudflare sits in front of Caddy, append Cloudflare's published IPv4
+#   and IPv6 CIDR ranges as well (see docs/DEPLOYMENT.md).
+
+lms.example.edu {
+	encode zstd gzip
+
+	# Match backend's 25 MiB per-file limit + multipart framing overhead.
+	request_body {
+		max_size 30MB
+	}
+
+	# Proxy API, SPA, and realtime exam WebSockets to the local elgo-lms binary.
+	# Caddy automatically sets X-Forwarded-For and X-Forwarded-Proto.
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Real-IP {remote_host}
+	}
+}

@@ -15,6 +15,7 @@ import (
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 const (
@@ -27,6 +28,7 @@ const (
 	codeTimeout            = "timeout"
 	codeAuthFailed         = "auth_failed"
 	codeDatabaseMissing    = "database_missing"
+	codeBucketMissing      = "bucket_missing"
 	codeUnsupportedVersion = "unsupported_version"
 	codeAlreadyInstalled   = "already_installed"
 	codeNotWritable        = "not_writable"
@@ -167,9 +169,12 @@ func classifyRedisError(err error) (code, message string) {
 	return codeUnreachable, "Redis is not reachable at this address"
 }
 
-// probeStorage checks that the server can create files in the directory,
-// creating the directory when it is missing.
-func probeStorage(target storageTarget) installapi.InstallCheck {
+// probeStorage checks that the configured storage backend (local directory or
+// S3-compatible bucket) is reachable and writable.
+func (s *Service) probeStorage(ctx context.Context, target storageTarget) installapi.InstallCheck {
+	if target.driver == storage.DriverS3 {
+		return s.probeS3Storage(ctx, target.s3)
+	}
 	if err := os.MkdirAll(target.localDir, storageDirPerm); err != nil {
 		return failed(codeNotWritable, "the storage directory cannot be created by the server")
 	}
@@ -184,4 +189,44 @@ func probeStorage(target storageTarget) installapi.InstallCheck {
 		return failed(codeNotWritable, "the storage directory is not writable by the server")
 	}
 	return passed("writable")
+}
+
+func (s *Service) probeS3Storage(ctx context.Context, opts storage.S3Options) installapi.InstallCheck {
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	store, err := storage.NewS3(opts)
+	if err != nil {
+		return failed(codeInvalidSettings, "the S3 storage settings are not valid")
+	}
+	if err = store.Probe(ctx); err != nil {
+		code, message := classifyS3Error(err)
+		s.logger.InfoContext(ctx, "installer: s3 storage check failed", slog.String("code", code))
+		return failed(code, message)
+	}
+	return passed("connected and writable")
+}
+
+func classifyS3Error(err error) (code, message string) {
+	var probeErr *storage.S3ProbeError
+	if errors.As(err, &probeErr) {
+		switch probeErr.Kind {
+		case storage.S3ErrorTimeout:
+			return codeTimeout, probeErr.Message
+		case storage.S3ErrorAuthFailed:
+			return codeAuthFailed, probeErr.Message
+		case storage.S3ErrorBucketMissing:
+			return codeBucketMissing, probeErr.Message
+		case storage.S3ErrorNotWritable:
+			return codeNotWritable, probeErr.Message
+		case storage.S3ErrorUnreachable:
+			return codeUnreachable, probeErr.Message
+		default:
+			return codeFailed, probeErr.Message
+		}
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return codeTimeout, "S3 did not answer within 5 seconds"
+	}
+	return codeFailed, "S3 storage check failed"
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated/installapi"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 const (
@@ -24,20 +25,26 @@ const (
 	maxHostLen          = 253
 	maxRedisAddrLen     = 260
 	maxIdentifierLen    = 63
+	maxBucketLen        = 63
+	maxRegionLen        = 64
+	maxAccessKeyLen     = 256
 	maxSecretLen        = 1024
 	maxLocalDirLen      = 1024
 	maxRedisDB          = 255
 	minAdminPasswordLen = 10
 	maxAdminPasswordLen = 128
 
-	codeEnvMissing        = "env_missing"
-	codeInvalidSettings   = "invalid_settings"
-	codeUnsupportedDriver = "unsupported_driver"
+	codeEnvMissing      = "env_missing"
+	codeInvalidSettings = "invalid_settings"
 )
 
 // hostPattern accepts host names and IPv4 or IPv6 addresses, nothing that could
 // change the meaning of the connection URL.
-var hostPattern = regexp.MustCompile(`^[A-Za-z0-9._:-]+$`)
+var (
+	hostPattern   = regexp.MustCompile(`^[A-Za-z0-9._:-]+$`)
+	bucketPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+	regionPattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+)
 
 // invalidSettings are the problems of the settings of one component.
 type invalidSettings struct {
@@ -73,7 +80,9 @@ type redisTarget struct {
 }
 
 type storageTarget struct {
+	driver   string
 	localDir string
+	s3       storage.S3Options
 }
 
 // installPlan is a validated installation request.
@@ -313,23 +322,86 @@ func (s *Service) resolveRedis(in installapi.InstallRedisSettings) (redisTarget,
 	return redisTarget{Redis: config.Redis{Addr: addr, Password: password, DB: redisDB}}, nil
 }
 
-// resolveStorage checks the storage settings. Only the local driver exists.
+// resolveStorage checks the storage settings for local disk or S3-compatible stores.
 func resolveStorage(in installapi.InstallStorageSettings) (storageTarget, *invalidSettings) {
 	switch in.Driver {
 	case installapi.Local:
+		dir := strings.TrimSpace(deref(in.LocalDir))
+		if dir == "" {
+			dir = defaultLocalDir
+		}
+		if len(dir) > maxLocalDirLen || !utf8.ValidString(dir) || strings.ContainsFunc(dir, unicode.IsControl) {
+			return storageTarget{}, invalid(codeInvalidSettings, "local_dir", "must be a directory path of at most 1024 characters")
+		}
+		return storageTarget{driver: storage.DriverLocal, localDir: dir}, nil
 	case installapi.S3:
-		return storageTarget{}, invalid(codeUnsupportedDriver, "driver", "s3 is not supported by this release; use local")
+		return resolveS3Storage(in.S3)
 	default:
 		return storageTarget{}, invalid(codeInvalidSettings, "driver", "must be local or s3")
 	}
-	dir := strings.TrimSpace(deref(in.LocalDir))
-	if dir == "" {
-		dir = defaultLocalDir
+}
+
+func resolveS3Storage(in *installapi.InstallS3Settings) (storageTarget, *invalidSettings) {
+	if in == nil {
+		return storageTarget{}, invalid(codeInvalidSettings, "s3", "is required when driver is s3")
 	}
-	if len(dir) > maxLocalDirLen || !utf8.ValidString(dir) || strings.ContainsFunc(dir, unicode.IsControl) {
-		return storageTarget{}, invalid(codeInvalidSettings, "local_dir", "must be a directory path of at most 1024 characters")
+	fields := map[string]string{}
+
+	endpoint, err := storage.ValidateS3Endpoint(deref(in.Endpoint))
+	if err != nil {
+		fields["s3.endpoint"] = "must be an http or https URL without credentials or query parameters"
 	}
-	return storageTarget{localDir: dir}, nil
+
+	region := strings.TrimSpace(deref(in.Region))
+	if region == "" {
+		region = storage.DefaultS3Region
+	}
+	if len(region) > maxRegionLen || !regionPattern.MatchString(region) {
+		fields["s3.region"] = "must be 1-64 letters, digits, or hyphens"
+	}
+
+	bucket := strings.TrimSpace(in.Bucket)
+	if bucket == "" {
+		fields["s3.bucket"] = "is required"
+	} else if len(bucket) > maxBucketLen || !bucketPattern.MatchString(bucket) || strings.Contains(bucket, "..") {
+		fields["s3.bucket"] = "must be 1-63 valid bucket characters"
+	}
+
+	accessKeyID := strings.TrimSpace(deref(in.AccessKeyId))
+	if accessKeyID == "" {
+		fields["s3.access_key_id"] = "is required"
+	} else if len(accessKeyID) > maxAccessKeyLen || !utf8.ValidString(accessKeyID) || strings.ContainsFunc(accessKeyID, unicode.IsControl) {
+		fields["s3.access_key_id"] = "must be at most 256 characters without control characters"
+	}
+
+	secretAccessKey := deref(in.SecretAccessKey)
+	if secretAccessKey == "" {
+		fields["s3.secret_access_key"] = "is required"
+	} else if len(secretAccessKey) > maxSecretLen || strings.ContainsRune(secretAccessKey, 0) {
+		fields["s3.secret_access_key"] = "must be at most 1024 characters"
+	}
+
+	prefix, prefixErr := storage.NormalizePrefix(deref(in.Prefix))
+	if prefixErr != nil {
+		fields["s3.prefix"] = "must contain slash-separated segments without traversal"
+	}
+
+	if len(fields) > 0 {
+		return storageTarget{}, &invalidSettings{code: codeInvalidSettings, fields: fields}
+	}
+
+	return storageTarget{
+		driver: storage.DriverS3,
+		s3: storage.S3Options{
+			Endpoint:        endpoint,
+			Region:          region,
+			Bucket:          bucket,
+			AccessKeyID:     accessKeyID,
+			SecretAccessKey: secretAccessKey,
+			Prefix:          prefix,
+			ForcePathStyle:  deref(in.ForcePathStyle),
+		},
+	}, nil
 }
 
 func deref[T any](p *T) T {

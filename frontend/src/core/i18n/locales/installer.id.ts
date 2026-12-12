@@ -67,10 +67,30 @@ export const installerIdMessages = {
   'install.storage.local': 'Disk lokal',
   'install.storage.localHint': 'Folder di server ini.',
   'install.storage.s3': 'S3 / kompatibel S3',
-  'install.storage.s3Hint': 'Segera hadir',
+  'install.storage.s3Hint': 'AWS S3, Cloudflare R2, MinIO, atau DigitalOcean Spaces.',
   'install.storage.localDir': 'Folder penyimpanan',
   'install.storage.localDirHint':
     'Relatif terhadap folder kerja server; dibuat otomatis bila belum ada.',
+  'install.storage.s3Endpoint': 'Endpoint S3 (opsional)',
+  'install.storage.s3EndpointPlaceholder':
+    'mis. https://s3.kampus.ac.id atau https://<account>.r2.cloudflarestorage.com',
+  'install.storage.s3EndpointHint':
+    'Kosongkan untuk AWS S3 standar; wajib diisi untuk MinIO, Cloudflare R2, atau DigitalOcean Spaces.',
+  'install.storage.s3Region': 'Region',
+  'install.storage.s3RegionHint':
+    'Contoh: us-east-1 (AWS/MinIO), ap-southeast-1 (AWS Singapura), atau auto (Cloudflare R2).',
+  'install.storage.s3Bucket': 'Nama bucket',
+  'install.storage.s3BucketPlaceholder': 'mis. elgo-uploads',
+  'install.storage.s3AccessKeyId': 'Access Key ID',
+  'install.storage.s3SecretAccessKey': 'Secret Access Key',
+  'install.storage.s3CredentialsHint':
+    'Kredensial hanya disimpan di memori halaman ini dan tidak pernah ditampilkan di ringkasan.',
+  'install.storage.s3Prefix': 'Prefix folder (opsional)',
+  'install.storage.s3PrefixHint':
+    'Subfolder di dalam bucket, misalnya campus/uploads. Tanpa awalan titik atau “..”.',
+  'install.storage.s3ForcePathStyle': 'Gunakan URL path-style (Force Path Style)',
+  'install.storage.s3ForcePathStyleHint':
+    'Aktifkan untuk MinIO dan sebagian layanan kompatibel S3 lokal.',
   'install.connections.test': 'Uji Koneksi',
   'install.connections.testing': 'Menguji koneksi…',
   'install.connections.resultsTitle': 'Hasil uji koneksi',
@@ -87,10 +107,12 @@ export const installerIdMessages = {
   'install.check.ok.database': 'Terhubung ke PostgreSQL.',
   'install.check.ok.redis': 'Terhubung ke Redis.',
   'install.check.ok.storage': 'Folder dapat ditulisi oleh server.',
+  'install.check.ok.storageS3': 'Bucket S3 terhubung dan dapat ditulisi.',
   'install.check.unreachable': 'Tidak dapat dijangkau pada alamat ini.',
   'install.check.timeout': 'Tidak menjawab dalam 5 detik.',
-  'install.check.authFailed': 'Nama pengguna atau kata sandi ditolak.',
+  'install.check.authFailed': 'Kredensial ditolak oleh server.',
   'install.check.databaseMissing': 'Basis data belum ada; buat terlebih dahulu.',
+  'install.check.bucketMissing': 'Bucket S3 tidak ditemukan; buat bucket terlebih dahulu.',
   'install.check.unsupportedVersion': 'Versi PostgreSQL terlalu lama; minimal versi 16.',
   'install.check.alreadyInstalled': 'Sudah berisi instalasi elgo-lms.',
   'install.check.notWritable': 'Server tidak dapat membuat atau menulisi folder ini.',
@@ -142,6 +164,11 @@ export const installerIdMessages = {
   'install.review.noPassword': 'tanpa kata sandi',
   'install.review.redisDb': 'DB {db}',
   'install.review.localDisk': 'Disk lokal · {dir}',
+  'install.review.s3Endpoint': 'Endpoint S3',
+  'install.review.s3EndpointAws': 'AWS S3 (bawaan)',
+  'install.review.s3Region': 'Region S3',
+  'install.review.s3Bucket': 'Bucket S3',
+  'install.review.s3Prefix': 'Prefix S3',
   'install.review.institutionName': 'Nama',
   'install.review.appUrl': 'Alamat publik',
   'install.review.notSet': 'Tidak diatur',
@@ -199,4 +226,9 @@ export const installerIdMessages = {
   'install.validation.passwordMismatch': 'Konfirmasi kata sandi tidak sama.',
   'install.validation.logoType': 'Gunakan berkas PNG, JPEG, atau WebP.',
   'install.validation.logoSize': 'Ukuran logo maksimal 2 MiB.',
+  'install.validation.bucket':
+    'Gunakan 1–63 huruf, angka, titik, garis bawah, atau tanda hubung (tanpa “..”).',
+  'install.validation.region': 'Gunakan 1–64 huruf, angka, atau tanda hubung.',
+  'install.validation.prefix':
+    'Gunakan segmen huruf/angka dipisahkan “/” tanpa “..” atau awalan titik.',
 } as const

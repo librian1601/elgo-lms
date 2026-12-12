@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"maps"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,6 +47,9 @@ func TestParse(t *testing.T) {
 				}
 				if cfg.RateLimitLoginPerMinute != 20 || cfg.RateLimitEnrolPerMinute != 15 {
 					t.Errorf("rate limits = %d / %d", cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute)
+				}
+				if len(cfg.TrustedProxies) != 0 {
+					t.Errorf("TrustedProxies = %v, want empty by default", cfg.TrustedProxies)
 				}
 			},
 		},
@@ -95,13 +99,74 @@ func TestParse(t *testing.T) {
 		{
 			name:      "incomplete s3",
 			overrides: map[string]string{"STORAGE_DRIVER": "s3"},
-			wantErr:   []string{"STORAGE_S3_BUCKET", "STORAGE_S3_REGION"},
+			wantErr:   []string{"S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"},
+		},
+		{
+			name: "valid s3 with defaults and custom endpoint",
+			overrides: map[string]string{
+				"STORAGE_DRIVER":       "s3",
+				"S3_ENDPOINT":          "https://s3.campus.local:9000/",
+				"S3_BUCKET":            "elgo-uploads",
+				"S3_ACCESS_KEY_ID":     "minioadmin",
+				"S3_SECRET_ACCESS_KEY": "miniosecret",
+				"S3_PREFIX":            "/prod/lms/",
+				"S3_FORCE_PATH_STYLE":  "true",
+			},
+			check: func(t *testing.T, cfg Config) {
+				t.Helper()
+				if cfg.StorageS3Region != "us-east-1" {
+					t.Errorf("StorageS3Region = %q, want us-east-1", cfg.StorageS3Region)
+				}
+				if cfg.StorageS3Endpoint != "https://s3.campus.local:9000" {
+					t.Errorf("StorageS3Endpoint = %q", cfg.StorageS3Endpoint)
+				}
+				if cfg.StorageS3Bucket != "elgo-uploads" || cfg.StorageS3Prefix != "prod/lms" || !cfg.StorageS3ForcePathStyle {
+					t.Errorf("s3 = %q %q %v", cfg.StorageS3Bucket, cfg.StorageS3Prefix, cfg.StorageS3ForcePathStyle)
+				}
+			},
+		},
+		{
+			name: "invalid s3 endpoint, prefix and bool",
+			overrides: map[string]string{
+				"STORAGE_DRIVER":       "s3",
+				"S3_ENDPOINT":          "ftp://minio:9000",
+				"S3_BUCKET":            "elgo-uploads",
+				"S3_ACCESS_KEY_ID":     "minioadmin",
+				"S3_SECRET_ACCESS_KEY": "miniosecret",
+				"S3_PREFIX":            "../escape",
+				"S3_FORCE_PATH_STYLE":  "not-a-bool",
+			},
+			wantErr: []string{"S3_ENDPOINT", "S3_PREFIX", "S3_FORCE_PATH_STYLE"},
 		},
 		{name: "short secret", overrides: map[string]string{"JWT_SECRET": "short"}, wantErr: []string{"JWT_SECRET"}},
 		{name: "bad duration", overrides: map[string]string{"JWT_REFRESH_TTL": "-1h"}, wantErr: []string{"JWT_REFRESH_TTL"}},
 		{name: "wildcard origin", overrides: map[string]string{"FRONTEND_ORIGIN": "*"}, wantErr: []string{"FRONTEND_ORIGIN"}},
 		{name: "wildcard subdomain", overrides: map[string]string{"FRONTEND_ORIGIN": "https://*.example.com"}, wantErr: []string{"FRONTEND_ORIGIN"}},
 		{name: "origin with slash", overrides: map[string]string{"FRONTEND_ORIGIN": "http://localhost:5173/"}, wantErr: []string{"FRONTEND_ORIGIN"}},
+		{
+			name:      "trusted proxies single IPs and CIDRs",
+			overrides: map[string]string{"TRUSTED_PROXIES": "127.0.0.1, ::1, 10.0.0.5/8, 2400:cb00::/32"},
+			check: func(t *testing.T, cfg Config) {
+				t.Helper()
+				want := []netip.Prefix{
+					netip.MustParsePrefix("127.0.0.1/32"),
+					netip.MustParsePrefix("::1/128"),
+					netip.MustParsePrefix("10.0.0.0/8"),
+					netip.MustParsePrefix("2400:cb00::/32"),
+				}
+				if len(cfg.TrustedProxies) != len(want) {
+					t.Fatalf("TrustedProxies = %v, want %v", cfg.TrustedProxies, want)
+				}
+				for i := range want {
+					if cfg.TrustedProxies[i] != want[i] {
+						t.Errorf("TrustedProxies[%d] = %v, want %v", i, cfg.TrustedProxies[i], want[i])
+					}
+				}
+			},
+		},
+		{name: "invalid trusted proxy CIDR", overrides: map[string]string{"TRUSTED_PROXIES": "127.0.0.1,not-a-cidr/99"}, wantErr: []string{"TRUSTED_PROXIES"}},
+		{name: "invalid trusted proxy IP", overrides: map[string]string{"TRUSTED_PROXIES": "proxy.local"}, wantErr: []string{"TRUSTED_PROXIES"}},
+		{name: "empty trusted proxy item", overrides: map[string]string{"TRUSTED_PROXIES": "127.0.0.1,,::1"}, wantErr: []string{"TRUSTED_PROXIES"}},
 		{
 			name:      "example secret in production",
 			overrides: map[string]string{"APP_ENV": "production", "JWT_SECRET": devJWTSecret},

@@ -106,7 +106,7 @@ func (a *App) setupHandler(opts Options) (http.Handler, error) {
 	})
 	handler := installer.NewRouter(installer.RouterOptions{
 		Service: service, Token: token, Limiter: installer.NewFailureLimiter(installer.MaxTokenFailures, installer.FailureWindow),
-		FrontendOrigin: opts.Server.FrontendOrigin, Logger: a.logger,
+		FrontendOrigin: opts.Server.FrontendOrigin, TrustedProxies: opts.Server.TrustedProxies, Logger: a.logger,
 	})
 
 	installURL := opts.Server.FrontendOrigin + "/install"

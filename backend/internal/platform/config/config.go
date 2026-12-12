@@ -6,6 +6,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -34,6 +35,9 @@ type Server struct {
 	AppEnv         string
 	AppPort        int
 	FrontendOrigin string
+	// TrustedProxies lists the IP addresses or CIDRs whose X-Forwarded-For and
+	// X-Real-IP headers are trusted. Empty means ignore forwarding headers.
+	TrustedProxies []netip.Prefix
 	// SetupToken is ELGO_SETUP_TOKEN, read from the environment only. Empty
 	// means a random token is generated at startup.
 	SetupToken string
@@ -46,6 +50,9 @@ type Config struct {
 	FrontendOrigin string
 	// AppURL is the public address of the portal, when known.
 	AppURL string
+	// TrustedProxies lists the IP addresses or CIDRs whose forwarding headers
+	// are trusted. Empty means always use the direct peer address.
+	TrustedProxies []netip.Prefix
 
 	DatabaseURL     string
 	TestDatabaseURL string
@@ -62,10 +69,14 @@ type Config struct {
 	StorageLocalDir string
 	// StorageSigningSecret signs download URLs. It defaults to JWTSecret; the
 	// storage package derives a separate key from it.
-	StorageSigningSecret string
-	StorageS3Bucket      string
-	StorageS3Endpoint    string
-	StorageS3Region      string
+	StorageSigningSecret     string
+	StorageS3Endpoint        string
+	StorageS3Region          string
+	StorageS3Bucket          string
+	StorageS3AccessKeyID     string
+	StorageS3SecretAccessKey string
+	StorageS3Prefix          string
+	StorageS3ForcePathStyle  bool
 
 	// RateLimitLoginPerMinute and RateLimitEnrolPerMinute bound the attempts at
 	// guessing a password (per client address and login name) and an enrolment
@@ -121,6 +132,19 @@ func (r *reader) duration(key string, fallback time.Duration) time.Duration {
 	return d
 }
 
+func (r *reader) boolean(key string, fallback bool) bool {
+	raw, ok := r.lookup(key)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return fallback
+	}
+	v, err := strconv.ParseBool(strings.TrimSpace(raw))
+	if err != nil {
+		r.invalid(key, "must be true or false")
+		return fallback
+	}
+	return v
+}
+
 func (r *reader) err() error {
 	if len(r.errs) == 0 {
 		return nil
@@ -145,6 +169,14 @@ func (r *reader) server() Server {
 	}
 	if !isOrigin(srv.FrontendOrigin) {
 		r.invalid("FRONTEND_ORIGIN", "must be a single origin such as https://lms.example.com")
+	}
+	if raw := r.str("TRUSTED_PROXIES", ""); raw != "" {
+		prefixes, err := ParseTrustedProxies(raw)
+		if err != nil {
+			r.invalid("TRUSTED_PROXIES", err.Error())
+		} else {
+			srv.TrustedProxies = prefixes
+		}
 	}
 	return srv
 }
@@ -189,6 +221,7 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 		AppPort:         srv.AppPort,
 		FrontendOrigin:  srv.FrontendOrigin,
 		AppURL:          str("APP_URL", ""),
+		TrustedProxies:  srv.TrustedProxies,
 		DatabaseURL:     str("DATABASE_URL", ""),
 		TestDatabaseURL: str("TEST_DATABASE_URL", ""),
 		RedisAddr:       redis.Addr,
@@ -198,12 +231,16 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 		JWTAccessTTL:    duration("JWT_ACCESS_TTL", 15*time.Minute),
 		JWTRefreshTTL:   duration("JWT_REFRESH_TTL", 168*time.Hour),
 
-		StorageDriver:        str("STORAGE_DRIVER", storage.DriverLocal),
-		StorageLocalDir:      str("STORAGE_LOCAL_DIR", "./data/uploads"),
-		StorageSigningSecret: str("STORAGE_SIGNING_SECRET", ""),
-		StorageS3Bucket:      str("STORAGE_S3_BUCKET", ""),
-		StorageS3Endpoint:    str("STORAGE_S3_ENDPOINT", ""),
-		StorageS3Region:      str("STORAGE_S3_REGION", ""),
+		StorageDriver:            str("STORAGE_DRIVER", storage.DriverLocal),
+		StorageLocalDir:          str("STORAGE_LOCAL_DIR", "./data/uploads"),
+		StorageSigningSecret:     str("STORAGE_SIGNING_SECRET", ""),
+		StorageS3Endpoint:        str("S3_ENDPOINT", ""),
+		StorageS3Region:          str("S3_REGION", storage.DefaultS3Region),
+		StorageS3Bucket:          str("S3_BUCKET", ""),
+		StorageS3AccessKeyID:     str("S3_ACCESS_KEY_ID", ""),
+		StorageS3SecretAccessKey: str("S3_SECRET_ACCESS_KEY", ""),
+		StorageS3Prefix:          str("S3_PREFIX", ""),
+		StorageS3ForcePathStyle:  r.boolean("S3_FORCE_PATH_STYLE", false),
 
 		RateLimitLoginPerMinute: integer("RATE_LIMIT_LOGIN_PER_MINUTE", 20),
 		RateLimitEnrolPerMinute: integer("RATE_LIMIT_ENROL_PER_MINUTE", 15),
@@ -235,10 +272,29 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 	case storage.DriverLocal:
 	case storage.DriverS3:
 		if cfg.StorageS3Bucket == "" {
-			invalid("STORAGE_S3_BUCKET", "is required for the s3 driver")
+			invalid("S3_BUCKET", "is required for the s3 driver")
 		}
-		if cfg.StorageS3Region == "" {
-			invalid("STORAGE_S3_REGION", "is required for the s3 driver")
+		if cfg.StorageS3AccessKeyID == "" {
+			invalid("S3_ACCESS_KEY_ID", "is required for the s3 driver")
+		}
+		if cfg.StorageS3SecretAccessKey == "" {
+			invalid("S3_SECRET_ACCESS_KEY", "is required for the s3 driver")
+		}
+		if cfg.StorageS3Endpoint != "" {
+			endpoint, err := storage.ValidateS3Endpoint(cfg.StorageS3Endpoint)
+			if err != nil {
+				invalid("S3_ENDPOINT", "must be an http or https address")
+			} else {
+				cfg.StorageS3Endpoint = endpoint
+			}
+		}
+		if cfg.StorageS3Prefix != "" {
+			prefix, err := storage.NormalizePrefix(cfg.StorageS3Prefix)
+			if err != nil {
+				invalid("S3_PREFIX", "must contain slash-separated segments without traversal")
+			} else {
+				cfg.StorageS3Prefix = prefix
+			}
 		}
 	default:
 		invalid("STORAGE_DRIVER", "must be local or s3")
@@ -287,4 +343,47 @@ func OriginOf(address string) (string, bool) {
 	}
 	origin := strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
 	return origin, isOrigin(origin)
+}
+
+// ParseTrustedProxies parses a comma-separated list of IP addresses or CIDRs
+// (for example "127.0.0.1/32,::1/128,10.0.0.0/8"). Bare IP addresses without a
+// prefix length are normalized to /32 (IPv4) or /128 (IPv6).
+func ParseTrustedProxies(raw string) ([]netip.Prefix, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil, nil
+	}
+	parts := strings.Split(trimmed, ",")
+	prefixes := make([]netip.Prefix, 0, len(parts))
+	for _, part := range parts {
+		item := strings.TrimSpace(part)
+		if item == "" {
+			return nil, errors.New("must not contain empty entries in comma-separated list")
+		}
+		prefix, err := parseTrustedProxyEntry(item)
+		if err != nil {
+			return nil, err
+		}
+		prefixes = append(prefixes, prefix)
+	}
+	return prefixes, nil
+}
+
+func parseTrustedProxyEntry(item string) (netip.Prefix, error) {
+	if strings.Contains(item, "/") {
+		prefix, err := netip.ParsePrefix(item)
+		if err != nil || !prefix.IsValid() || prefix.Addr().Zone() != "" {
+			return netip.Prefix{}, fmt.Errorf("contains invalid CIDR %q", item)
+		}
+		if prefix.Addr().Is4In6() && prefix.Bits() >= 96 {
+			prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
+		}
+		return prefix.Masked(), nil
+	}
+	addr, err := netip.ParseAddr(item)
+	if err != nil || !addr.IsValid() || addr.Zone() != "" {
+		return netip.Prefix{}, fmt.Errorf("contains invalid IP %q", item)
+	}
+	addr = addr.Unmap()
+	return netip.PrefixFrom(addr, addr.BitLen()), nil
 }
