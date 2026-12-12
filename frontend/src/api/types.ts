@@ -93,11 +93,11 @@ export function parseProblemDetail(payload: unknown): ProblemDetail | null {
 }
 
 export function isHealthStatus(value: unknown): value is HealthStatus {
-  return value === 'ok' || value === 'degraded'
+  return value === 'ok' || value === 'degraded' || value === 'setup_required'
 }
 
 export function isDependencyStatus(value: unknown): value is DependencyStatus {
-  return value === 'up' || value === 'down'
+  return value === 'up' || value === 'down' || value === 'unconfigured'
 }
 
 export function isHealthResponse(value: unknown): value is GetHealthResponse {

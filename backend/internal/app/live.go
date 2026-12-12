@@ -1,0 +1,271 @@
+// Package app assembles the server: the application of Live Mode, the web
+// installer of Setup Mode, and the hand-over from one to the other without a
+// restart.
+package app
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"net/http"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/librian1601/elgo-lms/backend/internal/api"
+	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
+)
+
+const (
+	startupPingTimeout = 3 * time.Second
+
+	// timerSyncInterval is how often exam clients are sent the authoritative
+	// time left.
+	timerSyncInterval = 10 * time.Second
+)
+
+// Live is the application of Live Mode: every module, the WebSocket hub, the
+// quiz sweeper and their connections.
+type Live struct {
+	handler http.Handler
+	logger  *slog.Logger
+
+	closeOnce sync.Once
+	closeErr  error
+	// closers run in reverse order: the sweeper, the hub, the event bus, the
+	// storage, Redis, then PostgreSQL, so nothing outlives what it depends on.
+	closers []func(context.Context) error
+}
+
+// Handler serves the API of Live Mode.
+func (l *Live) Handler() http.Handler { return l.handler }
+
+// Close stops the application. Stop the HTTP server first, so that no request
+// still uses it. Calling Close again returns the first result.
+func (l *Live) Close(ctx context.Context) error {
+	l.closeOnce.Do(func() {
+		var errs []error
+		for _, closeFn := range slices.Backward(l.closers) {
+			errs = append(errs, closeFn(ctx))
+		}
+		l.closeErr = errors.Join(errs...)
+	})
+	return l.closeErr
+}
+
+func (l *Live) onClose(closeFn func(context.Context) error) {
+	l.closers = append(l.closers, closeFn)
+}
+
+// BuildLive wires the application on cfg. Background work started here ends
+// with Close, never with ctx, so that shutdown stays ordered. On error,
+// everything already started is closed again.
+func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *Live, err error) {
+	live := &Live{logger: logger}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, live.Close(context.WithoutCancel(ctx)))
+		}
+	}()
+
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return nil, err
+	}
+	live.onClose(func(context.Context) error {
+		pool.Close()
+		logger.Info("postgres pool closed")
+		return nil
+	})
+
+	redisClient := redis.New(redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DB: cfg.RedisDB})
+	live.onClose(func(context.Context) error {
+		if closeErr := redisClient.Close(); closeErr != nil {
+			return closeErr
+		}
+		logger.Info("redis client closed")
+		return nil
+	})
+
+	// Unreachable dependencies do not stop startup: /api/v1/health reports them
+	// and both clients reconnect on their own.
+	pingCtx, cancelPing := context.WithTimeout(ctx, startupPingTimeout)
+	defer cancelPing()
+	if pingErr := db.Ping(pingCtx, pool); pingErr != nil {
+		logger.Warn("postgres is unreachable", slog.Any("error", pingErr))
+	}
+	if pingErr := redisClient.HealthCheck(pingCtx); pingErr != nil {
+		logger.Warn("redis is unreachable", slog.Any("error", pingErr))
+	}
+
+	files, err := storage.New(storage.Options{
+		Driver: cfg.StorageDriver, LocalDir: cfg.StorageLocalDir, SigningSecret: cfg.StorageSigningSecret,
+		S3: storage.S3Options{Bucket: cfg.StorageS3Bucket, Region: cfg.StorageS3Region, Endpoint: cfg.StorageS3Endpoint},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if closer, ok := files.(io.Closer); ok {
+		live.onClose(func(context.Context) error { return closer.Close() })
+	}
+	// nil for stores that serve their own signed URLs.
+	downloads, selfServed := files.(storage.SelfServed)
+	logger.Info("storage ready", slog.String("driver", cfg.StorageDriver), slog.Bool("self_served", selfServed))
+
+	bus := eventbus.New(logger)
+	live.onClose(bus.Close)
+	broker := realtime.NewRedisBroker(redisClient, logger)
+	// The hub is stopped by Close, not by ctx, so that shutdown stays ordered.
+	hub := realtime.NewHub(broker, logger, realtime.Options{}) //nolint:contextcheck // see above
+	live.onClose(func(closeCtx context.Context) error {
+		// Shutdown does not touch hijacked connections: the hub closes them,
+		// and waits for running hooks, which may still publish events.
+		if closeErr := hub.Close(closeCtx); closeErr != nil {
+			return closeErr
+		}
+		logger.Info("realtime hub closed")
+		return nil
+	})
+
+	iamRepository := iam.NewRepository(pool)
+	// The course and activity modules own the hierarchy of the contexts.
+	activityRepository := activity.NewRepository(pool)
+	assignmentRepository := assignment.NewRepository(pool, api.NewAssignmentActivityWriter(activityRepository))
+	quizRepository := quiz.NewRepository(pool, api.NewQuizActivityWriter(activityRepository))
+	courseRepository := course.NewRepository(pool, iamRepository, activityRepository,
+		api.NewSectionRecords(activityRepository, assignmentRepository, quizRepository))
+	resolver := activity.NewContextResolver(activityRepository, course.NewContextResolver(courseRepository))
+	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), resolver, logger)
+	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)
+	iamService, err := iam.NewService(ctx, iamRepository, checker, bus, tokens, cfg.JWTRefreshTTL, logger)
+	if err != nil {
+		return nil, err
+	}
+
+	courseService := course.NewService(courseRepository, checker,
+		api.NewDirectory(iamRepository), bus, logger)
+	activityService := activity.NewService(activityRepository, checker, resolver,
+		api.NewCourseSections(courseRepository), files, bus, logger)
+	assignmentService := assignment.NewService(assignment.Dependencies{
+		Store:      assignmentRepository,
+		Activities: api.NewAssignmentActivities(activityService),
+		Enrolments: api.NewEnrolments(courseRepository),
+		Directory:  api.NewAssignmentDirectory(iamRepository),
+		Authorizer: checker,
+		Files:      files,
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	tickets := realtime.NewRedisTicketStore(redisClient)
+	quizService := quiz.NewService(quiz.Dependencies{
+		Store:      quizRepository,
+		Activities: api.NewQuizActivities(activityService),
+		Courses:    api.NewQuizCourses(courseRepository),
+		Enrolments: api.NewEnrolments(courseRepository),
+		Directory:  api.NewQuizDirectory(iamRepository),
+		Authorizer: checker,
+		Publisher:  bus,
+		Signals:    hub,
+		Tickets:    tickets,
+		Logger:     logger,
+	})
+
+	gradebookService := gradebook.NewService(gradebook.Dependencies{
+		Store:      gradebook.NewRepository(pool),
+		Courses:    api.NewGradebookCourses(courseRepository),
+		Roster:     api.NewGradebookRoster(courseRepository),
+		Directory:  api.NewGradebookDirectory(iamRepository),
+		Activities: api.NewGradebookActivities(activityService),
+		Authorizer: checker,
+		Logger:     logger,
+	})
+	// The gradebook follows the grades of assignments and quizzes. The bus
+	// outlives every publisher, so the subscriptions are never removed.
+	gradebookService.Subscribe(bus)
+
+	exams := quiz.NewLive(quizService)
+	hub.SetHooks(exams.Hooks())
+	examSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: cfg.FrontendOrigin, Resolver: exams, Tokens: iamService, Tickets: tickets,
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Like the hub, the heartbeat ends when the hub is closed.
+	err = hub.StartTimerHeartbeat(context.WithoutCancel(ctx), timerSyncInterval, exams)
+	if err != nil {
+		return nil, err
+	}
+
+	themeService := theme.NewService(theme.Dependencies{
+		Store:      theme.NewRepository(pool),
+		Cache:      theme.NewRedisCache(redisClient),
+		Authorizer: checker,
+		Files:      files,
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	siteService := site.NewService(site.Dependencies{
+		Store:      site.NewRepository(pool),
+		Cache:      site.NewRedisCache(redisClient),
+		Authorizer: checker,
+		Publisher:  bus,
+		Logger:     logger,
+	})
+
+	limits := api.NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
+		cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute)
+	router := httpserver.NewRouter(logger, cfg.FrontendOrigin)
+	api.Mount(router, api.NewServer(
+		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
+		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
+		course.NewHandler(courseService),
+		activity.NewHandler(activityService, logger),
+		assignment.NewHandler(assignmentService, logger),
+		quiz.NewHandler(quizService),
+		gradebook.NewHandler(gradebookService),
+		theme.NewHandler(themeService, logger),
+		site.NewHandler(siteService),
+		downloads,
+	), iamService, limits, logger)
+	api.MountExamSocket(router, examSocket)
+	live.handler = router
+
+	// The sweeper closes the attempts of students who left before their time
+	// ran out. It stops first: a sweep that is cut short rolls back and is
+	// redone by the next instance, and the hub and the bus announce what it
+	// closed.
+	sweepCtx, cancelSweep := context.WithCancel(context.WithoutCancel(ctx))
+	sweeping := make(chan struct{})
+	go func() {
+		defer close(sweeping)
+		quiz.NewSweeper(quizService, quiz.SweepInterval, logger).Run(sweepCtx)
+	}()
+	live.onClose(func(context.Context) error {
+		cancelSweep()
+		<-sweeping
+		logger.Info("quiz sweeper stopped")
+		return nil
+	})
+
+	return live, nil
+}

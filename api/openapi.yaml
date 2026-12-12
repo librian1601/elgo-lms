@@ -43,6 +43,12 @@ tags:
     description: Institution branding and semantic design tokens
   - name: Site
     description: Institution-wide site and locale settings
+  - name: Installer
+    description: >-
+      First-run web installer. These routes exist only while the server runs
+      in Setup Mode (no elgo.yaml and an incomplete environment). Once an
+      installation completes, or whenever the server starts in Live Mode,
+      every `/api/v1/install/*` route answers 404.
 
 paths:
   /api/v1/health:
@@ -51,10 +57,13 @@ paths:
         - System
       operationId: getHealth
       summary: Health check
-      description: Returns server health status along with PostgreSQL and Redis connectivity checks.
+      description: >-
+        Returns server health status along with PostgreSQL and Redis
+        connectivity checks. In Setup Mode it answers 200 with status
+        `setup_required` and both dependencies `unconfigured`.
       responses:
         "200":
-          description: Server and all dependencies are healthy
+          description: Server and all dependencies are healthy, or the server waits for its installation
           content:
             application/json:
               schema:
@@ -3108,6 +3117,156 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/install/status:
+    get:
+      tags:
+        - Installer
+      operationId: getInstallStatus
+      summary: Report whether the installation is still pending
+      description: >-
+        Public in Setup Mode. Tells the installer which locales it can offer
+        and whether the environment already provides a database or Redis
+        connection, so the form can offer to reuse them. Only the presence of
+        those variables is reported, never their values. In Live Mode the
+        route does not exist (404).
+      responses:
+        "200":
+          description: The server is waiting to be installed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallStatus"
+        "404":
+          description: The server is installed (Live Mode), so the installer is gone
+
+  /api/v1/install/verify-token:
+    post:
+      tags:
+        - Installer
+      operationId: verifySetupToken
+      summary: Check a setup token
+      description: >-
+        Checks the `X-Setup-Token` header against the token printed in the
+        server log at startup. Every failed attempt counts towards the limit
+        of the client address.
+      security:
+        - setupToken: []
+      responses:
+        "200":
+          description: The token is valid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupTokenVerification"
+        "401":
+          $ref: "#/components/responses/InvalidSetupToken"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/install/test-connections:
+    post:
+      tags:
+        - Installer
+      operationId: testInstallConnections
+      summary: Try the database, Redis and storage settings
+      description: >-
+        Connects to PostgreSQL and Redis with the given settings (or the ones
+        of the environment when `use_env` is true), each within 5 seconds, and
+        checks that a local storage directory is writable. Nothing is saved.
+        A database that already holds a system administrator is reported as
+        `already_installed`: completing the installation against it is
+        refused. Messages never contain passwords, connection strings or
+        other secrets.
+      security:
+        - setupToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstallConnectionsRequest"
+      responses:
+        "200":
+          description: >-
+            One result per component. The request succeeds even when a
+            component fails; `ready` is true only when all of them passed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallConnectionsReport"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/InvalidSetupToken"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/install/complete:
+    post:
+      tags:
+        - Installer
+      operationId: completeInstall
+      summary: Install the application
+      description: >-
+        Tests the connections again, applies the embedded database migrations,
+        creates the first system administrator, saves the default locale and
+        the institution theme (with the optional logo), writes `elgo.yaml`
+        (mode 0600) with freshly generated secrets, and switches the running
+        server to Live Mode without a restart: from then on every
+        `/api/v1/install/*` route answers 404 and the administrator can sign
+        in. Only one installation runs at a time. A database that already
+        holds a system administrator is never modified (409
+        `already_installed`).
+      security:
+        - setupToken: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/InstallCompleteRequest"
+            encoding:
+              payload:
+                contentType: application/json
+              logo:
+                contentType: image/png, image/jpeg, image/webp
+      responses:
+        "200":
+          description: The application is installed and serving in Live Mode
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallCompleteResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/InvalidSetupToken"
+        "409":
+          description: >-
+            `already_installed` when the database already has a system
+            administrator, `install_in_progress` while another request is
+            installing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: >-
+            `connection_failed`: PostgreSQL, Redis or the storage could not be
+            used. `details` names each failed component with a safe reason.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -3118,6 +3277,15 @@ components:
         Access token from login or refresh. It is rejected as soon as its session
         ends (logout, refresh token reuse, password change, deactivation or
         deletion), even before it expires.
+    setupToken:
+      type: apiKey
+      in: header
+      name: X-Setup-Token
+      description: >-
+        The setup token printed in the server log when it starts in Setup Mode
+        (`ELGO-XXXX-XXXX-XXXX`, or the value of ELGO_SETUP_TOKEN), compared
+        without regard to case. After 20 wrong tokens from one address within
+        15 minutes, that address is answered 429 until the window ends.
 
   parameters:
     CategoryId:
@@ -3216,6 +3384,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/ProblemDetail"
+    InvalidSetupToken:
+      description: The setup token is missing or wrong (code `invalid_setup_token`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
     UnexpectedError:
       description: Unexpected error
       content:
@@ -3229,14 +3403,20 @@ components:
       enum:
         - ok
         - degraded
-      description: Overall status of the API server.
+        - setup_required
+      description: >-
+        Overall status of the API server. `setup_required` means it runs in
+        Setup Mode and waits for the web installer.
 
     DependencyStatus:
       type: string
       enum:
         - up
         - down
-      description: Connectivity status of a backing dependency.
+        - unconfigured
+      description: >-
+        Connectivity status of a backing dependency. `unconfigured` is only
+        reported in Setup Mode, before a connection has been chosen.
 
     HealthResponse:
       type: object
@@ -6042,3 +6222,355 @@ components:
       properties:
         default_locale:
           $ref: "#/components/schemas/SiteLocale"
+
+    InstallStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - installed
+        - supported_locales
+        - env_hints
+      properties:
+        installed:
+          type: boolean
+          description: Always false while the installer is reachable.
+        supported_locales:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/SiteLocale"
+        env_hints:
+          $ref: "#/components/schemas/InstallEnvHints"
+
+    InstallEnvHints:
+      type: object
+      additionalProperties: false
+      description: >-
+        Whether the environment of the server already sets a connection. Only
+        the presence is reported, never a value.
+      required:
+        - has_database_url
+        - has_redis_url
+      properties:
+        has_database_url:
+          type: boolean
+          description: DATABASE_URL is set.
+        has_redis_url:
+          type: boolean
+          description: REDIS_URL or REDIS_ADDR is set.
+
+    SetupTokenVerification:
+      type: object
+      additionalProperties: false
+      required:
+        - valid
+      properties:
+        valid:
+          type: boolean
+
+    InstallSslMode:
+      type: string
+      enum:
+        - disable
+        - allow
+        - prefer
+        - require
+        - verify-ca
+        - verify-full
+      description: libpq `sslmode` of the PostgreSQL connection.
+
+    InstallDatabaseSettings:
+      type: object
+      additionalProperties: false
+      description: >-
+        PostgreSQL connection. With `use_env` the server uses its DATABASE_URL
+        and ignores the other fields; otherwise `host`, `database` and `user`
+        are required.
+      properties:
+        use_env:
+          type: boolean
+          default: false
+        host:
+          type: string
+          maxLength: 253
+          example: 127.0.0.1
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+          default: 5432
+        database:
+          type: string
+          maxLength: 63
+          example: elgo_lms
+        user:
+          type: string
+          maxLength: 63
+          example: postgres
+        password:
+          type: string
+          maxLength: 1024
+          writeOnly: true
+        ssl_mode:
+          $ref: "#/components/schemas/InstallSslMode"
+
+    InstallRedisSettings:
+      type: object
+      additionalProperties: false
+      description: >-
+        Redis connection. With `use_env` the server uses its REDIS_URL (or
+        REDIS_ADDR, REDIS_PASSWORD and REDIS_DB) and ignores the other fields;
+        otherwise `addr` is required.
+      properties:
+        use_env:
+          type: boolean
+          default: false
+        addr:
+          type: string
+          maxLength: 260
+          description: host:port
+          example: 127.0.0.1:6379
+        password:
+          type: string
+          maxLength: 1024
+          writeOnly: true
+        db:
+          type: integer
+          minimum: 0
+          maximum: 255
+          default: 0
+
+    InstallStorageDriver:
+      type: string
+      enum:
+        - local
+        - s3
+      description: >-
+        Where uploaded files are kept. This release supports `local` only;
+        `s3` is reported as unsupported.
+
+    InstallStorageSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - driver
+      properties:
+        driver:
+          $ref: "#/components/schemas/InstallStorageDriver"
+        local_dir:
+          type: string
+          maxLength: 1024
+          description: >-
+            Directory of the local driver, relative to the working directory
+            of the server. Defaults to ./data/uploads.
+
+    InstallConnectionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - database
+        - redis
+        - storage
+      properties:
+        database:
+          $ref: "#/components/schemas/InstallDatabaseSettings"
+        redis:
+          $ref: "#/components/schemas/InstallRedisSettings"
+        storage:
+          $ref: "#/components/schemas/InstallStorageSettings"
+
+    InstallCheckStatus:
+      type: string
+      enum:
+        - ok
+        - warning
+        - error
+      description: >-
+        Result of one component. `warning` means usable but blocked for this
+        installation (such as an existing installation in the database).
+
+    InstallCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - code
+        - message
+      properties:
+        status:
+          $ref: "#/components/schemas/InstallCheckStatus"
+        code:
+          type: string
+          description: >-
+            Machine-readable result for localized messages: `ok`,
+            `env_missing`, `invalid_settings`, `unreachable`, `timeout`,
+            `auth_failed`, `database_missing`, `unsupported_version`,
+            `already_installed`, `not_writable`, `unsupported_driver` or
+            `failed`.
+          example: ok
+        message:
+          type: string
+          description: English explanation without secrets.
+
+    InstallDatabaseCheck:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - code
+        - message
+        - already_installed
+      properties:
+        status:
+          $ref: "#/components/schemas/InstallCheckStatus"
+        code:
+          type: string
+          description: Same codes as InstallCheck.
+        message:
+          type: string
+        server_version:
+          type: string
+          description: Result of `SELECT version()` when the connection worked.
+          example: PostgreSQL 16.4 on aarch64-apple-darwin
+        already_installed:
+          type: boolean
+          description: The database already holds a system administrator.
+
+    InstallConnectionsReport:
+      type: object
+      additionalProperties: false
+      required:
+        - ready
+        - database
+        - redis
+        - storage
+      properties:
+        ready:
+          type: boolean
+          description: Every component passed and the installation can proceed.
+        database:
+          $ref: "#/components/schemas/InstallDatabaseCheck"
+        redis:
+          $ref: "#/components/schemas/InstallCheck"
+        storage:
+          $ref: "#/components/schemas/InstallCheck"
+
+    InstallThemePreset:
+      type: string
+      enum:
+        - paper-ink
+        - oxford-navy
+        - botanical-sage
+        - terracotta-library
+      description: Curated palette, typography and radius of the institution theme.
+
+    InstallInstitution:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - preset_id
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        preset_id:
+          $ref: "#/components/schemas/InstallThemePreset"
+        app_url:
+          type: string
+          maxLength: 2048
+          description: >-
+            Public address of the portal, such as https://lms.example.edu.
+            Its origin becomes the allowed browser origin (FRONTEND_ORIGIN).
+          example: https://lms.example.edu
+
+    InstallAdmin:
+      type: object
+      additionalProperties: false
+      required:
+        - full_name
+        - email
+        - password
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 10
+          maxLength: 128
+          writeOnly: true
+          description: >-
+            10-128 characters with at least one letter and one digit or
+            symbol. The account's username is `admin`.
+
+    InstallCompletePayload:
+      type: object
+      additionalProperties: false
+      required:
+        - locale
+        - database
+        - redis
+        - storage
+        - institution
+        - admin
+      properties:
+        locale:
+          $ref: "#/components/schemas/SiteLocale"
+        database:
+          $ref: "#/components/schemas/InstallDatabaseSettings"
+        redis:
+          $ref: "#/components/schemas/InstallRedisSettings"
+        storage:
+          $ref: "#/components/schemas/InstallStorageSettings"
+        institution:
+          $ref: "#/components/schemas/InstallInstitution"
+        admin:
+          $ref: "#/components/schemas/InstallAdmin"
+
+    InstallCompleteRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          $ref: "#/components/schemas/InstallCompletePayload"
+        logo:
+          type: string
+          format: binary
+          description: Optional PNG, JPEG or WebP institution logo, at most 2 MiB.
+
+    InstallCompleteResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - installed
+        - admin
+      properties:
+        installed:
+          type: boolean
+        admin:
+          $ref: "#/components/schemas/InstallAdminAccount"
+
+    InstallAdminAccount:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - username
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        username:
+          type: string
