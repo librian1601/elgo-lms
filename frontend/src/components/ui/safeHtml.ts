@@ -2,8 +2,9 @@ import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
 
 /*
- * The only path from stored markdown or HTML to the DOM. The server keeps both
- * exactly as their author wrote them, so everything is sanitized here.
+ * The only path from stored markdown or HTML to the DOM. The server sanitizes
+ * HTML before storing it (platform/sanitize), but keeps markdown as written
+ * and holds HTML stored before that, so everything is sanitized here too.
  */
 
 // An allowlist of document markup. No style, class or id: author content must

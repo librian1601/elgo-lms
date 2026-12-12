@@ -1,15 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, Pencil } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import { Button, StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { useEditMode, useRegisterCourseEditContext } from '../../../core/editmode/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { useCourseIndexSidebar } from '../../courses/hooks/useCourseIndexSidebar.tsx'
+import { useCanEditCourse } from '../../courses/hooks/useCoursePermissions.ts'
 import { useCourseQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { toFormError } from '../../courses/utils/format.ts'
 import { QuizView } from '../../quizzes/components/QuizView.tsx'
@@ -45,7 +47,24 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
   const client = useQueryClient()
   const course = useCourseQuery(activity.course_id)
   const categoryId = course.data?.category_id
+  const canEditCourse = useCanEditCourse(
+    activity.course_id,
+    categoryId !== undefined ? [categoryId] : [],
+  )
   const canManage = useCanManageActivities(activity.course_id, categoryId)
+  const courseEditContext = useMemo(
+    () =>
+      course.data !== undefined
+        ? {
+            courseId: course.data.id,
+            createdBy: course.data.created_by,
+            hasEditCapability: canManage || canEditCourse,
+          }
+        : null,
+    [canEditCourse, canManage, course.data],
+  )
+  useRegisterCourseEditContext(courseEditContext)
+  const { effectiveEditMode } = useEditMode()
   const returnTo = useReturnToState()
   const [deleting, setDeleting] = useState(false)
 
@@ -82,22 +101,31 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         {activity.summary !== '' && (
           <SafeContent content={activity.summary} format="text" className="text-text-muted" />
         )}
-        {canManage && (
-          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-            <Link
-              to={
-                activity.kind === 'quiz'
-                  ? editQuizRoute(activity.course_id, activity.id)
-                  : editActivityRoute(activity)
-              }
-              state={returnTo}
-              className={buttonClassName('secondary', 'sm')}
+        {canManage && effectiveEditMode && (
+          <div className="space-y-3 border-t border-border pt-4">
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-sm border border-border bg-accent-soft px-3 py-2 text-xs font-medium text-accent-foreground"
             >
-              {t('common.edit')}
-            </Link>
-            <Button variant="ghost-danger" size="sm" onClick={() => setDeleting(true)}>
-              {t('common.delete')}
-            </Button>
+              <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('editMode.activityBanner')}</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to={
+                  activity.kind === 'quiz'
+                    ? editQuizRoute(activity.course_id, activity.id)
+                    : editActivityRoute(activity)
+                }
+                state={returnTo}
+                className={buttonClassName('secondary', 'sm')}
+              >
+                {t('common.edit')}
+              </Link>
+              <Button variant="ghost-danger" size="sm" onClick={() => setDeleting(true)}>
+                {t('common.delete')}
+              </Button>
+            </div>
           </div>
         )}
       </header>

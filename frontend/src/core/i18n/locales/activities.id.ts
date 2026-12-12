@@ -83,8 +83,11 @@ export const activitiesIdMessages = {
   'activity.field.url': 'Alamat tautan',
   'activity.field.urlPlaceholder': 'https://contoh.ac.id/bacaan…',
   'activity.field.summary': 'Ringkasan (opsional)',
-  'activity.field.contentFormat': 'Format isi',
   'activity.field.body': 'Isi halaman',
+  'activity.field.bodyPlaceholder': 'Tulis isi halaman di sini…',
+  'activity.field.bodyMarkdown': 'Isi halaman (Markdown)',
+  'activity.field.markdownNotice':
+    'Halaman ini ditulis dengan Markdown sebelum editor teks kaya tersedia, jadi tetap disunting sebagai Markdown.',
   'activity.field.visible': 'Tampilkan kepada peserta didik',
   'activity.field.instructions': 'Instruksi (Markdown)',
   'activity.field.submissionType': 'Jenis pengumpulan',
