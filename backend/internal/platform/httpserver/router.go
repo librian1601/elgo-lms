@@ -41,6 +41,7 @@ func NewRouter(logger *slog.Logger, frontendOrigin string) *chi.Mux {
 			MaxAge:           corsMaxAgeSeconds,
 		}),
 	)
+	r.NotFound(NotFound(logger))
 	return r
 }
 

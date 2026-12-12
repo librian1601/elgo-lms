@@ -1,6 +1,7 @@
 import { activitiesEnMessages } from './activities.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
+import { installerEnMessages } from './installer.en.ts'
 import { quizzesEnMessages } from './quizzes.en.ts'
 import type { TranslationDictionary } from './id.ts'
 
@@ -9,6 +10,7 @@ export const enMessages: TranslationDictionary = {
   ...activitiesEnMessages,
   ...gradebookEnMessages,
   ...quizzesEnMessages,
+  ...installerEnMessages,
   // Common
   'common.save': 'Save',
   'common.saveChanges': 'Save changes',
@@ -495,6 +497,8 @@ export const enMessages: TranslationDictionary = {
   'admin.system.unreachable': 'API unreachable',
   'admin.system.operational': 'All services operational',
   'admin.system.degraded': 'Service degraded',
+  'admin.system.setupRequired': 'Not installed yet',
+  'admin.system.unconfigured': 'Not configured',
   'admin.system.apiServer': 'API Server',
   'admin.system.apiServerDesc': 'Core HTTP transport and session authentication',
   'admin.system.database': 'PostgreSQL',

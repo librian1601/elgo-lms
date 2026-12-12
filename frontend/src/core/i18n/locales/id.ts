@@ -1,6 +1,7 @@
 import { activitiesIdMessages } from './activities.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
+import { installerIdMessages } from './installer.id.ts'
 import { quizzesIdMessages } from './quizzes.id.ts'
 
 export const idMessages = {
@@ -8,6 +9,7 @@ export const idMessages = {
   ...activitiesIdMessages,
   ...gradebookIdMessages,
   ...quizzesIdMessages,
+  ...installerIdMessages,
   // Common
   'common.save': 'Simpan',
   'common.saveChanges': 'Simpan perubahan',
@@ -494,6 +496,8 @@ export const idMessages = {
   'admin.system.unreachable': 'API tidak dapat dijangkau',
   'admin.system.operational': 'Semua layanan operasional',
   'admin.system.degraded': 'Sebagian layanan terganggu',
+  'admin.system.setupRequired': 'Aplikasi belum dipasang',
+  'admin.system.unconfigured': 'Belum dikonfigurasi',
   'admin.system.apiServer': 'Server API',
   'admin.system.apiServerDesc': 'Layanan inti HTTP & otentikasi portal',
   'admin.system.database': 'PostgreSQL',

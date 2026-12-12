@@ -107,6 +107,15 @@ func (p Problem) WithRetryAfter(wait time.Duration) Problem {
 // Status is the HTTP status of the response.
 func (p Problem) Status() int { return p.status }
 
+// NotFound answers routes the router does not know with a JSON 404, as the
+// API answers its own missing resources.
+func NotFound(logger *slog.Logger) http.HandlerFunc {
+	problem := ProblemFor(apperr.ErrNotFound)
+	return func(w http.ResponseWriter, r *http.Request) {
+		writeProblem(logger, w, r, problem)
+	}
+}
+
 // WriteProblem writes problem as an application/problem+json response.
 func WriteProblem(logger *slog.Logger, w http.ResponseWriter, r *http.Request, problem Problem) {
 	writeProblem(logger, w, r, problem)
