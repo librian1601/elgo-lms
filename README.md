@@ -88,7 +88,6 @@ For production Linux deployments with `systemd`, Caddy, or Nginx, see **[docs/DE
 
 - [Production Deployment Guide (Ubuntu/Debian, systemd, Caddy/Nginx, S3, Backup & Upgrade)](docs/DEPLOYMENT.md)
 - [System Architecture & Module Boundaries](docs/ARCHITECTURE.md)
-- [Product Specification](docs/PROJECT_SPEC.md)
 - [Realtime Exam Load Test Report](docs/LOADTEST_M4.md)
 
 ## License

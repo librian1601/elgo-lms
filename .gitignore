@@ -20,20 +20,14 @@ data/
 *.out
 frontend/node_modules/
 frontend/dist/
-.agent/
-.agents/skills/
-.claude/skills/
-.clinerules
-AGENTS.md
-CLAUDE.md
-GEMINI.md
 
-# AI coding assistants & agent configs (local only)
+# Local tooling and editor assistant configs (untracked)
 CLAUDE.md
 CLAUDE.local.md
 AGENTS.md
 GEMINI.md
 skills-lock.json
+.clinerules
 .claude/
 .agent/
 .agents/
@@ -45,7 +39,7 @@ skills-lock.json
 .windsurfrules
 .mcp.json
 
-# Internal planning & AI agent guidelines in docs/ (local only)
+# Local planning and working notes in docs/ (untracked)
 docs/BACKLOG.md
 docs/PROJECT_SPEC.md
 docs/STYLE_GO.md
