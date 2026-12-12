@@ -2,13 +2,27 @@ import { ArrowLeft, Moon, Sun } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
-import { isRecord } from '../../../api/types.ts'
+import { ApiError, isRecord } from '../../../api/types.ts'
 import { BrandLogo } from '../../../components/layout/BrandLogo.tsx'
 import { Button, Input } from '../../../components/ui/index.ts'
 import { loginWithCredentials, useAuthStore } from '../../../core/auth/index.ts'
+import type { SignInRefusalCode } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
 import { extractProblemError } from '../utils/formatters.ts'
+
+/** Why the server refuses an account, in the reader's language. */
+const REFUSAL_MESSAGES: Readonly<Record<SignInRefusalCode, TranslationKey>> = {
+  account_suspended: 'auth.accountSuspended',
+  login_disabled: 'auth.loginDisabled',
+}
+
+function refusalMessage(code: string): TranslationKey | undefined {
+  return Object.hasOwn(REFUSAL_MESSAGES, code)
+    ? REFUSAL_MESSAGES[code as SignInRefusalCode]
+    : undefined
+}
 
 function resolveRedirectTarget(state: unknown): string {
   if (!isRecord(state)) {
@@ -47,6 +61,8 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({})
 
   const redirectTarget = resolveRedirectTarget(location.state)
+  const noticeRefusal = sessionNotice !== null ? refusalMessage(sessionNotice) : undefined
+  const noticeText = noticeRefusal !== undefined ? t(noticeRefusal) : sessionNotice
 
   if (status === 'booting') {
     return (
@@ -71,8 +87,9 @@ export function LoginPage() {
       await loginWithCredentials({ login: login.trim(), password })
       void navigate(redirectTarget, { replace: true })
     } catch (error: unknown) {
+      const refusal = error instanceof ApiError ? refusalMessage(error.code) : undefined
       const parsed = extractProblemError(error, t('auth.signInFailed'))
-      setErrorMessage(parsed.message)
+      setErrorMessage(refusal !== undefined ? t(refusal) : parsed.message)
       setFieldErrors(parsed.details)
     } finally {
       setIsSubmitting(false)
@@ -138,7 +155,7 @@ export function LoginPage() {
                 aria-live="polite"
                 className="rounded-sm border border-warning bg-warning-soft px-3.5 py-2.5 text-sm text-warning-foreground"
               >
-                {sessionNotice}
+                {noticeText}
               </div>
             )}
 

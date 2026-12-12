@@ -506,8 +506,17 @@ func enrollmentResponse(e EnrollmentDetail) generated.Enrollment {
 	}
 	if e.User != nil {
 		response.User = &generated.Participant{
-			Id: e.User.ID, Username: e.User.Username, FullName: e.User.FullName, Email: e.User.Email,
+			Id: e.User.ID, Username: e.User.Username, FullName: e.User.FullName, Email: participantEmail(e.User.Email),
 		}
 	}
 	return response
+}
+
+// participantEmail is the email of a participant, left out when its user
+// hides it from the caller (iam gives it empty then).
+func participantEmail(email string) *string {
+	if email == "" {
+		return nil
+	}
+	return &email
 }

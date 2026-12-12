@@ -245,14 +245,14 @@ func TestValidateLogoImage(t *testing.T) {
 	}
 	webpBuf := minimalValidLosslessWebP()
 
-	if ext, ct, err := ValidateLogoImage(pngBuf.Bytes()); err != nil || ext != "png" || ct != "image/png" {
-		t.Errorf("png = (%q, %q, %v)", ext, ct, err)
+	if img, err := ValidateLogoImage(pngBuf.Bytes()); err != nil || img.Ext != "png" || img.ContentType != "image/png" {
+		t.Errorf("png = (%+v, %v)", img, err)
 	}
-	if ext, ct, err := ValidateLogoImage(jpgBuf.Bytes()); err != nil || ext != "jpg" || ct != "image/jpeg" {
-		t.Errorf("jpeg = (%q, %q, %v)", ext, ct, err)
+	if img, err := ValidateLogoImage(jpgBuf.Bytes()); err != nil || img.Ext != "jpg" || img.ContentType != "image/jpeg" {
+		t.Errorf("jpeg = (%+v, %v)", img, err)
 	}
-	if ext, ct, err := ValidateLogoImage(webpBuf); err != nil || ext != "webp" || ct != "image/webp" {
-		t.Errorf("webp = (%q, %q, %v)", ext, ct, err)
+	if img, err := ValidateLogoImage(webpBuf); err != nil || img.Ext != "webp" || img.ContentType != "image/webp" {
+		t.Errorf("webp = (%+v, %v)", img, err)
 	}
 
 	invalidPayloads := [][]byte{
@@ -263,7 +263,7 @@ func TestValidateLogoImage(t *testing.T) {
 		bytes.Repeat([]byte{0x00}, MaxLogoSize+1),
 	}
 	for i, payload := range invalidPayloads {
-		if _, _, err := ValidateLogoImage(payload); !errors.Is(err, apperr.ErrValidation) {
+		if _, err := ValidateLogoImage(payload); !errors.Is(err, apperr.ErrValidation) {
 			t.Errorf("invalid payload %d expected ErrValidation, got %v", i, err)
 		}
 	}

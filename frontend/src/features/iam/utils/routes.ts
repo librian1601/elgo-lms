@@ -11,3 +11,8 @@ export function editUserRoute(userId: string): string {
 export function userRolesRoute(userId: string): string {
   return `${USERS_ROUTE}/${encodeURIComponent(userId)}/roles`
 }
+
+/** The signed-in user's own profile. */
+export const ACCOUNT_PROFILE_ROUTE = '/account/profile'
+/** Where a session that must change its password is held. */
+export const CHANGE_PASSWORD_ROUTE = '/account/change-password'

@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/google/uuid"
-
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/authctx"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
@@ -15,9 +13,9 @@ import (
 
 type clientInfoKey struct{}
 
-// Authenticator resolves an access token to its user. *Service implements it.
+// Authenticator resolves an access token to its caller. *Service implements it.
 type Authenticator interface {
-	Authenticate(ctx context.Context, accessToken string) (uuid.UUID, error)
+	AuthenticateSession(ctx context.Context, accessToken string) (Caller, error)
 }
 
 // Access says how a route treats the Authorization header.
@@ -32,6 +30,10 @@ const (
 	AccessOptional
 	// AccessPublic ignores the header.
 	AccessPublic
+	// AccessSession demands a valid token, and also serves a session that must
+	// change its password before anything else: every other route refuses one
+	// with 403 password_change_required.
+	AccessSession
 )
 
 // Authenticate verifies the Bearer access token of a live session as accessOf
@@ -54,7 +56,7 @@ func Authenticate(authenticator Authenticator, accessOf func(*http.Request) Acce
 					onError(w, r, apperr.ErrUnauthorized)
 					return
 				}
-				userID, err := authenticator.Authenticate(ctx, strings.TrimSpace(raw))
+				caller, err := authenticator.AuthenticateSession(ctx, strings.TrimSpace(raw))
 				if err != nil {
 					// Other errors, such as a database outage, are not the
 					// token's fault and must not look like a logout.
@@ -64,8 +66,12 @@ func Authenticate(authenticator Authenticator, accessOf func(*http.Request) Acce
 					onError(w, r, err)
 					return
 				}
-				ctx = authctx.WithUserID(ctx, userID)
-				httpserver.SetLogUserID(ctx, userID.String())
+				httpserver.SetLogUserID(ctx, caller.UserID.String())
+				if caller.MustChangePassword && access != AccessSession {
+					onError(w, r, errPasswordChangeRequired)
+					return
+				}
+				ctx = authctx.WithUserID(ctx, caller.UserID)
 			}
 
 			next.ServeHTTP(w, r.WithContext(ctx))

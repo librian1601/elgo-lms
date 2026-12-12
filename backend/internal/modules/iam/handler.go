@@ -53,7 +53,8 @@ func (h *Handler) Login(ctx context.Context, request generated.LoginRequestObjec
 func (h *Handler) RefreshSession(ctx context.Context, request generated.RefreshSessionRequestObject) (generated.RefreshSessionResponseObject, error) {
 	session, err := h.service.Refresh(ctx, deref(request.Params.ElgoRefreshToken), clientInfo(ctx))
 	if errors.Is(err, apperr.ErrUnauthorized) {
-		problem := httpserver.ProblemFor(apperr.ErrUnauthorized)
+		// Keeps the code of a suspended or nologin account.
+		problem := httpserver.ProblemFor(err)
 		cookie := h.clearedCookie()
 		return generated.RefreshSession401ApplicationProblemPlusJSONResponse{
 			Body:    generated.ProblemDetail{Code: problem.Code, Message: problem.Message},
@@ -89,11 +90,14 @@ func (h *Handler) GetMe(ctx context.Context, _ generated.GetMeRequestObject) (ge
 	if err != nil {
 		return nil, err
 	}
-	detail := userDetail(profile)
+	u := userResponse(profile.User)
 	return generated.GetMe200JSONResponse{
-		Id: detail.Id, Email: detail.Email, Username: detail.Username, FullName: detail.FullName,
-		IsActive: detail.IsActive, CreatedAt: detail.CreatedAt, UpdatedAt: detail.UpdatedAt,
-		Roles: detail.Roles, Capabilities: append([]string{}, profile.Capabilities...),
+		Id: u.Id, Email: u.Email, Username: u.Username, FirstName: u.FirstName, LastName: u.LastName,
+		FullName: u.FullName, AuthMethod: u.AuthMethod, Suspended: u.Suspended, IsActive: u.IsActive,
+		ForcePasswordChange: u.ForcePasswordChange, EmailVisibility: u.EmailVisibility,
+		AvatarUrl: u.AvatarUrl, AvatarDescription: u.AvatarDescription,
+		CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
+		Roles: assignmentsResponse(profile.Roles), Capabilities: append([]string{}, profile.Capabilities...),
 	}, nil
 }
 
@@ -133,14 +137,37 @@ func (h *Handler) CreateUser(ctx context.Context, request generated.CreateUserRe
 	if request.Body == nil {
 		return nil, apperr.ErrValidation
 	}
-	profile, err := h.service.CreateUser(ctx, actorID, NewUser{
-		Email: request.Body.Email, Username: request.Body.Username, FullName: request.Body.FullName,
-		Password: request.Body.Password, RoleSlug: deref(request.Body.RoleSlug),
+	body := request.Body
+	profileChanges := ProfileChanges{
+		City: body.City, Country: body.Country, Timezone: body.Timezone,
+		PreferredLanguage: localeOf(body.PreferredLanguage), Description: body.Description,
+		FirstNamePhonetic: body.FirstNamePhonetic, LastNamePhonetic: body.LastNamePhonetic,
+		MiddleName: body.MiddleName, AlternateName: body.AlternateName, IDNumber: body.IdNumber,
+		Institution: body.Institution, Department: body.Department, Phone: body.Phone,
+		MobilePhone: body.MobilePhone, Address: body.Address,
+	}
+	created, err := h.service.CreateUser(ctx, actorID, NewUser{
+		Email: body.Email, Username: body.Username, FirstName: body.FirstName, LastName: body.LastName,
+		Password: deref(body.Password), GeneratePassword: isSet(body.GeneratePassword),
+		AuthMethod: string(deref(body.AuthMethod)), Suspended: isSet(body.Suspended),
+		ForcePasswordChange: isSet(body.ForcePasswordChange),
+		EmailVisibility:     string(deref(body.EmailVisibility)), AvatarDescription: deref(body.AvatarDescription),
+		Profile: profileChanges, Interests: deref(body.Interests), RoleSlug: deref(body.RoleSlug),
 	})
 	if err != nil {
 		return nil, err
 	}
-	return generated.CreateUser201JSONResponse(userDetail(profile)), nil
+	d := userDetail(created.Profile)
+	return generated.CreateUser201JSONResponse{
+		Id: d.Id, Email: d.Email, Username: d.Username, FirstName: d.FirstName, LastName: d.LastName,
+		FullName: d.FullName, AuthMethod: d.AuthMethod, Suspended: d.Suspended, IsActive: d.IsActive,
+		ForcePasswordChange: d.ForcePasswordChange, EmailVisibility: d.EmailVisibility,
+		AvatarUrl: d.AvatarUrl, AvatarDescription: d.AvatarDescription,
+		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Roles: d.Roles, Profile: d.Profile,
+		GeneratedPassword: optional(created.GeneratedPassword),
+		// Email delivery is not configured yet: nobody was notified.
+		EmailNotified: false,
+	}, nil
 }
 
 // GetUser implements generated.StrictServerInterface.
@@ -165,9 +192,21 @@ func (h *Handler) UpdateUser(ctx context.Context, request generated.UpdateUserRe
 	if request.Body == nil {
 		return nil, apperr.ErrValidation
 	}
+	body := request.Body
 	profile, err := h.service.UpdateUser(ctx, actorID, request.Id, UserChanges{
-		Email: request.Body.Email, FullName: request.Body.FullName,
-		IsActive: request.Body.IsActive, Password: request.Body.Password,
+		Email: body.Email, FirstName: body.FirstName, LastName: body.LastName,
+		AuthMethod: (*string)(body.AuthMethod), Suspended: body.Suspended,
+		ForcePasswordChange: body.ForcePasswordChange, EmailVisibility: (*string)(body.EmailVisibility),
+		Password: body.Password, AvatarDescription: body.AvatarDescription,
+		Profile: ProfileChanges{
+			City: body.City, Country: body.Country, Timezone: body.Timezone,
+			PreferredLanguage: localeOf(body.PreferredLanguage), Description: body.Description,
+			FirstNamePhonetic: body.FirstNamePhonetic, LastNamePhonetic: body.LastNamePhonetic,
+			MiddleName: body.MiddleName, AlternateName: body.AlternateName, IDNumber: body.IdNumber,
+			Institution: body.Institution, Department: body.Department, Phone: body.Phone,
+			MobilePhone: body.MobilePhone, Address: body.Address,
+		},
+		Interests: body.Interests,
 	})
 	if err != nil {
 		return nil, err
@@ -267,11 +306,30 @@ func caller(ctx context.Context) (uuid.UUID, error) {
 	return userID, nil
 }
 
-func deref(s *string) string {
-	if s == nil {
-		return ""
+func deref[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
 	}
-	return *s
+	return *p
+}
+
+func isSet(b *bool) bool { return b != nil && *b }
+
+// optional leaves an empty string out of a response.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func localeOf(l *generated.SiteLocale) *string {
+	if l == nil {
+		return nil
+	}
+	value := string(*l)
+	return &value
 }
 
 func sessionResponse(session Session) generated.SessionResponse {
@@ -284,21 +342,49 @@ func sessionResponse(session Session) generated.SessionResponse {
 
 func userResponse(user User) generated.User {
 	return generated.User{
-		Id: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
-		IsActive: user.IsActive, CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
+		Id: user.ID, Email: user.Email, Username: user.Username,
+		FirstName: user.FirstName, LastName: user.LastName, FullName: user.FullName,
+		AuthMethod: generated.AuthMethod(user.AuthMethod), Suspended: user.Suspended, IsActive: user.IsActive(),
+		ForcePasswordChange: user.ForcePasswordChange, EmailVisibility: generated.EmailVisibility(user.EmailVisibility),
+		AvatarUrl: optional(AvatarURL(user.AvatarKey)), AvatarDescription: optional(user.AvatarDescription),
+		CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
+	}
+}
+
+func profileResponse(profile Profile) generated.UserProfile {
+	p := profile.Details
+	interests := profile.Interests
+	if interests == nil {
+		interests = []string{}
+	}
+	return generated.UserProfile{
+		City: p.City, Country: p.Country, Timezone: p.Timezone,
+		PreferredLanguage: generated.SiteLocale(p.PreferredLanguage), Description: p.Description,
+		FirstNamePhonetic: p.FirstNamePhonetic, LastNamePhonetic: p.LastNamePhonetic,
+		MiddleName: p.MiddleName, AlternateName: p.AlternateName, IdNumber: p.IDNumber,
+		Institution: p.Institution, Department: p.Department, Phone: p.Phone,
+		MobilePhone: p.MobilePhone, Address: p.Address, Interests: interests,
 	}
 }
 
 func userDetail(profile Profile) generated.UserDetail {
-	roles := make([]generated.RoleAssignment, len(profile.Roles))
-	for i, assignment := range profile.Roles {
+	u := userResponse(profile.User)
+	return generated.UserDetail{
+		Id: u.Id, Email: u.Email, Username: u.Username, FirstName: u.FirstName, LastName: u.LastName,
+		FullName: u.FullName, AuthMethod: u.AuthMethod, Suspended: u.Suspended, IsActive: u.IsActive,
+		ForcePasswordChange: u.ForcePasswordChange, EmailVisibility: u.EmailVisibility,
+		AvatarUrl: u.AvatarUrl, AvatarDescription: u.AvatarDescription,
+		CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
+		Roles: assignmentsResponse(profile.Roles), Profile: profileResponse(profile),
+	}
+}
+
+func assignmentsResponse(assignments []RoleAssignment) []generated.RoleAssignment {
+	roles := make([]generated.RoleAssignment, len(assignments))
+	for i, assignment := range assignments {
 		roles[i] = assignmentResponse(assignment)
 	}
-	user := profile.User
-	return generated.UserDetail{
-		Id: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
-		IsActive: user.IsActive, CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt, Roles: roles,
-	}
+	return roles
 }
 
 func assignmentResponse(a RoleAssignment) generated.RoleAssignment {

@@ -1,3 +1,4 @@
+import { accountsEnMessages } from './accounts.en.ts'
 import { activitiesEnMessages } from './activities.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
@@ -11,6 +12,7 @@ export const enMessages: TranslationDictionary = {
   ...gradebookEnMessages,
   ...quizzesEnMessages,
   ...installerEnMessages,
+  ...accountsEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',
@@ -243,9 +245,6 @@ export const enMessages: TranslationDictionary = {
   'users.createUser': 'Create user',
   'users.editAria': 'Edit {name}',
   'users.rolesAria': 'Manage roles for {name}',
-  'users.form.sectionAccount': 'Account identity',
-  'users.form.sectionAccess': 'Sign-in access',
-  'users.form.sectionSecurity': 'Status & security',
   'users.searchLabel': 'Search users',
   'users.searchPlaceholder': 'Search by name, username, or email…',
   'users.loadError': 'Could not load users.',
@@ -271,13 +270,10 @@ export const enMessages: TranslationDictionary = {
   'users.create.error': 'Unable to create user.',
   'users.create.forbidden': 'You do not have permission to create users.',
   'users.create.conflict': 'That username or email is already used by another account.',
-  'users.create.fullNamePlaceholder': 'Dr. Nadira Santoso…',
   'users.create.usernamePlaceholder': 'nadira.santoso…',
   'users.create.usernameHint': '3–64 characters: letters, digits, dots, underscores, or hyphens.',
   'users.create.emailLabel': 'Email address',
   'users.create.emailPlaceholder': 'nadira@university.edu…',
-  'users.create.passwordLabel': 'Password',
-  'users.create.passwordPlaceholder': 'Minimum 8 characters…',
   'users.create.passwordHint': '8–128 characters.',
   'users.create.initialRoleLabel': 'Initial system role (optional)',
   'users.create.initialRoleNoCap': 'Requires role assignment permission',
@@ -295,11 +291,6 @@ export const enMessages: TranslationDictionary = {
   'users.edit.loading': 'Loading user…',
   'users.edit.notFoundTitle': 'User not found',
   'users.edit.notFoundBody': 'This account may have been deleted, or the link you opened is incorrect.',
-  'users.edit.accountActive': 'Account active',
-  'users.edit.cannotDeactivateSelf': 'You cannot deactivate your own account.',
-  'users.edit.deactivateHint': 'Deactivating an account immediately revokes all active sessions.',
-  'users.edit.newPasswordLabel': 'New password (optional)',
-  'users.edit.newPasswordPlaceholder': 'Leave blank to keep current password…',
   'users.edit.selfPasswordHint':
     'Changing your own password immediately ends all active sessions and returns you to sign in.',
   'users.edit.otherPasswordHint':

@@ -15,6 +15,8 @@ export interface AuthState {
   setAccessToken: (accessToken: string, expiresIn: number, refreshedAt?: number) => void
   setSession: (accessToken: string, expiresIn: number, user: MeResponse, refreshedAt?: number) => void
   setUser: (user: MeResponse) => void
+  /** Holds the session at the password change, as the server asked. */
+  requirePasswordChange: () => void
   clearSession: (notice?: string) => void
   clearSessionNotice: () => void
   setStatus: (status: AuthStatus) => void
@@ -55,6 +57,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     })
   },
 
+  requirePasswordChange: () => {
+    const user = get().user
+    if (user !== null && !user.force_password_change) {
+      set({ user: { ...user, force_password_change: true } })
+    }
+  },
+
   clearSession: (notice) => {
     resetEditMode()
     set({
@@ -90,6 +99,13 @@ export const ADMIN_HUB_CAPABILITIES: readonly string[] = Object.freeze([
   'category:manage',
   'role:assign',
 ])
+
+/** Whether the signed-in user must change their password before anything else. */
+export function useMustChangePassword(): boolean {
+  return useAuthStore(
+    (state) => state.status === 'authenticated' && state.user?.force_password_change === true,
+  )
+}
 
 export function hasCapability(capability: string): boolean {
   return useAuthStore.getState().hasCapability(capability)

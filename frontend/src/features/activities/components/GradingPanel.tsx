@@ -118,7 +118,7 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
                         {name}
                       </span>
                       <span className="block truncate text-xs text-text-muted">
-                        {submission.user?.email ?? submission.user_id}
+                        {submission.user?.email ?? (submission.user !== undefined ? `@${submission.user.username}` : submission.user_id)}
                       </span>
                     </span>
                   </TableCell>

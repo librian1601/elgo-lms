@@ -139,8 +139,8 @@ func seedQuizSchema(t *testing.T, tx pgx.Tx) *quizSchema {
 		category: newID(t), course: newID(t), section: newID(t), quiz: newID(t), question: newID(t), attempt: newID(t),
 	}
 	for _, userID := range []uuid.UUID{s.teacher, s.student, s.other} {
-		s.exec(t, `INSERT INTO users (id, email, username, full_name, password_hash)
-			VALUES ($1, $2, $3, 'Quiz Schema', 'x')`, userID, userID.String()+"@schema.test", userID.String())
+		s.exec(t, `INSERT INTO users (id, email, username, first_name, last_name, password_hash)
+			VALUES ($1, $2, $3, 'Quiz', 'Schema', 'x')`, userID, userID.String()+"@schema.test", userID.String())
 	}
 	s.exec(t, "INSERT INTO categories (id, name, slug) VALUES ($1, 'Schema', $2)", s.category, s.category.String())
 	s.exec(t, "INSERT INTO courses (id, category_id, code, title, created_by) VALUES ($1, $2, $3, 'Schema', $4)",
@@ -387,8 +387,8 @@ func TestQuizSchemaIndexes(t *testing.T) {
 	// only three expired. Without them the planner sees an empty table, and any
 	// index of running attempts costs the same.
 	prefix := s.quiz.String() + "-"
-	s.exec(t, `INSERT INTO users (id, email, username, full_name, password_hash)
-		SELECT gen_random_uuid(), $1 || n || '@schema.test', $1 || n, 'Quiz Schema', 'x'
+	s.exec(t, `INSERT INTO users (id, email, username, first_name, last_name, password_hash)
+		SELECT gen_random_uuid(), $1 || n || '@schema.test', $1 || n, 'Quiz', 'Schema', 'x'
 		FROM generate_series(1, 500) AS n`, prefix)
 	s.exec(t, `INSERT INTO quiz_attempts (id, quiz_id, user_id, attempt_number, max_score, started_at, deadline_at)
 		SELECT gen_random_uuid(), $1, id, 1, 100, NOW() - INTERVAL '2 hours',

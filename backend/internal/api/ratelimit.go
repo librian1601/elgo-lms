@@ -22,23 +22,25 @@ import (
 
 // The routes where a caller could guess a secret.
 const (
-	loginRoute = "POST /api/v1/auth/login"
-	enrolRoute = "POST /api/v1/courses/{id}/enrol"
+	loginRoute    = "POST /api/v1/auth/login"
+	passwordRoute = "POST /api/v1/account/password" // #nosec G101 -- a route, not a credential
+	enrolRoute    = "POST /api/v1/courses/{id}/enrol"
 )
 
 // RateLimits are the limits of the routes where a caller could guess a secret:
-// a password at login and an enrolment key at self enrolment. A nil Limiter
-// turns them off.
+// a password at login or when changing it, and an enrolment key at self
+// enrolment. A nil Limiter turns them off.
 type RateLimits struct {
 	Limiter        *ratelimit.Limiter
 	Login          ratelimit.Rule
+	Password       ratelimit.Rule
 	Enrol          ratelimit.Rule
 	TrustedProxies []netip.Prefix
 }
 
-// NewRateLimits limits logins per client address and login name, and self
-// enrolments per user and course, to the attempts per minute given; 0 turns
-// one of them off.
+// NewRateLimits limits logins per client address and login name, password
+// changes per user like logins, and self enrolments per user and course, to the
+// attempts per minute given; 0 turns one of them off.
 //
 // A login is counted per address and name, so that many users behind one
 // address, such as a school network, do not lock each other out. The address is
@@ -48,6 +50,7 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 	return RateLimits{
 		Limiter:        limiter,
 		Login:          ratelimit.PerMinute("login", loginsPerMinute),
+		Password:       ratelimit.PerMinute("password", loginsPerMinute),
 		Enrol:          ratelimit.PerMinute("enrol", enrolmentsPerMinute),
 		TrustedProxies: trustedProxies,
 	}
@@ -75,6 +78,13 @@ func (l RateLimits) check(r *http.Request) error {
 	switch routeOf(r) {
 	case loginRoute:
 		return l.Limiter.Allow(r.Context(), l.Login, loginKey(httpserver.ClientIP(r, l.TrustedProxies), peekLogin(r)))
+	case passwordRoute:
+		// A stolen session must not try current passwords quickly.
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.Password, userID.String())
 	case enrolRoute:
 		userID, signedIn := authctx.UserID(r.Context())
 		if !signedIn {

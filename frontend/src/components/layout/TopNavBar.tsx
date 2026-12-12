@@ -11,6 +11,7 @@ import {
   PanelLeftOpen,
   Settings,
   Sun,
+  UserRound,
   X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -26,6 +27,8 @@ import { useI18n } from '../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../core/plugins/index.ts'
 import { useTheme } from '../../core/theme/index.ts'
 import { Button, buttonClassName, cn } from '../ui/index.ts'
+import { avatarSource } from '../../features/iam/utils/avatar.ts'
+import { ACCOUNT_PROFILE_ROUTE } from '../../features/iam/utils/routes.ts'
 import { BrandLogo } from './BrandLogo.tsx'
 
 export interface TopNavBarProps {
@@ -266,12 +269,20 @@ export function TopNavBar({
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                   )}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-surface-muted font-display text-xs font-semibold text-primary"
-                  >
-                    {extractInitials(user.full_name)}
-                  </span>
+                  {user.avatar_url !== undefined ? (
+                    <img
+                      src={avatarSource(user.avatar_url)}
+                      alt=""
+                      className="h-6 w-6 shrink-0 rounded-sm object-cover"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-surface-muted font-display text-xs font-semibold text-primary"
+                    >
+                      {extractInitials(user.full_name)}
+                    </span>
+                  )}
                   <span className="hidden max-w-36 truncate sm:inline">{user.full_name}</span>
                   <ChevronDown
                     className={cn(
@@ -300,6 +311,15 @@ export function TopNavBar({
                     <div className="my-1.5 border-t border-border" />
 
                     <div className="space-y-0.5">
+                      <Link
+                        to={ACCOUNT_PROFILE_ROUTE}
+                        role="menuitem"
+                        onClick={() => setProfileMenuPath(null)}
+                        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        <UserRound className="h-4 w-4 text-text-muted" aria-hidden="true" />
+                        <span>{t('nav.myProfile')}</span>
+                      </Link>
                       <Link
                         to="/dashboard"
                         role="menuitem"
@@ -443,6 +463,14 @@ export function TopNavBar({
                     >
                       <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{t('nav.myCourses')}</span>
+                    </NavLink>
+                    <NavLink
+                      to={ACCOUNT_PROFILE_ROUTE}
+                      className={mobileLinkClass}
+                      onClick={() => setMobileMenuPath(null)}
+                    >
+                      <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{t('nav.myProfile')}</span>
                     </NavLink>
                     {canAccessAdmin && (
                       <NavLink

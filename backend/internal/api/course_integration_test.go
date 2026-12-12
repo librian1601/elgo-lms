@@ -583,7 +583,8 @@ func TestIntegrationManualEnrolment(t *testing.T) {
 
 	list := decode[generated.EnrollmentList](t, it.expect(t, http.StatusOK,
 		call{method: http.MethodGet, path: path + "?limit=2&offset=1", token: teacher.token}))
-	if list.Total != 3 || len(list.Items) != 2 || list.Items[1].User == nil || list.Items[1].User.Email != student.Email {
+	if list.Total != 3 || len(list.Items) != 2 || list.Items[1].User == nil ||
+		list.Items[1].User.Email == nil || *list.Items[1].User.Email != student.Email {
 		t.Errorf("list = %+v", list)
 	}
 

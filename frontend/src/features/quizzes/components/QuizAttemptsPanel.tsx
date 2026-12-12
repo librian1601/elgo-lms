@@ -163,7 +163,7 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
                         {name}
                       </span>
                       <span className="block truncate text-xs text-text-muted">
-                        {attempt.user?.email ?? attempt.user_id}
+                        {attempt.user?.email ?? (attempt.user !== undefined ? `@${attempt.user.username}` : attempt.user_id)}
                       </span>
                     </span>
                   </TableCell>

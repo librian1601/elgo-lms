@@ -15,6 +15,8 @@ tags:
     description: Sessions and the current user
   - name: Users
     description: User administration
+  - name: Account
+    description: The signed-in user's own account
   - name: Roles
     description: Roles and role assignments
   - name: Categories
@@ -85,7 +87,12 @@ paths:
         Verifies the credentials, returns an access token and sets the refresh token
         cookie. Attempts are limited per client address and login name (20 a minute
         by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is
-        refused with 429 before the password is checked.
+        refused with 429 before the password is checked. A correct password of an
+        account that may not sign in is refused with 401 and the code
+        `account_suspended` or `login_disabled`. When the session's
+        `user.force_password_change` is true, every endpoint but `GET /auth/me`,
+        `POST /account/password`, refresh and logout answers 403
+        `password_change_required`.
       requestBody:
         required: true
         content:
@@ -117,7 +124,11 @@ paths:
         - Auth
       operationId: refreshSession
       summary: Rotate the refresh token
-      description: Reads the refresh token cookie and rotates it. Presenting a token that was already rotated or revoked revokes its whole token family.
+      description: >-
+        Reads the refresh token cookie and rotates it. Presenting a token that was
+        already rotated or revoked revokes its whole token family, and so does the
+        token of an account that was suspended (401 `account_suspended`) or set to
+        nologin (401 `login_disabled`).
       parameters:
         - $ref: "#/components/parameters/RefreshTokenCookie"
       responses:
@@ -166,7 +177,10 @@ paths:
         - Auth
       operationId: getMe
       summary: Current user
-      description: Returns the profile, role assignments and system capabilities of the caller.
+      description: >-
+        Returns the account, role assignments and system capabilities of the caller.
+        Also answers a session that must change its password first
+        (`force_password_change`).
       security:
         - bearerAuth: []
       responses:
@@ -233,7 +247,12 @@ paths:
         - Users
       operationId: createUser
       summary: Create a user
-      description: Requires `user:manage`; `role_slug` additionally requires `role:assign`.
+      description: >-
+        Requires `user:manage`; `role_slug` additionally requires `role:assign`.
+        With `generate_password` the server makes a random password, returns it
+        once as `generated_password`, and requires it to be changed at the first
+        sign-in. No email is sent yet (`email_notified` is false): email delivery
+        is not configured.
       security:
         - bearerAuth: []
       requestBody:
@@ -248,7 +267,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UserDetail"
+                $ref: "#/components/schemas/CreateUserResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -293,7 +312,11 @@ paths:
         - Users
       operationId: updateUser
       summary: Update a user
-      description: Requires `user:manage`. Changing the password or deactivating the user ends their sessions.
+      description: >-
+        Requires `user:manage`. Changing the password, suspending the user or
+        setting `auth_method` to nologin ends all of their sessions at once.
+        Administrators cannot suspend themselves (409 `cannot_suspend_self`) or set
+        their own account to nologin (409 `cannot_disable_own_login`).
       security:
         - bearerAuth: []
       requestBody:
@@ -345,6 +368,278 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+
+  /api/v1/users/{id}/avatar:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    post:
+      tags:
+        - Users
+      operationId: uploadUserAvatar
+      summary: Upload a user's picture
+      description: >-
+        Requires `user:manage`, unless it is the caller's own picture. Accepts a
+        PNG, JPEG or WebP image of at most 2 MiB and 4096 pixels a side; SVG, GIF
+        and anything else are refused. The picture is stored under a new random
+        name and replaces the previous one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadAvatarRequest"
+      responses:
+        "201":
+          description: Picture stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarUploadResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Users
+      operationId: deleteUserAvatar
+      summary: Remove a user's picture
+      description: Requires `user:manage`, unless it is the caller's own picture.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Picture removed, or there was none
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/avatars/{filename}:
+    parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Users
+      operationId: getAvatar
+      summary: Fetch a user's picture
+      description: >-
+        Public, so that an `<img>` can show it: the random file name is the only
+        key. Serves only pictures of accounts that are not deleted, as the image
+        type they were checked to be, with `nosniff` and a sandboxing CSP.
+      responses:
+        "200":
+          description: The picture
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/interests:
+    get:
+      tags:
+        - Users
+      operationId: listInterests
+      summary: Suggest interests
+      description: >-
+        Interests that accounts list and that start with `q`, in any case, for
+        autocomplete. Any signed-in user may ask.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        "200":
+          description: Up to 10 suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterestList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/account/profile:
+    get:
+      tags:
+        - Account
+      operationId: getAccountProfile
+      summary: The caller's own account and profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The caller's account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Account
+      operationId: updateAccountProfile
+      summary: Change the caller's own profile
+      description: >-
+        Users change their names, email visibility, picture description, profile
+        and interests. Username, email, sign-in method, suspension, ID number and
+        roles are for administrators only and cannot be sent here.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccountProfileRequest"
+      responses:
+        "200":
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/account/avatar:
+    post:
+      tags:
+        - Account
+      operationId: uploadAccountAvatar
+      summary: Upload the caller's own picture
+      description: Same rules as `POST /api/v1/users/{id}/avatar`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadAvatarRequest"
+      responses:
+        "201":
+          description: Picture stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarUploadResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Account
+      operationId: deleteAccountAvatar
+      summary: Remove the caller's own picture
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Picture removed, or there was none
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/account/password:
+    post:
+      tags:
+        - Account
+      operationId: changeAccountPassword
+      summary: Change the caller's own password
+      description: >-
+        Checks the current password, then ends every session of the user and starts
+        a new one for this device: the response is a login response, with a new
+        refresh token cookie. Clears `force_password_change`; also allowed while it
+        is set. Attempts are limited per user like logins (429).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password changed; a new session started
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
   /api/v1/roles:
     get:
       tags:
@@ -3504,14 +3799,38 @@ components:
         user:
           $ref: "#/components/schemas/User"
 
+    AuthMethod:
+      type: string
+      enum:
+        - manual
+        - nologin
+      description: >-
+        How the account signs in: `manual` with its password, `nologin` never.
+        Other methods (email self-registration, CAS, external database, LDAP, LTI,
+        OAuth 2, Shibboleth, web services) are not configured on this server.
+
+    EmailVisibility:
+      type: string
+      enum:
+        - course_participants
+        - hidden
+        - everyone
+      description: Who may see the account's email address.
+
     User:
       type: object
       required:
         - id
         - email
         - username
+        - first_name
+        - last_name
         - full_name
+        - auth_method
+        - suspended
         - is_active
+        - force_password_change
+        - email_visibility
         - created_at
         - updated_at
       properties:
@@ -3522,10 +3841,31 @@ components:
           type: string
         username:
           type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
         full_name:
           type: string
+          description: The first and last name, kept for older clients.
+        auth_method:
+          $ref: "#/components/schemas/AuthMethod"
+        suspended:
+          type: boolean
         is_active:
           type: boolean
+          description: Read-only; the opposite of `suspended`.
+        force_password_change:
+          type: boolean
+          description: The user must change their password before anything else.
+        email_visibility:
+          $ref: "#/components/schemas/EmailVisibility"
+        avatar_url:
+          type: string
+          description: Path of the user's picture, if they have one.
+        avatar_description:
+          type: string
+          description: Text alternative of the picture.
         created_at:
           type: string
           format: date-time
@@ -3533,25 +3873,92 @@ components:
           type: string
           format: date-time
 
+    UserProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - city
+        - country
+        - timezone
+        - preferred_language
+        - description
+        - first_name_phonetic
+        - last_name_phonetic
+        - middle_name
+        - alternate_name
+        - id_number
+        - institution
+        - department
+        - phone
+        - mobile_phone
+        - address
+        - interests
+      properties:
+        city:
+          type: string
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2 code, or empty.
+        timezone:
+          type: string
+          description: IANA time zone name, such as Asia/Jakarta, or UTC.
+        preferred_language:
+          $ref: "#/components/schemas/SiteLocale"
+        description:
+          type: string
+          description: Sanitized HTML.
+        first_name_phonetic:
+          type: string
+        last_name_phonetic:
+          type: string
+        middle_name:
+          type: string
+        alternate_name:
+          type: string
+        id_number:
+          type: string
+        institution:
+          type: string
+        department:
+          type: string
+        phone:
+          type: string
+        mobile_phone:
+          type: string
+        address:
+          type: string
+        interests:
+          type: array
+          items:
+            type: string
+
     UserDetail:
       allOf:
         - $ref: "#/components/schemas/User"
         - type: object
           required:
             - roles
+            - profile
           properties:
             roles:
               type: array
               items:
                 $ref: "#/components/schemas/RoleAssignment"
+            profile:
+              $ref: "#/components/schemas/UserProfile"
 
     MeResponse:
       allOf:
-        - $ref: "#/components/schemas/UserDetail"
+        - $ref: "#/components/schemas/User"
         - type: object
           required:
+            - roles
             - capabilities
           properties:
+            roles:
+              type: array
+              items:
+                $ref: "#/components/schemas/RoleAssignment"
             capabilities:
               type: array
               description: Capability keys granted in the system context.
@@ -3579,55 +3986,247 @@ components:
         offset:
           type: integer
 
+    ProfileFields:
+      type: object
+      description: >-
+        Profile fields a request may change; each one left out stays as it is.
+        `description` is HTML, of which only a safe subset is kept.
+      properties:
+        city:
+          type: string
+          maxLength: 120
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2 code, or empty.
+          maxLength: 2
+        timezone:
+          type: string
+          maxLength: 64
+        preferred_language:
+          $ref: "#/components/schemas/SiteLocale"
+        description:
+          type: string
+        first_name_phonetic:
+          type: string
+          maxLength: 100
+        last_name_phonetic:
+          type: string
+          maxLength: 100
+        middle_name:
+          type: string
+          maxLength: 100
+        alternate_name:
+          type: string
+          maxLength: 100
+        institution:
+          type: string
+          maxLength: 255
+        department:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+          maxLength: 40
+        mobile_phone:
+          type: string
+          maxLength: 40
+        address:
+          type: string
+          maxLength: 255
+        interests:
+          type: array
+          description: Replaces the user's interests, in this order.
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 50
+
     CreateUserRequest:
+      allOf:
+        - $ref: "#/components/schemas/ProfileFields"
+        - type: object
+          required:
+            - email
+            - username
+            - first_name
+            - last_name
+          properties:
+            email:
+              type: string
+              maxLength: 254
+            username:
+              type: string
+              description: Stored in lower case. Letters, digits, dot, underscore and hyphen.
+              minLength: 3
+              maxLength: 64
+            first_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            last_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            auth_method:
+              $ref: "#/components/schemas/AuthMethod"
+            suspended:
+              type: boolean
+            password:
+              type: string
+              format: password
+              description: >-
+                Required unless `generate_password` is set or `auth_method` is
+                nologin.
+              minLength: 8
+              maxLength: 128
+            generate_password:
+              type: boolean
+              description: Make a random password; see `generated_password`.
+            notify_user:
+              type: boolean
+              description: >-
+                Email the new password to the user. Email delivery is not
+                configured yet, so nothing is sent; see `email_notified`.
+            force_password_change:
+              type: boolean
+            email_visibility:
+              $ref: "#/components/schemas/EmailVisibility"
+            avatar_description:
+              type: string
+              maxLength: 255
+            id_number:
+              type: string
+              maxLength: 255
+            role_slug:
+              type: string
+              description: Role to assign in the system context.
+
+    CreateUserResponse:
+      allOf:
+        - $ref: "#/components/schemas/UserDetail"
+        - type: object
+          required:
+            - email_notified
+          properties:
+            generated_password:
+              type: string
+              format: password
+              description: >-
+                The password made for `generate_password`. It is shown this once
+                and cannot be read again.
+            email_notified:
+              type: boolean
+              description: Whether the user was emailed; always false for now.
+
+    UpdateUserRequest:
+      allOf:
+        - $ref: "#/components/schemas/ProfileFields"
+        - type: object
+          description: Omitted fields are left unchanged.
+          properties:
+            email:
+              type: string
+              maxLength: 254
+            first_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            last_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            auth_method:
+              $ref: "#/components/schemas/AuthMethod"
+            suspended:
+              type: boolean
+            force_password_change:
+              type: boolean
+            email_visibility:
+              $ref: "#/components/schemas/EmailVisibility"
+            password:
+              type: string
+              format: password
+              minLength: 8
+              maxLength: 128
+            avatar_description:
+              type: string
+              maxLength: 255
+            id_number:
+              type: string
+              maxLength: 255
+
+    UpdateAccountProfileRequest:
+      allOf:
+        - $ref: "#/components/schemas/ProfileFields"
+        - type: object
+          description: Omitted fields are left unchanged.
+          properties:
+            first_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            last_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            email_visibility:
+              $ref: "#/components/schemas/EmailVisibility"
+            avatar_description:
+              type: string
+              maxLength: 255
+
+    ChangePasswordRequest:
       type: object
       additionalProperties: false
       required:
-        - email
-        - username
-        - full_name
-        - password
+        - current_password
+        - new_password
       properties:
-        email:
+        current_password:
           type: string
-          maxLength: 254
-        username:
-          type: string
-          description: Stored in lower case. Letters, digits, dot, underscore and hyphen.
-          minLength: 3
-          maxLength: 64
-        full_name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        password:
+          format: password
+          maxLength: 128
+        new_password:
           type: string
           format: password
           minLength: 8
           maxLength: 128
-        role_slug:
-          type: string
-          description: Role to assign in the system context.
 
-    UpdateUserRequest:
+    UploadAvatarRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+
+    AvatarUploadResponse:
       type: object
       additionalProperties: false
-      description: Omitted fields are left unchanged.
+      required:
+        - avatar_url
+        - content_type
+        - file_size
       properties:
-        email:
+        avatar_url:
           type: string
-          maxLength: 254
-        full_name:
+        content_type:
           type: string
-          minLength: 1
-          maxLength: 200
-        is_active:
-          type: boolean
-        password:
-          type: string
-          format: password
-          minLength: 8
-          maxLength: 128
+        file_size:
+          type: integer
+          format: int64
+
+    InterestList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: string
 
     Role:
       type: object
@@ -4116,7 +4715,6 @@ components:
         - id
         - username
         - full_name
-        - email
       properties:
         id:
           type: string
@@ -4127,6 +4725,9 @@ components:
           type: string
         email:
           type: string
+          description: >-
+            Left out when the user hides their email (`email_visibility` is
+            `hidden`), unless the caller is that user or holds `user:read`.
 
     Enrollment:
       type: object

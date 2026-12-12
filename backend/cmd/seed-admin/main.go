@@ -75,17 +75,18 @@ func run(logger *slog.Logger) (err error) {
 
 	repository := iam.NewRepository(pool)
 	checker := rbac.NewChecker(repository, rbac.NewRedisCache(redisClient), nil, logger)
-	service, err := iam.NewService(ctx, repository, checker, bus,
+	service, err := iam.NewService(ctx, repository, checker, bus, nil,
 		iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL), cfg.JWTRefreshTTL, logger)
 	if err != nil {
 		return err
 	}
 
 	result, err := service.EnsureAdmin(ctx, iam.NewUser{
-		Email:    email,
-		Username: envOr("SEED_ADMIN_USERNAME", "admin"),
-		FullName: "System Administrator",
-		Password: password,
+		Email:     email,
+		Username:  envOr("SEED_ADMIN_USERNAME", "admin"),
+		FirstName: "System",
+		LastName:  "Administrator",
+		Password:  password,
 	})
 	if err != nil {
 		return fmt.Errorf("%w (is the username taken, or the email used by a deleted account?)", err)

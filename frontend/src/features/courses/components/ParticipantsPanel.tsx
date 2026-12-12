@@ -112,7 +112,7 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
                         )}
                       </span>
                       <span className="block truncate text-xs text-text-muted">
-                        {enrollment.user?.email ?? enrollment.user_id}
+                        {enrollment.user?.email ?? (enrollment.user !== undefined ? `@${enrollment.user.username}` : enrollment.user_id)}
                       </span>
                     </span>
                   </TableCell>

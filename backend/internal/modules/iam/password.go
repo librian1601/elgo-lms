@@ -93,3 +93,30 @@ func VerifyPassword(ctx context.Context, password, encoded string) (bool, error)
 	}
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }
+
+// generatedPasswordLen characters of generatedAlphabet carry 96 bits.
+const generatedPasswordLen = 16
+
+// generatedAlphabet leaves out characters that are easily confused when the
+// password is read out or copied by hand: 0 O o 1 l I.
+const generatedAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!#%+-=?@"
+
+// generatePassword returns a random password from crypto/rand. It is never
+// logged or stored: only its hash is.
+func generatePassword() (string, error) {
+	// Rejection sampling keeps every character equally likely.
+	limit := 256 - 256%len(generatedAlphabet)
+	out := make([]byte, 0, generatedPasswordLen)
+	buf := make([]byte, 2*generatedPasswordLen)
+	for len(out) < generatedPasswordLen {
+		if _, err := rand.Read(buf); err != nil {
+			return "", fmt.Errorf("iam.generatePassword: %w", err)
+		}
+		for _, b := range buf {
+			if int(b) < limit && len(out) < generatedPasswordLen {
+				out = append(out, generatedAlphabet[int(b)%len(generatedAlphabet)])
+			}
+		}
+	}
+	return string(out), nil
+}
