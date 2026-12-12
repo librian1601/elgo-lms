@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
   Button,
+  buttonClassName,
   Select,
   StatusIndicator,
   Table,
@@ -22,7 +24,7 @@ import { toFormError } from '../../courses/utils/format.ts'
 import { useForceSubmitMutation, useQuizAttemptsQuery } from '../hooks/useQuizQueries.ts'
 import type { AttemptStatus, AttemptSummary, QuizDetail } from '../types.ts'
 import { getAttemptStatusMeta, getSubmitReasonLabel, participantLabel } from '../utils/format.ts'
-import { AttemptReviewDialog } from './AttemptReviewDialog.tsx'
+import { attemptReviewRoute } from '../utils/routes.ts'
 
 const PAGE_SIZE = 20
 
@@ -50,7 +52,8 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
   // How many are still open, whatever the filter shows.
   const running = useQuizAttemptsQuery(quiz.id, { limit: 1, offset: 0, status: 'in_progress' })
   const force = useForceSubmitMutation(quiz.id)
-  const [reviewing, setReviewing] = useState<AttemptSummary | null>(null)
+  // The review page comes back here with the same filter and page.
+  const returnTo = useReturnToState()
   const [forcing, setForcing] = useState<Forcing | null>(null)
   const [forced, setForced] = useState<number | null>(null)
   const items = query.data?.items ?? []
@@ -149,7 +152,7 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
             />
           ) : (
             items.map((attempt) => {
-              const name = participantLabel(attempt, locale)
+              const name = participantLabel(attempt, t)
               const state = getAttemptStatusMeta(attempt.status, locale)
               const open = attempt.status === 'in_progress'
               return (
@@ -207,20 +210,20 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
                       : '–'}
                   </TableCell>
                   <TableCell className="text-end whitespace-nowrap">
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                    <Link
+                      to={attemptReviewRoute(quiz.course_id, quiz.id, attempt.id)}
+                      state={returnTo}
                       aria-label={
                         attempt.status === 'grading'
                           ? t('quiz.attempts.gradeAria', { name })
                           : t('quiz.attempts.reviewAria', { name })
                       }
-                      onClick={() => setReviewing(attempt)}
+                      className={buttonClassName('ghost', 'sm')}
                     >
                       {attempt.status === 'grading'
                         ? t('quiz.attempts.gradeEssay')
                         : t('quiz.attempts.review')}
-                    </Button>
+                    </Link>
                     {open && (
                       <Button
                         variant="ghost-danger"
@@ -247,14 +250,6 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
         onPageChange={setPage}
       />
 
-      {reviewing !== null && (
-        <AttemptReviewDialog
-          quizId={quiz.id}
-          attempt={reviewing}
-          onClose={() => setReviewing(null)}
-        />
-      )}
-
       {forcing !== null && (
         <ConfirmDialog
           title={
@@ -271,7 +266,7 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
           <p>
             {forcing.kind === 'all'
               ? t('quiz.attempts.forceAllBody', { count: formatNumber(openCount) })
-              : t('quiz.attempts.forceOneBody', { name: participantLabel(forcing.attempt, locale) })}
+              : t('quiz.attempts.forceOneBody', { name: participantLabel(forcing.attempt, t) })}
           </p>
           <p className="text-text-muted">{t('quiz.attempts.forceWarning')}</p>
         </ConfirmDialog>

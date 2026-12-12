@@ -1,29 +1,29 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import { Button } from '../../../components/ui/index.ts'
+import { Link, useNavigate } from 'react-router'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
+import { Button, buttonClassName } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { courseKeys, useCourseMutations } from '../hooks/useCourseQueries.ts'
 import type { Course } from '../types.ts'
-import type { CategoryNode } from '../utils/categoryTree.ts'
 import { toFormError } from '../utils/format.ts'
+import { courseSettingsRoute } from '../utils/routes.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
-import { CourseSettingsDialog } from './CourseSettingsDialog.tsx'
 import { ErrorNotice } from './Feedback.tsx'
 
 export interface CourseActionsProps {
   readonly course: Course
-  readonly categories: readonly CategoryNode[]
   readonly canEdit: boolean
   readonly canDelete: boolean
 }
 
-export function CourseActions({ course, categories, canEdit, canDelete }: CourseActionsProps) {
+export function CourseActions({ course, canEdit, canDelete }: CourseActionsProps) {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
   const client = useQueryClient()
+  const returnTo = useReturnToState()
   const { publish, archive, remove } = useCourseMutations(course.id)
-  const [dialog, setDialog] = useState<'settings' | 'archive' | 'delete' | null>(null)
+  const [dialog, setDialog] = useState<'archive' | 'delete' | null>(null)
   const close = () => setDialog(null)
 
   if (!canEdit && !canDelete) {
@@ -50,7 +50,13 @@ export function CourseActions({ course, categories, canEdit, canDelete }: Course
           <Button onClick={() => setDialog('archive')}>{t('course.action.archive')}</Button>
         )}
         {canEdit && (
-          <Button onClick={() => setDialog('settings')}>{t('course.action.settings')}</Button>
+          <Link
+            to={courseSettingsRoute(course.id)}
+            state={returnTo}
+            className={buttonClassName('secondary')}
+          >
+            {t('course.action.settings')}
+          </Link>
         )}
         {canDelete && (
           <Button variant="ghost-danger" onClick={() => setDialog('delete')}>
@@ -73,10 +79,6 @@ export function CourseActions({ course, categories, canEdit, canDelete }: Course
             ).message
           }
         />
-      )}
-
-      {dialog === 'settings' && (
-        <CourseSettingsDialog course={course} categories={categories} onClose={close} />
       )}
 
       {dialog === 'archive' && (

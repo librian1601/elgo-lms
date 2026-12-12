@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import { Button, StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { useI18n } from '../../../core/i18n/index.ts'
@@ -11,21 +12,20 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { useCourseIndexSidebar } from '../../courses/hooks/useCourseIndexSidebar.tsx'
 import { useCourseQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { toFormError } from '../../courses/utils/format.ts'
-import { EditQuizDialog } from '../../quizzes/components/EditQuizDialog.tsx'
 import { QuizView } from '../../quizzes/components/QuizView.tsx'
 import { quizKeys } from '../../quizzes/hooks/useQuizQueries.ts'
+import { editQuizRoute } from '../../quizzes/utils/routes.ts'
 import { ActivityContent } from '../components/ActivityContent.tsx'
 import { ActivityKindIcon } from '../components/ActivityKindIcon.tsx'
 import { AssignmentView } from '../components/AssignmentView.tsx'
 import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
-import { EditActivityDialog } from '../components/EditActivityDialog.tsx'
 import { useCanManageActivities } from '../hooks/useActivityPermissions.ts'
 import { activityKeys, useActivityQuery } from '../hooks/useActivityQueries.ts'
 import type { ActivityDetail } from '../types.ts'
-import { activityKindLabel, activityRoute } from '../utils/format.ts'
+import { activityKindLabel, activityRoute, editActivityRoute } from '../utils/format.ts'
 
 function BackToCourse({ courseId, title }: { readonly courseId: string; readonly title?: string }) {
-  const { locale } = useI18n()
+  const { t } = useI18n()
   return (
     <Link
       to={`/courses/${encodeURIComponent(courseId)}`}
@@ -33,7 +33,7 @@ function BackToCourse({ courseId, title }: { readonly courseId: string; readonly
     >
       <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span className="truncate">
-        {title ?? (locale === 'en' ? 'Back to course' : 'Kembali ke kelas')}
+        {title ?? t('activity.backToCourse')}
       </span>
     </Link>
   )
@@ -41,13 +41,13 @@ function BackToCourse({ courseId, title }: { readonly courseId: string; readonly
 
 function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
   const { t, locale } = useI18n()
-  const isEn = locale === 'en'
   const navigate = useNavigate()
   const client = useQueryClient()
   const course = useCourseQuery(activity.course_id)
   const categoryId = course.data?.category_id
   const canManage = useCanManageActivities(activity.course_id, categoryId)
-  const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null)
+  const returnTo = useReturnToState()
+  const [deleting, setDeleting] = useState(false)
 
   // Keep Course Index sidebar live & highlighting the active activity!
   useCourseIndexSidebar({ course: course.data, activeActivityId: activity.id })
@@ -84,10 +84,18 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         )}
         {canManage && (
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-            <Button variant="secondary" size="sm" onClick={() => setDialog('edit')}>
+            <Link
+              to={
+                activity.kind === 'quiz'
+                  ? editQuizRoute(activity.course_id, activity.id)
+                  : editActivityRoute(activity)
+              }
+              state={returnTo}
+              className={buttonClassName('secondary', 'sm')}
+            >
               {t('common.edit')}
-            </Button>
-            <Button variant="ghost-danger" size="sm" onClick={() => setDialog('delete')}>
+            </Link>
+            <Button variant="ghost-danger" size="sm" onClick={() => setDeleting(true)}>
               {t('common.delete')}
             </Button>
           </div>
@@ -99,13 +107,7 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
       ) : course.isPending ? (
         // Who may grade depends on the course, so wait rather than flash a form.
         <p aria-live="polite" className="text-sm text-text-muted">
-          {activity.kind === 'quiz'
-            ? isEn
-              ? 'Loading quiz…'
-              : 'Memuat kuis…'
-            : isEn
-              ? 'Loading assignment…'
-              : 'Memuat tugas…'}
+          {activity.kind === 'quiz' ? t('quiz.view.loading') : t('assignment.loading')}
         </p>
       ) : activity.kind === 'quiz' ? (
         <QuizView quizId={activity.id} courseId={activity.course_id} categoryId={categoryId} />
@@ -122,21 +124,11 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         context={{ courseId: activity.course_id, activityId: activity.id, kind: activity.kind }}
       />
 
-      {dialog === 'edit' &&
-        (activity.kind === 'quiz' ? (
-          <EditQuizDialog
-            quizId={activity.id}
-            courseId={activity.course_id}
-            onClose={() => setDialog(null)}
-          />
-        ) : (
-          <EditActivityDialog activity={activity} onClose={() => setDialog(null)} />
-        ))}
-      {dialog === 'delete' && (
+      {deleting && (
         <DeleteActivityDialog
           activity={activity}
           onDeleted={leave}
-          onClose={() => setDialog(null)}
+          onClose={() => setDeleting(false)}
         />
       )}
     </div>
@@ -145,7 +137,6 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
 
 export function ActivityDetailPage() {
   const { t, locale } = useI18n()
-  const isEn = locale === 'en'
   const { courseId = '', activityId = '' } = useParams()
   const query = useActivityQuery(activityId)
   const activity = query.data
@@ -173,22 +164,10 @@ export function ActivityDetailPage() {
       {status === 403 || status === 404 ? (
         <div className="space-y-2 rounded-md border border-border bg-surface p-6 shadow-card sm:p-8">
           <h1 className="font-display text-2xl font-medium text-foreground">
-            {status === 403
-              ? isEn
-                ? 'You do not have access to this activity'
-                : 'Anda belum punya akses ke materi ini'
-              : isEn
-                ? 'Activity not found'
-                : 'Materi tidak ditemukan'}
+            {status === 403 ? t('activity.forbiddenTitle') : t('activity.notFoundTitle')}
           </h1>
           <p className="max-w-prose text-sm text-text-muted">
-            {status === 403
-              ? isEn
-                ? 'This activity is open to enrolled participants. Open the course page to enrol, or contact the instructor.'
-                : 'Materi terbuka untuk peserta yang terdaftar. Buka halaman kelas untuk mendaftar, atau hubungi pengajar.'
-              : isEn
-                ? 'This activity may have been deleted or hidden by the instructor.'
-                : 'Materi mungkin sudah dihapus atau disembunyikan oleh pengajar.'}
+            {status === 403 ? t('activity.forbiddenBody') : t('activity.notFoundHiddenBody')}
           </p>
         </div>
       ) : (

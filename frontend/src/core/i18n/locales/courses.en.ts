@@ -132,6 +132,12 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.dialog.createCategoryLink': 'Create a category first',
   'course.dialog.noCategoriesHint':
     'No categories exist yet. Ask an administrator to create a category first.',
+  'course.create.forbiddenBody':
+    'Your account cannot create courses yet. Contact a site administrator if you need to teach here.',
+  'course.form.identityHeading': 'Course details',
+  'course.form.enrolHeading': 'Enrolment',
+  'course.settings.desc': 'Update the course details, its visibility, and how participants enrol.',
+  'course.manage.forbiddenBody': 'Only the instructors and managers of this course can open this page.',
   'course.field.code': 'Course code',
   'course.field.codePlaceholder': 'CS-101…',
   'course.field.codeHint': 'Uppercase letters, digits, or hyphens. Unique among active courses.',
@@ -193,6 +199,12 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.sectionDialog.visibleLabel': 'Show to students',
   'course.sectionDialog.expandSection': 'Expand section {title}',
   'course.sectionDialog.collapseSection': 'Collapse section {title}',
+  'course.sectionForm.createDesc':
+    'Sections group materials, assignments, and quizzes, for example by week or by topic.',
+  'course.sectionForm.editDesc': 'Change the title, summary, or visibility of this section.',
+  'course.sectionForm.notFoundTitle': 'Section not found',
+  'course.sectionForm.notFoundBody':
+    'This section may have been deleted. Go back to the course to see the latest list.',
   'course.sections.activityCountOne': '1 activity',
   'course.sections.activityCount': '{count} activities',
 
@@ -264,6 +276,11 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.participants.editConflict':
     'Changes were rejected, likely because the course has reached capacity.',
   'course.participants.editDesc': 'Update role or status for {name}.',
+  'course.participants.addDesc': 'Enrol a user who already has an account in this course.',
+  'course.participants.loadingOne': 'Loading participant…',
+  'course.participants.notFoundTitle': 'Participant not found',
+  'course.participants.notFoundBody':
+    'This user is no longer enrolled in the course. Go back to the participant list to see the latest data.',
 
   // Pagination & Common Form
   'pagination.navAria': 'List pagination',

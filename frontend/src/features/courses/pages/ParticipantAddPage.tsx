@@ -1,14 +1,19 @@
 import { useState } from 'react'
+import { useParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
+import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { Input, Select } from '../../../components/ui/index.ts'
 import { useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { useDebouncedValue } from '../../iam/hooks/useDebouncedValue.ts'
 import { useUsersQuery } from '../../iam/hooks/useIamQueries.ts'
+import { FormPage } from '../components/FormPage.tsx'
+import { FormPageUnavailable } from '../components/FormPageUnavailable.tsx'
+import { useManagedCourse } from '../hooks/useCourseFormAccess.ts'
 import { useEnrollmentMutations } from '../hooks/useEnrollmentQueries.ts'
 import type { CourseRole } from '../types.ts'
 import { getCourseRoleLabel, isCourseRole } from '../utils/format.ts'
-import { FormDialog } from './FormDialog.tsx'
+import { courseCrumb, courseRoute } from '../utils/routes.ts'
 
 const COURSE_ROLES: readonly CourseRole[] = ['student', 'teacher']
 
@@ -74,12 +79,12 @@ function UserSearchPicker({ value, error, onChange }: UserPickerProps) {
   )
 }
 
-export interface AddParticipantDialogProps {
+interface ParticipantAddFormProps {
   readonly courseId: string
-  readonly onClose: () => void
+  readonly breadcrumbs: readonly FormPageCrumb[]
 }
 
-export function AddParticipantDialog({ courseId, onClose }: AddParticipantDialogProps) {
+function ParticipantAddForm({ courseId, breadcrumbs }: ParticipantAddFormProps) {
   const { t, locale } = useI18n()
   const canSearchUsers = useHasCapability('user:read')
   const { create } = useEnrollmentMutations(courseId)
@@ -91,7 +96,7 @@ export function AddParticipantDialog({ courseId, onClose }: AddParticipantDialog
     label: getCourseRoleLabel(value, locale),
   }))
 
-  const submit = async () => {
+  const submit = async (): Promise<string> => {
     const id = userId.trim()
     if (!UUID_PATTERN.test(id)) {
       throw new ApiError(400, 'validation_failed', t('form.checkMarkedFields'), {
@@ -101,11 +106,16 @@ export function AddParticipantDialog({ courseId, onClose }: AddParticipantDialog
       })
     }
     await create.mutateAsync({ user_id: id, role_slug: role })
+    return courseRoute(courseId, 'participants')
   }
 
   return (
-    <FormDialog
+    <FormPage
       title={t('course.participants.addTitle')}
+      description={t('course.participants.addDesc')}
+      breadcrumbs={breadcrumbs}
+      fallbackPath={courseRoute(courseId, 'participants')}
+      isDirty={userId !== '' || role !== 'student'}
       submitLabel={t('course.participants.addSubmit')}
       pendingLabel={t('course.participants.adding')}
       errorByStatus={{
@@ -113,7 +123,6 @@ export function AddParticipantDialog({ courseId, onClose }: AddParticipantDialog
         409: t('course.participants.addConflict'),
       }}
       onSubmit={submit}
-      onClose={onClose}
     >
       {(errors) => (
         <>
@@ -132,20 +141,49 @@ export function AddParticipantDialog({ courseId, onClose }: AddParticipantDialog
               required
             />
           )}
-          <Select
-            label={t('course.participants.colRole')}
-            name="role_slug"
-            value={role}
-            onChange={(event) => {
-              if (isCourseRole(event.target.value)) {
-                setRole(event.target.value)
-              }
-            }}
-            options={roleOptions}
-            error={errors['role_slug']}
-          />
+          <div className="sm:max-w-xs">
+            <Select
+              label={t('course.participants.colRole')}
+              name="role_slug"
+              value={role}
+              onChange={(event) => {
+                if (isCourseRole(event.target.value)) {
+                  setRole(event.target.value)
+                }
+              }}
+              options={roleOptions}
+              error={errors['role_slug']}
+            />
+          </div>
         </>
       )}
-    </FormDialog>
+    </FormPage>
   )
+}
+
+export function ParticipantAddPage() {
+  const { t } = useI18n()
+  const { courseId = '' } = useParams()
+  const access = useManagedCourse(courseId)
+  const title = t('course.participants.addTitle')
+
+  if (access.unavailable !== undefined) {
+    return (
+      <FormPageUnavailable
+        title={title}
+        breadcrumbs={[{ label: title }]}
+        fallbackPath={courseRoute(courseId, 'participants')}
+        {...access.unavailable}
+      />
+    )
+  }
+
+  const { course } = access
+  const breadcrumbs: readonly FormPageCrumb[] = [
+    courseCrumb(course),
+    { label: t('course.tabParticipants'), to: courseRoute(course.id, 'participants') },
+    { label: title },
+  ]
+
+  return <ParticipantAddForm key={course.id} courseId={course.id} breadcrumbs={breadcrumbs} />
 }

@@ -135,7 +135,7 @@ function ItemRow({ item }: { readonly item: StudentGradeItem }) {
         <div className="space-y-1">
           <p className="font-medium break-words text-foreground">{item.title}</p>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
-            <span>{getSourceLabel(item.source_type, locale)}</span>
+            <span>{getSourceLabel(item.source_type, t)}</span>
             {item.graded_at !== undefined && (
               <span>
                 {t('gradebook.student.gradedAt')}{' '}

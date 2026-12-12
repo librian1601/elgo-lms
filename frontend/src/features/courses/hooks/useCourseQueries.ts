@@ -19,12 +19,17 @@ export const courseKeys = {
   enrollments: (courseId: string) => ['courses', 'enrollments', courseId] as const,
 }
 
-export function useCategoriesQuery(includeHidden = false) {
+/**
+ * `fresh` reads the list again on mount even when the cached copy is recent,
+ * for a form that must not start from an old copy.
+ */
+export function useCategoriesQuery(includeHidden = false, fresh = false) {
   const viewer = useViewerKey()
   return useQuery({
     queryKey: [...courseKeys.categories, viewer, includeHidden],
     queryFn: ({ signal }) => api.listCategories(includeHidden, { signal }),
     staleTime: 60_000,
+    refetchOnMount: fresh ? 'always' : true,
     retry: false,
   })
 }
