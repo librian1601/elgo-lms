@@ -209,12 +209,88 @@ func (d *fakeData) ListUserSummaryRecords(_ context.Context, ids []uuid.UUID) ([
 		}
 		records = append(records, SummaryRecord{
 			UserSummary: UserSummary{
-				ID: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName, IsActive: user.IsActive(),
+				ID: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
+				AvatarURL: AvatarURL(user.AvatarKey), IsActive: user.IsActive(),
 			},
 			EmailVisibility: user.EmailVisibility,
 		})
 	}
 	return records, nil
+}
+
+func (d *fakeData) SearchActiveUserSummaryRecords(_ context.Context, pattern string, excludeIDs []uuid.UUID,
+	viewerID uuid.UUID, seeAllEmails bool, limit, offset int32,
+) ([]SummaryRecord, int64, error) {
+	needle := strings.ToLower(strings.Trim(pattern, "%"))
+	var matched []SummaryRecord
+	for id, user := range d.users {
+		if d.deleted[id] || user.Suspended || slices.Contains(excludeIDs, id) {
+			continue
+		}
+		emailMatch := (seeAllEmails || user.EmailVisibility == EmailVisibleToEveryone || id == viewerID) &&
+			strings.Contains(strings.ToLower(user.Email), needle)
+		if !strings.Contains(strings.ToLower(user.Username), needle) &&
+			!strings.Contains(strings.ToLower(user.FullName), needle) &&
+			!emailMatch {
+			continue
+		}
+		matched = append(matched, SummaryRecord{
+			UserSummary: UserSummary{
+				ID: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
+				AvatarURL: AvatarURL(user.AvatarKey), IsActive: user.IsActive(),
+			},
+			EmailVisibility: user.EmailVisibility,
+		})
+	}
+	slices.SortFunc(matched, func(a, b SummaryRecord) int {
+		if c := strings.Compare(a.FullName, b.FullName); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Username, b.Username)
+	})
+	total := int64(len(matched))
+	start := min(int(offset), len(matched))
+	end := min(start+int(limit), len(matched))
+	return matched[start:end], total, nil
+}
+
+func (d *fakeData) SearchUserSummaryRecordsInSet(_ context.Context, ids []uuid.UUID, pattern string,
+	viewerID uuid.UUID, seeAllEmails bool, limit, offset int32,
+) ([]SummaryRecord, int64, error) {
+	needle := strings.ToLower(strings.Trim(pattern, "%"))
+	var matched []SummaryRecord
+	for _, id := range ids {
+		user, ok := d.users[id]
+		if !ok || d.deleted[id] {
+			continue
+		}
+		if needle != "" {
+			emailMatch := (seeAllEmails || user.EmailVisibility == EmailVisibleToEveryone || id == viewerID) &&
+				strings.Contains(strings.ToLower(user.Email), needle)
+			if !strings.Contains(strings.ToLower(user.Username), needle) &&
+				!strings.Contains(strings.ToLower(user.FullName), needle) &&
+				!emailMatch {
+				continue
+			}
+		}
+		matched = append(matched, SummaryRecord{
+			UserSummary: UserSummary{
+				ID: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
+				AvatarURL: AvatarURL(user.AvatarKey), IsActive: user.IsActive(),
+			},
+			EmailVisibility: user.EmailVisibility,
+		})
+	}
+	slices.SortFunc(matched, func(a, b SummaryRecord) int {
+		if c := strings.Compare(a.FullName, b.FullName); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Username, b.Username)
+	})
+	total := int64(len(matched))
+	start := min(int(offset), len(matched))
+	end := min(start+int(limit), len(matched))
+	return matched[start:end], total, nil
 }
 
 func (d *fakeData) SessionState(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (SessionState, error) {

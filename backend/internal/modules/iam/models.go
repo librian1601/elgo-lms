@@ -86,11 +86,12 @@ func DefaultProfile() UserProfile {
 // Service.ListUserSummaries, Email is empty when the user hides it from the
 // caller.
 type UserSummary struct {
-	ID       uuid.UUID
-	Email    string
-	Username string
-	FullName string
-	IsActive bool
+	ID        uuid.UUID
+	Email     string
+	Username  string
+	FullName  string
+	AvatarURL string
+	IsActive  bool
 }
 
 // SummaryRecord is a stored UserSummary, with the user's EmailVisibility.

@@ -2,82 +2,22 @@ import { useState } from 'react'
 import { useParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
-import { Input, Select } from '../../../components/ui/index.ts'
-import { useHasCapability } from '../../../core/auth/index.ts'
+import { Select } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { SingleCandidateAutocomplete } from '../../cohorts/components/CandidateAutocomplete.tsx'
 import { useDebouncedValue } from '../../iam/hooks/useDebouncedValue.ts'
-import { useUsersQuery } from '../../iam/hooks/useIamQueries.ts'
 import { FormPage } from '../components/FormPage.tsx'
 import { FormPageUnavailable } from '../components/FormPageUnavailable.tsx'
 import { useManagedCourse } from '../hooks/useCourseFormAccess.ts'
-import { useEnrollmentMutations } from '../hooks/useEnrollmentQueries.ts'
-import type { CourseRole } from '../types.ts'
+import {
+  useEnrollmentCandidatesQuery,
+  useEnrollmentMutations,
+} from '../hooks/useEnrollmentQueries.ts'
+import type { CourseRole, UserCandidate } from '../types.ts'
 import { getCourseRoleLabel, isCourseRole } from '../utils/format.ts'
 import { courseCrumb, courseRoute } from '../utils/routes.ts'
 
 const COURSE_ROLES: readonly CourseRole[] = ['student', 'teacher']
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-interface UserPickerProps {
-  readonly value: string
-  readonly error: string | undefined
-  readonly onChange: (userId: string) => void
-}
-
-/** Finds an account by name; needs the system-wide user:read permission. */
-function UserSearchPicker({ value, error, onChange }: UserPickerProps) {
-  const { t } = useI18n()
-  const [search, setSearch] = useState('')
-  const debounced = useDebouncedValue(search, 300)
-  const usersQuery = useUsersQuery({ search: debounced, limit: 20, offset: 0 })
-  const users = usersQuery.data?.items ?? []
-
-  return (
-    <>
-      <Input
-        label={t('course.participants.searchUserLabel')}
-        type="search"
-        name="user-search"
-        value={search}
-        onChange={(event) => {
-          setSearch(event.target.value)
-          onChange('')
-        }}
-        placeholder={t('course.participants.searchUserPlaceholder')}
-        autoComplete="off"
-        spellCheck={false}
-      />
-      <Select
-        label={t('course.participants.userLabel')}
-        name="user_id"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={
-          usersQuery.isFetching
-            ? t('course.participants.searchingUsers')
-            : users.length === 0
-              ? t('course.participants.noUserResults')
-              : t('course.participants.userSelectPlaceholder')
-        }
-        options={users.map((user) => ({
-          value: user.id,
-          label: `${user.full_name} (@${user.username})${
-            user.is_active ? '' : t('course.participants.inactiveSuffix')
-          }`,
-          disabled: !user.is_active,
-        }))}
-        hint={
-          (usersQuery.data?.total ?? 0) > users.length
-            ? t('course.participants.first20Hint')
-            : undefined
-        }
-        error={usersQuery.isError ? t('course.participants.searchUsersFailed') : error}
-        required
-      />
-    </>
-  )
-}
 
 interface ParticipantAddFormProps {
   readonly courseId: string
@@ -86,10 +26,13 @@ interface ParticipantAddFormProps {
 
 function ParticipantAddForm({ courseId, breadcrumbs }: ParticipantAddFormProps) {
   const { t, locale } = useI18n()
-  const canSearchUsers = useHasCapability('user:read')
   const { create } = useEnrollmentMutations(courseId)
-  const [userId, setUserId] = useState('')
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search, 250)
+  const [selected, setSelected] = useState<UserCandidate | null>(null)
   const [role, setRole] = useState<CourseRole>('student')
+
+  const candidatesQuery = useEnrollmentCandidatesQuery(courseId, debouncedSearch)
 
   const roleOptions = COURSE_ROLES.map((value) => ({
     value,
@@ -97,15 +40,12 @@ function ParticipantAddForm({ courseId, breadcrumbs }: ParticipantAddFormProps) 
   }))
 
   const submit = async (): Promise<string> => {
-    const id = userId.trim()
-    if (!UUID_PATTERN.test(id)) {
+    if (selected === null) {
       throw new ApiError(400, 'validation_failed', t('form.checkMarkedFields'), {
-        user_id: canSearchUsers
-          ? t('course.participants.selectUserPrompt')
-          : t('course.participants.userIdInvalid'),
+        user_id: t('course.participants.selectCandidatePrompt'),
       })
     }
-    await create.mutateAsync({ user_id: id, role_slug: role })
+    await create.mutateAsync({ user_id: selected.id, role_slug: role })
     return courseRoute(courseId, 'participants')
   }
 
@@ -115,7 +55,7 @@ function ParticipantAddForm({ courseId, breadcrumbs }: ParticipantAddFormProps) 
       description={t('course.participants.addDesc')}
       breadcrumbs={breadcrumbs}
       fallbackPath={courseRoute(courseId, 'participants')}
-      isDirty={userId !== '' || role !== 'student'}
+      isDirty={selected !== null || search.trim() !== '' || role !== 'student'}
       submitLabel={t('course.participants.addSubmit')}
       pendingLabel={t('course.participants.adding')}
       errorByStatus={{
@@ -126,21 +66,20 @@ function ParticipantAddForm({ courseId, breadcrumbs }: ParticipantAddFormProps) 
     >
       {(errors) => (
         <>
-          {canSearchUsers ? (
-            <UserSearchPicker value={userId} error={errors['user_id']} onChange={setUserId} />
-          ) : (
-            <Input
-              label={t('course.participants.userIdLabel')}
-              name="user_id"
-              value={userId}
-              onChange={(event) => setUserId(event.target.value)}
-              hint={t('course.participants.userIdHint')}
-              error={errors['user_id']}
-              autoComplete="off"
-              spellCheck={false}
-              required
-            />
-          )}
+          <SingleCandidateAutocomplete
+            label={t('course.participants.userLabel')}
+            placeholder={t('candidates.searchPlaceholder')}
+            query={search}
+            onQueryChange={setSearch}
+            candidates={candidatesQuery.data?.items ?? []}
+            total={candidatesQuery.data?.total ?? 0}
+            isFetching={candidatesQuery.isFetching}
+            error={candidatesQuery.isError ? candidatesQuery.error : null}
+            selected={selected}
+            onSelect={setSelected}
+            fieldError={errors['user_id']}
+            required
+          />
           <div className="sm:max-w-xs">
             <Select
               label={t('course.participants.colRole')}

@@ -59,6 +59,8 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/auth/login", echo)
 	limited.Post("/api/v1/courses/{id}/enrol", echo)
 	limited.Post("/api/v1/auth/refresh", echo)
+	limited.Get("/api/v1/courses/{courseId}/enrolments/candidates", echo)
+	limited.Get("/api/v1/cohorts/{id}/candidates", echo)
 	return router
 }
 
@@ -227,4 +229,37 @@ func TestRateLimitLoginTrustedProxies(t *testing.T) {
 	if rec := postWithXFF(trustedHandler, "10.0.0.5:4002", "198.51.100.20", `{"login":"ana"}`); rec.Code != http.StatusOK {
 		t.Fatalf("client B behind proxy = %d", rec.Code)
 	}
+}
+
+func TestRateLimitCandidateSearch(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // CandidateSearch = 2/min
+	userID := uuid.New()
+	courseID := uuid.New()
+	cohortID := uuid.New()
+	handler := limitedRouter(limits, userID)
+
+	getReq := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	coursePath := "/api/v1/courses/" + courseID.String() + "/enrolments/candidates?q=an"
+	for range 2 {
+		if rec := getReq(coursePath); rec.Code != http.StatusOK {
+			t.Fatalf("course candidate attempt = %d, want 200", rec.Code)
+		}
+	}
+	assertRateLimited(t, getReq(coursePath))
+
+	// Cohort candidate search has its own bucket keyed by cohort ID.
+	cohortPath := "/api/v1/cohorts/" + cohortID.String() + "/candidates?q=an"
+	for range 2 {
+		if rec := getReq(cohortPath); rec.Code != http.StatusOK {
+			t.Fatalf("cohort candidate attempt = %d, want 200", rec.Code)
+		}
+	}
+	assertRateLimited(t, getReq(cohortPath))
 }

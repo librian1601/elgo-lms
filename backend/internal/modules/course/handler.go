@@ -398,6 +398,34 @@ func (h *Handler) DeleteEnrollment(ctx context.Context, request generated.Delete
 	return generated.DeleteEnrollment204Response{}, nil
 }
 
+// SearchEnrollmentCandidates implements generated.StrictServerInterface.
+func (h *Handler) SearchEnrollmentCandidates(ctx context.Context, request generated.SearchEnrollmentCandidatesRequestObject) (generated.SearchEnrollmentCandidatesResponseObject, error) {
+	actorID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	limit := valueOr(request.Params.Limit, maxCandidatePageSize)
+	offset := valueOr(request.Params.Offset, 0)
+	query := valueOr(request.Params.Q, "")
+	candidates, total, err := h.service.SearchEnrollmentCandidates(ctx, actorID, request.CourseId, query, limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]generated.UserCandidate, len(candidates))
+	for i, c := range candidates {
+		items[i] = generated.UserCandidate{
+			Id:        c.ID,
+			Username:  c.Username,
+			FullName:  c.FullName,
+			Email:     optionalString(c.Email),
+			AvatarUrl: optionalString(c.AvatarURL),
+		}
+	}
+	return generated.SearchEnrollmentCandidates200JSONResponse{
+		Items: items, Total: total, Limit: limit, Offset: offset,
+	}, nil
+}
+
 // ---- helpers ----
 
 func caller(ctx context.Context) (uuid.UUID, error) {
@@ -501,22 +529,21 @@ func enrollmentResponse(e EnrollmentDetail) generated.Enrollment {
 	response := generated.Enrollment{
 		Id: e.ID, CourseId: e.CourseID, UserId: e.UserID,
 		RoleSlug: generated.CourseRole(e.RoleSlug), Status: generated.EnrollmentStatus(e.Status),
-		EnrolMethod: generated.EnrolMethod(e.EnrolMethod), EnrolledBy: e.EnrolledBy,
-		CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
+		EnrolMethod: generated.EnrolMethod(e.EnrolMethod), CohortSyncId: e.CohortSyncID,
+		EnrolledBy: e.EnrolledBy, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
 	}
 	if e.User != nil {
 		response.User = &generated.Participant{
-			Id: e.User.ID, Username: e.User.Username, FullName: e.User.FullName, Email: participantEmail(e.User.Email),
+			Id: e.User.ID, Username: e.User.Username, FullName: e.User.FullName,
+			Email: optionalString(e.User.Email), AvatarUrl: optionalString(e.User.AvatarURL),
 		}
 	}
 	return response
 }
 
-// participantEmail is the email of a participant, left out when its user
-// hides it from the caller (iam gives it empty then).
-func participantEmail(email string) *string {
-	if email == "" {
+func optionalString(s string) *string {
+	if s == "" {
 		return nil
 	}
-	return &email
+	return &s
 }

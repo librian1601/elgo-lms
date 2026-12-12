@@ -557,3 +557,81 @@ func (q *racingQuerier) BulkCreateUsers(ctx context.Context, users []User) ([]uu
 	}
 	return q.Querier.BulkCreateUsers(ctx, filtered)
 }
+
+type fakeCohortResolver struct {
+	cohorts   map[string]ResolvedCohort
+	forbidden map[uuid.UUID]bool
+	added     map[uuid.UUID][]uuid.UUID
+}
+
+func (f *fakeCohortResolver) ResolveByIDNumbers(_ context.Context, idNumbers []string) (map[string]ResolvedCohort, error) {
+	out := map[string]ResolvedCohort{}
+	for _, raw := range idNumbers {
+		key := strings.ToLower(strings.TrimSpace(raw))
+		if rc, ok := f.cohorts[key]; ok {
+			out[key] = rc
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeCohortResolver) CanManage(_ context.Context, _ uuid.UUID, c ResolvedCohort) (bool, error) {
+	return !f.forbidden[c.ID], nil
+}
+
+func (f *fakeCohortResolver) AddImportedMembers(_ context.Context, _, cohortID uuid.UUID, userIDs []uuid.UUID) error {
+	if f.added == nil {
+		f.added = map[uuid.UUID][]uuid.UUID{}
+	}
+	f.added[cohortID] = append(f.added[cohortID], userIDs...)
+	return nil
+}
+
+func TestUserImportCohortValidationAndAssignment(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	allowedID := uuid.New()
+	forbiddenID := uuid.New()
+	cohorts := &fakeCohortResolver{
+		cohorts: map[string]ResolvedCohort{
+			"2026-ipa": {ID: allowedID, IDNumber: "2026-IPA", Scope: "system"},
+			"secret":   {ID: forbiddenID, IDNumber: "secret", Scope: "category"},
+		},
+		forbidden: map[uuid.UUID]bool{forbiddenID: true},
+	}
+	f.service.SetCohorts(cohorts)
+
+	csvBody := strings.Join([]string{
+		"username,firstname,lastname,email,password,role,cohort",
+		"valid1,Val,One,valid1@example.com,Password123!,student,2026-ipa",
+		"valid2,Val,Two,valid2@example.com,Password123!,student,2026-IPA",
+		"unknownc,Unk,Coh,unk@example.com,Password123!,student,does-not-exist",
+		"forbidc,Forb,Coh,forb@example.com,Password123!,student,secret",
+	}, "\n")
+
+	preview, err := f.service.PreviewUserImport(t.Context(), f.adminID, strings.NewReader(csvBody))
+	if err != nil {
+		t.Fatalf("PreviewUserImport: %v", err)
+	}
+	if preview.ValidRows != 2 || preview.ErrorRows != 2 {
+		t.Fatalf("preview = %+v", preview)
+	}
+	if preview.Rows[2].ErrorCode != ImportErrUnknownCohort || preview.Rows[3].ErrorCode != ImportErrForbiddenCohort {
+		t.Errorf("preview cohort error codes = %+v", preview.Rows[2:])
+	}
+
+	res, err := f.service.ExecuteUserImport(t.Context(), f.adminID, strings.NewReader(csvBody))
+	if err != nil {
+		t.Fatalf("ExecuteUserImport: %v", err)
+	}
+	if res.CreatedRows != 2 || res.FailedRows != 2 || res.SkippedRows != 0 {
+		t.Fatalf("execute = %+v", res)
+	}
+	if len(cohorts.added[allowedID]) != 2 {
+		t.Errorf("added to allowed cohort = %v, want 2 user IDs", cohorts.added[allowedID])
+	}
+	if len(cohorts.added[forbiddenID]) != 0 {
+		t.Errorf("forbidden cohort unexpectedly received members: %v", cohorts.added[forbiddenID])
+	}
+}

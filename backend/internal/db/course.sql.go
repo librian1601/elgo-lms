@@ -291,31 +291,34 @@ func (q *Queries) CreateCourse(ctx context.Context, arg CreateCourseParams) (Cre
 }
 
 const createEnrollment = `-- name: CreateEnrollment :one
-INSERT INTO enrollments (id, course_id, user_id, role_slug, status, enrol_method, enrolled_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, course_id, user_id, role_slug, status, enrol_method, enrolled_by, created_at, updated_at
+INSERT INTO enrollments (id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+          created_at, updated_at
 `
 
 type CreateEnrollmentParams struct {
-	ID          uuid.UUID  `json:"id"`
-	CourseID    uuid.UUID  `json:"course_id"`
-	UserID      uuid.UUID  `json:"user_id"`
-	RoleSlug    string     `json:"role_slug"`
-	Status      string     `json:"status"`
-	EnrolMethod string     `json:"enrol_method"`
-	EnrolledBy  *uuid.UUID `json:"enrolled_by"`
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
 }
 
 type CreateEnrollmentRow struct {
-	ID          uuid.UUID  `json:"id"`
-	CourseID    uuid.UUID  `json:"course_id"`
-	UserID      uuid.UUID  `json:"user_id"`
-	RoleSlug    string     `json:"role_slug"`
-	Status      string     `json:"status"`
-	EnrolMethod string     `json:"enrol_method"`
-	EnrolledBy  *uuid.UUID `json:"enrolled_by"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) CreateEnrollment(ctx context.Context, arg CreateEnrollmentParams) (CreateEnrollmentRow, error) {
@@ -326,6 +329,7 @@ func (q *Queries) CreateEnrollment(ctx context.Context, arg CreateEnrollmentPara
 		arg.RoleSlug,
 		arg.Status,
 		arg.EnrolMethod,
+		arg.CohortSyncID,
 		arg.EnrolledBy,
 	)
 	var i CreateEnrollmentRow
@@ -336,6 +340,7 @@ func (q *Queries) CreateEnrollment(ctx context.Context, arg CreateEnrollmentPara
 		&i.RoleSlug,
 		&i.Status,
 		&i.EnrolMethod,
+		&i.CohortSyncID,
 		&i.EnrolledBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -556,8 +561,8 @@ func (q *Queries) GetCourseCategoryID(ctx context.Context, id uuid.UUID) (uuid.U
 }
 
 const getEnrollment = `-- name: GetEnrollment :one
-SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.enrolled_by,
-       e.created_at, e.updated_at
+SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
+       e.enrolled_by, e.created_at, e.updated_at
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.id = $1 AND e.course_id = $2
@@ -569,15 +574,16 @@ type GetEnrollmentParams struct {
 }
 
 type GetEnrollmentRow struct {
-	ID          uuid.UUID  `json:"id"`
-	CourseID    uuid.UUID  `json:"course_id"`
-	UserID      uuid.UUID  `json:"user_id"`
-	RoleSlug    string     `json:"role_slug"`
-	Status      string     `json:"status"`
-	EnrolMethod string     `json:"enrol_method"`
-	EnrolledBy  *uuid.UUID `json:"enrolled_by"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error) {
@@ -590,6 +596,7 @@ func (q *Queries) GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (G
 		&i.RoleSlug,
 		&i.Status,
 		&i.EnrolMethod,
+		&i.CohortSyncID,
 		&i.EnrolledBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -598,8 +605,8 @@ func (q *Queries) GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (G
 }
 
 const getEnrollmentByUser = `-- name: GetEnrollmentByUser :one
-SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.enrolled_by,
-       e.created_at, e.updated_at
+SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
+       e.enrolled_by, e.created_at, e.updated_at
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = $1 AND e.user_id = $2
@@ -611,15 +618,16 @@ type GetEnrollmentByUserParams struct {
 }
 
 type GetEnrollmentByUserRow struct {
-	ID          uuid.UUID  `json:"id"`
-	CourseID    uuid.UUID  `json:"course_id"`
-	UserID      uuid.UUID  `json:"user_id"`
-	RoleSlug    string     `json:"role_slug"`
-	Status      string     `json:"status"`
-	EnrolMethod string     `json:"enrol_method"`
-	EnrolledBy  *uuid.UUID `json:"enrolled_by"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) GetEnrollmentByUser(ctx context.Context, arg GetEnrollmentByUserParams) (GetEnrollmentByUserRow, error) {
@@ -632,6 +640,7 @@ func (q *Queries) GetEnrollmentByUser(ctx context.Context, arg GetEnrollmentByUs
 		&i.RoleSlug,
 		&i.Status,
 		&i.EnrolMethod,
+		&i.CohortSyncID,
 		&i.EnrolledBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -956,10 +965,37 @@ func (q *Queries) ListCourses(ctx context.Context, arg ListCoursesParams) ([]Lis
 	return items, nil
 }
 
+const listEnrolledUserIDs = `-- name: ListEnrolledUserIDs :many
+SELECT e.user_id
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = $1
+`
+
+func (q *Queries) ListEnrolledUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listEnrolledUserIDs, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEnrollments = `-- name: ListEnrollments :many
 
-SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.enrolled_by,
-       e.created_at, e.updated_at
+SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
+       e.enrolled_by, e.created_at, e.updated_at
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = $1
@@ -974,15 +1010,16 @@ type ListEnrollmentsParams struct {
 }
 
 type ListEnrollmentsRow struct {
-	ID          uuid.UUID  `json:"id"`
-	CourseID    uuid.UUID  `json:"course_id"`
-	UserID      uuid.UUID  `json:"user_id"`
-	RoleSlug    string     `json:"role_slug"`
-	Status      string     `json:"status"`
-	EnrolMethod string     `json:"enrol_method"`
-	EnrolledBy  *uuid.UUID `json:"enrolled_by"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 // Enrollments -----------------------------------------------------------------
@@ -1002,6 +1039,127 @@ func (q *Queries) ListEnrollments(ctx context.Context, arg ListEnrollmentsParams
 			&i.RoleSlug,
 			&i.Status,
 			&i.EnrolMethod,
+			&i.CohortSyncID,
+			&i.EnrolledBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEnrollmentsByCohortSync = `-- name: ListEnrollmentsByCohortSync :many
+SELECT id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+       created_at, updated_at
+FROM enrollments
+WHERE course_id = $1
+  AND enrol_method = 'cohort_sync'
+  AND cohort_sync_id = $2::uuid
+ORDER BY created_at, id
+`
+
+type ListEnrollmentsByCohortSyncParams struct {
+	CourseID     uuid.UUID `json:"course_id"`
+	CohortSyncID uuid.UUID `json:"cohort_sync_id"`
+}
+
+type ListEnrollmentsByCohortSyncRow struct {
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) ListEnrollmentsByCohortSync(ctx context.Context, arg ListEnrollmentsByCohortSyncParams) ([]ListEnrollmentsByCohortSyncRow, error) {
+	rows, err := q.db.Query(ctx, listEnrollmentsByCohortSync, arg.CourseID, arg.CohortSyncID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEnrollmentsByCohortSyncRow{}
+	for rows.Next() {
+		var i ListEnrollmentsByCohortSyncRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.UserID,
+			&i.RoleSlug,
+			&i.Status,
+			&i.EnrolMethod,
+			&i.CohortSyncID,
+			&i.EnrolledBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEnrollmentsByCohortSyncAndUsers = `-- name: ListEnrollmentsByCohortSyncAndUsers :many
+SELECT id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+       created_at, updated_at
+FROM enrollments
+WHERE course_id = $1
+  AND enrol_method = 'cohort_sync'
+  AND cohort_sync_id = $2::uuid
+  AND user_id = ANY($3::uuid[])
+ORDER BY created_at, id
+`
+
+type ListEnrollmentsByCohortSyncAndUsersParams struct {
+	CourseID     uuid.UUID   `json:"course_id"`
+	CohortSyncID uuid.UUID   `json:"cohort_sync_id"`
+	UserIds      []uuid.UUID `json:"user_ids"`
+}
+
+type ListEnrollmentsByCohortSyncAndUsersRow struct {
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) ListEnrollmentsByCohortSyncAndUsers(ctx context.Context, arg ListEnrollmentsByCohortSyncAndUsersParams) ([]ListEnrollmentsByCohortSyncAndUsersRow, error) {
+	rows, err := q.db.Query(ctx, listEnrollmentsByCohortSyncAndUsers, arg.CourseID, arg.CohortSyncID, arg.UserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEnrollmentsByCohortSyncAndUsersRow{}
+	for rows.Next() {
+		var i ListEnrollmentsByCohortSyncAndUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.UserID,
+			&i.RoleSlug,
+			&i.Status,
+			&i.EnrolMethod,
+			&i.CohortSyncID,
 			&i.EnrolledBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -1280,6 +1438,61 @@ func (q *Queries) LockCourse(ctx context.Context, id uuid.UUID) (LockCourseRow, 
 	return i, err
 }
 
+const reassignCohortSyncEnrollment = `-- name: ReassignCohortSyncEnrollment :one
+UPDATE enrollments
+SET cohort_sync_id = $1::uuid,
+    role_slug = $2,
+    updated_at = NOW()
+WHERE id = $3
+  AND course_id = $4
+  AND enrol_method = 'cohort_sync'
+RETURNING id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+          created_at, updated_at
+`
+
+type ReassignCohortSyncEnrollmentParams struct {
+	NewCohortSyncID uuid.UUID `json:"new_cohort_sync_id"`
+	RoleSlug        string    `json:"role_slug"`
+	ID              uuid.UUID `json:"id"`
+	CourseID        uuid.UUID `json:"course_id"`
+}
+
+type ReassignCohortSyncEnrollmentRow struct {
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) ReassignCohortSyncEnrollment(ctx context.Context, arg ReassignCohortSyncEnrollmentParams) (ReassignCohortSyncEnrollmentRow, error) {
+	row := q.db.QueryRow(ctx, reassignCohortSyncEnrollment,
+		arg.NewCohortSyncID,
+		arg.RoleSlug,
+		arg.ID,
+		arg.CourseID,
+	)
+	var i ReassignCohortSyncEnrollmentRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.UserID,
+		&i.RoleSlug,
+		&i.Status,
+		&i.EnrolMethod,
+		&i.CohortSyncID,
+		&i.EnrolledBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const reorderSections = `-- name: ReorderSections :execrows
 UPDATE course_sections
 SET position = array_position($1::uuid[], id) - 1, updated_at = NOW()
@@ -1475,7 +1688,8 @@ const updateEnrollment = `-- name: UpdateEnrollment :one
 UPDATE enrollments
 SET role_slug = $1, status = $2, updated_at = NOW()
 WHERE id = $3 AND course_id = $4
-RETURNING id, course_id, user_id, role_slug, status, enrol_method, enrolled_by, created_at, updated_at
+RETURNING id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+          created_at, updated_at
 `
 
 type UpdateEnrollmentParams struct {
@@ -1486,15 +1700,16 @@ type UpdateEnrollmentParams struct {
 }
 
 type UpdateEnrollmentRow struct {
-	ID          uuid.UUID  `json:"id"`
-	CourseID    uuid.UUID  `json:"course_id"`
-	UserID      uuid.UUID  `json:"user_id"`
-	RoleSlug    string     `json:"role_slug"`
-	Status      string     `json:"status"`
-	EnrolMethod string     `json:"enrol_method"`
-	EnrolledBy  *uuid.UUID `json:"enrolled_by"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) UpdateEnrollment(ctx context.Context, arg UpdateEnrollmentParams) (UpdateEnrollmentRow, error) {
@@ -1512,6 +1727,7 @@ func (q *Queries) UpdateEnrollment(ctx context.Context, arg UpdateEnrollmentPara
 		&i.RoleSlug,
 		&i.Status,
 		&i.EnrolMethod,
+		&i.CohortSyncID,
 		&i.EnrolledBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,

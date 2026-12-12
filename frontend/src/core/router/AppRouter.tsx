@@ -186,6 +186,21 @@ const UserRolesPage = lazy(async () => {
   return { default: module.UserRolesPage }
 })
 
+const CohortsPage = lazy(async () => {
+  const module = await import('../../features/cohorts/pages/CohortsPage.tsx')
+  return { default: module.CohortsPage }
+})
+
+const CohortFormPage = lazy(async () => {
+  const module = await import('../../features/cohorts/pages/CohortFormPage.tsx')
+  return { default: module.CohortFormPage }
+})
+
+const CohortMembersPage = lazy(async () => {
+  const module = await import('../../features/cohorts/pages/CohortMembersPage.tsx')
+  return { default: module.CohortMembersPage }
+})
+
 const CategoriesPage = lazy(async () => {
   const module = await import('../../features/courses/pages/CategoriesPage.tsx')
   return { default: module.CategoriesPage }
@@ -577,6 +592,51 @@ const router = createBrowserRouter(
                       <UserRolesPage />
                     </Suspense>
                   </RequireCapability>
+                }
+              />
+            </Route>
+            <Route
+              path="cohorts"
+              element={
+                <RequireAnyCapability capabilities={['cohort:view', 'cohort:manage']}>
+                  <Outlet />
+                </RequireAnyCapability>
+              }
+            >
+              <Route
+                index
+                element={
+                  <Suspense fallback={<WorkspaceFallback />}>
+                    <CohortsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="new"
+                element={
+                  <RequireCapability capability="cohort:manage">
+                    <Suspense fallback={<FormFallback />}>
+                      <CohortFormPage />
+                    </Suspense>
+                  </RequireCapability>
+                }
+              />
+              <Route
+                path=":cohortId/edit"
+                element={
+                  <RequireCapability capability="cohort:manage">
+                    <Suspense fallback={<FormFallback />}>
+                      <CohortFormPage />
+                    </Suspense>
+                  </RequireCapability>
+                }
+              />
+              <Route
+                path=":cohortId/members"
+                element={
+                  <Suspense fallback={<WorkspaceFallback />}>
+                    <CohortMembersPage />
+                  </Suspense>
                 }
               />
             </Route>

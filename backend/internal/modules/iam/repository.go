@@ -387,14 +387,89 @@ func (s queries) ListUserSummaryRecords(ctx context.Context, ids []uuid.UUID) ([
 	}
 	records := make([]SummaryRecord, len(rows))
 	for i, row := range rows {
-		records[i] = SummaryRecord{
-			UserSummary: UserSummary{
-				ID: row.ID, Email: row.Email, Username: row.Username, FullName: row.FullName, IsActive: row.IsActive,
-			},
-			EmailVisibility: row.EmailVisibility,
-		}
+		records[i] = summaryRecordFrom(row)
 	}
 	return records, nil
+}
+
+func summaryRecordFrom(row sqlcdb.ListUserSummariesRow) SummaryRecord {
+	return SummaryRecord{
+		UserSummary: UserSummary{
+			ID:        row.ID,
+			Email:     row.Email,
+			Username:  row.Username,
+			FullName:  row.FullName,
+			AvatarURL: AvatarURL(deref(row.AvatarStorageKey)),
+			IsActive:  row.IsActive,
+		},
+		EmailVisibility: row.EmailVisibility,
+	}
+}
+
+func (s queries) SearchActiveUserSummaryRecords(ctx context.Context, pattern string, excludeIDs []uuid.UUID,
+	viewerID uuid.UUID, seeAllEmails bool, limit, offset int32,
+) ([]SummaryRecord, int64, error) {
+	if excludeIDs == nil {
+		excludeIDs = []uuid.UUID{}
+	}
+	rows, err := s.q.SearchActiveUserSummaries(ctx, sqlcdb.SearchActiveUserSummariesParams{
+		ExcludeIds:    excludeIDs,
+		SearchPattern: pattern,
+		SeeAllEmails:  seeAllEmails,
+		ViewerID:      viewerID,
+		PageLimit:     limit,
+		PageOffset:    offset,
+	})
+	if err != nil {
+		return nil, 0, translate("SearchActiveUserSummaries", err)
+	}
+	total, err := s.q.CountActiveUserSummaries(ctx, sqlcdb.CountActiveUserSummariesParams{
+		ExcludeIds:    excludeIDs,
+		SearchPattern: pattern,
+		SeeAllEmails:  seeAllEmails,
+		ViewerID:      viewerID,
+	})
+	if err != nil {
+		return nil, 0, translate("SearchActiveUserSummaries", err)
+	}
+	records := make([]SummaryRecord, len(rows))
+	for i, row := range rows {
+		records[i] = summaryRecordFrom(sqlcdb.ListUserSummariesRow(row))
+	}
+	return records, total, nil
+}
+
+func (s queries) SearchUserSummaryRecordsInSet(ctx context.Context, ids []uuid.UUID, pattern string,
+	viewerID uuid.UUID, seeAllEmails bool, limit, offset int32,
+) ([]SummaryRecord, int64, error) {
+	if len(ids) == 0 {
+		return []SummaryRecord{}, 0, nil
+	}
+	rows, err := s.q.SearchUserSummariesInSet(ctx, sqlcdb.SearchUserSummariesInSetParams{
+		Ids:           ids,
+		SearchPattern: pattern,
+		SeeAllEmails:  seeAllEmails,
+		ViewerID:      viewerID,
+		PageLimit:     limit,
+		PageOffset:    offset,
+	})
+	if err != nil {
+		return nil, 0, translate("SearchUserSummariesInSet", err)
+	}
+	total, err := s.q.CountUserSummariesInSet(ctx, sqlcdb.CountUserSummariesInSetParams{
+		Ids:           ids,
+		SearchPattern: pattern,
+		SeeAllEmails:  seeAllEmails,
+		ViewerID:      viewerID,
+	})
+	if err != nil {
+		return nil, 0, translate("SearchUserSummariesInSet", err)
+	}
+	records := make([]SummaryRecord, len(rows))
+	for i, row := range rows {
+		records[i] = summaryRecordFrom(sqlcdb.ListUserSummariesRow(row))
+	}
+	return records, total, nil
 }
 
 // GrantCourseRole assigns a role in a course context, inside the transaction of

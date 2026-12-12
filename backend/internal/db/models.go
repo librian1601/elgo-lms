@@ -99,6 +99,28 @@ type Category struct {
 	DeletedAt   *time.Time `json:"deleted_at"`
 }
 
+type Cohort struct {
+	ID          uuid.UUID  `json:"id"`
+	Name        string     `json:"name"`
+	IDNumber    *string    `json:"id_number"`
+	Description string     `json:"description"`
+	Scope       string     `json:"scope"`
+	CategoryID  *uuid.UUID `json:"category_id"`
+	Visible     bool       `json:"visible"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	Metadata    []byte     `json:"metadata"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+}
+
+type CohortMember struct {
+	CohortID uuid.UUID  `json:"cohort_id"`
+	UserID   uuid.UUID  `json:"user_id"`
+	AddedBy  *uuid.UUID `json:"added_by"`
+	AddedAt  time.Time  `json:"added_at"`
+}
+
 type Course struct {
 	ID               uuid.UUID  `json:"id"`
 	CategoryID       uuid.UUID  `json:"category_id"`
@@ -118,6 +140,16 @@ type Course struct {
 	DeletedAt        *time.Time `json:"deleted_at"`
 }
 
+type CourseCohortSync struct {
+	ID        uuid.UUID  `json:"id"`
+	CourseID  uuid.UUID  `json:"course_id"`
+	CohortID  uuid.UUID  `json:"cohort_id"`
+	RoleSlug  string     `json:"role_slug"`
+	CreatedBy *uuid.UUID `json:"created_by"`
+	Metadata  []byte     `json:"metadata"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
 type CourseSection struct {
 	ID        uuid.UUID `json:"id"`
 	CourseID  uuid.UUID `json:"course_id"`
@@ -131,16 +163,17 @@ type CourseSection struct {
 }
 
 type Enrollment struct {
-	ID          uuid.UUID  `json:"id"`
-	CourseID    uuid.UUID  `json:"course_id"`
-	UserID      uuid.UUID  `json:"user_id"`
-	RoleSlug    string     `json:"role_slug"`
-	Status      string     `json:"status"`
-	EnrolMethod string     `json:"enrol_method"`
-	EnrolledBy  *uuid.UUID `json:"enrolled_by"`
-	Metadata    []byte     `json:"metadata"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	ID           uuid.UUID  `json:"id"`
+	CourseID     uuid.UUID  `json:"course_id"`
+	UserID       uuid.UUID  `json:"user_id"`
+	RoleSlug     string     `json:"role_slug"`
+	Status       string     `json:"status"`
+	EnrolMethod  string     `json:"enrol_method"`
+	EnrolledBy   *uuid.UUID `json:"enrolled_by"`
+	Metadata     []byte     `json:"metadata"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
 }
 
 type GradeCategory struct {

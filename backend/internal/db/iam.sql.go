@@ -126,6 +126,76 @@ func (q *Queries) BulkCreateUsers(ctx context.Context, arg BulkCreateUsersParams
 	return items, nil
 }
 
+const countActiveUserSummaries = `-- name: CountActiveUserSummaries :one
+SELECT COUNT(*)
+FROM users
+WHERE deleted_at IS NULL
+  AND NOT suspended
+  AND NOT (id = ANY($1::uuid[]))
+  AND (
+      username ILIKE $2::text
+      OR full_name ILIKE $2::text
+      OR (
+          ($3::boolean OR email_visibility = 'everyone' OR id = $4)
+          AND email ILIKE $2::text
+      )
+  )
+`
+
+type CountActiveUserSummariesParams struct {
+	ExcludeIds    []uuid.UUID `json:"exclude_ids"`
+	SearchPattern string      `json:"search_pattern"`
+	SeeAllEmails  bool        `json:"see_all_emails"`
+	ViewerID      uuid.UUID   `json:"viewer_id"`
+}
+
+func (q *Queries) CountActiveUserSummaries(ctx context.Context, arg CountActiveUserSummariesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countActiveUserSummaries,
+		arg.ExcludeIds,
+		arg.SearchPattern,
+		arg.SeeAllEmails,
+		arg.ViewerID,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countUserSummariesInSet = `-- name: CountUserSummariesInSet :one
+SELECT COUNT(*)
+FROM users
+WHERE id = ANY($1::uuid[])
+  AND deleted_at IS NULL
+  AND (
+      $2::text = ''
+      OR username ILIKE $2::text
+      OR full_name ILIKE $2::text
+      OR (
+          ($3::boolean OR email_visibility = 'everyone' OR id = $4)
+          AND email ILIKE $2::text
+      )
+  )
+`
+
+type CountUserSummariesInSetParams struct {
+	Ids           []uuid.UUID `json:"ids"`
+	SearchPattern string      `json:"search_pattern"`
+	SeeAllEmails  bool        `json:"see_all_emails"`
+	ViewerID      uuid.UUID   `json:"viewer_id"`
+}
+
+func (q *Queries) CountUserSummariesInSet(ctx context.Context, arg CountUserSummariesInSetParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countUserSummariesInSet,
+		arg.Ids,
+		arg.SearchPattern,
+		arg.SeeAllEmails,
+		arg.ViewerID,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsers = `-- name: CountUsers :one
 SELECT COUNT(*)
 FROM users
@@ -846,18 +916,19 @@ func (q *Queries) ListUserRoleAssignments(ctx context.Context, userID uuid.UUID)
 }
 
 const listUserSummaries = `-- name: ListUserSummaries :many
-SELECT id, email, username, full_name, is_active, email_visibility
+SELECT id, email, username, full_name, is_active, email_visibility, avatar_storage_key
 FROM users
 WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
 `
 
 type ListUserSummariesRow struct {
-	ID              uuid.UUID `json:"id"`
-	Email           string    `json:"email"`
-	Username        string    `json:"username"`
-	FullName        string    `json:"full_name"`
-	IsActive        bool      `json:"is_active"`
-	EmailVisibility string    `json:"email_visibility"`
+	ID               uuid.UUID `json:"id"`
+	Email            string    `json:"email"`
+	Username         string    `json:"username"`
+	FullName         string    `json:"full_name"`
+	IsActive         bool      `json:"is_active"`
+	EmailVisibility  string    `json:"email_visibility"`
+	AvatarStorageKey *string   `json:"avatar_storage_key"`
 }
 
 func (q *Queries) ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]ListUserSummariesRow, error) {
@@ -876,6 +947,7 @@ func (q *Queries) ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]Lis
 			&i.FullName,
 			&i.IsActive,
 			&i.EmailVisibility,
+			&i.AvatarStorageKey,
 		); err != nil {
 			return nil, err
 		}
@@ -1122,6 +1194,82 @@ func (q *Queries) RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID)
 	return err
 }
 
+const searchActiveUserSummaries = `-- name: SearchActiveUserSummaries :many
+SELECT id, email, username, full_name, is_active, email_visibility, avatar_storage_key
+FROM users
+WHERE deleted_at IS NULL
+  AND NOT suspended
+  AND NOT (id = ANY($1::uuid[]))
+  AND (
+      username ILIKE $2::text
+      OR full_name ILIKE $2::text
+      OR (
+          ($3::boolean OR email_visibility = 'everyone' OR id = $4)
+          AND email ILIKE $2::text
+      )
+  )
+ORDER BY full_name ASC, username ASC, id ASC
+LIMIT $6 OFFSET $5
+`
+
+type SearchActiveUserSummariesParams struct {
+	ExcludeIds    []uuid.UUID `json:"exclude_ids"`
+	SearchPattern string      `json:"search_pattern"`
+	SeeAllEmails  bool        `json:"see_all_emails"`
+	ViewerID      uuid.UUID   `json:"viewer_id"`
+	PageOffset    int32       `json:"page_offset"`
+	PageLimit     int32       `json:"page_limit"`
+}
+
+type SearchActiveUserSummariesRow struct {
+	ID               uuid.UUID `json:"id"`
+	Email            string    `json:"email"`
+	Username         string    `json:"username"`
+	FullName         string    `json:"full_name"`
+	IsActive         bool      `json:"is_active"`
+	EmailVisibility  string    `json:"email_visibility"`
+	AvatarStorageKey *string   `json:"avatar_storage_key"`
+}
+
+// Searches active (non-suspended, non-deleted) accounts outside exclude_ids.
+// When see_all_emails is false, email matching is restricted to accounts that
+// opted into public email visibility ('everyone') or the viewer's own account,
+// preventing email-enumeration probing.
+func (q *Queries) SearchActiveUserSummaries(ctx context.Context, arg SearchActiveUserSummariesParams) ([]SearchActiveUserSummariesRow, error) {
+	rows, err := q.db.Query(ctx, searchActiveUserSummaries,
+		arg.ExcludeIds,
+		arg.SearchPattern,
+		arg.SeeAllEmails,
+		arg.ViewerID,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchActiveUserSummariesRow{}
+	for rows.Next() {
+		var i SearchActiveUserSummariesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Username,
+			&i.FullName,
+			&i.IsActive,
+			&i.EmailVisibility,
+			&i.AvatarStorageKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const searchInterestTags = `-- name: SearchInterestTags :many
 SELECT t.name
 FROM interest_tags t
@@ -1151,6 +1299,79 @@ func (q *Queries) SearchInterestTags(ctx context.Context, arg SearchInterestTags
 			return nil, err
 		}
 		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchUserSummariesInSet = `-- name: SearchUserSummariesInSet :many
+SELECT id, email, username, full_name, is_active, email_visibility, avatar_storage_key
+FROM users
+WHERE id = ANY($1::uuid[])
+  AND deleted_at IS NULL
+  AND (
+      $2::text = ''
+      OR username ILIKE $2::text
+      OR full_name ILIKE $2::text
+      OR (
+          ($3::boolean OR email_visibility = 'everyone' OR id = $4)
+          AND email ILIKE $2::text
+      )
+  )
+ORDER BY full_name ASC, username ASC, id ASC
+LIMIT $6 OFFSET $5
+`
+
+type SearchUserSummariesInSetParams struct {
+	Ids           []uuid.UUID `json:"ids"`
+	SearchPattern string      `json:"search_pattern"`
+	SeeAllEmails  bool        `json:"see_all_emails"`
+	ViewerID      uuid.UUID   `json:"viewer_id"`
+	PageOffset    int32       `json:"page_offset"`
+	PageLimit     int32       `json:"page_limit"`
+}
+
+type SearchUserSummariesInSetRow struct {
+	ID               uuid.UUID `json:"id"`
+	Email            string    `json:"email"`
+	Username         string    `json:"username"`
+	FullName         string    `json:"full_name"`
+	IsActive         bool      `json:"is_active"`
+	EmailVisibility  string    `json:"email_visibility"`
+	AvatarStorageKey *string   `json:"avatar_storage_key"`
+}
+
+// Paginated search restricted to a known set of user IDs (e.g. cohort members).
+func (q *Queries) SearchUserSummariesInSet(ctx context.Context, arg SearchUserSummariesInSetParams) ([]SearchUserSummariesInSetRow, error) {
+	rows, err := q.db.Query(ctx, searchUserSummariesInSet,
+		arg.Ids,
+		arg.SearchPattern,
+		arg.SeeAllEmails,
+		arg.ViewerID,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SearchUserSummariesInSetRow{}
+	for rows.Next() {
+		var i SearchUserSummariesInSetRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Username,
+			&i.FullName,
+			&i.IsActive,
+			&i.EmailVisibility,
+			&i.AvatarStorageKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

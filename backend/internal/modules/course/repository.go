@@ -386,6 +386,11 @@ func (s queries) GetEnrollmentByUser(ctx context.Context, courseID, userID uuid.
 	return Enrollment(row), translate("GetEnrollmentByUser", err)
 }
 
+func (s queries) ListEnrolledUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListEnrolledUserIDs(ctx, courseID)
+	return ids, translate("ListEnrolledUserIDs", err)
+}
+
 // ListActiveStudentIDs returns the actively enrolled students of a live course,
 // oldest enrolment first.
 func (s queries) ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
@@ -402,7 +407,8 @@ func (s queries) CreateEnrollment(ctx context.Context, enrollment Enrollment) (E
 	row, err := s.q.CreateEnrollment(ctx, sqlcdb.CreateEnrollmentParams{
 		ID: enrollment.ID, CourseID: enrollment.CourseID, UserID: enrollment.UserID,
 		RoleSlug: enrollment.RoleSlug, Status: enrollment.Status,
-		EnrolMethod: enrollment.EnrolMethod, EnrolledBy: enrollment.EnrolledBy,
+		EnrolMethod: enrollment.EnrolMethod, CohortSyncID: enrollment.CohortSyncID,
+		EnrolledBy: enrollment.EnrolledBy,
 	})
 	return Enrollment(row), translate("CreateEnrollment", err)
 }
@@ -418,4 +424,42 @@ func (s queries) UpdateEnrollment(ctx context.Context, enrollment Enrollment) (E
 func (s queries) DeleteEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) error {
 	affected, err := s.q.DeleteEnrollment(ctx, sqlcdb.DeleteEnrollmentParams{ID: enrollmentID, CourseID: courseID})
 	return affectedOne("DeleteEnrollment", affected, err)
+}
+
+func (s queries) ListEnrollmentsByCohortSync(ctx context.Context, courseID, cohortSyncID uuid.UUID) ([]Enrollment, error) {
+	rows, err := s.q.ListEnrollmentsByCohortSync(ctx, sqlcdb.ListEnrollmentsByCohortSyncParams{
+		CourseID: courseID, CohortSyncID: cohortSyncID,
+	})
+	if err != nil {
+		return nil, translate("ListEnrollmentsByCohortSync", err)
+	}
+	enrollments := make([]Enrollment, len(rows))
+	for i, row := range rows {
+		enrollments[i] = Enrollment(row)
+	}
+	return enrollments, nil
+}
+
+func (s queries) ListEnrollmentsByCohortSyncAndUsers(ctx context.Context, courseID, cohortSyncID uuid.UUID, userIDs []uuid.UUID) ([]Enrollment, error) {
+	if len(userIDs) == 0 {
+		return nil, nil
+	}
+	rows, err := s.q.ListEnrollmentsByCohortSyncAndUsers(ctx, sqlcdb.ListEnrollmentsByCohortSyncAndUsersParams{
+		CourseID: courseID, CohortSyncID: cohortSyncID, UserIds: userIDs,
+	})
+	if err != nil {
+		return nil, translate("ListEnrollmentsByCohortSyncAndUsers", err)
+	}
+	enrollments := make([]Enrollment, len(rows))
+	for i, row := range rows {
+		enrollments[i] = Enrollment(row)
+	}
+	return enrollments, nil
+}
+
+func (s queries) ReassignCohortSyncEnrollment(ctx context.Context, courseID, enrollmentID, newCohortSyncID uuid.UUID, roleSlug string) (Enrollment, error) {
+	row, err := s.q.ReassignCohortSyncEnrollment(ctx, sqlcdb.ReassignCohortSyncEnrollmentParams{
+		ID: enrollmentID, CourseID: courseID, NewCohortSyncID: newCohortSyncID, RoleSlug: roleSlug,
+	})
+	return Enrollment(row), translate("ReassignCohortSyncEnrollment", err)
 }

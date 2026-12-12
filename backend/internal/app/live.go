@@ -17,6 +17,7 @@ import (
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
@@ -171,6 +172,17 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 
 	courseService := course.NewService(courseRepository, checker,
 		api.NewDirectory(iamService), bus, logger)
+	cohortService := cohort.NewService(
+		cohort.NewRepository(pool),
+		checker,
+		api.NewCohortDirectory(iamService),
+		api.NewCohortCategories(courseService),
+		api.NewCohortCourses(courseService),
+		bus,
+		logger,
+	)
+	cohortService.Subscribe(bus)
+	iamService.SetCohorts(api.NewIAMCohorts(cohortService))
 	activityService := activity.NewService(activityRepository, checker, resolver,
 		api.NewCourseSections(courseRepository), files, bus, logger)
 	assignmentService := assignment.NewService(assignment.Dependencies{
@@ -246,6 +258,7 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	api.Mount(router, api.NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
+		cohort.NewHandler(cohortService),
 		course.NewHandler(courseService),
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),

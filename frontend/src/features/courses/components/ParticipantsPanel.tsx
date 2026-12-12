@@ -16,13 +16,14 @@ import {
 } from '../../../components/ui/index.ts'
 import { useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { CourseCohortSyncsSection } from '../../cohorts/components/CourseCohortSyncsSection.tsx'
 import {
   PARTICIPANTS_PAGE_SIZE,
   useEnrollmentMutations,
   useEnrollmentsQuery,
 } from '../hooks/useEnrollmentQueries.ts'
 import { usePageParam } from '../hooks/useUrlState.ts'
-import type { Enrollment } from '../types.ts'
+import type { EnrolMethod, Enrollment } from '../types.ts'
 import {
   getCourseRoleLabel,
   getEnrollmentStatusMeta,
@@ -33,7 +34,17 @@ import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { ErrorNotice } from './Feedback.tsx'
 import { Pagination } from './Pagination.tsx'
 
-export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
+export interface ParticipantsPanelProps {
+  readonly courseId: string
+  readonly canManageCohortSyncs?: boolean
+  readonly showCohortSyncEditHint?: boolean
+}
+
+export function ParticipantsPanel({
+  courseId,
+  canManageCohortSyncs = true,
+  showCohortSyncEditHint = false,
+}: ParticipantsPanelProps) {
   const { t, locale, formatDate, formatNumber } = useI18n()
   const currentUserId = useAuthStore((state) => state.user?.id)
   const [page, setPage] = usePageParam()
@@ -49,6 +60,17 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
 
   const participantName = (enrollment: Enrollment): string =>
     enrollment.user?.full_name ?? t('course.participants.unavailableAccount')
+
+  const enrolMethodLabel = (method: EnrolMethod): string => {
+    switch (method) {
+      case 'cohort_sync':
+        return t('course.participants.methodCohortSync')
+      case 'self_enrol_key':
+        return t('course.participants.methodSelfEnrol')
+      default:
+        return t('course.participants.methodManual')
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -81,6 +103,7 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
           <TableRow>
             <TableHeaderCell>{t('course.participants.colName')}</TableHeaderCell>
             <TableHeaderCell>{t('course.participants.colRole')}</TableHeaderCell>
+            <TableHeaderCell>{t('course.participants.colMethod')}</TableHeaderCell>
             <TableHeaderCell>{t('course.participants.colStatus')}</TableHeaderCell>
             <TableHeaderCell>{t('course.participants.colEnrolled')}</TableHeaderCell>
             <TableHeaderCell className="text-end">{t('course.participants.colActions')}</TableHeaderCell>
@@ -88,10 +111,10 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
         </TableHead>
         <TableBody>
           {query.isPending ? (
-            <TableEmpty colSpan={5} message={t('course.participants.loading')} />
+            <TableEmpty colSpan={6} message={t('course.participants.loading')} />
           ) : items.length === 0 ? (
             <TableEmpty
-              colSpan={5}
+              colSpan={6}
               message={page > 1 ? t('catalog.emptyPage') : t('course.participants.empty')}
             />
           ) : (
@@ -118,6 +141,9 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {getCourseRoleLabel(enrollment.role_slug, locale)}
+                  </TableCell>
+                  <TableCell className="text-xs whitespace-nowrap text-text-muted">
+                    {enrolMethodLabel(enrollment.enrol_method)}
                   </TableCell>
                   <TableCell>
                     <StatusIndicator label={status.label} tone={status.tone} />
@@ -160,6 +186,12 @@ export function ParticipantsPanel({ courseId }: { readonly courseId: string }) {
         total={query.data?.total ?? 0}
         busy={query.isFetching}
         onPageChange={setPage}
+      />
+
+      <CourseCohortSyncsSection
+        courseId={courseId}
+        canManageSyncs={canManageCohortSyncs}
+        showEditModeHint={showCohortSyncEditHint}
       />
 
       {removing !== null && (

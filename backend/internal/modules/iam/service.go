@@ -51,6 +51,10 @@ type Querier interface {
 	// token in the family.
 	SessionState(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (SessionState, error)
 	ListUserSummaryRecords(ctx context.Context, ids []uuid.UUID) ([]SummaryRecord, error)
+	SearchActiveUserSummaryRecords(ctx context.Context, pattern string, excludeIDs []uuid.UUID,
+		viewerID uuid.UUID, seeAllEmails bool, limit, offset int32) ([]SummaryRecord, int64, error)
+	SearchUserSummaryRecordsInSet(ctx context.Context, ids []uuid.UUID, pattern string,
+		viewerID uuid.UUID, seeAllEmails bool, limit, offset int32) ([]SummaryRecord, int64, error)
 
 	ListRoles(ctx context.Context) ([]Role, error)
 	GetRoleBySlug(ctx context.Context, slug string) (Role, error)
@@ -129,6 +133,23 @@ type Files interface {
 	Delete(ctx context.Context, key string) error
 }
 
+// ResolvedCohort describes an active cohort matched by id_number during CSV
+// bulk user import.
+type ResolvedCohort struct {
+	ID         uuid.UUID
+	IDNumber   string
+	Scope      string
+	CategoryID *uuid.UUID
+}
+
+// CohortResolver connects CSV bulk user import to the cohort module without
+// querying cohort tables from iam.
+type CohortResolver interface {
+	ResolveByIDNumbers(ctx context.Context, idNumbers []string) (map[string]ResolvedCohort, error)
+	CanManage(ctx context.Context, actorID uuid.UUID, cohort ResolvedCohort) (bool, error)
+	AddImportedMembers(ctx context.Context, actorID, cohortID uuid.UUID, userIDs []uuid.UUID) error
+}
+
 // The reasons a correct password still does not sign in. They are only given
 // once the password has been checked, so that they reveal nothing to others.
 var (
@@ -158,6 +179,7 @@ type Service struct {
 	publisher  Publisher
 	// files is nil where pictures are not handled, such as in operator tools.
 	files      Files
+	cohorts    CohortResolver
 	tokens     *TokenIssuer
 	refreshTTL time.Duration
 	logger     *slog.Logger
@@ -180,6 +202,11 @@ func NewService(ctx context.Context, store Store, authorizer Authorizer, publish
 		store: store, authorizer: authorizer, publisher: publisher, files: files, tokens: tokens,
 		refreshTTL: refreshTTL, logger: logger, now: time.Now, decoyHash: decoyHash,
 	}, nil
+}
+
+// SetCohorts attaches the cohort integration used by CSV bulk user import.
+func (s *Service) SetCohorts(cohorts CohortResolver) {
+	s.cohorts = cohorts
 }
 
 // Login starts a new token family for valid credentials of a user who may sign

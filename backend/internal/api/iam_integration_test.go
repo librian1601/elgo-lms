@@ -36,6 +36,7 @@ import (
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
@@ -285,13 +286,27 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:     logger,
 	})
 
+	courseService := course.NewService(courseRepo, checker, NewDirectory(service), bus, logger)
+	cohortService := cohort.NewService(
+		cohort.NewRepository(pool),
+		checker,
+		NewCohortDirectory(service),
+		NewCohortCategories(courseService),
+		NewCohortCourses(courseService),
+		bus,
+		logger,
+	)
+	t.Cleanup(cohortService.Subscribe(bus))
+	service.SetCohorts(NewIAMCohorts(cohortService))
+
 	limits := NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		integrationLoginsPerMinute, integrationEnrolmentsPerMinute)
 	router := httpserver.NewRouter(logger, frontendOrigin)
 	Mount(router, NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(service, false),
-		course.NewHandler(course.NewService(courseRepo, checker, NewDirectory(service), bus, logger)),
+		cohort.NewHandler(cohortService),
+		course.NewHandler(courseService),
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),

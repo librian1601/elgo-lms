@@ -20,27 +20,30 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 )
 
-// The routes where a caller could guess a secret.
+// The routes where a caller could guess a secret or scrape the user directory.
 const (
-	loginRoute    = "POST /api/v1/auth/login"
-	passwordRoute = "POST /api/v1/account/password" // #nosec G101 -- a route, not a credential
-	enrolRoute    = "POST /api/v1/courses/{id}/enrol"
+	loginRoute           = "POST /api/v1/auth/login"
+	passwordRoute        = "POST /api/v1/account/password" // #nosec G101 -- a route, not a credential
+	enrolRoute           = "POST /api/v1/courses/{id}/enrol"
+	courseCandidateRoute = "GET /api/v1/courses/{courseId}/enrolments/candidates"
+	cohortCandidateRoute = "GET /api/v1/cohorts/{id}/candidates"
 )
 
-// RateLimits are the limits of the routes where a caller could guess a secret:
-// a password at login or when changing it, and an enrolment key at self
-// enrolment. A nil Limiter turns them off.
+// RateLimits are the limits of the routes where a caller could guess a secret
+// or scrape candidate accounts. A nil Limiter turns them off.
 type RateLimits struct {
-	Limiter        *ratelimit.Limiter
-	Login          ratelimit.Rule
-	Password       ratelimit.Rule
-	Enrol          ratelimit.Rule
-	TrustedProxies []netip.Prefix
+	Limiter         *ratelimit.Limiter
+	Login           ratelimit.Rule
+	Password        ratelimit.Rule
+	Enrol           ratelimit.Rule
+	CandidateSearch ratelimit.Rule
+	TrustedProxies  []netip.Prefix
 }
 
 // NewRateLimits limits logins per client address and login name, password
-// changes per user like logins, and self enrolments per user and course, to the
-// attempts per minute given; 0 turns one of them off.
+// changes per user like logins, self enrolments per user and course, and
+// candidate directory searches per user and course/cohort, to the attempts per
+// minute given; 0 turns one of them off.
 //
 // A login is counted per address and name, so that many users behind one
 // address, such as a school network, do not lock each other out. The address is
@@ -48,11 +51,12 @@ type RateLimits struct {
 // forwarding headers).
 func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMinute int, trustedProxies ...netip.Prefix) RateLimits {
 	return RateLimits{
-		Limiter:        limiter,
-		Login:          ratelimit.PerMinute("login", loginsPerMinute),
-		Password:       ratelimit.PerMinute("password", loginsPerMinute),
-		Enrol:          ratelimit.PerMinute("enrol", enrolmentsPerMinute),
-		TrustedProxies: trustedProxies,
+		Limiter:         limiter,
+		Login:           ratelimit.PerMinute("login", loginsPerMinute),
+		Password:        ratelimit.PerMinute("password", loginsPerMinute),
+		Enrol:           ratelimit.PerMinute("enrol", enrolmentsPerMinute),
+		CandidateSearch: ratelimit.PerMinute("candidates", enrolmentsPerMinute*2),
+		TrustedProxies:  trustedProxies,
 	}
 }
 
@@ -96,6 +100,26 @@ func (l RateLimits) check(r *http.Request) error {
 			return apperr.Invalid("id", "must be a UUID")
 		}
 		return l.Limiter.Allow(r.Context(), l.Enrol, enrolKey(userID, courseID))
+	case courseCandidateRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		courseID, err := uuid.Parse(chi.URLParam(r, "courseId"))
+		if err != nil {
+			return apperr.Invalid("courseId", "must be a UUID")
+		}
+		return l.Limiter.Allow(r.Context(), l.CandidateSearch, enrolKey(userID, courseID))
+	case cohortCandidateRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		cohortID, err := uuid.Parse(chi.URLParam(r, "id"))
+		if err != nil {
+			return apperr.Invalid("id", "must be a UUID")
+		}
+		return l.Limiter.Allow(r.Context(), l.CandidateSearch, enrolKey(userID, cohortID))
 	default:
 		return nil
 	}

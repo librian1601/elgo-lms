@@ -1,5 +1,6 @@
 import { accountsEnMessages } from './accounts.en.ts'
 import { activitiesEnMessages } from './activities.en.ts'
+import { cohortsEnMessages } from './cohorts.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
 import { installerEnMessages } from './installer.en.ts'
@@ -13,6 +14,7 @@ export const enMessages: TranslationDictionary = {
   ...quizzesEnMessages,
   ...installerEnMessages,
   ...accountsEnMessages,
+  ...cohortsEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',
@@ -498,6 +500,7 @@ export const enMessages: TranslationDictionary = {
   'admin.navGeneral': 'General & Language',
   'admin.navTheme': 'Appearance & Theme',
   'admin.navUsers': 'Users & Roles',
+  'admin.navCohorts': 'Cohorts',
   'admin.navCategories': 'Categories & Courses',
   'admin.navSystem': 'System Health',
   'admin.general.title': 'General & Language',

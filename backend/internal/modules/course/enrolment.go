@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -302,6 +304,257 @@ func (s *Service) DeleteEnrollment(ctx context.Context, actorID, courseID, enrol
 
 	s.invalidate(ctx, removed.UserID)
 	s.publish(ctx, UserUnenrolled{s.enrolmentChange(removed, actorID)})
+	return nil
+}
+
+const (
+	minCandidateQueryLen = 2
+	maxCandidatePageSize = 20
+)
+
+// SearchEnrollmentCandidates searches active, non-suspended accounts who are
+// not yet enrolled in courseID. Requires course:enroll_manage on the course
+// (does not require global user:read).
+func (s *Service) SearchEnrollmentCandidates(ctx context.Context, actorID, courseID uuid.UUID,
+	query string, limit, offset int,
+) ([]Participant, int64, error) {
+	if _, err := s.courseFor(ctx, actorID, courseID, CapCourseEnrollManage); err != nil {
+		return nil, 0, fmt.Errorf("course.SearchEnrollmentCandidates: %w", err)
+	}
+	query = strings.TrimSpace(query)
+	length := utf8.RuneCountInString(query)
+	if !validText(query) || length < minCandidateQueryLen || length > maxSearchLen {
+		return nil, 0, apperr.Invalid("q", fmt.Sprintf("must be between %d and %d characters", minCandidateQueryLen, maxSearchLen))
+	}
+	if limit < 1 || limit > maxCandidatePageSize {
+		return nil, 0, apperr.Invalid("limit", fmt.Sprintf("must be between 1 and %d", maxCandidatePageSize))
+	}
+	if offset < 0 || offset > math.MaxInt32 {
+		return nil, 0, apperr.Invalid("offset", "is out of range")
+	}
+
+	enrolledIDs, err := s.store.ListEnrolledUserIDs(ctx, courseID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("course.SearchEnrollmentCandidates: %w", err)
+	}
+	candidates, total, err := s.directory.SearchCandidates(ctx, query, enrolledIDs, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("course.SearchEnrollmentCandidates: %w", err)
+	}
+	return candidates, total, nil
+}
+
+// CategoryExists reports whether an active (non-deleted) category exists.
+func (s *Service) CategoryExists(ctx context.Context, categoryID uuid.UUID) (bool, error) {
+	_, err := s.store.GetCategory(ctx, categoryID)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("course.CategoryExists: %w", err)
+	}
+	return true, nil
+}
+
+// ListCategorySubtrees returns ids and every active descendant category below them.
+func (s *Service) ListCategorySubtrees(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	subtrees, err := s.store.ListCategorySubtrees(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("course.ListCategorySubtrees: %w", err)
+	}
+	return subtrees, nil
+}
+
+// CourseCategoryChain returns the course's category ID followed by its active
+// ancestor category IDs (nearest first). Returns apperr.ErrNotFound if the
+// course does not exist or is soft-deleted.
+func (s *Service) CourseCategoryChain(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	categoryID, err := s.store.GetCourseCategoryID(ctx, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("course.CourseCategoryChain: %w", err)
+	}
+	ancestors, err := s.store.ListCategoryAncestors(ctx, categoryID)
+	if err != nil {
+		return nil, fmt.Errorf("course.CourseCategoryChain: %w", err)
+	}
+	chain := make([]uuid.UUID, 0, 1+len(ancestors))
+	chain = append(chain, categoryID)
+	chain = append(chain, ancestors...)
+	return chain, nil
+}
+
+// SyncEnrolUsers idempotently enrols active users into courseID via
+// cohort_sync. Already-enrolled users (manual, self-enrol, or another sync)
+// and suspended/deleted users are left untouched.
+func (s *Service) SyncEnrolUsers(ctx context.Context, courseID, syncID uuid.UUID, roleSlug string,
+	actorID uuid.UUID, userIDs []uuid.UUID,
+) error {
+	if err := validRole(roleSlug); err != nil {
+		return fmt.Errorf("course.SyncEnrolUsers: %w", err)
+	}
+	if len(userIDs) == 0 {
+		return nil
+	}
+	users, err := s.directory.Participants(ctx, userIDs)
+	if err != nil {
+		return fmt.Errorf("course.SyncEnrolUsers: %w", err)
+	}
+	activeIDs := make([]uuid.UUID, 0, len(userIDs))
+	seen := make(map[uuid.UUID]struct{}, len(userIDs))
+	for _, uid := range userIDs {
+		if _, dup := seen[uid]; dup {
+			continue
+		}
+		seen[uid] = struct{}{}
+		if u, ok := users[uid]; ok && u.IsActive {
+			activeIDs = append(activeIDs, uid)
+		}
+	}
+	if len(activeIDs) == 0 {
+		return nil
+	}
+
+	var enrolledBy *uuid.UUID
+	if actorID != uuid.Nil {
+		id := actorID
+		enrolledBy = &id
+	}
+	var created []Enrollment
+	err = s.store.InTx(ctx, func(q Querier) error {
+		if _, lockErr := q.LockCourse(ctx, courseID); lockErr != nil {
+			if errors.Is(lockErr, apperr.ErrNotFound) {
+				return nil
+			}
+			return lockErr
+		}
+		existingIDs, listErr := q.ListEnrolledUserIDs(ctx, courseID)
+		if listErr != nil {
+			return listErr
+		}
+		existing := make(map[uuid.UUID]struct{}, len(existingIDs))
+		for _, id := range existingIDs {
+			existing[id] = struct{}{}
+		}
+		for _, uid := range activeIDs {
+			if _, ok := existing[uid]; ok {
+				continue
+			}
+			enrolID, idErr := uuid.NewV7()
+			if idErr != nil {
+				return idErr
+			}
+			sid := syncID
+			item, enrolErr := enrol(ctx, q, Enrollment{
+				ID: enrolID, CourseID: courseID, UserID: uid,
+				RoleSlug: roleSlug, Status: EnrollmentActive,
+				EnrolMethod: MethodCohortSync, CohortSyncID: &sid,
+				EnrolledBy: enrolledBy,
+			})
+			if enrolErr != nil {
+				return enrolErr
+			}
+			existing[uid] = struct{}{}
+			created = append(created, item)
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("course.SyncEnrolUsers: %w", err)
+	}
+
+	for _, item := range created {
+		s.invalidate(ctx, item.UserID)
+		s.publish(ctx, UserEnrolled{s.enrolmentChange(item, actorID)})
+	}
+	return nil
+}
+
+// SyncUnenrolUsers removes enrolments created by cohort_sync syncID (or
+// reassigns them to an alternative sync when reassignments specifies one).
+// Manual and self-enrol enrolments are never touched. Pass userIDs == nil to
+// target every enrolment belonging to syncID.
+func (s *Service) SyncUnenrolUsers(ctx context.Context, courseID, syncID, actorID uuid.UUID,
+	userIDs []uuid.UUID, reassignments map[uuid.UUID]CohortSyncReassignment,
+) error {
+	if userIDs != nil && len(userIDs) == 0 {
+		return nil
+	}
+	for _, alt := range reassignments {
+		if err := validRole(alt.RoleSlug); err != nil {
+			return fmt.Errorf("course.SyncUnenrolUsers: %w", err)
+		}
+	}
+
+	var removed []Enrollment
+	var invalidated []uuid.UUID
+	err := s.store.InTx(ctx, func(q Querier) error {
+		if _, lockErr := q.LockCourse(ctx, courseID); lockErr != nil {
+			if errors.Is(lockErr, apperr.ErrNotFound) {
+				return nil
+			}
+			return lockErr
+		}
+		var targets []Enrollment
+		var listErr error
+		if userIDs == nil {
+			targets, listErr = q.ListEnrollmentsByCohortSync(ctx, courseID, syncID)
+		} else {
+			targets, listErr = q.ListEnrollmentsByCohortSyncAndUsers(ctx, courseID, syncID, userIDs)
+		}
+		if listErr != nil {
+			return listErr
+		}
+
+		for _, e := range targets {
+			if alt, ok := reassignments[e.UserID]; ok {
+				before := e.grantedRole()
+				updated, updateErr := q.ReassignCohortSyncEnrollment(ctx, courseID, e.ID, alt.NewSyncID, alt.RoleSlug)
+				if updateErr != nil {
+					return updateErr
+				}
+				after := updated.grantedRole()
+				if before != after {
+					if before != "" {
+						if revokeErr := q.RevokeCourseRole(ctx, e.UserID, courseID, before); revokeErr != nil {
+							return revokeErr
+						}
+					}
+					if after != "" {
+						if grantErr := q.GrantCourseRole(ctx, e.UserID, courseID, after); grantErr != nil {
+							return grantErr
+						}
+					}
+					invalidated = append(invalidated, e.UserID)
+				}
+				continue
+			}
+
+			if delErr := q.DeleteEnrollment(ctx, courseID, e.ID); delErr != nil {
+				return delErr
+			}
+			if role := e.grantedRole(); role != "" {
+				if revokeErr := q.RevokeCourseRole(ctx, e.UserID, courseID, role); revokeErr != nil {
+					return revokeErr
+				}
+			}
+			removed = append(removed, e)
+			invalidated = append(invalidated, e.UserID)
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("course.SyncUnenrolUsers: %w", err)
+	}
+
+	for _, uid := range invalidated {
+		s.invalidate(ctx, uid)
+	}
+	for _, item := range removed {
+		s.publish(ctx, UserUnenrolled{s.enrolmentChange(item, actorID)})
+	}
 	return nil
 }
 

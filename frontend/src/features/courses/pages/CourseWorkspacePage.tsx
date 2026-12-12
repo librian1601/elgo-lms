@@ -236,7 +236,11 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
             />
           </Suspense>
         ) : activeTab === 'participants' && canManage ? (
-          <ParticipantsPanel courseId={course.id} />
+          <ParticipantsPanel
+            courseId={course.id}
+            canManageCohortSyncs={canEditHere ? effectiveEditMode : true}
+            showCohortSyncEditHint={canEditHere && !effectiveEditMode}
+          />
         ) : activeTab === 'participants' && manageCheck.isLoading ? (
           // Returning to ?tab=participants: wait for the check rather than flash "unavailable".
           <p aria-live="polite" className="text-sm text-text-muted">

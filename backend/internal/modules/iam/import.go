@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"runtime"
 	"strconv"
 	"strings"
@@ -75,6 +76,8 @@ const (
 	ImportErrInvalidPassword    = "invalid_password"
 	ImportErrInvalidRole        = "invalid_role"
 	ImportErrForbiddenRole      = "forbidden_role"
+	ImportErrUnknownCohort      = "unknown_cohort"
+	ImportErrForbiddenCohort    = "forbidden_cohort"
 	ImportErrDuplicateInFile    = "duplicate_in_file"
 	ImportErrAlreadyExists      = "already_exists"
 )
@@ -604,6 +607,7 @@ type validatedImportRow struct {
 	roleSlug         string
 	role             *Role
 	cohort           string
+	cohortID         *uuid.UUID
 	errorCode        string
 	message          string
 	isDuplicateOnly  bool
@@ -642,12 +646,16 @@ func (s *Service) validateImportRows(ctx context.Context, actorID uuid.UUID, par
 		rolesBySlug[strings.ToLower(role.Slug)] = role
 	}
 
-	candidateUsernames, candidateEmails := collectImportLookupKeys(parsed)
+	candidateUsernames, candidateEmails, candidateCohorts := collectImportLookupKeys(parsed)
 	dbUsernames, err := s.existingUsernameSet(ctx, candidateUsernames)
 	if err != nil {
 		return nil, err
 	}
 	dbEmailsLower, err := s.existingEmailLowerSet(ctx, candidateEmails)
+	if err != nil {
+		return nil, err
+	}
+	resolvedCohorts, cohortManageAllowed, err := s.resolveImportCohorts(ctx, actorID, candidateCohorts)
 	if err != nil {
 		return nil, err
 	}
@@ -729,6 +737,18 @@ func (s *Service) validateImportRows(ctx context.Context, actorID uuid.UUID, par
 			}
 		}
 
+		if v.cohort != "" && s.cohorts != nil {
+			key := strings.ToLower(v.cohort)
+			if rc, ok := resolvedCohorts[key]; !ok {
+				hardIssues = append(hardIssues, rowIssue{ImportErrUnknownCohort, fmt.Sprintf("unknown cohort %q", v.cohort)})
+			} else if !cohortManageAllowed[rc.ID] {
+				hardIssues = append(hardIssues, rowIssue{ImportErrForbiddenCohort, fmt.Sprintf("assigning users to cohort %q requires cohort:manage", v.cohort)})
+			} else {
+				cid := rc.ID
+				v.cohortID = &cid
+			}
+		}
+
 		if v.username != "" {
 			if firstRow, dup := seenUsernames[v.username]; dup {
 				dupIssues = append(dupIssues, rowIssue{
@@ -781,8 +801,8 @@ func validImportName(s string) bool {
 
 func primaryErrorCode(issues []rowIssue) string {
 	for _, issue := range issues {
-		if issue.code == ImportErrForbiddenRole {
-			return ImportErrForbiddenRole
+		if issue.code == ImportErrForbiddenRole || issue.code == ImportErrForbiddenCohort {
+			return issue.code
 		}
 	}
 	return issues[0].code
@@ -796,9 +816,10 @@ func joinIssueMessages(issues []rowIssue) string {
 	return strings.Join(messages, "; ")
 }
 
-func collectImportLookupKeys(rows []parsedImportRow) (usernames, emailsLower []string) {
+func collectImportLookupKeys(rows []parsedImportRow) (usernames, emailsLower, cohortIDNumbers []string) {
 	seenUsers := make(map[string]struct{}, len(rows))
 	seenEmails := make(map[string]struct{}, len(rows))
+	seenCohorts := make(map[string]struct{})
 	for _, row := range rows {
 		if row.columnCountErr != "" {
 			continue
@@ -815,8 +836,36 @@ func collectImportLookupKeys(rows []parsedImportRow) (usernames, emailsLower []s
 				emailsLower = append(emailsLower, e)
 			}
 		}
+		if c := strings.ToLower(strings.TrimSpace(row.cohort)); c != "" {
+			if _, ok := seenCohorts[c]; !ok {
+				seenCohorts[c] = struct{}{}
+				cohortIDNumbers = append(cohortIDNumbers, c)
+			}
+		}
 	}
-	return usernames, emailsLower
+	return usernames, emailsLower, cohortIDNumbers
+}
+
+func (s *Service) resolveImportCohorts(ctx context.Context, actorID uuid.UUID, idNumbers []string) (map[string]ResolvedCohort, map[uuid.UUID]bool, error) {
+	if s.cohorts == nil || len(idNumbers) == 0 {
+		return nil, nil, nil
+	}
+	resolved, err := s.cohorts.ResolveByIDNumbers(ctx, idNumbers)
+	if err != nil {
+		return nil, nil, err
+	}
+	allowed := make(map[uuid.UUID]bool, len(resolved))
+	for _, rc := range resolved {
+		if _, checked := allowed[rc.ID]; checked {
+			continue
+		}
+		ok, permErr := s.cohorts.CanManage(ctx, actorID, rc)
+		if permErr != nil {
+			return nil, nil, permErr
+		}
+		allowed[rc.ID] = ok
+	}
+	return resolved, allowed, nil
 }
 
 func (s *Service) existingUsernameSet(ctx context.Context, usernames []string) (map[string]bool, error) {
@@ -1004,6 +1053,31 @@ func (s *Service) commitImportBatch(ctx context.Context, actorID uuid.UUID, batc
 	for _, assignment := range createdRoles {
 		s.invalidate(ctx, assignment.UserID)
 		s.publish(ctx, RoleAssigned{s.roleChange(assignment, &actorID)})
+	}
+
+	if s.cohorts != nil {
+		var cohortOrder []uuid.UUID
+		byCohort := make(map[uuid.UUID][]uuid.UUID)
+		for _, item := range batch {
+			if !insertedSet[item.userID] || item.row.cohortID == nil {
+				continue
+			}
+			cid := *item.row.cohortID
+			if _, exists := byCohort[cid]; !exists {
+				cohortOrder = append(cohortOrder, cid)
+			}
+			byCohort[cid] = append(byCohort[cid], item.userID)
+		}
+		for _, cid := range cohortOrder {
+			if addErr := s.cohorts.AddImportedMembers(ctx, actorID, cid, byCohort[cid]); addErr != nil {
+				if errors.Is(addErr, apperr.ErrNotFound) {
+					s.logger.WarnContext(ctx, "cohort disappeared during CSV user import",
+						slog.String("cohort_id", cid.String()), slog.Any("error", addErr))
+					continue
+				}
+				return addErr
+			}
+		}
 	}
 	return nil
 }

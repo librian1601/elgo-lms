@@ -96,6 +96,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 export const ADMIN_HUB_CAPABILITIES: readonly string[] = Object.freeze([
   'system:manage',
   'user:manage',
+  'cohort:manage',
   'category:manage',
   'role:assign',
 ])

@@ -88,6 +88,24 @@ func (e AuthMethod) Valid() bool {
 	}
 }
 
+// Defines values for CohortScope.
+const (
+	CohortScopeCategory CohortScope = "category"
+	CohortScopeSystem   CohortScope = "system"
+)
+
+// Valid indicates whether the value is a known member of the CohortScope enum.
+func (e CohortScope) Valid() bool {
+	switch e {
+	case CohortScopeCategory:
+		return true
+	case CohortScopeSystem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ContentFormat.
 const (
 	ContentFormatHtml     ContentFormat = "html"
@@ -249,6 +267,7 @@ func (e EmailVisibility) Valid() bool {
 
 // Defines values for EnrolMethod.
 const (
+	EnrolMethodCohortSync   EnrolMethod = "cohort_sync"
 	EnrolMethodManual       EnrolMethod = "manual"
 	EnrolMethodSelfEnrolKey EnrolMethod = "self_enrol_key"
 )
@@ -256,6 +275,8 @@ const (
 // Valid indicates whether the value is a known member of the EnrolMethod enum.
 func (e EnrolMethod) Valid() bool {
 	switch e {
+	case EnrolMethodCohortSync:
+		return true
 	case EnrolMethodManual:
 		return true
 	case EnrolMethodSelfEnrolKey:
@@ -664,6 +685,13 @@ type ActivityResource struct {
 	ResourceType ResourceType `json:"resource_type"`
 }
 
+// AddCohortMembersResponse defines model for AddCohortMembersResponse.
+type AddCohortMembersResponse struct {
+	AddedCount         int                  `json:"added_count"`
+	AddedUserIds       []openapi_types.UUID `json:"added_user_ids"`
+	AlreadyMemberCount int                  `json:"already_member_count"`
+}
+
 // AnswerInput defines model for AnswerInput.
 type AnswerInput struct {
 	// AnswerPayload By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer.
@@ -859,6 +887,11 @@ type AvatarUploadResponse struct {
 	FileSize    int64  `json:"file_size"`
 }
 
+// BulkCohortMembersRequest defines model for BulkCohortMembersRequest.
+type BulkCohortMembersRequest struct {
+	UserIds []openapi_types.UUID `json:"user_ids"`
+}
+
 // Category defines model for Category.
 type Category struct {
 	CreatedAt   time.Time          `json:"created_at"`
@@ -893,6 +926,60 @@ type ChangePasswordRequest struct {
 	NewPassword     string `json:"new_password"`
 }
 
+// Cohort defines model for Cohort.
+type Cohort struct {
+	// CategoryId Present when `scope` is `category`.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+	CreatedAt  time.Time           `json:"created_at"`
+	CreatedBy  *openapi_types.UUID `json:"created_by,omitempty"`
+
+	// Description Sanitized HTML description.
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// IdNumber Unique identifier among active cohorts (case-insensitive); matches CSV `cohort` column.
+	IdNumber    *string     `json:"id_number,omitempty"`
+	MemberCount int64       `json:"member_count"`
+	Name        string      `json:"name"`
+	Scope       CohortScope `json:"scope"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+	Visible     bool        `json:"visible"`
+}
+
+// CohortList defines model for CohortList.
+type CohortList struct {
+	Items  []Cohort `json:"items"`
+	Limit  int      `json:"limit"`
+	Offset int      `json:"offset"`
+	Total  int64    `json:"total"`
+}
+
+// CohortMember defines model for CohortMember.
+type CohortMember struct {
+	AddedAt time.Time `json:"added_at"`
+
+	// AvatarUrl Present when the user has a profile picture.
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
+	// Email Left out unless `email_visibility` is `everyone`, the user is the caller, or the caller holds `user:read` in the system context.
+	Email    *string            `json:"email,omitempty"`
+	FullName string             `json:"full_name"`
+	IsActive bool               `json:"is_active"`
+	UserId   openapi_types.UUID `json:"user_id"`
+	Username string             `json:"username"`
+}
+
+// CohortMemberList defines model for CohortMemberList.
+type CohortMemberList struct {
+	Items  []CohortMember `json:"items"`
+	Limit  int            `json:"limit"`
+	Offset int            `json:"offset"`
+	Total  int64          `json:"total"`
+}
+
+// CohortScope defines model for CohortScope.
+type CohortScope string
+
 // ContentFormat defines model for ContentFormat.
 type ContentFormat string
 
@@ -919,6 +1006,28 @@ type Course struct {
 	Title            string           `json:"title"`
 	UpdatedAt        time.Time        `json:"updated_at"`
 	Visibility       CourseVisibility `json:"visibility"`
+}
+
+// CourseCohortSync defines model for CourseCohortSync.
+type CourseCohortSync struct {
+	CohortCategoryId *openapi_types.UUID `json:"cohort_category_id,omitempty"`
+	CohortId         openapi_types.UUID  `json:"cohort_id"`
+	CohortIdNumber   *string             `json:"cohort_id_number,omitempty"`
+	CohortName       string              `json:"cohort_name"`
+	CohortScope      CohortScope         `json:"cohort_scope"`
+	CourseId         openapi_types.UUID  `json:"course_id"`
+	CreatedAt        time.Time           `json:"created_at"`
+	CreatedBy        *openapi_types.UUID `json:"created_by,omitempty"`
+	Id               openapi_types.UUID  `json:"id"`
+	MemberCount      int64               `json:"member_count"`
+
+	// RoleSlug Roles an enrolment can carry.
+	RoleSlug CourseRole `json:"role_slug"`
+}
+
+// CourseCohortSyncList defines model for CourseCohortSyncList.
+type CourseCohortSyncList struct {
+	Items []CourseCohortSync `json:"items"`
 }
 
 // CourseDetail defines model for CourseDetail.
@@ -1009,6 +1118,29 @@ type CreateCategoryRequest struct {
 	// Slug Lower-case letters and digits separated by single hyphens.
 	Slug      string `json:"slug"`
 	SortOrder *int   `json:"sort_order,omitempty"`
+}
+
+// CreateCohortRequest defines model for CreateCohortRequest.
+type CreateCohortRequest struct {
+	// CategoryId Required when `scope` is `category`; must be omitted when `scope` is `system`.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+
+	// Description Optional HTML description (sanitized on write).
+	Description *string `json:"description,omitempty"`
+
+	// IdNumber Optional unique identifier used to match the CSV `cohort` column.
+	IdNumber *string     `json:"id_number,omitempty"`
+	Name     string      `json:"name"`
+	Scope    CohortScope `json:"scope"`
+	Visible  *bool       `json:"visible,omitempty"`
+}
+
+// CreateCourseCohortSyncRequest defines model for CreateCourseCohortSyncRequest.
+type CreateCourseCohortSyncRequest struct {
+	CohortId openapi_types.UUID `json:"cohort_id"`
+
+	// RoleSlug Roles an enrolment can carry.
+	RoleSlug *CourseRole `json:"role_slug,omitempty"`
 }
 
 // CreateCourseRequest defines model for CreateCourseRequest.
@@ -1210,11 +1342,13 @@ type EnrolMethod string
 
 // Enrollment defines model for Enrollment.
 type Enrollment struct {
-	CourseId    openapi_types.UUID  `json:"course_id"`
-	CreatedAt   time.Time           `json:"created_at"`
-	EnrolMethod EnrolMethod         `json:"enrol_method"`
-	EnrolledBy  *openapi_types.UUID `json:"enrolled_by,omitempty"`
-	Id          openapi_types.UUID  `json:"id"`
+	// CohortSyncId Present when `enrol_method` is `cohort_sync`.
+	CohortSyncId *openapi_types.UUID `json:"cohort_sync_id,omitempty"`
+	CourseId     openapi_types.UUID  `json:"course_id"`
+	CreatedAt    time.Time           `json:"created_at"`
+	EnrolMethod  EnrolMethod         `json:"enrol_method"`
+	EnrolledBy   *openapi_types.UUID `json:"enrolled_by,omitempty"`
+	Id           openapi_types.UUID  `json:"id"`
 
 	// RoleSlug Roles an enrolment can carry.
 	RoleSlug  CourseRole         `json:"role_slug"`
@@ -1461,6 +1595,9 @@ type MultiSelectScoring string
 
 // Participant defines model for Participant.
 type Participant struct {
+	// AvatarUrl Present when the user has a profile picture.
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
 	// Email Left out when the user hides their email (`email_visibility` is `hidden`), unless the caller is that user or holds `user:read`.
 	Email    *string            `json:"email,omitempty"`
 	FullName string             `json:"full_name"`
@@ -1648,6 +1785,12 @@ type RealtimeTicket struct {
 	Path         string   `json:"path"`
 	Subprotocols []string `json:"subprotocols"`
 	Ticket       string   `json:"ticket"`
+}
+
+// RemoveCohortMembersResponse defines model for RemoveCohortMembersResponse.
+type RemoveCohortMembersResponse struct {
+	RemovedCount   int                  `json:"removed_count"`
+	RemovedUserIds []openapi_types.UUID `json:"removed_user_ids"`
 }
 
 // ReorderActivitiesRequest defines model for ReorderActivitiesRequest.
@@ -2014,6 +2157,19 @@ type UpdateCategoryRequest struct {
 	SortOrder *int                                  `json:"sort_order,omitempty"`
 }
 
+// UpdateCohortRequest Omitted fields are left unchanged.
+type UpdateCohortRequest struct {
+	// CategoryId Required when changing `scope` to `category`; null when changing `scope` to `system`.
+	CategoryId  nullable.Nullable[openapi_types.UUID] `json:"category_id,omitempty"`
+	Description *string                               `json:"description,omitempty"`
+
+	// IdNumber null or empty string clears the ID number.
+	IdNumber nullable.Nullable[string] `json:"id_number,omitempty"`
+	Name     *string                   `json:"name,omitempty"`
+	Scope    *CohortScope              `json:"scope,omitempty"`
+	Visible  *bool                     `json:"visible,omitempty"`
+}
+
 // UpdateCourseRequest Omitted fields are left unchanged.
 type UpdateCourseRequest struct {
 	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
@@ -2194,6 +2350,26 @@ type User struct {
 	Username  string    `json:"username"`
 }
 
+// UserCandidate defines model for UserCandidate.
+type UserCandidate struct {
+	// AvatarUrl Present when the user has a profile picture.
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
+	// Email Left out unless `email_visibility` is `everyone`, the user is the caller, or the caller holds `user:read` in the system context.
+	Email    *string            `json:"email,omitempty"`
+	FullName string             `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
+	Username string             `json:"username"`
+}
+
+// UserCandidateList defines model for UserCandidateList.
+type UserCandidateList struct {
+	Items  []UserCandidate `json:"items"`
+	Limit  int             `json:"limit"`
+	Offset int             `json:"offset"`
+	Total  int64           `json:"total"`
+}
+
 // UserDetail defines model for UserDetail.
 type UserDetail struct {
 	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
@@ -2351,6 +2527,9 @@ type UserProfile struct {
 // CategoryId defines model for CategoryId.
 type CategoryId = openapi_types.UUID
 
+// CohortId defines model for CohortId.
+type CohortId = openapi_types.UUID
+
 // CourseId defines model for CourseId.
 type CourseId = openapi_types.UUID
 
@@ -2409,6 +2588,37 @@ type ListCategoriesParams struct {
 	IncludeHidden *bool `form:"include_hidden,omitempty" json:"include_hidden,omitempty"`
 }
 
+// ListCohortsParams defines parameters for ListCohorts.
+type ListCohortsParams struct {
+	Scope      *CohortScope        `form:"scope,omitempty" json:"scope,omitempty"`
+	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// CourseId When set, restricts results to cohorts eligible to be synced with this course (system cohorts plus category cohorts in the course's category and ancestor categories).
+	CourseId      *openapi_types.UUID `form:"course_id,omitempty" json:"course_id,omitempty"`
+	IncludeHidden *bool               `form:"include_hidden,omitempty" json:"include_hidden,omitempty"`
+
+	// Q Case-insensitive substring filter on cohort name or ID number.
+	Q      *string     `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// SearchCohortCandidatesParams defines parameters for SearchCohortCandidates.
+type SearchCohortCandidatesParams struct {
+	// Q Required search query (at least 2 characters).
+	Q      *string     `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *int        `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListCohortMembersParams defines parameters for ListCohortMembers.
+type ListCohortMembersParams struct {
+	// Q Case-insensitive substring filter on username, full name, or visible email.
+	Q      *string     `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListCoursesParams defines parameters for ListCourses.
 type ListCoursesParams struct {
 	// CategoryId Only courses directly in this category.
@@ -2424,6 +2634,14 @@ type ListCoursesParams struct {
 // ListMyCoursesParams defines parameters for ListMyCourses.
 type ListMyCoursesParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// SearchEnrollmentCandidatesParams defines parameters for SearchEnrollmentCandidates.
+type SearchEnrollmentCandidatesParams struct {
+	// Q Required search query on username, full name, or visible email (at least 2 characters).
+	Q      *string     `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *int        `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
@@ -2515,8 +2733,23 @@ type CreateCategoryJSONRequestBody = CreateCategoryRequest
 // UpdateCategoryJSONRequestBody defines body for UpdateCategory for application/json ContentType.
 type UpdateCategoryJSONRequestBody = UpdateCategoryRequest
 
+// CreateCohortJSONRequestBody defines body for CreateCohort for application/json ContentType.
+type CreateCohortJSONRequestBody = CreateCohortRequest
+
+// UpdateCohortJSONRequestBody defines body for UpdateCohort for application/json ContentType.
+type UpdateCohortJSONRequestBody = UpdateCohortRequest
+
+// AddCohortMembersJSONRequestBody defines body for AddCohortMembers for application/json ContentType.
+type AddCohortMembersJSONRequestBody = BulkCohortMembersRequest
+
+// RemoveCohortMembersJSONRequestBody defines body for RemoveCohortMembers for application/json ContentType.
+type RemoveCohortMembersJSONRequestBody = BulkCohortMembersRequest
+
 // CreateCourseJSONRequestBody defines body for CreateCourse for application/json ContentType.
 type CreateCourseJSONRequestBody = CreateCourseRequest
+
+// CreateCourseCohortSyncJSONRequestBody defines body for CreateCourseCohortSync for application/json ContentType.
+type CreateCourseCohortSyncJSONRequestBody = CreateCourseCohortSyncRequest
 
 // CreateGradeCategoryJSONRequestBody defines body for CreateGradeCategory for application/json ContentType.
 type CreateGradeCategoryJSONRequestBody = CreateGradeCategoryRequest
@@ -2688,6 +2921,36 @@ type ServerInterface interface {
 	// UpdateCategory Update or move a category
 	// (PATCH /api/v1/categories/{id})
 	UpdateCategory(w http.ResponseWriter, r *http.Request, id CategoryId)
+	// ListCohorts List cohorts
+	// (GET /api/v1/cohorts)
+	ListCohorts(w http.ResponseWriter, r *http.Request, params ListCohortsParams)
+	// CreateCohort Create a cohort
+	// (POST /api/v1/cohorts)
+	CreateCohort(w http.ResponseWriter, r *http.Request)
+	// DeleteCohort Delete a cohort
+	// (DELETE /api/v1/cohorts/{id})
+	DeleteCohort(w http.ResponseWriter, r *http.Request, id CohortId)
+	// GetCohort Get a cohort
+	// (GET /api/v1/cohorts/{id})
+	GetCohort(w http.ResponseWriter, r *http.Request, id CohortId)
+	// UpdateCohort Update a cohort
+	// (PATCH /api/v1/cohorts/{id})
+	UpdateCohort(w http.ResponseWriter, r *http.Request, id CohortId)
+	// SearchCohortCandidates Search active users eligible to join a cohort
+	// (GET /api/v1/cohorts/{id}/candidates)
+	SearchCohortCandidates(w http.ResponseWriter, r *http.Request, id CohortId, params SearchCohortCandidatesParams)
+	// ListCohortMembers List members of a cohort
+	// (GET /api/v1/cohorts/{id}/members)
+	ListCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId, params ListCohortMembersParams)
+	// AddCohortMembers Add members to a cohort in bulk
+	// (POST /api/v1/cohorts/{id}/members)
+	AddCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId)
+	// RemoveCohortMembers Remove members from a cohort in bulk
+	// (POST /api/v1/cohorts/{id}/members/remove)
+	RemoveCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId)
+	// RemoveCohortMember Remove one member from a cohort
+	// (DELETE /api/v1/cohorts/{id}/members/{userId})
+	RemoveCohortMember(w http.ResponseWriter, r *http.Request, id CohortId, userId openapi_types.UUID)
 	// ListCourses Course catalog
 	// (GET /api/v1/courses)
 	ListCourses(w http.ResponseWriter, r *http.Request, params ListCoursesParams)
@@ -2700,6 +2963,18 @@ type ServerInterface interface {
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// ListCourseCohortSyncs List cohorts synced to a course
+	// (GET /api/v1/courses/{courseId}/cohort-syncs)
+	ListCourseCohortSyncs(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// CreateCourseCohortSync Link a cohort to a course (Cohort Sync Enrolment)
+	// (POST /api/v1/courses/{courseId}/cohort-syncs)
+	CreateCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// DeleteCourseCohortSync Unlink a cohort sync from a course
+	// (DELETE /api/v1/courses/{courseId}/cohort-syncs/{syncId})
+	DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, syncId openapi_types.UUID)
+	// SearchEnrollmentCandidates Search active users who can be enrolled into a course
+	// (GET /api/v1/courses/{courseId}/enrolments/candidates)
+	SearchEnrollmentCandidates(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params SearchEnrollmentCandidatesParams)
 	// CreateGradeCategory Add a grade category
 	// (POST /api/v1/courses/{courseId}/grade-categories)
 	CreateGradeCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
@@ -3047,6 +3322,66 @@ func (_ Unimplemented) UpdateCategory(w http.ResponseWriter, r *http.Request, id
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListCohorts List cohorts
+// (GET /api/v1/cohorts)
+func (_ Unimplemented) ListCohorts(w http.ResponseWriter, r *http.Request, params ListCohortsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCohort Create a cohort
+// (POST /api/v1/cohorts)
+func (_ Unimplemented) CreateCohort(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCohort Delete a cohort
+// (DELETE /api/v1/cohorts/{id})
+func (_ Unimplemented) DeleteCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCohort Get a cohort
+// (GET /api/v1/cohorts/{id})
+func (_ Unimplemented) GetCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCohort Update a cohort
+// (PATCH /api/v1/cohorts/{id})
+func (_ Unimplemented) UpdateCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchCohortCandidates Search active users eligible to join a cohort
+// (GET /api/v1/cohorts/{id}/candidates)
+func (_ Unimplemented) SearchCohortCandidates(w http.ResponseWriter, r *http.Request, id CohortId, params SearchCohortCandidatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCohortMembers List members of a cohort
+// (GET /api/v1/cohorts/{id}/members)
+func (_ Unimplemented) ListCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId, params ListCohortMembersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddCohortMembers Add members to a cohort in bulk
+// (POST /api/v1/cohorts/{id}/members)
+func (_ Unimplemented) AddCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveCohortMembers Remove members from a cohort in bulk
+// (POST /api/v1/cohorts/{id}/members/remove)
+func (_ Unimplemented) RemoveCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveCohortMember Remove one member from a cohort
+// (DELETE /api/v1/cohorts/{id}/members/{userId})
+func (_ Unimplemented) RemoveCohortMember(w http.ResponseWriter, r *http.Request, id CohortId, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListCourses Course catalog
 // (GET /api/v1/courses)
 func (_ Unimplemented) ListCourses(w http.ResponseWriter, r *http.Request, params ListCoursesParams) {
@@ -3068,6 +3403,30 @@ func (_ Unimplemented) ListMyCourses(w http.ResponseWriter, r *http.Request, par
 // ListActivities List the activities of a course
 // (GET /api/v1/courses/{courseId}/activities)
 func (_ Unimplemented) ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCourseCohortSyncs List cohorts synced to a course
+// (GET /api/v1/courses/{courseId}/cohort-syncs)
+func (_ Unimplemented) ListCourseCohortSyncs(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCourseCohortSync Link a cohort to a course (Cohort Sync Enrolment)
+// (POST /api/v1/courses/{courseId}/cohort-syncs)
+func (_ Unimplemented) CreateCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCourseCohortSync Unlink a cohort sync from a course
+// (DELETE /api/v1/courses/{courseId}/cohort-syncs/{syncId})
+func (_ Unimplemented) DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, syncId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchEnrollmentCandidates Search active users who can be enrolled into a course
+// (GET /api/v1/courses/{courseId}/enrolments/candidates)
+func (_ Unimplemented) SearchEnrollmentCandidates(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params SearchEnrollmentCandidatesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4066,6 +4425,432 @@ func (siw *ServerInterfaceWrapper) UpdateCategory(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListCohorts operation middleware
+func (siw *ServerInterfaceWrapper) ListCohorts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCohortsParams
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "course_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "course_id", r.URL.Query(), &params.CourseId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "course_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "course_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_hidden" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_hidden", r.URL.Query(), &params.IncludeHidden, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_hidden"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_hidden", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCohorts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCohort operation middleware
+func (siw *ServerInterfaceWrapper) CreateCohort(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCohort(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCohort operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCohort(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCohort(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCohort operation middleware
+func (siw *ServerInterfaceWrapper) GetCohort(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCohort(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCohort operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCohort(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCohort(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchCohortCandidates operation middleware
+func (siw *ServerInterfaceWrapper) SearchCohortCandidates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchCohortCandidatesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchCohortCandidates(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCohortMembers operation middleware
+func (siw *ServerInterfaceWrapper) ListCohortMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCohortMembersParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCohortMembers(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddCohortMembers operation middleware
+func (siw *ServerInterfaceWrapper) AddCohortMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddCohortMembers(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveCohortMembers operation middleware
+func (siw *ServerInterfaceWrapper) RemoveCohortMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveCohortMembers(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveCohortMember operation middleware
+func (siw *ServerInterfaceWrapper) RemoveCohortMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveCohortMember(w, r, id, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListCourses operation middleware
 func (siw *ServerInterfaceWrapper) ListCourses(w http.ResponseWriter, r *http.Request) {
 
@@ -4228,6 +5013,161 @@ func (siw *ServerInterfaceWrapper) ListActivities(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListActivities(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCourseCohortSyncs operation middleware
+func (siw *ServerInterfaceWrapper) ListCourseCohortSyncs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCourseCohortSyncs(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCourseCohortSync operation middleware
+func (siw *ServerInterfaceWrapper) CreateCourseCohortSync(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCourseCohortSync(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCourseCohortSync operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "syncId" -------------
+	var syncId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "syncId", chi.URLParam(r, "syncId"), &syncId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "syncId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCourseCohortSync(w, r, courseId, syncId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchEnrollmentCandidates operation middleware
+func (siw *ServerInterfaceWrapper) SearchEnrollmentCandidates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchEnrollmentCandidatesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchEnrollmentCandidates(w, r, courseId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6438,6 +7378,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/api/v1/users/{id}/roles/{assignmentId}", wrapper.RevokeRole)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cohorts", wrapper.ListCohorts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cohorts", wrapper.CreateCohort)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/cohorts/{id}", wrapper.DeleteCohort)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cohorts/{id}", wrapper.GetCohort)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/cohorts/{id}", wrapper.UpdateCohort)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cohorts/{id}/members", wrapper.ListCohortMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cohorts/{id}/members", wrapper.AddCohortMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cohorts/{id}/members/remove", wrapper.RemoveCohortMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/cohorts/{id}/members/{userId}", wrapper.RemoveCohortMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cohorts/{id}/candidates", wrapper.SearchCohortCandidates)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/categories", wrapper.ListCategories)
 	})
 	r.Group(func(r chi.Router) {
@@ -6499,6 +7469,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/courses/{id}/enrollments/{enrollmentId}", wrapper.UpdateEnrollment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/enrolments/candidates", wrapper.SearchEnrollmentCandidates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/cohort-syncs", wrapper.ListCourseCohortSyncs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/cohort-syncs", wrapper.CreateCourseCohortSync)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/courses/{courseId}/cohort-syncs/{syncId}", wrapper.DeleteCourseCohortSync)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/activities", wrapper.ListActivities)
@@ -8868,6 +9850,1087 @@ func (response UpdateCategorydefaultApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type ListCohortsRequestObject struct {
+	Params ListCohortsParams
+}
+
+type ListCohortsResponseObject interface {
+	VisitListCohortsResponse(w http.ResponseWriter) error
+}
+
+type ListCohorts200JSONResponse CohortList
+
+func (response ListCohorts200JSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohorts400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohorts400ApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohorts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohorts401ApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohorts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohorts403ApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohorts404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohorts404ApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCohortsdefaultApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohortRequestObject struct {
+	Body *CreateCohortJSONRequestBody
+}
+
+type CreateCohortResponseObject interface {
+	VisitCreateCohortResponse(w http.ResponseWriter) error
+}
+
+type CreateCohort201JSONResponse Cohort
+
+func (response CreateCohort201JSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort400ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort401ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort403ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort404ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort409ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohortdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateCohortdefaultApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohortRequestObject struct {
+	Id CohortId `json:"id"`
+}
+
+type DeleteCohortResponseObject interface {
+	VisitDeleteCohortResponse(w http.ResponseWriter) error
+}
+
+type DeleteCohort204Response struct {
+}
+
+func (response DeleteCohort204Response) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCohort400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCohort400ApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohort401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCohort401ApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohort403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCohort403ApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohort404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCohort404ApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohortdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteCohortdefaultApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohortRequestObject struct {
+	Id CohortId `json:"id"`
+}
+
+type GetCohortResponseObject interface {
+	VisitGetCohortResponse(w http.ResponseWriter) error
+}
+
+type GetCohort200JSONResponse Cohort
+
+func (response GetCohort200JSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohort400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCohort400ApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohort401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCohort401ApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohort403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCohort403ApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohort404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCohort404ApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohortdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCohortdefaultApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohortRequestObject struct {
+	Id   CohortId `json:"id"`
+	Body *UpdateCohortJSONRequestBody
+}
+
+type UpdateCohortResponseObject interface {
+	VisitUpdateCohortResponse(w http.ResponseWriter) error
+}
+
+type UpdateCohort200JSONResponse Cohort
+
+func (response UpdateCohort200JSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort400ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort401ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort403ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort404ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort409ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohortdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateCohortdefaultApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidatesRequestObject struct {
+	Id     CohortId `json:"id"`
+	Params SearchCohortCandidatesParams
+}
+
+type SearchCohortCandidatesResponseObject interface {
+	VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error
+}
+
+type SearchCohortCandidates200JSONResponse UserCandidateList
+
+func (response SearchCohortCandidates200JSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates400ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates401ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates403ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates404ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates429ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SearchCohortCandidatesdefaultApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembersRequestObject struct {
+	Id     CohortId `json:"id"`
+	Params ListCohortMembersParams
+}
+
+type ListCohortMembersResponseObject interface {
+	VisitListCohortMembersResponse(w http.ResponseWriter) error
+}
+
+type ListCohortMembers200JSONResponse CohortMemberList
+
+func (response ListCohortMembers200JSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohortMembers400ApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohortMembers401ApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohortMembers403ApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohortMembers404ApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCohortMembersdefaultApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembersRequestObject struct {
+	Id   CohortId `json:"id"`
+	Body *AddCohortMembersJSONRequestBody
+}
+
+type AddCohortMembersResponseObject interface {
+	VisitAddCohortMembersResponse(w http.ResponseWriter) error
+}
+
+type AddCohortMembers200JSONResponse AddCohortMembersResponse
+
+func (response AddCohortMembers200JSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response AddCohortMembers400ApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddCohortMembers401ApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AddCohortMembers403ApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddCohortMembers404ApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response AddCohortMembersdefaultApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembersRequestObject struct {
+	Id   CohortId `json:"id"`
+	Body *RemoveCohortMembersJSONRequestBody
+}
+
+type RemoveCohortMembersResponseObject interface {
+	VisitRemoveCohortMembersResponse(w http.ResponseWriter) error
+}
+
+type RemoveCohortMembers200JSONResponse RemoveCohortMembersResponse
+
+func (response RemoveCohortMembers200JSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMembers400ApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMembers401ApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMembers403ApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMembers404ApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RemoveCohortMembersdefaultApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMemberRequestObject struct {
+	Id     CohortId           `json:"id"`
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+type RemoveCohortMemberResponseObject interface {
+	VisitRemoveCohortMemberResponse(w http.ResponseWriter) error
+}
+
+type RemoveCohortMember204Response struct {
+}
+
+func (response RemoveCohortMember204Response) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveCohortMember400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMember400ApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMember401ApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMember403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMember403ApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMember404ApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMemberdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RemoveCohortMemberdefaultApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListCoursesRequestObject struct {
 	Params ListCoursesParams
 }
@@ -9205,6 +11268,456 @@ type ListActivitiesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListActivitiesdefaultApplicationProblemPlusJSONResponse) VisitListActivitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncsRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type ListCourseCohortSyncsResponseObject interface {
+	VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error
+}
+
+type ListCourseCohortSyncs200JSONResponse CourseCohortSyncList
+
+func (response ListCourseCohortSyncs200JSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncs400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCohortSyncs400ApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncs401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCohortSyncs401ApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncs403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCohortSyncs403ApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncs404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCohortSyncs404ApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCourseCohortSyncsdefaultApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSyncRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *CreateCourseCohortSyncJSONRequestBody
+}
+
+type CreateCourseCohortSyncResponseObject interface {
+	VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error
+}
+
+type CreateCourseCohortSync201JSONResponse CourseCohortSync
+
+func (response CreateCourseCohortSync201JSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync400ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync401ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync403ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync404ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync409ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSyncdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateCourseCohortSyncdefaultApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSyncRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	SyncId   openapi_types.UUID `json:"syncId"`
+}
+
+type DeleteCourseCohortSyncResponseObject interface {
+	VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error
+}
+
+type DeleteCourseCohortSync204Response struct {
+}
+
+func (response DeleteCourseCohortSync204Response) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCourseCohortSync400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseCohortSync400ApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSync401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseCohortSync401ApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSync403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseCohortSync403ApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSync404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseCohortSync404ApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSyncdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteCourseCohortSyncdefaultApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidatesRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Params   SearchEnrollmentCandidatesParams
+}
+
+type SearchEnrollmentCandidatesResponseObject interface {
+	VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error
+}
+
+type SearchEnrollmentCandidates200JSONResponse UserCandidateList
+
+func (response SearchEnrollmentCandidates200JSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates400ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates401ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates403ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates404ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates429ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SearchEnrollmentCandidatesdefaultApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -16353,6 +18866,36 @@ type StrictServerInterface interface {
 	// UpdateCategory Update or move a category
 	// (PATCH /api/v1/categories/{id})
 	UpdateCategory(ctx context.Context, request UpdateCategoryRequestObject) (UpdateCategoryResponseObject, error)
+	// ListCohorts List cohorts
+	// (GET /api/v1/cohorts)
+	ListCohorts(ctx context.Context, request ListCohortsRequestObject) (ListCohortsResponseObject, error)
+	// CreateCohort Create a cohort
+	// (POST /api/v1/cohorts)
+	CreateCohort(ctx context.Context, request CreateCohortRequestObject) (CreateCohortResponseObject, error)
+	// DeleteCohort Delete a cohort
+	// (DELETE /api/v1/cohorts/{id})
+	DeleteCohort(ctx context.Context, request DeleteCohortRequestObject) (DeleteCohortResponseObject, error)
+	// GetCohort Get a cohort
+	// (GET /api/v1/cohorts/{id})
+	GetCohort(ctx context.Context, request GetCohortRequestObject) (GetCohortResponseObject, error)
+	// UpdateCohort Update a cohort
+	// (PATCH /api/v1/cohorts/{id})
+	UpdateCohort(ctx context.Context, request UpdateCohortRequestObject) (UpdateCohortResponseObject, error)
+	// SearchCohortCandidates Search active users eligible to join a cohort
+	// (GET /api/v1/cohorts/{id}/candidates)
+	SearchCohortCandidates(ctx context.Context, request SearchCohortCandidatesRequestObject) (SearchCohortCandidatesResponseObject, error)
+	// ListCohortMembers List members of a cohort
+	// (GET /api/v1/cohorts/{id}/members)
+	ListCohortMembers(ctx context.Context, request ListCohortMembersRequestObject) (ListCohortMembersResponseObject, error)
+	// AddCohortMembers Add members to a cohort in bulk
+	// (POST /api/v1/cohorts/{id}/members)
+	AddCohortMembers(ctx context.Context, request AddCohortMembersRequestObject) (AddCohortMembersResponseObject, error)
+	// RemoveCohortMembers Remove members from a cohort in bulk
+	// (POST /api/v1/cohorts/{id}/members/remove)
+	RemoveCohortMembers(ctx context.Context, request RemoveCohortMembersRequestObject) (RemoveCohortMembersResponseObject, error)
+	// RemoveCohortMember Remove one member from a cohort
+	// (DELETE /api/v1/cohorts/{id}/members/{userId})
+	RemoveCohortMember(ctx context.Context, request RemoveCohortMemberRequestObject) (RemoveCohortMemberResponseObject, error)
 	// ListCourses Course catalog
 	// (GET /api/v1/courses)
 	ListCourses(ctx context.Context, request ListCoursesRequestObject) (ListCoursesResponseObject, error)
@@ -16365,6 +18908,18 @@ type StrictServerInterface interface {
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(ctx context.Context, request ListActivitiesRequestObject) (ListActivitiesResponseObject, error)
+	// ListCourseCohortSyncs List cohorts synced to a course
+	// (GET /api/v1/courses/{courseId}/cohort-syncs)
+	ListCourseCohortSyncs(ctx context.Context, request ListCourseCohortSyncsRequestObject) (ListCourseCohortSyncsResponseObject, error)
+	// CreateCourseCohortSync Link a cohort to a course (Cohort Sync Enrolment)
+	// (POST /api/v1/courses/{courseId}/cohort-syncs)
+	CreateCourseCohortSync(ctx context.Context, request CreateCourseCohortSyncRequestObject) (CreateCourseCohortSyncResponseObject, error)
+	// DeleteCourseCohortSync Unlink a cohort sync from a course
+	// (DELETE /api/v1/courses/{courseId}/cohort-syncs/{syncId})
+	DeleteCourseCohortSync(ctx context.Context, request DeleteCourseCohortSyncRequestObject) (DeleteCourseCohortSyncResponseObject, error)
+	// SearchEnrollmentCandidates Search active users who can be enrolled into a course
+	// (GET /api/v1/courses/{courseId}/enrolments/candidates)
+	SearchEnrollmentCandidates(ctx context.Context, request SearchEnrollmentCandidatesRequestObject) (SearchEnrollmentCandidatesResponseObject, error)
 	// CreateGradeCategory Add a grade category
 	// (POST /api/v1/courses/{courseId}/grade-categories)
 	CreateGradeCategory(ctx context.Context, request CreateGradeCategoryRequestObject) (CreateGradeCategoryResponseObject, error)
@@ -17267,6 +19822,295 @@ func (sh *strictHandler) UpdateCategory(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// ListCohorts operation middleware
+func (sh *strictHandler) ListCohorts(w http.ResponseWriter, r *http.Request, params ListCohortsParams) {
+	var request ListCohortsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCohorts(ctx, request.(ListCohortsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCohorts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCohortsResponseObject); ok {
+		if err := validResponse.VisitListCohortsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCohort operation middleware
+func (sh *strictHandler) CreateCohort(w http.ResponseWriter, r *http.Request) {
+	var request CreateCohortRequestObject
+
+	var body CreateCohortJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCohort(ctx, request.(CreateCohortRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCohort")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCohortResponseObject); ok {
+		if err := validResponse.VisitCreateCohortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCohort operation middleware
+func (sh *strictHandler) DeleteCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request DeleteCohortRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCohort(ctx, request.(DeleteCohortRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCohort")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCohortResponseObject); ok {
+		if err := validResponse.VisitDeleteCohortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCohort operation middleware
+func (sh *strictHandler) GetCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request GetCohortRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCohort(ctx, request.(GetCohortRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCohort")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCohortResponseObject); ok {
+		if err := validResponse.VisitGetCohortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCohort operation middleware
+func (sh *strictHandler) UpdateCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request UpdateCohortRequestObject
+
+	request.Id = id
+
+	var body UpdateCohortJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCohort(ctx, request.(UpdateCohortRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCohort")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCohortResponseObject); ok {
+		if err := validResponse.VisitUpdateCohortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchCohortCandidates operation middleware
+func (sh *strictHandler) SearchCohortCandidates(w http.ResponseWriter, r *http.Request, id CohortId, params SearchCohortCandidatesParams) {
+	var request SearchCohortCandidatesRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchCohortCandidates(ctx, request.(SearchCohortCandidatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchCohortCandidates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchCohortCandidatesResponseObject); ok {
+		if err := validResponse.VisitSearchCohortCandidatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCohortMembers operation middleware
+func (sh *strictHandler) ListCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId, params ListCohortMembersParams) {
+	var request ListCohortMembersRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCohortMembers(ctx, request.(ListCohortMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCohortMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCohortMembersResponseObject); ok {
+		if err := validResponse.VisitListCohortMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddCohortMembers operation middleware
+func (sh *strictHandler) AddCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request AddCohortMembersRequestObject
+
+	request.Id = id
+
+	var body AddCohortMembersJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddCohortMembers(ctx, request.(AddCohortMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddCohortMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddCohortMembersResponseObject); ok {
+		if err := validResponse.VisitAddCohortMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveCohortMembers operation middleware
+func (sh *strictHandler) RemoveCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request RemoveCohortMembersRequestObject
+
+	request.Id = id
+
+	var body RemoveCohortMembersJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveCohortMembers(ctx, request.(RemoveCohortMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveCohortMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveCohortMembersResponseObject); ok {
+		if err := validResponse.VisitRemoveCohortMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveCohortMember operation middleware
+func (sh *strictHandler) RemoveCohortMember(w http.ResponseWriter, r *http.Request, id CohortId, userId openapi_types.UUID) {
+	var request RemoveCohortMemberRequestObject
+
+	request.Id = id
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveCohortMember(ctx, request.(RemoveCohortMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveCohortMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveCohortMemberResponseObject); ok {
+		if err := validResponse.VisitRemoveCohortMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListCourses operation middleware
 func (sh *strictHandler) ListCourses(w http.ResponseWriter, r *http.Request, params ListCoursesParams) {
 	var request ListCoursesRequestObject
@@ -17369,6 +20213,119 @@ func (sh *strictHandler) ListActivities(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListActivitiesResponseObject); ok {
 		if err := validResponse.VisitListActivitiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCourseCohortSyncs operation middleware
+func (sh *strictHandler) ListCourseCohortSyncs(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request ListCourseCohortSyncsRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCourseCohortSyncs(ctx, request.(ListCourseCohortSyncsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCourseCohortSyncs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCourseCohortSyncsResponseObject); ok {
+		if err := validResponse.VisitListCourseCohortSyncsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCourseCohortSync operation middleware
+func (sh *strictHandler) CreateCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request CreateCourseCohortSyncRequestObject
+
+	request.CourseId = courseId
+
+	var body CreateCourseCohortSyncJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCourseCohortSync(ctx, request.(CreateCourseCohortSyncRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCourseCohortSync")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCourseCohortSyncResponseObject); ok {
+		if err := validResponse.VisitCreateCourseCohortSyncResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCourseCohortSync operation middleware
+func (sh *strictHandler) DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, syncId openapi_types.UUID) {
+	var request DeleteCourseCohortSyncRequestObject
+
+	request.CourseId = courseId
+	request.SyncId = syncId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCourseCohortSync(ctx, request.(DeleteCourseCohortSyncRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCourseCohortSync")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCourseCohortSyncResponseObject); ok {
+		if err := validResponse.VisitDeleteCourseCohortSyncResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchEnrollmentCandidates operation middleware
+func (sh *strictHandler) SearchEnrollmentCandidates(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params SearchEnrollmentCandidatesParams) {
+	var request SearchEnrollmentCandidatesRequestObject
+
+	request.CourseId = courseId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchEnrollmentCandidates(ctx, request.(SearchEnrollmentCandidatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchEnrollmentCandidates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchEnrollmentCandidatesResponseObject); ok {
+		if err := validResponse.VisitSearchEnrollmentCandidatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

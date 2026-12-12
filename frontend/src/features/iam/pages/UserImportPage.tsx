@@ -32,6 +32,7 @@ import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
+import { cohortKeys } from '../../cohorts/hooks/useCohortQueries.ts'
 import { ImportPreviewTable, ImportResultsTable } from '../components/ImportRowsTable.tsx'
 import {
   iamQueryKeys,
@@ -272,6 +273,7 @@ export function UserImportPage() {
   const handleBackToUsers = (): void => {
     if (result !== null && result.created_rows > 0) {
       void queryClient.invalidateQueries({ queryKey: iamQueryKeys.users() })
+      void queryClient.invalidateQueries({ queryKey: cohortKeys.all })
     }
     navigation.leave()
   }
