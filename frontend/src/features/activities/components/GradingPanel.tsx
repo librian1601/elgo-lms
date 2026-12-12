@@ -1,8 +1,7 @@
 import { Download } from 'lucide-react'
-import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
-  Button,
   buttonClassName,
   Select,
   StatusIndicator,
@@ -21,9 +20,8 @@ import { usePageParam, useUpdateParams } from '../../courses/hooks/useUrlState.t
 import { toFormError } from '../../courses/utils/format.ts'
 import { resolveDownloadUrl } from '../api.ts'
 import { useSubmissionsQuery } from '../hooks/useSubmissionQueries.ts'
-import type { AssignmentDetail, Submission } from '../types.ts'
-import { formatDateTime, formatScore, participantName } from '../utils/format.ts'
-import { GradeDialog } from './GradeDialog.tsx'
+import type { AssignmentDetail } from '../types.ts'
+import { formatDateTime, formatScore, participantName, submissionRoute } from '../utils/format.ts'
 
 const PAGE_SIZE = 20
 
@@ -40,7 +38,8 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
     offset: (page - 1) * PAGE_SIZE,
     status,
   })
-  const [reviewing, setReviewing] = useState<Submission | null>(null)
+  // Carries ?status=…&page=…, so saving a grade lands back on this view of the list.
+  const returnTo = useReturnToState()
   const items = query.data?.items ?? []
 
   const statusOptions = [
@@ -167,14 +166,14 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
                     )}
                   </TableCell>
                   <TableCell className="text-end whitespace-nowrap">
-                    <Button
-                      size="sm"
-                      variant={graded ? 'ghost' : 'secondary'}
+                    <Link
+                      to={submissionRoute(assignment, submission.id)}
+                      state={returnTo}
                       aria-label={`${actionLabel} ${name}`}
-                      onClick={() => setReviewing(submission)}
+                      className={buttonClassName(graded ? 'ghost' : 'secondary', 'sm')}
                     >
                       {actionLabel}
-                    </Button>
+                    </Link>
                   </TableCell>
                 </TableRow>
               )
@@ -190,15 +189,6 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
         busy={query.isFetching}
         onPageChange={setPage}
       />
-
-      {reviewing !== null && (
-        <GradeDialog
-          assignment={assignment}
-          submission={reviewing}
-          listed={items}
-          onClose={() => setReviewing(null)}
-        />
-      )}
     </section>
   )
 }

@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import { Button, StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { useI18n } from '../../../core/i18n/index.ts'
@@ -18,11 +19,10 @@ import { ActivityContent } from '../components/ActivityContent.tsx'
 import { ActivityKindIcon } from '../components/ActivityKindIcon.tsx'
 import { AssignmentView } from '../components/AssignmentView.tsx'
 import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
-import { EditActivityDialog } from '../components/EditActivityDialog.tsx'
 import { useCanManageActivities } from '../hooks/useActivityPermissions.ts'
 import { activityKeys, useActivityQuery } from '../hooks/useActivityQueries.ts'
 import type { ActivityDetail } from '../types.ts'
-import { activityKindLabel, activityRoute } from '../utils/format.ts'
+import { activityKindLabel, activityRoute, editActivityRoute } from '../utils/format.ts'
 
 function BackToCourse({ courseId, title }: { readonly courseId: string; readonly title?: string }) {
   const { locale } = useI18n()
@@ -47,7 +47,9 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
   const course = useCourseQuery(activity.course_id)
   const categoryId = course.data?.category_id
   const canManage = useCanManageActivities(activity.course_id, categoryId)
-  const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null)
+  const returnTo = useReturnToState()
+  // Quiz settings still open in a dialog; every other kind has its own edit page.
+  const [dialog, setDialog] = useState<'edit-quiz' | 'delete' | null>(null)
 
   // Keep Course Index sidebar live & highlighting the active activity!
   useCourseIndexSidebar({ course: course.data, activeActivityId: activity.id })
@@ -84,9 +86,19 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         )}
         {canManage && (
           <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-            <Button variant="secondary" size="sm" onClick={() => setDialog('edit')}>
-              {t('common.edit')}
-            </Button>
+            {activity.kind === 'quiz' ? (
+              <Button variant="secondary" size="sm" onClick={() => setDialog('edit-quiz')}>
+                {t('common.edit')}
+              </Button>
+            ) : (
+              <Link
+                to={editActivityRoute(activity)}
+                state={returnTo}
+                className={buttonClassName('secondary', 'sm')}
+              >
+                {t('common.edit')}
+              </Link>
+            )}
             <Button variant="ghost-danger" size="sm" onClick={() => setDialog('delete')}>
               {t('common.delete')}
             </Button>
@@ -122,16 +134,13 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         context={{ courseId: activity.course_id, activityId: activity.id, kind: activity.kind }}
       />
 
-      {dialog === 'edit' &&
-        (activity.kind === 'quiz' ? (
-          <EditQuizDialog
-            quizId={activity.id}
-            courseId={activity.course_id}
-            onClose={() => setDialog(null)}
-          />
-        ) : (
-          <EditActivityDialog activity={activity} onClose={() => setDialog(null)} />
-        ))}
+      {dialog === 'edit-quiz' && (
+        <EditQuizDialog
+          quizId={activity.id}
+          courseId={activity.course_id}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'delete' && (
         <DeleteActivityDialog
           activity={activity}

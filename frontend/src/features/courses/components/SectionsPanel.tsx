@@ -1,7 +1,9 @@
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
-import { Button, StatusIndicator, cn } from '../../../components/ui/index.ts'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
+import { Button, StatusIndicator, buttonClassName, cn } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { SectionActivities } from '../../activities/components/SectionActivities.tsx'
 import { useCourseActivitiesQuery, useViewerId } from '../../activities/hooks/useActivityQueries.ts'
@@ -9,9 +11,9 @@ import type { Activity } from '../../activities/types.ts'
 import { useSectionMutations } from '../hooks/useCourseQueries.ts'
 import type { Section } from '../types.ts'
 import { toFormError } from '../utils/format.ts'
+import { editSectionRoute, newSectionRoute } from '../utils/routes.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
 import { ErrorNotice } from './Feedback.tsx'
-import { SectionDialog } from './SectionDialog.tsx'
 
 export interface SectionsPanelProps {
   readonly courseId: string
@@ -59,8 +61,7 @@ export function SectionsPanel({
 }: SectionsPanelProps) {
   const { t, locale, formatNumber } = useI18n()
   const { remove, reorder } = useSectionMutations(courseId)
-  // 'new' appends; a section edits it.
-  const [editing, setEditing] = useState<Section | 'new' | null>(null)
+  const returnTo = useReturnToState()
   const [deleting, setDeleting] = useState<Section | null>(null)
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(() => new Set())
 
@@ -209,14 +210,14 @@ export function SectionsPanel({
                       >
                         <ChevronDown className="h-4 w-4" aria-hidden="true" />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
+                      <Link
+                        to={editSectionRoute(courseId, section.id)}
+                        state={returnTo}
                         aria-label={t('categories.editAria', { name: section.title })}
-                        onClick={() => setEditing(section)}
+                        className={buttonClassName('ghost', 'sm')}
                       >
                         {t('common.edit')}
-                      </Button>
+                      </Link>
                       <Button
                         variant="ghost-danger"
                         size="sm"
@@ -256,18 +257,14 @@ export function SectionsPanel({
       )}
 
       {canEdit && (
-        <Button variant="secondary" onClick={() => setEditing('new')}>
+        <Link
+          to={newSectionRoute(courseId)}
+          state={returnTo}
+          className={buttonClassName('secondary')}
+        >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{t('course.sections.addSection')}</span>
-        </Button>
-      )}
-
-      {editing !== null && (
-        <SectionDialog
-          courseId={courseId}
-          section={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-        />
+        </Link>
       )}
 
       {deleting !== null && (

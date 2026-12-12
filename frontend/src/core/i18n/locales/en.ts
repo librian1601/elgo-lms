@@ -38,6 +38,22 @@ export const enMessages: TranslationDictionary = {
   'common.loadingExam': 'Preparing exam…',
   'common.loadingThemeStudio': 'Loading theme studio…',
 
+  // Form Pages & Unsaved Changes
+  'formPage.back': 'Back',
+  'formPage.breadcrumbAria': 'Breadcrumb',
+  'formPage.loading': 'Loading form…',
+  'formPage.unsavedIndicator': 'Unsaved changes',
+  'formPage.unsaved.title': 'Leave this page?',
+  'formPage.unsaved.body':
+    'Your unsaved changes will be lost. Choose Keep editing if you want to save them first.',
+  'formPage.unsaved.stay': 'Keep editing',
+  'formPage.unsaved.discard': 'Discard changes',
+  'formPage.forbiddenTitle': 'You do not have access to this page',
+  'formPage.forbiddenBody':
+    'This page is limited to users with the right permission. Contact the instructor or an administrator if you need it.',
+  'formPage.notFoundTitle': 'Not found',
+  'formPage.notFoundBody': 'It may have been deleted, or the link you opened is incorrect.',
+
   // Navigation & Top Bar
   'nav.home': 'Home',
   'nav.dashboard': 'Dashboard',

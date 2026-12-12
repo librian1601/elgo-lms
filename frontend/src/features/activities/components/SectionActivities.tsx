@@ -1,18 +1,23 @@
 import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Button, StatusIndicator } from '../../../components/ui/index.ts'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
+import { Button, StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { EditQuizDialog } from '../../quizzes/components/EditQuizDialog.tsx'
 import { useActivityMutations } from '../hooks/useActivityQueries.ts'
 import type { Activity } from '../types.ts'
-import { activityKindLabel, activityRoute, formatBytes } from '../utils/format.ts'
+import {
+  activityKindLabel,
+  activityRoute,
+  editActivityRoute,
+  formatBytes,
+  newActivityRoute,
+} from '../utils/format.ts'
 import { ActivityKindIcon } from './ActivityKindIcon.tsx'
-import { CreateActivityDialog } from './CreateActivityDialog.tsx'
 import { DeleteActivityDialog } from './DeleteActivityDialog.tsx'
-import { EditActivityDialog } from './EditActivityDialog.tsx'
 
 export interface SectionActivitiesProps {
   readonly courseId: string
@@ -33,8 +38,9 @@ export function SectionActivities({
 }: SectionActivitiesProps) {
   const { locale } = useI18n()
   const { reorder } = useActivityMutations(courseId)
-  const [adding, setAdding] = useState(false)
-  const [editing, setEditing] = useState<Activity | null>(null)
+  const returnTo = useReturnToState()
+  // Quiz settings still open in a dialog; every other kind has its own edit page.
+  const [editingQuiz, setEditingQuiz] = useState<Activity | null>(null)
   const [deleting, setDeleting] = useState<Activity | null>(null)
 
   const isEn = locale === 'en'
@@ -125,14 +131,25 @@ export function SectionActivities({
                   >
                     <ChevronDown className="h-4 w-4" aria-hidden="true" />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={isEn ? `Edit ${activity.title}` : `Edit ${activity.title}`}
-                    onClick={() => setEditing(activity)}
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  {activity.kind === 'quiz' ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={isEn ? `Edit ${activity.title}` : `Edit ${activity.title}`}
+                      onClick={() => setEditingQuiz(activity)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  ) : (
+                    <Link
+                      to={editActivityRoute(activity)}
+                      state={returnTo}
+                      aria-label={isEn ? `Edit ${activity.title}` : `Edit ${activity.title}`}
+                      className={buttonClassName('ghost', 'sm')}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
                   <Button
                     variant="ghost-danger"
                     size="sm"
@@ -150,41 +167,29 @@ export function SectionActivities({
 
       {canManage && (
         <div className={activities.length > 0 ? 'border-t border-border pt-2' : undefined}>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-ms-2.5"
+          <Link
+            to={newActivityRoute(courseId, sectionId)}
+            state={returnTo}
+            className={buttonClassName('ghost', 'sm', '-ms-2.5')}
             aria-label={
               isEn
                 ? `Add material, assignment, or quiz to ${sectionTitle}`
                 : `Tambah materi, tugas, atau kuis ke ${sectionTitle}`
             }
-            onClick={() => setAdding(true)}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isEn ? 'Add Activity / Assignment / Quiz' : 'Tambah Materi / Tugas / Kuis'}</span>
-          </Button>
+          </Link>
         </div>
       )}
 
-      {adding && (
-        <CreateActivityDialog
+      {editingQuiz !== null && (
+        <EditQuizDialog
+          quizId={editingQuiz.id}
           courseId={courseId}
-          sectionId={sectionId}
-          sectionTitle={sectionTitle}
-          onClose={() => setAdding(false)}
+          onClose={() => setEditingQuiz(null)}
         />
       )}
-      {editing !== null &&
-        (editing.kind === 'quiz' ? (
-          <EditQuizDialog
-            quizId={editing.id}
-            courseId={courseId}
-            onClose={() => setEditing(null)}
-          />
-        ) : (
-          <EditActivityDialog activity={editing} onClose={() => setEditing(null)} />
-        ))}
       {deleting !== null && (
         <DeleteActivityDialog activity={deleting} onClose={() => setDeleting(null)} />
       )}

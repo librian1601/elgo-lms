@@ -57,6 +57,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.edit.forbidden': 'You do not have permission to edit this material.',
   'activity.edit.fileImmutable':
     'Files cannot be replaced in place. To use another file, delete this material and upload a new one.',
+  'activity.edit.desc': 'Participants see your changes as soon as you save them.',
 
   'activity.delete.titleMaterial': 'Delete material',
   'activity.delete.titleAssignment': 'Delete assignment',
@@ -173,4 +174,9 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'grading.scoreRequired': 'Score is required.',
   'grading.scoreRangeError': 'Enter a number from 0 to {max}.',
   'grading.feedbackLabel': 'Feedback (optional)',
+  'grading.pageDesc': '{name}’s submission for “{assignment}”.',
+  'grading.submissionHeading': 'Student submission',
+  'grading.noText': 'No written answer.',
+  'grading.notFoundTitle': 'Submission not found',
+  'grading.notFoundBody': 'This submission may no longer exist, or the link you opened is incorrect.',
 }

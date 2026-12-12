@@ -59,6 +59,22 @@ export function activityRoute(activity: Pick<Activity, 'course_id' | 'id'>): str
   return `/courses/${encodeURIComponent(activity.course_id)}/activities/${encodeURIComponent(activity.id)}`
 }
 
+export function newActivityRoute(courseId: string, sectionId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(sectionId)}/activities/new`
+}
+
+export function editActivityRoute(activity: Pick<Activity, 'course_id' | 'id'>): string {
+  return `${activityRoute(activity)}/edit`
+}
+
+/** The grading page of one submission to an assignment. */
+export function submissionRoute(
+  assignment: Pick<Activity, 'course_id' | 'id'>,
+  submissionId: string,
+): string {
+  return `${activityRoute(assignment)}/submissions/${encodeURIComponent(submissionId)}`
+}
+
 const NUMBER_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
   id: new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }),
   en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }),
