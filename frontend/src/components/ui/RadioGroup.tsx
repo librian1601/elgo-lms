@@ -1,9 +1,12 @@
 import { useId } from 'react'
+import { cn } from './cn.ts'
 
 export interface RadioOption<T extends string> {
   readonly value: T
   readonly label: string
   readonly hint?: string
+  /** Shown but not selectable, such as an option that is not available yet. */
+  readonly disabled?: boolean
 }
 
 export interface RadioGroupProps<T extends string> {
@@ -31,7 +34,10 @@ export function RadioGroup<T extends string>({
           <label
             key={option.value}
             htmlFor={`${id}-${option.value}`}
-            className="flex cursor-pointer items-start gap-2.5 border-t border-border py-2.5 text-sm text-foreground"
+            className={cn(
+              'flex items-start gap-2.5 border-t border-border py-2.5 text-sm text-foreground',
+              option.disabled === true ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+            )}
           >
             <input
               id={`${id}-${option.value}`}
@@ -39,8 +45,9 @@ export function RadioGroup<T extends string>({
               name={name}
               value={option.value}
               checked={value === option.value}
+              disabled={option.disabled}
               onChange={() => onChange(option.value)}
-              className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-primary"
+              className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
             />
             <span className="min-w-0">
               <span className="block font-medium">{option.label}</span>

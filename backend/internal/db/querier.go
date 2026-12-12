@@ -255,6 +255,9 @@ type Querier interface {
 	// Keeps max_score still while a score on its scale is written.
 	LockGradeItemForShare(ctx context.Context, id uuid.UUID) (LockGradeItemForShareRow, error)
 	LockGradeItemForUpdate(ctx context.Context, id uuid.UUID) (LockGradeItemForUpdateRow, error)
+	// Serializes the creation of the first administrator, across servers sharing
+	// the database, until the transaction ends. The key spells "elgo-ins".
+	LockInstallation(ctx context.Context) error
 	// Blocks quiz edits that would add the question until the caller commits.
 	LockQuestion(ctx context.Context, id uuid.UUID) (LockQuestionRow, error)
 	// Keeps the settings and the question list still while an attempt starts.
@@ -307,6 +310,8 @@ type Querier interface {
 	// Idempotent autosave: a replayed or late answer, with a seq that is not
 	// higher than the stored one, changes nothing and returns no row.
 	SaveResponse(ctx context.Context, arg SaveResponseParams) (SaveResponseRow, error)
+	// The web installer checks a database before it migrates it.
+	ServerVersion(ctx context.Context) (ServerVersionRow, error)
 	// Sets or clears the teacher's override and feedback. Leaves raw_score alone.
 	SetGradeEntryOverride(ctx context.Context, arg SetGradeEntryOverrideParams) (SetGradeEntryOverrideRow, error)
 	SoftDeleteActivity(ctx context.Context, id uuid.UUID) (int64, error)
@@ -314,6 +319,9 @@ type Querier interface {
 	SoftDeleteCourse(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteQuestion(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
+	// Whether any account, even a deactivated or deleted one, holds system_admin in
+	// the system context: the web installer refuses to touch such a database.
+	SystemAdminExists(ctx context.Context) (bool, error)
 	UpdateActivity(ctx context.Context, arg UpdateActivityParams) (UpdateActivityRow, error)
 	UpdateActivityPage(ctx context.Context, arg UpdateActivityPageParams) (ActivityPage, error)
 	UpdateActivityResourceURL(ctx context.Context, arg UpdateActivityResourceURLParams) (ActivityResource, error)

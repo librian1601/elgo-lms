@@ -9,6 +9,7 @@ import {
   toApiError,
 } from '../../api/types.ts'
 import type { LoginRequest, MeResponse, SessionResponse } from '../../api/types.ts'
+import { reportSetupRequired } from '../setup/setupMode.ts'
 import { useAuthStore } from './authStore.ts'
 
 const AUTH_CHANNEL_NAME = 'elgo-lms:auth'
@@ -305,6 +306,8 @@ export function bootstrapAuth(): Promise<void> {
         useAuthStore.getState().clearSession()
       } else {
         // Backend unreachable or 5xx during cold boot: allow login view without crashing.
+        // A backend in Setup Mode sends the router to the web installer.
+        reportSetupRequired(error)
         useAuthStore.getState().setStatus('unauthenticated')
       }
     }

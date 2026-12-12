@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { retryUnlessSetupRequired } from '../setup/setupMode.ts'
 import { fetchActiveTheme, themeQueryKey } from './themeApi.ts'
 import {
   MANAGED_THEME_TOKEN_KEYS,
@@ -100,7 +101,7 @@ export function ThemeProvider({
     queryKey: themeQueryKey,
     queryFn: ({ signal }) => fetchActiveTheme(signal),
     staleTime: 60_000,
-    retry: 1,
+    retry: retryUnlessSetupRequired(1),
   })
 
   const activeTheme = themeQuery.data ?? cachedTheme

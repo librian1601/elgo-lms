@@ -19,9 +19,10 @@ import (
 )
 
 const (
-	cacheKeyActiveTheme = "theme:active:v1"
-	cacheTTL            = 5 * time.Minute
-	cleanupTimeout      = 10 * time.Second
+	// CacheKey is the Redis key of the cached active theme.
+	CacheKey       = "theme:active:v1"
+	cacheTTL       = 5 * time.Minute
+	cleanupTimeout = 10 * time.Second
 )
 
 // Authorizer is satisfied by *rbac.Checker.
@@ -109,7 +110,7 @@ func (s *Service) AuthorizeManage(ctx context.Context, actorID uuid.UUID) error 
 // when none has been customized yet.
 func (s *Service) Get(ctx context.Context) (Config, error) {
 	if s.cache != nil {
-		raw, hit, err := s.cache.Get(ctx, cacheKeyActiveTheme)
+		raw, hit, err := s.cache.Get(ctx, CacheKey)
 		if err != nil {
 			s.logger.WarnContext(ctx, "theme cache read failed", slog.Any("error", err))
 		} else if hit {
@@ -149,24 +150,11 @@ func (s *Service) Update(ctx context.Context, actorID uuid.UUID, input Config) (
 		return Config{}, err
 	}
 
-	payloadBytes, err := json.Marshal(storedPayload{
-		InstitutionName:    validated.InstitutionName,
-		InstitutionTagline: validated.InstitutionTagline,
-		LogoURL:            validated.LogoURL,
-		RadiusPreset:       validated.RadiusPreset,
-		FontPreset:         validated.FontPreset,
-		Light:              validated.Light,
-		Dark:               validated.Dark,
-	})
+	payloadBytes, metaBytes, err := encodeConfig(validated)
 	if err != nil {
-		return Config{}, fmt.Errorf("theme.Update: marshal payload: %w", err)
+		return Config{}, fmt.Errorf("theme.Update: %w", err)
 	}
-
 	nextLogoKey, _ := ExtractLocalLogoKey(validated.LogoURL)
-	metaBytes, err := json.Marshal(storedMetadata{LogoStorageKey: nextLogoKey})
-	if err != nil {
-		return Config{}, fmt.Errorf("theme.Update: marshal metadata: %w", err)
-	}
 
 	var saved Record
 	var previousLogoKey string
@@ -264,6 +252,12 @@ func (s *Service) UploadLogo(ctx context.Context, actorID uuid.UUID, r io.Reader
 	if err != nil {
 		return LogoUpload{}, fmt.Errorf("theme.UploadLogo: read file: %w", err)
 	}
+	return SaveLogo(ctx, s.files, raw)
+}
+
+// SaveLogo validates a raster logo (PNG, JPEG, WebP up to 2 MiB) and stores it
+// in files under a fresh UUIDv7 filename. The web installer uses it too.
+func SaveLogo(ctx context.Context, files Files, raw []byte) (LogoUpload, error) {
 	ext, contentType, err := ValidateLogoImage(raw)
 	if err != nil {
 		return LogoUpload{}, err
@@ -271,14 +265,14 @@ func (s *Service) UploadLogo(ctx context.Context, actorID uuid.UUID, r io.Reader
 
 	assetID, err := uuid.NewV7()
 	if err != nil {
-		return LogoUpload{}, fmt.Errorf("theme.UploadLogo: generate id: %w", err)
+		return LogoUpload{}, fmt.Errorf("theme.SaveLogo: generate id: %w", err)
 	}
 	filename := assetID.String() + "." + ext
 	key := LogoStoragePrefix + filename
 
-	info, err := s.files.Put(ctx, key, bytes.NewReader(raw), int64(len(raw)), contentType)
+	info, err := files.Put(ctx, key, bytes.NewReader(raw), int64(len(raw)), contentType)
 	if err != nil {
-		return LogoUpload{}, fmt.Errorf("theme.UploadLogo: store file: %w", err)
+		return LogoUpload{}, fmt.Errorf("theme.SaveLogo: store file: %w", err)
 	}
 
 	return LogoUpload{
@@ -308,6 +302,29 @@ func (s *Service) OpenLogo(ctx context.Context, filename string) (LogoReader, er
 			FileSize:    info.Size,
 		},
 	}, nil
+}
+
+// encodeConfig turns a validated theme into the payload and metadata of its
+// institution_settings row.
+func encodeConfig(validated Config) (payload, metadata []byte, err error) {
+	payload, err = json.Marshal(storedPayload{
+		InstitutionName:    validated.InstitutionName,
+		InstitutionTagline: validated.InstitutionTagline,
+		LogoURL:            validated.LogoURL,
+		RadiusPreset:       validated.RadiusPreset,
+		FontPreset:         validated.FontPreset,
+		Light:              validated.Light,
+		Dark:               validated.Dark,
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("marshal payload: %w", err)
+	}
+	logoKey, _ := ExtractLocalLogoKey(validated.LogoURL)
+	metadata, err = json.Marshal(storedMetadata{LogoStorageKey: logoKey})
+	if err != nil {
+		return nil, nil, fmt.Errorf("marshal metadata: %w", err)
+	}
+	return payload, metadata, nil
 }
 
 func decodeRecord(record Record) (Config, error) {
@@ -347,7 +364,7 @@ func (s *Service) writeCache(ctx context.Context, cfg Config) {
 	if err != nil {
 		return
 	}
-	if err = s.cache.Set(ctx, cacheKeyActiveTheme, raw, cacheTTL); err != nil {
+	if err = s.cache.Set(ctx, CacheKey, raw, cacheTTL); err != nil {
 		s.logger.WarnContext(ctx, "theme cache write failed", slog.Any("error", err))
 	}
 }
@@ -356,7 +373,7 @@ func (s *Service) invalidateCache(ctx context.Context) {
 	if s.cache == nil {
 		return
 	}
-	if err := s.cache.Delete(ctx, cacheKeyActiveTheme); err != nil {
+	if err := s.cache.Delete(ctx, CacheKey); err != nil {
 		s.logger.WarnContext(ctx, "theme cache invalidate failed", slog.Any("error", err))
 	}
 }

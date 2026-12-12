@@ -1,0 +1,20 @@
+import type { components } from '../../api/generated/schema.d.ts'
+
+type Schemas = components['schemas']
+
+export type InstallStatus = Schemas['InstallStatus']
+export type SetupTokenVerification = Schemas['SetupTokenVerification']
+export type InstallSslMode = Schemas['InstallSslMode']
+export type InstallDatabaseSettings = Schemas['InstallDatabaseSettings']
+export type InstallRedisSettings = Schemas['InstallRedisSettings']
+export type InstallStorageSettings = Schemas['InstallStorageSettings']
+export type InstallStorageDriver = Schemas['InstallStorageDriver']
+export type InstallConnectionsRequest = Schemas['InstallConnectionsRequest']
+export type InstallConnectionsReport = Schemas['InstallConnectionsReport']
+export type InstallCheck = Schemas['InstallCheck']
+export type InstallCheckStatus = Schemas['InstallCheckStatus']
+export type InstallDatabaseCheck = Schemas['InstallDatabaseCheck']
+export type InstallThemePreset = Schemas['InstallThemePreset']
+export type InstallCompletePayload = Schemas['InstallCompletePayload']
+export type InstallCompleteResponse = Schemas['InstallCompleteResponse']
+export type SiteLocale = Schemas['SiteLocale']

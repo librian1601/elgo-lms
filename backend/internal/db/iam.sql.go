@@ -627,6 +627,17 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 	return items, nil
 }
 
+const lockInstallation = `-- name: LockInstallation :exec
+SELECT pg_advisory_xact_lock(7308330022516387443)
+`
+
+// Serializes the creation of the first administrator, across servers sharing
+// the database, until the transaction ends. The key spells "elgo-ins".
+func (q *Queries) LockInstallation(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockInstallation)
+	return err
+}
+
 const lockUserByID = `-- name: LockUserByID :one
 SELECT id, email, username, full_name, password_hash, is_active, created_at, updated_at
 FROM users
@@ -742,6 +753,24 @@ func (q *Queries) SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, erro
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const systemAdminExists = `-- name: SystemAdminExists :one
+SELECT EXISTS (
+    SELECT 1
+    FROM role_assignments ra
+    JOIN roles r ON r.id = ra.role_id
+    WHERE r.slug = 'system_admin' AND ra.context_type = 'system'
+) AS installed
+`
+
+// Whether any account, even a deactivated or deleted one, holds system_admin in
+// the system context: the web installer refuses to touch such a database.
+func (q *Queries) SystemAdminExists(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, systemAdminExists)
+	var installed bool
+	err := row.Scan(&installed)
+	return installed, err
 }
 
 const updateUser = `-- name: UpdateUser :one

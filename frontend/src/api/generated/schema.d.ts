@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Health check
-         * @description Returns server health status along with PostgreSQL and Redis connectivity checks.
+         * @description Returns server health status along with PostgreSQL and Redis connectivity checks. In Setup Mode it answers 200 with status `setup_required` and both dependencies `unconfigured`.
          */
         get: operations["getHealth"];
         put?: never;
@@ -1363,20 +1363,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/install/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report whether the installation is still pending
+         * @description Public in Setup Mode. Tells the installer which locales it can offer and whether the environment already provides a database or Redis connection, so the form can offer to reuse them. Only the presence of those variables is reported, never their values. In Live Mode the route does not exist (404).
+         */
+        get: operations["getInstallStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/install/verify-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a setup token
+         * @description Checks the `X-Setup-Token` header against the token printed in the server log at startup. Every failed attempt counts towards the limit of the client address.
+         */
+        post: operations["verifySetupToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/install/test-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try the database, Redis and storage settings
+         * @description Connects to PostgreSQL and Redis with the given settings (or the ones of the environment when `use_env` is true), each within 5 seconds, and checks that a local storage directory is writable. Nothing is saved. A database that already holds a system administrator is reported as `already_installed`: completing the installation against it is refused. Messages never contain passwords, connection strings or other secrets.
+         */
+        post: operations["testInstallConnections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/install/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install the application
+         * @description Tests the connections again, applies the embedded database migrations, creates the first system administrator, saves the default locale and the institution theme (with the optional logo), writes `elgo.yaml` (mode 0600) with freshly generated secrets, and switches the running server to Live Mode without a restart: from then on every `/api/v1/install/*` route answers 404 and the administrator can sign in. Only one installation runs at a time. A database that already holds a system administrator is never modified (409 `already_installed`).
+         */
+        post: operations["completeInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * @description Overall status of the API server.
+         * @description Overall status of the API server. `setup_required` means it runs in Setup Mode and waits for the web installer.
          * @enum {string}
          */
-        HealthStatus: "ok" | "degraded";
+        HealthStatus: "ok" | "degraded" | "setup_required";
         /**
-         * @description Connectivity status of a backing dependency.
+         * @description Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
          * @enum {string}
          */
-        DependencyStatus: "up" | "down";
+        DependencyStatus: "up" | "down" | "unconfigured";
         HealthResponse: {
             status: components["schemas"]["HealthStatus"];
             database: components["schemas"]["DependencyStatus"];
@@ -2597,6 +2677,152 @@ export interface components {
         UpdateSiteSettingsRequest: {
             default_locale: components["schemas"]["SiteLocale"];
         };
+        InstallStatus: {
+            /** @description Always false while the installer is reachable. */
+            installed: boolean;
+            supported_locales: components["schemas"]["SiteLocale"][];
+            env_hints: components["schemas"]["InstallEnvHints"];
+        };
+        /** @description Whether the environment of the server already sets a connection. Only the presence is reported, never a value. */
+        InstallEnvHints: {
+            /** @description DATABASE_URL is set. */
+            has_database_url: boolean;
+            /** @description REDIS_URL or REDIS_ADDR is set. */
+            has_redis_url: boolean;
+        };
+        SetupTokenVerification: {
+            valid: boolean;
+        };
+        /**
+         * @description libpq `sslmode` of the PostgreSQL connection.
+         * @enum {string}
+         */
+        InstallSslMode: "disable" | "allow" | "prefer" | "require" | "verify-ca" | "verify-full";
+        /** @description PostgreSQL connection. With `use_env` the server uses its DATABASE_URL and ignores the other fields; otherwise `host`, `database` and `user` are required. */
+        InstallDatabaseSettings: {
+            /** @default false */
+            use_env: boolean;
+            /** @example 127.0.0.1 */
+            host?: string;
+            /** @default 5432 */
+            port: number;
+            /** @example elgo_lms */
+            database?: string;
+            /** @example postgres */
+            user?: string;
+            password?: string;
+            ssl_mode?: components["schemas"]["InstallSslMode"];
+        };
+        /** @description Redis connection. With `use_env` the server uses its REDIS_URL (or REDIS_ADDR, REDIS_PASSWORD and REDIS_DB) and ignores the other fields; otherwise `addr` is required. */
+        InstallRedisSettings: {
+            /** @default false */
+            use_env: boolean;
+            /**
+             * @description host:port
+             * @example 127.0.0.1:6379
+             */
+            addr?: string;
+            password?: string;
+            /** @default 0 */
+            db: number;
+        };
+        /**
+         * @description Where uploaded files are kept. This release supports `local` only; `s3` is reported as unsupported.
+         * @enum {string}
+         */
+        InstallStorageDriver: "local" | "s3";
+        InstallStorageSettings: {
+            driver: components["schemas"]["InstallStorageDriver"];
+            /** @description Directory of the local driver, relative to the working directory of the server. Defaults to ./data/uploads. */
+            local_dir?: string;
+        };
+        InstallConnectionsRequest: {
+            database: components["schemas"]["InstallDatabaseSettings"];
+            redis: components["schemas"]["InstallRedisSettings"];
+            storage: components["schemas"]["InstallStorageSettings"];
+        };
+        /**
+         * @description Result of one component. `warning` means usable but blocked for this installation (such as an existing installation in the database).
+         * @enum {string}
+         */
+        InstallCheckStatus: "ok" | "warning" | "error";
+        InstallCheck: {
+            status: components["schemas"]["InstallCheckStatus"];
+            /**
+             * @description Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
+             * @example ok
+             */
+            code: string;
+            /** @description English explanation without secrets. */
+            message: string;
+        };
+        InstallDatabaseCheck: {
+            status: components["schemas"]["InstallCheckStatus"];
+            /** @description Same codes as InstallCheck. */
+            code: string;
+            message: string;
+            /**
+             * @description Result of `SELECT version()` when the connection worked.
+             * @example PostgreSQL 16.4 on aarch64-apple-darwin
+             */
+            server_version?: string;
+            /** @description The database already holds a system administrator. */
+            already_installed: boolean;
+        };
+        InstallConnectionsReport: {
+            /** @description Every component passed and the installation can proceed. */
+            ready: boolean;
+            database: components["schemas"]["InstallDatabaseCheck"];
+            redis: components["schemas"]["InstallCheck"];
+            storage: components["schemas"]["InstallCheck"];
+        };
+        /**
+         * @description Curated palette, typography and radius of the institution theme.
+         * @enum {string}
+         */
+        InstallThemePreset: "paper-ink" | "oxford-navy" | "botanical-sage" | "terracotta-library";
+        InstallInstitution: {
+            name: string;
+            preset_id: components["schemas"]["InstallThemePreset"];
+            /**
+             * @description Public address of the portal, such as https://lms.example.edu. Its origin becomes the allowed browser origin (FRONTEND_ORIGIN).
+             * @example https://lms.example.edu
+             */
+            app_url?: string;
+        };
+        InstallAdmin: {
+            full_name: string;
+            /** Format: email */
+            email: string;
+            /** @description 10-128 characters with at least one letter and one digit or symbol. The account's username is `admin`. */
+            password: string;
+        };
+        InstallCompletePayload: {
+            locale: components["schemas"]["SiteLocale"];
+            database: components["schemas"]["InstallDatabaseSettings"];
+            redis: components["schemas"]["InstallRedisSettings"];
+            storage: components["schemas"]["InstallStorageSettings"];
+            institution: components["schemas"]["InstallInstitution"];
+            admin: components["schemas"]["InstallAdmin"];
+        };
+        InstallCompleteRequest: {
+            payload: components["schemas"]["InstallCompletePayload"];
+            /**
+             * Format: binary
+             * @description Optional PNG, JPEG or WebP institution logo, at most 2 MiB.
+             */
+            logo?: string;
+        };
+        InstallCompleteResponse: {
+            installed: boolean;
+            admin: components["schemas"]["InstallAdminAccount"];
+        };
+        InstallAdminAccount: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+            username: string;
+        };
     };
     responses: {
         /** @description The request is invalid */
@@ -2655,6 +2881,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemDetail"];
             };
         };
+        /** @description The setup token is missing or wrong (code `invalid_setup_token`) */
+        InvalidSetupToken: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
         /** @description Unexpected error */
         UnexpectedError: {
             headers: {
@@ -2691,7 +2926,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Server and all dependencies are healthy */
+            /** @description Server and all dependencies are healthy, or the server waits for its installation */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5114,6 +5349,130 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getInstallStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The server is waiting to be installed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallStatus"];
+                };
+            };
+            /** @description The server is installed (Live Mode), so the installer is gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    verifySetupToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The token is valid */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupTokenVerification"];
+                };
+            };
+            401: components["responses"]["InvalidSetupToken"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    testInstallConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallConnectionsRequest"];
+            };
+        };
+        responses: {
+            /** @description One result per component. The request succeeds even when a component fails; `ready` is true only when all of them passed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallConnectionsReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["InvalidSetupToken"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    completeInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["InstallCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description The application is installed and serving in Live Mode */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallCompleteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["InvalidSetupToken"];
+            /** @description `already_installed` when the database already has a system administrator, `install_in_progress` while another request is installing. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description `connection_failed`: PostgreSQL, Redis or the storage could not be used. `details` names each failed component with a safe reason. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };
