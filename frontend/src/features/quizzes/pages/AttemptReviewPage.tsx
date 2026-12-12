@@ -386,7 +386,7 @@ function ReviewForm({
 }
 
 export function AttemptReviewPage() {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const { courseId = '', quizId = '', attemptId = '' } = useParams()
   const access = useTeachingCourse(courseId, 'quiz:grade', t('quiz.review.gradeForbidden'))
   const attemptQuery = useAttemptQuery(attemptId)
@@ -442,7 +442,7 @@ export function AttemptReviewPage() {
     return <Navigate to={attemptReviewRoute(courseId, attempt.quiz_id, attempt.id)} replace />
   }
 
-  const name = participantLabel(attempt, locale)
+  const name = participantLabel(attempt, t)
 
   // Keyed so that grades never carry over between attempts.
   return (

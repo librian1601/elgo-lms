@@ -524,7 +524,7 @@ function ItemRow({
               <p className="pt-1.5 font-medium break-words text-foreground">{item.title}</p>
             )}
             <p className="text-xs text-text-muted">
-              {getSourceLabel(item.source_type, locale)}
+              {getSourceLabel(item.source_type, t)}
               {!manual && t('gradebook.settings.followsActivity')}
               {item.counts ? (
                 <>

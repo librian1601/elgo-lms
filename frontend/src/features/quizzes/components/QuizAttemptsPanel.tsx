@@ -152,7 +152,7 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
             />
           ) : (
             items.map((attempt) => {
-              const name = participantLabel(attempt, locale)
+              const name = participantLabel(attempt, t)
               const state = getAttemptStatusMeta(attempt.status, locale)
               const open = attempt.status === 'in_progress'
               return (
@@ -266,7 +266,7 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
           <p>
             {forcing.kind === 'all'
               ? t('quiz.attempts.forceAllBody', { count: formatNumber(openCount) })
-              : t('quiz.attempts.forceOneBody', { name: participantLabel(forcing.attempt, locale) })}
+              : t('quiz.attempts.forceOneBody', { name: participantLabel(forcing.attempt, t) })}
           </p>
           <p className="text-text-muted">{t('quiz.attempts.forceWarning')}</p>
         </ConfirmDialog>

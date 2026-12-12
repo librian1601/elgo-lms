@@ -1,7 +1,10 @@
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
+import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
   Button,
+  buttonClassName,
   StatusIndicator,
   Table,
   TableBody,
@@ -12,20 +15,19 @@ import {
   TableRow,
 } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
-import { CategoryDialog } from '../components/CategoryDialog.tsx'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
 import { useCategoriesQuery, useCategoryMutations } from '../hooks/useCourseQueries.ts'
 import type { Category } from '../types.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
 import { toFormError } from '../utils/format.ts'
+import { editCategoryRoute, NEW_CATEGORY_ROUTE } from '../utils/routes.ts'
 
 export function CategoriesPage() {
   const { t, formatNumber } = useI18n()
   const categoriesQuery = useCategoriesQuery(true)
   const { remove } = useCategoryMutations()
-  // 'new' creates; a category edits it.
-  const [editing, setEditing] = useState<Category | 'new' | null>(null)
+  const returnTo = useReturnToState()
   const [deleting, setDeleting] = useState<Category | null>(null)
   const nodes = useMemo(
     () => buildCategoryTree(categoriesQuery.data?.items ?? []),
@@ -41,10 +43,10 @@ export function CategoriesPage() {
           </h1>
           <p className="text-sm text-text-muted">{t('categories.subtitle')}</p>
         </div>
-        <Button variant="primary" onClick={() => setEditing('new')}>
+        <Link to={NEW_CATEGORY_ROUTE} state={returnTo} className={buttonClassName('primary')}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{t('categories.create')}</span>
-        </Button>
+        </Link>
       </header>
 
       {categoriesQuery.isError && (
@@ -105,14 +107,14 @@ export function CategoriesPage() {
                   />
                 </TableCell>
                 <TableCell className="text-end whitespace-nowrap">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setEditing(category)}
+                  <Link
+                    to={editCategoryRoute(category.id)}
+                    state={returnTo}
                     aria-label={t('categories.editAria', { name: category.name })}
+                    className={buttonClassName('ghost', 'sm')}
                   >
                     {t('common.edit')}
-                  </Button>
+                  </Link>
                   <Button
                     variant="ghost-danger"
                     size="sm"
@@ -127,14 +129,6 @@ export function CategoriesPage() {
           )}
         </TableBody>
       </Table>
-
-      {editing !== null && (
-        <CategoryDialog
-          category={editing === 'new' ? null : editing}
-          nodes={nodes}
-          onClose={() => setEditing(null)}
-        />
-      )}
 
       {deleting !== null && (
         <ConfirmDialog

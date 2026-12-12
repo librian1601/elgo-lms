@@ -36,13 +36,10 @@ export function SectionActivities({
   activities,
   canManage,
 }: SectionActivitiesProps) {
-  const { locale } = useI18n()
+  const { t, locale } = useI18n()
   const { reorder } = useActivityMutations(courseId)
   const returnTo = useReturnToState()
-  // Quiz settings still open in a dialog; every other kind has its own edit page.
   const [deleting, setDeleting] = useState<Activity | null>(null)
-
-  const isEn = locale === 'en'
 
   const move = (index: number, offset: -1 | 1) => {
     const next = [...activities]
@@ -64,12 +61,8 @@ export function SectionActivities({
             toFormError(
               reorder.error,
               {
-                400: isEn
-                  ? 'The activity list changed. The latest order has been loaded—please try again.'
-                  : 'Daftar materi sudah berubah. Urutan telah dimuat ulang, silakan coba lagi.',
-                403: isEn
-                  ? 'You do not have permission to reorder activities.'
-                  : 'Anda tidak berwenang mengubah urutan materi.',
+                400: t('activity.reorderError'),
+                403: t('activity.reorderForbidden'),
               },
               {},
               locale,
@@ -80,7 +73,7 @@ export function SectionActivities({
 
       {activities.length > 0 && (
         <ul
-          aria-label={isEn ? `Activities in ${sectionTitle}` : `Materi di ${sectionTitle}`}
+          aria-label={t('activity.listAria', { section: sectionTitle })}
           className="divide-y divide-border"
         >
           {activities.map((activity, index) => (
@@ -105,7 +98,7 @@ export function SectionActivities({
                   )}
                   {!activity.is_visible && (
                     <StatusIndicator
-                      label={isEn ? 'Hidden from students' : 'Tersembunyi dari peserta didik'}
+                      label={t('course.sections.hiddenBadge')}
                     />
                   )}
                 </p>
@@ -115,7 +108,7 @@ export function SectionActivities({
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={isEn ? `Move ${activity.title} up` : `Naikkan ${activity.title}`}
+                    aria-label={t('activity.moveUp', { title: activity.title })}
                     disabled={index === 0 || reorder.isPending}
                     onClick={() => move(index, -1)}
                   >
@@ -124,7 +117,7 @@ export function SectionActivities({
                   <Button
                     variant="ghost"
                     size="sm"
-                    aria-label={isEn ? `Move ${activity.title} down` : `Turunkan ${activity.title}`}
+                    aria-label={t('activity.moveDown', { title: activity.title })}
                     disabled={index === activities.length - 1 || reorder.isPending}
                     onClick={() => move(index, 1)}
                   >
@@ -137,7 +130,7 @@ export function SectionActivities({
                         : editActivityRoute(activity)
                     }
                     state={returnTo}
-                    aria-label={isEn ? `Edit ${activity.title}` : `Edit ${activity.title}`}
+                    aria-label={t('activity.editAria', { title: activity.title })}
                     className={buttonClassName('ghost', 'sm')}
                   >
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -145,7 +138,7 @@ export function SectionActivities({
                   <Button
                     variant="ghost-danger"
                     size="sm"
-                    aria-label={isEn ? `Delete ${activity.title}` : `Hapus ${activity.title}`}
+                    aria-label={t('activity.deleteAria', { title: activity.title })}
                     onClick={() => setDeleting(activity)}
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -163,14 +156,10 @@ export function SectionActivities({
             to={newActivityRoute(courseId, sectionId)}
             state={returnTo}
             className={buttonClassName('ghost', 'sm', '-ms-2.5')}
-            aria-label={
-              isEn
-                ? `Add material, assignment, or quiz to ${sectionTitle}`
-                : `Tambah materi, tugas, atau kuis ke ${sectionTitle}`
-            }
+            aria-label={t('activity.addAria', { section: sectionTitle })}
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isEn ? 'Add Activity / Assignment / Quiz' : 'Tambah Materi / Tugas / Kuis'}</span>
+            <span>{t('activity.addAction')}</span>
           </Link>
         </div>
       )}

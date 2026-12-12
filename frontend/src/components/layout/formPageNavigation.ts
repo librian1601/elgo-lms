@@ -1,5 +1,6 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { releaseUnsavedChangesGuard } from './useUnsavedChangesGuard.ts'
 
 /** History state a link to a form page carries, so the form can return there. */
 export interface ReturnToState {
@@ -31,11 +32,15 @@ function pathnameOf(path: string): string {
 export interface FormPageNavigation {
   /** Where Back and Cancel lead: the page the form was opened from, else the fallback. */
   readonly backTo: string
-  /** Returns to `backTo`, stepping back in history when the form was opened in the app. */
+  /**
+   * Returns to `backTo`, stepping back in history when the form was opened in
+   * the app. The unsaved changes guard still asks first when the form is dirty.
+   */
   readonly leave: () => void
   /**
-   * Shows `target` after a save. When the form was opened from that same
-   * screen, it steps back instead, so the tab, filter and page are kept.
+   * Shows `target` after a save, past the unsaved changes guard. When the form
+   * was opened from that same screen, it steps back instead, so the tab,
+   * filter and page are kept.
    */
   readonly finish: (target: string) => void
 }
@@ -44,8 +49,20 @@ export function useFormPageNavigation(fallback: string): FormPageNavigation {
   const location = useLocation()
   const navigate = useNavigate()
   const returnTo = readReturnTo(location.state)
+  // A save that ends after the user left anyway must not pull them back.
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   const leave = useCallback(() => {
+    if (!mounted.current) {
+      return
+    }
     if (returnTo !== null) {
       void navigate(-1)
     } else {
@@ -55,6 +72,10 @@ export function useFormPageNavigation(fallback: string): FormPageNavigation {
 
   const finish = useCallback(
     (target: string) => {
+      if (!mounted.current) {
+        return
+      }
+      releaseUnsavedChangesGuard()
       if (returnTo !== null && pathnameOf(returnTo) === pathnameOf(target)) {
         void navigate(-1)
       } else {

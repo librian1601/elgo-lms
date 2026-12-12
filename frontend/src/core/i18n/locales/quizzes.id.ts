@@ -261,6 +261,7 @@ export const quizzesIdMessages = {
   'quiz.attempts.forcing': 'Mengakhiri…',
   'quiz.attempts.forceAllBody': '{count} peserta yang masih mengerjakan akan langsung dihentikan.',
   'quiz.attempts.forceOneBody': 'Ujian {name} akan langsung dihentikan.',
+  'quiz.accountUnavailable': 'Akun tidak tersedia',
   'quiz.attempts.forceWarning':
     'Jawaban yang sudah tersimpan di server dikumpulkan dan dinilai otomatis. Layar ujian peserta terkunci saat itu juga dan tidak bisa dibuka lagi.',
 
