@@ -1,10 +1,11 @@
-import { ArrowLeft, LogIn } from 'lucide-react'
+import { ArrowLeft, LogIn, Pencil } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
 import { StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
+import { useEditMode, useRegisterCourseEditContext } from '../../../core/editmode/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import {
@@ -22,7 +23,7 @@ import { SectionsPanel } from '../components/SectionsPanel.tsx'
 import { SelfEnrolPanel } from '../components/SelfEnrolPanel.tsx'
 import { WorkspaceTabs } from '../components/WorkspaceTabs.tsx'
 import { useCourseIndexSidebar } from '../hooks/useCourseIndexSidebar.tsx'
-import { useCanDeleteCourse } from '../hooks/useCoursePermissions.ts'
+import { useCanDeleteCourse, useCanEditCourse } from '../hooks/useCoursePermissions.ts'
 import { useCategoriesQuery, useCourseQuery } from '../hooks/useCourseQueries.ts'
 import { PARTICIPANTS_PAGE_SIZE, useEnrollmentsQuery } from '../hooks/useEnrollmentQueries.ts'
 import type { CourseDetail, CourseStatus } from '../types.ts'
@@ -113,12 +114,30 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
   // The server answers this only for people who may manage the course.
   const manageCheck = useEnrollmentsQuery(course.id, FIRST_PARTICIPANTS_PAGE)
   const canManage = manageCheck.isSuccess
+  const categoryLineage = useMemo(
+    () => category?.lineage ?? [course.category_id],
+    [category?.lineage, course.category_id],
+  )
+  const canEditCourse = useCanEditCourse(course.id, categoryLineage)
   const canManageActivities = useCanManageActivities(course.id, course.category_id)
   const canManageQuizzes = useCanManageQuizzes(course.id, course.category_id)
-  const canDelete = useCanDeleteCourse(course.id, category?.lineage ?? [course.category_id])
+  const canDelete = useCanDeleteCourse(course.id, categoryLineage)
   const canViewAllGrades = useCanViewAllGrades(course.id, course.category_id)
   const canEditGrades = useCanEditGrades(course.id, course.category_id)
   const canViewGrades = useIsStudentOf(course.id) || canViewAllGrades
+
+  const hasCourseEditCapability =
+    canManage || canEditCourse || canManageActivities || canManageQuizzes
+  const courseEditContext = useMemo(
+    () => ({
+      courseId: course.id,
+      createdBy: course.created_by,
+      hasEditCapability: hasCourseEditCapability,
+    }),
+    [course.created_by, course.id, hasCourseEditCapability],
+  )
+  useRegisterCourseEditContext(courseEditContext)
+  const { canEditHere, effectiveEditMode } = useEditMode()
 
   const tabs = [
     { id: 'sections', label: t('course.tabSections') },
@@ -169,7 +188,20 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
               </p>
             )}
           </div>
-          <CourseActions course={course} canEdit={canManage} canDelete={canDelete} />
+          {effectiveEditMode && (
+            <div
+              role="status"
+              className="flex items-center gap-2 rounded-sm border border-border bg-accent-soft px-3 py-2 text-xs font-medium text-accent-foreground"
+            >
+              <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('editMode.courseBanner')}</span>
+            </div>
+          )}
+          <CourseActions
+            course={course}
+            canEdit={canManage && effectiveEditMode}
+            canDelete={canDelete && effectiveEditMode}
+          />
         </div>
       </header>
 
@@ -182,14 +214,15 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
           <SectionsPanel
             courseId={course.id}
             sections={course.sections}
-            canEdit={canManage}
-            canManageActivities={canManageActivities}
+            canEdit={canManage && effectiveEditMode}
+            canManageActivities={canManageActivities && effectiveEditMode}
+            canEnableEditHint={canManage && canEditHere && !effectiveEditMode}
           />
         ) : activeTab === 'questions' && canManageQuizzes ? (
           <Suspense
             fallback={<p className="text-sm text-text-muted">{t('course.loadingQuestionBank')}</p>}
           >
-            <QuestionBankPanel courseId={course.id} />
+            <QuestionBankPanel courseId={course.id} canEdit={canManageQuizzes && effectiveEditMode} />
           </Suspense>
         ) : activeTab === 'grades' && canViewGrades ? (
           <Suspense
@@ -203,7 +236,11 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
             />
           </Suspense>
         ) : activeTab === 'participants' && canManage ? (
-          <ParticipantsPanel courseId={course.id} />
+          <ParticipantsPanel
+            courseId={course.id}
+            canManageCohortSyncs={canEditHere ? effectiveEditMode : true}
+            showCohortSyncEditHint={canEditHere && !effectiveEditMode}
+          />
         ) : activeTab === 'participants' && manageCheck.isLoading ? (
           // Returning to ?tab=participants: wait for the check rather than flash "unavailable".
           <p aria-live="polite" className="text-sm text-text-muted">

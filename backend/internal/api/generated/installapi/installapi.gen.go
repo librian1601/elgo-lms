@@ -353,6 +353,9 @@ type SiteLocale string
 // CategoryId defines model for CategoryId.
 type CategoryId = openapi_types.UUID
 
+// CohortId defines model for CohortId.
+type CohortId = openapi_types.UUID
+
 // CourseId defines model for CourseId.
 type CourseId = openapi_types.UUID
 

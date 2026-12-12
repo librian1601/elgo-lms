@@ -307,8 +307,8 @@ WHERE course_id = @course_id AND id = ANY(@section_ids::uuid[]);
 -- Enrollments -----------------------------------------------------------------
 
 -- name: ListEnrollments :many
-SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.enrolled_by,
-       e.created_at, e.updated_at
+SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
+       e.enrolled_by, e.created_at, e.updated_at
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = @course_id
@@ -322,18 +322,24 @@ JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = @course_id;
 
 -- name: GetEnrollment :one
-SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.enrolled_by,
-       e.created_at, e.updated_at
+SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
+       e.enrolled_by, e.created_at, e.updated_at
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.id = @id AND e.course_id = @course_id;
 
 -- name: GetEnrollmentByUser :one
-SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.enrolled_by,
-       e.created_at, e.updated_at
+SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
+       e.enrolled_by, e.created_at, e.updated_at
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = @course_id AND e.user_id = @user_id;
+
+-- name: ListEnrolledUserIDs :many
+SELECT e.user_id
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = @course_id;
 
 -- name: ListActiveStudentIDs :many
 -- The students of a live course whose enrolment is active, for the gradebook.
@@ -350,16 +356,48 @@ FROM enrollments
 WHERE course_id = @course_id AND role_slug = 'student' AND status <> 'suspended';
 
 -- name: CreateEnrollment :one
-INSERT INTO enrollments (id, course_id, user_id, role_slug, status, enrol_method, enrolled_by)
-VALUES (@id, @course_id, @user_id, @role_slug, @status, @enrol_method, @enrolled_by)
-RETURNING id, course_id, user_id, role_slug, status, enrol_method, enrolled_by, created_at, updated_at;
+INSERT INTO enrollments (id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by)
+VALUES (@id, @course_id, @user_id, @role_slug, @status, @enrol_method, @cohort_sync_id, @enrolled_by)
+RETURNING id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+          created_at, updated_at;
 
 -- name: UpdateEnrollment :one
 UPDATE enrollments
 SET role_slug = @role_slug, status = @status, updated_at = NOW()
 WHERE id = @id AND course_id = @course_id
-RETURNING id, course_id, user_id, role_slug, status, enrol_method, enrolled_by, created_at, updated_at;
+RETURNING id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+          created_at, updated_at;
 
 -- name: DeleteEnrollment :execrows
 DELETE FROM enrollments
 WHERE id = @id AND course_id = @course_id;
+
+-- name: ListEnrollmentsByCohortSync :many
+SELECT id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+       created_at, updated_at
+FROM enrollments
+WHERE course_id = @course_id
+  AND enrol_method = 'cohort_sync'
+  AND cohort_sync_id = @cohort_sync_id::uuid
+ORDER BY created_at, id;
+
+-- name: ListEnrollmentsByCohortSyncAndUsers :many
+SELECT id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+       created_at, updated_at
+FROM enrollments
+WHERE course_id = @course_id
+  AND enrol_method = 'cohort_sync'
+  AND cohort_sync_id = @cohort_sync_id::uuid
+  AND user_id = ANY(@user_ids::uuid[])
+ORDER BY created_at, id;
+
+-- name: ReassignCohortSyncEnrollment :one
+UPDATE enrollments
+SET cohort_sync_id = @new_cohort_sync_id::uuid,
+    role_slug = @role_slug,
+    updated_at = NOW()
+WHERE id = @id
+  AND course_id = @course_id
+  AND enrol_method = 'cohort_sync'
+RETURNING id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
+          created_at, updated_at;

@@ -1,7 +1,9 @@
 package iam
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"log/slog"
 	"maps"
 	"slices"
@@ -15,6 +17,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 // fakeData is the in-memory database. Methods not used by a test are left to the
@@ -25,12 +28,15 @@ type fakeData struct {
 	deleted     map[uuid.UUID]bool
 	tokens      map[uuid.UUID]RefreshToken
 	assignments map[uuid.UUID]RoleAssignment
+	profiles    map[uuid.UUID]UserProfile
+	interests   map[uuid.UUID][]string
 }
 
 func (d *fakeData) snapshot() fakeData {
 	return fakeData{
 		users: maps.Clone(d.users), deleted: maps.Clone(d.deleted),
 		tokens: maps.Clone(d.tokens), assignments: maps.Clone(d.assignments),
+		profiles: maps.Clone(d.profiles), interests: maps.Clone(d.interests),
 	}
 }
 
@@ -45,6 +51,7 @@ func newFakeStore() *fakeStore {
 	return &fakeStore{fakeData: &fakeData{
 		users: map[uuid.UUID]User{}, deleted: map[uuid.UUID]bool{},
 		tokens: map[uuid.UUID]RefreshToken{}, assignments: map[uuid.UUID]RoleAssignment{},
+		profiles: map[uuid.UUID]UserProfile{}, interests: map[uuid.UUID][]string{},
 	}}
 }
 
@@ -83,19 +90,64 @@ func (d *fakeData) GetUserByLogin(_ context.Context, login string) (User, error)
 	return User{}, apperr.ErrNotFound
 }
 
-func (d *fakeData) CreateUser(_ context.Context, user User) (User, error) {
+func (d *fakeData) CreateUser(ctx context.Context, user User) (User, error) {
 	for _, existing := range d.users {
 		if strings.EqualFold(existing.Email, user.Email) || existing.Username == user.Username {
 			return User{}, apperr.ErrConflict
 		}
 	}
+	return d.UpdateUser(ctx, user)
+}
+
+// CreateUser and UpdateUser derive FullName as the database does.
+func (d *fakeData) UpdateUser(_ context.Context, user User) (User, error) {
+	user.FullName = strings.TrimSpace(user.FirstName + " " + user.LastName)
 	d.users[user.ID] = user
 	return user, nil
 }
 
-func (d *fakeData) UpdateUser(_ context.Context, user User) (User, error) {
-	d.users[user.ID] = user
-	return user, nil
+func (d *fakeData) AvatarInUse(_ context.Context, key string) (bool, error) {
+	for id, user := range d.users {
+		if user.AvatarKey == key && !d.deleted[id] {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (d *fakeData) GetUserProfile(_ context.Context, userID uuid.UUID) (UserProfile, error) {
+	if profile, ok := d.profiles[userID]; ok {
+		return profile, nil
+	}
+	return DefaultProfile(), nil
+}
+
+func (d *fakeData) SaveUserProfile(_ context.Context, userID uuid.UUID, profile UserProfile) error {
+	d.profiles[userID] = profile
+	return nil
+}
+
+func (d *fakeData) ListUserInterests(_ context.Context, userID uuid.UUID) ([]string, error) {
+	return slices.Clone(d.interests[userID]), nil
+}
+
+func (d *fakeData) ReplaceUserInterests(_ context.Context, userID uuid.UUID, tags []string) error {
+	d.interests[userID] = slices.Clone(tags)
+	return nil
+}
+
+func (d *fakeData) SearchInterests(_ context.Context, pattern string, limit int32) ([]string, error) {
+	prefix := strings.TrimSuffix(pattern, "%")
+	var out []string
+	for _, tags := range d.interests {
+		for _, tag := range tags {
+			if strings.HasPrefix(strings.ToLower(tag), prefix) && !slices.Contains(out, tag) {
+				out = append(out, tag)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out[:min(len(out), int(limit))], nil
 }
 
 func (d *fakeData) SoftDeleteUser(ctx context.Context, id uuid.UUID) error {
@@ -148,23 +200,181 @@ func (d *fakeData) RevokeUserTokens(_ context.Context, userID uuid.UUID) error {
 	return nil
 }
 
-func (d *fakeData) SessionActive(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (bool, error) {
-	if user, err := d.GetUser(ctx, userID); err != nil || !user.IsActive {
-		return false, nil //nolint:nilerr // like the query, an unknown user has no session
+func (d *fakeData) ListUserSummaryRecords(_ context.Context, ids []uuid.UUID) ([]SummaryRecord, error) {
+	var records []SummaryRecord
+	for _, id := range ids {
+		user, ok := d.users[id]
+		if !ok || d.deleted[id] {
+			continue
+		}
+		records = append(records, SummaryRecord{
+			UserSummary: UserSummary{
+				ID: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
+				AvatarURL: AvatarURL(user.AvatarKey), IsActive: user.IsActive(),
+			},
+			EmailVisibility: user.EmailVisibility,
+		})
+	}
+	return records, nil
+}
+
+func (d *fakeData) SearchActiveUserSummaryRecords(_ context.Context, pattern string, excludeIDs []uuid.UUID,
+	viewerID uuid.UUID, seeAllEmails bool, limit, offset int32,
+) ([]SummaryRecord, int64, error) {
+	needle := strings.ToLower(strings.Trim(pattern, "%"))
+	var matched []SummaryRecord
+	for id, user := range d.users {
+		if d.deleted[id] || user.Suspended || slices.Contains(excludeIDs, id) {
+			continue
+		}
+		emailMatch := (seeAllEmails || user.EmailVisibility == EmailVisibleToEveryone || id == viewerID) &&
+			strings.Contains(strings.ToLower(user.Email), needle)
+		if !strings.Contains(strings.ToLower(user.Username), needle) &&
+			!strings.Contains(strings.ToLower(user.FullName), needle) &&
+			!emailMatch {
+			continue
+		}
+		matched = append(matched, SummaryRecord{
+			UserSummary: UserSummary{
+				ID: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
+				AvatarURL: AvatarURL(user.AvatarKey), IsActive: user.IsActive(),
+			},
+			EmailVisibility: user.EmailVisibility,
+		})
+	}
+	slices.SortFunc(matched, func(a, b SummaryRecord) int {
+		if c := strings.Compare(a.FullName, b.FullName); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Username, b.Username)
+	})
+	total := int64(len(matched))
+	start := min(int(offset), len(matched))
+	end := min(start+int(limit), len(matched))
+	return matched[start:end], total, nil
+}
+
+func (d *fakeData) SearchUserSummaryRecordsInSet(_ context.Context, ids []uuid.UUID, pattern string,
+	viewerID uuid.UUID, seeAllEmails bool, limit, offset int32,
+) ([]SummaryRecord, int64, error) {
+	needle := strings.ToLower(strings.Trim(pattern, "%"))
+	var matched []SummaryRecord
+	for _, id := range ids {
+		user, ok := d.users[id]
+		if !ok || d.deleted[id] {
+			continue
+		}
+		if needle != "" {
+			emailMatch := (seeAllEmails || user.EmailVisibility == EmailVisibleToEveryone || id == viewerID) &&
+				strings.Contains(strings.ToLower(user.Email), needle)
+			if !strings.Contains(strings.ToLower(user.Username), needle) &&
+				!strings.Contains(strings.ToLower(user.FullName), needle) &&
+				!emailMatch {
+				continue
+			}
+		}
+		matched = append(matched, SummaryRecord{
+			UserSummary: UserSummary{
+				ID: user.ID, Email: user.Email, Username: user.Username, FullName: user.FullName,
+				AvatarURL: AvatarURL(user.AvatarKey), IsActive: user.IsActive(),
+			},
+			EmailVisibility: user.EmailVisibility,
+		})
+	}
+	slices.SortFunc(matched, func(a, b SummaryRecord) int {
+		if c := strings.Compare(a.FullName, b.FullName); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Username, b.Username)
+	})
+	total := int64(len(matched))
+	start := min(int(offset), len(matched))
+	end := min(start+int(limit), len(matched))
+	return matched[start:end], total, nil
+}
+
+func (d *fakeData) SessionState(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (SessionState, error) {
+	user, err := d.GetUser(ctx, userID)
+	if err != nil || user.Suspended || user.AuthMethod == AuthNoLogin {
+		return SessionState{}, nil //nolint:nilerr // like the query, an unknown user has no session
 	}
 	for _, token := range d.tokens {
 		if token.UserID == userID && token.FamilyID == familyID && token.RevokedAt == nil && now.Before(token.ExpiresAt) {
-			return true, nil
+			return SessionState{Active: true, MustChangePassword: user.ForcePasswordChange}, nil
 		}
 	}
-	return false, nil
+	return SessionState{}, nil
+}
+
+func (d *fakeData) ListRoles(_ context.Context) ([]Role, error) {
+	slugs := []string{RoleSystemAdmin, "course_creator", "teacher", "student"}
+	roles := make([]Role, len(slugs))
+	for i, slug := range slugs {
+		roles[i] = Role{ID: uuid.NewSHA1(uuid.Nil, []byte(slug)), Slug: slug, Name: slug, IsSystem: true}
+	}
+	return roles, nil
 }
 
 func (d *fakeData) GetRoleBySlug(_ context.Context, slug string) (Role, error) {
-	if !slices.Contains([]string{RoleSystemAdmin, "teacher", "student"}, slug) {
+	if !slices.Contains([]string{RoleSystemAdmin, "course_creator", "teacher", "student"}, slug) {
 		return Role{}, apperr.ErrNotFound
 	}
-	return Role{ID: uuid.NewSHA1(uuid.Nil, []byte(slug)), Slug: slug, Name: slug}, nil
+	return Role{ID: uuid.NewSHA1(uuid.Nil, []byte(slug)), Slug: slug, Name: slug, IsSystem: true}, nil
+}
+
+func (d *fakeData) ListExistingUsernames(_ context.Context, usernames []string) ([]string, error) {
+	want := make(map[string]bool, len(usernames))
+	for _, u := range usernames {
+		want[u] = true
+	}
+	var out []string
+	for _, user := range d.users {
+		if want[user.Username] {
+			out = append(out, user.Username)
+		}
+	}
+	return out, nil
+}
+
+func (d *fakeData) ListExistingEmailsLower(_ context.Context, emailsLower []string) ([]string, error) {
+	want := make(map[string]bool, len(emailsLower))
+	for _, e := range emailsLower {
+		want[strings.ToLower(e)] = true
+	}
+	var out []string
+	for _, user := range d.users {
+		lower := strings.ToLower(user.Email)
+		if want[lower] {
+			out = append(out, lower)
+		}
+	}
+	return out, nil
+}
+
+func (d *fakeData) BulkCreateUsers(ctx context.Context, users []User) ([]uuid.UUID, error) {
+	var inserted []uuid.UUID
+	for _, u := range users {
+		if _, err := d.CreateUser(ctx, u); err == nil {
+			inserted = append(inserted, u.ID)
+		}
+	}
+	return inserted, nil
+}
+
+func (d *fakeData) BulkCreateSystemRoleAssignments(_ context.Context, assignments []RoleAssignment) error {
+	for _, a := range assignments {
+		dup := false
+		for _, existing := range d.assignments {
+			if existing.UserID == a.UserID && existing.RoleID == a.RoleID && existing.ContextType == rbac.ContextSystem {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			d.assignments[a.ID] = a
+		}
+	}
+	return nil
 }
 
 func (d *fakeData) CreateRoleAssignment(_ context.Context, a RoleAssignment) (RoleAssignment, error) {
@@ -234,8 +444,71 @@ type fixture struct {
 	store      *fakeStore
 	authorizer *fakeAuthorizer
 	publisher  *fakePublisher
-	adminID    uuid.UUID
-	userID     uuid.UUID
+	files      *fakeFiles
+	// logs holds everything the service logged.
+	logs    syncBuffer
+	adminID uuid.UUID
+	userID  uuid.UUID
+}
+
+// syncBuffer is a bytes.Buffer safe for the concurrent writes of a logger.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// fakeFiles is an in-memory file store.
+type fakeFiles struct {
+	mu      sync.Mutex
+	objects map[string][]byte
+}
+
+func newFakeFiles() *fakeFiles { return &fakeFiles{objects: map[string][]byte{}} }
+
+func (f *fakeFiles) Put(_ context.Context, key string, r io.Reader, size int64, _ string) (storage.ObjectInfo, error) {
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return storage.ObjectInfo{}, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.objects[key] = raw
+	return storage.ObjectInfo{Size: size}, nil
+}
+
+func (f *fakeFiles) Open(_ context.Context, key string) (io.ReadCloser, storage.ObjectInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	raw, ok := f.objects[key]
+	if !ok {
+		return nil, storage.ObjectInfo{}, apperr.ErrNotFound
+	}
+	return io.NopCloser(bytes.NewReader(raw)), storage.ObjectInfo{Size: int64(len(raw))}, nil
+}
+
+func (f *fakeFiles) Delete(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.objects, key)
+	return nil
+}
+
+func (f *fakeFiles) keys() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Sorted(maps.Keys(f.objects))
 }
 
 const userPassword = "s3cret-password"
@@ -251,16 +524,23 @@ func newFixture(t *testing.T) *fixture {
 	f.authorizer = &fakeAuthorizer{granted: map[uuid.UUID][]string{
 		f.adminID: {CapUserRead, CapUserManage, CapRoleAssign},
 	}}
+	adminRoleID := uuid.NewSHA1(uuid.Nil, []byte(RoleSystemAdmin))
+	adminAssignID := uuid.New()
+	f.store.assignments[adminAssignID] = RoleAssignment{
+		ID: adminAssignID, UserID: f.adminID, RoleID: adminRoleID,
+		RoleSlug: RoleSystemAdmin, RoleName: RoleSystemAdmin, ContextType: rbac.ContextSystem,
+	}
 	hash, err := HashPassword(t.Context(), userPassword)
 	if err != nil {
 		t.Fatalf("HashPassword: %v", err)
 	}
+	f.files = newFakeFiles()
 	f.store.users[f.userID] = User{
-		ID: f.userID, Email: "ani@example.com", Username: "ani", FullName: "Ani",
-		PasswordHash: hash, IsActive: true,
+		ID: f.userID, Email: "ani@example.com", Username: "ani", FirstName: "Ani", FullName: "Ani",
+		PasswordHash: hash, AuthMethod: AuthManual, EmailVisibility: EmailVisibleToCourseParticipants,
 	}
-	f.service, err = NewService(t.Context(), f.store, f.authorizer, f.publisher,
-		NewTokenIssuer(testSecret, 15*time.Minute), time.Hour, slog.New(slog.DiscardHandler))
+	f.service, err = NewService(t.Context(), f.store, f.authorizer, f.publisher, f.files,
+		NewTokenIssuer(testSecret, 15*time.Minute), time.Hour, slog.New(slog.NewTextHandler(&f.logs, nil)))
 	if err != nil {
 		t.Fatalf("NewService: %v", err)
 	}

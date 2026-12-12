@@ -1,0 +1,20 @@
+import type { components } from '../../api/generated/schema.d.ts'
+
+type Schemas = components['schemas']
+
+export type CohortScope = Schemas['CohortScope']
+export type Cohort = Schemas['Cohort']
+export type CohortList = Schemas['CohortList']
+export type CreateCohortRequest = Schemas['CreateCohortRequest']
+export type UpdateCohortRequest = Schemas['UpdateCohortRequest']
+export type CohortMember = Schemas['CohortMember']
+export type CohortMemberList = Schemas['CohortMemberList']
+export type BulkCohortMembersRequest = Schemas['BulkCohortMembersRequest']
+export type AddCohortMembersResponse = Schemas['AddCohortMembersResponse']
+export type RemoveCohortMembersResponse = Schemas['RemoveCohortMembersResponse']
+export type CourseCohortSync = Schemas['CourseCohortSync']
+export type CourseCohortSyncList = Schemas['CourseCohortSyncList']
+export type CreateCourseCohortSyncRequest = Schemas['CreateCourseCohortSyncRequest']
+export type UserCandidate = Schemas['UserCandidate']
+export type UserCandidateList = Schemas['UserCandidateList']
+export type CourseRole = Schemas['CourseRole']

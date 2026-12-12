@@ -32,13 +32,33 @@ func (modules) SupportedLocales() []string {
 }
 
 func (modules) CheckAdmin(admin installer.AdminSeed) error {
-	return iam.CheckNewUser(newAdmin(admin))
+	return adminFields(iam.CheckNewUser(newAdmin(admin)))
 }
 
+// newAdmin names the administrator from the installer's one name field.
 func newAdmin(admin installer.AdminSeed) iam.NewUser {
+	first, last := iam.SplitFullName(admin.FullName)
 	return iam.NewUser{
-		Email: admin.Email, Username: iam.InstallerAdminUsername, FullName: admin.FullName, Password: admin.Password,
+		Email: admin.Email, Username: iam.InstallerAdminUsername,
+		FirstName: first, LastName: last, LastNameOptional: true, Password: admin.Password,
 	}
+}
+
+// adminFields names the fields of an iam validation error as InstallAdmin
+// does, whose one name field iam splits in two.
+func adminFields(err error) error {
+	var invalid *apperr.ValidationError
+	if !errors.As(err, &invalid) {
+		return err
+	}
+	fields := map[string]string{}
+	for key, reason := range invalid.Fields {
+		if key == "first_name" || key == "last_name" {
+			key = "full_name"
+		}
+		fields[key] = reason
+	}
+	return &apperr.ValidationError{Fields: fields}
 }
 
 func (modules) CheckInstitution(name, presetID string) error {
@@ -59,7 +79,7 @@ func (modules) CheckInstitution(name, presetID string) error {
 }
 
 func (modules) ValidateLogo(raw []byte) error {
-	_, _, err := theme.ValidateLogoImage(raw)
+	_, err := theme.ValidateLogoImage(raw)
 	return err
 }
 

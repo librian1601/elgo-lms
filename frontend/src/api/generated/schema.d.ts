@@ -35,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * Log in
-         * @description Verifies the credentials, returns an access token and sets the refresh token cookie. Attempts are limited per client address and login name (20 a minute by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is refused with 429 before the password is checked.
+         * @description Verifies the credentials, returns an access token and sets the refresh token cookie. Attempts are limited per client address and login name (20 a minute by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is refused with 429 before the password is checked. A correct password of an account that may not sign in is refused with 401 and the code `account_suspended` or `login_disabled`. When the session's `user.force_password_change` is true, every endpoint but `GET /auth/me`, `POST /account/password`, refresh and logout answers 403 `password_change_required`.
          */
         post: operations["login"];
         delete?: never;
@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Rotate the refresh token
-         * @description Reads the refresh token cookie and rotates it. Presenting a token that was already rotated or revoked revokes its whole token family.
+         * @description Reads the refresh token cookie and rotates it. Presenting a token that was already rotated or revoked revokes its whole token family, and so does the token of an account that was suspended (401 `account_suspended`) or set to nologin (401 `login_disabled`).
          */
         post: operations["refreshSession"];
         delete?: never;
@@ -93,7 +93,7 @@ export interface paths {
         };
         /**
          * Current user
-         * @description Returns the profile, role assignments and system capabilities of the caller.
+         * @description Returns the account, role assignments and system capabilities of the caller. Also answers a session that must change its password first (`force_password_change`).
          */
         get: operations["getMe"];
         put?: never;
@@ -119,9 +119,69 @@ export interface paths {
         put?: never;
         /**
          * Create a user
-         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`.
+         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`. With `generate_password` the server makes a random password, returns it once as `generated_password`, and requires it to be changed at the first sign-in. No email is sent yet (`email_notified` is false): email delivery is not configured.
          */
         post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a CSV bulk user import (dry-run)
+         * @description Requires `user:manage`. Parses and validates a UTF-8 CSV file (UTF-8 BOM tolerated, up to 2 MiB and 1,000 data rows) without writing anything to the database. Required headers (case-insensitive, any order): `username`, `firstname`, `lastname`, `email`, `password`, `role`. An optional `cohort` column matches active cohorts by `id_number` (case-insensitive); unknown cohorts or cohorts outside the caller's `cohort:manage` scope are flagged as row errors. Assigning any role requires `role:assign`; assigning `system_admin` additionally requires the caller to hold `system_admin` in the system context.
+         */
+        post: operations["previewUserImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Execute a CSV bulk user import
+         * @description Requires `user:manage`. Re-validates the uploaded UTF-8 CSV file on the server (up to 2 MiB and 1,000 data rows) and creates all valid rows in batches. Rows whose `password` column is blank receive a strong random password with `force_password_change` enabled; each generated password is returned once in the response and inside `report_csv`, and is never stored in plain text or logged. When the optional `cohort` column is populated, created users are added to the matching active cohort (by `id_number`, case-insensitive) and automatically synced into courses linked to that cohort. Duplicate accounts are reported as `skipped`; invalid or forbidden rows are reported as `failed` and never silently downgraded. `report_csv` is a formula-injection-safe UTF-8 CSV (with BOM) ready for download.
+         */
+        post: operations["importUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download a CSV template for bulk user import
+         * @description Requires `user:manage`. Returns a UTF-8 CSV (with byte order mark) containing the canonical bulk-import headers and example rows.
+         */
+        get: operations["getUserImportTemplate"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -153,9 +213,139 @@ export interface paths {
         head?: never;
         /**
          * Update a user
-         * @description Requires `user:manage`. Changing the password or deactivating the user ends their sessions.
+         * @description Requires `user:manage`. Changing the password, suspending the user or setting `auth_method` to nologin ends all of their sessions at once. Administrators cannot suspend themselves (409 `cannot_suspend_self`) or set their own account to nologin (409 `cannot_disable_own_login`).
          */
         patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/api/v1/users/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a user's picture
+         * @description Requires `user:manage`, unless it is the caller's own picture. Accepts a PNG, JPEG or WebP image of at most 2 MiB and 4096 pixels a side; SVG, GIF and anything else are refused. The picture is stored under a new random name and replaces the previous one.
+         */
+        post: operations["uploadUserAvatar"];
+        /**
+         * Remove a user's picture
+         * @description Requires `user:manage`, unless it is the caller's own picture.
+         */
+        delete: operations["deleteUserAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/avatars/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch a user's picture
+         * @description Public, so that an `<img>` can show it: the random file name is the only key. Serves only pictures of accounts that are not deleted, as the image type they were checked to be, with `nosniff` and a sandboxing CSP.
+         */
+        get: operations["getAvatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest interests
+         * @description Interests that accounts list and that start with `q`, in any case, for autocomplete. Any signed-in user may ask.
+         */
+        get: operations["listInterests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's own account and profile */
+        get: operations["getAccountProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the caller's own profile
+         * @description Users change their names, email visibility, picture description, profile and interests. Username, email, sign-in method, suspension, ID number and roles are for administrators only and cannot be sent here.
+         */
+        patch: operations["updateAccountProfile"];
+        trace?: never;
+    };
+    "/api/v1/account/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload the caller's own picture
+         * @description Same rules as `POST /api/v1/users/{id}/avatar`.
+         */
+        post: operations["uploadAccountAvatar"];
+        /** Remove the caller's own picture */
+        delete: operations["deleteAccountAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the caller's own password
+         * @description Checks the current password, then ends every session of the user and starts a new one for this device: the response is a login response, with a new refresh token cookie. Clears `force_password_change`; also allowed while it is set. Attempts are limited per user like logins (429).
+         */
+        post: operations["changeAccountPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/roles": {
@@ -218,6 +408,153 @@ export interface paths {
          * @description Requires `role:assign` in the context of the assignment.
          */
         delete: operations["revokeRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List cohorts
+         * @description Lists cohorts visible to the caller. Requires `cohort:view` in the system or a category context, or — when `course_id` is provided — `course:enroll_manage` and `cohort:view` on that course (returning visible system cohorts and visible cohorts in the course's category chain). `include_hidden=true` reveals hidden cohorts only in contexts where the caller holds `cohort:manage`.
+         */
+        get: operations["listCohorts"];
+        put?: never;
+        /**
+         * Create a cohort
+         * @description Requires `cohort:manage` in the system context (for `scope=system`) or in the target category context (for `scope=category`).
+         */
+        post: operations["createCohort"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cohorts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a cohort
+         * @description Requires `cohort:view` in the cohort's context, or `cohort:manage` when the cohort is hidden.
+         */
+        get: operations["getCohort"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a cohort
+         * @description Soft-deletes the cohort and removes all of its course cohort syncs. After commit, enrolments created exclusively by those syncs are removed (or reassigned if another linked cohort covers the user); manual and self-enrol enrolments are never touched. Requires `cohort:manage`.
+         */
+        delete: operations["deleteCohort"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a cohort
+         * @description Requires `cohort:manage` in the cohort's context (and in the destination context if `scope` or `category_id` changes). Moving a cohort out of a category that has linked course syncs returns 409 (`cohort_in_use_by_sync`).
+         */
+        patch: operations["updateCohort"];
+        trace?: never;
+    };
+    "/api/v1/cohorts/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List members of a cohort
+         * @description Requires `cohort:view` in the cohort's context (or `cohort:manage` for hidden cohorts). Respects each user's `email_visibility`.
+         */
+        get: operations["listCohortMembers"];
+        put?: never;
+        /**
+         * Add members to a cohort in bulk
+         * @description Requires `cohort:manage` in the cohort's context. Existing members are idempotently skipped. After commit, newly added active members are automatically enrolled into all courses synced with this cohort.
+         */
+        post: operations["addCohortMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cohorts/{id}/members/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove members from a cohort in bulk
+         * @description Requires `cohort:manage` in the cohort's context. After commit, course enrolments created by this cohort's syncs are removed (or reassigned if another synced cohort still covers the user); manual and self-enrol enrolments are never removed.
+         */
+        post: operations["removeCohortMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cohorts/{id}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove one member from a cohort
+         * @description Requires `cohort:manage` in the cohort's context. Triggers the same post-commit course sync cleanup as bulk removal.
+         */
+        delete: operations["removeCohortMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cohorts/{id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Search active users eligible to join a cohort
+         * @description Requires `cohort:manage` in the cohort's context (does not require system-wide `user:read`). Excludes suspended accounts and users already in the cohort. Requires at least 2 characters in `q`, returns at most 20 users per page, respects `email_visibility`, and is rate-limited (429).
+         */
+        get: operations["searchCohortCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -535,6 +872,77 @@ export interface paths {
          * @description Requires `course:enroll_manage`. Suspending removes the course role; reactivating grants it again.
          */
         patch: operations["updateEnrollment"];
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/enrolments/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Search active users who can be enrolled into a course
+         * @description Requires `course:enroll_manage` on the course (does not require system-wide `user:read`). Returns active, non-suspended users who are not yet enrolled in the course. Requires at least 2 characters in `q`, returns at most 20 users per page, respects `email_visibility`, and is rate-limited per user and course (429).
+         */
+        get: operations["searchEnrollmentCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/cohort-syncs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List cohorts synced to a course
+         * @description Requires `course:enroll_manage` on the course.
+         */
+        get: operations["listCourseCohortSyncs"];
+        put?: never;
+        /**
+         * Link a cohort to a course (Cohort Sync Enrolment)
+         * @description Requires `course:enroll_manage` on the course and `cohort:view` (or `cohort:manage` for hidden cohorts). System cohorts and category cohorts in the course's category or an ancestor category are eligible. After commit, all active members of the cohort who are not yet enrolled are enrolled idempotently with `enrol_method = cohort_sync`.
+         */
+        post: operations["createCourseCohortSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/cohort-syncs/{syncId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                syncId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unlink a cohort sync from a course
+         * @description Requires `course:enroll_manage` on the course. Removes the sync link and, after commit, unenrols only users enrolled via this sync (or reassigns them if another cohort sync on this course still covers them). Manual and self-enrol enrolments are never touched.
+         */
+        delete: operations["deleteCourseCohortSync"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/courses/{courseId}/activities": {
@@ -1494,22 +1902,68 @@ export interface components {
             expires_in: number;
             user: components["schemas"]["User"];
         };
+        /**
+         * @description How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+         * @enum {string}
+         */
+        AuthMethod: "manual" | "nologin";
+        /**
+         * @description Who may see the account's email address.
+         * @enum {string}
+         */
+        EmailVisibility: "course_participants" | "hidden" | "everyone";
         User: {
             /** Format: uuid */
             id: string;
             email: string;
             username: string;
+            first_name: string;
+            last_name: string;
+            /** @description The first and last name, kept for older clients. */
             full_name: string;
+            auth_method: components["schemas"]["AuthMethod"];
+            suspended: boolean;
+            /** @description Read-only; the opposite of `suspended`. */
             is_active: boolean;
+            /** @description The user must change their password before anything else. */
+            force_password_change: boolean;
+            email_visibility: components["schemas"]["EmailVisibility"];
+            /** @description Path of the user's picture, if they have one. */
+            avatar_url?: string;
+            /** @description Text alternative of the picture. */
+            avatar_description?: string;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
         };
+        UserProfile: {
+            city: string;
+            /** @description ISO 3166-1 alpha-2 code, or empty. */
+            country: string;
+            /** @description IANA time zone name, such as Asia/Jakarta, or UTC. */
+            timezone: string;
+            preferred_language: components["schemas"]["SiteLocale"];
+            /** @description Sanitized HTML. */
+            description: string;
+            first_name_phonetic: string;
+            last_name_phonetic: string;
+            middle_name: string;
+            alternate_name: string;
+            id_number: string;
+            institution: string;
+            department: string;
+            phone: string;
+            mobile_phone: string;
+            address: string;
+            interests: string[];
+        };
         UserDetail: components["schemas"]["User"] & {
             roles: components["schemas"]["RoleAssignment"][];
+            profile: components["schemas"]["UserProfile"];
         };
-        MeResponse: components["schemas"]["UserDetail"] & {
+        MeResponse: components["schemas"]["User"] & {
+            roles: components["schemas"]["RoleAssignment"][];
             /** @description Capability keys granted in the system context. */
             capabilities: string[];
         };
@@ -1520,23 +1974,166 @@ export interface components {
             limit: number;
             offset: number;
         };
-        CreateUserRequest: {
+        /** @description Profile fields a request may change; each one left out stays as it is. `description` is HTML, of which only a safe subset is kept. */
+        ProfileFields: {
+            city?: string;
+            /** @description ISO 3166-1 alpha-2 code, or empty. */
+            country?: string;
+            timezone?: string;
+            preferred_language?: components["schemas"]["SiteLocale"];
+            description?: string;
+            first_name_phonetic?: string;
+            last_name_phonetic?: string;
+            middle_name?: string;
+            alternate_name?: string;
+            institution?: string;
+            department?: string;
+            phone?: string;
+            mobile_phone?: string;
+            address?: string;
+            /** @description Replaces the user's interests, in this order. */
+            interests?: string[];
+        };
+        CreateUserRequest: components["schemas"]["ProfileFields"] & {
             email: string;
             /** @description Stored in lower case. Letters, digits, dot, underscore and hyphen. */
             username: string;
-            full_name: string;
-            /** Format: password */
-            password: string;
+            first_name: string;
+            last_name: string;
+            auth_method?: components["schemas"]["AuthMethod"];
+            suspended?: boolean;
+            /**
+             * Format: password
+             * @description Required unless `generate_password` is set or `auth_method` is nologin.
+             */
+            password?: string;
+            /** @description Make a random password; see `generated_password`. */
+            generate_password?: boolean;
+            /** @description Email the new password to the user. Email delivery is not configured yet, so nothing is sent; see `email_notified`. */
+            notify_user?: boolean;
+            force_password_change?: boolean;
+            email_visibility?: components["schemas"]["EmailVisibility"];
+            avatar_description?: string;
+            id_number?: string;
             /** @description Role to assign in the system context. */
             role_slug?: string;
         };
-        /** @description Omitted fields are left unchanged. */
-        UpdateUserRequest: {
+        CreateUserResponse: components["schemas"]["UserDetail"] & {
+            /**
+             * Format: password
+             * @description The password made for `generate_password`. It is shown this once and cannot be read again.
+             */
+            generated_password?: string;
+            /** @description Whether the user was emailed; always false for now. */
+            email_notified: boolean;
+        };
+        UpdateUserRequest: components["schemas"]["ProfileFields"] & {
             email?: string;
-            full_name?: string;
-            is_active?: boolean;
+            first_name?: string;
+            last_name?: string;
+            auth_method?: components["schemas"]["AuthMethod"];
+            suspended?: boolean;
+            force_password_change?: boolean;
+            email_visibility?: components["schemas"]["EmailVisibility"];
             /** Format: password */
             password?: string;
+            avatar_description?: string;
+            id_number?: string;
+        };
+        UpdateAccountProfileRequest: components["schemas"]["ProfileFields"] & {
+            first_name?: string;
+            last_name?: string;
+            email_visibility?: components["schemas"]["EmailVisibility"];
+            avatar_description?: string;
+        };
+        ChangePasswordRequest: {
+            /** Format: password */
+            current_password: string;
+            /** Format: password */
+            new_password: string;
+        };
+        UploadAvatarRequest: {
+            /** Format: binary */
+            file: string;
+        };
+        AvatarUploadResponse: {
+            avatar_url: string;
+            content_type: string;
+            /** Format: int64 */
+            file_size: number;
+        };
+        InterestList: {
+            items: string[];
+        };
+        UserImportUploadRequest: {
+            /**
+             * Format: binary
+             * @description UTF-8 CSV file (UTF-8 BOM tolerated), at most 2 MiB and 1,000 data rows.
+             */
+            file: string;
+        };
+        /** @enum {string} */
+        UserImportPreviewStatus: "valid" | "error";
+        UserImportPreviewRow: {
+            /** @description 1-based line number in the uploaded CSV file (header is line 1). */
+            row_number: number;
+            username: string;
+            first_name: string;
+            last_name: string;
+            email: string;
+            role: string;
+            cohort?: string;
+            /** @description True when the row has an empty password and will receive a generated password on import. */
+            will_generate_password: boolean;
+            status: components["schemas"]["UserImportPreviewStatus"];
+            /** @description Machine-readable error code when `status` is `error`. */
+            error_code?: string;
+            /** @description Human-readable reason when `status` is `error`. */
+            message?: string;
+        };
+        UserImportPreviewResponse: {
+            total_rows: number;
+            valid_rows: number;
+            error_rows: number;
+            rows: components["schemas"]["UserImportPreviewRow"][];
+        };
+        /** @enum {string} */
+        UserImportRowStatus: "created" | "skipped" | "failed";
+        UserImportResultRow: {
+            /** @description 1-based line number in the uploaded CSV file (header is line 1). */
+            row_number: number;
+            username: string;
+            first_name: string;
+            last_name: string;
+            email: string;
+            role: string;
+            cohort?: string;
+            status: components["schemas"]["UserImportRowStatus"];
+            /**
+             * Format: uuid
+             * @description Created user's UUID when `status` is `created`.
+             */
+            user_id?: string;
+            /** @description True when a strong random password was generated and `force_password_change` was enabled. */
+            password_generated: boolean;
+            /**
+             * Format: password
+             * @description Generated plaintext password, returned once when `status` is `created` and `password_generated` is true. Never stored or logged.
+             */
+            generated_password?: string;
+            /** @description Machine-readable reason code when `status` is `skipped` or `failed`. */
+            error_code?: string;
+            /** @description Human-readable reason when `status` is `skipped` or `failed`. */
+            message?: string;
+        };
+        UserImportExecuteResponse: {
+            total_rows: number;
+            created_rows: number;
+            skipped_rows: number;
+            failed_rows: number;
+            rows: components["schemas"]["UserImportResultRow"][];
+            /** @description Formula-injection-safe UTF-8 CSV report (with byte order mark) for one-click download, including generated passwords shown once. */
+            report_csv: string;
         };
         Role: {
             /** Format: uuid */
@@ -1726,13 +2323,16 @@ export interface components {
         /** @enum {string} */
         EnrollmentStatus: "active" | "suspended" | "completed";
         /** @enum {string} */
-        EnrolMethod: "manual" | "self_enrol_key";
+        EnrolMethod: "manual" | "self_enrol_key" | "cohort_sync";
         Participant: {
             /** Format: uuid */
             id: string;
             username: string;
             full_name: string;
-            email: string;
+            /** @description Left out when the user hides their email (`email_visibility` is `hidden`), unless the caller is that user or holds `user:read`. */
+            email?: string;
+            /** @description Present when the user has a profile picture. */
+            avatar_url?: string;
         };
         Enrollment: {
             /** Format: uuid */
@@ -1744,6 +2344,11 @@ export interface components {
             role_slug: components["schemas"]["CourseRole"];
             status: components["schemas"]["EnrollmentStatus"];
             enrol_method: components["schemas"]["EnrolMethod"];
+            /**
+             * Format: uuid
+             * @description Present when `enrol_method` is `cohort_sync`.
+             */
+            cohort_sync_id?: string;
             /** Format: uuid */
             enrolled_by?: string;
             user?: components["schemas"]["Participant"];
@@ -1771,6 +2376,146 @@ export interface components {
         };
         SelfEnrolRequest: {
             enrollment_key?: string;
+        };
+        UserCandidate: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            full_name: string;
+            /** @description Left out unless `email_visibility` is `everyone`, the user is the caller, or the caller holds `user:read` in the system context. */
+            email?: string;
+            /** @description Present when the user has a profile picture. */
+            avatar_url?: string;
+        };
+        UserCandidateList: {
+            items: components["schemas"]["UserCandidate"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        /** @enum {string} */
+        CohortScope: "system" | "category";
+        Cohort: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Unique identifier among active cohorts (case-insensitive); matches CSV `cohort` column. */
+            id_number?: string;
+            /** @description Sanitized HTML description. */
+            description: string;
+            scope: components["schemas"]["CohortScope"];
+            /**
+             * Format: uuid
+             * @description Present when `scope` is `category`.
+             */
+            category_id?: string;
+            visible: boolean;
+            /** Format: int64 */
+            member_count: number;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CohortList: {
+            items: components["schemas"]["Cohort"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateCohortRequest: {
+            name: string;
+            /** @description Optional unique identifier used to match the CSV `cohort` column. */
+            id_number?: string;
+            /** @description Optional HTML description (sanitized on write). */
+            description?: string;
+            scope: components["schemas"]["CohortScope"];
+            /**
+             * Format: uuid
+             * @description Required when `scope` is `category`; must be omitted when `scope` is `system`.
+             */
+            category_id?: string;
+            /** @default true */
+            visible: boolean;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateCohortRequest: {
+            name?: string;
+            /** @description null or empty string clears the ID number. */
+            id_number?: string | null;
+            description?: string;
+            scope?: components["schemas"]["CohortScope"];
+            /**
+             * Format: uuid
+             * @description Required when changing `scope` to `category`; null when changing `scope` to `system`.
+             */
+            category_id?: string | null;
+            visible?: boolean;
+        };
+        CohortMember: {
+            /** Format: uuid */
+            user_id: string;
+            username: string;
+            full_name: string;
+            /** @description Left out unless `email_visibility` is `everyone`, the user is the caller, or the caller holds `user:read` in the system context. */
+            email?: string;
+            /** @description Present when the user has a profile picture. */
+            avatar_url?: string;
+            is_active: boolean;
+            /** Format: date-time */
+            added_at: string;
+        };
+        CohortMemberList: {
+            items: components["schemas"]["CohortMember"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        BulkCohortMembersRequest: {
+            user_ids: string[];
+        };
+        AddCohortMembersResponse: {
+            added_count: number;
+            already_member_count: number;
+            added_user_ids: string[];
+        };
+        RemoveCohortMembersResponse: {
+            removed_count: number;
+            removed_user_ids: string[];
+        };
+        CourseCohortSync: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            /** Format: uuid */
+            cohort_id: string;
+            cohort_name: string;
+            cohort_id_number?: string;
+            cohort_scope: components["schemas"]["CohortScope"];
+            /** Format: uuid */
+            cohort_category_id?: string;
+            /** Format: int64 */
+            member_count: number;
+            role_slug: components["schemas"]["CourseRole"];
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CourseCohortSyncList: {
+            items: components["schemas"]["CourseCohortSync"][];
+        };
+        CreateCourseCohortSyncRequest: {
+            /** Format: uuid */
+            cohort_id: string;
+            /** @description Defaults to `student`. */
+            role_slug?: components["schemas"]["CourseRole"];
         };
         /** @enum {string} */
         ActivityKind: "resource" | "page" | "assignment" | "quiz";
@@ -2930,6 +3675,7 @@ export interface components {
     };
     parameters: {
         CategoryId: string;
+        CohortId: string;
         CourseId: string;
         PageLimit: number;
         PageOffset: number;
@@ -3129,13 +3875,94 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserDetail"];
+                    "application/json": components["schemas"]["CreateUserResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    previewUserImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UserImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Dry-run validation summary and per-row status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportPreviewResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    importUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UserImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Bulk import execution report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserImportExecuteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getUserImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV import template */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -3224,6 +4051,244 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    uploadUserAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadAvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description Picture stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarUploadResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteUserAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Picture removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listInterests: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 10 suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterestList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAccountProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAccountProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAccountProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Profile updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadAccountAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadAvatarRequest"];
+            };
+        };
+        responses: {
+            /** @description Picture stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarUploadResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteAccountAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Picture removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    changeAccountPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password changed; a new session started */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     listRoles: {
         parameters: {
             query?: never;
@@ -3302,6 +4367,308 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCohorts: {
+        parameters: {
+            query?: {
+                scope?: components["schemas"]["CohortScope"];
+                category_id?: string;
+                /** @description When set, restricts results to cohorts eligible to be synced with this course (system cohorts plus category cohorts in the course's category and ancestor categories). */
+                course_id?: string;
+                include_hidden?: boolean;
+                /** @description Case-insensitive substring filter on cohort name or ID number. */
+                q?: string;
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of cohorts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCohortRequest"];
+            };
+        };
+        responses: {
+            /** @description Cohort created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohort"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cohort */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohort"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cohort deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateCohort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCohortRequest"];
+            };
+        };
+        responses: {
+            /** @description Cohort updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohort"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCohortMembers: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive substring filter on username, full name, or visible email. */
+                q?: string;
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of cohort members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CohortMemberList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    addCohortMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCohortMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description Members added */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddCohortMembersResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    removeCohortMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkCohortMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description Members removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveCohortMembersResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    removeCohortMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    searchCohortCandidates: {
+        parameters: {
+            query?: {
+                /** @description Required search query (at least 2 characters). */
+                q?: string;
+                limit?: number;
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["CohortId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching candidate users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserCandidateList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -3908,6 +5275,124 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Enrollment"];
                 };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    searchEnrollmentCandidates: {
+        parameters: {
+            query?: {
+                /** @description Required search query on username, full name, or visible email (at least 2 characters). */
+                q?: string;
+                limit?: number;
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching candidate users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserCandidateList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCourseCohortSyncs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cohort sync links on this course */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseCohortSyncList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createCourseCohortSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCourseCohortSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Cohort sync created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseCohortSync"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteCourseCohortSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                syncId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cohort sync removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];

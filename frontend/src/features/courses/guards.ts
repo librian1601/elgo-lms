@@ -9,6 +9,8 @@ import type {
   EnrollmentList,
   Section,
   SectionList,
+  UserCandidate,
+  UserCandidateList,
 } from './types.ts'
 
 export function isCategory(value: unknown): value is Category {
@@ -91,5 +93,29 @@ export function isEnrollmentList(value: unknown): value is EnrollmentList {
     isPage(value) &&
     Array.isArray(value['items']) &&
     value['items'].every(isEnrollment)
+  )
+}
+
+export function isUserCandidate(value: unknown): value is UserCandidate {
+  if (!isRecord(value)) {
+    return false
+  }
+  const email = value['email']
+  const avatarUrl = value['avatar_url']
+  return (
+    typeof value['id'] === 'string' &&
+    typeof value['username'] === 'string' &&
+    typeof value['full_name'] === 'string' &&
+    (email === undefined || typeof email === 'string') &&
+    (avatarUrl === undefined || typeof avatarUrl === 'string')
+  )
+}
+
+export function isUserCandidateList(value: unknown): value is UserCandidateList {
+  return (
+    isRecord(value) &&
+    isPage(value) &&
+    Array.isArray(value['items']) &&
+    value['items'].every(isUserCandidate)
   )
 }

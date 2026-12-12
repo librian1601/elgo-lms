@@ -1,27 +1,36 @@
--- Queries owned by modules/iam: users, refresh_tokens, roles, capabilities,
--- role_capabilities and role_assignments.
+-- Queries owned by modules/iam: users, user_profiles, interest_tags,
+-- user_interests, refresh_tokens, roles, capabilities, role_capabilities and
+-- role_assignments.
 
 -- name: GetUserByID :one
-SELECT id, email, username, full_name, password_hash, is_active, created_at, updated_at
+SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 FROM users
 WHERE id = @id AND deleted_at IS NULL;
 
 -- name: GetUserByLogin :one
 -- Usernames cannot contain '@', so at most one row matches.
-SELECT id, email, username, full_name, password_hash, is_active, created_at, updated_at
+SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 FROM users
 WHERE (LOWER(email) = LOWER(@login::text) OR username = LOWER(@login::text))
   AND deleted_at IS NULL;
 
 -- name: LockUserByID :one
 -- Serializes every change to a user's sessions until the transaction ends.
-SELECT id, email, username, full_name, password_hash, is_active, created_at, updated_at
+SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 FROM users
 WHERE id = @id AND deleted_at IS NULL
 FOR NO KEY UPDATE;
 
 -- name: ListUsers :many
-SELECT id, email, username, full_name, password_hash, is_active, created_at, updated_at
+SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at
 FROM users
 WHERE deleted_at IS NULL
   AND (
@@ -45,19 +54,42 @@ WHERE deleted_at IS NULL
   );
 
 -- name: CreateUser :one
-INSERT INTO users (id, email, username, full_name, password_hash, is_active)
-VALUES (@id, @email, @username, @full_name, @password_hash, @is_active)
-RETURNING id, email, username, full_name, password_hash, is_active, created_at, updated_at;
+-- full_name and is_active are derived by the database.
+INSERT INTO users (
+    id, email, username, first_name, last_name, password_hash, auth_method,
+    suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description
+)
+VALUES (
+    @id, @email, @username, @first_name, @last_name, @password_hash, @auth_method,
+    @suspended, @force_password_change, @email_visibility, @avatar_storage_key, @avatar_description
+)
+RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at;
 
 -- name: UpdateUser :one
 UPDATE users
 SET email = @email,
-    full_name = @full_name,
-    is_active = @is_active,
+    first_name = @first_name,
+    last_name = @last_name,
     password_hash = @password_hash,
+    auth_method = @auth_method,
+    suspended = @suspended,
+    force_password_change = @force_password_change,
+    email_visibility = @email_visibility,
+    avatar_storage_key = @avatar_storage_key,
+    avatar_description = @avatar_description,
     updated_at = NOW()
 WHERE id = @id AND deleted_at IS NULL
-RETURNING id, email, username, full_name, password_hash, is_active, created_at, updated_at;
+RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       created_at, updated_at;
+
+-- name: AvatarInUse :one
+-- Whether a picture belongs to an account that is not deleted.
+SELECT EXISTS (
+    SELECT 1 FROM users WHERE avatar_storage_key = @storage_key AND deleted_at IS NULL
+) AS in_use;
 
 -- name: SoftDeleteUser :execrows
 UPDATE users
@@ -73,18 +105,21 @@ SELECT id, user_id, family_id, expires_at, revoked_at, replaced_by_id
 FROM refresh_tokens
 WHERE token_hash = @token_hash;
 
--- name: IsSessionActive :one
+-- name: GetSessionState :one
 -- Run on every authenticated request. A session is a token family; rotation
--- leaves it exactly one unrevoked token, and ending it leaves none.
-SELECT EXISTS (
-    SELECT 1
-    FROM refresh_tokens rt
-    JOIN users u ON u.id = rt.user_id AND u.is_active AND u.deleted_at IS NULL
-    WHERE rt.family_id = @family_id
-      AND rt.user_id = @user_id
-      AND rt.revoked_at IS NULL
-      AND rt.expires_at > @now::timestamptz
-);
+-- leaves it exactly one unrevoked token, and ending it leaves none. No row means
+-- the session has ended, or its user may no longer sign in.
+SELECT u.force_password_change
+FROM refresh_tokens rt
+JOIN users u ON u.id = rt.user_id
+    AND NOT u.suspended
+    AND u.auth_method <> 'nologin'
+    AND u.deleted_at IS NULL
+WHERE rt.family_id = @family_id
+  AND rt.user_id = @user_id
+  AND rt.revoked_at IS NULL
+  AND rt.expires_at > @now::timestamptz
+LIMIT 1;
 
 -- name: MarkRefreshTokenReplaced :exec
 UPDATE refresh_tokens
@@ -144,19 +179,88 @@ WHERE ra.user_id = @user_id AND ra.context_type = 'system'
 ORDER BY c.key;
 
 -- name: ListUserCapabilityScopes :many
--- The contexts in which a user holds a capability. Inactive and deleted users
+-- The contexts in which a user holds a capability. Suspended and deleted users
 -- hold none.
 SELECT DISTINCT ra.context_type, ra.context_id
 FROM role_assignments ra
-JOIN users u ON u.id = ra.user_id AND u.is_active AND u.deleted_at IS NULL
+JOIN users u ON u.id = ra.user_id AND NOT u.suspended AND u.deleted_at IS NULL
 JOIN role_capabilities rc ON rc.role_id = ra.role_id
 JOIN capabilities c ON c.id = rc.capability_id
 WHERE ra.user_id = @user_id AND c.key = @capability;
 
 -- name: ListUserSummaries :many
-SELECT id, email, username, full_name, is_active
+SELECT id, email, username, full_name, is_active, email_visibility, avatar_storage_key
 FROM users
 WHERE id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
+
+-- name: SearchActiveUserSummaries :many
+-- Searches active (non-suspended, non-deleted) accounts outside exclude_ids.
+-- When see_all_emails is false, email matching is restricted to accounts that
+-- opted into public email visibility ('everyone') or the viewer's own account,
+-- preventing email-enumeration probing.
+SELECT id, email, username, full_name, is_active, email_visibility, avatar_storage_key
+FROM users
+WHERE deleted_at IS NULL
+  AND NOT suspended
+  AND NOT (id = ANY(@exclude_ids::uuid[]))
+  AND (
+      username ILIKE @search_pattern::text
+      OR full_name ILIKE @search_pattern::text
+      OR (
+          (@see_all_emails::boolean OR email_visibility = 'everyone' OR id = @viewer_id)
+          AND email ILIKE @search_pattern::text
+      )
+  )
+ORDER BY full_name ASC, username ASC, id ASC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountActiveUserSummaries :one
+SELECT COUNT(*)
+FROM users
+WHERE deleted_at IS NULL
+  AND NOT suspended
+  AND NOT (id = ANY(@exclude_ids::uuid[]))
+  AND (
+      username ILIKE @search_pattern::text
+      OR full_name ILIKE @search_pattern::text
+      OR (
+          (@see_all_emails::boolean OR email_visibility = 'everyone' OR id = @viewer_id)
+          AND email ILIKE @search_pattern::text
+      )
+  );
+
+-- name: SearchUserSummariesInSet :many
+-- Paginated search restricted to a known set of user IDs (e.g. cohort members).
+SELECT id, email, username, full_name, is_active, email_visibility, avatar_storage_key
+FROM users
+WHERE id = ANY(@ids::uuid[])
+  AND deleted_at IS NULL
+  AND (
+      @search_pattern::text = ''
+      OR username ILIKE @search_pattern::text
+      OR full_name ILIKE @search_pattern::text
+      OR (
+          (@see_all_emails::boolean OR email_visibility = 'everyone' OR id = @viewer_id)
+          AND email ILIKE @search_pattern::text
+      )
+  )
+ORDER BY full_name ASC, username ASC, id ASC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountUserSummariesInSet :one
+SELECT COUNT(*)
+FROM users
+WHERE id = ANY(@ids::uuid[])
+  AND deleted_at IS NULL
+  AND (
+      @search_pattern::text = ''
+      OR username ILIKE @search_pattern::text
+      OR full_name ILIKE @search_pattern::text
+      OR (
+          (@see_all_emails::boolean OR email_visibility = 'everyone' OR id = @viewer_id)
+          AND email ILIKE @search_pattern::text
+      )
+  );
 
 -- name: GrantScopedRole :execrows
 -- Idempotent. Not for the system context, which has its own unique index.
@@ -189,3 +293,117 @@ SELECT EXISTS (
 -- Serializes the creation of the first administrator, across servers sharing
 -- the database, until the transaction ends. The key spells "elgo-ins".
 SELECT pg_advisory_xact_lock(7308330022516387443);
+
+-- name: GetUserProfile :one
+SELECT city, country, timezone, preferred_language, description,
+       first_name_phonetic, last_name_phonetic, middle_name, alternate_name,
+       id_number, institution, department, phone, mobile_phone, address
+FROM user_profiles
+WHERE user_id = @user_id;
+
+-- name: UpsertUserProfile :exec
+INSERT INTO user_profiles (
+    user_id, city, country, timezone, preferred_language, description,
+    first_name_phonetic, last_name_phonetic, middle_name, alternate_name,
+    id_number, institution, department, phone, mobile_phone, address
+)
+VALUES (
+    @user_id, @city, @country, @timezone, @preferred_language, @description,
+    @first_name_phonetic, @last_name_phonetic, @middle_name, @alternate_name,
+    @id_number, @institution, @department, @phone, @mobile_phone, @address
+)
+ON CONFLICT (user_id) DO UPDATE
+SET city = EXCLUDED.city,
+    country = EXCLUDED.country,
+    timezone = EXCLUDED.timezone,
+    preferred_language = EXCLUDED.preferred_language,
+    description = EXCLUDED.description,
+    first_name_phonetic = EXCLUDED.first_name_phonetic,
+    last_name_phonetic = EXCLUDED.last_name_phonetic,
+    middle_name = EXCLUDED.middle_name,
+    alternate_name = EXCLUDED.alternate_name,
+    id_number = EXCLUDED.id_number,
+    institution = EXCLUDED.institution,
+    department = EXCLUDED.department,
+    phone = EXCLUDED.phone,
+    mobile_phone = EXCLUDED.mobile_phone,
+    address = EXCLUDED.address,
+    updated_at = NOW();
+
+-- name: ListUserInterests :many
+SELECT t.name
+FROM user_interests ui
+JOIN interest_tags t ON t.id = ui.tag_id
+WHERE ui.user_id = @user_id
+ORDER BY ui.position;
+
+-- name: DeleteUserInterests :exec
+DELETE FROM user_interests
+WHERE user_id = @user_id;
+
+-- name: EnsureInterestTag :one
+-- Returns the tag spelled like name in any case, creating it if needed. The
+-- no-op update locks an existing tag, so the id stays valid until commit.
+INSERT INTO interest_tags (id, name)
+VALUES (@id, @name)
+ON CONFLICT (name_key) DO UPDATE SET name = interest_tags.name
+RETURNING id;
+
+-- name: AddUserInterest :exec
+INSERT INTO user_interests (user_id, tag_id, position)
+VALUES (@user_id, @tag_id, @position);
+
+-- name: SearchInterestTags :many
+-- Tags that some account still lists, for autocomplete. The pattern escapes
+-- LIKE wildcards and ends in %.
+SELECT t.name
+FROM interest_tags t
+WHERE t.name_key LIKE @prefix_pattern::text
+  AND EXISTS (SELECT 1 FROM user_interests ui WHERE ui.tag_id = t.id)
+ORDER BY t.name_key
+LIMIT @max_results;
+
+-- name: ListExistingUsernames :many
+-- Includes soft-deleted accounts because users.username is globally unique.
+SELECT username
+FROM users
+WHERE username = ANY(@usernames::text[]);
+
+-- name: ListExistingEmailsLower :many
+-- Includes soft-deleted accounts because uq_users_email_lower is globally unique.
+SELECT LOWER(email)::text AS email
+FROM users
+WHERE LOWER(email) = ANY(@emails_lower::text[]);
+
+-- name: BulkCreateUsers :many
+-- Inserts a batch of imported users in one round trip. ON CONFLICT DO NOTHING
+-- skips any row that raced against a concurrent create on username or email,
+-- returning only the IDs that were actually inserted.
+INSERT INTO users (
+    id, email, username, first_name, last_name, password_hash,
+    auth_method, suspended, force_password_change, email_visibility
+)
+SELECT
+    unnest(@ids::uuid[]),
+    unnest(@emails::text[]),
+    unnest(@usernames::text[]),
+    unnest(@first_names::text[]),
+    unnest(@last_names::text[]),
+    unnest(@password_hashes::text[]),
+    'manual',
+    FALSE,
+    unnest(@force_password_changes::boolean[]),
+    'course_participants'
+ON CONFLICT DO NOTHING
+RETURNING id;
+
+-- name: BulkCreateSystemRoleAssignments :exec
+-- Assigns system-context roles for a batch of newly imported users.
+INSERT INTO role_assignments (id, user_id, role_id, context_type, context_id)
+SELECT
+    unnest(@ids::uuid[]),
+    unnest(@user_ids::uuid[]),
+    unnest(@role_ids::uuid[]),
+    'system',
+    NULL
+ON CONFLICT (user_id, role_id) WHERE context_type = 'system' DO NOTHING;

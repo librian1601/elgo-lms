@@ -13,11 +13,25 @@ export type ContextType = components['schemas']['ContextType']
 export type LoginRequest = components['schemas']['LoginRequest']
 export type SessionResponse = components['schemas']['SessionResponse']
 export type User = components['schemas']['User']
+export type AuthMethod = components['schemas']['AuthMethod']
+export type EmailVisibility = components['schemas']['EmailVisibility']
+export type UserProfile = components['schemas']['UserProfile']
 export type UserDetail = components['schemas']['UserDetail']
 export type MeResponse = components['schemas']['MeResponse']
 export type UserList = components['schemas']['UserList']
 export type CreateUserRequest = components['schemas']['CreateUserRequest']
+export type CreateUserResponse = components['schemas']['CreateUserResponse']
 export type UpdateUserRequest = components['schemas']['UpdateUserRequest']
+export type UpdateAccountProfileRequest = components['schemas']['UpdateAccountProfileRequest']
+export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest']
+export type AvatarUploadResponse = components['schemas']['AvatarUploadResponse']
+export type InterestList = components['schemas']['InterestList']
+export type UserImportPreviewStatus = components['schemas']['UserImportPreviewStatus']
+export type UserImportPreviewRow = components['schemas']['UserImportPreviewRow']
+export type UserImportPreviewResponse = components['schemas']['UserImportPreviewResponse']
+export type UserImportRowStatus = components['schemas']['UserImportRowStatus']
+export type UserImportResultRow = components['schemas']['UserImportResultRow']
+export type UserImportExecuteResponse = components['schemas']['UserImportExecuteResponse']
 export type Role = components['schemas']['Role']
 export type RoleList = components['schemas']['RoleList']
 export type RoleAssignment = components['schemas']['RoleAssignment']
@@ -116,6 +130,22 @@ export function isContextType(value: unknown): value is ContextType {
   return value === 'system' || value === 'category' || value === 'course' || value === 'activity'
 }
 
+export function isAuthMethod(value: unknown): value is AuthMethod {
+  return value === 'manual' || value === 'nologin'
+}
+
+export function isEmailVisibility(value: unknown): value is EmailVisibility {
+  return value === 'course_participants' || value === 'hidden' || value === 'everyone'
+}
+
+function isOptionalString(value: unknown): value is string | undefined {
+  return value === undefined || typeof value === 'string'
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item): item is string => typeof item === 'string')
+}
+
 export function isUser(value: unknown): value is User {
   if (!isRecord(value)) {
     return false
@@ -124,10 +154,46 @@ export function isUser(value: unknown): value is User {
     typeof value['id'] === 'string' &&
     typeof value['email'] === 'string' &&
     typeof value['username'] === 'string' &&
+    typeof value['first_name'] === 'string' &&
+    typeof value['last_name'] === 'string' &&
     typeof value['full_name'] === 'string' &&
+    isAuthMethod(value['auth_method']) &&
+    typeof value['suspended'] === 'boolean' &&
     typeof value['is_active'] === 'boolean' &&
+    typeof value['force_password_change'] === 'boolean' &&
+    isEmailVisibility(value['email_visibility']) &&
+    isOptionalString(value['avatar_url']) &&
+    isOptionalString(value['avatar_description']) &&
     typeof value['created_at'] === 'string' &&
     typeof value['updated_at'] === 'string'
+  )
+}
+
+const PROFILE_TEXT_FIELDS = [
+  'city',
+  'country',
+  'timezone',
+  'description',
+  'first_name_phonetic',
+  'last_name_phonetic',
+  'middle_name',
+  'alternate_name',
+  'id_number',
+  'institution',
+  'department',
+  'phone',
+  'mobile_phone',
+  'address',
+] as const satisfies readonly (keyof UserProfile)[]
+
+export function isUserProfile(value: unknown): value is UserProfile {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    PROFILE_TEXT_FIELDS.every((field) => typeof value[field] === 'string') &&
+    isSiteLocale(value['preferred_language']) &&
+    isStringArray(value['interests'])
   )
 }
 
@@ -167,23 +233,44 @@ export function isRoleAssignment(value: unknown): value is RoleAssignment {
   )
 }
 
-export function isUserDetail(value: unknown): value is UserDetail {
-  if (!isUser(value)) {
-    return false
-  }
-  const record = value as Record<string, unknown>
-  return Array.isArray(record['roles']) && record['roles'].every(isRoleAssignment)
+function hasRoles(value: User): boolean {
+  const roles = (value as Record<string, unknown>)['roles']
+  return Array.isArray(roles) && roles.every(isRoleAssignment)
 }
 
-export function isMeResponse(value: unknown): value is MeResponse {
+export function isUserDetail(value: unknown): value is UserDetail {
+  return isUser(value) && hasRoles(value) && isUserProfile((value as Record<string, unknown>)['profile'])
+}
+
+export function isCreateUserResponse(value: unknown): value is CreateUserResponse {
   if (!isUserDetail(value)) {
     return false
   }
   const record = value as Record<string, unknown>
   return (
-    Array.isArray(record['capabilities']) &&
-    record['capabilities'].every((item): item is string => typeof item === 'string')
+    isOptionalString(record['generated_password']) && typeof record['email_notified'] === 'boolean'
   )
+}
+
+export function isMeResponse(value: unknown): value is MeResponse {
+  return (
+    isUser(value) && hasRoles(value) && isStringArray((value as Record<string, unknown>)['capabilities'])
+  )
+}
+
+export function isAvatarUploadResponse(value: unknown): value is AvatarUploadResponse {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    typeof value['avatar_url'] === 'string' &&
+    typeof value['content_type'] === 'string' &&
+    typeof value['file_size'] === 'number'
+  )
+}
+
+export function isInterestList(value: unknown): value is InterestList {
+  return isRecord(value) && isStringArray(value['items'])
 }
 
 export function isSessionResponse(value: unknown): value is SessionResponse {

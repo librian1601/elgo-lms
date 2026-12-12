@@ -56,6 +56,7 @@ const (
 const (
 	MethodManual       = "manual"
 	MethodSelfEnrolKey = "self_enrol_key"
+	MethodCohortSync   = "cohort_sync"
 )
 
 // maxCategoryDepth is the number of levels a category tree may have. It also
@@ -113,15 +114,23 @@ type Section struct {
 
 // Enrollment links a user to a course.
 type Enrollment struct {
-	ID          uuid.UUID
-	CourseID    uuid.UUID
-	UserID      uuid.UUID
-	RoleSlug    string
-	Status      string
-	EnrolMethod string
-	EnrolledBy  *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID           uuid.UUID
+	CourseID     uuid.UUID
+	UserID       uuid.UUID
+	RoleSlug     string
+	Status       string
+	EnrolMethod  string
+	CohortSyncID *uuid.UUID
+	EnrolledBy   *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// CohortSyncReassignment redirects a cohort_sync enrolment to another active
+// sync on the same course when overlapping cohorts remain.
+type CohortSyncReassignment struct {
+	NewSyncID uuid.UUID
+	RoleSlug  string
 }
 
 // grantedRole is the course role the enrolment entitles its user to, or empty.
@@ -134,11 +143,12 @@ func (e Enrollment) grantedRole() string {
 
 // Participant is what this module needs to know about a user.
 type Participant struct {
-	ID       uuid.UUID
-	Username string
-	FullName string
-	Email    string
-	IsActive bool
+	ID        uuid.UUID
+	Username  string
+	FullName  string
+	Email     string
+	AvatarURL string
+	IsActive  bool
 }
 
 // EnrollmentDetail is an enrolment with its user, if the account still exists.

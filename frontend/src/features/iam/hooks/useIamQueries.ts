@@ -8,19 +8,27 @@ import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import type {
   AssignRoleRequest,
   CreateUserRequest,
+  CreateUserResponse,
+  InterestList,
   RoleAssignment,
   RoleList,
   UpdateUserRequest,
   UserDetail,
+  UserImportExecuteResponse,
+  UserImportPreviewResponse,
   UserList,
 } from '../../../api/types.ts'
 import {
   assignRoleApi,
   createUserApi,
   deleteUserApi,
+  executeUserImportApi,
+  getAccountProfileApi,
   getUserApi,
+  listInterestsApi,
   listRolesApi,
   listUsersApi,
+  previewUserImportApi,
   revokeRoleApi,
   updateUserApi,
 } from '../api.ts'
@@ -32,6 +40,8 @@ export const iamQueryKeys = {
   userList: (params: ListUsersParams) => [...iamQueryKeys.users(), 'list', params] as const,
   userDetail: (id: string) => [...iamQueryKeys.users(), 'detail', id] as const,
   roles: () => [...iamQueryKeys.all, 'roles'] as const,
+  account: () => [...iamQueryKeys.all, 'account'] as const,
+  interests: (query: string) => [...iamQueryKeys.all, 'interests', query] as const,
 }
 
 export function useUsersQuery(
@@ -72,9 +82,13 @@ export function useRolesQuery(enabled: boolean): UseQueryResult<RoleList, Error>
   })
 }
 
-export function useCreateUserMutation(): UseMutationResult<UserDetail, Error, CreateUserRequest> {
+export function useCreateUserMutation(): UseMutationResult<
+  CreateUserResponse,
+  Error,
+  CreateUserRequest
+> {
   const client = useQueryClient()
-  return useMutation<UserDetail, Error, CreateUserRequest>({
+  return useMutation<CreateUserResponse, Error, CreateUserRequest>({
     mutationFn: createUserApi,
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: iamQueryKeys.users() })
@@ -123,6 +137,53 @@ export function useRevokeRoleMutation(
     mutationFn: (assignmentId) => revokeRoleApi(userId, assignmentId),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: iamQueryKeys.userDetail(userId) })
+    },
+  })
+}
+
+export function useAccountProfileQuery(): UseQueryResult<UserDetail, Error> {
+  return useQuery<UserDetail, Error>({
+    queryKey: iamQueryKeys.account(),
+    queryFn: ({ signal }) => getAccountProfileApi(signal),
+    retry: false,
+  })
+}
+
+/** Interests other people already use that begin with query. */
+export function useInterestSuggestions(query: string): UseQueryResult<InterestList, Error> {
+  const trimmed = query.trim()
+  return useQuery<InterestList, Error>({
+    queryKey: iamQueryKeys.interests(trimmed.toLowerCase()),
+    queryFn: ({ signal }) => listInterestsApi(trimmed, signal),
+    enabled: trimmed.length > 0,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+    retry: false,
+  })
+}
+
+export function usePreviewUserImportMutation(): UseMutationResult<
+  UserImportPreviewResponse,
+  Error,
+  File
+> {
+  return useMutation<UserImportPreviewResponse, Error, File>({
+    mutationFn: (file) => previewUserImportApi(file),
+  })
+}
+
+export function useExecuteUserImportMutation(): UseMutationResult<
+  UserImportExecuteResponse,
+  Error,
+  File
+> {
+  const client = useQueryClient()
+  return useMutation<UserImportExecuteResponse, Error, File>({
+    mutationFn: (file) => executeUserImportApi(file),
+    onSuccess: (result) => {
+      if (result.created_rows > 0) {
+        void client.invalidateQueries({ queryKey: iamQueryKeys.users() })
+      }
     },
   })
 }

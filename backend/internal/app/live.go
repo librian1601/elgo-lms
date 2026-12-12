@@ -17,6 +17,7 @@ import (
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
@@ -164,20 +165,31 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	resolver := activity.NewContextResolver(activityRepository, course.NewContextResolver(courseRepository))
 	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)
-	iamService, err := iam.NewService(ctx, iamRepository, checker, bus, tokens, cfg.JWTRefreshTTL, logger)
+	iamService, err := iam.NewService(ctx, iamRepository, checker, bus, files, tokens, cfg.JWTRefreshTTL, logger)
 	if err != nil {
 		return nil, err
 	}
 
 	courseService := course.NewService(courseRepository, checker,
-		api.NewDirectory(iamRepository), bus, logger)
+		api.NewDirectory(iamService), bus, logger)
+	cohortService := cohort.NewService(
+		cohort.NewRepository(pool),
+		checker,
+		api.NewCohortDirectory(iamService),
+		api.NewCohortCategories(courseService),
+		api.NewCohortCourses(courseService),
+		bus,
+		logger,
+	)
+	cohortService.Subscribe(bus)
+	iamService.SetCohorts(api.NewIAMCohorts(cohortService))
 	activityService := activity.NewService(activityRepository, checker, resolver,
 		api.NewCourseSections(courseRepository), files, bus, logger)
 	assignmentService := assignment.NewService(assignment.Dependencies{
 		Store:      assignmentRepository,
 		Activities: api.NewAssignmentActivities(activityService),
 		Enrolments: api.NewEnrolments(courseRepository),
-		Directory:  api.NewAssignmentDirectory(iamRepository),
+		Directory:  api.NewAssignmentDirectory(iamService),
 		Authorizer: checker,
 		Files:      files,
 		Publisher:  bus,
@@ -189,7 +201,7 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		Activities: api.NewQuizActivities(activityService),
 		Courses:    api.NewQuizCourses(courseRepository),
 		Enrolments: api.NewEnrolments(courseRepository),
-		Directory:  api.NewQuizDirectory(iamRepository),
+		Directory:  api.NewQuizDirectory(iamService),
 		Authorizer: checker,
 		Publisher:  bus,
 		Signals:    hub,
@@ -201,7 +213,7 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		Store:      gradebook.NewRepository(pool),
 		Courses:    api.NewGradebookCourses(courseRepository),
 		Roster:     api.NewGradebookRoster(courseRepository),
-		Directory:  api.NewGradebookDirectory(iamRepository),
+		Directory:  api.NewGradebookDirectory(iamService),
 		Activities: api.NewGradebookActivities(activityService),
 		Authorizer: checker,
 		Logger:     logger,
@@ -246,6 +258,7 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	api.Mount(router, api.NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
 		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
+		cohort.NewHandler(cohortService),
 		course.NewHandler(courseService),
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),

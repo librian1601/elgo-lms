@@ -1,4 +1,6 @@
+import { accountsIdMessages } from './accounts.id.ts'
 import { activitiesIdMessages } from './activities.id.ts'
+import { cohortsIdMessages } from './cohorts.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
 import { installerIdMessages } from './installer.id.ts'
@@ -10,6 +12,30 @@ export const idMessages = {
   ...gradebookIdMessages,
   ...quizzesIdMessages,
   ...installerIdMessages,
+  ...accountsIdMessages,
+  ...cohortsIdMessages,
+  // Rich text editor (components/editor)
+  'editor.toolbar': 'Format teks',
+  'editor.loading': 'Memuat editor…',
+  'editor.bold': 'Tebal',
+  'editor.italic': 'Miring',
+  'editor.underline': 'Garis bawah',
+  'editor.strike': 'Coret',
+  'editor.heading2': 'Judul bagian',
+  'editor.heading3': 'Subjudul',
+  'editor.bulletList': 'Daftar berpoin',
+  'editor.orderedList': 'Daftar bernomor',
+  'editor.blockquote': 'Kutipan',
+  'editor.code': 'Kode',
+  'editor.codeBlock': 'Blok kode',
+  'editor.link': 'Tautan',
+  'editor.undo': 'Urungkan',
+  'editor.redo': 'Ulangi',
+  'editor.linkUrl': 'Alamat tautan',
+  'editor.linkPlaceholder': 'https://contoh.sch.id atau nama@contoh.sch.id',
+  'editor.linkApply': 'Pasang tautan',
+  'editor.linkRemove': 'Hapus tautan',
+  'editor.linkInvalid': 'Gunakan alamat web http/https atau alamat email.',
   // Common
   'common.save': 'Simpan',
   'common.saveChanges': 'Simpan perubahan',
@@ -89,6 +115,14 @@ export const idMessages = {
   'nav.defaultTagline': 'Portal e-learning akademik',
   'nav.memberRoleFallback': 'Anggota portal',
 
+  // Global Edit Mode
+  'editMode.label': 'Mode edit',
+  'editMode.activeBadge': 'Mode edit aktif',
+  'editMode.courseBanner':
+    'Mode edit aktif — Anda dapat menyusun bagian, materi, pengaturan kelas, dan bank soal.',
+  'editMode.activityBanner':
+    'Mode edit aktif — Anda dapat mengubah atau menghapus aktivitas ini.',
+
   // Auth & RBAC
   'auth.signInTitle': 'Masuk',
   'auth.signInSubtitle': 'Masukkan email institusi atau nama pengguna untuk melanjutkan.',
@@ -161,6 +195,14 @@ export const idMessages = {
   'home.milestone3Note': '14–19 Desember 2026',
   'home.milestone4Label': 'Penerbitan rekap nilai semester',
   'home.milestone4Note': 'Tersedia di buku nilai',
+  'home.editModeTitle': 'Mode edit portal aktif',
+  'home.editModeSubtitle': 'Akses cepat untuk mengelola tampilan, bahasa, dan konten beranda portal.',
+  'home.editModeThemeShortcut': 'Identitas & Tema',
+  'home.editModeSiteShortcut': 'Bahasa & Situs',
+  'home.editModeManageAnnouncements': 'Kelola pengumuman',
+  'home.editModeManageAgenda': 'Kelola agenda',
+  'home.editModeComingSoonHint':
+    'Penyuntingan langsung pengumuman & agenda portal akan segera hadir.',
 
   // Dashboard
   'dashboard.activeAccount': 'Akun aktif',
@@ -203,9 +245,6 @@ export const idMessages = {
   'users.createUser': 'Tambah pengguna',
   'users.editAria': 'Edit {name}',
   'users.rolesAria': 'Kelola peran {name}',
-  'users.form.sectionAccount': 'Identitas akun',
-  'users.form.sectionAccess': 'Akses masuk',
-  'users.form.sectionSecurity': 'Status & keamanan',
   'users.searchLabel': 'Cari pengguna',
   'users.searchPlaceholder': 'Cari berdasarkan nama, nama pengguna, atau email…',
   'users.loadError': 'Gagal memuat daftar pengguna.',
@@ -231,13 +270,10 @@ export const idMessages = {
   'users.create.error': 'Gagal membuat pengguna.',
   'users.create.forbidden': 'Anda tidak berwenang menambah pengguna.',
   'users.create.conflict': 'Nama pengguna atau email sudah dipakai akun lain.',
-  'users.create.fullNamePlaceholder': 'Dr. Nadira Santoso…',
   'users.create.usernamePlaceholder': 'nadira.santoso…',
   'users.create.usernameHint': '3–64 karakter: huruf, angka, titik, garis bawah, atau tanda hubung.',
   'users.create.emailLabel': 'Alamat email',
   'users.create.emailPlaceholder': 'nadira@universitas.ac.id…',
-  'users.create.passwordLabel': 'Kata sandi',
-  'users.create.passwordPlaceholder': 'Minimal 8 karakter…',
   'users.create.passwordHint': '8–128 karakter.',
   'users.create.initialRoleLabel': 'Peran sistem awal (opsional)',
   'users.create.initialRoleNoCap': 'Membutuhkan izin tetapkan peran',
@@ -255,11 +291,6 @@ export const idMessages = {
   'users.edit.loading': 'Memuat data pengguna…',
   'users.edit.notFoundTitle': 'Pengguna tidak ditemukan',
   'users.edit.notFoundBody': 'Akun ini mungkin sudah dihapus, atau tautan yang Anda buka keliru.',
-  'users.edit.accountActive': 'Akun aktif',
-  'users.edit.cannotDeactivateSelf': 'Anda tidak dapat menonaktifkan akun sendiri.',
-  'users.edit.deactivateHint': 'Menonaktifkan akun langsung mencabut seluruh sesi aktif.',
-  'users.edit.newPasswordLabel': 'Kata sandi baru (opsional)',
-  'users.edit.newPasswordPlaceholder': 'Kosongkan untuk mempertahankan kata sandi saat ini…',
   'users.edit.selfPasswordHint':
     'Mengganti kata sandi sendiri akan mengakhiri seluruh sesi aktif dan mengarahkan Anda ke halaman masuk.',
   'users.edit.otherPasswordHint':
@@ -468,6 +499,7 @@ export const idMessages = {
   'admin.navGeneral': 'Umum & Bahasa',
   'admin.navTheme': 'Tampilan & Tema',
   'admin.navUsers': 'Pengguna & Peran',
+  'admin.navCohorts': 'Cohort',
   'admin.navCategories': 'Kategori & Kelas',
   'admin.navSystem': 'Status Sistem',
   'admin.general.title': 'Umum & Bahasa',

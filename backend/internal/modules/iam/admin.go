@@ -26,26 +26,237 @@ const RoleSystemAdmin = "system_admin"
 
 const maxPageSize = 100
 
+var errSystemAdminGrantForbidden = apperr.Forbidden("forbidden_role",
+	"only a system administrator may assign the system_admin role")
+
 // NewUser is the input of CreateUser.
 type NewUser struct {
-	Email    string
-	Username string
-	FullName string
+	Email     string
+	Username  string
+	FirstName string
+	LastName  string
+	// LastNameOptional allows an empty last name, for an account named in one
+	// field such as the installer's.
+	LastNameOptional bool
+	// Password is ignored with GeneratePassword, and may be empty for a nologin
+	// account, which then gets a random one nobody knows.
 	Password string
+	// GeneratePassword makes a random password, returned once in CreatedUser,
+	// and has it changed at the first sign-in.
+	GeneratePassword bool
+	// AuthMethod is manual when empty.
+	AuthMethod          string
+	Suspended           bool
+	ForcePasswordChange bool
+	// EmailVisibility is course_participants when empty.
+	EmailVisibility   string
+	AvatarDescription string
+	// Profile changes DefaultProfile.
+	Profile   ProfileChanges
+	Interests []string
 	// RoleSlug, if set, is assigned in the system context.
 	RoleSlug string
 }
 
+// CreatedUser is the result of CreateUser.
+type CreatedUser struct {
+	Profile
+	// GeneratedPassword is the password made for NewUser.GeneratePassword. It is
+	// shown once, and neither stored nor logged.
+	GeneratedPassword string
+}
+
 // UserChanges is the input of UpdateUser; nil fields are left unchanged.
 type UserChanges struct {
-	Email    *string
-	FullName *string
-	IsActive *bool
-	Password *string
+	Email               *string
+	FirstName           *string
+	LastName            *string
+	AuthMethod          *string
+	Suspended           *bool
+	ForcePasswordChange *bool
+	EmailVisibility     *string
+	Password            *string
+	AvatarDescription   *string
+	Profile             ProfileChanges
+	// Interests, if not nil, replace the user's interests.
+	Interests *[]string
+}
+
+// ProfileChanges changes a UserProfile; nil fields are left unchanged.
+type ProfileChanges struct {
+	City              *string
+	Country           *string
+	Timezone          *string
+	PreferredLanguage *string
+	Description       *string
+	FirstNamePhonetic *string
+	LastNamePhonetic  *string
+	MiddleName        *string
+	AlternateName     *string
+	IDNumber          *string
+	Institution       *string
+	Department        *string
+	Phone             *string
+	MobilePhone       *string
+	Address           *string
+}
+
+type profileField struct {
+	change **string
+	value  *string
+}
+
+// pairs lists each change of c next to the field of p it changes.
+func (c *ProfileChanges) pairs(p *UserProfile) []profileField {
+	return []profileField{
+		{&c.City, &p.City}, {&c.Country, &p.Country}, {&c.Timezone, &p.Timezone},
+		{&c.PreferredLanguage, &p.PreferredLanguage}, {&c.Description, &p.Description},
+		{&c.FirstNamePhonetic, &p.FirstNamePhonetic}, {&c.LastNamePhonetic, &p.LastNamePhonetic},
+		{&c.MiddleName, &p.MiddleName}, {&c.AlternateName, &p.AlternateName},
+		{&c.IDNumber, &p.IDNumber}, {&c.Institution, &p.Institution}, {&c.Department, &p.Department},
+		{&c.Phone, &p.Phone}, {&c.MobilePhone, &p.MobilePhone}, {&c.Address, &p.Address},
+	}
+}
+
+func (c ProfileChanges) applyTo(p UserProfile) UserProfile {
+	for _, field := range c.pairs(&p) {
+		if *field.change != nil {
+			*field.value = **field.change
+		}
+	}
+	return p
+}
+
+func (c ProfileChanges) isEmpty() bool {
+	var p UserProfile
+	for _, field := range c.pairs(&p) {
+		if *field.change != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// takeFrom replaces each change of c with p's value of that field.
+func (c ProfileChanges) takeFrom(p UserProfile) ProfileChanges {
+	for _, field := range c.pairs(&p) {
+		if *field.change != nil {
+			value := *field.value
+			*field.change = &value
+		}
+	}
+	return c
+}
+
+// normalize checks the changed fields alone, against the defaults, and returns
+// them normalized.
+func (c ProfileChanges) normalize(f fieldErrors) ProfileChanges {
+	if c.isEmpty() {
+		return c
+	}
+	return c.takeFrom(f.profile(c.applyTo(DefaultProfile())))
+}
+
+func normalizeNewUser(input NewUser) (NewUser, UserProfile, error) {
+	f := fieldErrors{}
+	input.Email = f.email(input.Email)
+	input.Username = strings.ToLower(strings.TrimSpace(input.Username))
+	if !usernamePattern.MatchString(input.Username) {
+		f.add("username", "must be 3-64 letters, digits, dots, underscores or hyphens")
+	}
+	input.FirstName = f.name("first_name", input.FirstName, false)
+	input.LastName = f.name("last_name", input.LastName, input.LastNameOptional)
+	input.AuthMethod = f.authMethod(input.AuthMethod)
+	input.EmailVisibility = f.emailVisibility(input.EmailVisibility)
+	input.AvatarDescription = f.line("avatar_description", input.AvatarDescription, maxAvatarDescriptionLen)
+	switch {
+	case input.GeneratePassword:
+	case input.Password == "" && input.AuthMethod == AuthNoLogin:
+	default:
+		f.password("password", input.Password)
+	}
+	profile := f.profile(input.Profile.applyTo(DefaultProfile()))
+	input.Interests = f.interests(input.Interests)
+	return input, profile, f.err()
+}
+
+// normalize checks the fields that change and returns them normalized.
+func (c UserChanges) normalize() (UserChanges, error) {
+	f := fieldErrors{}
+	if c.Email != nil {
+		email := f.email(*c.Email)
+		c.Email = &email
+	}
+	if c.FirstName != nil {
+		name := f.name("first_name", *c.FirstName, false)
+		c.FirstName = &name
+	}
+	if c.LastName != nil {
+		name := f.name("last_name", *c.LastName, false)
+		c.LastName = &name
+	}
+	if c.AuthMethod != nil {
+		if *c.AuthMethod == "" {
+			f.add("auth_method", "must be manual or nologin; other methods are not configured")
+		}
+		method := f.authMethod(*c.AuthMethod)
+		c.AuthMethod = &method
+	}
+	if c.EmailVisibility != nil {
+		if *c.EmailVisibility == "" {
+			f.add("email_visibility", "must be course_participants, hidden or everyone")
+		}
+		visibility := f.emailVisibility(*c.EmailVisibility)
+		c.EmailVisibility = &visibility
+	}
+	if c.Password != nil {
+		f.password("password", *c.Password)
+	}
+	if c.AvatarDescription != nil {
+		description := f.line("avatar_description", *c.AvatarDescription, maxAvatarDescriptionLen)
+		c.AvatarDescription = &description
+	}
+	c.Profile = c.Profile.normalize(f)
+	if c.Interests != nil {
+		interests := f.interests(*c.Interests)
+		c.Interests = &interests
+	}
+	return c, f.err()
 }
 
 func (s *Service) require(ctx context.Context, actorID uuid.UUID, capability string) error {
 	return s.authorizer.Require(ctx, actorID, capability, rbac.ContextSystem, nil)
+}
+
+// isSystemAdmin reports whether userID holds system_admin in the system context.
+func (s *Service) isSystemAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
+	roles, err := s.store.ListRoleAssignments(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(roles, func(a RoleAssignment) bool {
+		return a.RoleSlug == RoleSystemAdmin && a.ContextType == rbac.ContextSystem
+	}), nil
+}
+
+// requireRoleGrant verifies that actorID holds role:assign in the target context
+// and, when granting system_admin, holds system_admin in the system context.
+func (s *Service) requireRoleGrant(ctx context.Context, actorID uuid.UUID, roleSlug string,
+	contextType rbac.ContextType, contextID *uuid.UUID,
+) error {
+	if err := s.authorizer.Require(ctx, actorID, CapRoleAssign, contextType, contextID); err != nil {
+		return err
+	}
+	if strings.EqualFold(strings.TrimSpace(roleSlug), RoleSystemAdmin) {
+		isAdmin, err := s.isSystemAdmin(ctx, actorID)
+		if err != nil {
+			return err
+		}
+		if !isAdmin {
+			return errSystemAdminGrantForbidden
+		}
+	}
+	return nil
 }
 
 // ListUsers returns one page of users and the total number of matches.
@@ -75,159 +286,245 @@ func (s *Service) ListUsers(ctx context.Context, actorID uuid.UUID, search strin
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
-// GetUser returns a user with their role assignments.
+// GetUser returns a user with their role assignments and profile.
 func (s *Service) GetUser(ctx context.Context, actorID, userID uuid.UUID) (Profile, error) {
 	if err := s.require(ctx, actorID, CapUserRead); err != nil {
 		return Profile{}, fmt.Errorf("iam.GetUser: %w", err)
 	}
-	user, err := s.store.GetUser(ctx, userID)
+	profile, err := s.fullProfile(ctx, userID)
 	if err != nil {
 		return Profile{}, fmt.Errorf("iam.GetUser: %w", err)
-	}
-	roles, err := s.store.ListRoleAssignments(ctx, userID)
-	if err != nil {
-		return Profile{}, fmt.Errorf("iam.GetUser: %w", err)
-	}
-	return Profile{User: user, Roles: roles}, nil
-}
-
-// CreateUser creates an account, optionally with a system role.
-func (s *Service) CreateUser(ctx context.Context, actorID uuid.UUID, input NewUser) (Profile, error) {
-	if err := s.require(ctx, actorID, CapUserManage); err != nil {
-		return Profile{}, fmt.Errorf("iam.CreateUser: %w", err)
-	}
-	if input.RoleSlug != "" {
-		if err := s.require(ctx, actorID, CapRoleAssign); err != nil {
-			return Profile{}, fmt.Errorf("iam.CreateUser: %w", err)
-		}
-	}
-	profile, err := s.createUser(ctx, &actorID, input)
-	if err != nil {
-		return Profile{}, fmt.Errorf("iam.CreateUser: %w", err)
 	}
 	return profile, nil
 }
 
-// createUser performs no permission checks; callers must.
-func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewUser) (Profile, error) {
-	input, err := normalizeNewUser(input)
+// fullProfile reads a user with their role assignments and profile.
+func (s *Service) fullProfile(ctx context.Context, userID uuid.UUID) (Profile, error) {
+	user, err := s.store.GetUser(ctx, userID)
 	if err != nil {
 		return Profile{}, err
 	}
-	hash, err := HashPassword(ctx, input.Password)
+	return s.withDetails(ctx, user)
+}
+
+func (s *Service) withDetails(ctx context.Context, user User) (Profile, error) {
+	roles, err := s.store.ListRoleAssignments(ctx, user.ID)
 	if err != nil {
 		return Profile{}, err
+	}
+	details, err := s.store.GetUserProfile(ctx, user.ID)
+	if err != nil {
+		return Profile{}, err
+	}
+	interests, err := s.store.ListUserInterests(ctx, user.ID)
+	if err != nil {
+		return Profile{}, err
+	}
+	return Profile{User: user, Roles: roles, Details: details, Interests: interests}, nil
+}
+
+// CreateUser creates an account, optionally with a system role.
+func (s *Service) CreateUser(ctx context.Context, actorID uuid.UUID, input NewUser) (CreatedUser, error) {
+	if err := s.require(ctx, actorID, CapUserManage); err != nil {
+		return CreatedUser{}, fmt.Errorf("iam.CreateUser: %w", err)
+	}
+	if input.RoleSlug != "" {
+		if err := s.requireRoleGrant(ctx, actorID, input.RoleSlug, rbac.ContextSystem, nil); err != nil {
+			return CreatedUser{}, fmt.Errorf("iam.CreateUser: %w", err)
+		}
+	}
+	created, err := s.createUser(ctx, &actorID, input)
+	if err != nil {
+		return CreatedUser{}, fmt.Errorf("iam.CreateUser: %w", err)
+	}
+	return created, nil
+}
+
+// createUser performs no permission checks; callers must.
+func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewUser) (CreatedUser, error) {
+	input, details, err := normalizeNewUser(input)
+	if err != nil {
+		return CreatedUser{}, err
+	}
+	created := CreatedUser{Profile: Profile{Roles: []RoleAssignment{}, Details: details, Interests: input.Interests}}
+	password := input.Password
+	switch {
+	case input.GeneratePassword:
+		if created.GeneratedPassword, err = generatePassword(); err != nil {
+			return CreatedUser{}, err
+		}
+		password = created.GeneratedPassword
+		// Someone else has seen it.
+		input.ForcePasswordChange = true
+	case password == "":
+		// A nologin account: its password is never used, nor known.
+		if password, err = generatePassword(); err != nil {
+			return CreatedUser{}, err
+		}
+	}
+	hash, err := s.hash(ctx, password)
+	if err != nil {
+		return CreatedUser{}, err
 	}
 	id, err := uuid.NewV7()
 	if err != nil {
-		return Profile{}, err
+		return CreatedUser{}, err
 	}
 
-	profile := Profile{Roles: []RoleAssignment{}}
 	err = s.store.InTx(ctx, func(q Querier) (err error) {
-		profile.User, err = q.CreateUser(ctx, User{
-			ID: id, Email: input.Email, Username: input.Username, FullName: input.FullName,
-			PasswordHash: hash, IsActive: true,
+		created.User, err = q.CreateUser(ctx, User{
+			ID: id, Email: input.Email, Username: input.Username,
+			FirstName: input.FirstName, LastName: input.LastName, PasswordHash: hash,
+			AuthMethod: input.AuthMethod, Suspended: input.Suspended,
+			ForcePasswordChange: input.ForcePasswordChange, EmailVisibility: input.EmailVisibility,
+			AvatarDescription: input.AvatarDescription,
 		})
-		if err != nil || input.RoleSlug == "" {
+		if err != nil {
 			return err
+		}
+		if details != DefaultProfile() {
+			if err = q.SaveUserProfile(ctx, id, details); err != nil {
+				return err
+			}
+		}
+		if len(input.Interests) > 0 {
+			if err = q.ReplaceUserInterests(ctx, id, input.Interests); err != nil {
+				return err
+			}
+		}
+		if input.RoleSlug == "" {
+			return nil
 		}
 		assignment, err := assign(ctx, q, id, input.RoleSlug, rbac.ContextSystem, nil)
 		if err != nil {
 			return err
 		}
-		profile.Roles = append(profile.Roles, assignment)
+		created.Roles = append(created.Roles, assignment)
 		return nil
 	})
 	if err != nil {
-		return Profile{}, err
+		return CreatedUser{}, err
 	}
 
 	s.publish(ctx, UserCreated{
-		UserID: id, Email: profile.User.Email, Username: profile.User.Username,
+		UserID: id, Email: created.User.Email, Username: created.User.Username,
 		ActorID: actorID, OccurredAt: s.now().UTC(),
 	})
-	for _, assignment := range profile.Roles {
+	for _, assignment := range created.Roles {
 		s.invalidate(ctx, id)
 		s.publish(ctx, RoleAssigned{s.roleChange(assignment, actorID)})
 	}
-	return profile, nil
+	return created, nil
 }
 
-// UpdateUser changes an account. A new password or deactivation ends all of the
-// user's sessions.
+// UpdateUser changes an account. A new password, a suspension or a switch to
+// nologin ends all of the user's sessions at once. Administrators cannot
+// suspend themselves or take away their own sign-in.
 func (s *Service) UpdateUser(ctx context.Context, actorID, userID uuid.UUID, changes UserChanges) (Profile, error) {
 	if err := s.require(ctx, actorID, CapUserManage); err != nil {
 		return Profile{}, fmt.Errorf("iam.UpdateUser: %w", err)
 	}
-	deactivating := changes.IsActive != nil && !*changes.IsActive
-	if deactivating && actorID == userID {
-		return Profile{}, fmt.Errorf("iam.UpdateUser: cannot deactivate yourself: %w", apperr.ErrConflict)
+	if actorID == userID {
+		if changes.Suspended != nil && *changes.Suspended {
+			return Profile{}, fmt.Errorf("iam.UpdateUser: %w",
+				apperr.Conflict("cannot_suspend_self", "you cannot suspend your own account"))
+		}
+		if changes.AuthMethod != nil && *changes.AuthMethod == AuthNoLogin {
+			return Profile{}, fmt.Errorf("iam.UpdateUser: %w",
+				apperr.Conflict("cannot_disable_own_login", "you cannot take away your own sign-in"))
+		}
 	}
+	profile, err := s.updateUser(ctx, userID, changes)
+	if err != nil {
+		return Profile{}, fmt.Errorf("iam.UpdateUser: %w", err)
+	}
+	return profile, nil
+}
 
-	var email, fullName, hash string
-	var err error
-	if changes.Email != nil {
-		if email, err = normalizeEmail(*changes.Email); err != nil {
-			return Profile{}, err
-		}
+// updateUser performs no permission checks; callers must.
+func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes UserChanges) (Profile, error) {
+	changes, err := changes.normalize()
+	if err != nil {
+		return Profile{}, err
 	}
-	if changes.FullName != nil {
-		if fullName, err = normalizeFullName(*changes.FullName); err != nil {
-			return Profile{}, err
-		}
-	}
+	var hash string
 	if changes.Password != nil {
-		if err = validatePassword(*changes.Password); err != nil {
+		if hash, err = s.hash(ctx, *changes.Password); err != nil {
 			return Profile{}, err
-		}
-		if hash, err = HashPassword(ctx, *changes.Password); err != nil {
-			return Profile{}, fmt.Errorf("iam.UpdateUser: %w", err)
 		}
 	}
 
 	var updated User
-	var activeChanged bool
+	var permissionsChanged bool
 	err = s.store.InTx(ctx, func(q Querier) error {
 		user, lockErr := q.LockUser(ctx, userID)
 		if lockErr != nil {
 			return lockErr
 		}
-		if changes.Email != nil {
-			user.Email = email
-		}
-		if changes.FullName != nil {
-			user.FullName = fullName
-		}
-		if changes.Password != nil {
-			user.PasswordHash = hash
-		}
-		if changes.IsActive != nil {
-			activeChanged = user.IsActive != *changes.IsActive
-			user.IsActive = *changes.IsActive
-		}
+		before := user
+		applyUserChanges(&user, changes, hash)
 		saved, saveErr := q.UpdateUser(ctx, user)
 		if saveErr != nil {
 			return saveErr
 		}
 		updated = saved
-		if changes.Password != nil || deactivating {
+		if saveErr = saveProfileChanges(ctx, q, userID, changes); saveErr != nil {
+			return saveErr
+		}
+
+		permissionsChanged = before.Suspended != saved.Suspended
+		lostSignIn := signInRefusal(before) == nil && signInRefusal(saved) != nil
+		if changes.Password != nil || lostSignIn {
 			return q.RevokeUserTokens(ctx, userID)
 		}
 		return nil
 	})
 	if err != nil {
-		return Profile{}, fmt.Errorf("iam.UpdateUser: %w", err)
+		return Profile{}, err
 	}
-	if activeChanged {
+	if permissionsChanged {
 		s.invalidate(ctx, userID)
 	}
+	return s.withDetails(ctx, updated)
+}
 
-	roles, err := s.store.ListRoleAssignments(ctx, userID)
-	if err != nil {
-		return Profile{}, fmt.Errorf("iam.UpdateUser: %w", err)
+func applyUserChanges(user *User, changes UserChanges, hash string) {
+	set := func(target *string, value *string) {
+		if value != nil {
+			*target = *value
+		}
 	}
-	return Profile{User: updated, Roles: roles}, nil
+	set(&user.Email, changes.Email)
+	set(&user.FirstName, changes.FirstName)
+	set(&user.LastName, changes.LastName)
+	set(&user.AuthMethod, changes.AuthMethod)
+	set(&user.EmailVisibility, changes.EmailVisibility)
+	set(&user.AvatarDescription, changes.AvatarDescription)
+	if changes.Password != nil {
+		user.PasswordHash = hash
+	}
+	if changes.Suspended != nil {
+		user.Suspended = *changes.Suspended
+	}
+	if changes.ForcePasswordChange != nil {
+		user.ForcePasswordChange = *changes.ForcePasswordChange
+	}
+}
+
+func saveProfileChanges(ctx context.Context, q Querier, userID uuid.UUID, changes UserChanges) error {
+	if !changes.Profile.isEmpty() {
+		details, err := q.GetUserProfile(ctx, userID)
+		if err != nil {
+			return err
+		}
+		if err = q.SaveUserProfile(ctx, userID, changes.Profile.applyTo(details)); err != nil {
+			return err
+		}
+	}
+	if changes.Interests != nil {
+		return q.ReplaceUserInterests(ctx, userID, *changes.Interests)
+	}
+	return nil
 }
 
 // DeleteUser soft deletes an account and ends its sessions.
@@ -238,8 +535,14 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, userID uuid.UUID) err
 	if actorID == userID {
 		return fmt.Errorf("iam.DeleteUser: cannot delete yourself: %w", apperr.ErrConflict)
 	}
+	var avatarKey string
 	err := s.store.InTx(ctx, func(q Querier) error {
-		if err := q.SoftDeleteUser(ctx, userID); err != nil {
+		user, err := q.LockUser(ctx, userID)
+		if err != nil {
+			return err
+		}
+		avatarKey = user.AvatarKey
+		if err = q.SoftDeleteUser(ctx, userID); err != nil {
 			return err
 		}
 		return q.RevokeUserTokens(ctx, userID)
@@ -248,6 +551,8 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, userID uuid.UUID) err
 		return fmt.Errorf("iam.DeleteUser: %w", err)
 	}
 	s.invalidate(ctx, userID)
+	// The picture of a deleted account is no longer served.
+	s.deleteFile(ctx, avatarKey)
 	return nil
 }
 
@@ -267,14 +572,15 @@ func (s *Service) ListRoles(ctx context.Context, actorID uuid.UUID) ([]Role, err
 	return roles, nil
 }
 
-// AssignRole grants a role in a context. The caller needs role:assign there.
+// AssignRole grants a role in a context. The caller needs role:assign there;
+// granting system_admin additionally requires holding system_admin at system scope.
 func (s *Service) AssignRole(ctx context.Context, actorID, userID uuid.UUID, roleSlug string,
 	contextType rbac.ContextType, contextID *uuid.UUID,
 ) (RoleAssignment, error) {
 	if _, err := rbac.NewContextRef(contextType, contextID); err != nil {
 		return RoleAssignment{}, fmt.Errorf("iam.AssignRole: %w", err)
 	}
-	if err := s.authorizer.Require(ctx, actorID, CapRoleAssign, contextType, contextID); err != nil {
+	if err := s.requireRoleGrant(ctx, actorID, roleSlug, contextType, contextID); err != nil {
 		return RoleAssignment{}, fmt.Errorf("iam.AssignRole: %w", err)
 	}
 
@@ -374,17 +680,17 @@ func (s *Service) EnsureAdmin(ctx context.Context, input NewUser) (AdminResult, 
 	}
 	user, err := s.store.GetUserByLogin(ctx, email)
 	if errors.Is(err, apperr.ErrNotFound) {
-		profile, createErr := s.createUser(ctx, nil, input)
+		created, createErr := s.createUser(ctx, nil, input)
 		if createErr != nil {
 			return AdminResult{}, fmt.Errorf("iam.EnsureAdmin: %w", createErr)
 		}
-		return AdminResult{UserID: profile.User.ID, Created: true, RoleGranted: true, Active: true}, nil
+		return AdminResult{UserID: created.User.ID, Created: true, RoleGranted: true, Active: true}, nil
 	}
 	if err != nil {
 		return AdminResult{}, fmt.Errorf("iam.EnsureAdmin: %w", err)
 	}
 
-	result := AdminResult{UserID: user.ID, Active: user.IsActive}
+	result := AdminResult{UserID: user.ID, Active: user.IsActive()}
 	roles, err := s.store.ListRoleAssignments(ctx, user.ID)
 	if err != nil {
 		return AdminResult{}, fmt.Errorf("iam.EnsureAdmin: %w", err)

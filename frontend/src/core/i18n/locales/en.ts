@@ -1,4 +1,6 @@
+import { accountsEnMessages } from './accounts.en.ts'
 import { activitiesEnMessages } from './activities.en.ts'
+import { cohortsEnMessages } from './cohorts.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
 import { installerEnMessages } from './installer.en.ts'
@@ -11,6 +13,30 @@ export const enMessages: TranslationDictionary = {
   ...gradebookEnMessages,
   ...quizzesEnMessages,
   ...installerEnMessages,
+  ...accountsEnMessages,
+  ...cohortsEnMessages,
+  // Rich text editor (components/editor)
+  'editor.toolbar': 'Text formatting',
+  'editor.loading': 'Loading editor…',
+  'editor.bold': 'Bold',
+  'editor.italic': 'Italic',
+  'editor.underline': 'Underline',
+  'editor.strike': 'Strikethrough',
+  'editor.heading2': 'Heading',
+  'editor.heading3': 'Subheading',
+  'editor.bulletList': 'Bulleted list',
+  'editor.orderedList': 'Numbered list',
+  'editor.blockquote': 'Quote',
+  'editor.code': 'Code',
+  'editor.codeBlock': 'Code block',
+  'editor.link': 'Link',
+  'editor.undo': 'Undo',
+  'editor.redo': 'Redo',
+  'editor.linkUrl': 'Link address',
+  'editor.linkPlaceholder': 'https://example.edu or name@example.edu',
+  'editor.linkApply': 'Apply link',
+  'editor.linkRemove': 'Remove link',
+  'editor.linkInvalid': 'Use an http or https web address, or an email address.',
   // Common
   'common.save': 'Save',
   'common.saveChanges': 'Save changes',
@@ -90,6 +116,14 @@ export const enMessages: TranslationDictionary = {
   'nav.defaultTagline': 'Academic learning portal',
   'nav.memberRoleFallback': 'Portal member',
 
+  // Global Edit Mode
+  'editMode.label': 'Edit mode',
+  'editMode.activeBadge': 'Edit mode active',
+  'editMode.courseBanner':
+    'Edit mode is on — you can manage sections, activities, course settings, and the question bank.',
+  'editMode.activityBanner':
+    'Edit mode is on — you can update or delete this activity.',
+
   // Auth & RBAC
   'auth.signInTitle': 'Sign in',
   'auth.signInSubtitle': 'Enter your institutional email or username to continue.',
@@ -163,6 +197,14 @@ export const enMessages: TranslationDictionary = {
   'home.milestone3Note': '14–19 December 2026',
   'home.milestone4Label': 'Semester gradebook publication',
   'home.milestone4Note': 'Available in gradebook',
+  'home.editModeTitle': 'Portal edit mode is active',
+  'home.editModeSubtitle': 'Quick shortcuts to manage branding, language, and landing page content.',
+  'home.editModeThemeShortcut': 'Identity & Theme',
+  'home.editModeSiteShortcut': 'Language & Site',
+  'home.editModeManageAnnouncements': 'Manage announcements',
+  'home.editModeManageAgenda': 'Manage agenda',
+  'home.editModeComingSoonHint':
+    'Direct portal announcement and agenda editing is coming soon.',
 
   // Dashboard
   'dashboard.activeAccount': 'Active account',
@@ -205,9 +247,6 @@ export const enMessages: TranslationDictionary = {
   'users.createUser': 'Create user',
   'users.editAria': 'Edit {name}',
   'users.rolesAria': 'Manage roles for {name}',
-  'users.form.sectionAccount': 'Account identity',
-  'users.form.sectionAccess': 'Sign-in access',
-  'users.form.sectionSecurity': 'Status & security',
   'users.searchLabel': 'Search users',
   'users.searchPlaceholder': 'Search by name, username, or email…',
   'users.loadError': 'Could not load users.',
@@ -233,13 +272,10 @@ export const enMessages: TranslationDictionary = {
   'users.create.error': 'Unable to create user.',
   'users.create.forbidden': 'You do not have permission to create users.',
   'users.create.conflict': 'That username or email is already used by another account.',
-  'users.create.fullNamePlaceholder': 'Dr. Nadira Santoso…',
   'users.create.usernamePlaceholder': 'nadira.santoso…',
   'users.create.usernameHint': '3–64 characters: letters, digits, dots, underscores, or hyphens.',
   'users.create.emailLabel': 'Email address',
   'users.create.emailPlaceholder': 'nadira@university.edu…',
-  'users.create.passwordLabel': 'Password',
-  'users.create.passwordPlaceholder': 'Minimum 8 characters…',
   'users.create.passwordHint': '8–128 characters.',
   'users.create.initialRoleLabel': 'Initial system role (optional)',
   'users.create.initialRoleNoCap': 'Requires role assignment permission',
@@ -257,11 +293,6 @@ export const enMessages: TranslationDictionary = {
   'users.edit.loading': 'Loading user…',
   'users.edit.notFoundTitle': 'User not found',
   'users.edit.notFoundBody': 'This account may have been deleted, or the link you opened is incorrect.',
-  'users.edit.accountActive': 'Account active',
-  'users.edit.cannotDeactivateSelf': 'You cannot deactivate your own account.',
-  'users.edit.deactivateHint': 'Deactivating an account immediately revokes all active sessions.',
-  'users.edit.newPasswordLabel': 'New password (optional)',
-  'users.edit.newPasswordPlaceholder': 'Leave blank to keep current password…',
   'users.edit.selfPasswordHint':
     'Changing your own password immediately ends all active sessions and returns you to sign in.',
   'users.edit.otherPasswordHint':
@@ -469,6 +500,7 @@ export const enMessages: TranslationDictionary = {
   'admin.navGeneral': 'General & Language',
   'admin.navTheme': 'Appearance & Theme',
   'admin.navUsers': 'Users & Roles',
+  'admin.navCohorts': 'Cohorts',
   'admin.navCategories': 'Categories & Courses',
   'admin.navSystem': 'System Health',
   'admin.general.title': 'General & Language',

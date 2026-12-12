@@ -70,6 +70,42 @@ func (e AttemptStatus) Valid() bool {
 	}
 }
 
+// Defines values for AuthMethod.
+const (
+	Manual  AuthMethod = "manual"
+	Nologin AuthMethod = "nologin"
+)
+
+// Valid indicates whether the value is a known member of the AuthMethod enum.
+func (e AuthMethod) Valid() bool {
+	switch e {
+	case Manual:
+		return true
+	case Nologin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CohortScope.
+const (
+	CohortScopeCategory CohortScope = "category"
+	CohortScopeSystem   CohortScope = "system"
+)
+
+// Valid indicates whether the value is a known member of the CohortScope enum.
+func (e CohortScope) Valid() bool {
+	switch e {
+	case CohortScopeCategory:
+		return true
+	case CohortScopeSystem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ContentFormat.
 const (
 	ContentFormatHtml     ContentFormat = "html"
@@ -208,8 +244,30 @@ func (e DependencyStatus) Valid() bool {
 	}
 }
 
+// Defines values for EmailVisibility.
+const (
+	CourseParticipants EmailVisibility = "course_participants"
+	Everyone           EmailVisibility = "everyone"
+	Hidden             EmailVisibility = "hidden"
+)
+
+// Valid indicates whether the value is a known member of the EmailVisibility enum.
+func (e EmailVisibility) Valid() bool {
+	switch e {
+	case CourseParticipants:
+		return true
+	case Everyone:
+		return true
+	case Hidden:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EnrolMethod.
 const (
+	EnrolMethodCohortSync   EnrolMethod = "cohort_sync"
 	EnrolMethodManual       EnrolMethod = "manual"
 	EnrolMethodSelfEnrolKey EnrolMethod = "self_enrol_key"
 )
@@ -217,6 +275,8 @@ const (
 // Valid indicates whether the value is a known member of the EnrolMethod enum.
 func (e EnrolMethod) Valid() bool {
 	switch e {
+	case EnrolMethodCohortSync:
+		return true
 	case EnrolMethodManual:
 		return true
 	case EnrolMethodSelfEnrolKey:
@@ -520,6 +580,45 @@ func (e ThemeRadiusPreset) Valid() bool {
 	}
 }
 
+// Defines values for UserImportPreviewStatus.
+const (
+	Error UserImportPreviewStatus = "error"
+	Valid UserImportPreviewStatus = "valid"
+)
+
+// Valid indicates whether the value is a known member of the UserImportPreviewStatus enum.
+func (e UserImportPreviewStatus) Valid() bool {
+	switch e {
+	case Error:
+		return true
+	case Valid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UserImportRowStatus.
+const (
+	Created UserImportRowStatus = "created"
+	Failed  UserImportRowStatus = "failed"
+	Skipped UserImportRowStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the UserImportRowStatus enum.
+func (e UserImportRowStatus) Valid() bool {
+	switch e {
+	case Created:
+		return true
+	case Failed:
+		return true
+	case Skipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Activity defines model for Activity.
 type Activity struct {
 	CourseId  openapi_types.UUID `json:"course_id"`
@@ -584,6 +683,13 @@ type ActivityResource struct {
 	FileSize     *int64       `json:"file_size,omitempty"`
 	MimeType     *string      `json:"mime_type,omitempty"`
 	ResourceType ResourceType `json:"resource_type"`
+}
+
+// AddCohortMembersResponse defines model for AddCohortMembersResponse.
+type AddCohortMembersResponse struct {
+	AddedCount         int                  `json:"added_count"`
+	AddedUserIds       []openapi_types.UUID `json:"added_user_ids"`
+	AlreadyMemberCount int                  `json:"already_member_count"`
 }
 
 // AnswerInput defines model for AnswerInput.
@@ -771,6 +877,21 @@ type AttemptSummary struct {
 	UserId       openapi_types.UUID `json:"user_id"`
 }
 
+// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+type AuthMethod string
+
+// AvatarUploadResponse defines model for AvatarUploadResponse.
+type AvatarUploadResponse struct {
+	AvatarUrl   string `json:"avatar_url"`
+	ContentType string `json:"content_type"`
+	FileSize    int64  `json:"file_size"`
+}
+
+// BulkCohortMembersRequest defines model for BulkCohortMembersRequest.
+type BulkCohortMembersRequest struct {
+	UserIds []openapi_types.UUID `json:"user_ids"`
+}
+
 // Category defines model for Category.
 type Category struct {
 	CreatedAt   time.Time          `json:"created_at"`
@@ -799,6 +920,66 @@ type CategoryScore struct {
 	Percent *float64 `json:"percent,omitempty"`
 }
 
+// ChangePasswordRequest defines model for ChangePasswordRequest.
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+// Cohort defines model for Cohort.
+type Cohort struct {
+	// CategoryId Present when `scope` is `category`.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+	CreatedAt  time.Time           `json:"created_at"`
+	CreatedBy  *openapi_types.UUID `json:"created_by,omitempty"`
+
+	// Description Sanitized HTML description.
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// IdNumber Unique identifier among active cohorts (case-insensitive); matches CSV `cohort` column.
+	IdNumber    *string     `json:"id_number,omitempty"`
+	MemberCount int64       `json:"member_count"`
+	Name        string      `json:"name"`
+	Scope       CohortScope `json:"scope"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+	Visible     bool        `json:"visible"`
+}
+
+// CohortList defines model for CohortList.
+type CohortList struct {
+	Items  []Cohort `json:"items"`
+	Limit  int      `json:"limit"`
+	Offset int      `json:"offset"`
+	Total  int64    `json:"total"`
+}
+
+// CohortMember defines model for CohortMember.
+type CohortMember struct {
+	AddedAt time.Time `json:"added_at"`
+
+	// AvatarUrl Present when the user has a profile picture.
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
+	// Email Left out unless `email_visibility` is `everyone`, the user is the caller, or the caller holds `user:read` in the system context.
+	Email    *string            `json:"email,omitempty"`
+	FullName string             `json:"full_name"`
+	IsActive bool               `json:"is_active"`
+	UserId   openapi_types.UUID `json:"user_id"`
+	Username string             `json:"username"`
+}
+
+// CohortMemberList defines model for CohortMemberList.
+type CohortMemberList struct {
+	Items  []CohortMember `json:"items"`
+	Limit  int            `json:"limit"`
+	Offset int            `json:"offset"`
+	Total  int64          `json:"total"`
+}
+
+// CohortScope defines model for CohortScope.
+type CohortScope string
+
 // ContentFormat defines model for ContentFormat.
 type ContentFormat string
 
@@ -825,6 +1006,28 @@ type Course struct {
 	Title            string           `json:"title"`
 	UpdatedAt        time.Time        `json:"updated_at"`
 	Visibility       CourseVisibility `json:"visibility"`
+}
+
+// CourseCohortSync defines model for CourseCohortSync.
+type CourseCohortSync struct {
+	CohortCategoryId *openapi_types.UUID `json:"cohort_category_id,omitempty"`
+	CohortId         openapi_types.UUID  `json:"cohort_id"`
+	CohortIdNumber   *string             `json:"cohort_id_number,omitempty"`
+	CohortName       string              `json:"cohort_name"`
+	CohortScope      CohortScope         `json:"cohort_scope"`
+	CourseId         openapi_types.UUID  `json:"course_id"`
+	CreatedAt        time.Time           `json:"created_at"`
+	CreatedBy        *openapi_types.UUID `json:"created_by,omitempty"`
+	Id               openapi_types.UUID  `json:"id"`
+	MemberCount      int64               `json:"member_count"`
+
+	// RoleSlug Roles an enrolment can carry.
+	RoleSlug CourseRole `json:"role_slug"`
+}
+
+// CourseCohortSyncList defines model for CourseCohortSyncList.
+type CourseCohortSyncList struct {
+	Items []CourseCohortSync `json:"items"`
 }
 
 // CourseDetail defines model for CourseDetail.
@@ -915,6 +1118,29 @@ type CreateCategoryRequest struct {
 	// Slug Lower-case letters and digits separated by single hyphens.
 	Slug      string `json:"slug"`
 	SortOrder *int   `json:"sort_order,omitempty"`
+}
+
+// CreateCohortRequest defines model for CreateCohortRequest.
+type CreateCohortRequest struct {
+	// CategoryId Required when `scope` is `category`; must be omitted when `scope` is `system`.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+
+	// Description Optional HTML description (sanitized on write).
+	Description *string `json:"description,omitempty"`
+
+	// IdNumber Optional unique identifier used to match the CSV `cohort` column.
+	IdNumber *string     `json:"id_number,omitempty"`
+	Name     string      `json:"name"`
+	Scope    CohortScope `json:"scope"`
+	Visible  *bool       `json:"visible,omitempty"`
+}
+
+// CreateCourseCohortSyncRequest defines model for CreateCourseCohortSyncRequest.
+type CreateCourseCohortSyncRequest struct {
+	CohortId openapi_types.UUID `json:"cohort_id"`
+
+	// RoleSlug Roles an enrolment can carry.
+	RoleSlug *CourseRole `json:"role_slug,omitempty"`
 }
 
 // CreateCourseRequest defines model for CreateCourseRequest.
@@ -1014,30 +1240,115 @@ type CreateSectionRequest struct {
 
 // CreateUserRequest defines model for CreateUserRequest.
 type CreateUserRequest struct {
-	Email    string `json:"email"`
-	FullName string `json:"full_name"`
-	Password string `json:"password"`
+	Address       *string `json:"address,omitempty"`
+	AlternateName *string `json:"alternate_name,omitempty"`
+
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
+	AvatarDescription *string     `json:"avatar_description,omitempty"`
+	City              *string     `json:"city,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country     *string `json:"country,omitempty"`
+	Department  *string `json:"department,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Email       string  `json:"email"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility     *EmailVisibility `json:"email_visibility,omitempty"`
+	FirstName           string           `json:"first_name"`
+	FirstNamePhonetic   *string          `json:"first_name_phonetic,omitempty"`
+	ForcePasswordChange *bool            `json:"force_password_change,omitempty"`
+
+	// GeneratePassword Make a random password; see `generated_password`.
+	GeneratePassword *bool   `json:"generate_password,omitempty"`
+	IdNumber         *string `json:"id_number,omitempty"`
+	Institution      *string `json:"institution,omitempty"`
+
+	// Interests Replaces the user's interests, in this order.
+	Interests        *[]string `json:"interests,omitempty"`
+	LastName         string    `json:"last_name"`
+	LastNamePhonetic *string   `json:"last_name_phonetic,omitempty"`
+	MiddleName       *string   `json:"middle_name,omitempty"`
+	MobilePhone      *string   `json:"mobile_phone,omitempty"`
+
+	// NotifyUser Email the new password to the user. Email delivery is not configured yet, so nothing is sent; see `email_notified`.
+	NotifyUser *bool `json:"notify_user,omitempty"`
+
+	// Password Required unless `generate_password` is set or `auth_method` is nologin.
+	Password *string `json:"password,omitempty"`
+	Phone    *string `json:"phone,omitempty"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
 
 	// RoleSlug Role to assign in the system context.
-	RoleSlug *string `json:"role_slug,omitempty"`
+	RoleSlug  *string `json:"role_slug,omitempty"`
+	Suspended *bool   `json:"suspended,omitempty"`
+	Timezone  *string `json:"timezone,omitempty"`
 
 	// Username Stored in lower case. Letters, digits, dot, underscore and hyphen.
 	Username string `json:"username"`
 }
 
+// CreateUserResponse defines model for CreateUserResponse.
+type CreateUserResponse struct {
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod AuthMethod `json:"auth_method"`
+
+	// AvatarDescription Text alternative of the picture.
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+
+	// AvatarUrl Path of the user's picture, if they have one.
+	AvatarUrl *string   `json:"avatar_url,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	Email     string    `json:"email"`
+
+	// EmailNotified Whether the user was emailed; always false for now.
+	EmailNotified bool `json:"email_notified"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility EmailVisibility `json:"email_visibility"`
+	FirstName       string          `json:"first_name"`
+
+	// ForcePasswordChange The user must change their password before anything else.
+	ForcePasswordChange bool `json:"force_password_change"`
+
+	// FullName The first and last name, kept for older clients.
+	FullName string `json:"full_name"`
+
+	// GeneratedPassword The password made for `generate_password`. It is shown this once and cannot be read again.
+	GeneratedPassword *string            `json:"generated_password,omitempty"`
+	Id                openapi_types.UUID `json:"id"`
+
+	// IsActive Read-only; the opposite of `suspended`.
+	IsActive  bool             `json:"is_active"`
+	LastName  string           `json:"last_name"`
+	Profile   UserProfile      `json:"profile"`
+	Roles     []RoleAssignment `json:"roles"`
+	Suspended bool             `json:"suspended"`
+	UpdatedAt time.Time        `json:"updated_at"`
+	Username  string           `json:"username"`
+}
+
 // DependencyStatus Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
 type DependencyStatus string
+
+// EmailVisibility Who may see the account's email address.
+type EmailVisibility string
 
 // EnrolMethod defines model for EnrolMethod.
 type EnrolMethod string
 
 // Enrollment defines model for Enrollment.
 type Enrollment struct {
-	CourseId    openapi_types.UUID  `json:"course_id"`
-	CreatedAt   time.Time           `json:"created_at"`
-	EnrolMethod EnrolMethod         `json:"enrol_method"`
-	EnrolledBy  *openapi_types.UUID `json:"enrolled_by,omitempty"`
-	Id          openapi_types.UUID  `json:"id"`
+	// CohortSyncId Present when `enrol_method` is `cohort_sync`.
+	CohortSyncId *openapi_types.UUID `json:"cohort_sync_id,omitempty"`
+	CourseId     openapi_types.UUID  `json:"course_id"`
+	CreatedAt    time.Time           `json:"created_at"`
+	EnrolMethod  EnrolMethod         `json:"enrol_method"`
+	EnrolledBy   *openapi_types.UUID `json:"enrolled_by,omitempty"`
+	Id           openapi_types.UUID  `json:"id"`
 
 	// RoleSlug Roles an enrolment can carry.
 	RoleSlug  CourseRole         `json:"role_slug"`
@@ -1231,6 +1542,11 @@ type HealthResponse struct {
 // HealthStatus Overall status of the API server. `setup_required` means it runs in Setup Mode and waits for the web installer.
 type HealthStatus string
 
+// InterestList defines model for InterestList.
+type InterestList struct {
+	Items []string `json:"items"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	// Login Email address or username.
@@ -1240,16 +1556,38 @@ type LoginRequest struct {
 
 // MeResponse defines model for MeResponse.
 type MeResponse struct {
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod AuthMethod `json:"auth_method"`
+
+	// AvatarDescription Text alternative of the picture.
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+
+	// AvatarUrl Path of the user's picture, if they have one.
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
 	// Capabilities Capability keys granted in the system context.
-	Capabilities []string           `json:"capabilities"`
-	CreatedAt    time.Time          `json:"created_at"`
-	Email        string             `json:"email"`
-	FullName     string             `json:"full_name"`
-	Id           openapi_types.UUID `json:"id"`
-	IsActive     bool               `json:"is_active"`
-	Roles        []RoleAssignment   `json:"roles"`
-	UpdatedAt    time.Time          `json:"updated_at"`
-	Username     string             `json:"username"`
+	Capabilities []string  `json:"capabilities"`
+	CreatedAt    time.Time `json:"created_at"`
+	Email        string    `json:"email"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility EmailVisibility `json:"email_visibility"`
+	FirstName       string          `json:"first_name"`
+
+	// ForcePasswordChange The user must change their password before anything else.
+	ForcePasswordChange bool `json:"force_password_change"`
+
+	// FullName The first and last name, kept for older clients.
+	FullName string             `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// IsActive Read-only; the opposite of `suspended`.
+	IsActive  bool             `json:"is_active"`
+	LastName  string           `json:"last_name"`
+	Roles     []RoleAssignment `json:"roles"`
+	Suspended bool             `json:"suspended"`
+	UpdatedAt time.Time        `json:"updated_at"`
+	Username  string           `json:"username"`
 }
 
 // MultiSelectScoring `all_or_nothing` awards the points only for exactly the correct set. `partial` awards points × (right choices − wrong choices) / correct options, never below 0.
@@ -1257,7 +1595,11 @@ type MultiSelectScoring string
 
 // Participant defines model for Participant.
 type Participant struct {
-	Email    string             `json:"email"`
+	// AvatarUrl Present when the user has a profile picture.
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
+	// Email Left out when the user hides their email (`email_visibility` is `hidden`), unless the caller is that user or holds `user:read`.
+	Email    *string            `json:"email,omitempty"`
 	FullName string             `json:"full_name"`
 	Id       openapi_types.UUID `json:"id"`
 	Username string             `json:"username"`
@@ -1273,6 +1615,31 @@ type ProblemDetail struct {
 	// Details Per-field explanations, keyed by field name.
 	Details *map[string]string `json:"details,omitempty"`
 	Message string             `json:"message"`
+}
+
+// ProfileFields Profile fields a request may change; each one left out stays as it is. `description` is HTML, of which only a safe subset is kept.
+type ProfileFields struct {
+	Address       *string `json:"address,omitempty"`
+	AlternateName *string `json:"alternate_name,omitempty"`
+	City          *string `json:"city,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country           *string `json:"country,omitempty"`
+	Department        *string `json:"department,omitempty"`
+	Description       *string `json:"description,omitempty"`
+	FirstNamePhonetic *string `json:"first_name_phonetic,omitempty"`
+	Institution       *string `json:"institution,omitempty"`
+
+	// Interests Replaces the user's interests, in this order.
+	Interests        *[]string `json:"interests,omitempty"`
+	LastNamePhonetic *string   `json:"last_name_phonetic,omitempty"`
+	MiddleName       *string   `json:"middle_name,omitempty"`
+	MobilePhone      *string   `json:"mobile_phone,omitempty"`
+	Phone            *string   `json:"phone,omitempty"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
+	Timezone          *string     `json:"timezone,omitempty"`
 }
 
 // Question defines model for Question.
@@ -1418,6 +1785,12 @@ type RealtimeTicket struct {
 	Path         string   `json:"path"`
 	Subprotocols []string `json:"subprotocols"`
 	Ticket       string   `json:"ticket"`
+}
+
+// RemoveCohortMembersResponse defines model for RemoveCohortMembersResponse.
+type RemoveCohortMembersResponse struct {
+	RemovedCount   int                  `json:"removed_count"`
+	RemovedUserIds []openapi_types.UUID `json:"removed_user_ids"`
 }
 
 // ReorderActivitiesRequest defines model for ReorderActivitiesRequest.
@@ -1715,6 +2088,37 @@ type ThemePalette struct {
 // ThemeRadiusPreset Curated border radius scale mapped to semantic CSS tokens.
 type ThemeRadiusPreset string
 
+// UpdateAccountProfileRequest defines model for UpdateAccountProfileRequest.
+type UpdateAccountProfileRequest struct {
+	Address           *string `json:"address,omitempty"`
+	AlternateName     *string `json:"alternate_name,omitempty"`
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+	City              *string `json:"city,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country     *string `json:"country,omitempty"`
+	Department  *string `json:"department,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility   *EmailVisibility `json:"email_visibility,omitempty"`
+	FirstName         *string          `json:"first_name,omitempty"`
+	FirstNamePhonetic *string          `json:"first_name_phonetic,omitempty"`
+	Institution       *string          `json:"institution,omitempty"`
+
+	// Interests Replaces the user's interests, in this order.
+	Interests        *[]string `json:"interests,omitempty"`
+	LastName         *string   `json:"last_name,omitempty"`
+	LastNamePhonetic *string   `json:"last_name_phonetic,omitempty"`
+	MiddleName       *string   `json:"middle_name,omitempty"`
+	MobilePhone      *string   `json:"mobile_phone,omitempty"`
+	Phone            *string   `json:"phone,omitempty"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
+	Timezone          *string     `json:"timezone,omitempty"`
+}
+
 // UpdateActivityRequest Omitted fields are left unchanged.
 type UpdateActivityRequest struct {
 	Body          *string        `json:"body,omitempty"`
@@ -1751,6 +2155,19 @@ type UpdateCategoryRequest struct {
 	ParentId  nullable.Nullable[openapi_types.UUID] `json:"parent_id,omitempty"`
 	Slug      *string                               `json:"slug,omitempty"`
 	SortOrder *int                                  `json:"sort_order,omitempty"`
+}
+
+// UpdateCohortRequest Omitted fields are left unchanged.
+type UpdateCohortRequest struct {
+	// CategoryId Required when changing `scope` to `category`; null when changing `scope` to `system`.
+	CategoryId  nullable.Nullable[openapi_types.UUID] `json:"category_id,omitempty"`
+	Description *string                               `json:"description,omitempty"`
+
+	// IdNumber null or empty string clears the ID number.
+	IdNumber nullable.Nullable[string] `json:"id_number,omitempty"`
+	Name     *string                   `json:"name,omitempty"`
+	Scope    *CohortScope              `json:"scope,omitempty"`
+	Visible  *bool                     `json:"visible,omitempty"`
 }
 
 // UpdateCourseRequest Omitted fields are left unchanged.
@@ -1852,12 +2269,48 @@ type UpdateThemeRequest struct {
 	RadiusPreset ThemeRadiusPreset `json:"radius_preset"`
 }
 
-// UpdateUserRequest Omitted fields are left unchanged.
+// UpdateUserRequest defines model for UpdateUserRequest.
 type UpdateUserRequest struct {
-	Email    *string `json:"email,omitempty"`
-	FullName *string `json:"full_name,omitempty"`
-	IsActive *bool   `json:"is_active,omitempty"`
-	Password *string `json:"password,omitempty"`
+	Address       *string `json:"address,omitempty"`
+	AlternateName *string `json:"alternate_name,omitempty"`
+
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
+	AvatarDescription *string     `json:"avatar_description,omitempty"`
+	City              *string     `json:"city,omitempty"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country     *string `json:"country,omitempty"`
+	Department  *string `json:"department,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Email       *string `json:"email,omitempty"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility     *EmailVisibility `json:"email_visibility,omitempty"`
+	FirstName           *string          `json:"first_name,omitempty"`
+	FirstNamePhonetic   *string          `json:"first_name_phonetic,omitempty"`
+	ForcePasswordChange *bool            `json:"force_password_change,omitempty"`
+	IdNumber            *string          `json:"id_number,omitempty"`
+	Institution         *string          `json:"institution,omitempty"`
+
+	// Interests Replaces the user's interests, in this order.
+	Interests        *[]string `json:"interests,omitempty"`
+	LastName         *string   `json:"last_name,omitempty"`
+	LastNamePhonetic *string   `json:"last_name_phonetic,omitempty"`
+	MiddleName       *string   `json:"middle_name,omitempty"`
+	MobilePhone      *string   `json:"mobile_phone,omitempty"`
+	Password         *string   `json:"password,omitempty"`
+	Phone            *string   `json:"phone,omitempty"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
+	Suspended         *bool       `json:"suspended,omitempty"`
+	Timezone          *string     `json:"timezone,omitempty"`
+}
+
+// UploadAvatarRequest defines model for UploadAvatarRequest.
+type UploadAvatarRequest struct {
+	File openapi_types.File `json:"file"`
 }
 
 // UploadThemeLogoRequest defines model for UploadThemeLogoRequest.
@@ -1867,25 +2320,172 @@ type UploadThemeLogoRequest struct {
 
 // User defines model for User.
 type User struct {
-	CreatedAt time.Time          `json:"created_at"`
-	Email     string             `json:"email"`
-	FullName  string             `json:"full_name"`
-	Id        openapi_types.UUID `json:"id"`
-	IsActive  bool               `json:"is_active"`
-	UpdatedAt time.Time          `json:"updated_at"`
-	Username  string             `json:"username"`
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod AuthMethod `json:"auth_method"`
+
+	// AvatarDescription Text alternative of the picture.
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+
+	// AvatarUrl Path of the user's picture, if they have one.
+	AvatarUrl *string   `json:"avatar_url,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	Email     string    `json:"email"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility EmailVisibility `json:"email_visibility"`
+	FirstName       string          `json:"first_name"`
+
+	// ForcePasswordChange The user must change their password before anything else.
+	ForcePasswordChange bool `json:"force_password_change"`
+
+	// FullName The first and last name, kept for older clients.
+	FullName string             `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// IsActive Read-only; the opposite of `suspended`.
+	IsActive  bool      `json:"is_active"`
+	LastName  string    `json:"last_name"`
+	Suspended bool      `json:"suspended"`
+	UpdatedAt time.Time `json:"updated_at"`
+	Username  string    `json:"username"`
+}
+
+// UserCandidate defines model for UserCandidate.
+type UserCandidate struct {
+	// AvatarUrl Present when the user has a profile picture.
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
+	// Email Left out unless `email_visibility` is `everyone`, the user is the caller, or the caller holds `user:read` in the system context.
+	Email    *string            `json:"email,omitempty"`
+	FullName string             `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
+	Username string             `json:"username"`
+}
+
+// UserCandidateList defines model for UserCandidateList.
+type UserCandidateList struct {
+	Items  []UserCandidate `json:"items"`
+	Limit  int             `json:"limit"`
+	Offset int             `json:"offset"`
+	Total  int64           `json:"total"`
 }
 
 // UserDetail defines model for UserDetail.
 type UserDetail struct {
-	CreatedAt time.Time          `json:"created_at"`
-	Email     string             `json:"email"`
-	FullName  string             `json:"full_name"`
-	Id        openapi_types.UUID `json:"id"`
-	IsActive  bool               `json:"is_active"`
-	Roles     []RoleAssignment   `json:"roles"`
-	UpdatedAt time.Time          `json:"updated_at"`
-	Username  string             `json:"username"`
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	AuthMethod AuthMethod `json:"auth_method"`
+
+	// AvatarDescription Text alternative of the picture.
+	AvatarDescription *string `json:"avatar_description,omitempty"`
+
+	// AvatarUrl Path of the user's picture, if they have one.
+	AvatarUrl *string   `json:"avatar_url,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	Email     string    `json:"email"`
+
+	// EmailVisibility Who may see the account's email address.
+	EmailVisibility EmailVisibility `json:"email_visibility"`
+	FirstName       string          `json:"first_name"`
+
+	// ForcePasswordChange The user must change their password before anything else.
+	ForcePasswordChange bool `json:"force_password_change"`
+
+	// FullName The first and last name, kept for older clients.
+	FullName string             `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// IsActive Read-only; the opposite of `suspended`.
+	IsActive  bool             `json:"is_active"`
+	LastName  string           `json:"last_name"`
+	Profile   UserProfile      `json:"profile"`
+	Roles     []RoleAssignment `json:"roles"`
+	Suspended bool             `json:"suspended"`
+	UpdatedAt time.Time        `json:"updated_at"`
+	Username  string           `json:"username"`
+}
+
+// UserImportExecuteResponse defines model for UserImportExecuteResponse.
+type UserImportExecuteResponse struct {
+	CreatedRows int `json:"created_rows"`
+	FailedRows  int `json:"failed_rows"`
+
+	// ReportCsv Formula-injection-safe UTF-8 CSV report (with byte order mark) for one-click download, including generated passwords shown once.
+	ReportCsv   string                `json:"report_csv"`
+	Rows        []UserImportResultRow `json:"rows"`
+	SkippedRows int                   `json:"skipped_rows"`
+	TotalRows   int                   `json:"total_rows"`
+}
+
+// UserImportPreviewResponse defines model for UserImportPreviewResponse.
+type UserImportPreviewResponse struct {
+	ErrorRows int                    `json:"error_rows"`
+	Rows      []UserImportPreviewRow `json:"rows"`
+	TotalRows int                    `json:"total_rows"`
+	ValidRows int                    `json:"valid_rows"`
+}
+
+// UserImportPreviewRow defines model for UserImportPreviewRow.
+type UserImportPreviewRow struct {
+	Cohort *string `json:"cohort,omitempty"`
+	Email  string  `json:"email"`
+
+	// ErrorCode Machine-readable error code when `status` is `error`.
+	ErrorCode *string `json:"error_code,omitempty"`
+	FirstName string  `json:"first_name"`
+	LastName  string  `json:"last_name"`
+
+	// Message Human-readable reason when `status` is `error`.
+	Message *string `json:"message,omitempty"`
+	Role    string  `json:"role"`
+
+	// RowNumber 1-based line number in the uploaded CSV file (header is line 1).
+	RowNumber int                     `json:"row_number"`
+	Status    UserImportPreviewStatus `json:"status"`
+	Username  string                  `json:"username"`
+
+	// WillGeneratePassword True when the row has an empty password and will receive a generated password on import.
+	WillGeneratePassword bool `json:"will_generate_password"`
+}
+
+// UserImportPreviewStatus defines model for UserImportPreviewStatus.
+type UserImportPreviewStatus string
+
+// UserImportResultRow defines model for UserImportResultRow.
+type UserImportResultRow struct {
+	Cohort *string `json:"cohort,omitempty"`
+	Email  string  `json:"email"`
+
+	// ErrorCode Machine-readable reason code when `status` is `skipped` or `failed`.
+	ErrorCode *string `json:"error_code,omitempty"`
+	FirstName string  `json:"first_name"`
+
+	// GeneratedPassword Generated plaintext password, returned once when `status` is `created` and `password_generated` is true. Never stored or logged.
+	GeneratedPassword *string `json:"generated_password,omitempty"`
+	LastName          string  `json:"last_name"`
+
+	// Message Human-readable reason when `status` is `skipped` or `failed`.
+	Message *string `json:"message,omitempty"`
+
+	// PasswordGenerated True when a strong random password was generated and `force_password_change` was enabled.
+	PasswordGenerated bool   `json:"password_generated"`
+	Role              string `json:"role"`
+
+	// RowNumber 1-based line number in the uploaded CSV file (header is line 1).
+	RowNumber int                 `json:"row_number"`
+	Status    UserImportRowStatus `json:"status"`
+
+	// UserId Created user's UUID when `status` is `created`.
+	UserId   *openapi_types.UUID `json:"user_id,omitempty"`
+	Username string              `json:"username"`
+}
+
+// UserImportRowStatus defines model for UserImportRowStatus.
+type UserImportRowStatus string
+
+// UserImportUploadRequest defines model for UserImportUploadRequest.
+type UserImportUploadRequest struct {
+	// File UTF-8 CSV file (UTF-8 BOM tolerated), at most 2 MiB and 1,000 data rows.
+	File openapi_types.File `json:"file"`
 }
 
 // UserList defines model for UserList.
@@ -1896,8 +2496,39 @@ type UserList struct {
 	Total  int64  `json:"total"`
 }
 
+// UserProfile defines model for UserProfile.
+type UserProfile struct {
+	Address       string `json:"address"`
+	AlternateName string `json:"alternate_name"`
+	City          string `json:"city"`
+
+	// Country ISO 3166-1 alpha-2 code, or empty.
+	Country    string `json:"country"`
+	Department string `json:"department"`
+
+	// Description Sanitized HTML.
+	Description       string   `json:"description"`
+	FirstNamePhonetic string   `json:"first_name_phonetic"`
+	IdNumber          string   `json:"id_number"`
+	Institution       string   `json:"institution"`
+	Interests         []string `json:"interests"`
+	LastNamePhonetic  string   `json:"last_name_phonetic"`
+	MiddleName        string   `json:"middle_name"`
+	MobilePhone       string   `json:"mobile_phone"`
+	Phone             string   `json:"phone"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage SiteLocale `json:"preferred_language"`
+
+	// Timezone IANA time zone name, such as Asia/Jakarta, or UTC.
+	Timezone string `json:"timezone"`
+}
+
 // CategoryId defines model for CategoryId.
 type CategoryId = openapi_types.UUID
+
+// CohortId defines model for CohortId.
+type CohortId = openapi_types.UUID
 
 // CourseId defines model for CourseId.
 type CourseId = openapi_types.UUID
@@ -1957,6 +2588,37 @@ type ListCategoriesParams struct {
 	IncludeHidden *bool `form:"include_hidden,omitempty" json:"include_hidden,omitempty"`
 }
 
+// ListCohortsParams defines parameters for ListCohorts.
+type ListCohortsParams struct {
+	Scope      *CohortScope        `form:"scope,omitempty" json:"scope,omitempty"`
+	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// CourseId When set, restricts results to cohorts eligible to be synced with this course (system cohorts plus category cohorts in the course's category and ancestor categories).
+	CourseId      *openapi_types.UUID `form:"course_id,omitempty" json:"course_id,omitempty"`
+	IncludeHidden *bool               `form:"include_hidden,omitempty" json:"include_hidden,omitempty"`
+
+	// Q Case-insensitive substring filter on cohort name or ID number.
+	Q      *string     `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// SearchCohortCandidatesParams defines parameters for SearchCohortCandidates.
+type SearchCohortCandidatesParams struct {
+	// Q Required search query (at least 2 characters).
+	Q      *string     `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *int        `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListCohortMembersParams defines parameters for ListCohortMembers.
+type ListCohortMembersParams struct {
+	// Q Case-insensitive substring filter on username, full name, or visible email.
+	Q      *string     `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListCoursesParams defines parameters for ListCourses.
 type ListCoursesParams struct {
 	// CategoryId Only courses directly in this category.
@@ -1972,6 +2634,14 @@ type ListCoursesParams struct {
 // ListMyCoursesParams defines parameters for ListMyCourses.
 type ListMyCoursesParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// SearchEnrollmentCandidatesParams defines parameters for SearchEnrollmentCandidates.
+type SearchEnrollmentCandidatesParams struct {
+	// Q Required search query on username, full name, or visible email (at least 2 characters).
+	Q      *string     `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *int        `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
@@ -1992,6 +2662,11 @@ type ListQuestionsParams struct {
 type ListEnrollmentsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListInterestsParams defines parameters for ListInterests.
+type ListInterestsParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
 // ListQuizAttemptsParams defines parameters for ListQuizAttempts.
@@ -2028,6 +2703,15 @@ type ListUsersParams struct {
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
 }
 
+// UploadAccountAvatarMultipartRequestBody defines body for UploadAccountAvatar for multipart/form-data ContentType.
+type UploadAccountAvatarMultipartRequestBody = UploadAvatarRequest
+
+// ChangeAccountPasswordJSONRequestBody defines body for ChangeAccountPassword for application/json ContentType.
+type ChangeAccountPasswordJSONRequestBody = ChangePasswordRequest
+
+// UpdateAccountProfileJSONRequestBody defines body for UpdateAccountProfile for application/json ContentType.
+type UpdateAccountProfileJSONRequestBody = UpdateAccountProfileRequest
+
 // UpdateActivityJSONRequestBody defines body for UpdateActivity for application/json ContentType.
 type UpdateActivityJSONRequestBody = UpdateActivityRequest
 
@@ -2049,8 +2733,23 @@ type CreateCategoryJSONRequestBody = CreateCategoryRequest
 // UpdateCategoryJSONRequestBody defines body for UpdateCategory for application/json ContentType.
 type UpdateCategoryJSONRequestBody = UpdateCategoryRequest
 
+// CreateCohortJSONRequestBody defines body for CreateCohort for application/json ContentType.
+type CreateCohortJSONRequestBody = CreateCohortRequest
+
+// UpdateCohortJSONRequestBody defines body for UpdateCohort for application/json ContentType.
+type UpdateCohortJSONRequestBody = UpdateCohortRequest
+
+// AddCohortMembersJSONRequestBody defines body for AddCohortMembers for application/json ContentType.
+type AddCohortMembersJSONRequestBody = BulkCohortMembersRequest
+
+// RemoveCohortMembersJSONRequestBody defines body for RemoveCohortMembers for application/json ContentType.
+type RemoveCohortMembersJSONRequestBody = BulkCohortMembersRequest
+
 // CreateCourseJSONRequestBody defines body for CreateCourse for application/json ContentType.
 type CreateCourseJSONRequestBody = CreateCourseRequest
+
+// CreateCourseCohortSyncJSONRequestBody defines body for CreateCourseCohortSync for application/json ContentType.
+type CreateCourseCohortSyncJSONRequestBody = CreateCourseCohortSyncRequest
 
 // CreateGradeCategoryJSONRequestBody defines body for CreateGradeCategory for application/json ContentType.
 type CreateGradeCategoryJSONRequestBody = CreateGradeCategoryRequest
@@ -2136,14 +2835,38 @@ type UploadThemeLogoMultipartRequestBody = UploadThemeLogoRequest
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = CreateUserRequest
 
+// ImportUsersMultipartRequestBody defines body for ImportUsers for multipart/form-data ContentType.
+type ImportUsersMultipartRequestBody = UserImportUploadRequest
+
+// PreviewUserImportMultipartRequestBody defines body for PreviewUserImport for multipart/form-data ContentType.
+type PreviewUserImportMultipartRequestBody = UserImportUploadRequest
+
 // UpdateUserJSONRequestBody defines body for UpdateUser for application/json ContentType.
 type UpdateUserJSONRequestBody = UpdateUserRequest
+
+// UploadUserAvatarMultipartRequestBody defines body for UploadUserAvatar for multipart/form-data ContentType.
+type UploadUserAvatarMultipartRequestBody = UploadAvatarRequest
 
 // AssignRoleJSONRequestBody defines body for AssignRole for application/json ContentType.
 type AssignRoleJSONRequestBody = AssignRoleRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// DeleteAccountAvatar Remove the caller's own picture
+	// (DELETE /api/v1/account/avatar)
+	DeleteAccountAvatar(w http.ResponseWriter, r *http.Request)
+	// UploadAccountAvatar Upload the caller's own picture
+	// (POST /api/v1/account/avatar)
+	UploadAccountAvatar(w http.ResponseWriter, r *http.Request)
+	// ChangeAccountPassword Change the caller's own password
+	// (POST /api/v1/account/password)
+	ChangeAccountPassword(w http.ResponseWriter, r *http.Request)
+	// GetAccountProfile The caller's own account and profile
+	// (GET /api/v1/account/profile)
+	GetAccountProfile(w http.ResponseWriter, r *http.Request)
+	// UpdateAccountProfile Change the caller's own profile
+	// (PATCH /api/v1/account/profile)
+	UpdateAccountProfile(w http.ResponseWriter, r *http.Request)
 	// DeleteActivity Delete an activity
 	// (DELETE /api/v1/activities/{id})
 	DeleteActivity(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -2183,6 +2906,9 @@ type ServerInterface interface {
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams)
+	// GetAvatar Fetch a user's picture
+	// (GET /api/v1/avatars/{filename})
+	GetAvatar(w http.ResponseWriter, r *http.Request, filename string)
 	// ListCategories List categories
 	// (GET /api/v1/categories)
 	ListCategories(w http.ResponseWriter, r *http.Request, params ListCategoriesParams)
@@ -2195,6 +2921,36 @@ type ServerInterface interface {
 	// UpdateCategory Update or move a category
 	// (PATCH /api/v1/categories/{id})
 	UpdateCategory(w http.ResponseWriter, r *http.Request, id CategoryId)
+	// ListCohorts List cohorts
+	// (GET /api/v1/cohorts)
+	ListCohorts(w http.ResponseWriter, r *http.Request, params ListCohortsParams)
+	// CreateCohort Create a cohort
+	// (POST /api/v1/cohorts)
+	CreateCohort(w http.ResponseWriter, r *http.Request)
+	// DeleteCohort Delete a cohort
+	// (DELETE /api/v1/cohorts/{id})
+	DeleteCohort(w http.ResponseWriter, r *http.Request, id CohortId)
+	// GetCohort Get a cohort
+	// (GET /api/v1/cohorts/{id})
+	GetCohort(w http.ResponseWriter, r *http.Request, id CohortId)
+	// UpdateCohort Update a cohort
+	// (PATCH /api/v1/cohorts/{id})
+	UpdateCohort(w http.ResponseWriter, r *http.Request, id CohortId)
+	// SearchCohortCandidates Search active users eligible to join a cohort
+	// (GET /api/v1/cohorts/{id}/candidates)
+	SearchCohortCandidates(w http.ResponseWriter, r *http.Request, id CohortId, params SearchCohortCandidatesParams)
+	// ListCohortMembers List members of a cohort
+	// (GET /api/v1/cohorts/{id}/members)
+	ListCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId, params ListCohortMembersParams)
+	// AddCohortMembers Add members to a cohort in bulk
+	// (POST /api/v1/cohorts/{id}/members)
+	AddCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId)
+	// RemoveCohortMembers Remove members from a cohort in bulk
+	// (POST /api/v1/cohorts/{id}/members/remove)
+	RemoveCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId)
+	// RemoveCohortMember Remove one member from a cohort
+	// (DELETE /api/v1/cohorts/{id}/members/{userId})
+	RemoveCohortMember(w http.ResponseWriter, r *http.Request, id CohortId, userId openapi_types.UUID)
 	// ListCourses Course catalog
 	// (GET /api/v1/courses)
 	ListCourses(w http.ResponseWriter, r *http.Request, params ListCoursesParams)
@@ -2207,6 +2963,18 @@ type ServerInterface interface {
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// ListCourseCohortSyncs List cohorts synced to a course
+	// (GET /api/v1/courses/{courseId}/cohort-syncs)
+	ListCourseCohortSyncs(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// CreateCourseCohortSync Link a cohort to a course (Cohort Sync Enrolment)
+	// (POST /api/v1/courses/{courseId}/cohort-syncs)
+	CreateCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// DeleteCourseCohortSync Unlink a cohort sync from a course
+	// (DELETE /api/v1/courses/{courseId}/cohort-syncs/{syncId})
+	DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, syncId openapi_types.UUID)
+	// SearchEnrollmentCandidates Search active users who can be enrolled into a course
+	// (GET /api/v1/courses/{courseId}/enrolments/candidates)
+	SearchEnrollmentCandidates(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params SearchEnrollmentCandidatesParams)
 	// CreateGradeCategory Add a grade category
 	// (POST /api/v1/courses/{courseId}/grade-categories)
 	CreateGradeCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
@@ -2303,6 +3071,9 @@ type ServerInterface interface {
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// ListInterests Suggest interests
+	// (GET /api/v1/interests)
+	ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams)
 	// DeleteQuestion Delete a question
 	// (DELETE /api/v1/questions/{id})
 	DeleteQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -2378,6 +3149,15 @@ type ServerInterface interface {
 	// CreateUser Create a user
 	// (POST /api/v1/users)
 	CreateUser(w http.ResponseWriter, r *http.Request)
+	// ImportUsers Execute a CSV bulk user import
+	// (POST /api/v1/users/import)
+	ImportUsers(w http.ResponseWriter, r *http.Request)
+	// PreviewUserImport Preview a CSV bulk user import (dry-run)
+	// (POST /api/v1/users/import/preview)
+	PreviewUserImport(w http.ResponseWriter, r *http.Request)
+	// GetUserImportTemplate Download a CSV template for bulk user import
+	// (GET /api/v1/users/import/template)
+	GetUserImportTemplate(w http.ResponseWriter, r *http.Request)
 	// DeleteUser Delete a user
 	// (DELETE /api/v1/users/{id})
 	DeleteUser(w http.ResponseWriter, r *http.Request, id UserId)
@@ -2387,6 +3167,12 @@ type ServerInterface interface {
 	// UpdateUser Update a user
 	// (PATCH /api/v1/users/{id})
 	UpdateUser(w http.ResponseWriter, r *http.Request, id UserId)
+	// DeleteUserAvatar Remove a user's picture
+	// (DELETE /api/v1/users/{id}/avatar)
+	DeleteUserAvatar(w http.ResponseWriter, r *http.Request, id UserId)
+	// UploadUserAvatar Upload a user's picture
+	// (POST /api/v1/users/{id}/avatar)
+	UploadUserAvatar(w http.ResponseWriter, r *http.Request, id UserId)
 	// AssignRole Assign a role
 	// (POST /api/v1/users/{id}/roles)
 	AssignRole(w http.ResponseWriter, r *http.Request, id UserId)
@@ -2397,6 +3183,36 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// DeleteAccountAvatar Remove the caller's own picture
+// (DELETE /api/v1/account/avatar)
+func (_ Unimplemented) DeleteAccountAvatar(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadAccountAvatar Upload the caller's own picture
+// (POST /api/v1/account/avatar)
+func (_ Unimplemented) UploadAccountAvatar(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChangeAccountPassword Change the caller's own password
+// (POST /api/v1/account/password)
+func (_ Unimplemented) ChangeAccountPassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAccountProfile The caller's own account and profile
+// (GET /api/v1/account/profile)
+func (_ Unimplemented) GetAccountProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAccountProfile Change the caller's own profile
+// (PATCH /api/v1/account/profile)
+func (_ Unimplemented) UpdateAccountProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // DeleteActivity Delete an activity
 // (DELETE /api/v1/activities/{id})
@@ -2476,6 +3292,12 @@ func (_ Unimplemented) RefreshSession(w http.ResponseWriter, r *http.Request, pa
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetAvatar Fetch a user's picture
+// (GET /api/v1/avatars/{filename})
+func (_ Unimplemented) GetAvatar(w http.ResponseWriter, r *http.Request, filename string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListCategories List categories
 // (GET /api/v1/categories)
 func (_ Unimplemented) ListCategories(w http.ResponseWriter, r *http.Request, params ListCategoriesParams) {
@@ -2500,6 +3322,66 @@ func (_ Unimplemented) UpdateCategory(w http.ResponseWriter, r *http.Request, id
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListCohorts List cohorts
+// (GET /api/v1/cohorts)
+func (_ Unimplemented) ListCohorts(w http.ResponseWriter, r *http.Request, params ListCohortsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCohort Create a cohort
+// (POST /api/v1/cohorts)
+func (_ Unimplemented) CreateCohort(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCohort Delete a cohort
+// (DELETE /api/v1/cohorts/{id})
+func (_ Unimplemented) DeleteCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCohort Get a cohort
+// (GET /api/v1/cohorts/{id})
+func (_ Unimplemented) GetCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCohort Update a cohort
+// (PATCH /api/v1/cohorts/{id})
+func (_ Unimplemented) UpdateCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchCohortCandidates Search active users eligible to join a cohort
+// (GET /api/v1/cohorts/{id}/candidates)
+func (_ Unimplemented) SearchCohortCandidates(w http.ResponseWriter, r *http.Request, id CohortId, params SearchCohortCandidatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCohortMembers List members of a cohort
+// (GET /api/v1/cohorts/{id}/members)
+func (_ Unimplemented) ListCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId, params ListCohortMembersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddCohortMembers Add members to a cohort in bulk
+// (POST /api/v1/cohorts/{id}/members)
+func (_ Unimplemented) AddCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveCohortMembers Remove members from a cohort in bulk
+// (POST /api/v1/cohorts/{id}/members/remove)
+func (_ Unimplemented) RemoveCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveCohortMember Remove one member from a cohort
+// (DELETE /api/v1/cohorts/{id}/members/{userId})
+func (_ Unimplemented) RemoveCohortMember(w http.ResponseWriter, r *http.Request, id CohortId, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListCourses Course catalog
 // (GET /api/v1/courses)
 func (_ Unimplemented) ListCourses(w http.ResponseWriter, r *http.Request, params ListCoursesParams) {
@@ -2521,6 +3403,30 @@ func (_ Unimplemented) ListMyCourses(w http.ResponseWriter, r *http.Request, par
 // ListActivities List the activities of a course
 // (GET /api/v1/courses/{courseId}/activities)
 func (_ Unimplemented) ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCourseCohortSyncs List cohorts synced to a course
+// (GET /api/v1/courses/{courseId}/cohort-syncs)
+func (_ Unimplemented) ListCourseCohortSyncs(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCourseCohortSync Link a cohort to a course (Cohort Sync Enrolment)
+// (POST /api/v1/courses/{courseId}/cohort-syncs)
+func (_ Unimplemented) CreateCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCourseCohortSync Unlink a cohort sync from a course
+// (DELETE /api/v1/courses/{courseId}/cohort-syncs/{syncId})
+func (_ Unimplemented) DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, syncId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchEnrollmentCandidates Search active users who can be enrolled into a course
+// (GET /api/v1/courses/{courseId}/enrolments/candidates)
+func (_ Unimplemented) SearchEnrollmentCandidates(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params SearchEnrollmentCandidatesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2716,6 +3622,12 @@ func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListInterests Suggest interests
+// (GET /api/v1/interests)
+func (_ Unimplemented) ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteQuestion Delete a question
 // (DELETE /api/v1/questions/{id})
 func (_ Unimplemented) DeleteQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -2866,6 +3778,24 @@ func (_ Unimplemented) CreateUser(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ImportUsers Execute a CSV bulk user import
+// (POST /api/v1/users/import)
+func (_ Unimplemented) ImportUsers(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewUserImport Preview a CSV bulk user import (dry-run)
+// (POST /api/v1/users/import/preview)
+func (_ Unimplemented) PreviewUserImport(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetUserImportTemplate Download a CSV template for bulk user import
+// (GET /api/v1/users/import/template)
+func (_ Unimplemented) GetUserImportTemplate(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteUser Delete a user
 // (DELETE /api/v1/users/{id})
 func (_ Unimplemented) DeleteUser(w http.ResponseWriter, r *http.Request, id UserId) {
@@ -2881,6 +3811,18 @@ func (_ Unimplemented) GetUser(w http.ResponseWriter, r *http.Request, id UserId
 // UpdateUser Update a user
 // (PATCH /api/v1/users/{id})
 func (_ Unimplemented) UpdateUser(w http.ResponseWriter, r *http.Request, id UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteUserAvatar Remove a user's picture
+// (DELETE /api/v1/users/{id}/avatar)
+func (_ Unimplemented) DeleteUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadUserAvatar Upload a user's picture
+// (POST /api/v1/users/{id}/avatar)
+func (_ Unimplemented) UploadUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2904,6 +3846,76 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// DeleteAccountAvatar operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAccountAvatar(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAccountAvatar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadAccountAvatar operation middleware
+func (siw *ServerInterfaceWrapper) UploadAccountAvatar(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadAccountAvatar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeAccountPassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangeAccountPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeAccountPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccountProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetAccountProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccountProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAccountProfile operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAccountProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAccountProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // DeleteActivity operation middleware
 func (siw *ServerInterfaceWrapper) DeleteActivity(w http.ResponseWriter, r *http.Request) {
@@ -3288,6 +4300,32 @@ func (siw *ServerInterfaceWrapper) RefreshSession(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetAvatar operation middleware
+func (siw *ServerInterfaceWrapper) GetAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "filename" -------------
+	var filename string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "filename", chi.URLParam(r, "filename"), &filename, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filename", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAvatar(w, r, filename)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListCategories operation middleware
 func (siw *ServerInterfaceWrapper) ListCategories(w http.ResponseWriter, r *http.Request) {
 
@@ -3378,6 +4416,432 @@ func (siw *ServerInterfaceWrapper) UpdateCategory(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCategory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCohorts operation middleware
+func (siw *ServerInterfaceWrapper) ListCohorts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCohortsParams
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "course_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "course_id", r.URL.Query(), &params.CourseId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "course_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "course_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_hidden" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_hidden", r.URL.Query(), &params.IncludeHidden, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_hidden"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_hidden", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCohorts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCohort operation middleware
+func (siw *ServerInterfaceWrapper) CreateCohort(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCohort(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCohort operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCohort(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCohort(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCohort operation middleware
+func (siw *ServerInterfaceWrapper) GetCohort(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCohort(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCohort operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCohort(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCohort(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchCohortCandidates operation middleware
+func (siw *ServerInterfaceWrapper) SearchCohortCandidates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchCohortCandidatesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchCohortCandidates(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCohortMembers operation middleware
+func (siw *ServerInterfaceWrapper) ListCohortMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCohortMembersParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCohortMembers(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddCohortMembers operation middleware
+func (siw *ServerInterfaceWrapper) AddCohortMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddCohortMembers(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveCohortMembers operation middleware
+func (siw *ServerInterfaceWrapper) RemoveCohortMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveCohortMembers(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveCohortMember operation middleware
+func (siw *ServerInterfaceWrapper) RemoveCohortMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CohortId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveCohortMember(w, r, id, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3549,6 +5013,161 @@ func (siw *ServerInterfaceWrapper) ListActivities(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListActivities(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCourseCohortSyncs operation middleware
+func (siw *ServerInterfaceWrapper) ListCourseCohortSyncs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCourseCohortSyncs(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCourseCohortSync operation middleware
+func (siw *ServerInterfaceWrapper) CreateCourseCohortSync(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCourseCohortSync(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCourseCohortSync operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "syncId" -------------
+	var syncId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "syncId", chi.URLParam(r, "syncId"), &syncId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "syncId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCourseCohortSync(w, r, courseId, syncId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchEnrollmentCandidates operation middleware
+func (siw *ServerInterfaceWrapper) SearchEnrollmentCandidates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchEnrollmentCandidatesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchEnrollmentCandidates(w, r, courseId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4565,6 +6184,39 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListInterests operation middleware
+func (siw *ServerInterfaceWrapper) ListInterests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInterestsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInterests(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteQuestion operation middleware
 func (siw *ServerInterfaceWrapper) DeleteQuestion(w http.ResponseWriter, r *http.Request) {
 
@@ -5303,6 +6955,48 @@ func (siw *ServerInterfaceWrapper) CreateUser(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ImportUsers operation middleware
+func (siw *ServerInterfaceWrapper) ImportUsers(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportUsers(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewUserImport operation middleware
+func (siw *ServerInterfaceWrapper) PreviewUserImport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewUserImport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUserImportTemplate operation middleware
+func (siw *ServerInterfaceWrapper) GetUserImportTemplate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUserImportTemplate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteUser operation middleware
 func (siw *ServerInterfaceWrapper) DeleteUser(w http.ResponseWriter, r *http.Request) {
 
@@ -5372,6 +7066,58 @@ func (siw *ServerInterfaceWrapper) UpdateUser(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteUserAvatar operation middleware
+func (siw *ServerInterfaceWrapper) DeleteUserAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteUserAvatar(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadUserAvatar operation middleware
+func (siw *ServerInterfaceWrapper) UploadUserAvatar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadUserAvatar(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5578,6 +7324,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/users", wrapper.CreateUser)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users/import/preview", wrapper.PreviewUserImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users/import", wrapper.ImportUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/users/import/template", wrapper.GetUserImportTemplate)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/users/{id}", wrapper.DeleteUser)
 	})
 	r.Group(func(r chi.Router) {
@@ -5587,6 +7342,33 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/v1/users/{id}", wrapper.UpdateUser)
 	})
 	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/users/{id}/avatar", wrapper.DeleteUserAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users/{id}/avatar", wrapper.UploadUserAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/avatars/{filename}", wrapper.GetAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/interests", wrapper.ListInterests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/account/profile", wrapper.GetAccountProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/account/profile", wrapper.UpdateAccountProfile)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/account/avatar", wrapper.DeleteAccountAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/account/avatar", wrapper.UploadAccountAvatar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/account/password", wrapper.ChangeAccountPassword)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/roles", wrapper.ListRoles)
 	})
 	r.Group(func(r chi.Router) {
@@ -5594,6 +7376,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/users/{id}/roles/{assignmentId}", wrapper.RevokeRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cohorts", wrapper.ListCohorts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cohorts", wrapper.CreateCohort)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/cohorts/{id}", wrapper.DeleteCohort)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cohorts/{id}", wrapper.GetCohort)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/cohorts/{id}", wrapper.UpdateCohort)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cohorts/{id}/members", wrapper.ListCohortMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cohorts/{id}/members", wrapper.AddCohortMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/cohorts/{id}/members/remove", wrapper.RemoveCohortMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/cohorts/{id}/members/{userId}", wrapper.RemoveCohortMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cohorts/{id}/candidates", wrapper.SearchCohortCandidates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/categories", wrapper.ListCategories)
@@ -5657,6 +7469,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/courses/{id}/enrollments/{enrollmentId}", wrapper.UpdateEnrollment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/enrolments/candidates", wrapper.SearchEnrollmentCandidates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/cohort-syncs", wrapper.ListCourseCohortSyncs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/cohort-syncs", wrapper.CreateCourseCohortSync)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/courses/{courseId}/cohort-syncs/{syncId}", wrapper.DeleteCourseCohortSync)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/activities", wrapper.ListActivities)
@@ -5829,6 +7653,426 @@ type TooManyRequestsApplicationProblemPlusJSONResponse struct {
 type UnauthorizedApplicationProblemPlusJSONResponse ProblemDetail
 
 type UnexpectedErrorApplicationProblemPlusJSONResponse ProblemDetail
+
+type DeleteAccountAvatarRequestObject struct {
+}
+
+type DeleteAccountAvatarResponseObject interface {
+	VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error
+}
+
+type DeleteAccountAvatar204Response struct {
+}
+
+func (response DeleteAccountAvatar204Response) VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAccountAvatar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAccountAvatar401ApplicationProblemPlusJSONResponse) VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAccountAvatar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAccountAvatar403ApplicationProblemPlusJSONResponse) VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAccountAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteAccountAvatardefaultApplicationProblemPlusJSONResponse) VisitDeleteAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatarRequestObject struct {
+	Body *multipart.Reader
+}
+
+type UploadAccountAvatarResponseObject interface {
+	VisitUploadAccountAvatarResponse(w http.ResponseWriter) error
+}
+
+type UploadAccountAvatar201JSONResponse AvatarUploadResponse
+
+func (response UploadAccountAvatar201JSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatar400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UploadAccountAvatar400ApplicationProblemPlusJSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadAccountAvatar401ApplicationProblemPlusJSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadAccountAvatar403ApplicationProblemPlusJSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadAccountAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UploadAccountAvatardefaultApplicationProblemPlusJSONResponse) VisitUploadAccountAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPasswordRequestObject struct {
+	Body *ChangeAccountPasswordJSONRequestBody
+}
+
+type ChangeAccountPasswordResponseObject interface {
+	VisitChangeAccountPasswordResponse(w http.ResponseWriter) error
+}
+
+type ChangeAccountPassword200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type ChangeAccountPassword200JSONResponse struct {
+	Body    SessionResponse
+	Headers ChangeAccountPassword200ResponseHeaders
+}
+
+func (response ChangeAccountPassword200JSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPassword400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAccountPassword400ApplicationProblemPlusJSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPassword401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAccountPassword401ApplicationProblemPlusJSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPassword429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeAccountPassword429ApplicationProblemPlusJSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAccountPassworddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ChangeAccountPassworddefaultApplicationProblemPlusJSONResponse) VisitChangeAccountPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountProfileRequestObject struct {
+}
+
+type GetAccountProfileResponseObject interface {
+	VisitGetAccountProfileResponse(w http.ResponseWriter) error
+}
+
+type GetAccountProfile200JSONResponse UserDetail
+
+func (response GetAccountProfile200JSONResponse) VisitGetAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountProfile401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAccountProfile401ApplicationProblemPlusJSONResponse) VisitGetAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountProfile403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAccountProfile403ApplicationProblemPlusJSONResponse) VisitGetAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetAccountProfiledefaultApplicationProblemPlusJSONResponse) VisitGetAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfileRequestObject struct {
+	Body *UpdateAccountProfileJSONRequestBody
+}
+
+type UpdateAccountProfileResponseObject interface {
+	VisitUpdateAccountProfileResponse(w http.ResponseWriter) error
+}
+
+type UpdateAccountProfile200JSONResponse UserDetail
+
+func (response UpdateAccountProfile200JSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfile400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccountProfile400ApplicationProblemPlusJSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfile401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccountProfile401ApplicationProblemPlusJSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfile403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAccountProfile403ApplicationProblemPlusJSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAccountProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateAccountProfiledefaultApplicationProblemPlusJSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type DeleteActivityRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
@@ -7087,6 +9331,102 @@ func (response RefreshSessiondefaultApplicationProblemPlusJSONResponse) VisitRef
 	return err
 }
 
+type GetAvatarRequestObject struct {
+	Filename string `json:"filename"`
+}
+
+type GetAvatarResponseObject interface {
+	VisitGetAvatarResponse(w http.ResponseWriter) error
+}
+
+type GetAvatar200ResponseHeaders struct {
+	CacheControl          *string
+	ContentSecurityPolicy *string
+	XContentTypeOptions   *string
+}
+
+type GetAvatar200AsteriskResponse struct {
+	Body          io.Reader
+	Headers       GetAvatar200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetAvatar200AsteriskResponse) VisitGetAvatarResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Security-Policy", *response.Headers.ContentSecurityPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Security-Policy: %w", err)
+			}
+			w.Header().Set("Content-Security-Policy", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetAvatar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetAvatar404ApplicationProblemPlusJSONResponse) VisitGetAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetAvatardefaultApplicationProblemPlusJSONResponse) VisitGetAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListCategoriesRequestObject struct {
 	Params ListCategoriesParams
 }
@@ -7510,6 +9850,1087 @@ func (response UpdateCategorydefaultApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type ListCohortsRequestObject struct {
+	Params ListCohortsParams
+}
+
+type ListCohortsResponseObject interface {
+	VisitListCohortsResponse(w http.ResponseWriter) error
+}
+
+type ListCohorts200JSONResponse CohortList
+
+func (response ListCohorts200JSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohorts400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohorts400ApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohorts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohorts401ApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohorts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohorts403ApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohorts404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohorts404ApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCohortsdefaultApplicationProblemPlusJSONResponse) VisitListCohortsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohortRequestObject struct {
+	Body *CreateCohortJSONRequestBody
+}
+
+type CreateCohortResponseObject interface {
+	VisitCreateCohortResponse(w http.ResponseWriter) error
+}
+
+type CreateCohort201JSONResponse Cohort
+
+func (response CreateCohort201JSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort400ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort401ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort403ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort404ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohort409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCohort409ApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCohortdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateCohortdefaultApplicationProblemPlusJSONResponse) VisitCreateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohortRequestObject struct {
+	Id CohortId `json:"id"`
+}
+
+type DeleteCohortResponseObject interface {
+	VisitDeleteCohortResponse(w http.ResponseWriter) error
+}
+
+type DeleteCohort204Response struct {
+}
+
+func (response DeleteCohort204Response) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCohort400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCohort400ApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohort401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCohort401ApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohort403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCohort403ApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohort404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCohort404ApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCohortdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteCohortdefaultApplicationProblemPlusJSONResponse) VisitDeleteCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohortRequestObject struct {
+	Id CohortId `json:"id"`
+}
+
+type GetCohortResponseObject interface {
+	VisitGetCohortResponse(w http.ResponseWriter) error
+}
+
+type GetCohort200JSONResponse Cohort
+
+func (response GetCohort200JSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohort400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCohort400ApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohort401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCohort401ApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohort403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCohort403ApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohort404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCohort404ApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCohortdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCohortdefaultApplicationProblemPlusJSONResponse) VisitGetCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohortRequestObject struct {
+	Id   CohortId `json:"id"`
+	Body *UpdateCohortJSONRequestBody
+}
+
+type UpdateCohortResponseObject interface {
+	VisitUpdateCohortResponse(w http.ResponseWriter) error
+}
+
+type UpdateCohort200JSONResponse Cohort
+
+func (response UpdateCohort200JSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort400ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort401ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort403ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort404ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohort409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCohort409ApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCohortdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateCohortdefaultApplicationProblemPlusJSONResponse) VisitUpdateCohortResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidatesRequestObject struct {
+	Id     CohortId `json:"id"`
+	Params SearchCohortCandidatesParams
+}
+
+type SearchCohortCandidatesResponseObject interface {
+	VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error
+}
+
+type SearchCohortCandidates200JSONResponse UserCandidateList
+
+func (response SearchCohortCandidates200JSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates400ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates401ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates403ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates404ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SearchCohortCandidates429ApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchCohortCandidatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SearchCohortCandidatesdefaultApplicationProblemPlusJSONResponse) VisitSearchCohortCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembersRequestObject struct {
+	Id     CohortId `json:"id"`
+	Params ListCohortMembersParams
+}
+
+type ListCohortMembersResponseObject interface {
+	VisitListCohortMembersResponse(w http.ResponseWriter) error
+}
+
+type ListCohortMembers200JSONResponse CohortMemberList
+
+func (response ListCohortMembers200JSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohortMembers400ApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohortMembers401ApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohortMembers403ApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCohortMembers404ApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCohortMembersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCohortMembersdefaultApplicationProblemPlusJSONResponse) VisitListCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembersRequestObject struct {
+	Id   CohortId `json:"id"`
+	Body *AddCohortMembersJSONRequestBody
+}
+
+type AddCohortMembersResponseObject interface {
+	VisitAddCohortMembersResponse(w http.ResponseWriter) error
+}
+
+type AddCohortMembers200JSONResponse AddCohortMembersResponse
+
+func (response AddCohortMembers200JSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response AddCohortMembers400ApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddCohortMembers401ApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AddCohortMembers403ApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddCohortMembers404ApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCohortMembersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response AddCohortMembersdefaultApplicationProblemPlusJSONResponse) VisitAddCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembersRequestObject struct {
+	Id   CohortId `json:"id"`
+	Body *RemoveCohortMembersJSONRequestBody
+}
+
+type RemoveCohortMembersResponseObject interface {
+	VisitRemoveCohortMembersResponse(w http.ResponseWriter) error
+}
+
+type RemoveCohortMembers200JSONResponse RemoveCohortMembersResponse
+
+func (response RemoveCohortMembers200JSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMembers400ApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMembers401ApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMembers403ApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMembers404ApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMembersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RemoveCohortMembersdefaultApplicationProblemPlusJSONResponse) VisitRemoveCohortMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMemberRequestObject struct {
+	Id     CohortId           `json:"id"`
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+type RemoveCohortMemberResponseObject interface {
+	VisitRemoveCohortMemberResponse(w http.ResponseWriter) error
+}
+
+type RemoveCohortMember204Response struct {
+}
+
+func (response RemoveCohortMember204Response) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveCohortMember400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMember400ApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMember401ApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMember403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMember403ApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCohortMember404ApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCohortMemberdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RemoveCohortMemberdefaultApplicationProblemPlusJSONResponse) VisitRemoveCohortMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListCoursesRequestObject struct {
 	Params ListCoursesParams
 }
@@ -7847,6 +11268,456 @@ type ListActivitiesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListActivitiesdefaultApplicationProblemPlusJSONResponse) VisitListActivitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncsRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type ListCourseCohortSyncsResponseObject interface {
+	VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error
+}
+
+type ListCourseCohortSyncs200JSONResponse CourseCohortSyncList
+
+func (response ListCourseCohortSyncs200JSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncs400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCohortSyncs400ApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncs401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCohortSyncs401ApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncs403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCohortSyncs403ApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncs404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCohortSyncs404ApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCohortSyncsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCourseCohortSyncsdefaultApplicationProblemPlusJSONResponse) VisitListCourseCohortSyncsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSyncRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *CreateCourseCohortSyncJSONRequestBody
+}
+
+type CreateCourseCohortSyncResponseObject interface {
+	VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error
+}
+
+type CreateCourseCohortSync201JSONResponse CourseCohortSync
+
+func (response CreateCourseCohortSync201JSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync400ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync401ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync403ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync404ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSync409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseCohortSync409ApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseCohortSyncdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateCourseCohortSyncdefaultApplicationProblemPlusJSONResponse) VisitCreateCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSyncRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	SyncId   openapi_types.UUID `json:"syncId"`
+}
+
+type DeleteCourseCohortSyncResponseObject interface {
+	VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error
+}
+
+type DeleteCourseCohortSync204Response struct {
+}
+
+func (response DeleteCourseCohortSync204Response) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCourseCohortSync400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseCohortSync400ApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSync401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseCohortSync401ApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSync403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseCohortSync403ApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSync404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseCohortSync404ApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseCohortSyncdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteCourseCohortSyncdefaultApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidatesRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Params   SearchEnrollmentCandidatesParams
+}
+
+type SearchEnrollmentCandidatesResponseObject interface {
+	VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error
+}
+
+type SearchEnrollmentCandidates200JSONResponse UserCandidateList
+
+func (response SearchEnrollmentCandidates200JSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates400ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates401ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates403ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates404ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SearchEnrollmentCandidates429ApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchEnrollmentCandidatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SearchEnrollmentCandidatesdefaultApplicationProblemPlusJSONResponse) VisitSearchEnrollmentCandidatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -11141,6 +15012,93 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	return err
 }
 
+type ListInterestsRequestObject struct {
+	Params ListInterestsParams
+}
+
+type ListInterestsResponseObject interface {
+	VisitListInterestsResponse(w http.ResponseWriter) error
+}
+
+type ListInterests200JSONResponse InterestList
+
+func (response ListInterests200JSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInterests400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListInterests400ApplicationProblemPlusJSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInterests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListInterests401ApplicationProblemPlusJSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInterests403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListInterests403ApplicationProblemPlusJSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInterestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListInterestsdefaultApplicationProblemPlusJSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteQuestionRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -13713,7 +17671,7 @@ type CreateUserResponseObject interface {
 	VisitCreateUserResponse(w http.ResponseWriter) error
 }
 
-type CreateUser201JSONResponse UserDetail
+type CreateUser201JSONResponse CreateUserResponse
 
 func (response CreateUser201JSONResponse) VisitCreateUserResponse(w http.ResponseWriter) error {
 
@@ -13797,6 +17755,280 @@ type CreateUserdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateUserdefaultApplicationProblemPlusJSONResponse) VisitCreateUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsersRequestObject struct {
+	Body *multipart.Reader
+}
+
+type ImportUsersResponseObject interface {
+	VisitImportUsersResponse(w http.ResponseWriter) error
+}
+
+type ImportUsers200JSONResponse UserImportExecuteResponse
+
+func (response ImportUsers200JSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ImportUsers400ApplicationProblemPlusJSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportUsers401ApplicationProblemPlusJSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportUsers403ApplicationProblemPlusJSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ImportUsersdefaultApplicationProblemPlusJSONResponse) VisitImportUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImportRequestObject struct {
+	Body *multipart.Reader
+}
+
+type PreviewUserImportResponseObject interface {
+	VisitPreviewUserImportResponse(w http.ResponseWriter) error
+}
+
+type PreviewUserImport200JSONResponse UserImportPreviewResponse
+
+func (response PreviewUserImport200JSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImport400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewUserImport400ApplicationProblemPlusJSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewUserImport401ApplicationProblemPlusJSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewUserImport403ApplicationProblemPlusJSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewUserImportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response PreviewUserImportdefaultApplicationProblemPlusJSONResponse) VisitPreviewUserImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserImportTemplateRequestObject struct {
+}
+
+type GetUserImportTemplateResponseObject interface {
+	VisitGetUserImportTemplateResponse(w http.ResponseWriter) error
+}
+
+type GetUserImportTemplate200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+}
+
+type GetUserImportTemplate200TextcsvCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       GetUserImportTemplate200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetUserImportTemplate200TextcsvCharsetUtf8Response) VisitGetUserImportTemplateResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetUserImportTemplate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetUserImportTemplate401ApplicationProblemPlusJSONResponse) VisitGetUserImportTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserImportTemplate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetUserImportTemplate403ApplicationProblemPlusJSONResponse) VisitGetUserImportTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUserImportTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetUserImportTemplatedefaultApplicationProblemPlusJSONResponse) VisitGetUserImportTemplateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -14144,6 +18376,207 @@ func (response UpdateUserdefaultApplicationProblemPlusJSONResponse) VisitUpdateU
 	return err
 }
 
+type DeleteUserAvatarRequestObject struct {
+	Id UserId `json:"id"`
+}
+
+type DeleteUserAvatarResponseObject interface {
+	VisitDeleteUserAvatarResponse(w http.ResponseWriter) error
+}
+
+type DeleteUserAvatar204Response struct {
+}
+
+func (response DeleteUserAvatar204Response) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteUserAvatar400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteUserAvatar400ApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserAvatar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteUserAvatar401ApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserAvatar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteUserAvatar403ApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserAvatar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteUserAvatar404ApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteUserAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteUserAvatardefaultApplicationProblemPlusJSONResponse) VisitDeleteUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatarRequestObject struct {
+	Id   UserId `json:"id"`
+	Body *multipart.Reader
+}
+
+type UploadUserAvatarResponseObject interface {
+	VisitUploadUserAvatarResponse(w http.ResponseWriter) error
+}
+
+type UploadUserAvatar201JSONResponse AvatarUploadResponse
+
+func (response UploadUserAvatar201JSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatar400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UploadUserAvatar400ApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadUserAvatar401ApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadUserAvatar403ApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UploadUserAvatar404ApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadUserAvatardefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UploadUserAvatardefaultApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AssignRoleRequestObject struct {
 	Id   UserId `json:"id"`
 	Body *AssignRoleJSONRequestBody
@@ -14364,6 +18797,21 @@ func (response RevokeRoledefaultApplicationProblemPlusJSONResponse) VisitRevokeR
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// DeleteAccountAvatar Remove the caller's own picture
+	// (DELETE /api/v1/account/avatar)
+	DeleteAccountAvatar(ctx context.Context, request DeleteAccountAvatarRequestObject) (DeleteAccountAvatarResponseObject, error)
+	// UploadAccountAvatar Upload the caller's own picture
+	// (POST /api/v1/account/avatar)
+	UploadAccountAvatar(ctx context.Context, request UploadAccountAvatarRequestObject) (UploadAccountAvatarResponseObject, error)
+	// ChangeAccountPassword Change the caller's own password
+	// (POST /api/v1/account/password)
+	ChangeAccountPassword(ctx context.Context, request ChangeAccountPasswordRequestObject) (ChangeAccountPasswordResponseObject, error)
+	// GetAccountProfile The caller's own account and profile
+	// (GET /api/v1/account/profile)
+	GetAccountProfile(ctx context.Context, request GetAccountProfileRequestObject) (GetAccountProfileResponseObject, error)
+	// UpdateAccountProfile Change the caller's own profile
+	// (PATCH /api/v1/account/profile)
+	UpdateAccountProfile(ctx context.Context, request UpdateAccountProfileRequestObject) (UpdateAccountProfileResponseObject, error)
 	// DeleteActivity Delete an activity
 	// (DELETE /api/v1/activities/{id})
 	DeleteActivity(ctx context.Context, request DeleteActivityRequestObject) (DeleteActivityResponseObject, error)
@@ -14403,6 +18851,9 @@ type StrictServerInterface interface {
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(ctx context.Context, request RefreshSessionRequestObject) (RefreshSessionResponseObject, error)
+	// GetAvatar Fetch a user's picture
+	// (GET /api/v1/avatars/{filename})
+	GetAvatar(ctx context.Context, request GetAvatarRequestObject) (GetAvatarResponseObject, error)
 	// ListCategories List categories
 	// (GET /api/v1/categories)
 	ListCategories(ctx context.Context, request ListCategoriesRequestObject) (ListCategoriesResponseObject, error)
@@ -14415,6 +18866,36 @@ type StrictServerInterface interface {
 	// UpdateCategory Update or move a category
 	// (PATCH /api/v1/categories/{id})
 	UpdateCategory(ctx context.Context, request UpdateCategoryRequestObject) (UpdateCategoryResponseObject, error)
+	// ListCohorts List cohorts
+	// (GET /api/v1/cohorts)
+	ListCohorts(ctx context.Context, request ListCohortsRequestObject) (ListCohortsResponseObject, error)
+	// CreateCohort Create a cohort
+	// (POST /api/v1/cohorts)
+	CreateCohort(ctx context.Context, request CreateCohortRequestObject) (CreateCohortResponseObject, error)
+	// DeleteCohort Delete a cohort
+	// (DELETE /api/v1/cohorts/{id})
+	DeleteCohort(ctx context.Context, request DeleteCohortRequestObject) (DeleteCohortResponseObject, error)
+	// GetCohort Get a cohort
+	// (GET /api/v1/cohorts/{id})
+	GetCohort(ctx context.Context, request GetCohortRequestObject) (GetCohortResponseObject, error)
+	// UpdateCohort Update a cohort
+	// (PATCH /api/v1/cohorts/{id})
+	UpdateCohort(ctx context.Context, request UpdateCohortRequestObject) (UpdateCohortResponseObject, error)
+	// SearchCohortCandidates Search active users eligible to join a cohort
+	// (GET /api/v1/cohorts/{id}/candidates)
+	SearchCohortCandidates(ctx context.Context, request SearchCohortCandidatesRequestObject) (SearchCohortCandidatesResponseObject, error)
+	// ListCohortMembers List members of a cohort
+	// (GET /api/v1/cohorts/{id}/members)
+	ListCohortMembers(ctx context.Context, request ListCohortMembersRequestObject) (ListCohortMembersResponseObject, error)
+	// AddCohortMembers Add members to a cohort in bulk
+	// (POST /api/v1/cohorts/{id}/members)
+	AddCohortMembers(ctx context.Context, request AddCohortMembersRequestObject) (AddCohortMembersResponseObject, error)
+	// RemoveCohortMembers Remove members from a cohort in bulk
+	// (POST /api/v1/cohorts/{id}/members/remove)
+	RemoveCohortMembers(ctx context.Context, request RemoveCohortMembersRequestObject) (RemoveCohortMembersResponseObject, error)
+	// RemoveCohortMember Remove one member from a cohort
+	// (DELETE /api/v1/cohorts/{id}/members/{userId})
+	RemoveCohortMember(ctx context.Context, request RemoveCohortMemberRequestObject) (RemoveCohortMemberResponseObject, error)
 	// ListCourses Course catalog
 	// (GET /api/v1/courses)
 	ListCourses(ctx context.Context, request ListCoursesRequestObject) (ListCoursesResponseObject, error)
@@ -14427,6 +18908,18 @@ type StrictServerInterface interface {
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(ctx context.Context, request ListActivitiesRequestObject) (ListActivitiesResponseObject, error)
+	// ListCourseCohortSyncs List cohorts synced to a course
+	// (GET /api/v1/courses/{courseId}/cohort-syncs)
+	ListCourseCohortSyncs(ctx context.Context, request ListCourseCohortSyncsRequestObject) (ListCourseCohortSyncsResponseObject, error)
+	// CreateCourseCohortSync Link a cohort to a course (Cohort Sync Enrolment)
+	// (POST /api/v1/courses/{courseId}/cohort-syncs)
+	CreateCourseCohortSync(ctx context.Context, request CreateCourseCohortSyncRequestObject) (CreateCourseCohortSyncResponseObject, error)
+	// DeleteCourseCohortSync Unlink a cohort sync from a course
+	// (DELETE /api/v1/courses/{courseId}/cohort-syncs/{syncId})
+	DeleteCourseCohortSync(ctx context.Context, request DeleteCourseCohortSyncRequestObject) (DeleteCourseCohortSyncResponseObject, error)
+	// SearchEnrollmentCandidates Search active users who can be enrolled into a course
+	// (GET /api/v1/courses/{courseId}/enrolments/candidates)
+	SearchEnrollmentCandidates(ctx context.Context, request SearchEnrollmentCandidatesRequestObject) (SearchEnrollmentCandidatesResponseObject, error)
 	// CreateGradeCategory Add a grade category
 	// (POST /api/v1/courses/{courseId}/grade-categories)
 	CreateGradeCategory(ctx context.Context, request CreateGradeCategoryRequestObject) (CreateGradeCategoryResponseObject, error)
@@ -14523,6 +19016,9 @@ type StrictServerInterface interface {
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// ListInterests Suggest interests
+	// (GET /api/v1/interests)
+	ListInterests(ctx context.Context, request ListInterestsRequestObject) (ListInterestsResponseObject, error)
 	// DeleteQuestion Delete a question
 	// (DELETE /api/v1/questions/{id})
 	DeleteQuestion(ctx context.Context, request DeleteQuestionRequestObject) (DeleteQuestionResponseObject, error)
@@ -14598,6 +19094,15 @@ type StrictServerInterface interface {
 	// CreateUser Create a user
 	// (POST /api/v1/users)
 	CreateUser(ctx context.Context, request CreateUserRequestObject) (CreateUserResponseObject, error)
+	// ImportUsers Execute a CSV bulk user import
+	// (POST /api/v1/users/import)
+	ImportUsers(ctx context.Context, request ImportUsersRequestObject) (ImportUsersResponseObject, error)
+	// PreviewUserImport Preview a CSV bulk user import (dry-run)
+	// (POST /api/v1/users/import/preview)
+	PreviewUserImport(ctx context.Context, request PreviewUserImportRequestObject) (PreviewUserImportResponseObject, error)
+	// GetUserImportTemplate Download a CSV template for bulk user import
+	// (GET /api/v1/users/import/template)
+	GetUserImportTemplate(ctx context.Context, request GetUserImportTemplateRequestObject) (GetUserImportTemplateResponseObject, error)
 	// DeleteUser Delete a user
 	// (DELETE /api/v1/users/{id})
 	DeleteUser(ctx context.Context, request DeleteUserRequestObject) (DeleteUserResponseObject, error)
@@ -14607,6 +19112,12 @@ type StrictServerInterface interface {
 	// UpdateUser Update a user
 	// (PATCH /api/v1/users/{id})
 	UpdateUser(ctx context.Context, request UpdateUserRequestObject) (UpdateUserResponseObject, error)
+	// DeleteUserAvatar Remove a user's picture
+	// (DELETE /api/v1/users/{id}/avatar)
+	DeleteUserAvatar(ctx context.Context, request DeleteUserAvatarRequestObject) (DeleteUserAvatarResponseObject, error)
+	// UploadUserAvatar Upload a user's picture
+	// (POST /api/v1/users/{id}/avatar)
+	UploadUserAvatar(ctx context.Context, request UploadUserAvatarRequestObject) (UploadUserAvatarResponseObject, error)
 	// AssignRole Assign a role
 	// (POST /api/v1/users/{id}/roles)
 	AssignRole(ctx context.Context, request AssignRoleRequestObject) (AssignRoleResponseObject, error)
@@ -14655,6 +19166,147 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// DeleteAccountAvatar operation middleware
+func (sh *strictHandler) DeleteAccountAvatar(w http.ResponseWriter, r *http.Request) {
+	var request DeleteAccountAvatarRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAccountAvatar(ctx, request.(DeleteAccountAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAccountAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAccountAvatarResponseObject); ok {
+		if err := validResponse.VisitDeleteAccountAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadAccountAvatar operation middleware
+func (sh *strictHandler) UploadAccountAvatar(w http.ResponseWriter, r *http.Request) {
+	var request UploadAccountAvatarRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadAccountAvatar(ctx, request.(UploadAccountAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadAccountAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadAccountAvatarResponseObject); ok {
+		if err := validResponse.VisitUploadAccountAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeAccountPassword operation middleware
+func (sh *strictHandler) ChangeAccountPassword(w http.ResponseWriter, r *http.Request) {
+	var request ChangeAccountPasswordRequestObject
+
+	var body ChangeAccountPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeAccountPassword(ctx, request.(ChangeAccountPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeAccountPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeAccountPasswordResponseObject); ok {
+		if err := validResponse.VisitChangeAccountPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAccountProfile operation middleware
+func (sh *strictHandler) GetAccountProfile(w http.ResponseWriter, r *http.Request) {
+	var request GetAccountProfileRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAccountProfile(ctx, request.(GetAccountProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAccountProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAccountProfileResponseObject); ok {
+		if err := validResponse.VisitGetAccountProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAccountProfile operation middleware
+func (sh *strictHandler) UpdateAccountProfile(w http.ResponseWriter, r *http.Request) {
+	var request UpdateAccountProfileRequestObject
+
+	var body UpdateAccountProfileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAccountProfile(ctx, request.(UpdateAccountProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAccountProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAccountProfileResponseObject); ok {
+		if err := validResponse.VisitUpdateAccountProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // DeleteActivity operation middleware
@@ -15028,6 +19680,32 @@ func (sh *strictHandler) RefreshSession(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// GetAvatar operation middleware
+func (sh *strictHandler) GetAvatar(w http.ResponseWriter, r *http.Request, filename string) {
+	var request GetAvatarRequestObject
+
+	request.Filename = filename
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAvatar(ctx, request.(GetAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAvatarResponseObject); ok {
+		if err := validResponse.VisitGetAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListCategories operation middleware
 func (sh *strictHandler) ListCategories(w http.ResponseWriter, r *http.Request, params ListCategoriesParams) {
 	var request ListCategoriesRequestObject
@@ -15144,6 +19822,295 @@ func (sh *strictHandler) UpdateCategory(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// ListCohorts operation middleware
+func (sh *strictHandler) ListCohorts(w http.ResponseWriter, r *http.Request, params ListCohortsParams) {
+	var request ListCohortsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCohorts(ctx, request.(ListCohortsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCohorts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCohortsResponseObject); ok {
+		if err := validResponse.VisitListCohortsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCohort operation middleware
+func (sh *strictHandler) CreateCohort(w http.ResponseWriter, r *http.Request) {
+	var request CreateCohortRequestObject
+
+	var body CreateCohortJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCohort(ctx, request.(CreateCohortRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCohort")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCohortResponseObject); ok {
+		if err := validResponse.VisitCreateCohortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCohort operation middleware
+func (sh *strictHandler) DeleteCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request DeleteCohortRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCohort(ctx, request.(DeleteCohortRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCohort")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCohortResponseObject); ok {
+		if err := validResponse.VisitDeleteCohortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCohort operation middleware
+func (sh *strictHandler) GetCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request GetCohortRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCohort(ctx, request.(GetCohortRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCohort")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCohortResponseObject); ok {
+		if err := validResponse.VisitGetCohortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCohort operation middleware
+func (sh *strictHandler) UpdateCohort(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request UpdateCohortRequestObject
+
+	request.Id = id
+
+	var body UpdateCohortJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCohort(ctx, request.(UpdateCohortRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCohort")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCohortResponseObject); ok {
+		if err := validResponse.VisitUpdateCohortResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchCohortCandidates operation middleware
+func (sh *strictHandler) SearchCohortCandidates(w http.ResponseWriter, r *http.Request, id CohortId, params SearchCohortCandidatesParams) {
+	var request SearchCohortCandidatesRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchCohortCandidates(ctx, request.(SearchCohortCandidatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchCohortCandidates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchCohortCandidatesResponseObject); ok {
+		if err := validResponse.VisitSearchCohortCandidatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCohortMembers operation middleware
+func (sh *strictHandler) ListCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId, params ListCohortMembersParams) {
+	var request ListCohortMembersRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCohortMembers(ctx, request.(ListCohortMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCohortMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCohortMembersResponseObject); ok {
+		if err := validResponse.VisitListCohortMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddCohortMembers operation middleware
+func (sh *strictHandler) AddCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request AddCohortMembersRequestObject
+
+	request.Id = id
+
+	var body AddCohortMembersJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddCohortMembers(ctx, request.(AddCohortMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddCohortMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddCohortMembersResponseObject); ok {
+		if err := validResponse.VisitAddCohortMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveCohortMembers operation middleware
+func (sh *strictHandler) RemoveCohortMembers(w http.ResponseWriter, r *http.Request, id CohortId) {
+	var request RemoveCohortMembersRequestObject
+
+	request.Id = id
+
+	var body RemoveCohortMembersJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveCohortMembers(ctx, request.(RemoveCohortMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveCohortMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveCohortMembersResponseObject); ok {
+		if err := validResponse.VisitRemoveCohortMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveCohortMember operation middleware
+func (sh *strictHandler) RemoveCohortMember(w http.ResponseWriter, r *http.Request, id CohortId, userId openapi_types.UUID) {
+	var request RemoveCohortMemberRequestObject
+
+	request.Id = id
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveCohortMember(ctx, request.(RemoveCohortMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveCohortMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveCohortMemberResponseObject); ok {
+		if err := validResponse.VisitRemoveCohortMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListCourses operation middleware
 func (sh *strictHandler) ListCourses(w http.ResponseWriter, r *http.Request, params ListCoursesParams) {
 	var request ListCoursesRequestObject
@@ -15246,6 +20213,119 @@ func (sh *strictHandler) ListActivities(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListActivitiesResponseObject); ok {
 		if err := validResponse.VisitListActivitiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCourseCohortSyncs operation middleware
+func (sh *strictHandler) ListCourseCohortSyncs(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request ListCourseCohortSyncsRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCourseCohortSyncs(ctx, request.(ListCourseCohortSyncsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCourseCohortSyncs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCourseCohortSyncsResponseObject); ok {
+		if err := validResponse.VisitListCourseCohortSyncsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCourseCohortSync operation middleware
+func (sh *strictHandler) CreateCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request CreateCourseCohortSyncRequestObject
+
+	request.CourseId = courseId
+
+	var body CreateCourseCohortSyncJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCourseCohortSync(ctx, request.(CreateCourseCohortSyncRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCourseCohortSync")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCourseCohortSyncResponseObject); ok {
+		if err := validResponse.VisitCreateCourseCohortSyncResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCourseCohortSync operation middleware
+func (sh *strictHandler) DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, syncId openapi_types.UUID) {
+	var request DeleteCourseCohortSyncRequestObject
+
+	request.CourseId = courseId
+	request.SyncId = syncId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCourseCohortSync(ctx, request.(DeleteCourseCohortSyncRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCourseCohortSync")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCourseCohortSyncResponseObject); ok {
+		if err := validResponse.VisitDeleteCourseCohortSyncResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchEnrollmentCandidates operation middleware
+func (sh *strictHandler) SearchEnrollmentCandidates(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params SearchEnrollmentCandidatesParams) {
+	var request SearchEnrollmentCandidatesRequestObject
+
+	request.CourseId = courseId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchEnrollmentCandidates(ctx, request.(SearchEnrollmentCandidatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchEnrollmentCandidates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchEnrollmentCandidatesResponseObject); ok {
+		if err := validResponse.VisitSearchEnrollmentCandidatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -16224,6 +21304,32 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListInterests operation middleware
+func (sh *strictHandler) ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams) {
+	var request ListInterestsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListInterests(ctx, request.(ListInterestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInterests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInterestsResponseObject); ok {
+		if err := validResponse.VisitListInterestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteQuestion operation middleware
 func (sh *strictHandler) DeleteQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request DeleteQuestionRequestObject
@@ -16937,6 +22043,92 @@ func (sh *strictHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ImportUsers operation middleware
+func (sh *strictHandler) ImportUsers(w http.ResponseWriter, r *http.Request) {
+	var request ImportUsersRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportUsers(ctx, request.(ImportUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportUsersResponseObject); ok {
+		if err := validResponse.VisitImportUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewUserImport operation middleware
+func (sh *strictHandler) PreviewUserImport(w http.ResponseWriter, r *http.Request) {
+	var request PreviewUserImportRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewUserImport(ctx, request.(PreviewUserImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewUserImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewUserImportResponseObject); ok {
+		if err := validResponse.VisitPreviewUserImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUserImportTemplate operation middleware
+func (sh *strictHandler) GetUserImportTemplate(w http.ResponseWriter, r *http.Request) {
+	var request GetUserImportTemplateRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUserImportTemplate(ctx, request.(GetUserImportTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUserImportTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUserImportTemplateResponseObject); ok {
+		if err := validResponse.VisitGetUserImportTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteUser operation middleware
 func (sh *strictHandler) DeleteUser(w http.ResponseWriter, r *http.Request, id UserId) {
 	var request DeleteUserRequestObject
@@ -17015,6 +22207,65 @@ func (sh *strictHandler) UpdateUser(w http.ResponseWriter, r *http.Request, id U
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateUserResponseObject); ok {
 		if err := validResponse.VisitUpdateUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteUserAvatar operation middleware
+func (sh *strictHandler) DeleteUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
+	var request DeleteUserAvatarRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteUserAvatar(ctx, request.(DeleteUserAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteUserAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteUserAvatarResponseObject); ok {
+		if err := validResponse.VisitDeleteUserAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadUserAvatar operation middleware
+func (sh *strictHandler) UploadUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
+	var request UploadUserAvatarRequestObject
+
+	request.Id = id
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadUserAvatar(ctx, request.(UploadUserAvatarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadUserAvatar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadUserAvatarResponseObject); ok {
+		if err := validResponse.VisitUploadUserAvatarResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

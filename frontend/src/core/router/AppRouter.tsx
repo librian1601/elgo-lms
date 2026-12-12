@@ -6,6 +6,12 @@ import { ADMIN_HUB_CAPABILITIES } from '../auth/index.ts'
 import { useI18n } from '../i18n/index.ts'
 import type { TranslationKey } from '../i18n/index.ts'
 import { INSTALL_PATH, SetupModeGuard } from '../setup/index.ts'
+import {
+  ACCOUNT_PROFILE_ROUTE,
+  CHANGE_PASSWORD_ROUTE,
+  IMPORT_USERS_ROUTE,
+} from '../../features/iam/utils/routes.ts'
+import { PasswordChangeGuard } from './PasswordChangeGuard.tsx'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
 import { RequireAnyCapability, RequireCapability } from './RequireCapability.tsx'
 import { RouteErrorPage } from './RouteErrorPage.tsx'
@@ -23,6 +29,16 @@ const LandingPage = lazy(async () => {
 const LoginPage = lazy(async () => {
   const module = await import('../../features/iam/pages/LoginPage.tsx')
   return { default: module.LoginPage }
+})
+
+const ChangePasswordPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/ChangePasswordPage.tsx')
+  return { default: module.ChangePasswordPage }
+})
+
+const AccountProfilePage = lazy(async () => {
+  const module = await import('../../features/iam/pages/AccountProfilePage.tsx')
+  return { default: module.AccountProfilePage }
 })
 
 const DashboardPage = lazy(async () => {
@@ -155,6 +171,11 @@ const UserCreatePage = lazy(async () => {
   return { default: module.UserCreatePage }
 })
 
+const UserImportPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/UserImportPage.tsx')
+  return { default: module.UserImportPage }
+})
+
 const UserEditPage = lazy(async () => {
   const module = await import('../../features/iam/pages/UserEditPage.tsx')
   return { default: module.UserEditPage }
@@ -163,6 +184,21 @@ const UserEditPage = lazy(async () => {
 const UserRolesPage = lazy(async () => {
   const module = await import('../../features/iam/pages/UserRolesPage.tsx')
   return { default: module.UserRolesPage }
+})
+
+const CohortsPage = lazy(async () => {
+  const module = await import('../../features/cohorts/pages/CohortsPage.tsx')
+  return { default: module.CohortsPage }
+})
+
+const CohortFormPage = lazy(async () => {
+  const module = await import('../../features/cohorts/pages/CohortFormPage.tsx')
+  return { default: module.CohortFormPage }
+})
+
+const CohortMembersPage = lazy(async () => {
+  const module = await import('../../features/cohorts/pages/CohortMembersPage.tsx')
+  return { default: module.CohortMembersPage }
 })
 
 const CategoriesPage = lazy(async () => {
@@ -238,6 +274,8 @@ const router = createBrowserRouter(
   createRoutesFromElements(
     <Route errorElement={<RouteErrorPage />}>
       <Route element={<SetupModeGuard />}>
+      {/* A session that must change its password is held at the change */}
+      <Route element={<PasswordChangeGuard />}>
         <Route
           path={INSTALL_PATH}
           element={
@@ -263,6 +301,15 @@ const router = createBrowserRouter(
           element={
             <Suspense fallback={<FullscreenFallback labelKey="common.loadingExam" />}>
               <ExamRunnerPage />
+            </Suspense>
+          }
+        />
+        {/* Outside AppShell too: a session held here can open nothing else */}
+        <Route
+          path={CHANGE_PASSWORD_ROUTE}
+          element={
+            <Suspense fallback={<FullscreenFallback labelKey="common.restoringSession" />}>
+              <ChangePasswordPage />
             </Suspense>
           }
         />
@@ -309,6 +356,14 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<WorkspaceFallback labelKey="myCourses.loading" />}>
                 <MyCoursesPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path={ACCOUNT_PROFILE_ROUTE}
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <AccountProfilePage />
               </Suspense>
             }
           />
@@ -509,6 +564,17 @@ const router = createBrowserRouter(
                 }
               />
               <Route
+                path="import"
+                element={
+                  <RequireCapability capability="user:manage">
+                    <Suspense fallback={<FormFallback />}>
+                      <UserImportPage />
+                    </Suspense>
+                  </RequireCapability>
+                }
+              />
+              <Route path="upload" element={<Navigate to={IMPORT_USERS_ROUTE} replace />} />
+              <Route
                 path=":userId/edit"
                 element={
                   <RequireCapability capability="user:manage">
@@ -526,6 +592,51 @@ const router = createBrowserRouter(
                       <UserRolesPage />
                     </Suspense>
                   </RequireCapability>
+                }
+              />
+            </Route>
+            <Route
+              path="cohorts"
+              element={
+                <RequireAnyCapability capabilities={['cohort:view', 'cohort:manage']}>
+                  <Outlet />
+                </RequireAnyCapability>
+              }
+            >
+              <Route
+                index
+                element={
+                  <Suspense fallback={<WorkspaceFallback />}>
+                    <CohortsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="new"
+                element={
+                  <RequireCapability capability="cohort:manage">
+                    <Suspense fallback={<FormFallback />}>
+                      <CohortFormPage />
+                    </Suspense>
+                  </RequireCapability>
+                }
+              />
+              <Route
+                path=":cohortId/edit"
+                element={
+                  <RequireCapability capability="cohort:manage">
+                    <Suspense fallback={<FormFallback />}>
+                      <CohortFormPage />
+                    </Suspense>
+                  </RequireCapability>
+                }
+              />
+              <Route
+                path=":cohortId/members"
+                element={
+                  <Suspense fallback={<WorkspaceFallback />}>
+                    <CohortMembersPage />
+                  </Suspense>
                 }
               />
             </Route>
@@ -577,6 +688,7 @@ const router = createBrowserRouter(
       </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
       </Route>
     </Route>,
   ),

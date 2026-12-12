@@ -15,6 +15,10 @@ tags:
     description: Sessions and the current user
   - name: Users
     description: User administration
+  - name: Cohorts
+    description: System and category user cohorts and course cohort syncs
+  - name: Account
+    description: The signed-in user's own account
   - name: Roles
     description: Roles and role assignments
   - name: Categories
@@ -85,7 +89,12 @@ paths:
         Verifies the credentials, returns an access token and sets the refresh token
         cookie. Attempts are limited per client address and login name (20 a minute
         by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is
-        refused with 429 before the password is checked.
+        refused with 429 before the password is checked. A correct password of an
+        account that may not sign in is refused with 401 and the code
+        `account_suspended` or `login_disabled`. When the session's
+        `user.force_password_change` is true, every endpoint but `GET /auth/me`,
+        `POST /account/password`, refresh and logout answers 403
+        `password_change_required`.
       requestBody:
         required: true
         content:
@@ -117,7 +126,11 @@ paths:
         - Auth
       operationId: refreshSession
       summary: Rotate the refresh token
-      description: Reads the refresh token cookie and rotates it. Presenting a token that was already rotated or revoked revokes its whole token family.
+      description: >-
+        Reads the refresh token cookie and rotates it. Presenting a token that was
+        already rotated or revoked revokes its whole token family, and so does the
+        token of an account that was suspended (401 `account_suspended`) or set to
+        nologin (401 `login_disabled`).
       parameters:
         - $ref: "#/components/parameters/RefreshTokenCookie"
       responses:
@@ -166,7 +179,10 @@ paths:
         - Auth
       operationId: getMe
       summary: Current user
-      description: Returns the profile, role assignments and system capabilities of the caller.
+      description: >-
+        Returns the account, role assignments and system capabilities of the caller.
+        Also answers a session that must change its password first
+        (`force_password_change`).
       security:
         - bearerAuth: []
       responses:
@@ -233,7 +249,12 @@ paths:
         - Users
       operationId: createUser
       summary: Create a user
-      description: Requires `user:manage`; `role_slug` additionally requires `role:assign`.
+      description: >-
+        Requires `user:manage`; `role_slug` additionally requires `role:assign`.
+        With `generate_password` the server makes a random password, returns it
+        once as `generated_password`, and requires it to be changed at the first
+        sign-in. No email is sent yet (`email_notified` is false): email delivery
+        is not configured.
       security:
         - bearerAuth: []
       requestBody:
@@ -248,7 +269,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/UserDetail"
+                $ref: "#/components/schemas/CreateUserResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -257,6 +278,122 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/import/preview:
+    post:
+      tags:
+        - Users
+      operationId: previewUserImport
+      summary: Preview a CSV bulk user import (dry-run)
+      description: >-
+        Requires `user:manage`. Parses and validates a UTF-8 CSV file (UTF-8 BOM
+        tolerated, up to 2 MiB and 1,000 data rows) without writing anything to
+        the database. Required headers (case-insensitive, any order): `username`,
+        `firstname`, `lastname`, `email`, `password`, `role`. An optional
+        `cohort` column matches active cohorts by `id_number`
+        (case-insensitive); unknown cohorts or cohorts outside the caller's
+        `cohort:manage` scope are flagged as row errors. Assigning any role
+        requires `role:assign`; assigning `system_admin` additionally requires
+        the caller to hold `system_admin` in the system context.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UserImportUploadRequest"
+      responses:
+        "200":
+          description: Dry-run validation summary and per-row status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserImportPreviewResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/import:
+    post:
+      tags:
+        - Users
+      operationId: importUsers
+      summary: Execute a CSV bulk user import
+      description: >-
+        Requires `user:manage`. Re-validates the uploaded UTF-8 CSV file on the
+        server (up to 2 MiB and 1,000 data rows) and creates all valid rows in
+        batches. Rows whose `password` column is blank receive a strong random
+        password with `force_password_change` enabled; each generated password is
+        returned once in the response and inside `report_csv`, and is never
+        stored in plain text or logged. When the optional `cohort` column is
+        populated, created users are added to the matching active cohort (by
+        `id_number`, case-insensitive) and automatically synced into courses
+        linked to that cohort. Duplicate accounts are reported as `skipped`;
+        invalid or forbidden rows are reported as `failed` and never silently
+        downgraded. `report_csv` is a formula-injection-safe UTF-8 CSV (with
+        BOM) ready for download.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UserImportUploadRequest"
+      responses:
+        "200":
+          description: Bulk import execution report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserImportExecuteResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/import/template:
+    get:
+      tags:
+        - Users
+      operationId: getUserImportTemplate
+      summary: Download a CSV template for bulk user import
+      description: >-
+        Requires `user:manage`. Returns a UTF-8 CSV (with byte order mark)
+        containing the canonical bulk-import headers and example rows.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: CSV import template
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -293,7 +430,11 @@ paths:
         - Users
       operationId: updateUser
       summary: Update a user
-      description: Requires `user:manage`. Changing the password or deactivating the user ends their sessions.
+      description: >-
+        Requires `user:manage`. Changing the password, suspending the user or
+        setting `auth_method` to nologin ends all of their sessions at once.
+        Administrators cannot suspend themselves (409 `cannot_suspend_self`) or set
+        their own account to nologin (409 `cannot_disable_own_login`).
       security:
         - bearerAuth: []
       requestBody:
@@ -345,6 +486,278 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+
+  /api/v1/users/{id}/avatar:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    post:
+      tags:
+        - Users
+      operationId: uploadUserAvatar
+      summary: Upload a user's picture
+      description: >-
+        Requires `user:manage`, unless it is the caller's own picture. Accepts a
+        PNG, JPEG or WebP image of at most 2 MiB and 4096 pixels a side; SVG, GIF
+        and anything else are refused. The picture is stored under a new random
+        name and replaces the previous one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadAvatarRequest"
+      responses:
+        "201":
+          description: Picture stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarUploadResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Users
+      operationId: deleteUserAvatar
+      summary: Remove a user's picture
+      description: Requires `user:manage`, unless it is the caller's own picture.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Picture removed, or there was none
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/avatars/{filename}:
+    parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Users
+      operationId: getAvatar
+      summary: Fetch a user's picture
+      description: >-
+        Public, so that an `<img>` can show it: the random file name is the only
+        key. Serves only pictures of accounts that are not deleted, as the image
+        type they were checked to be, with `nosniff` and a sandboxing CSP.
+      responses:
+        "200":
+          description: The picture
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/interests:
+    get:
+      tags:
+        - Users
+      operationId: listInterests
+      summary: Suggest interests
+      description: >-
+        Interests that accounts list and that start with `q`, in any case, for
+        autocomplete. Any signed-in user may ask.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        "200":
+          description: Up to 10 suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InterestList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/account/profile:
+    get:
+      tags:
+        - Account
+      operationId: getAccountProfile
+      summary: The caller's own account and profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The caller's account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Account
+      operationId: updateAccountProfile
+      summary: Change the caller's own profile
+      description: >-
+        Users change their names, email visibility, picture description, profile
+        and interests. Username, email, sign-in method, suspension, ID number and
+        roles are for administrators only and cannot be sent here.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAccountProfileRequest"
+      responses:
+        "200":
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/account/avatar:
+    post:
+      tags:
+        - Account
+      operationId: uploadAccountAvatar
+      summary: Upload the caller's own picture
+      description: Same rules as `POST /api/v1/users/{id}/avatar`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadAvatarRequest"
+      responses:
+        "201":
+          description: Picture stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvatarUploadResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Account
+      operationId: deleteAccountAvatar
+      summary: Remove the caller's own picture
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Picture removed, or there was none
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/account/password:
+    post:
+      tags:
+        - Account
+      operationId: changeAccountPassword
+      summary: Change the caller's own password
+      description: >-
+        Checks the current password, then ends every session of the user and starts
+        a new one for this device: the response is a login response, with a new
+        refresh token cookie. Clears `force_password_change`; also allowed while it
+        is set. Attempts are limited per user like logins (429).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password changed; a new session started
+          headers:
+            Set-Cookie:
+              $ref: "#/components/headers/RefreshCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
   /api/v1/roles:
     get:
       tags:
@@ -433,6 +846,403 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts:
+    get:
+      tags:
+        - Cohorts
+      operationId: listCohorts
+      summary: List cohorts
+      description: >-
+        Lists cohorts visible to the caller. Requires `cohort:view` in the
+        system or a category context, or — when `course_id` is provided —
+        `course:enroll_manage` and `cohort:view` on that course (returning
+        visible system cohorts and visible cohorts in the course's category
+        chain). `include_hidden=true` reveals hidden cohorts only in contexts
+        where the caller holds `cohort:manage`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CohortScope"
+        - name: category_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: course_id
+          in: query
+          required: false
+          description: >-
+            When set, restricts results to cohorts eligible to be synced with
+            this course (system cohorts plus category cohorts in the course's
+            category and ancestor categories).
+          schema:
+            type: string
+            format: uuid
+        - name: include_hidden
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive substring filter on cohort name or ID number.
+          schema:
+            type: string
+            maxLength: 200
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of cohorts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CohortList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Cohorts
+      operationId: createCohort
+      summary: Create a cohort
+      description: >-
+        Requires `cohort:manage` in the system context (for `scope=system`) or
+        in the target category context (for `scope=category`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCohortRequest"
+      responses:
+        "201":
+          description: Cohort created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cohort"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+    get:
+      tags:
+        - Cohorts
+      operationId: getCohort
+      summary: Get a cohort
+      description: >-
+        Requires `cohort:view` in the cohort's context, or `cohort:manage` when
+        the cohort is hidden.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The cohort
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cohort"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Cohorts
+      operationId: updateCohort
+      summary: Update a cohort
+      description: >-
+        Requires `cohort:manage` in the cohort's context (and in the destination
+        context if `scope` or `category_id` changes). Moving a cohort out of a
+        category that has linked course syncs returns 409 (`cohort_in_use_by_sync`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCohortRequest"
+      responses:
+        "200":
+          description: Cohort updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cohort"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Cohorts
+      operationId: deleteCohort
+      summary: Delete a cohort
+      description: >-
+        Soft-deletes the cohort and removes all of its course cohort syncs.
+        After commit, enrolments created exclusively by those syncs are removed
+        (or reassigned if another linked cohort covers the user); manual and
+        self-enrol enrolments are never touched. Requires `cohort:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Cohort deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}/members:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+    get:
+      tags:
+        - Cohorts
+      operationId: listCohortMembers
+      summary: List members of a cohort
+      description: >-
+        Requires `cohort:view` in the cohort's context (or `cohort:manage` for
+        hidden cohorts). Respects each user's `email_visibility`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive substring filter on username, full name, or visible email.
+          schema:
+            type: string
+            maxLength: 200
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of cohort members
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CohortMemberList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Cohorts
+      operationId: addCohortMembers
+      summary: Add members to a cohort in bulk
+      description: >-
+        Requires `cohort:manage` in the cohort's context. Existing members are
+        idempotently skipped. After commit, newly added active members are
+        automatically enrolled into all courses synced with this cohort.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkCohortMembersRequest"
+      responses:
+        "200":
+          description: Members added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddCohortMembersResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}/members/remove:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+    post:
+      tags:
+        - Cohorts
+      operationId: removeCohortMembers
+      summary: Remove members from a cohort in bulk
+      description: >-
+        Requires `cohort:manage` in the cohort's context. After commit,
+        course enrolments created by this cohort's syncs are removed (or
+        reassigned if another synced cohort still covers the user); manual and
+        self-enrol enrolments are never removed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkCohortMembersRequest"
+      responses:
+        "200":
+          description: Members removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemoveCohortMembersResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}/members/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Cohorts
+      operationId: removeCohortMember
+      summary: Remove one member from a cohort
+      description: >-
+        Requires `cohort:manage` in the cohort's context. Triggers the same
+        post-commit course sync cleanup as bulk removal.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Member removed
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/cohorts/{id}/candidates:
+    parameters:
+      - $ref: "#/components/parameters/CohortId"
+    get:
+      tags:
+        - Cohorts
+      operationId: searchCohortCandidates
+      summary: Search active users eligible to join a cohort
+      description: >-
+        Requires `cohort:manage` in the cohort's context (does not require
+        system-wide `user:read`). Excludes suspended accounts and users already
+        in the cohort. Requires at least 2 characters in `q`, returns at most 20
+        users per page, respects `email_visibility`, and is rate-limited (429).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Required search query (at least 2 characters).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 20
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Matching candidate users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserCandidateList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -1134,6 +1944,177 @@ paths:
       responses:
         "204":
           description: Unenrolled
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/enrolments/candidates:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Enrolments
+      operationId: searchEnrollmentCandidates
+      summary: Search active users who can be enrolled into a course
+      description: >-
+        Requires `course:enroll_manage` on the course (does not require
+        system-wide `user:read`). Returns active, non-suspended users who are
+        not yet enrolled in the course. Requires at least 2 characters in `q`,
+        returns at most 20 users per page, respects `email_visibility`, and is
+        rate-limited per user and course (429).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Required search query on username, full name, or visible email (at least 2 characters).
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 20
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Matching candidate users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserCandidateList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/cohort-syncs:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Cohorts
+      operationId: listCourseCohortSyncs
+      summary: List cohorts synced to a course
+      description: Requires `course:enroll_manage` on the course.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Cohort sync links on this course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseCohortSyncList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Cohorts
+      operationId: createCourseCohortSync
+      summary: Link a cohort to a course (Cohort Sync Enrolment)
+      description: >-
+        Requires `course:enroll_manage` on the course and `cohort:view` (or
+        `cohort:manage` for hidden cohorts). System cohorts and category cohorts
+        in the course's category or an ancestor category are eligible. After
+        commit, all active members of the cohort who are not yet enrolled are
+        enrolled idempotently with `enrol_method = cohort_sync`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourseCohortSyncRequest"
+      responses:
+        "201":
+          description: Cohort sync created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseCohortSync"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/cohort-syncs/{syncId}:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: syncId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Cohorts
+      operationId: deleteCourseCohortSync
+      summary: Unlink a cohort sync from a course
+      description: >-
+        Requires `course:enroll_manage` on the course. Removes the sync link
+        and, after commit, unenrols only users enrolled via this sync (or
+        reassigns them if another cohort sync on this course still covers them).
+        Manual and self-enrol enrolments are never touched.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Cohort sync removed
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3296,6 +4277,13 @@ components:
       schema:
         type: string
         format: uuid
+    CohortId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     CourseId:
       name: id
       in: path
@@ -3504,14 +4492,38 @@ components:
         user:
           $ref: "#/components/schemas/User"
 
+    AuthMethod:
+      type: string
+      enum:
+        - manual
+        - nologin
+      description: >-
+        How the account signs in: `manual` with its password, `nologin` never.
+        Other methods (email self-registration, CAS, external database, LDAP, LTI,
+        OAuth 2, Shibboleth, web services) are not configured on this server.
+
+    EmailVisibility:
+      type: string
+      enum:
+        - course_participants
+        - hidden
+        - everyone
+      description: Who may see the account's email address.
+
     User:
       type: object
       required:
         - id
         - email
         - username
+        - first_name
+        - last_name
         - full_name
+        - auth_method
+        - suspended
         - is_active
+        - force_password_change
+        - email_visibility
         - created_at
         - updated_at
       properties:
@@ -3522,10 +4534,31 @@ components:
           type: string
         username:
           type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
         full_name:
           type: string
+          description: The first and last name, kept for older clients.
+        auth_method:
+          $ref: "#/components/schemas/AuthMethod"
+        suspended:
+          type: boolean
         is_active:
           type: boolean
+          description: Read-only; the opposite of `suspended`.
+        force_password_change:
+          type: boolean
+          description: The user must change their password before anything else.
+        email_visibility:
+          $ref: "#/components/schemas/EmailVisibility"
+        avatar_url:
+          type: string
+          description: Path of the user's picture, if they have one.
+        avatar_description:
+          type: string
+          description: Text alternative of the picture.
         created_at:
           type: string
           format: date-time
@@ -3533,25 +4566,92 @@ components:
           type: string
           format: date-time
 
+    UserProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - city
+        - country
+        - timezone
+        - preferred_language
+        - description
+        - first_name_phonetic
+        - last_name_phonetic
+        - middle_name
+        - alternate_name
+        - id_number
+        - institution
+        - department
+        - phone
+        - mobile_phone
+        - address
+        - interests
+      properties:
+        city:
+          type: string
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2 code, or empty.
+        timezone:
+          type: string
+          description: IANA time zone name, such as Asia/Jakarta, or UTC.
+        preferred_language:
+          $ref: "#/components/schemas/SiteLocale"
+        description:
+          type: string
+          description: Sanitized HTML.
+        first_name_phonetic:
+          type: string
+        last_name_phonetic:
+          type: string
+        middle_name:
+          type: string
+        alternate_name:
+          type: string
+        id_number:
+          type: string
+        institution:
+          type: string
+        department:
+          type: string
+        phone:
+          type: string
+        mobile_phone:
+          type: string
+        address:
+          type: string
+        interests:
+          type: array
+          items:
+            type: string
+
     UserDetail:
       allOf:
         - $ref: "#/components/schemas/User"
         - type: object
           required:
             - roles
+            - profile
           properties:
             roles:
               type: array
               items:
                 $ref: "#/components/schemas/RoleAssignment"
+            profile:
+              $ref: "#/components/schemas/UserProfile"
 
     MeResponse:
       allOf:
-        - $ref: "#/components/schemas/UserDetail"
+        - $ref: "#/components/schemas/User"
         - type: object
           required:
+            - roles
             - capabilities
           properties:
+            roles:
+              type: array
+              items:
+                $ref: "#/components/schemas/RoleAssignment"
             capabilities:
               type: array
               description: Capability keys granted in the system context.
@@ -3579,55 +4679,418 @@ components:
         offset:
           type: integer
 
+    ProfileFields:
+      type: object
+      description: >-
+        Profile fields a request may change; each one left out stays as it is.
+        `description` is HTML, of which only a safe subset is kept.
+      properties:
+        city:
+          type: string
+          maxLength: 120
+        country:
+          type: string
+          description: ISO 3166-1 alpha-2 code, or empty.
+          maxLength: 2
+        timezone:
+          type: string
+          maxLength: 64
+        preferred_language:
+          $ref: "#/components/schemas/SiteLocale"
+        description:
+          type: string
+        first_name_phonetic:
+          type: string
+          maxLength: 100
+        last_name_phonetic:
+          type: string
+          maxLength: 100
+        middle_name:
+          type: string
+          maxLength: 100
+        alternate_name:
+          type: string
+          maxLength: 100
+        institution:
+          type: string
+          maxLength: 255
+        department:
+          type: string
+          maxLength: 255
+        phone:
+          type: string
+          maxLength: 40
+        mobile_phone:
+          type: string
+          maxLength: 40
+        address:
+          type: string
+          maxLength: 255
+        interests:
+          type: array
+          description: Replaces the user's interests, in this order.
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 50
+
     CreateUserRequest:
+      allOf:
+        - $ref: "#/components/schemas/ProfileFields"
+        - type: object
+          required:
+            - email
+            - username
+            - first_name
+            - last_name
+          properties:
+            email:
+              type: string
+              maxLength: 254
+            username:
+              type: string
+              description: Stored in lower case. Letters, digits, dot, underscore and hyphen.
+              minLength: 3
+              maxLength: 64
+            first_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            last_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            auth_method:
+              $ref: "#/components/schemas/AuthMethod"
+            suspended:
+              type: boolean
+            password:
+              type: string
+              format: password
+              description: >-
+                Required unless `generate_password` is set or `auth_method` is
+                nologin.
+              minLength: 8
+              maxLength: 128
+            generate_password:
+              type: boolean
+              description: Make a random password; see `generated_password`.
+            notify_user:
+              type: boolean
+              description: >-
+                Email the new password to the user. Email delivery is not
+                configured yet, so nothing is sent; see `email_notified`.
+            force_password_change:
+              type: boolean
+            email_visibility:
+              $ref: "#/components/schemas/EmailVisibility"
+            avatar_description:
+              type: string
+              maxLength: 255
+            id_number:
+              type: string
+              maxLength: 255
+            role_slug:
+              type: string
+              description: Role to assign in the system context.
+
+    CreateUserResponse:
+      allOf:
+        - $ref: "#/components/schemas/UserDetail"
+        - type: object
+          required:
+            - email_notified
+          properties:
+            generated_password:
+              type: string
+              format: password
+              description: >-
+                The password made for `generate_password`. It is shown this once
+                and cannot be read again.
+            email_notified:
+              type: boolean
+              description: Whether the user was emailed; always false for now.
+
+    UpdateUserRequest:
+      allOf:
+        - $ref: "#/components/schemas/ProfileFields"
+        - type: object
+          description: Omitted fields are left unchanged.
+          properties:
+            email:
+              type: string
+              maxLength: 254
+            first_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            last_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            auth_method:
+              $ref: "#/components/schemas/AuthMethod"
+            suspended:
+              type: boolean
+            force_password_change:
+              type: boolean
+            email_visibility:
+              $ref: "#/components/schemas/EmailVisibility"
+            password:
+              type: string
+              format: password
+              minLength: 8
+              maxLength: 128
+            avatar_description:
+              type: string
+              maxLength: 255
+            id_number:
+              type: string
+              maxLength: 255
+
+    UpdateAccountProfileRequest:
+      allOf:
+        - $ref: "#/components/schemas/ProfileFields"
+        - type: object
+          description: Omitted fields are left unchanged.
+          properties:
+            first_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            last_name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            email_visibility:
+              $ref: "#/components/schemas/EmailVisibility"
+            avatar_description:
+              type: string
+              maxLength: 255
+
+    ChangePasswordRequest:
       type: object
       additionalProperties: false
       required:
-        - email
-        - username
-        - full_name
-        - password
+        - current_password
+        - new_password
       properties:
-        email:
+        current_password:
           type: string
-          maxLength: 254
-        username:
-          type: string
-          description: Stored in lower case. Letters, digits, dot, underscore and hyphen.
-          minLength: 3
-          maxLength: 64
-        full_name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        password:
+          format: password
+          maxLength: 128
+        new_password:
           type: string
           format: password
           minLength: 8
           maxLength: 128
-        role_slug:
-          type: string
-          description: Role to assign in the system context.
 
-    UpdateUserRequest:
+    UploadAvatarRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+
+    AvatarUploadResponse:
       type: object
       additionalProperties: false
-      description: Omitted fields are left unchanged.
+      required:
+        - avatar_url
+        - content_type
+        - file_size
       properties:
+        avatar_url:
+          type: string
+        content_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+
+    InterestList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+
+    UserImportUploadRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: UTF-8 CSV file (UTF-8 BOM tolerated), at most 2 MiB and 1,000 data rows.
+
+    UserImportPreviewStatus:
+      type: string
+      enum:
+        - valid
+        - error
+
+    UserImportPreviewRow:
+      type: object
+      additionalProperties: false
+      required:
+        - row_number
+        - username
+        - first_name
+        - last_name
+        - email
+        - role
+        - will_generate_password
+        - status
+      properties:
+        row_number:
+          type: integer
+          minimum: 2
+          description: 1-based line number in the uploaded CSV file (header is line 1).
+        username:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
         email:
           type: string
-          maxLength: 254
-        full_name:
+        role:
           type: string
-          minLength: 1
-          maxLength: 200
-        is_active:
+        cohort:
+          type: string
+        will_generate_password:
           type: boolean
-        password:
+          description: True when the row has an empty password and will receive a generated password on import.
+        status:
+          $ref: "#/components/schemas/UserImportPreviewStatus"
+        error_code:
+          type: string
+          description: Machine-readable error code when `status` is `error`.
+        message:
+          type: string
+          description: Human-readable reason when `status` is `error`.
+
+    UserImportPreviewResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - total_rows
+        - valid_rows
+        - error_rows
+        - rows
+      properties:
+        total_rows:
+          type: integer
+          minimum: 0
+        valid_rows:
+          type: integer
+          minimum: 0
+        error_rows:
+          type: integer
+          minimum: 0
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserImportPreviewRow"
+
+    UserImportRowStatus:
+      type: string
+      enum:
+        - created
+        - skipped
+        - failed
+
+    UserImportResultRow:
+      type: object
+      additionalProperties: false
+      required:
+        - row_number
+        - username
+        - first_name
+        - last_name
+        - email
+        - role
+        - status
+        - password_generated
+      properties:
+        row_number:
+          type: integer
+          minimum: 2
+          description: 1-based line number in the uploaded CSV file (header is line 1).
+        username:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        cohort:
+          type: string
+        status:
+          $ref: "#/components/schemas/UserImportRowStatus"
+        user_id:
+          type: string
+          format: uuid
+          description: Created user's UUID when `status` is `created`.
+        password_generated:
+          type: boolean
+          description: True when a strong random password was generated and `force_password_change` was enabled.
+        generated_password:
           type: string
           format: password
-          minLength: 8
-          maxLength: 128
+          description: >-
+            Generated plaintext password, returned once when `status` is `created`
+            and `password_generated` is true. Never stored or logged.
+        error_code:
+          type: string
+          description: Machine-readable reason code when `status` is `skipped` or `failed`.
+        message:
+          type: string
+          description: Human-readable reason when `status` is `skipped` or `failed`.
+
+    UserImportExecuteResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - total_rows
+        - created_rows
+        - skipped_rows
+        - failed_rows
+        - rows
+        - report_csv
+      properties:
+        total_rows:
+          type: integer
+          minimum: 0
+        created_rows:
+          type: integer
+          minimum: 0
+        skipped_rows:
+          type: integer
+          minimum: 0
+        failed_rows:
+          type: integer
+          minimum: 0
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserImportResultRow"
+        report_csv:
+          type: string
+          description: >-
+            Formula-injection-safe UTF-8 CSV report (with byte order mark) for
+            one-click download, including generated passwords shown once.
 
     Role:
       type: object
@@ -4105,9 +5568,11 @@ components:
       enum:
         - manual
         - self_enrol_key
+        - cohort_sync
       x-enum-varnames:
         - EnrolMethodManual
         - EnrolMethodSelfEnrolKey
+        - EnrolMethodCohortSync
 
     Participant:
       type: object
@@ -4116,7 +5581,6 @@ components:
         - id
         - username
         - full_name
-        - email
       properties:
         id:
           type: string
@@ -4127,6 +5591,12 @@ components:
           type: string
         email:
           type: string
+          description: >-
+            Left out when the user hides their email (`email_visibility` is
+            `hidden`), unless the caller is that user or holds `user:read`.
+        avatar_url:
+          type: string
+          description: Present when the user has a profile picture.
 
     Enrollment:
       type: object
@@ -4156,6 +5626,10 @@ components:
           $ref: "#/components/schemas/EnrollmentStatus"
         enrol_method:
           $ref: "#/components/schemas/EnrolMethod"
+        cohort_sync_id:
+          type: string
+          format: uuid
+          description: Present when `enrol_method` is `cohort_sync`.
         enrolled_by:
           type: string
           format: uuid
@@ -4218,6 +5692,351 @@ components:
         enrollment_key:
           type: string
           maxLength: 128
+
+    UserCandidate:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - full_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        full_name:
+          type: string
+        email:
+          type: string
+          description: >-
+            Left out unless `email_visibility` is `everyone`, the user is the
+            caller, or the caller holds `user:read` in the system context.
+        avatar_url:
+          type: string
+          description: Present when the user has a profile picture.
+
+    UserCandidateList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserCandidate"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CohortScope:
+      type: string
+      enum:
+        - system
+        - category
+      x-enum-varnames:
+        - CohortScopeSystem
+        - CohortScopeCategory
+
+    Cohort:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - scope
+        - visible
+        - member_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        id_number:
+          type: string
+          description: Unique identifier among active cohorts (case-insensitive); matches CSV `cohort` column.
+        description:
+          type: string
+          description: Sanitized HTML description.
+        scope:
+          $ref: "#/components/schemas/CohortScope"
+        category_id:
+          type: string
+          format: uuid
+          description: Present when `scope` is `category`.
+        visible:
+          type: boolean
+        member_count:
+          type: integer
+          format: int64
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CohortList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Cohort"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateCohortRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - scope
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        id_number:
+          type: string
+          maxLength: 100
+          description: Optional unique identifier used to match the CSV `cohort` column.
+        description:
+          type: string
+          maxLength: 10000
+          description: Optional HTML description (sanitized on write).
+        scope:
+          $ref: "#/components/schemas/CohortScope"
+        category_id:
+          type: string
+          format: uuid
+          description: Required when `scope` is `category`; must be omitted when `scope` is `system`.
+        visible:
+          type: boolean
+          default: true
+
+    UpdateCohortRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        id_number:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: null or empty string clears the ID number.
+        description:
+          type: string
+          maxLength: 10000
+        scope:
+          $ref: "#/components/schemas/CohortScope"
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Required when changing `scope` to `category`; null when changing `scope` to `system`.
+        visible:
+          type: boolean
+
+    CohortMember:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - username
+        - full_name
+        - is_active
+        - added_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        full_name:
+          type: string
+        email:
+          type: string
+          description: >-
+            Left out unless `email_visibility` is `everyone`, the user is the
+            caller, or the caller holds `user:read` in the system context.
+        avatar_url:
+          type: string
+          description: Present when the user has a profile picture.
+        is_active:
+          type: boolean
+        added_at:
+          type: string
+          format: date-time
+
+    CohortMemberList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CohortMember"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    BulkCohortMembersRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - user_ids
+      properties:
+        user_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+
+    AddCohortMembersResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - added_count
+        - already_member_count
+        - added_user_ids
+      properties:
+        added_count:
+          type: integer
+          minimum: 0
+        already_member_count:
+          type: integer
+          minimum: 0
+        added_user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    RemoveCohortMembersResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - removed_count
+        - removed_user_ids
+      properties:
+        removed_count:
+          type: integer
+          minimum: 0
+        removed_user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    CourseCohortSync:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - cohort_id
+        - cohort_name
+        - cohort_scope
+        - member_count
+        - role_slug
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        cohort_id:
+          type: string
+          format: uuid
+        cohort_name:
+          type: string
+        cohort_id_number:
+          type: string
+        cohort_scope:
+          $ref: "#/components/schemas/CohortScope"
+        cohort_category_id:
+          type: string
+          format: uuid
+        member_count:
+          type: integer
+          format: int64
+        role_slug:
+          $ref: "#/components/schemas/CourseRole"
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+
+    CourseCohortSyncList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourseCohortSync"
+
+    CreateCourseCohortSyncRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - cohort_id
+      properties:
+        cohort_id:
+          type: string
+          format: uuid
+        role_slug:
+          $ref: "#/components/schemas/CourseRole"
+          description: Defaults to `student`.
 
     ActivityKind:
       type: string

@@ -101,11 +101,14 @@ func TestResponseErrorHandler(t *testing.T) {
 		code   string
 	}{
 		{apperr.ErrValidation, http.StatusBadRequest, "validation_failed"},
+		{apperr.InvalidCode("too_many_rows", "too many rows", map[string]string{"file": "over limit"}), http.StatusBadRequest, "too_many_rows"},
 		{apperr.ErrUnauthorized, http.StatusUnauthorized, "unauthorized"},
 		{apperr.ErrForbidden, http.StatusForbidden, "forbidden"},
 		{apperr.ErrNotFound, http.StatusNotFound, "not_found"},
 		{apperr.ErrConflict, http.StatusConflict, "conflict"},
 		{apperr.ErrRateLimited, http.StatusTooManyRequests, "rate_limited"},
+		{apperr.Unauthorized("account_suspended", "suspended"), http.StatusUnauthorized, "account_suspended"},
+		{apperr.Forbidden("password_change_required", "change it"), http.StatusForbidden, "password_change_required"},
 		{errors.New("pq: relation users does not exist"), http.StatusInternalServerError, "internal"},
 	}
 

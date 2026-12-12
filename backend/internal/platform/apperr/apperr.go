@@ -25,10 +25,14 @@ var (
 	ErrRateLimited = errors.New("rate limited")
 )
 
-// ValidationError is an ErrValidation that names the offending fields. Its
-// reasons are shown to clients, so they must not contain internal details.
+// ValidationError is an ErrValidation that names the offending fields, and may
+// carry a specific client-facing Code and Message (for example when a CSV upload
+// exceeds the size or row limit). Its fields are shown to clients, so they must
+// not contain internal details.
 type ValidationError struct {
-	Fields map[string]string
+	Code    string
+	Message string
+	Fields  map[string]string
 }
 
 // Invalid returns a ValidationError for a single field.
@@ -36,7 +40,16 @@ func Invalid(field, reason string) error {
 	return &ValidationError{Fields: map[string]string{field: reason}}
 }
 
+// InvalidCode returns a ValidationError with a specific client-facing error code
+// and message, optionally naming offending fields.
+func InvalidCode(code, message string, fields map[string]string) error {
+	return &ValidationError{Code: code, Message: message, Fields: fields}
+}
+
 func (e *ValidationError) Error() string {
+	if e.Code != "" {
+		return fmt.Sprintf("%v: %s", ErrValidation, e.Code)
+	}
 	return fmt.Sprintf("%v: %v", ErrValidation, e.Fields)
 }
 
@@ -59,6 +72,31 @@ func (e *ConflictError) Error() string {
 }
 
 func (e *ConflictError) Unwrap() error { return ErrConflict }
+
+// DeniedError is an ErrUnauthorized or ErrForbidden that tells clients why,
+// such as a suspended account. Code and Message are shown to them, so they must
+// not contain internal details.
+type DeniedError struct {
+	Err     error
+	Code    string
+	Message string
+}
+
+// Unauthorized returns an ErrUnauthorized with a code for clients.
+func Unauthorized(code, message string) error {
+	return &DeniedError{Err: ErrUnauthorized, Code: code, Message: message}
+}
+
+// Forbidden returns an ErrForbidden with a code for clients.
+func Forbidden(code, message string) error {
+	return &DeniedError{Err: ErrForbidden, Code: code, Message: message}
+}
+
+func (e *DeniedError) Error() string {
+	return fmt.Sprintf("%v: %s", e.Err, e.Code)
+}
+
+func (e *DeniedError) Unwrap() error { return e.Err }
 
 // RateLimitedError is an ErrRateLimited that tells clients how long to wait.
 type RateLimitedError struct {
