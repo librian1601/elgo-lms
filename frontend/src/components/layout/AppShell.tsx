@@ -6,6 +6,7 @@ import { useMediaQuery, useUiStore } from '../../core/ui/index.ts'
 import { Button, cn } from '../ui/index.ts'
 import { ContextualSidebarContext } from './contextualSidebarContext.ts'
 import type { ContextualSidebarConfig } from './contextualSidebarContext.ts'
+import { SourceAttribution } from './SourceAttribution.tsx'
 import { TopNavBar } from './TopNavBar.tsx'
 
 export interface AppShellProps {
@@ -193,20 +194,38 @@ export function AppShell({ contextualSidebar }: AppShellProps) {
           )}
 
           {/* Main Workspace Area */}
-          <main id="app-main" className="min-w-0 flex-1">
-            {isHomeFullBleed ? (
-              <Outlet />
-            ) : (
-              <div
-                className={cn(
-                  'mx-auto w-full px-5 py-7 sm:px-8 sm:py-9',
-                  wideLayout ? 'max-w-6xl' : 'max-w-5xl',
-                )}
-              >
+          <div className="flex min-w-0 flex-1 flex-col">
+            <main
+              id="app-main"
+              className={cn('min-w-0 flex-1', isHomeFullBleed && 'flex flex-col')}
+            >
+              {isHomeFullBleed ? (
                 <Outlet />
-              </div>
+              ) : (
+                <div
+                  className={cn(
+                    'mx-auto w-full px-5 py-7 sm:px-8 sm:py-9',
+                    wideLayout ? 'max-w-6xl' : 'max-w-5xl',
+                  )}
+                >
+                  <Outlet />
+                </div>
+              )}
+            </main>
+
+            {!isHomeFullBleed && (
+              <footer className="mt-auto border-t border-border px-5 py-3.5 sm:px-8">
+                <div
+                  className={cn(
+                    'mx-auto flex w-full items-center justify-end text-xs text-text-muted',
+                    wideLayout ? 'max-w-6xl' : 'max-w-5xl',
+                  )}
+                >
+                  <SourceAttribution />
+                </div>
+              </footer>
             )}
-          </main>
+          </div>
         </div>
       </div>
     </ContextualSidebarContext.Provider>

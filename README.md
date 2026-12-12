@@ -90,3 +90,13 @@ For production Linux deployments with `systemd`, Caddy, or Nginx, see **[docs/DE
 - [System Architecture & Module Boundaries](docs/ARCHITECTURE.md)
 - [Product Specification](docs/PROJECT_SPEC.md)
 - [Realtime Exam Load Test Report](docs/LOADTEST_M4.md)
+
+## License
+
+`elgo-lms` is open-source software licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see the [LICENSE](./LICENSE) file for the full text.
+
+- **Free to use and adapt:** Schools, universities, educators, and communities are free to self-host, use, and modify `elgo-lms`.
+- **Network copyleft (AGPL-3.0 Section 13):** If you modify `elgo-lms` and run it as a network service (such as a web portal or SaaS), you must make the complete corresponding source code of your modifications available to users under the AGPL-3.0 license.
+- **Commercial / closed white-label licensing:** Organizations that require a proprietary or closed-source white-label license without AGPL-3.0 copyleft obligations may contact the repository owner.
+
+Copyright (C) 2026 librian1601

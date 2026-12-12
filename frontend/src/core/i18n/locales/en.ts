@@ -39,6 +39,9 @@ export const enMessages: TranslationDictionary = {
   'common.loadingActivity': 'Loading activity…',
   'common.loadingExam': 'Preparing exam…',
   'common.loadingThemeStudio': 'Loading theme studio…',
+  'common.poweredByPrefix': 'Powered by',
+  'common.sourceCodeLinkAria':
+    'elgo-lms source code on GitHub (AGPL-3.0 license, opens in a new tab)',
 
   // Form Pages & Unsaved Changes
   'formPage.back': 'Back',

@@ -12,6 +12,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { useHealthQuery } from '../../api/client.ts'
 import { CampusStudyDoodle } from '../../components/illustrations/index.ts'
+import { SourceAttribution } from '../../components/layout/SourceAttribution.tsx'
 import { StatusIndicator, cn } from '../../components/ui/index.ts'
 import { useAuthStore } from '../../core/auth/index.ts'
 import { useI18n } from '../../core/i18n/index.ts'
@@ -405,21 +406,33 @@ export function LandingPage() {
             <span>{theme.institution_tagline?.trim() || t('home.footerTagline')}</span>
           </div>
 
-          <div aria-live="polite" className="flex items-center gap-2">
-            <span>{t('home.serviceStatus')}</span>
-            {healthQuery.isPending ? (
-              <StatusIndicator label={t('home.statusChecking')} tone="neutral" variant="quiet" />
-            ) : healthQuery.isError ? (
-              <StatusIndicator label={t('home.statusUnavailable')} tone="warning" variant="quiet" />
-            ) : health !== undefined ? (
-              <StatusIndicator
-                label={
-                  health.status === 'ok' ? t('home.statusOperational') : t('home.statusDegraded')
-                }
-                tone={health.status === 'ok' ? 'success' : 'warning'}
-                variant={health.status === 'ok' ? 'quiet' : 'badge'}
-              />
-            ) : null}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div aria-live="polite" className="flex items-center gap-2">
+              <span>{t('home.serviceStatus')}</span>
+              {healthQuery.isPending ? (
+                <StatusIndicator label={t('home.statusChecking')} tone="neutral" variant="quiet" />
+              ) : healthQuery.isError ? (
+                <StatusIndicator
+                  label={t('home.statusUnavailable')}
+                  tone="warning"
+                  variant="quiet"
+                />
+              ) : health !== undefined ? (
+                <StatusIndicator
+                  label={
+                    health.status === 'ok' ? t('home.statusOperational') : t('home.statusDegraded')
+                  }
+                  tone={health.status === 'ok' ? 'success' : 'warning'}
+                  variant={health.status === 'ok' ? 'quiet' : 'badge'}
+                />
+              ) : null}
+            </div>
+
+            <span className="hidden text-border sm:inline" aria-hidden="true">
+              |
+            </span>
+
+            <SourceAttribution />
           </div>
         </div>
       </footer>

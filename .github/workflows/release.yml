@@ -78,6 +78,7 @@ jobs:
                 -o "${BUNDLE}/elgo-lms" ./cmd/server
             )
 
+            cp LICENSE "${BUNDLE}/LICENSE"
             cp README.md "${BUNDLE}/README.md"
             cp docs/DEPLOYMENT.md "${BUNDLE}/docs/DEPLOYMENT.md"
             cp -R deploy "${BUNDLE}/deploy"
