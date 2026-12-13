@@ -2624,6 +2624,495 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/media:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Activities
+      operationId: uploadCourseMedia
+      summary: Upload a safe inline raster image for course rich-text content
+      description: >-
+        Requires `activity:manage` or `course:edit` on the course. Accepts a PNG,
+        JPEG, or WebP image (up to 2 MiB and the course upload limit, at most
+        4096 pixels per side); SVG, GIF, and all other formats are rejected.
+        Returns a permanent `/api/v1/course-media/{uuid}.{ext}` URL allowed by
+        the server HTML sanitizer inside `<img src="...">`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Inline course media uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseMediaUpload"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/course-media/{filename}:
+    parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Activities
+      operationId: getCourseMedia
+      summary: Fetch a safe inline course media image
+      description: >-
+        Honors course visibility and access: open courses (published, public,
+        and visible) serve inline media to anonymous and signed-in callers;
+        non-open courses require an authenticated participant or course staff
+        member. Served with `X-Content-Type-Options: nosniff` and a sandboxing CSP.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The course media image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/folder/files:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Activities
+      operationId: listFolderFiles
+      summary: List files in a folder activity
+      description: >-
+        For participants and staff who may view the folder activity. Each file
+        includes a short-lived signed download URL.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Files of the folder in display order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderFileList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Activities
+      operationId: uploadFolderFiles
+      summary: Upload one or more files into a folder activity
+      description: >-
+        Requires `activity:manage` on the folder activity. Enforces the course
+        `max_upload_bytes` limit per file, up to 50 files and 100 MiB total per
+        folder.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        "201":
+          description: Uploaded folder files
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderFileList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/folder/files/{fileId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Activities
+      operationId: deleteFolderFile
+      summary: Delete a file from a folder activity
+      description: >-
+        Requires `activity:manage` on the folder activity. Removes the database
+        row, closes the position gap, and removes the object from storage after
+        commit.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Folder file deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/folder/files/reorder:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Activities
+      operationId: reorderFolderFiles
+      summary: Reorder files inside a folder activity
+      description: >-
+        Requires `activity:manage` on the folder activity. `file_ids` must list
+        every file in the folder exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderFolderFilesRequest"
+      responses:
+        "200":
+          description: Folder files in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderFileList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/folder/download-zip:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Activities
+      operationId: downloadFolderZip
+      summary: Stream all files in a folder activity as a ZIP archive
+      description: >-
+        For participants and staff who may view the folder activity. Streams a
+        ZIP archive directly without buffering all files in memory, sanitizing
+        every archive entry name against zip-slip path traversal and
+        deduplicating repeated filenames.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Streamed ZIP archive of all folder files
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/chapters:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Activities
+      operationId: listBookChapters
+      summary: List chapters of a book activity
+      description: >-
+        For participants and staff who may view the book activity. Callers
+        without `activity:manage` do not receive chapters marked `hidden = true`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Book chapters in display order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookChapterList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Activities
+      operationId: createBookChapter
+      summary: Append a chapter or sub-chapter to a book activity
+      description: >-
+        Requires `activity:manage` on the book activity. `content_html` is
+        sanitized with `platform/sanitize.HTML` before storage.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookChapterRequest"
+      responses:
+        "201":
+          description: Book chapter created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookChapter"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/chapters/{chapterId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: chapterId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Activities
+      operationId: updateBookChapter
+      summary: Update a book chapter
+      description: >-
+        Requires `activity:manage` on the book activity. When provided,
+        `content_html` is sanitized before storage.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBookChapterRequest"
+      responses:
+        "200":
+          description: Book chapter updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookChapter"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Activities
+      operationId: deleteBookChapter
+      summary: Delete a book chapter
+      description: >-
+        Requires `activity:manage` on the book activity. Removes the chapter and
+        closes the position gap.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Book chapter deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/chapters/reorder:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Activities
+      operationId: reorderBookChapters
+      summary: Reorder chapters of a book activity
+      description: >-
+        Requires `activity:manage` on the book activity. `chapter_ids` must list
+        every chapter of the book exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderBookChaptersRequest"
+      responses:
+        "200":
+          description: Book chapters in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookChapterList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{courseId}/sections/{sectionId}/assignments:
     parameters:
       - name: courseId
@@ -6592,11 +7081,17 @@ components:
         - page
         - assignment
         - quiz
+        - text_media
+        - folder
+        - book
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
         - ActivityKindAssignment
         - ActivityKindQuiz
+        - ActivityKindTextMedia
+        - ActivityKindFolder
+        - ActivityKindBook
 
     ResourceType:
       type: string
@@ -6685,12 +7180,209 @@ components:
           type: boolean
         resource:
           $ref: "#/components/schemas/ActivityResource"
+        text_media:
+          $ref: "#/components/schemas/ActivityTextMedia"
         created_at:
           type: string
           format: date-time
         updated_at:
           type: string
           format: date-time
+
+    ActivityTextMedia:
+      type: object
+      additionalProperties: false
+      required:
+        - content_html
+      properties:
+        content_html:
+          type: string
+          description: Sanitized HTML rendered inline inside the course section.
+
+    FolderFile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - original_filename
+        - content_type
+        - size_bytes
+        - position
+        - download_url
+        - download_expires_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        original_filename:
+          type: string
+        content_type:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+        position:
+          type: integer
+        download_url:
+          type: string
+          description: Short-lived signed download URL.
+        download_expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    FolderFileList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FolderFile"
+
+    ReorderFolderFilesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - file_ids
+      properties:
+        file_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    BookChapter:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - title
+        - content_html
+        - is_subchapter
+        - position
+        - hidden
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        content_html:
+          type: string
+        is_subchapter:
+          type: boolean
+        position:
+          type: integer
+        hidden:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    BookChapterList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookChapter"
+
+    CreateBookChapterRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content_html:
+          type: string
+          maxLength: 100000
+        is_subchapter:
+          type: boolean
+          default: false
+        hidden:
+          type: boolean
+          default: false
+
+    UpdateBookChapterRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content_html:
+          type: string
+          maxLength: 100000
+        is_subchapter:
+          type: boolean
+        hidden:
+          type: boolean
+
+    ReorderBookChaptersRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - chapter_ids
+      properties:
+        chapter_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    CourseMediaUpload:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - url
+        - content_type
+        - file_size
+        - width
+        - height
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: Permanent relative URL (`/api/v1/course-media/{uuid}.{ext}`).
+        content_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+        width:
+          type: integer
+        height:
+          type: integer
 
     ActivityDetail:
       allOf:
@@ -6699,6 +7391,14 @@ components:
           properties:
             page:
               $ref: "#/components/schemas/ActivityPage"
+            folder_files:
+              type: array
+              items:
+                $ref: "#/components/schemas/FolderFile"
+            book_chapters:
+              type: array
+              items:
+                $ref: "#/components/schemas/BookChapter"
             download_url:
               type: string
               description: >-
@@ -6724,7 +7424,8 @@ components:
       additionalProperties: false
       description: >-
         A `resource` requires `external_url` and takes no page fields; a `page`
-        takes no `external_url`.
+        takes no `external_url`; `text_media` stores sanitized HTML `body`;
+        `folder` and `book` take only title, summary, and visibility.
       required:
         - kind
         - title
@@ -6734,9 +7435,15 @@ components:
           enum:
             - page
             - resource
+            - text_media
+            - folder
+            - book
           x-enum-varnames:
             - CreateActivityKindPage
             - CreateActivityKindResource
+            - CreateActivityKindTextMedia
+            - CreateActivityKindFolder
+            - CreateActivityKindBook
         title:
           type: string
           minLength: 1

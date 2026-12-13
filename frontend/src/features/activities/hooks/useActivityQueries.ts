@@ -9,11 +9,17 @@ import type {
   Activity,
   ActivityList,
   ActivityModuleList,
+  BookChapter,
+  BookChapterList,
   CreateActivityRequest,
   CreateAssignmentRequest,
+  CreateBookChapterRequest,
+  FolderFile,
+  FolderFileList,
   NewFileActivity,
   UpdateActivityRequest,
   UpdateAssignmentRequest,
+  UpdateBookChapterRequest,
 } from '../types.ts'
 
 /** Download URLs live five minutes; screens that show one refresh it before. */
@@ -24,6 +30,8 @@ export const activityKeys = {
   list: (courseId: string) => [...courseKeys.courses, 'activities', courseId] as const,
   detail: (activityId: string) => ['activities', 'detail', activityId] as const,
   assignment: (assignmentId: string) => ['assignments', 'detail', assignmentId] as const,
+  folderFiles: (activityId: string) => ['activities', 'folder-files', activityId] as const,
+  bookChapters: (activityId: string) => ['activities', 'book-chapters', activityId] as const,
   modules: (viewer: string | null) => ['activities', 'modules', viewer] as const,
 }
 
@@ -188,6 +196,121 @@ export function useActivityMutations(courseId: string) {
         )
       },
       onSettled: refreshList,
+    }),
+  }
+}
+
+export function useFolderFilesQuery(
+  activityId: string,
+  initialFiles?: readonly FolderFile[],
+  enabled = true,
+) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...activityKeys.folderFiles(activityId), viewer],
+    queryFn: ({ signal }) => api.listFolderFiles(activityId, signal),
+    enabled: enabled && viewer !== null,
+    initialData:
+      initialFiles !== undefined ? { items: [...initialFiles] } : undefined,
+    // Refresh short-lived signed download URLs before they expire.
+    refetchInterval: (query) =>
+      (query.state.data?.items.length ?? 0) > 0 ? DOWNLOAD_REFRESH_MS : false,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+}
+
+export function useFolderFileMutations(activityId: string) {
+  const client = useQueryClient()
+  const filesKey = activityKeys.folderFiles(activityId)
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: filesKey }),
+      client.invalidateQueries({ queryKey: activityKeys.detail(activityId) }),
+    ])
+
+  return {
+    upload: useMutation({
+      mutationFn: (files: readonly File[]) => api.uploadFolderFiles(activityId, files),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (fileId: string) => api.deleteFolderFile(activityId, fileId),
+      onSuccess: refresh,
+    }),
+    reorder: useMutation({
+      mutationFn: (ordered: readonly FolderFile[]) =>
+        api.reorderFolderFiles(activityId, { file_ids: ordered.map((file) => file.id) }),
+      onMutate: async (ordered) => {
+        await client.cancelQueries({ queryKey: filesKey })
+        const nextItems = ordered.map((file, position) => ({ ...file, position }))
+        client.setQueriesData<FolderFileList>({ queryKey: filesKey }, () => ({
+          items: nextItems,
+        }))
+      },
+      onSettled: refresh,
+    }),
+  }
+}
+
+export function useBookChaptersQuery(
+  activityId: string,
+  initialChapters?: readonly BookChapter[],
+  enabled = true,
+) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...activityKeys.bookChapters(activityId), viewer],
+    queryFn: ({ signal }) => api.listBookChapters(activityId, signal),
+    enabled: enabled && viewer !== null,
+    initialData:
+      initialChapters !== undefined ? { items: [...initialChapters] } : undefined,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+}
+
+export function useBookChapterMutations(activityId: string) {
+  const client = useQueryClient()
+  const chaptersKey = activityKeys.bookChapters(activityId)
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: chaptersKey }),
+      client.invalidateQueries({ queryKey: activityKeys.detail(activityId) }),
+    ])
+
+  return {
+    create: useMutation({
+      mutationFn: (body: CreateBookChapterRequest) => api.createBookChapter(activityId, body),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({
+        chapterId,
+        body,
+      }: {
+        readonly chapterId: string
+        readonly body: UpdateBookChapterRequest
+      }) => api.updateBookChapter(activityId, chapterId, body),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (chapterId: string) => api.deleteBookChapter(activityId, chapterId),
+      onSuccess: refresh,
+    }),
+    reorder: useMutation({
+      mutationFn: (ordered: readonly BookChapter[]) =>
+        api.reorderBookChapters(activityId, {
+          chapter_ids: ordered.map((chapter) => chapter.id),
+        }),
+      onMutate: async (ordered) => {
+        await client.cancelQueries({ queryKey: chaptersKey })
+        const nextItems = ordered.map((chapter, position) => ({ ...chapter, position }))
+        client.setQueriesData<BookChapterList>({ queryKey: chaptersKey }, () => ({
+          items: nextItems,
+        }))
+      },
+      onSettled: refresh,
     }),
   }
 }

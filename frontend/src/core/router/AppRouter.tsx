@@ -104,6 +104,11 @@ const ActivityEditPage = lazy(async () => {
   return { default: module.ActivityEditPage }
 })
 
+const BookChapterFormPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/BookChapterFormPage.tsx')
+  return { default: module.BookChapterFormPage }
+})
+
 const SubmissionGradePage = lazy(async () => {
   const module = await import('../../features/activities/pages/SubmissionGradePage.tsx')
   return { default: module.SubmissionGradePage }
@@ -438,6 +443,22 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <ActivityEditPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/chapters/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <BookChapterFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/chapters/:chapterId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <BookChapterFormPage />
               </Suspense>
             }
           />

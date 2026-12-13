@@ -1,10 +1,21 @@
+import { ChevronDown, ChevronUp, File, X } from 'lucide-react'
+import { useCallback, useState } from 'react'
 import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
-import { Checkbox, FileInput, Input, Select, Textarea } from '../../../components/ui/index.ts'
+import { Button, Checkbox, FileInput, Input, Select, Textarea } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { QuizSettingsFields } from '../../quizzes/components/QuizSettingsFields.tsx'
+import { uploadCourseMedia } from '../api.ts'
 import type { SubmissionType } from '../types.ts'
 import type { ActivityDraft } from '../utils/draft.ts'
-import { getSubmissionTypeLabel } from '../utils/format.ts'
+import {
+  effectiveFolderPerFileLimit,
+  MAX_FOLDER_FILES,
+  MAX_FOLDER_TOTAL_BYTES,
+  MAX_FOLDER_UPLOAD_BATCH,
+  validateFolderUploadBatch,
+} from '../utils/folderFiles.ts'
+import { formatBytes, getSubmissionTypeLabel } from '../utils/format.ts'
+import { MultiFileDropzone } from './MultiFileDropzone.tsx'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -16,10 +27,34 @@ export interface ActivityFieldsProps {
   readonly errors: Readonly<Record<string, string>>
   /** An existing file cannot be replaced, so editing hides the picker. */
   readonly editing: boolean
+  /** Enables safe inline image uploads inside rich text editors. */
+  readonly courseId?: string
+  /** Course-level per-file upload limit from course settings. */
+  readonly courseMaxUploadBytes?: number
 }
 
-export function ActivityFields({ draft, onChange, errors, editing }: ActivityFieldsProps) {
-  const { t } = useI18n()
+export function ActivityFields({
+  draft,
+  onChange,
+  errors,
+  editing,
+  courseId,
+  courseMaxUploadBytes,
+}: ActivityFieldsProps) {
+  const { t, locale } = useI18n()
+
+  const handleImageUpload = useCallback(
+    async (file: File): Promise<{ readonly url: string }> => {
+      if (courseId === undefined) {
+        throw new Error('Course context missing')
+      }
+      const uploaded = await uploadCourseMedia(courseId, file)
+      return { url: uploaded.url }
+    },
+    [courseId],
+  )
+  const imageUploadHandler = courseId !== undefined ? handleImageUpload : undefined
+  const perFileLimit = effectiveFolderPerFileLimit(courseMaxUploadBytes)
 
   return (
     <>
@@ -27,7 +62,11 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
         <FileInput
           label={t('activity.field.file')}
           name="file"
-          hint={t('activity.field.fileHint')}
+          hint={
+            courseMaxUploadBytes !== undefined
+              ? t('submission.fileHint', { size: formatBytes(perFileLimit, locale) })
+              : t('activity.field.fileHint')
+          }
           error={errors['file']}
           onFileChange={(file) =>
             onChange(
@@ -47,6 +86,7 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
         name="title"
         value={draft.title}
         onChange={(event) => onChange({ title: event.target.value })}
+        hint={draft.type === 'text_media' ? t('activity.field.textMediaTitleHint') : undefined}
         error={errors['title']}
         maxLength={200}
         autoComplete="off"
@@ -70,15 +110,29 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
         />
       )}
 
-      <Textarea
-        label={t('activity.field.summary')}
-        name="summary"
-        rows={3}
-        value={draft.summary}
-        onChange={(event) => onChange({ summary: event.target.value })}
-        error={errors['summary']}
-        maxLength={10000}
-      />
+      {draft.type !== 'text_media' && (
+        <Textarea
+          label={t('activity.field.summary')}
+          name="summary"
+          rows={3}
+          value={draft.summary}
+          onChange={(event) => onChange({ summary: event.target.value })}
+          error={errors['summary']}
+          maxLength={10000}
+        />
+      )}
+
+      {draft.type === 'text_media' && (
+        <RichTextEditor
+          label={t('activity.field.textMediaBody')}
+          value={draft.body}
+          onChange={(body) => onChange({ body })}
+          placeholder={t('activity.field.textMediaBodyPlaceholder')}
+          error={errors['body']}
+          onImageUpload={imageUploadHandler}
+          imageMaxBytes={courseMaxUploadBytes}
+        />
+      )}
 
       {draft.type === 'page' &&
         (draft.contentFormat === 'html' ? (
@@ -88,6 +142,8 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
             onChange={(body) => onChange({ body })}
             placeholder={t('activity.field.bodyPlaceholder')}
             error={errors['body'] ?? errors['content_format']}
+            onImageUpload={imageUploadHandler}
+            imageMaxBytes={courseMaxUploadBytes}
           />
         ) : (
           // Pages written before the editor stay Markdown: converting them
@@ -103,6 +159,15 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
             maxLength={100000}
           />
         ))}
+
+      {draft.type === 'folder' && !editing && (
+        <FolderStagedFilesField
+          files={draft.folderFiles}
+          perFileLimit={perFileLimit}
+          serverError={errors['file']}
+          onChange={(folderFiles) => onChange({ folderFiles })}
+        />
+      )}
 
       {draft.type === 'assignment' && (
         <AssignmentFields draft={draft} onChange={onChange} errors={errors} />
@@ -122,6 +187,156 @@ export function ActivityFields({ draft, onChange, errors, editing }: ActivityFie
         onChange={(event) => onChange({ isVisible: event.target.checked })}
       />
     </>
+  )
+}
+
+interface FolderStagedFilesFieldProps {
+  readonly files: readonly File[]
+  readonly perFileLimit: number
+  readonly serverError?: string
+  readonly onChange: (files: readonly File[]) => void
+}
+
+function FolderStagedFilesField({
+  files,
+  perFileLimit,
+  serverError,
+  onChange,
+}: FolderStagedFilesFieldProps) {
+  const { t, locale } = useI18n()
+  const [localError, setLocalError] = useState<string | undefined>(undefined)
+
+  const handleAdd = (incoming: readonly File[]) => {
+    const existingBytes = files.reduce((sum, item) => sum + item.size, 0)
+    const problem = validateFolderUploadBatch(incoming, {
+      existingCount: files.length,
+      existingBytes,
+      perFileLimitBytes: perFileLimit,
+    })
+    if (problem !== null) {
+      switch (problem.kind) {
+        case 'batch_limit':
+          setLocalError(t('activity.folder.errBatchLimit', { max: problem.max }))
+          return
+        case 'max_files':
+          setLocalError(t('activity.folder.errMaxFiles', { max: problem.max }))
+          return
+        case 'empty_file':
+          setLocalError(t('activity.folder.errEmptyFile', { name: problem.name }))
+          return
+        case 'too_large':
+          setLocalError(
+            t('activity.folder.errTooLarge', {
+              name: problem.name,
+              limit: formatBytes(problem.limit, locale),
+            }),
+          )
+          return
+        case 'max_total':
+          setLocalError(
+            t('activity.folder.errMaxTotal', {
+              limit: formatBytes(problem.limit, locale),
+            }),
+          )
+          return
+      }
+    }
+    setLocalError(undefined)
+    onChange([...files, ...incoming])
+  }
+
+  const move = (index: number, offset: -1 | 1) => {
+    const next = [...files]
+    const current = next[index]
+    const target = next[index + offset]
+    if (current === undefined || target === undefined) {
+      return
+    }
+    next[index] = target
+    next[index + offset] = current
+    onChange(next)
+  }
+
+  const remove = (index: number) => {
+    onChange(files.filter((_, i) => i !== index))
+    setLocalError(undefined)
+  }
+
+  return (
+    <div className="space-y-3">
+      <MultiFileDropzone
+        label={t('activity.field.folderFiles')}
+        prompt={t('activity.folder.dropPrompt')}
+        chooseLabel={t('activity.folder.chooseFiles')}
+        hint={`${t('activity.field.folderFilesHint')} ${t('activity.folder.limitHint', {
+          perFile: formatBytes(perFileLimit, locale),
+          maxBatch: MAX_FOLDER_UPLOAD_BATCH,
+          maxFiles: MAX_FOLDER_FILES,
+          maxTotal: formatBytes(MAX_FOLDER_TOTAL_BYTES, locale),
+        })}`}
+        error={localError ?? serverError}
+        onFiles={handleAdd}
+      />
+
+      {files.length > 0 && (
+        <div className="space-y-2 border-t border-border pt-3">
+          <p className="text-xs font-medium text-text-muted">
+            {t('activity.folder.stagedHeading', { count: files.length })}
+          </p>
+          <ul className="divide-y divide-border">
+            {files.map((file, index) => (
+              <li
+                key={`${file.name}:${file.size}:${index}`}
+                className="flex items-center gap-3 py-2 text-sm"
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-surface-muted text-text-muted"
+                >
+                  <File className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p translate="no" className="truncate font-medium text-foreground">
+                    {file.name}
+                  </p>
+                  <p className="font-mono text-xs tabular-nums text-text-muted">
+                    {formatBytes(file.size, locale)}
+                  </p>
+                </div>
+                <div className="flex items-center">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={index === 0}
+                    aria-label={t('activity.folder.moveUp', { name: file.name })}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={index === files.length - 1}
+                    aria-label={t('activity.folder.moveDown', { name: file.name })}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost-danger"
+                    size="sm"
+                    aria-label={t('activity.folder.removeStaged', { name: file.name })}
+                    onClick={() => remove(index)}
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   )
 }
 

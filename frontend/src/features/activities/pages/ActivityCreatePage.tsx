@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { RadioGroup } from '../../../components/ui/index.ts'
@@ -9,17 +10,24 @@ import { FormPageUnavailable } from '../../courses/components/FormPageUnavailabl
 import type { Section } from '../../courses/types.ts'
 import { hasChanges } from '../../courses/utils/changes.ts'
 import { courseCrumb, courseRoute } from '../../courses/utils/routes.ts'
+import { uploadFolderFiles } from '../api.ts'
 import { FRONTEND_MODULE_REGISTRY, isActivityModuleKey } from '../chooser/chooserLogic.ts'
 import type { ActivityModuleKey } from '../chooser/chooserLogic.ts'
 import { ActivityFields } from '../components/ActivityFields.tsx'
 import { useActivityManagedCourse } from '../hooks/useActivityFormAccess.ts'
-import { useActivityMutations } from '../hooks/useActivityQueries.ts'
+import { activityKeys, useActivityMutations } from '../hooks/useActivityQueries.ts'
 import { EMPTY_DRAFT, toNewActivity } from '../utils/draft.ts'
 import type { ActivityDraft, DraftType } from '../utils/draft.ts'
-import { activityRoute } from '../utils/format.ts'
+import {
+  effectiveFolderPerFileLimit,
+  MAX_FOLDER_UPLOAD_BATCH,
+  validateFolderUploadBatch,
+} from '../utils/folderFiles.ts'
+import { activityRoute, formatBytes, invalidField } from '../utils/format.ts'
 
 interface ActivityCreateFormProps {
   readonly courseId: string
+  readonly courseMaxUploadBytes: number
   readonly section: Section
   readonly initialType: ActivityModuleKey | null
   readonly title: string
@@ -28,13 +36,16 @@ interface ActivityCreateFormProps {
 
 function ActivityCreateForm({
   courseId,
+  courseMaxUploadBytes,
   section,
   initialType,
   title,
   breadcrumbs,
 }: ActivityCreateFormProps) {
   const { t, locale } = useI18n()
+  const queryClient = useQueryClient()
   const { create } = useActivityMutations(courseId)
+  const createdFolderIdRef = useRef<string | null>(null)
   const initialDraft = useMemo<ActivityDraft>(
     () => ({ ...EMPTY_DRAFT, type: initialType ?? EMPTY_DRAFT.type }),
     [initialType],
@@ -60,6 +71,21 @@ function ActivityCreateForm({
       hint: t('activity.create.optPageHint'),
     },
     {
+      value: 'text_media',
+      label: t('activity.create.optTextMediaLabel'),
+      hint: t('activity.create.optTextMediaHint'),
+    },
+    {
+      value: 'folder',
+      label: t('activity.create.optFolderLabel'),
+      hint: t('activity.create.optFolderHint'),
+    },
+    {
+      value: 'book',
+      label: t('activity.create.optBookLabel'),
+      hint: t('activity.create.optBookHint'),
+    },
+    {
       value: 'assignment',
       label: t('activity.create.optAssignmentLabel'),
       hint: t('activity.create.optAssignmentHint'),
@@ -75,19 +101,73 @@ function ActivityCreateForm({
     file: t('activity.create.submitFile'),
     url: t('activity.create.submitUrl'),
     page: t('activity.create.submitPage'),
+    text_media: t('activity.create.submitTextMedia'),
+    folder: t('activity.create.submitFolder'),
+    book: t('activity.create.submitBook'),
     assignment: t('activity.create.submitAssignment'),
     quiz: t('activity.create.submitQuiz'),
   }
 
   const submit = async (): Promise<string> => {
-    const id = await create.mutateAsync({
-      sectionId: section.id,
-      input: toNewActivity(draft, locale),
-    })
-    // Straight to the new activity: a quiz picks its questions there, and
-    // everything else can be checked as participants will see it.
+    if (draft.type === 'folder' && draft.folderFiles.length > 0) {
+      const perFileLimit = effectiveFolderPerFileLimit(courseMaxUploadBytes)
+      const problem = validateFolderUploadBatch(draft.folderFiles, {
+        existingCount: 0,
+        existingBytes: 0,
+        perFileLimitBytes: perFileLimit,
+      })
+      if (problem !== null) {
+        const message =
+          problem.kind === 'batch_limit'
+            ? t('activity.folder.errBatchLimit', { max: problem.max })
+            : problem.kind === 'max_files'
+              ? t('activity.folder.errMaxFiles', { max: problem.max })
+              : problem.kind === 'empty_file'
+                ? t('activity.folder.errEmptyFile', { name: problem.name })
+                : problem.kind === 'too_large'
+                  ? t('activity.folder.errTooLarge', {
+                      name: problem.name,
+                      limit: formatBytes(problem.limit, locale),
+                    })
+                  : t('activity.folder.errMaxTotal', {
+                      limit: formatBytes(problem.limit, locale),
+                    })
+        throw invalidField('file', message)
+      }
+    }
+
+    let id = draft.type === 'folder' ? createdFolderIdRef.current : null
+    if (id === null) {
+      id = await create.mutateAsync({
+        sectionId: section.id,
+        input: toNewActivity(draft, locale, courseMaxUploadBytes),
+      })
+      if (draft.type === 'folder') {
+        createdFolderIdRef.current = id
+      }
+    }
+
+    if (draft.type === 'folder' && draft.folderFiles.length > 0) {
+      // Upload staged files in server-capped batches so large multi-file drops work seamlessly.
+      for (let start = 0; start < draft.folderFiles.length; start += MAX_FOLDER_UPLOAD_BATCH) {
+        await uploadFolderFiles(id, draft.folderFiles.slice(start, start + MAX_FOLDER_UPLOAD_BATCH))
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: activityKeys.folderFiles(id) }),
+        queryClient.invalidateQueries({ queryKey: activityKeys.detail(id) }),
+      ])
+    }
+
+    // Text and media areas live inline inside the course section; return straight
+    // to the workspace so the author immediately sees it in place.
+    if (draft.type === 'text_media') {
+      return courseRoute(courseId)
+    }
     return activityRoute({ course_id: courseId, id })
   }
+
+  const isUploading =
+    draft.type === 'file' || (draft.type === 'folder' && draft.folderFiles.length > 0)
 
   return (
     <FormPage
@@ -98,7 +178,7 @@ function ActivityCreateForm({
       width="wide"
       isDirty={hasChanges(draft, initialDraft)}
       submitLabel={submitLabels[draft.type]}
-      pendingLabel={draft.type === 'file' ? t('activity.create.uploading') : t('common.saving')}
+      pendingLabel={isUploading ? t('activity.create.uploading') : t('common.saving')}
       errorByStatus={{ 403: t('activity.create.forbidden') }}
       onSubmit={submit}
     >
@@ -110,12 +190,19 @@ function ActivityCreateForm({
               name="type"
               value={draft.type}
               options={typeOptions}
-              // The picker is remounted per type, so a chosen file is forgotten too.
-              onChange={(type) => change({ type, file: null })}
+              // The picker is remounted per type, so chosen files are cleared too.
+              onChange={(type) => change({ type, file: null, folderFiles: EMPTY_DRAFT.folderFiles })}
             />
           )}
           <div className={initialType === null ? 'space-y-5 border-t border-border pt-6' : 'space-y-5'}>
-            <ActivityFields draft={draft} onChange={change} errors={errors} editing={false} />
+            <ActivityFields
+              draft={draft}
+              onChange={change}
+              errors={errors}
+              editing={false}
+              courseId={courseId}
+              courseMaxUploadBytes={courseMaxUploadBytes}
+            />
           </div>
         </>
       )}
@@ -181,6 +268,7 @@ export function ActivityCreatePage() {
     <ActivityCreateForm
       key={`${course.id}:${section.id}:${initialType ?? 'any'}`}
       courseId={course.id}
+      courseMaxUploadBytes={course.max_upload_bytes}
       section={section}
       initialType={initialType}
       title={title}

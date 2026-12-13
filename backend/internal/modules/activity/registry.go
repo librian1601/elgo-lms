@@ -19,15 +19,17 @@ const (
 
 // Canonical module type keys for active Activity Chooser entries.
 // Only modules that are fully implemented end-to-end are registered in
-// defaultModules. Future waves (M6B-03: text_media, folder, book; M6B-04:
-// forum, choice, attendance) register here once their migrations and full
-// flows ship.
+// defaultModules. Wave 1A (M6B-03) adds text_media, folder, and book; future
+// waves (M6B-04: forum, choice, attendance) register here once they ship.
 const (
 	ModuleTypeAssignment = "assignment"
 	ModuleTypeQuiz       = "quiz"
 	ModuleTypeFile       = "file"
 	ModuleTypePage       = "page"
 	ModuleTypeURL        = "url"
+	ModuleTypeTextMedia  = "text_media"
+	ModuleTypeFolder     = "folder"
+	ModuleTypeBook       = "book"
 )
 
 // ModuleDefinition describes one registered activity or resource module.
@@ -208,6 +210,39 @@ var defaultModules = []ModuleDefinition{
 		NameKey:            "activity.module.url.name",
 		DescriptionKey:     "activity.module.url.description",
 		TipsKey:            "activity.module.url.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeTextMedia,
+		Kind:               KindTextMedia,
+		Category:           ModuleCategoryResource,
+		DefaultOrder:       60,
+		NameKey:            "activity.module.text_media.name",
+		DescriptionKey:     "activity.module.text_media.description",
+		TipsKey:            "activity.module.text_media.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeFolder,
+		Kind:               KindFolder,
+		Category:           ModuleCategoryResource,
+		DefaultOrder:       70,
+		NameKey:            "activity.module.folder.name",
+		DescriptionKey:     "activity.module.folder.description",
+		TipsKey:            "activity.module.folder.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeBook,
+		Kind:               KindBook,
+		Category:           ModuleCategoryResource,
+		DefaultOrder:       80,
+		NameKey:            "activity.module.book.name",
+		DescriptionKey:     "activity.module.book.description",
+		TipsKey:            "activity.module.book.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          true,
 	},

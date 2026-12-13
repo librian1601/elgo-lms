@@ -14,6 +14,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/sanitize"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
@@ -49,6 +50,30 @@ type Querier interface {
 	ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error)
 	StarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error
 	UnstarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error
+
+	CreateTextMedia(ctx context.Context, tm TextMedia) (TextMedia, error)
+	GetTextMedia(ctx context.Context, activityID uuid.UUID) (TextMedia, error)
+	ListCourseTextMedia(ctx context.Context, courseID uuid.UUID) ([]TextMedia, error)
+	UpdateTextMedia(ctx context.Context, tm TextMedia) (TextMedia, error)
+
+	LockFolder(ctx context.Context, activityID uuid.UUID) error
+	CreateFolderFile(ctx context.Context, file FolderFile) (FolderFile, error)
+	ListFolderFiles(ctx context.Context, activityID uuid.UUID) ([]FolderFile, error)
+	DeleteFolderFile(ctx context.Context, activityID, fileID uuid.UUID) (FolderFile, error)
+	CloseFolderFileGap(ctx context.Context, activityID uuid.UUID, removedPosition int32) error
+	ReorderFolderFiles(ctx context.Context, activityID uuid.UUID, fileIDs []uuid.UUID) error
+
+	LockBook(ctx context.Context, activityID uuid.UUID) error
+	CreateBookChapter(ctx context.Context, ch BookChapter) (BookChapter, error)
+	ListBookChapters(ctx context.Context, activityID uuid.UUID) ([]BookChapter, error)
+	LockBookChapter(ctx context.Context, activityID, chapterID uuid.UUID) (BookChapter, error)
+	UpdateBookChapter(ctx context.Context, ch BookChapter) (BookChapter, error)
+	DeleteBookChapter(ctx context.Context, activityID, chapterID uuid.UUID) (BookChapter, error)
+	CloseBookChapterGap(ctx context.Context, activityID uuid.UUID, removedPosition int32) error
+	ReorderBookChapters(ctx context.Context, activityID uuid.UUID, chapterIDs []uuid.UUID) error
+
+	CreateCourseMedia(ctx context.Context, media CourseMedia) (CourseMedia, error)
+	GetCourseMediaByFilename(ctx context.Context, filename string) (CourseMedia, error)
 }
 
 // Store is a Querier that can also run transactions.
@@ -70,11 +95,14 @@ type Courses interface {
 	CourseSections(ctx context.Context, courseID uuid.UUID) ([]Section, error)
 	// CourseMaxUploadBytes returns the course's maximum upload size in bytes.
 	CourseMaxUploadBytes(ctx context.Context, courseID uuid.UUID) (int64, error)
+	// IsCourseOpen reports whether a live course is published, public, and visible.
+	IsCourseOpen(ctx context.Context, courseID uuid.UUID) (bool, error)
 }
 
 // Files is the part of storage.Store this module uses.
 type Files interface {
 	Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) (storage.ObjectInfo, error)
+	Open(ctx context.Context, key string) (io.ReadCloser, storage.ObjectInfo, error)
 	Delete(ctx context.Context, key string) error
 	SignDownloadURL(key string, filename string, ttl time.Duration) (string, error)
 }
@@ -311,7 +339,8 @@ func (s *Service) ListActivities(ctx context.Context, userID, courseID uuid.UUID
 	return items, nil
 }
 
-// items adds the resource details to a list of activities of one course.
+// items adds the resource and inline text_media details to a list of activities
+// of one course.
 func (s *Service) items(ctx context.Context, courseID uuid.UUID, activities []Activity) ([]Item, error) {
 	resources, err := s.store.ListCourseResources(ctx, courseID)
 	if err != nil {
@@ -321,11 +350,22 @@ func (s *Service) items(ctx context.Context, courseID uuid.UUID, activities []Ac
 	for _, resource := range resources {
 		byActivity[resource.ActivityID] = resource
 	}
+	textMedias, err := s.store.ListCourseTextMedia(ctx, courseID)
+	if err != nil {
+		return nil, err
+	}
+	textMediaByActivity := make(map[uuid.UUID]TextMedia, len(textMedias))
+	for _, tm := range textMedias {
+		textMediaByActivity[tm.ActivityID] = tm
+	}
 	items := make([]Item, len(activities))
 	for i, activity := range activities {
 		items[i] = Item{Activity: activity}
 		if resource, ok := byActivity[activity.ID]; ok {
 			items[i].Resource = &resource
+		}
+		if tm, ok := textMediaByActivity[activity.ID]; ok {
+			items[i].TextMedia = &tm
 		}
 	}
 	return items, nil
@@ -333,7 +373,7 @@ func (s *Service) items(ctx context.Context, courseID uuid.UUID, activities []Ac
 
 // GetActivity returns one activity with its content.
 func (s *Service) GetActivity(ctx context.Context, userID, activityID uuid.UUID) (Detail, error) {
-	activity, _, err := s.View(ctx, userID, activityID)
+	activity, manage, err := s.View(ctx, userID, activityID)
 	if err != nil {
 		return Detail{}, fmt.Errorf("activity.GetActivity: %w", err)
 	}
@@ -341,10 +381,35 @@ func (s *Service) GetActivity(ctx context.Context, userID, activityID uuid.UUID)
 	if err != nil {
 		return Detail{}, fmt.Errorf("activity.GetActivity: %w", err)
 	}
-	if err = s.sign(&detail); err != nil {
+	if err = s.hydrateDetail(ctx, &detail, manage); err != nil {
 		return Detail{}, fmt.Errorf("activity.GetActivity: %w", err)
 	}
 	return detail, nil
+}
+
+func (s *Service) hydrateDetail(ctx context.Context, detail *Detail, manage bool) error {
+	if err := s.sign(detail); err != nil {
+		return err
+	}
+	switch detail.Kind {
+	case KindFolder:
+		files, err := s.store.ListFolderFiles(ctx, detail.ID)
+		if err != nil {
+			return err
+		}
+		signed, err := s.signFolderFiles(files)
+		if err != nil {
+			return err
+		}
+		detail.FolderFiles = signed
+	case KindBook:
+		chapters, err := s.store.ListBookChapters(ctx, detail.ID)
+		if err != nil {
+			return err
+		}
+		detail.BookChapters = visibleChapters(chapters, manage)
+	}
+	return nil
 }
 
 // content loads the detail row that belongs to the kind.
@@ -363,6 +428,12 @@ func content(ctx context.Context, q Querier, activity Activity) (Detail, error) 
 			return Detail{}, err
 		}
 		detail.Page = &page
+	case KindTextMedia:
+		tm, err := q.GetTextMedia(ctx, activity.ID)
+		if err != nil {
+			return Detail{}, err
+		}
+		detail.TextMedia = &tm
 	}
 	return detail, nil
 }
@@ -397,6 +468,7 @@ func (s *Service) CreateActivity(ctx context.Context, actorID, courseID, section
 
 	var page *Page
 	var resource *Resource
+	var textMedia *TextMedia
 	switch input.Kind {
 	case KindPage:
 		if !s.registry.IsAvailable(ModuleTypePage) {
@@ -424,8 +496,43 @@ func (s *Service) CreateActivity(ctx context.Context, actorID, courseID, section
 			return Detail{}, linkErr
 		}
 		resource = &Resource{Type: ResourceURL, ExternalURL: &link}
+	case KindTextMedia:
+		if !s.registry.IsAvailable(ModuleTypeTextMedia) {
+			return Detail{}, apperr.Invalid("kind", "activity module is not available")
+		}
+		if input.ExternalURL != nil {
+			return Detail{}, apperr.Invalid("external_url", "does not apply to a text_media activity")
+		}
+		if input.Format != nil {
+			return Detail{}, apperr.Invalid("content_format", "does not apply to a text_media activity")
+		}
+		rawBody := valueOr(input.Body, "")
+		if bodyErr := prose("body", rawBody, maxBodyLen); bodyErr != nil {
+			return Detail{}, bodyErr
+		}
+		textMedia = &TextMedia{ContentHTML: sanitize.HTML(rawBody)}
+	case KindFolder:
+		if !s.registry.IsAvailable(ModuleTypeFolder) {
+			return Detail{}, apperr.Invalid("kind", "activity module is not available")
+		}
+		if input.ExternalURL != nil {
+			return Detail{}, apperr.Invalid("external_url", "does not apply to a folder")
+		}
+		if input.Format != nil || input.Body != nil {
+			return Detail{}, apperr.Invalid("body", "does not apply to a folder")
+		}
+	case KindBook:
+		if !s.registry.IsAvailable(ModuleTypeBook) {
+			return Detail{}, apperr.Invalid("kind", "activity module is not available")
+		}
+		if input.ExternalURL != nil {
+			return Detail{}, apperr.Invalid("external_url", "does not apply to a book")
+		}
+		if input.Format != nil || input.Body != nil {
+			return Detail{}, apperr.Invalid("body", "does not apply to a book")
+		}
 	default:
-		return Detail{}, apperr.Invalid("kind", "must be page or resource")
+		return Detail{}, apperr.Invalid("kind", "must be page, resource, text_media, folder or book")
 	}
 
 	if err = s.AuthorizeSection(ctx, actorID, courseID, sectionID); err != nil {
@@ -436,18 +543,24 @@ func (s *Service) CreateActivity(ctx context.Context, actorID, courseID, section
 	}
 	var detail Detail
 	err = s.store.InTx(ctx, func(q Querier) (txErr error) {
-		detail, txErr = insert(ctx, q, activity, resource, page)
+		detail, txErr = insert(ctx, q, activity, resource, page, textMedia)
 		return txErr
 	})
 	if err != nil {
 		return Detail{}, fmt.Errorf("activity.CreateActivity: %w", err)
+	}
+	if detail.Kind == KindFolder {
+		detail.FolderFiles = []FolderFileItem{}
+	}
+	if detail.Kind == KindBook {
+		detail.BookChapters = []BookChapter{}
 	}
 	s.publish(ctx, ActivityCreated{s.change(detail.Activity, actorID)})
 	return detail, nil
 }
 
 // insert writes an activity and its detail inside a transaction.
-func insert(ctx context.Context, q Querier, activity Activity, resource *Resource, page *Page) (Detail, error) {
+func insert(ctx context.Context, q Querier, activity Activity, resource *Resource, page *Page, textMedia *TextMedia) (Detail, error) {
 	if err := q.LockSection(ctx, activity.SectionID); err != nil {
 		return Detail{}, err
 	}
@@ -471,6 +584,14 @@ func insert(ctx context.Context, q Querier, activity Activity, resource *Resourc
 			return Detail{}, err
 		}
 		detail.Page = &row
+	}
+	if textMedia != nil {
+		row := *textMedia
+		row.ActivityID = created.ID
+		if row, err = q.CreateTextMedia(ctx, row); err != nil {
+			return Detail{}, err
+		}
+		detail.TextMedia = &row
 	}
 	return detail, nil
 }
@@ -526,7 +647,7 @@ func (s *Service) CreateFileActivity(ctx context.Context, actorID, courseID, sec
 	var detail Detail
 	committing := false
 	err = s.store.InTx(ctx, func(q Querier) (txErr error) {
-		detail, txErr = insert(ctx, q, activity, resource, nil)
+		detail, txErr = insert(ctx, q, activity, resource, nil, nil)
 		committing = txErr == nil
 		return txErr
 	})
@@ -596,7 +717,7 @@ func (s *Service) UpdateActivity(ctx context.Context, actorID, activityID uuid.U
 		return Detail{}, fmt.Errorf("activity.UpdateActivity: %w", err)
 	}
 	s.publish(ctx, ActivityUpdated{s.change(detail.Activity, actorID)})
-	if err = s.sign(&detail); err != nil {
+	if err = s.hydrateDetail(ctx, &detail, true); err != nil {
 		return Detail{}, fmt.Errorf("activity.UpdateActivity: %w", err)
 	}
 	return detail, nil
@@ -622,8 +743,27 @@ func updateContent(ctx context.Context, q Querier, detail *Detail, changes Chang
 	if changes.Format == nil && changes.Body == nil {
 		return nil
 	}
+	if detail.TextMedia != nil {
+		if changes.Format != nil {
+			return apperr.Invalid("content_format", "does not apply to a text_media activity")
+		}
+		if changes.Body != nil {
+			if err := prose("body", *changes.Body, maxBodyLen); err != nil {
+				return err
+			}
+			tm, err := q.UpdateTextMedia(ctx, TextMedia{
+				ActivityID:  detail.ID,
+				ContentHTML: sanitize.HTML(*changes.Body),
+			})
+			if err != nil {
+				return err
+			}
+			detail.TextMedia = &tm
+		}
+		return nil
+	}
 	if detail.Page == nil {
-		return apperr.Invalid("body", "applies to pages only")
+		return apperr.Invalid("body", "applies to pages and text_media only")
 	}
 	page := *detail.Page
 	apply(&page.Format, changes.Format)

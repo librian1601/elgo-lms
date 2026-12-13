@@ -97,7 +97,7 @@ func TestReadAccess(t *testing.T) {
 		}
 	}
 
-	delete(f.courses, f.course) // the course was deleted
+	delete(f.courses.sections, f.course) // the course was deleted
 	if _, err := f.service.GetActivity(t.Context(), f.teacher, shown); !errors.Is(err, apperr.ErrNotFound) {
 		t.Errorf("activity of a deleted course = %v, want ErrNotFound", err)
 	}

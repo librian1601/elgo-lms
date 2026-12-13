@@ -10,11 +10,13 @@ import type {
 } from '../types.ts'
 import {
   BYTES_PER_MB,
+  formatBytes,
   invalidField,
   MAX_UPLOAD_BYTES,
   parseDecimal,
   toLocalInput,
 } from './format.ts'
+import { effectiveFolderPerFileLimit } from './folderFiles.ts'
 
 function resolveLocale(locale?: SiteLocale): SiteLocale {
   if (locale !== undefined) {
@@ -26,7 +28,17 @@ function resolveLocale(locale?: SiteLocale): SiteLocale {
   return 'id'
 }
 
-export type DraftType = 'file' | 'url' | 'page' | 'assignment' | 'quiz'
+export type DraftType =
+  | 'file'
+  | 'url'
+  | 'page'
+  | 'assignment'
+  | 'quiz'
+  | 'text_media'
+  | 'folder'
+  | 'book'
+
+const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
 /** What the activity form holds, for every type. Inputs keep their text. */
 export interface ActivityDraft {
@@ -36,6 +48,8 @@ export interface ActivityDraft {
   readonly isVisible: boolean
   readonly url: string
   readonly file: File | null
+  /** Initial files staged while creating a Folder resource. */
+  readonly folderFiles: readonly File[]
   readonly contentFormat: ContentFormat
   readonly body: string
   readonly instructions: string
@@ -56,6 +70,7 @@ export const EMPTY_DRAFT: ActivityDraft = {
   isVisible: true,
   url: '',
   file: null,
+  folderFiles: NO_STAGED_FILES,
   // New pages are written in the rich text editor; Markdown is kept for
   // pages written before it.
   contentFormat: 'html',
@@ -73,8 +88,18 @@ export const EMPTY_DRAFT: ActivityDraft = {
 const toMbInput = (bytes: number): string => String(Math.round((bytes / BYTES_PER_MB) * 100) / 100)
 
 export function draftFromActivity(activity: ActivityDetail): ActivityDraft {
-  const type =
-    activity.kind === 'page' ? 'page' : activity.resource?.resource_type === 'url' ? 'url' : 'file'
+  const type: DraftType =
+    activity.kind === 'page'
+      ? 'page'
+      : activity.kind === 'text_media'
+        ? 'text_media'
+        : activity.kind === 'folder'
+          ? 'folder'
+          : activity.kind === 'book'
+            ? 'book'
+            : activity.resource?.resource_type === 'url'
+              ? 'url'
+              : 'file'
   return {
     ...EMPTY_DRAFT,
     type,
@@ -82,8 +107,12 @@ export function draftFromActivity(activity: ActivityDetail): ActivityDraft {
     summary: activity.summary,
     isVisible: activity.is_visible,
     url: activity.resource?.external_url ?? '',
-    contentFormat: activity.page?.content_format ?? 'markdown',
-    body: activity.page?.body ?? '',
+    contentFormat:
+      activity.kind === 'text_media' ? 'html' : (activity.page?.content_format ?? 'markdown'),
+    body:
+      activity.kind === 'text_media'
+        ? (activity.text_media?.content_html ?? '')
+        : (activity.page?.body ?? ''),
   }
 }
 
@@ -133,7 +162,11 @@ function parseMaxFileBytes(input: string, locale?: SiteLocale): number {
 
 const toIso = (local: string): string => new Date(local).toISOString()
 
-export function toNewActivity(draft: ActivityDraft, locale?: SiteLocale): NewActivityInput {
+export function toNewActivity(
+  draft: ActivityDraft,
+  locale?: SiteLocale,
+  courseMaxUploadBytes?: number,
+): NewActivityInput {
   const active = resolveLocale(locale)
   const isEn = active === 'en'
   const base = { title: draft.title, summary: draft.summary, is_visible: draft.isVisible }
@@ -146,10 +179,14 @@ export function toNewActivity(draft: ActivityDraft, locale?: SiteLocale): NewAct
           isEn ? 'Select a file to upload.' : 'Pilih file yang akan diunggah.',
         )
       }
-      if (draft.file.size > MAX_UPLOAD_BYTES) {
+      const limit = effectiveFolderPerFileLimit(courseMaxUploadBytes)
+      if (draft.file.size > limit) {
+        const formatted = formatBytes(limit, active)
         throw invalidField(
           'file',
-          isEn ? 'Maximum file size is 25 MB.' : 'Ukuran file maksimal 25 MB.',
+          isEn
+            ? `Maximum file size is ${formatted}.`
+            : `Ukuran file maksimal ${formatted}.`,
         )
       }
       return { type: 'file', body: { ...base, file: draft.file } }
@@ -160,6 +197,21 @@ export function toNewActivity(draft: ActivityDraft, locale?: SiteLocale): NewAct
       return {
         type: 'json',
         body: { ...base, kind: 'page', content_format: draft.contentFormat, body: draft.body },
+      }
+    case 'text_media':
+      return {
+        type: 'json',
+        body: { ...base, kind: 'text_media', body: draft.body },
+      }
+    case 'folder':
+      return {
+        type: 'json',
+        body: { ...base, kind: 'folder' },
+      }
+    case 'book':
+      return {
+        type: 'json',
+        body: { ...base, kind: 'book' },
       }
     case 'assignment':
       return {
@@ -234,6 +286,7 @@ export function toActivityChange(
       ...(draft.type === 'page'
         ? { content_format: draft.contentFormat, body: draft.body }
         : {}),
+      ...(draft.type === 'text_media' ? { body: draft.body } : {}),
     },
   }
 }

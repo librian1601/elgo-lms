@@ -5,6 +5,9 @@ import type { ActivityDetail, ActivityKind } from '../types.ts'
 export interface ActivityRegistryViewProps {
   readonly activity: ActivityDetail
   readonly categoryId: string | undefined
+  readonly courseMaxUploadBytes?: number
+  readonly canManage?: boolean
+  readonly effectiveEditMode?: boolean
 }
 
 const LazyActivityContentView = lazy(async () => {
@@ -39,18 +42,59 @@ const LazyQuizActivityView = lazy(async () => {
   return { default: Component }
 })
 
+const LazyFolderActivityView = lazy(async () => {
+  const module = await import('../components/FolderView.tsx')
+  const Component: ComponentType<ActivityRegistryViewProps> = ({
+    activity,
+    courseMaxUploadBytes,
+    canManage = false,
+    effectiveEditMode = false,
+  }) => (
+    <module.FolderView
+      activityId={activity.id}
+      activityTitle={activity.title}
+      initialFiles={activity.folder_files}
+      courseMaxUploadBytes={courseMaxUploadBytes}
+      canManage={canManage}
+      effectiveEditMode={effectiveEditMode}
+    />
+  )
+  return { default: Component }
+})
+
+const LazyBookActivityView = lazy(async () => {
+  const module = await import('../components/BookView.tsx')
+  const Component: ComponentType<ActivityRegistryViewProps> = ({
+    activity,
+    canManage = false,
+    effectiveEditMode = false,
+  }) => (
+    <module.BookView
+      courseId={activity.course_id}
+      activityId={activity.id}
+      initialChapters={activity.book_chapters}
+      canManage={canManage}
+      effectiveEditMode={effectiveEditMode}
+    />
+  )
+  return { default: Component }
+})
+
 const VIEW_BY_KIND: Readonly<Record<ActivityKind, ComponentType<ActivityRegistryViewProps>>> = {
   page: LazyActivityContentView,
   resource: LazyActivityContentView,
   assignment: LazyAssignmentActivityView,
   quiz: LazyQuizActivityView,
+  text_media: LazyActivityContentView,
+  folder: LazyFolderActivityView,
+  book: LazyBookActivityView,
 }
 
 /**
  * Dispatches an activity's body viewer via the frontend Activity Registry so
  * each module loads lazily in its own chunk.
  */
-export function ActivityRegistryView({ activity, categoryId }: ActivityRegistryViewProps) {
-  const View = VIEW_BY_KIND[activity.kind]
-  return <View activity={activity} categoryId={categoryId} />
+export function ActivityRegistryView(props: ActivityRegistryViewProps) {
+  const View = VIEW_BY_KIND[props.activity.kind]
+  return <View {...props} />
 }
