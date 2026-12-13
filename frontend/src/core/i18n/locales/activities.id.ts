@@ -9,8 +9,8 @@ export const activitiesIdMessages = {
   'activity.loadingList': 'Memuat materi…',
   'activity.emptyTeacher': 'Belum ada materi, tugas, atau kuis di bagian ini.',
   'activity.emptyStudent': 'Belum ada materi di bagian ini.',
-  'activity.addAction': 'Tambah materi, tugas, atau kuis',
-  'activity.addAria': 'Tambah materi, tugas, atau kuis ke {section}',
+  'activity.addAction': 'Tambah aktivitas atau sumber daya',
+  'activity.addAria': 'Tambah aktivitas atau sumber daya ke {section}',
   'activity.listAria': 'Materi di {section}',
   'activity.editAria': 'Edit {title}',
   'activity.deleteAria': 'Hapus {title}',
@@ -37,7 +37,8 @@ export const activitiesIdMessages = {
   'activity.file.download': 'Unduh File',
 
   // Create / Edit / Delete Activity Dialogs & Fields
-  'activity.create.title': 'Tambah materi, tugas, atau kuis',
+  'activity.create.title': 'Tambah aktivitas atau sumber daya',
+  'activity.create.titleForModule': 'Tambah {module}',
   'activity.create.desc': 'Ke bagian “{section}”.',
   'activity.create.forbidden': 'Anda tidak berwenang menambah materi di kelas ini.',
   'activity.create.legend': 'Jenis',
@@ -189,6 +190,74 @@ export const activitiesIdMessages = {
   'grading.notFoundTitle': 'Pengumpulan tidak ditemukan',
   'grading.notFoundBody':
     'Pengumpulan ini mungkin sudah tidak ada, atau tautan yang Anda buka keliru.',
+
+  // Activity & Resource Chooser + Module Registry Copy
+  'activity.chooser.title': 'Tambah aktivitas atau sumber daya',
+  'activity.chooser.desc': 'Pilih jenis konten untuk bagian “{section}”.',
+  'activity.chooser.searchLabel': 'Cari aktivitas atau sumber daya',
+  'activity.chooser.searchPlaceholder': 'Cari berdasarkan nama atau fungsi…',
+  'activity.chooser.clearSearch': 'Hapus pencarian',
+  'activity.chooser.tabsAria': 'Kategori modul aktivitas dan sumber daya',
+  'activity.chooser.tabAll': 'Semua',
+  'activity.chooser.tabActivities': 'Aktivitas',
+  'activity.chooser.tabResources': 'Sumber daya',
+  'activity.chooser.tabStarred': 'Berbintang',
+  'activity.chooser.categoryActivity': 'Aktivitas',
+  'activity.chooser.categoryResource': 'Sumber daya',
+  'activity.chooser.starAria': 'Tandai {name} sebagai favorit',
+  'activity.chooser.unstarAria': 'Hapus {name} dari favorit',
+  'activity.chooser.starError': 'Status bintang gagal disimpan. Perubahan telah dikembalikan.',
+  'activity.chooser.infoAria': 'Informasi tentang {name}',
+  'activity.chooser.infoOverviewHeading': 'Fungsi modul',
+  'activity.chooser.infoTipsHeading': 'Tips & contoh penggunaan',
+  'activity.chooser.infoBack': 'Kembali',
+  'activity.chooser.infoAdd': 'Tambah {name}',
+  'activity.chooser.loading': 'Memuat daftar aktivitas dan sumber daya…',
+  'activity.chooser.emptySearch': 'Tidak ada aktivitas atau sumber daya yang cocok dengan pencarian.',
+  'activity.chooser.emptyStarredTitle': 'Belum ada modul berbintang',
+  'activity.chooser.emptyStarredBody':
+    'Klik ikon bintang pada kartu modul mana pun untuk menyimpannya di sini agar lebih cepat diakses.',
+  'activity.chooser.emptyCategory': 'Belum ada modul tersedia pada kategori ini.',
+
+  'activity.module.assignment.name': 'Tugas',
+  'activity.module.assignment.description':
+    'Kumpulkan pekerjaan teks atau berkas dari peserta didik lalu berikan nilai dan umpan balik.',
+  'activity.module.assignment.info':
+    'Modul Tugas memungkinkan pengajar memberikan instruksi tertulis, menetapkan tenggat waktu dan kebijakan keterlambatan, menerima pengumpulan berupa teks daring maupun unggahan berkas, serta mencatat nilai dan umpan balik yang otomatis masuk ke Buku Nilai.',
+  'activity.module.assignment.tips':
+    'Cocok untuk makalah, laporan praktikum, esai refleksi, atau proyek mandiri. Tetapkan batas ukuran berkas dan tanggal tutup keterlambatan agar peserta memahami ekspektasi pengumpulan sejak awal.',
+
+  'activity.module.quiz.name': 'Kuis / Ujian',
+  'activity.module.quiz.description':
+    'Evaluasi berwaktu dari Bank Soal dengan penilaian otomatis dan pengawasan langsung.',
+  'activity.module.quiz.info':
+    'Modul Kuis / Ujian memungkinkan pengajar menyusun tes berwaktu menggunakan soal dari Bank Soal kelas, mengatur jumlah percobaan, pengacakan soal, serta kapan hasil dan kunci jawaban dapat dilihat peserta.',
+  'activity.module.quiz.tips':
+    'Gunakan untuk kuis formatif mingguan, UTS/UAS berbasis komputer, atau latihan mandiri berulang. Pastikan soal di Bank Soal sudah siap sebelum menerbitkan jadwal ujian.',
+
+  'activity.module.file.name': 'Berkas',
+  'activity.module.file.description':
+    'Bagikan dokumen PDF, salindia presentasi, lembar kerja, atau bahan ajar siap unduh.',
+  'activity.module.file.info':
+    'Modul Berkas memudahkan pengajar mengunggah satu berkas materi (hingga batas unggahan kelas) untuk diunduh secara aman oleh peserta didik melalui tautan unduh bertanda tangan sementara.',
+  'activity.module.file.tips':
+    'Ideal untuk membagikan silabus PDF, slide perkuliahan, dataset latihan, atau template laporan. Gunakan nama judul yang deskriptif agar peserta mudah mengenali isinya di daftar silabus.',
+
+  'activity.module.page.name': 'Halaman',
+  'activity.module.page.description':
+    'Tulis materi bacaan langsung di ruang kelas menggunakan editor teks kaya.',
+  'activity.module.page.info':
+    'Modul Halaman menampilkan konten bacaan terformat langsung di dalam ruang kelas tanpa mengharuskan peserta mengunduh berkas terpisah, sehingga cepat dibuka di ponsel maupun desktop.',
+  'activity.module.page.tips':
+    'Sangat baik untuk ringkasan pekan, tujuan pembelajaran, panduan praktikum langkah demi langkah, atau catatan kuliah yang sering diperbarui oleh pengajar.',
+
+  'activity.module.url.name': 'Tautan URL',
+  'activity.module.url.description':
+    'Arahkan peserta didik ke bacaan web, video pembelajaran, atau referensi eksternal.',
+  'activity.module.url.info':
+    'Modul Tautan URL menyediakan pintasan aman menuju sumber belajar di luar platform (HTTP/HTTPS) lengkap dengan judul dan ringkasan konteks di daftar materi kelas.',
+  'activity.module.url.tips':
+    'Gunakan untuk menautkan video kuliah, dokumentasi resmi, jurnal akses terbuka, atau repositori kode. Tulis ringkasan singkat tentang bagian mana yang perlu dipelajari peserta.',
 } as const
 
 export type ActivitiesTranslationKey = keyof typeof activitiesIdMessages

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useParams } from 'react-router'
+import { useMemo, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { RadioGroup } from '../../../components/ui/index.ts'
 import type { RadioOption } from '../../../components/ui/index.ts'
@@ -9,6 +9,8 @@ import { FormPageUnavailable } from '../../courses/components/FormPageUnavailabl
 import type { Section } from '../../courses/types.ts'
 import { hasChanges } from '../../courses/utils/changes.ts'
 import { courseCrumb, courseRoute } from '../../courses/utils/routes.ts'
+import { FRONTEND_MODULE_REGISTRY, isActivityModuleKey } from '../chooser/chooserLogic.ts'
+import type { ActivityModuleKey } from '../chooser/chooserLogic.ts'
 import { ActivityFields } from '../components/ActivityFields.tsx'
 import { useActivityManagedCourse } from '../hooks/useActivityFormAccess.ts'
 import { useActivityMutations } from '../hooks/useActivityQueries.ts'
@@ -19,13 +21,25 @@ import { activityRoute } from '../utils/format.ts'
 interface ActivityCreateFormProps {
   readonly courseId: string
   readonly section: Section
+  readonly initialType: ActivityModuleKey | null
+  readonly title: string
   readonly breadcrumbs: readonly FormPageCrumb[]
 }
 
-function ActivityCreateForm({ courseId, section, breadcrumbs }: ActivityCreateFormProps) {
+function ActivityCreateForm({
+  courseId,
+  section,
+  initialType,
+  title,
+  breadcrumbs,
+}: ActivityCreateFormProps) {
   const { t, locale } = useI18n()
   const { create } = useActivityMutations(courseId)
-  const [draft, setDraft] = useState<ActivityDraft>(EMPTY_DRAFT)
+  const initialDraft = useMemo<ActivityDraft>(
+    () => ({ ...EMPTY_DRAFT, type: initialType ?? EMPTY_DRAFT.type }),
+    [initialType],
+  )
+  const [draft, setDraft] = useState<ActivityDraft>(initialDraft)
   const change = (changes: Partial<ActivityDraft>) =>
     setDraft((current) => ({ ...current, ...changes }))
 
@@ -77,12 +91,12 @@ function ActivityCreateForm({ courseId, section, breadcrumbs }: ActivityCreateFo
 
   return (
     <FormPage
-      title={t('activity.create.title')}
+      title={title}
       description={t('activity.create.desc', { section: section.title })}
       breadcrumbs={breadcrumbs}
       fallbackPath={courseRoute(courseId)}
       width="wide"
-      isDirty={hasChanges(draft, EMPTY_DRAFT)}
+      isDirty={hasChanges(draft, initialDraft)}
       submitLabel={submitLabels[draft.type]}
       pendingLabel={draft.type === 'file' ? t('activity.create.uploading') : t('common.saving')}
       errorByStatus={{ 403: t('activity.create.forbidden') }}
@@ -90,15 +104,17 @@ function ActivityCreateForm({ courseId, section, breadcrumbs }: ActivityCreateFo
     >
       {(errors) => (
         <>
-          <RadioGroup
-            legend={t('activity.create.legend')}
-            name="type"
-            value={draft.type}
-            options={typeOptions}
-            // The picker is remounted per type, so a chosen file is forgotten too.
-            onChange={(type) => change({ type, file: null })}
-          />
-          <div className="space-y-5 border-t border-border pt-6">
+          {initialType === null && (
+            <RadioGroup
+              legend={t('activity.create.legend')}
+              name="type"
+              value={draft.type}
+              options={typeOptions}
+              // The picker is remounted per type, so a chosen file is forgotten too.
+              onChange={(type) => change({ type, file: null })}
+            />
+          )}
+          <div className={initialType === null ? 'space-y-5 border-t border-border pt-6' : 'space-y-5'}>
             <ActivityFields draft={draft} onChange={change} errors={errors} editing={false} />
           </div>
         </>
@@ -110,8 +126,16 @@ function ActivityCreateForm({ courseId, section, breadcrumbs }: ActivityCreateFo
 export function ActivityCreatePage() {
   const { t } = useI18n()
   const { courseId = '', sectionId = '' } = useParams()
+  const [searchParams] = useSearchParams()
+  const rawType = searchParams.get('type')
+  const initialType: ActivityModuleKey | null = isActivityModuleKey(rawType) ? rawType : null
   const access = useActivityManagedCourse(courseId)
-  const title = t('activity.create.title')
+  const title =
+    initialType !== null
+      ? t('activity.create.titleForModule', {
+          module: t(FRONTEND_MODULE_REGISTRY[initialType].nameKey),
+        })
+      : t('activity.create.title')
   const fallbackPath = courseRoute(courseId)
 
   // Held once found: should a refetch no longer list it, the open draft stays.
@@ -152,12 +176,14 @@ export function ActivityCreatePage() {
     )
   }
 
-  // Keyed so that a draft never carries over between sections.
+  // Keyed so that a draft never carries over between sections or chosen modules.
   return (
     <ActivityCreateForm
-      key={`${course.id}:${section.id}`}
+      key={`${course.id}:${section.id}:${initialType ?? 'any'}`}
       courseId={course.id}
       section={section}
+      initialType={initialType}
+      title={title}
       breadcrumbs={breadcrumbs}
     />
   )

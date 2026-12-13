@@ -1,0 +1,18 @@
+import { BookOpenText, ClipboardList, FileText, Link2, ListChecks } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import type { ActivityModuleKey, ActivityToneToken } from './chooserLogic.ts'
+
+export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = {
+  page: 'bg-activity-page-bg text-activity-page-fg',
+  resource: 'bg-activity-resource-bg text-activity-resource-fg',
+  assignment: 'bg-activity-assignment-bg text-activity-assignment-fg',
+  quiz: 'bg-activity-quiz-bg text-activity-quiz-fg',
+}
+
+export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
+  assignment: ClipboardList,
+  quiz: ListChecks,
+  file: FileText,
+  page: BookOpenText,
+  url: Link2,
+}

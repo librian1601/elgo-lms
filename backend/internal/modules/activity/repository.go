@@ -25,14 +25,30 @@ const (
 // apperr sentinels.
 type Repository struct {
 	queries
-	pool *pgxpool.Pool
+	pool     *pgxpool.Pool
+	registry *Registry
 }
 
 var _ Store = (*Repository)(nil)
 
-// NewRepository creates a Repository on pool.
+// NewRepository creates a Repository on pool using DefaultRegistry.
 func NewRepository(pool *pgxpool.Pool) *Repository {
-	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool}
+	return NewRepositoryWithRegistry(pool, DefaultRegistry())
+}
+
+// NewRepositoryWithRegistry creates a Repository validated against registry.
+func NewRepositoryWithRegistry(pool *pgxpool.Pool, registry *Registry) *Repository {
+	if registry == nil {
+		registry = DefaultRegistry()
+	}
+	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool, registry: registry}
+}
+
+func (r *Repository) activeRegistry() *Registry {
+	if r == nil || r.registry == nil {
+		return DefaultRegistry()
+	}
+	return r.registry
 }
 
 // InTx runs fn in one transaction. A nil result means it was committed. fn must
@@ -64,6 +80,9 @@ func (r *Repository) SectionActivityIDs(ctx context.Context, tx pgx.Tx, sectionI
 // checks the permission and that the section exists, writes the detail rows in
 // the same transaction and announces the activity after committing.
 func (r *Repository) CreateInTx(ctx context.Context, tx pgx.Tx, activity Activity) (Activity, error) {
+	if !r.activeRegistry().IsKindAvailable(activity.Kind) {
+		return Activity{}, apperr.Invalid("kind", "activity kind is not registered or available")
+	}
 	activity, err := normalizeActivity(activity)
 	if err != nil {
 		return Activity{}, err
@@ -256,4 +275,24 @@ func (s queries) ReorderActivities(ctx context.Context, sectionID uuid.UUID, act
 		err = apperr.ErrConflict
 	}
 	return translate("ReorderActivities", err)
+}
+
+func (s queries) ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := s.q.ListStarredActivityModules(ctx, userID)
+	if err != nil {
+		return nil, translate("ListStarredActivityModules", err)
+	}
+	return rows, nil
+}
+
+func (s queries) StarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error {
+	return translate("StarActivityModule", s.q.StarActivityModule(ctx, sqlcdb.StarActivityModuleParams{
+		UserID: userID, ModuleType: moduleType,
+	}))
+}
+
+func (s queries) UnstarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error {
+	return translate("UnstarActivityModule", s.q.UnstarActivityModule(ctx, sqlcdb.UnstarActivityModuleParams{
+		UserID: userID, ModuleType: moduleType,
+	}))
 }

@@ -26,6 +26,8 @@ export interface SectionActivitiesProps {
   /** In position order. */
   readonly activities: readonly Activity[]
   readonly canManage: boolean
+  /** Opens the Activity & Resource Chooser modal for this section (only when Edit Mode is ON). */
+  readonly onAddActivity?: () => void
 }
 
 /** The activities of one section, and for teachers the tools to arrange them. */
@@ -35,6 +37,7 @@ export function SectionActivities({
   sectionTitle,
   activities,
   canManage,
+  onAddActivity,
 }: SectionActivitiesProps) {
   const { t, locale } = useI18n()
   const { reorder } = useActivityMutations(courseId)
@@ -152,15 +155,28 @@ export function SectionActivities({
 
       {canManage && (
         <div className={activities.length > 0 ? 'border-t border-border pt-2' : undefined}>
-          <Link
-            to={newActivityRoute(courseId, sectionId)}
-            state={returnTo}
-            className={buttonClassName('ghost', 'sm', '-ms-2.5')}
-            aria-label={t('activity.addAria', { section: sectionTitle })}
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('activity.addAction')}</span>
-          </Link>
+          {onAddActivity !== undefined ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ms-2.5 text-primary hover:text-primary-hover"
+              aria-label={t('activity.addAria', { section: sectionTitle })}
+              onClick={onAddActivity}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('activity.addAction')}</span>
+            </Button>
+          ) : (
+            <Link
+              to={newActivityRoute(courseId, sectionId)}
+              state={returnTo}
+              className={buttonClassName('ghost', 'sm', '-ms-2.5')}
+              aria-label={t('activity.addAria', { section: sectionTitle })}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('activity.addAction')}</span>
+            </Link>
+          )}
         </div>
       )}
 

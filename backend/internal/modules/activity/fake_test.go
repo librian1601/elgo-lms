@@ -28,6 +28,7 @@ type fakeStore struct {
 	activities map[uuid.UUID]Activity
 	resources  map[uuid.UUID]Resource
 	pages      map[uuid.UUID]Page
+	stars      map[uuid.UUID]map[string]bool
 
 	createErr error // returned by CreateResource
 	commitErr error // returned by InTx after fn succeeded
@@ -39,6 +40,7 @@ type fakeStore struct {
 func newFakeStore() *fakeStore {
 	return &fakeStore{
 		activities: map[uuid.UUID]Activity{}, resources: map[uuid.UUID]Resource{}, pages: map[uuid.UUID]Page{},
+		stars: map[uuid.UUID]map[string]bool{},
 	}
 }
 
@@ -179,6 +181,35 @@ func (f *fakeStore) ReorderActivities(_ context.Context, _ uuid.UUID, ids []uuid
 		activity.Position = int32(position) // #nosec G115 -- tiny fixtures
 		f.activities[id] = activity
 	}
+	return nil
+}
+
+func (f *fakeStore) ListStarredActivityModules(_ context.Context, userID uuid.UUID) ([]string, error) {
+	f.tx.Lock()
+	defer f.tx.Unlock()
+	set := f.stars[userID]
+	out := make([]string, 0, len(set))
+	for moduleType := range set {
+		out = append(out, moduleType)
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+func (f *fakeStore) StarActivityModule(_ context.Context, userID uuid.UUID, moduleType string) error {
+	f.tx.Lock()
+	defer f.tx.Unlock()
+	if f.stars[userID] == nil {
+		f.stars[userID] = map[string]bool{}
+	}
+	f.stars[userID][moduleType] = true
+	return nil
+}
+
+func (f *fakeStore) UnstarActivityModule(_ context.Context, userID uuid.UUID, moduleType string) error {
+	f.tx.Lock()
+	defer f.tx.Unlock()
+	delete(f.stars[userID], moduleType)
 	return nil
 }
 

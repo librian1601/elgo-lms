@@ -127,3 +127,18 @@ WHERE section_id = @section_id AND deleted_at IS NULL AND position > @removed_po
 UPDATE activities
 SET position = array_position(@activity_ids::uuid[], id) - 1, updated_at = NOW()
 WHERE section_id = @section_id AND deleted_at IS NULL AND id = ANY(@activity_ids::uuid[]);
+
+-- name: ListStarredActivityModules :many
+SELECT module_type
+FROM user_starred_activity_modules
+WHERE user_id = @user_id
+ORDER BY module_type;
+
+-- name: StarActivityModule :exec
+INSERT INTO user_starred_activity_modules (user_id, module_type)
+VALUES (@user_id, @module_type)
+ON CONFLICT (user_id, module_type) DO NOTHING;
+
+-- name: UnstarActivityModule :exec
+DELETE FROM user_starred_activity_modules
+WHERE user_id = @user_id AND module_type = @module_type;

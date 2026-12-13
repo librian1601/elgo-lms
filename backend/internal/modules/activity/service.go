@@ -45,6 +45,10 @@ type Querier interface {
 	SoftDeleteActivity(ctx context.Context, id uuid.UUID) error
 	CloseActivityGap(ctx context.Context, sectionID uuid.UUID, removedPosition int32) error
 	ReorderActivities(ctx context.Context, sectionID uuid.UUID, activityIDs []uuid.UUID) error
+
+	ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error)
+	StarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error
+	UnstarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error
 }
 
 // Store is a Querier that can also run transactions.
@@ -88,15 +92,26 @@ type Service struct {
 	courses    Courses
 	files      Files
 	publisher  Publisher
+	registry   *Registry
 	logger     *slog.Logger
 	now        func() time.Time
 }
 
-// NewService creates a Service. resolver is the one the authorizer uses.
+// NewService creates a Service using DefaultRegistry. resolver is the one the
+// authorizer uses.
 func NewService(store Store, authorizer Authorizer, resolver rbac.ContextResolver, courses Courses, files Files, publisher Publisher, logger *slog.Logger) *Service {
+	return NewServiceWithRegistry(store, authorizer, resolver, courses, files, publisher, DefaultRegistry(), logger)
+}
+
+// NewServiceWithRegistry creates a Service backed by an explicit Activity
+// Registry. If registry is nil, DefaultRegistry is used.
+func NewServiceWithRegistry(store Store, authorizer Authorizer, resolver rbac.ContextResolver, courses Courses, files Files, publisher Publisher, registry *Registry, logger *slog.Logger) *Service {
+	if registry == nil {
+		registry = DefaultRegistry()
+	}
 	return &Service{
 		store: store, authorizer: authorizer, resolver: resolver, courses: courses,
-		files: files, publisher: publisher, logger: logger, now: time.Now,
+		files: files, publisher: publisher, registry: registry, logger: logger, now: time.Now,
 	}
 }
 
@@ -384,6 +399,9 @@ func (s *Service) CreateActivity(ctx context.Context, actorID, courseID, section
 	var resource *Resource
 	switch input.Kind {
 	case KindPage:
+		if !s.registry.IsAvailable(ModuleTypePage) {
+			return Detail{}, apperr.Invalid("kind", "activity module is not available")
+		}
 		if input.ExternalURL != nil {
 			return Detail{}, apperr.Invalid("external_url", "does not apply to a page")
 		}
@@ -395,6 +413,9 @@ func (s *Service) CreateActivity(ctx context.Context, actorID, courseID, section
 		}
 		page = &normalized
 	case KindResource:
+		if !s.registry.IsAvailable(ModuleTypeURL) {
+			return Detail{}, apperr.Invalid("kind", "activity module is not available")
+		}
 		if input.Format != nil || input.Body != nil {
 			return Detail{}, apperr.Invalid("body", "does not apply to a resource")
 		}
@@ -458,6 +479,9 @@ func insert(ctx context.Context, q Querier, activity Activity, resource *Resourc
 // written first, so a saved activity always has its file, and removed again if
 // the activity cannot be saved.
 func (s *Service) CreateFileActivity(ctx context.Context, actorID, courseID, sectionID uuid.UUID, input NewFile) (Detail, error) {
+	if !s.registry.IsAvailable(ModuleTypeFile) {
+		return Detail{}, apperr.Invalid("kind", "activity module is not available")
+	}
 	activity, err := normalizeActivity(Activity{
 		CourseID: courseID, SectionID: sectionID, Kind: KindResource, Title: input.Title,
 		Summary: input.Summary, IsVisible: input.IsVisible, CreatedBy: actorID,
@@ -702,6 +726,53 @@ func isPermutation(activities []Activity, ids []uuid.UUID) bool {
 		delete(remaining, id)
 	}
 	return true
+}
+
+// ---- activity registry & stars ----
+
+// ListActivityModules returns all available modules from the Activity Registry
+// in deterministic order, merged with whether userID has starred each module.
+func (s *Service) ListActivityModules(ctx context.Context, userID uuid.UUID) ([]ModuleInfo, error) {
+	starred, err := s.store.ListStarredActivityModules(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("activity.ListActivityModules: %w", err)
+	}
+	starredSet := make(map[string]bool, len(starred))
+	for _, moduleType := range starred {
+		starredSet[moduleType] = true
+	}
+	available := s.registry.Available()
+	items := make([]ModuleInfo, len(available))
+	for i, def := range available {
+		items[i] = ModuleInfo{
+			ModuleDefinition: def,
+			Starred:          starredSet[def.Type],
+		}
+	}
+	return items, nil
+}
+
+// StarActivityModule idempotently stars an available activity module for userID.
+func (s *Service) StarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error {
+	if !s.registry.IsAvailable(moduleType) {
+		return fmt.Errorf("activity.StarActivityModule: unknown module %q: %w", moduleType, apperr.ErrNotFound)
+	}
+	if err := s.store.StarActivityModule(ctx, userID, moduleType); err != nil {
+		return fmt.Errorf("activity.StarActivityModule: %w", err)
+	}
+	return nil
+}
+
+// UnstarActivityModule idempotently removes an available activity module from
+// userID's starred list.
+func (s *Service) UnstarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error {
+	if !s.registry.IsAvailable(moduleType) {
+		return fmt.Errorf("activity.UnstarActivityModule: unknown module %q: %w", moduleType, apperr.ErrNotFound)
+	}
+	if err := s.store.UnstarActivityModule(ctx, userID, moduleType); err != nil {
+		return fmt.Errorf("activity.UnstarActivityModule: %w", err)
+	}
+	return nil
 }
 
 // ---- helpers ----

@@ -11,8 +11,8 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.loadingList': 'Loading materials…',
   'activity.emptyTeacher': 'No materials, assignments, or quizzes in this section yet.',
   'activity.emptyStudent': 'No materials in this section yet.',
-  'activity.addAction': 'Add material, assignment, or quiz',
-  'activity.addAria': 'Add material, assignment, or quiz to {section}',
+  'activity.addAction': 'Add an activity or resource',
+  'activity.addAria': 'Add an activity or resource to {section}',
   'activity.listAria': 'Activities in {section}',
   'activity.editAria': 'Edit {title}',
   'activity.deleteAria': 'Delete {title}',
@@ -39,7 +39,8 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.file.download': 'Download File',
 
   // Create / Edit / Delete Activity Dialogs & Fields
-  'activity.create.title': 'Add material, assignment, or quiz',
+  'activity.create.title': 'Add an activity or resource',
+  'activity.create.titleForModule': 'Add {module}',
   'activity.create.desc': 'Into section “{section}”.',
   'activity.create.forbidden': 'You do not have permission to add materials to this course.',
   'activity.create.legend': 'Type',
@@ -191,4 +192,72 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'grading.noText': 'No written answer.',
   'grading.notFoundTitle': 'Submission not found',
   'grading.notFoundBody': 'This submission may no longer exist, or the link you opened is incorrect.',
+
+  // Activity & Resource Chooser + Module Registry Copy
+  'activity.chooser.title': 'Add an activity or resource',
+  'activity.chooser.desc': 'Choose a module to add to “{section}”.',
+  'activity.chooser.searchLabel': 'Search activities or resources',
+  'activity.chooser.searchPlaceholder': 'Search by name or purpose…',
+  'activity.chooser.clearSearch': 'Clear search',
+  'activity.chooser.tabsAria': 'Activity and resource categories',
+  'activity.chooser.tabAll': 'All',
+  'activity.chooser.tabActivities': 'Activities',
+  'activity.chooser.tabResources': 'Resources',
+  'activity.chooser.tabStarred': 'Starred',
+  'activity.chooser.categoryActivity': 'Activity',
+  'activity.chooser.categoryResource': 'Resource',
+  'activity.chooser.starAria': 'Star {name}',
+  'activity.chooser.unstarAria': 'Unstar {name}',
+  'activity.chooser.starError': 'Could not update star preference. The change has been reverted.',
+  'activity.chooser.infoAria': 'Information about {name}',
+  'activity.chooser.infoOverviewHeading': 'Overview',
+  'activity.chooser.infoTipsHeading': 'Tips & example uses',
+  'activity.chooser.infoBack': 'Back',
+  'activity.chooser.infoAdd': 'Add {name}',
+  'activity.chooser.loading': 'Loading activities and resources…',
+  'activity.chooser.emptySearch': 'No activities or resources match your search.',
+  'activity.chooser.emptyStarredTitle': 'No starred modules yet',
+  'activity.chooser.emptyStarredBody':
+    'Click the star icon on any module card to pin your frequently used tools here.',
+  'activity.chooser.emptyCategory': 'No modules are available in this category yet.',
+
+  'activity.module.assignment.name': 'Assignment',
+  'activity.module.assignment.description':
+    'Collect online text or file submissions from students and provide grades and feedback.',
+  'activity.module.assignment.info':
+    'The Assignment module lets instructors share written instructions, configure due dates and late policies, accept online text or file uploads, and record grades and feedback directly into the course Gradebook.',
+  'activity.module.assignment.tips':
+    'Best for essays, lab reports, worksheets, or individual projects. Set clear file size limits and late cut-off rules so students know expectations up front.',
+
+  'activity.module.quiz.name': 'Quiz / Exam',
+  'activity.module.quiz.description':
+    'Timed assessments from the Question Bank with automatic grading and realtime exam sync.',
+  'activity.module.quiz.info':
+    'The Quiz / Exam module lets instructors build timed evaluations using questions from the course Question Bank, configure attempt limits, question shuffling, and control when results are revealed.',
+  'activity.module.quiz.tips':
+    'Ideal for weekly formative checks, midterm/final exams, or self-paced practice quizzes. Populate your Question Bank before publishing an exam schedule.',
+
+  'activity.module.file.name': 'File',
+  'activity.module.file.description':
+    'Share downloadable PDFs, lecture slides, worksheets, or reference files.',
+  'activity.module.file.info':
+    'The File module lets instructors upload a single learning file (within the course upload limit) that enrolled learners can download safely via short-lived signed download links.',
+  'activity.module.file.tips':
+    'Great for PDF syllabi, presentation decks, sample datasets, or report templates. Use a clear title so students immediately recognize the document in the syllabus.',
+
+  'activity.module.page.name': 'Page',
+  'activity.module.page.description':
+    'Publish formatted reading material directly inside the course using the rich text editor.',
+  'activity.module.page.info':
+    'The Page module displays formatted instructional content right inside the course workspace without requiring students to download separate files—fast and accessible across mobile and desktop.',
+  'activity.module.page.tips':
+    'Ideal for weekly overviews, learning objectives, step-by-step lab guides, or lecture notes that you revise frequently throughout the term.',
+
+  'activity.module.url.name': 'URL Link',
+  'activity.module.url.description':
+    'Direct learners to external readings, instructional videos, or web references.',
+  'activity.module.url.info':
+    'The URL Link module places a validated web link (HTTP/HTTPS) directly in your course section alongside a title and short summary for context.',
+  'activity.module.url.tips':
+    'Useful for linking recorded talks, official documentation, open-access papers, or code repositories. Add a brief note explaining what learners should focus on.',
 }

@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { activitiesEnMessages } from '../../../core/i18n/locales/activities.en.ts'
+import { activitiesIdMessages } from '../../../core/i18n/locales/activities.id.ts'
+import { isActivityModule, isActivityModuleList } from '../guards.ts'
+import type { ActivityModule, ActivityModuleList } from '../types.ts'
+import {
+  applyOptimisticModuleStar,
+  buildModuleCreateRoute,
+  filterChooserModules,
+  FRONTEND_MODULE_REGISTRY,
+  isActivityModuleKey,
+  resolveChooserModules,
+} from './chooserLogic.ts'
+import type { ModuleRegistryMeta } from './chooserLogic.ts'
+
+const SERVER_MODULES: readonly ActivityModule[] = [
+  {
+    type: 'url',
+    kind: 'resource',
+    category: 'resource',
+    default_order: 50,
+    name_key: 'activity.module.url.name',
+    description_key: 'activity.module.url.description',
+    tips_key: 'activity.module.url.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
+  {
+    type: 'assignment',
+    kind: 'assignment',
+    category: 'activity',
+    default_order: 10,
+    name_key: 'activity.module.assignment.name',
+    description_key: 'activity.module.assignment.description',
+    tips_key: 'activity.module.assignment.tips',
+    required_capability: 'activity:manage',
+    starred: true,
+  },
+  {
+    type: 'quiz',
+    kind: 'quiz',
+    category: 'activity',
+    default_order: 20,
+    name_key: 'activity.module.quiz.name',
+    description_key: 'activity.module.quiz.description',
+    tips_key: 'activity.module.quiz.tips',
+    required_capability: 'quiz:manage',
+    starred: false,
+  },
+  {
+    type: 'file',
+    kind: 'resource',
+    category: 'resource',
+    default_order: 30,
+    name_key: 'activity.module.file.name',
+    description_key: 'activity.module.file.description',
+    tips_key: 'activity.module.file.tips',
+    required_capability: 'activity:manage',
+    starred: true,
+  },
+  {
+    type: 'page',
+    kind: 'page',
+    category: 'resource',
+    default_order: 40,
+    name_key: 'activity.module.page.name',
+    description_key: 'activity.module.page.description',
+    tips_key: 'activity.module.page.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
+]
+
+describe('activity module runtime type guards', () => {
+  it('validates ActivityModule and ActivityModuleList payloads', () => {
+    const first = SERVER_MODULES[0]
+    assert.ok(first !== undefined)
+    assert.equal(isActivityModule(first), true)
+    assert.equal(isActivityModule({ ...first, category: 'invalid' }), false)
+    assert.equal(isActivityModule({ ...first, starred: 'yes' }), false)
+    assert.equal(isActivityModuleList({ items: [...SERVER_MODULES] }), true)
+    assert.equal(isActivityModuleList({ items: [{ type: 'broken' }] }), false)
+  })
+})
+
+describe('resolveChooserModules & availability enforcement', () => {
+  it('sorts modules by default_order and builds pre-filled create routes', () => {
+    const resolved = resolveChooserModules(SERVER_MODULES, {
+      courseId: 'course-1',
+      sectionId: 'sec-2',
+      canManageActivities: true,
+      canManageQuizzes: true,
+    })
+
+    assert.deepEqual(
+      resolved.map((m) => m.type),
+      ['assignment', 'quiz', 'file', 'page', 'url'],
+    )
+    assert.equal(
+      resolved[0]?.createRoute,
+      '/courses/course-1/sections/sec-2/activities/new?type=assignment',
+    )
+    assert.equal(
+      buildModuleCreateRoute('c/1', 's/2', 'quiz'),
+      '/courses/c%2F1/sections/s%2F2/activities/new?type=quiz',
+    )
+  })
+
+  it('never renders a registered-but-unavailable fixture module or unregistered server module', () => {
+    const unavailableFixtureRegistry: Readonly<Record<string, ModuleRegistryMeta>> = {
+      ...FRONTEND_MODULE_REGISTRY,
+      page: {
+        ...FRONTEND_MODULE_REGISTRY.page,
+        available: false,
+      },
+    }
+
+    const withUnregistered: readonly ActivityModule[] = [
+      ...SERVER_MODULES,
+      {
+        type: 'forum',
+        kind: 'resource',
+        category: 'activity',
+        default_order: 60,
+        name_key: 'activity.module.forum.name',
+        description_key: 'activity.module.forum.description',
+        tips_key: 'activity.module.forum.tips',
+        required_capability: 'activity:manage',
+        starred: false,
+      },
+    ]
+
+    const resolved = resolveChooserModules(withUnregistered, {
+      courseId: 'c1',
+      sectionId: 's1',
+      canManageActivities: true,
+      canManageQuizzes: true,
+      registry: unavailableFixtureRegistry,
+    })
+
+    assert.deepEqual(
+      resolved.map((m) => m.type),
+      ['assignment', 'quiz', 'file', 'url'],
+    )
+  })
+
+  it('filters quiz when caller lacks quiz:manage capability', () => {
+    const resolved = resolveChooserModules(SERVER_MODULES, {
+      courseId: 'c1',
+      sectionId: 's1',
+      canManageActivities: true,
+      canManageQuizzes: false,
+    })
+
+    assert.deepEqual(
+      resolved.map((m) => m.type),
+      ['assignment', 'file', 'page', 'url'],
+    )
+  })
+})
+
+describe('filterChooserModules & search', () => {
+  const resolved = resolveChooserModules(SERVER_MODULES, {
+    courseId: 'c1',
+    sectionId: 's1',
+    canManageActivities: true,
+    canManageQuizzes: true,
+  })
+
+  it('filters cleanly across All, Activities, Resources, and Starred tabs', () => {
+    const allText = (m: (typeof resolved)[number]) =>
+      `${activitiesIdMessages[m.nameKey]} ${activitiesIdMessages[m.summaryKey]}`
+
+    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 5)
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'activity', query: '', getSearchText: allText }).map(
+        (m) => m.type,
+      ),
+      ['assignment', 'quiz'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'resource', query: '', getSearchText: allText }).map(
+        (m) => m.type,
+      ),
+      ['file', 'page', 'url'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'starred', query: '', getSearchText: allText }).map(
+        (m) => m.type,
+      ),
+      ['assignment', 'file'],
+    )
+  })
+
+  it('matches instant search case-insensitively on Indonesian and English copy', () => {
+    const idSearch = (m: (typeof resolved)[number]) =>
+      `${activitiesIdMessages[m.nameKey]} ${activitiesIdMessages[m.summaryKey]} ${activitiesIdMessages[m.infoKey]}`
+    const enSearch = (m: (typeof resolved)[number]) =>
+      `${activitiesEnMessages[m.nameKey]} ${activitiesEnMessages[m.summaryKey]} ${activitiesEnMessages[m.infoKey]}`
+
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'all', query: 'Bank Soal', getSearchText: idSearch }).map(
+        (m) => m.type,
+      ),
+      ['quiz'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'resource', query: 'SLIDES', getSearchText: enSearch }).map(
+        (m) => m.type,
+      ),
+      ['file'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'starred', query: 'tugas', getSearchText: idSearch }).map(
+        (m) => m.type,
+      ),
+      ['assignment'],
+    )
+  })
+})
+
+describe('applyOptimisticModuleStar & isActivityModuleKey', () => {
+  it('updates target module star immutably without mutating original cache', () => {
+    const list: ActivityModuleList = { items: [...SERVER_MODULES] }
+    const starred = applyOptimisticModuleStar(list, 'quiz', true)
+
+    assert.equal(list.items.find((m) => m.type === 'quiz')?.starred, false)
+    assert.equal(starred.items.find((m) => m.type === 'quiz')?.starred, true)
+    assert.equal(starred.items.find((m) => m.type === 'assignment')?.starred, true)
+
+    const unstarred = applyOptimisticModuleStar(starred, 'assignment', false)
+    assert.equal(unstarred.items.find((m) => m.type === 'assignment')?.starred, false)
+    assert.equal(unstarred.items.find((m) => m.type === 'quiz')?.starred, true)
+  })
+
+  it('validates known module type keys', () => {
+    assert.equal(isActivityModuleKey('assignment'), true)
+    assert.equal(isActivityModuleKey('quiz'), true)
+    assert.equal(isActivityModuleKey('file'), true)
+    assert.equal(isActivityModuleKey('page'), true)
+    assert.equal(isActivityModuleKey('url'), true)
+    assert.equal(isActivityModuleKey('forum'), false)
+    assert.equal(isActivityModuleKey(null), false)
+  })
+})

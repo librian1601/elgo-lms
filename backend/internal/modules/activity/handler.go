@@ -39,6 +39,43 @@ func caller(ctx context.Context) (uuid.UUID, error) {
 	return userID, nil
 }
 
+// ListActivityModules implements generated.StrictServerInterface.
+func (h *Handler) ListActivityModules(ctx context.Context, _ generated.ListActivityModulesRequestObject) (generated.ListActivityModulesResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	modules, err := h.service.ListActivityModules(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return generated.ListActivityModules200JSONResponse{Items: moduleResponses(modules)}, nil
+}
+
+// StarActivityModule implements generated.StrictServerInterface.
+func (h *Handler) StarActivityModule(ctx context.Context, request generated.StarActivityModuleRequestObject) (generated.StarActivityModuleResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = h.service.StarActivityModule(ctx, userID, request.ModuleType); err != nil {
+		return nil, err
+	}
+	return generated.StarActivityModule204Response{}, nil
+}
+
+// UnstarActivityModule implements generated.StrictServerInterface.
+func (h *Handler) UnstarActivityModule(ctx context.Context, request generated.UnstarActivityModuleRequestObject) (generated.UnstarActivityModuleResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = h.service.UnstarActivityModule(ctx, userID, request.ModuleType); err != nil {
+		return nil, err
+	}
+	return generated.UnstarActivityModule204Response{}, nil
+}
+
 // ListActivities implements generated.StrictServerInterface.
 func (h *Handler) ListActivities(ctx context.Context, request generated.ListActivitiesRequestObject) (generated.ListActivitiesResponseObject, error) {
 	userID, err := caller(ctx)
@@ -212,6 +249,24 @@ func (h *Handler) DeleteActivity(ctx context.Context, request generated.DeleteAc
 }
 
 // ---- responses ----
+
+func moduleResponses(modules []ModuleInfo) []generated.ActivityModule {
+	responses := make([]generated.ActivityModule, len(modules))
+	for i, m := range modules {
+		responses[i] = generated.ActivityModule{
+			Type:               m.Type,
+			Kind:               generated.ActivityKind(m.Kind),
+			Category:           generated.ActivityModuleCategory(m.Category),
+			DefaultOrder:       m.DefaultOrder,
+			NameKey:            m.NameKey,
+			DescriptionKey:     m.DescriptionKey,
+			TipsKey:            m.TipsKey,
+			RequiredCapability: m.RequiredCapability,
+			Starred:            m.Starred,
+		}
+	}
+	return responses
+}
 
 func resourceResponse(resource *Resource) *generated.ActivityResource {
 	if resource == nil {

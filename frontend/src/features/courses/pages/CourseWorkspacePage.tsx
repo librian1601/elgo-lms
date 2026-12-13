@@ -261,6 +261,7 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
             sections={course.sections}
             canEdit={canManage && effectiveEditMode}
             canManageActivities={canManageActivities && effectiveEditMode}
+            canManageQuizzes={canManageQuizzes && effectiveEditMode}
             canEnableEditHint={canManage && canEditHere && !effectiveEditMode}
           />
         ) : activeTab === 'questions' && canManageQuizzes ? (
