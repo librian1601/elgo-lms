@@ -1637,6 +1637,151 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/image:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Courses
+      operationId: uploadCourseImage
+      summary: Upload a course cover image
+      description: >-
+        Requires `course:edit` on the course. Accepts a PNG, JPEG or WebP image
+        of at most 2 MiB and 4096 pixels a side; SVG, GIF and anything else are
+        refused. The image is stored under a new random UUID name and replaces
+        any previous cover image.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadCourseImageRequest"
+      responses:
+        "201":
+          description: Course cover image stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseImageUploadResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Courses
+      operationId: deleteCourseImage
+      summary: Remove a course cover image
+      description: Requires `course:edit` on the course.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Course cover image removed, or there was none
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/course-images/{filename}:
+    parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Courses
+      operationId: getCourseImage
+      summary: Fetch a course cover image
+      description: >-
+        Honors course catalog visibility: published, public and visible courses
+        serve their cover image to anonymous callers; draft, archived, private
+        or hidden courses require an authenticated caller who may view or edit
+        the course. Serves only active cover images with `X-Content-Type-Options: nosniff`
+        and a sandboxing CSP.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The course cover image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/course-tags:
+    get:
+      tags:
+        - Courses
+      operationId: listCourseTags
+      summary: Suggest course tags
+      description: >-
+        Tags assigned to active courses whose name starts with `q` (case-insensitive),
+        for autocomplete in course forms. Any signed-in user may request suggestions.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        "200":
+          description: Up to 10 matching course tag suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseTagList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{id}/sections:
     parameters:
       - $ref: "#/components/parameters/CourseId"
@@ -5292,6 +5437,94 @@ components:
         - CourseVisibilityPublic
         - CourseVisibilityPrivate
 
+    CourseFormat:
+      type: string
+      enum:
+        - topics
+        - weekly
+        - single_activity
+      x-enum-varnames:
+        - CourseFormatTopics
+        - CourseFormatWeekly
+        - CourseFormatSingleActivity
+
+    CourseHiddenSections:
+      type: string
+      enum:
+        - collapsed
+        - invisible
+      x-enum-varnames:
+        - CourseHiddenSectionsCollapsed
+        - CourseHiddenSectionsInvisible
+
+    CourseLayout:
+      type: string
+      enum:
+        - all_sections
+        - one_section_per_page
+      x-enum-varnames:
+        - CourseLayoutAllSections
+        - CourseLayoutOneSectionPerPage
+
+    CourseForceLanguage:
+      type: string
+      enum:
+        - ""
+        - id
+        - en
+      x-enum-varnames:
+        - CourseForceLanguageNone
+        - CourseForceLanguageID
+        - CourseForceLanguageEN
+
+    CourseGroupMode:
+      type: string
+      enum:
+        - none
+        - separate
+        - visible
+      x-enum-varnames:
+        - CourseGroupModeNone
+        - CourseGroupModeSeparate
+        - CourseGroupModeVisible
+
+    UploadCourseImageRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: PNG, JPEG or WebP image, at most 2 MiB and 4096 pixels a side.
+
+    CourseImageUploadResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - image_url
+        - content_type
+        - file_size
+      properties:
+        image_url:
+          type: string
+        content_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+
+    CourseTagList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+
     Course:
       type: object
       required:
@@ -5303,6 +5536,20 @@ components:
         - summary
         - status
         - visibility
+        - visible
+        - course_format
+        - hidden_sections
+        - course_layout
+        - force_language
+        - announcements_count
+        - show_grades
+        - show_activity_dates
+        - max_upload_bytes
+        - completion_enabled
+        - show_completion_conditions
+        - group_mode
+        - force_group_mode
+        - tags
         - self_enrol_enabled
         - has_enrollment_key
         - created_by
@@ -5317,16 +5564,68 @@ components:
           format: uuid
         code:
           type: string
+        id_number:
+          type: string
+          description: Optional institutional ID number, unique among active courses ignoring case.
         title:
           type: string
         short_name:
           type: string
         summary:
           type: string
+          description: Sanitized HTML course summary.
         status:
           $ref: "#/components/schemas/CourseStatus"
         visibility:
           $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+          description: Whether the course is shown (true) or hidden from students and the public catalog (false).
+        start_date:
+          type: string
+          format: date-time
+          description: Optional course start timestamp in UTC.
+        end_date:
+          type: string
+          format: date-time
+          description: Optional course end timestamp in UTC; always after start_date when both are set.
+        image_url:
+          type: string
+          description: URL of the course cover image when one has been uploaded.
+        course_format:
+          $ref: "#/components/schemas/CourseFormat"
+        hidden_sections:
+          $ref: "#/components/schemas/CourseHiddenSections"
+        course_layout:
+          $ref: "#/components/schemas/CourseLayout"
+        force_language:
+          $ref: "#/components/schemas/CourseForceLanguage"
+        announcements_count:
+          type: integer
+          minimum: 0
+          maximum: 10
+        show_grades:
+          type: boolean
+        show_activity_dates:
+          type: boolean
+        max_upload_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 26214400
+          description: Maximum upload size in bytes enforced by course-scoped uploads.
+        completion_enabled:
+          type: boolean
+        show_completion_conditions:
+          type: boolean
+        group_mode:
+          $ref: "#/components/schemas/CourseGroupMode"
+        force_group_mode:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
         self_enrol_enabled:
           type: boolean
         has_enrollment_key:
@@ -5394,6 +5693,10 @@ components:
           description: Unique among courses, ignoring case.
           minLength: 1
           maxLength: 50
+        id_number:
+          type: string
+          description: Optional institutional ID number, unique among active courses ignoring case.
+          maxLength: 100
         title:
           type: string
           minLength: 1
@@ -5403,9 +5706,60 @@ components:
           maxLength: 100
         summary:
           type: string
-          maxLength: 10000
+          maxLength: 32768
         visibility:
           $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+          description: Defaults to true.
+        start_date:
+          type: string
+          format: date-time
+        end_date:
+          type: string
+          format: date-time
+        course_format:
+          $ref: "#/components/schemas/CourseFormat"
+        hidden_sections:
+          $ref: "#/components/schemas/CourseHiddenSections"
+        course_layout:
+          $ref: "#/components/schemas/CourseLayout"
+        force_language:
+          $ref: "#/components/schemas/CourseForceLanguage"
+        announcements_count:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: Defaults to 5.
+        show_grades:
+          type: boolean
+          description: Defaults to true.
+        show_activity_dates:
+          type: boolean
+          description: Defaults to true.
+        max_upload_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 26214400
+          description: Defaults to 26214400 (25 MiB). Must not exceed the site limit.
+        completion_enabled:
+          type: boolean
+          description: Defaults to false.
+        show_completion_conditions:
+          type: boolean
+          description: Defaults to true.
+        group_mode:
+          $ref: "#/components/schemas/CourseGroupMode"
+        force_group_mode:
+          type: boolean
+          description: Defaults to false.
+        tags:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            maxLength: 50
         self_enrol_enabled:
           type: boolean
           default: false
@@ -5428,6 +5782,11 @@ components:
           type: string
           minLength: 1
           maxLength: 50
+        id_number:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: null or an empty string clears the ID number.
         title:
           type: string
           minLength: 1
@@ -5437,9 +5796,57 @@ components:
           maxLength: 100
         summary:
           type: string
-          maxLength: 10000
+          maxLength: 32768
         visibility:
           $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+        start_date:
+          type: string
+          format: date-time
+          nullable: true
+          description: null clears the start date.
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+          description: null clears the end date.
+        course_format:
+          $ref: "#/components/schemas/CourseFormat"
+        hidden_sections:
+          $ref: "#/components/schemas/CourseHiddenSections"
+        course_layout:
+          $ref: "#/components/schemas/CourseLayout"
+        force_language:
+          $ref: "#/components/schemas/CourseForceLanguage"
+        announcements_count:
+          type: integer
+          minimum: 0
+          maximum: 10
+        show_grades:
+          type: boolean
+        show_activity_dates:
+          type: boolean
+        max_upload_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 26214400
+        completion_enabled:
+          type: boolean
+        show_completion_conditions:
+          type: boolean
+        group_mode:
+          $ref: "#/components/schemas/CourseGroupMode"
+        force_group_mode:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            maxLength: 50
+          description: Replaces the course tags when specified.
         self_enrol_enabled:
           type: boolean
         enrollment_key:

@@ -83,11 +83,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk: %v", err)
 	}
-	// 83 before the 14 protected operations of M6A-05: 5 cohort CRUD, 5 cohort
-	// membership/candidate routes, 3 course cohort-sync routes, and course
-	// enrolment candidate search.
-	if protected != 97 {
-		t.Errorf("protected routes = %d, want 97", protected)
+	// 97 before the 3 protected operations of M6B-01: course cover image
+	// upload/delete and course-tags autocomplete (getCourseImage is optional).
+	if protected != 100 {
+		t.Errorf("protected routes = %d, want 100", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

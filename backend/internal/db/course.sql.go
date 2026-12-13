@@ -12,6 +12,22 @@ import (
 	"github.com/google/uuid"
 )
 
+const addCourseTag = `-- name: AddCourseTag :exec
+INSERT INTO course_tag_assignments (course_id, tag_id, position)
+VALUES ($1, $2, $3)
+`
+
+type AddCourseTagParams struct {
+	CourseID uuid.UUID `json:"course_id"`
+	TagID    uuid.UUID `json:"tag_id"`
+	Position int16     `json:"position"`
+}
+
+func (q *Queries) AddCourseTag(ctx context.Context, arg AddCourseTagParams) error {
+	_, err := q.db.Exec(ctx, addCourseTag, arg.CourseID, arg.TagID, arg.Position)
+	return err
+}
+
 const closeSectionGap = `-- name: CloseSectionGap :exec
 UPDATE course_sections
 SET position = position - 1, updated_at = NOW()
@@ -59,40 +75,52 @@ SELECT COUNT(*)
 FROM courses c
 WHERE c.deleted_at IS NULL
   AND (
-      (c.status = 'published' AND c.visibility = 'public')
+      (c.status = 'published' AND c.visibility = 'public' AND c.visible = TRUE)
       OR $1::boolean
       OR c.category_id = ANY($2::uuid[])
       OR c.id = ANY($3::uuid[])
-      OR EXISTS (
-          SELECT 1 FROM enrollments e
-          WHERE e.course_id = c.id AND e.user_id = $4 AND e.status IN ('active', 'completed')
+      OR (
+          c.visible = TRUE
+          AND (
+              c.category_id = ANY($4::uuid[])
+              OR c.id = ANY($5::uuid[])
+              OR EXISTS (
+                  SELECT 1 FROM enrollments e
+                  WHERE e.course_id = c.id AND e.user_id = $6 AND e.status IN ('active', 'completed')
+              )
+          )
       )
   )
-  AND ($5::uuid IS NULL OR c.category_id = $5::uuid)
-  AND ($6::text = '' OR c.status = $6::text)
+  AND ($7::uuid IS NULL OR c.category_id = $7::uuid)
+  AND ($8::text = '' OR c.status = $8::text)
   AND (
-      $7::text = ''
-      OR c.title ILIKE $7::text
-      OR c.code ILIKE $7::text
-      OR c.short_name ILIKE $7::text
+      $9::text = ''
+      OR c.title ILIKE $9::text
+      OR c.code ILIKE $9::text
+      OR c.short_name ILIKE $9::text
+      OR COALESCE(c.id_number, '') ILIKE $9::text
   )
 `
 
 type CountCoursesParams struct {
-	SeeAll             bool        `json:"see_all"`
-	VisibleCategoryIds []uuid.UUID `json:"visible_category_ids"`
-	VisibleCourseIds   []uuid.UUID `json:"visible_course_ids"`
-	ViewerID           uuid.UUID   `json:"viewer_id"`
-	CategoryID         *uuid.UUID  `json:"category_id"`
-	Status             string      `json:"status"`
-	SearchPattern      string      `json:"search_pattern"`
+	SeeAll          bool        `json:"see_all"`
+	EditCategoryIds []uuid.UUID `json:"edit_category_ids"`
+	EditCourseIds   []uuid.UUID `json:"edit_course_ids"`
+	ReadCategoryIds []uuid.UUID `json:"read_category_ids"`
+	ReadCourseIds   []uuid.UUID `json:"read_course_ids"`
+	ViewerID        uuid.UUID   `json:"viewer_id"`
+	CategoryID      *uuid.UUID  `json:"category_id"`
+	Status          string      `json:"status"`
+	SearchPattern   string      `json:"search_pattern"`
 }
 
 func (q *Queries) CountCourses(ctx context.Context, arg CountCoursesParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countCourses,
 		arg.SeeAll,
-		arg.VisibleCategoryIds,
-		arg.VisibleCourseIds,
+		arg.EditCategoryIds,
+		arg.EditCourseIds,
+		arg.ReadCategoryIds,
+		arg.ReadCourseIds,
 		arg.ViewerID,
 		arg.CategoryID,
 		arg.Status,
@@ -124,9 +152,12 @@ WHERE c.deleted_at IS NULL
   AND (
       c.created_by = $1
       OR c.id = ANY($2::uuid[])
-      OR EXISTS (
-          SELECT 1 FROM enrollments e
-          WHERE e.course_id = c.id AND e.user_id = $1 AND e.status = 'active'
+      OR (
+          c.visible = TRUE
+          AND EXISTS (
+              SELECT 1 FROM enrollments e
+              WHERE e.course_id = c.id AND e.user_id = $1 AND e.status = 'active'
+          )
       )
   )
 `
@@ -212,47 +243,96 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 
 const createCourse = `-- name: CreateCourse :one
 INSERT INTO courses (
-    id, category_id, code, title, short_name, summary, status, visibility,
+    id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+    start_date, end_date, image_storage_key,
+    course_format, hidden_sections, course_layout,
+    force_language, announcements_count, show_grades, show_activity_dates,
+    max_upload_bytes, completion_enabled, show_completion_conditions,
+    group_mode, force_group_mode,
     self_enrol_enabled, enrollment_key, max_students, created_by
 )
 VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8,
-    $9, $10, $11, $12
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+    $11, $12, $13,
+    $14, $15, $16,
+    $17, $18, $19, $20,
+    $21, $22, $23,
+    $24, $25,
+    $26, $27, $28, $29
 )
-RETURNING id, category_id, code, title, short_name, summary, status, visibility,
+RETURNING id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+          start_date, end_date, image_storage_key,
+          course_format, hidden_sections, course_layout,
+          force_language, announcements_count, show_grades, show_activity_dates,
+          max_upload_bytes, completion_enabled, show_completion_conditions,
+          group_mode, force_group_mode,
           self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
 `
 
 type CreateCourseParams struct {
-	ID               uuid.UUID `json:"id"`
-	CategoryID       uuid.UUID `json:"category_id"`
-	Code             string    `json:"code"`
-	Title            string    `json:"title"`
-	ShortName        string    `json:"short_name"`
-	Summary          string    `json:"summary"`
-	Status           string    `json:"status"`
-	Visibility       string    `json:"visibility"`
-	SelfEnrolEnabled bool      `json:"self_enrol_enabled"`
-	EnrollmentKey    *string   `json:"enrollment_key"`
-	MaxStudents      *int32    `json:"max_students"`
-	CreatedBy        uuid.UUID `json:"created_by"`
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	IDNumber                 *string    `json:"id_number"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
 }
 
 type CreateCourseRow struct {
-	ID               uuid.UUID `json:"id"`
-	CategoryID       uuid.UUID `json:"category_id"`
-	Code             string    `json:"code"`
-	Title            string    `json:"title"`
-	ShortName        string    `json:"short_name"`
-	Summary          string    `json:"summary"`
-	Status           string    `json:"status"`
-	Visibility       string    `json:"visibility"`
-	SelfEnrolEnabled bool      `json:"self_enrol_enabled"`
-	EnrollmentKey    *string   `json:"enrollment_key"`
-	MaxStudents      *int32    `json:"max_students"`
-	CreatedBy        uuid.UUID `json:"created_by"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	IDNumber                 *string    `json:"id_number"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) CreateCourse(ctx context.Context, arg CreateCourseParams) (CreateCourseRow, error) {
@@ -260,11 +340,28 @@ func (q *Queries) CreateCourse(ctx context.Context, arg CreateCourseParams) (Cre
 		arg.ID,
 		arg.CategoryID,
 		arg.Code,
+		arg.IDNumber,
 		arg.Title,
 		arg.ShortName,
 		arg.Summary,
 		arg.Status,
 		arg.Visibility,
+		arg.Visible,
+		arg.StartDate,
+		arg.EndDate,
+		arg.ImageStorageKey,
+		arg.CourseFormat,
+		arg.HiddenSections,
+		arg.CourseLayout,
+		arg.ForceLanguage,
+		arg.AnnouncementsCount,
+		arg.ShowGrades,
+		arg.ShowActivityDates,
+		arg.MaxUploadBytes,
+		arg.CompletionEnabled,
+		arg.ShowCompletionConditions,
+		arg.GroupMode,
+		arg.ForceGroupMode,
 		arg.SelfEnrolEnabled,
 		arg.EnrollmentKey,
 		arg.MaxStudents,
@@ -275,11 +372,28 @@ func (q *Queries) CreateCourse(ctx context.Context, arg CreateCourseParams) (Cre
 		&i.ID,
 		&i.CategoryID,
 		&i.Code,
+		&i.IDNumber,
 		&i.Title,
 		&i.ShortName,
 		&i.Summary,
 		&i.Status,
 		&i.Visibility,
+		&i.Visible,
+		&i.StartDate,
+		&i.EndDate,
+		&i.ImageStorageKey,
+		&i.CourseFormat,
+		&i.HiddenSections,
+		&i.CourseLayout,
+		&i.ForceLanguage,
+		&i.AnnouncementsCount,
+		&i.ShowGrades,
+		&i.ShowActivityDates,
+		&i.MaxUploadBytes,
+		&i.CompletionEnabled,
+		&i.ShowCompletionConditions,
+		&i.GroupMode,
+		&i.ForceGroupMode,
 		&i.SelfEnrolEnabled,
 		&i.EnrollmentKey,
 		&i.MaxStudents,
@@ -400,6 +514,16 @@ func (q *Queries) CreateSection(ctx context.Context, arg CreateSectionParams) (C
 	return i, err
 }
 
+const deleteCourseTags = `-- name: DeleteCourseTags :exec
+DELETE FROM course_tag_assignments
+WHERE course_id = $1
+`
+
+func (q *Queries) DeleteCourseTags(ctx context.Context, courseID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteCourseTags, courseID)
+	return err
+}
+
 const deleteEnrollment = `-- name: DeleteEnrollment :execrows
 DELETE FROM enrollments
 WHERE id = $1 AND course_id = $2
@@ -434,6 +558,27 @@ func (q *Queries) DeleteSection(ctx context.Context, arg DeleteSectionParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const ensureCourseTag = `-- name: EnsureCourseTag :one
+INSERT INTO course_tags (id, name)
+VALUES ($1, $2)
+ON CONFLICT (name_key) DO UPDATE SET name = course_tags.name
+RETURNING id
+`
+
+type EnsureCourseTagParams struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// Returns the tag spelled like name in any case, creating it if needed. The
+// no-op update locks an existing tag, so the id stays valid until commit.
+func (q *Queries) EnsureCourseTag(ctx context.Context, arg EnsureCourseTagParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, ensureCourseTag, arg.ID, arg.Name)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getCategory = `-- name: GetCategory :one
@@ -501,27 +646,49 @@ func (q *Queries) GetCategorySubtreeHeight(ctx context.Context, arg GetCategoryS
 
 const getCourse = `-- name: GetCourse :one
 
-SELECT id, category_id, code, title, short_name, summary, status, visibility,
+SELECT id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+       start_date, end_date, image_storage_key,
+       course_format, hidden_sections, course_layout,
+       force_language, announcements_count, show_grades, show_activity_dates,
+       max_upload_bytes, completion_enabled, show_completion_conditions,
+       group_mode, force_group_mode,
        self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
 FROM courses
 WHERE id = $1 AND deleted_at IS NULL
 `
 
 type GetCourseRow struct {
-	ID               uuid.UUID `json:"id"`
-	CategoryID       uuid.UUID `json:"category_id"`
-	Code             string    `json:"code"`
-	Title            string    `json:"title"`
-	ShortName        string    `json:"short_name"`
-	Summary          string    `json:"summary"`
-	Status           string    `json:"status"`
-	Visibility       string    `json:"visibility"`
-	SelfEnrolEnabled bool      `json:"self_enrol_enabled"`
-	EnrollmentKey    *string   `json:"enrollment_key"`
-	MaxStudents      *int32    `json:"max_students"`
-	CreatedBy        uuid.UUID `json:"created_by"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	IDNumber                 *string    `json:"id_number"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
 }
 
 // Courses ---------------------------------------------------------------------
@@ -532,11 +699,113 @@ func (q *Queries) GetCourse(ctx context.Context, id uuid.UUID) (GetCourseRow, er
 		&i.ID,
 		&i.CategoryID,
 		&i.Code,
+		&i.IDNumber,
 		&i.Title,
 		&i.ShortName,
 		&i.Summary,
 		&i.Status,
 		&i.Visibility,
+		&i.Visible,
+		&i.StartDate,
+		&i.EndDate,
+		&i.ImageStorageKey,
+		&i.CourseFormat,
+		&i.HiddenSections,
+		&i.CourseLayout,
+		&i.ForceLanguage,
+		&i.AnnouncementsCount,
+		&i.ShowGrades,
+		&i.ShowActivityDates,
+		&i.MaxUploadBytes,
+		&i.CompletionEnabled,
+		&i.ShowCompletionConditions,
+		&i.GroupMode,
+		&i.ForceGroupMode,
+		&i.SelfEnrolEnabled,
+		&i.EnrollmentKey,
+		&i.MaxStudents,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getCourseByImageKey = `-- name: GetCourseByImageKey :one
+SELECT id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+       start_date, end_date, image_storage_key,
+       course_format, hidden_sections, course_layout,
+       force_language, announcements_count, show_grades, show_activity_dates,
+       max_upload_bytes, completion_enabled, show_completion_conditions,
+       group_mode, force_group_mode,
+       self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
+FROM courses
+WHERE image_storage_key = $1::text AND deleted_at IS NULL
+`
+
+type GetCourseByImageKeyRow struct {
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	IDNumber                 *string    `json:"id_number"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) GetCourseByImageKey(ctx context.Context, imageStorageKey string) (GetCourseByImageKeyRow, error) {
+	row := q.db.QueryRow(ctx, getCourseByImageKey, imageStorageKey)
+	var i GetCourseByImageKeyRow
+	err := row.Scan(
+		&i.ID,
+		&i.CategoryID,
+		&i.Code,
+		&i.IDNumber,
+		&i.Title,
+		&i.ShortName,
+		&i.Summary,
+		&i.Status,
+		&i.Visibility,
+		&i.Visible,
+		&i.StartDate,
+		&i.EndDate,
+		&i.ImageStorageKey,
+		&i.CourseFormat,
+		&i.HiddenSections,
+		&i.CourseLayout,
+		&i.ForceLanguage,
+		&i.AnnouncementsCount,
+		&i.ShowGrades,
+		&i.ShowActivityDates,
+		&i.MaxUploadBytes,
+		&i.CompletionEnabled,
+		&i.ShowCompletionConditions,
+		&i.GroupMode,
+		&i.ForceGroupMode,
 		&i.SelfEnrolEnabled,
 		&i.EnrollmentKey,
 		&i.MaxStudents,
@@ -862,69 +1131,167 @@ func (q *Queries) ListCategorySubtreeIDs(ctx context.Context, arg ListCategorySu
 	return items, nil
 }
 
+const listCourseTags = `-- name: ListCourseTags :many
+
+SELECT t.name
+FROM course_tag_assignments cta
+JOIN course_tags t ON t.id = cta.tag_id
+WHERE cta.course_id = $1
+ORDER BY cta.position
+`
+
+// Course Tags -----------------------------------------------------------------
+func (q *Queries) ListCourseTags(ctx context.Context, courseID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listCourseTags, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCourseTagsByCourseIDs = `-- name: ListCourseTagsByCourseIDs :many
+SELECT cta.course_id, t.name
+FROM course_tag_assignments cta
+JOIN course_tags t ON t.id = cta.tag_id
+WHERE cta.course_id = ANY($1::uuid[])
+ORDER BY cta.course_id, cta.position
+`
+
+type ListCourseTagsByCourseIDsRow struct {
+	CourseID uuid.UUID `json:"course_id"`
+	Name     string    `json:"name"`
+}
+
+func (q *Queries) ListCourseTagsByCourseIDs(ctx context.Context, courseIds []uuid.UUID) ([]ListCourseTagsByCourseIDsRow, error) {
+	rows, err := q.db.Query(ctx, listCourseTagsByCourseIDs, courseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCourseTagsByCourseIDsRow{}
+	for rows.Next() {
+		var i ListCourseTagsByCourseIDsRow
+		if err := rows.Scan(&i.CourseID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCourses = `-- name: ListCourses :many
-SELECT c.id, c.category_id, c.code, c.title, c.short_name, c.summary, c.status, c.visibility,
+SELECT c.id, c.category_id, c.code, c.id_number, c.title, c.short_name, c.summary, c.status, c.visibility, c.visible,
+       c.start_date, c.end_date, c.image_storage_key,
+       c.course_format, c.hidden_sections, c.course_layout,
+       c.force_language, c.announcements_count, c.show_grades, c.show_activity_dates,
+       c.max_upload_bytes, c.completion_enabled, c.show_completion_conditions,
+       c.group_mode, c.force_group_mode,
        c.self_enrol_enabled, c.enrollment_key, c.max_students, c.created_by, c.created_at, c.updated_at
 FROM courses c
 WHERE c.deleted_at IS NULL
   AND (
-      (c.status = 'published' AND c.visibility = 'public')
+      (c.status = 'published' AND c.visibility = 'public' AND c.visible = TRUE)
       OR $1::boolean
       OR c.category_id = ANY($2::uuid[])
       OR c.id = ANY($3::uuid[])
-      OR EXISTS (
-          SELECT 1 FROM enrollments e
-          WHERE e.course_id = c.id AND e.user_id = $4 AND e.status IN ('active', 'completed')
+      OR (
+          c.visible = TRUE
+          AND (
+              c.category_id = ANY($4::uuid[])
+              OR c.id = ANY($5::uuid[])
+              OR EXISTS (
+                  SELECT 1 FROM enrollments e
+                  WHERE e.course_id = c.id AND e.user_id = $6 AND e.status IN ('active', 'completed')
+              )
+          )
       )
   )
-  AND ($5::uuid IS NULL OR c.category_id = $5::uuid)
-  AND ($6::text = '' OR c.status = $6::text)
+  AND ($7::uuid IS NULL OR c.category_id = $7::uuid)
+  AND ($8::text = '' OR c.status = $8::text)
   AND (
-      $7::text = ''
-      OR c.title ILIKE $7::text
-      OR c.code ILIKE $7::text
-      OR c.short_name ILIKE $7::text
+      $9::text = ''
+      OR c.title ILIKE $9::text
+      OR c.code ILIKE $9::text
+      OR c.short_name ILIKE $9::text
+      OR COALESCE(c.id_number, '') ILIKE $9::text
   )
 ORDER BY c.created_at DESC, c.id DESC
-LIMIT $9 OFFSET $8
+LIMIT $11 OFFSET $10
 `
 
 type ListCoursesParams struct {
-	SeeAll             bool        `json:"see_all"`
-	VisibleCategoryIds []uuid.UUID `json:"visible_category_ids"`
-	VisibleCourseIds   []uuid.UUID `json:"visible_course_ids"`
-	ViewerID           uuid.UUID   `json:"viewer_id"`
-	CategoryID         *uuid.UUID  `json:"category_id"`
-	Status             string      `json:"status"`
-	SearchPattern      string      `json:"search_pattern"`
-	PageOffset         int32       `json:"page_offset"`
-	PageLimit          int32       `json:"page_limit"`
+	SeeAll          bool        `json:"see_all"`
+	EditCategoryIds []uuid.UUID `json:"edit_category_ids"`
+	EditCourseIds   []uuid.UUID `json:"edit_course_ids"`
+	ReadCategoryIds []uuid.UUID `json:"read_category_ids"`
+	ReadCourseIds   []uuid.UUID `json:"read_course_ids"`
+	ViewerID        uuid.UUID   `json:"viewer_id"`
+	CategoryID      *uuid.UUID  `json:"category_id"`
+	Status          string      `json:"status"`
+	SearchPattern   string      `json:"search_pattern"`
+	PageOffset      int32       `json:"page_offset"`
+	PageLimit       int32       `json:"page_limit"`
 }
 
 type ListCoursesRow struct {
-	ID               uuid.UUID `json:"id"`
-	CategoryID       uuid.UUID `json:"category_id"`
-	Code             string    `json:"code"`
-	Title            string    `json:"title"`
-	ShortName        string    `json:"short_name"`
-	Summary          string    `json:"summary"`
-	Status           string    `json:"status"`
-	Visibility       string    `json:"visibility"`
-	SelfEnrolEnabled bool      `json:"self_enrol_enabled"`
-	EnrollmentKey    *string   `json:"enrollment_key"`
-	MaxStudents      *int32    `json:"max_students"`
-	CreatedBy        uuid.UUID `json:"created_by"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	IDNumber                 *string    `json:"id_number"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
 }
 
-// A course is listed if it is public and published, or if the viewer may see it
-// anyway. The nil viewer_id and empty arrays describe an anonymous caller.
+// A course is listed if it is public, published and visible; if the viewer has
+// course:edit covering it (even when draft, private or hidden); or if it is
+// visible and the viewer has scoped course:read or an active/completed enrolment.
 func (q *Queries) ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error) {
 	rows, err := q.db.Query(ctx, listCourses,
 		arg.SeeAll,
-		arg.VisibleCategoryIds,
-		arg.VisibleCourseIds,
+		arg.EditCategoryIds,
+		arg.EditCourseIds,
+		arg.ReadCategoryIds,
+		arg.ReadCourseIds,
 		arg.ViewerID,
 		arg.CategoryID,
 		arg.Status,
@@ -943,11 +1310,28 @@ func (q *Queries) ListCourses(ctx context.Context, arg ListCoursesParams) ([]Lis
 			&i.ID,
 			&i.CategoryID,
 			&i.Code,
+			&i.IDNumber,
 			&i.Title,
 			&i.ShortName,
 			&i.Summary,
 			&i.Status,
 			&i.Visibility,
+			&i.Visible,
+			&i.StartDate,
+			&i.EndDate,
+			&i.ImageStorageKey,
+			&i.CourseFormat,
+			&i.HiddenSections,
+			&i.CourseLayout,
+			&i.ForceLanguage,
+			&i.AnnouncementsCount,
+			&i.ShowGrades,
+			&i.ShowActivityDates,
+			&i.MaxUploadBytes,
+			&i.CompletionEnabled,
+			&i.ShowCompletionConditions,
+			&i.GroupMode,
+			&i.ForceGroupMode,
 			&i.SelfEnrolEnabled,
 			&i.EnrollmentKey,
 			&i.MaxStudents,
@@ -1175,16 +1559,24 @@ func (q *Queries) ListEnrollmentsByCohortSyncAndUsers(ctx context.Context, arg L
 }
 
 const listMyCourses = `-- name: ListMyCourses :many
-SELECT c.id, c.category_id, c.code, c.title, c.short_name, c.summary, c.status, c.visibility,
+SELECT c.id, c.category_id, c.code, c.id_number, c.title, c.short_name, c.summary, c.status, c.visibility, c.visible,
+       c.start_date, c.end_date, c.image_storage_key,
+       c.course_format, c.hidden_sections, c.course_layout,
+       c.force_language, c.announcements_count, c.show_grades, c.show_activity_dates,
+       c.max_upload_bytes, c.completion_enabled, c.show_completion_conditions,
+       c.group_mode, c.force_group_mode,
        c.self_enrol_enabled, c.enrollment_key, c.max_students, c.created_by, c.created_at, c.updated_at
 FROM courses c
 WHERE c.deleted_at IS NULL
   AND (
       c.created_by = $1
       OR c.id = ANY($2::uuid[])
-      OR EXISTS (
-          SELECT 1 FROM enrollments e
-          WHERE e.course_id = c.id AND e.user_id = $1 AND e.status = 'active'
+      OR (
+          c.visible = TRUE
+          AND EXISTS (
+              SELECT 1 FROM enrollments e
+              WHERE e.course_id = c.id AND e.user_id = $1 AND e.status = 'active'
+          )
       )
   )
 ORDER BY c.created_at DESC, c.id DESC
@@ -1199,20 +1591,37 @@ type ListMyCoursesParams struct {
 }
 
 type ListMyCoursesRow struct {
-	ID               uuid.UUID `json:"id"`
-	CategoryID       uuid.UUID `json:"category_id"`
-	Code             string    `json:"code"`
-	Title            string    `json:"title"`
-	ShortName        string    `json:"short_name"`
-	Summary          string    `json:"summary"`
-	Status           string    `json:"status"`
-	Visibility       string    `json:"visibility"`
-	SelfEnrolEnabled bool      `json:"self_enrol_enabled"`
-	EnrollmentKey    *string   `json:"enrollment_key"`
-	MaxStudents      *int32    `json:"max_students"`
-	CreatedBy        uuid.UUID `json:"created_by"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	IDNumber                 *string    `json:"id_number"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) ListMyCourses(ctx context.Context, arg ListMyCoursesParams) ([]ListMyCoursesRow, error) {
@@ -1233,11 +1642,28 @@ func (q *Queries) ListMyCourses(ctx context.Context, arg ListMyCoursesParams) ([
 			&i.ID,
 			&i.CategoryID,
 			&i.Code,
+			&i.IDNumber,
 			&i.Title,
 			&i.ShortName,
 			&i.Summary,
 			&i.Status,
 			&i.Visibility,
+			&i.Visible,
+			&i.StartDate,
+			&i.EndDate,
+			&i.ImageStorageKey,
+			&i.CourseFormat,
+			&i.HiddenSections,
+			&i.CourseLayout,
+			&i.ForceLanguage,
+			&i.AnnouncementsCount,
+			&i.ShowGrades,
+			&i.ShowActivityDates,
+			&i.MaxUploadBytes,
+			&i.CompletionEnabled,
+			&i.ShowCompletionConditions,
+			&i.GroupMode,
+			&i.ForceGroupMode,
 			&i.SelfEnrolEnabled,
 			&i.EnrollmentKey,
 			&i.MaxStudents,
@@ -1390,7 +1816,12 @@ func (q *Queries) LockCategoryTree(ctx context.Context) error {
 }
 
 const lockCourse = `-- name: LockCourse :one
-SELECT id, category_id, code, title, short_name, summary, status, visibility,
+SELECT id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+       start_date, end_date, image_storage_key,
+       course_format, hidden_sections, course_layout,
+       force_language, announcements_count, show_grades, show_activity_dates,
+       max_upload_bytes, completion_enabled, show_completion_conditions,
+       group_mode, force_group_mode,
        self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
 FROM courses
 WHERE id = $1 AND deleted_at IS NULL
@@ -1398,20 +1829,37 @@ FOR UPDATE
 `
 
 type LockCourseRow struct {
-	ID               uuid.UUID `json:"id"`
-	CategoryID       uuid.UUID `json:"category_id"`
-	Code             string    `json:"code"`
-	Title            string    `json:"title"`
-	ShortName        string    `json:"short_name"`
-	Summary          string    `json:"summary"`
-	Status           string    `json:"status"`
-	Visibility       string    `json:"visibility"`
-	SelfEnrolEnabled bool      `json:"self_enrol_enabled"`
-	EnrollmentKey    *string   `json:"enrollment_key"`
-	MaxStudents      *int32    `json:"max_students"`
-	CreatedBy        uuid.UUID `json:"created_by"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	IDNumber                 *string    `json:"id_number"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
 }
 
 // Serializes enrolments (and so the capacity check), section ordering and state
@@ -1423,11 +1871,28 @@ func (q *Queries) LockCourse(ctx context.Context, id uuid.UUID) (LockCourseRow, 
 		&i.ID,
 		&i.CategoryID,
 		&i.Code,
+		&i.IDNumber,
 		&i.Title,
 		&i.ShortName,
 		&i.Summary,
 		&i.Status,
 		&i.Visibility,
+		&i.Visible,
+		&i.StartDate,
+		&i.EndDate,
+		&i.ImageStorageKey,
+		&i.CourseFormat,
+		&i.HiddenSections,
+		&i.CourseLayout,
+		&i.ForceLanguage,
+		&i.AnnouncementsCount,
+		&i.ShowGrades,
+		&i.ShowActivityDates,
+		&i.MaxUploadBytes,
+		&i.CompletionEnabled,
+		&i.ShowCompletionConditions,
+		&i.GroupMode,
+		&i.ForceGroupMode,
 		&i.SelfEnrolEnabled,
 		&i.EnrollmentKey,
 		&i.MaxStudents,
@@ -1511,6 +1976,47 @@ func (q *Queries) ReorderSections(ctx context.Context, arg ReorderSectionsParams
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const searchCourseTags = `-- name: SearchCourseTags :many
+SELECT t.name
+FROM course_tags t
+WHERE t.name_key LIKE $1::text
+  AND EXISTS (
+      SELECT 1
+      FROM course_tag_assignments cta
+      JOIN courses c ON c.id = cta.course_id
+      WHERE cta.tag_id = t.id AND c.deleted_at IS NULL
+  )
+ORDER BY t.name_key
+LIMIT $2
+`
+
+type SearchCourseTagsParams struct {
+	PrefixPattern string `json:"prefix_pattern"`
+	MaxResults    int32  `json:"max_results"`
+}
+
+// Tags currently assigned to at least one non-deleted course whose lowercase
+// name starts with prefix_pattern (wildcards escaped, trailing %).
+func (q *Queries) SearchCourseTags(ctx context.Context, arg SearchCourseTagsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, searchCourseTags, arg.PrefixPattern, arg.MaxResults)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const softDeleteCategory = `-- name: SoftDeleteCategory :execrows
@@ -1605,60 +2111,133 @@ const updateCourse = `-- name: UpdateCourse :one
 UPDATE courses
 SET category_id = $1,
     code = $2,
-    title = $3,
-    short_name = $4,
-    summary = $5,
-    status = $6,
-    visibility = $7,
-    self_enrol_enabled = $8,
-    enrollment_key = $9,
-    max_students = $10,
+    id_number = $3,
+    title = $4,
+    short_name = $5,
+    summary = $6,
+    status = $7,
+    visibility = $8,
+    visible = $9,
+    start_date = $10,
+    end_date = $11,
+    image_storage_key = $12,
+    course_format = $13,
+    hidden_sections = $14,
+    course_layout = $15,
+    force_language = $16,
+    announcements_count = $17,
+    show_grades = $18,
+    show_activity_dates = $19,
+    max_upload_bytes = $20,
+    completion_enabled = $21,
+    show_completion_conditions = $22,
+    group_mode = $23,
+    force_group_mode = $24,
+    self_enrol_enabled = $25,
+    enrollment_key = $26,
+    max_students = $27,
     updated_at = NOW()
-WHERE id = $11 AND deleted_at IS NULL
-RETURNING id, category_id, code, title, short_name, summary, status, visibility,
+WHERE id = $28 AND deleted_at IS NULL
+RETURNING id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+          start_date, end_date, image_storage_key,
+          course_format, hidden_sections, course_layout,
+          force_language, announcements_count, show_grades, show_activity_dates,
+          max_upload_bytes, completion_enabled, show_completion_conditions,
+          group_mode, force_group_mode,
           self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
 `
 
 type UpdateCourseParams struct {
-	CategoryID       uuid.UUID `json:"category_id"`
-	Code             string    `json:"code"`
-	Title            string    `json:"title"`
-	ShortName        string    `json:"short_name"`
-	Summary          string    `json:"summary"`
-	Status           string    `json:"status"`
-	Visibility       string    `json:"visibility"`
-	SelfEnrolEnabled bool      `json:"self_enrol_enabled"`
-	EnrollmentKey    *string   `json:"enrollment_key"`
-	MaxStudents      *int32    `json:"max_students"`
-	ID               uuid.UUID `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	IDNumber                 *string    `json:"id_number"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	ID                       uuid.UUID  `json:"id"`
 }
 
 type UpdateCourseRow struct {
-	ID               uuid.UUID `json:"id"`
-	CategoryID       uuid.UUID `json:"category_id"`
-	Code             string    `json:"code"`
-	Title            string    `json:"title"`
-	ShortName        string    `json:"short_name"`
-	Summary          string    `json:"summary"`
-	Status           string    `json:"status"`
-	Visibility       string    `json:"visibility"`
-	SelfEnrolEnabled bool      `json:"self_enrol_enabled"`
-	EnrollmentKey    *string   `json:"enrollment_key"`
-	MaxStudents      *int32    `json:"max_students"`
-	CreatedBy        uuid.UUID `json:"created_by"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	IDNumber                 *string    `json:"id_number"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) UpdateCourse(ctx context.Context, arg UpdateCourseParams) (UpdateCourseRow, error) {
 	row := q.db.QueryRow(ctx, updateCourse,
 		arg.CategoryID,
 		arg.Code,
+		arg.IDNumber,
 		arg.Title,
 		arg.ShortName,
 		arg.Summary,
 		arg.Status,
 		arg.Visibility,
+		arg.Visible,
+		arg.StartDate,
+		arg.EndDate,
+		arg.ImageStorageKey,
+		arg.CourseFormat,
+		arg.HiddenSections,
+		arg.CourseLayout,
+		arg.ForceLanguage,
+		arg.AnnouncementsCount,
+		arg.ShowGrades,
+		arg.ShowActivityDates,
+		arg.MaxUploadBytes,
+		arg.CompletionEnabled,
+		arg.ShowCompletionConditions,
+		arg.GroupMode,
+		arg.ForceGroupMode,
 		arg.SelfEnrolEnabled,
 		arg.EnrollmentKey,
 		arg.MaxStudents,
@@ -1669,11 +2248,28 @@ func (q *Queries) UpdateCourse(ctx context.Context, arg UpdateCourseParams) (Upd
 		&i.ID,
 		&i.CategoryID,
 		&i.Code,
+		&i.IDNumber,
 		&i.Title,
 		&i.ShortName,
 		&i.Summary,
 		&i.Status,
 		&i.Visibility,
+		&i.Visible,
+		&i.StartDate,
+		&i.EndDate,
+		&i.ImageStorageKey,
+		&i.CourseFormat,
+		&i.HiddenSections,
+		&i.CourseLayout,
+		&i.ForceLanguage,
+		&i.AnnouncementsCount,
+		&i.ShowGrades,
+		&i.ShowActivityDates,
+		&i.MaxUploadBytes,
+		&i.CompletionEnabled,
+		&i.ShowCompletionConditions,
+		&i.GroupMode,
+		&i.ForceGroupMode,
 		&i.SelfEnrolEnabled,
 		&i.EnrollmentKey,
 		&i.MaxStudents,

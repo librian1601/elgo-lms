@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 )
 
@@ -23,7 +24,10 @@ type CourseSections struct {
 	courses CourseReader
 }
 
-var _ activity.Courses = CourseSections{}
+var (
+	_ activity.Courses        = CourseSections{}
+	_ assignment.CourseLimits = CourseSections{}
+)
 
 // NewCourseSections creates a CourseSections.
 func NewCourseSections(courses CourseReader) CourseSections {
@@ -45,6 +49,15 @@ func (c CourseSections) CourseSections(ctx context.Context, courseID uuid.UUID) 
 		sections[i] = activity.Section{ID: section.ID, Position: section.Position, IsVisible: section.IsVisible}
 	}
 	return sections, nil
+}
+
+// CourseMaxUploadBytes implements activity.Courses and assignment.CourseLimits.
+func (c CourseSections) CourseMaxUploadBytes(ctx context.Context, courseID uuid.UUID) (int64, error) {
+	found, err := c.courses.GetCourse(ctx, courseID)
+	if err != nil {
+		return 0, fmt.Errorf("api.CourseMaxUploadBytes: %w", err)
+	}
+	return found.MaxUploadBytes, nil
 }
 
 // SectionActivityLister is the part of the activity module SectionRecords needs.

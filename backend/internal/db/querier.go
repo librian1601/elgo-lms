@@ -13,6 +13,7 @@ import (
 
 type Querier interface {
 	AddCohortMembers(ctx context.Context, arg AddCohortMembersParams) ([]uuid.UUID, error)
+	AddCourseTag(ctx context.Context, arg AddCourseTagParams) error
 	AddUserInterest(ctx context.Context, arg AddUserInterestParams) error
 	// Whether any of the assignments, deleted ones included, has a submission.
 	// Asked before their section is deleted, which would delete the submissions and
@@ -99,6 +100,7 @@ type Querier interface {
 	// full_name and is_active are derived by the database.
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
 	DeleteCourseCohortSync(ctx context.Context, arg DeleteCourseCohortSyncParams) (int64, error)
+	DeleteCourseTags(ctx context.Context, courseID uuid.UUID) error
 	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
 	// Its items stay, without a category.
 	DeleteGradeCategory(ctx context.Context, id uuid.UUID) (int64, error)
@@ -110,6 +112,9 @@ type Querier interface {
 	DeleteSourceGradeItems(ctx context.Context, arg DeleteSourceGradeItemsParams) (int64, error)
 	DeleteSyncsByCohort(ctx context.Context, cohortID uuid.UUID) ([]DeleteSyncsByCohortRow, error)
 	DeleteUserInterests(ctx context.Context, userID uuid.UUID) error
+	// Returns the tag spelled like name in any case, creating it if needed. The
+	// no-op update locks an existing tag, so the id stays valid until commit.
+	EnsureCourseTag(ctx context.Context, arg EnsureCourseTagParams) (uuid.UUID, error)
 	// Returns the tag spelled like name in any case, creating it if needed. The
 	// no-op update locks an existing tag, so the id stays valid until commit.
 	EnsureInterestTag(ctx context.Context, arg EnsureInterestTagParams) (uuid.UUID, error)
@@ -131,6 +136,7 @@ type Querier interface {
 	GetCohort(ctx context.Context, id uuid.UUID) (GetCohortRow, error)
 	// Courses ---------------------------------------------------------------------
 	GetCourse(ctx context.Context, id uuid.UUID) (GetCourseRow, error)
+	GetCourseByImageKey(ctx context.Context, imageStorageKey string) (GetCourseByImageKeyRow, error)
 	GetCourseCategoryID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetCourseCohortSync(ctx context.Context, arg GetCourseCohortSyncParams) (GetCourseCohortSyncRow, error)
 	GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error)
@@ -212,8 +218,12 @@ type Querier interface {
 	ListCourseCohortSyncs(ctx context.Context, courseID uuid.UUID) ([]ListCourseCohortSyncsRow, error)
 	ListCourseGradeEntries(ctx context.Context, courseID uuid.UUID) ([]ListCourseGradeEntriesRow, error)
 	ListCourseResources(ctx context.Context, courseID uuid.UUID) ([]ActivityResource, error)
-	// A course is listed if it is public and published, or if the viewer may see it
-	// anyway. The nil viewer_id and empty arrays describe an anonymous caller.
+	// Course Tags -----------------------------------------------------------------
+	ListCourseTags(ctx context.Context, courseID uuid.UUID) ([]string, error)
+	ListCourseTagsByCourseIDs(ctx context.Context, courseIds []uuid.UUID) ([]ListCourseTagsByCourseIDsRow, error)
+	// A course is listed if it is public, published and visible; if the viewer has
+	// course:edit covering it (even when draft, private or hidden); or if it is
+	// visible and the viewer has scoped course:read or an active/completed enrolment.
 	ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error)
 	ListEnrolledUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Enrollments -----------------------------------------------------------------
@@ -366,6 +376,9 @@ type Querier interface {
 	// opted into public email visibility ('everyone') or the viewer's own account,
 	// preventing email-enumeration probing.
 	SearchActiveUserSummaries(ctx context.Context, arg SearchActiveUserSummariesParams) ([]SearchActiveUserSummariesRow, error)
+	// Tags currently assigned to at least one non-deleted course whose lowercase
+	// name starts with prefix_pattern (wildcards escaped, trailing %).
+	SearchCourseTags(ctx context.Context, arg SearchCourseTagsParams) ([]string, error)
 	// Tags that some account still lists, for autocomplete. The pattern escapes
 	// LIKE wildcards and ends in %.
 	SearchInterestTags(ctx context.Context, arg SearchInterestTagsParams) ([]string, error)

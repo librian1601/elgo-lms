@@ -33,17 +33,21 @@ const (
 	maxLogoUploadBytes = theme.MaxLogoSize + maxBodyBytes
 	// maxAvatarUploadBytes does the same for user pictures.
 	maxAvatarUploadBytes = iam.MaxAvatarSize + maxBodyBytes
+	// maxCourseImageUploadBytes caps course cover image uploads tightly around 2 MiB.
+	maxCourseImageUploadBytes = course.MaxImageSize + maxBodyBytes
 	// maxCSVUploadBytes caps bulk CSV import multipart bodies tightly around 2 MiB.
 	maxCSVUploadBytes = iam.MaxImportSize + maxBodyBytes
 	// transferTimeout replaces the server's timeouts, which are too short for
 	// moving a file over a slow connection or running synchronous bulk imports.
 	transferTimeout = 5 * time.Minute
 
-	uploadRoute     = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
-	submissionRoute = "PUT /api/v1/assignments/{id}/submissions/me"
-	logoUploadRoute = "POST /api/v1/theme/logo"
-	logoGetRoute    = "GET /api/v1/theme/logo/{filename}"
-	downloadRoute   = "GET " + storage.DownloadPath
+	uploadRoute            = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
+	submissionRoute        = "PUT /api/v1/assignments/{id}/submissions/me"
+	logoUploadRoute        = "POST /api/v1/theme/logo"
+	logoGetRoute           = "GET /api/v1/theme/logo/{filename}"
+	downloadRoute          = "GET " + storage.DownloadPath
+	courseImageUploadRoute = "POST /api/v1/courses/{courseId}/image"
+	courseImageGetRoute    = "GET /api/v1/course-images/{filename}"
 
 	userAvatarRoute        = "POST /api/v1/users/{id}/avatar"
 	accountAvatarRoute     = "POST /api/v1/account/avatar"
@@ -56,7 +60,7 @@ const (
 // acceptsFile reports whether the route receives an uploaded file.
 func acceptsFile(route string) bool {
 	return route == uploadRoute || route == submissionRoute || route == logoUploadRoute ||
-		isAvatarUpload(route) || isCSVImportUpload(route)
+		route == courseImageUploadRoute || isAvatarUpload(route) || isCSVImportUpload(route)
 }
 
 func isAvatarUpload(route string) bool {
@@ -83,6 +87,7 @@ var routeAccess = map[string]iam.Access{
 	"GET /api/v1/categories":    iam.AccessOptional,
 	"GET /api/v1/courses":       iam.AccessOptional,
 	"GET /api/v1/courses/{id}":  iam.AccessOptional,
+	courseImageGetRoute:         iam.AccessOptional,
 	// Authorized by the signature in the URL instead of a token.
 	downloadRoute: iam.AccessPublic,
 	// Pictures are shown by <img>, which sends no token; their names are random.
@@ -177,6 +182,8 @@ func limitBody(next http.Handler) http.Handler {
 		switch route := routeOf(r); {
 		case route == logoUploadRoute:
 			limit = maxLogoUploadBytes
+		case route == courseImageUploadRoute:
+			limit = maxCourseImageUploadBytes
 		case isAvatarUpload(route):
 			limit = maxAvatarUploadBytes
 		case isCSVImportUpload(route):

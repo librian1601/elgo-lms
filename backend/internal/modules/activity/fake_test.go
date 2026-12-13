@@ -193,6 +193,13 @@ func (f fakeCourses) CourseSections(_ context.Context, courseID uuid.UUID) ([]Se
 	return sections, nil
 }
 
+func (f fakeCourses) CourseMaxUploadBytes(_ context.Context, courseID uuid.UUID) (int64, error) {
+	if _, ok := f[courseID]; !ok {
+		return 0, apperr.ErrNotFound
+	}
+	return MaxFileSize, nil
+}
+
 // courseResolver puts every course in one category, as the course module would.
 type courseResolver struct{ category uuid.UUID }
 

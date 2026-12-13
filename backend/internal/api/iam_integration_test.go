@@ -227,6 +227,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Store:      assignmentRepo,
 		Activities: NewAssignmentActivities(activityService),
 		Enrolments: NewEnrolments(courseRepo),
+		Courses:    NewCourseSections(courseRepo),
 		Directory:  NewAssignmentDirectory(service),
 		Authorizer: checker,
 		Files:      files,
@@ -286,7 +287,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:     logger,
 	})
 
-	courseService := course.NewService(courseRepo, checker, NewDirectory(service), bus, logger)
+	courseService := course.NewService(courseRepo, checker, NewDirectory(service), files, bus, logger)
 	cohortService := cohort.NewService(
 		cohort.NewRepository(pool),
 		checker,
