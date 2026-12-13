@@ -196,6 +196,93 @@ func (e ChoiceShowResults) Valid() bool {
 	}
 }
 
+// Defines values for ClusterCheckStatus.
+const (
+	Fail ClusterCheckStatus = "fail"
+	Pass ClusterCheckStatus = "pass"
+	Warn ClusterCheckStatus = "warn"
+)
+
+// Valid indicates whether the value is a known member of the ClusterCheckStatus enum.
+func (e ClusterCheckStatus) Valid() bool {
+	switch e {
+	case Fail:
+		return true
+	case Pass:
+		return true
+	case Warn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ClusterHACheckKey.
+const (
+	BackgroundWorker ClusterHACheckKey = "background_worker"
+	ConfigSource     ClusterHACheckKey = "config_source"
+	RedisPubsub      ClusterHACheckKey = "redis_pubsub"
+	StorageDriver    ClusterHACheckKey = "storage_driver"
+	TrustedProxies   ClusterHACheckKey = "trusted_proxies"
+)
+
+// Valid indicates whether the value is a known member of the ClusterHACheckKey enum.
+func (e ClusterHACheckKey) Valid() bool {
+	switch e {
+	case BackgroundWorker:
+		return true
+	case ConfigSource:
+		return true
+	case RedisPubsub:
+		return true
+	case StorageDriver:
+		return true
+	case TrustedProxies:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ClusterNodeStatus.
+const (
+	Draining ClusterNodeStatus = "draining"
+	Ready    ClusterNodeStatus = "ready"
+)
+
+// Valid indicates whether the value is a known member of the ClusterNodeStatus enum.
+func (e ClusterNodeStatus) Valid() bool {
+	switch e {
+	case Draining:
+		return true
+	case Ready:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ClusterRuntime.
+const (
+	BareMetal  ClusterRuntime = "bare_metal"
+	Container  ClusterRuntime = "container"
+	Kubernetes ClusterRuntime = "kubernetes"
+)
+
+// Valid indicates whether the value is a known member of the ClusterRuntime enum.
+func (e ClusterRuntime) Valid() bool {
+	switch e {
+	case BareMetal:
+		return true
+	case Container:
+		return true
+	case Kubernetes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CohortScope.
 const (
 	CohortScopeCategory CohortScope = "category"
@@ -1655,6 +1742,62 @@ type ChoiceRespondent struct {
 
 // ChoiceShowResults defines model for ChoiceShowResults.
 type ChoiceShowResults string
+
+// ClusterCheckStatus Outcome of an automated HA readiness check.
+type ClusterCheckStatus string
+
+// ClusterHACheck defines model for ClusterHACheck.
+type ClusterHACheck struct {
+	Detail string            `json:"detail"`
+	Key    ClusterHACheckKey `json:"key"`
+
+	// Status Outcome of an automated HA readiness check.
+	Status ClusterCheckStatus `json:"status"`
+	Value  *string            `json:"value,omitempty"`
+}
+
+// ClusterHACheckKey defines model for ClusterHACheck.Key.
+type ClusterHACheckKey string
+
+// ClusterNode defines model for ClusterNode.
+type ClusterNode struct {
+	LastSeenAt   time.Time `json:"last_seen_at"`
+	NodeId       string    `json:"node_id"`
+	PodName      *string   `json:"pod_name,omitempty"`
+	PodNamespace *string   `json:"pod_namespace,omitempty"`
+	StartedAt    time.Time `json:"started_at"`
+
+	// Status Operational traffic readiness state of a cluster node.
+	Status        ClusterNodeStatus      `json:"status"`
+	UptimeSeconds int64                  `json:"uptime_seconds"`
+	Version       string                 `json:"version"`
+	WsConnections ClusterWebSocketCounts `json:"ws_connections"`
+}
+
+// ClusterNodeStatus Operational traffic readiness state of a cluster node.
+type ClusterNodeStatus string
+
+// ClusterRuntime Detected execution environment of the serving node.
+type ClusterRuntime string
+
+// ClusterStatusResponse defines model for ClusterStatusResponse.
+type ClusterStatusResponse struct {
+	CheckedAt time.Time        `json:"checked_at"`
+	HaChecks  []ClusterHACheck `json:"ha_checks"`
+	Nodes     []ClusterNode    `json:"nodes"`
+
+	// Runtime Detected execution environment of the serving node.
+	Runtime       ClusterRuntime `json:"runtime"`
+	ServingNodeId string         `json:"serving_node_id"`
+}
+
+// ClusterWebSocketCounts defines model for ClusterWebSocketCounts.
+type ClusterWebSocketCounts struct {
+	Forum   int `json:"forum"`
+	Proctor int `json:"proctor"`
+	Quiz    int `json:"quiz"`
+	Total   int `json:"total"`
+}
 
 // Cohort defines model for Cohort.
 type Cohort struct {
@@ -4648,6 +4791,9 @@ type ServerInterface interface {
 	// StarActivityModule Star an activity or resource module
 	// (PUT /api/v1/activity-modules/{moduleType}/star)
 	StarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string)
+	// GetClusterStatus Live cluster topology and HA readiness
+	// (GET /api/v1/admin/cluster)
+	GetClusterStatus(w http.ResponseWriter, r *http.Request)
 	// ListBackgroundJobs List background jobs and queue counts
 	// (GET /api/v1/admin/jobs)
 	ListBackgroundJobs(w http.ResponseWriter, r *http.Request, params ListBackgroundJobsParams)
@@ -5289,6 +5435,12 @@ func (_ Unimplemented) UnstarActivityModule(w http.ResponseWriter, r *http.Reque
 // StarActivityModule Star an activity or resource module
 // (PUT /api/v1/activity-modules/{moduleType}/star)
 func (_ Unimplemented) StarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetClusterStatus Live cluster topology and HA readiness
+// (GET /api/v1/admin/cluster)
+func (_ Unimplemented) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6875,6 +7027,20 @@ func (siw *ServerInterfaceWrapper) StarActivityModule(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StarActivityModule(w, r, moduleType)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetClusterStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetClusterStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12121,6 +12287,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/cluster", wrapper.GetClusterStatus)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/login", wrapper.Login)
 	})
 	r.Group(func(r chi.Router) {
@@ -15142,6 +15311,76 @@ type StarActivityModuledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response StarActivityModuledefaultApplicationProblemPlusJSONResponse) VisitStarActivityModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClusterStatusRequestObject struct {
+}
+
+type GetClusterStatusResponseObject interface {
+	VisitGetClusterStatusResponse(w http.ResponseWriter) error
+}
+
+type GetClusterStatus200JSONResponse ClusterStatusResponse
+
+func (response GetClusterStatus200JSONResponse) VisitGetClusterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClusterStatus401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetClusterStatus401ApplicationProblemPlusJSONResponse) VisitGetClusterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClusterStatus403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetClusterStatus403ApplicationProblemPlusJSONResponse) VisitGetClusterStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetClusterStatusdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetClusterStatusdefaultApplicationProblemPlusJSONResponse) VisitGetClusterStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -32293,6 +32532,9 @@ type StrictServerInterface interface {
 	// StarActivityModule Star an activity or resource module
 	// (PUT /api/v1/activity-modules/{moduleType}/star)
 	StarActivityModule(ctx context.Context, request StarActivityModuleRequestObject) (StarActivityModuleResponseObject, error)
+	// GetClusterStatus Live cluster topology and HA readiness
+	// (GET /api/v1/admin/cluster)
+	GetClusterStatus(ctx context.Context, request GetClusterStatusRequestObject) (GetClusterStatusResponseObject, error)
 	// ListBackgroundJobs List background jobs and queue counts
 	// (GET /api/v1/admin/jobs)
 	ListBackgroundJobs(ctx context.Context, request ListBackgroundJobsRequestObject) (ListBackgroundJobsResponseObject, error)
@@ -33544,6 +33786,30 @@ func (sh *strictHandler) StarActivityModule(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StarActivityModuleResponseObject); ok {
 		if err := validResponse.VisitStarActivityModuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetClusterStatus operation middleware
+func (sh *strictHandler) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetClusterStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetClusterStatus(ctx, request.(GetClusterStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetClusterStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetClusterStatusResponseObject); ok {
+		if err := validResponse.VisitGetClusterStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

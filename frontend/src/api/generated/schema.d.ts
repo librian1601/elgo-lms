@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live cluster topology and HA readiness
+         * @description Returns read-only multi-node cluster visibility from Redis node heartbeats (`elgo:cluster:nodes:<node_id>`), automatic runtime detection (`kubernetes`, `container`, `bare_metal`), and an automated high-availability readiness checklist. Requires `system:manage`.
+         */
+        get: operations["getClusterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -3197,6 +3217,56 @@ export interface components {
              */
             timestamp: string;
         };
+        /**
+         * @description Detected execution environment of the serving node.
+         * @enum {string}
+         */
+        ClusterRuntime: "kubernetes" | "container" | "bare_metal";
+        /**
+         * @description Operational traffic readiness state of a cluster node.
+         * @enum {string}
+         */
+        ClusterNodeStatus: "ready" | "draining";
+        /**
+         * @description Outcome of an automated HA readiness check.
+         * @enum {string}
+         */
+        ClusterCheckStatus: "pass" | "warn" | "fail";
+        ClusterWebSocketCounts: {
+            total: number;
+            quiz: number;
+            forum: number;
+            proctor: number;
+        };
+        ClusterNode: {
+            node_id: string;
+            pod_name?: string;
+            pod_namespace?: string;
+            version: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: int64 */
+            uptime_seconds: number;
+            status: components["schemas"]["ClusterNodeStatus"];
+            ws_connections: components["schemas"]["ClusterWebSocketCounts"];
+            /** Format: date-time */
+            last_seen_at: string;
+        };
+        ClusterHACheck: {
+            /** @enum {string} */
+            key: "storage_driver" | "trusted_proxies" | "redis_pubsub" | "background_worker" | "config_source";
+            status: components["schemas"]["ClusterCheckStatus"];
+            detail: string;
+            value?: string;
+        };
+        ClusterStatusResponse: {
+            serving_node_id: string;
+            runtime: components["schemas"]["ClusterRuntime"];
+            /** Format: date-time */
+            checked_at: string;
+            nodes: components["schemas"]["ClusterNode"][];
+            ha_checks: components["schemas"]["ClusterHACheck"][];
+        };
         ProblemDetail: {
             /**
              * @description Stable machine-readable error code.
@@ -6035,6 +6105,29 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
+        };
+    };
+    getClusterStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cluster topology and HA readiness audit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterStatusResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
         };
     };
     login: {

@@ -11,8 +11,10 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/webui"
@@ -33,6 +35,13 @@ type Options struct {
 	// webui.Handler(), which is nil too unless the binary embeds the
 	// interface (make build-release).
 	UI http.Handler
+	// Build metadata reported by /api/v1/admin/cluster and /metrics.
+	Version string
+	Commit  string
+	// Optional cluster heartbeat overrides (primarily for isolated multi-node tests).
+	ClusterKeyPrefix  string
+	HeartbeatInterval time.Duration
+	HeartbeatTTL      time.Duration
 }
 
 // App serves either the application (Live Mode) or the web installer (Setup
@@ -40,6 +49,10 @@ type Options struct {
 // installation completes.
 type App struct {
 	handler *httpserver.SwitchableHandler
+	root    http.Handler
+	probes  *system.Probes
+	metrics *system.Metrics
+	opts    Options
 	// ui is the web interface, or nil; see Options.UI.
 	ui     http.Handler
 	logger *slog.Logger
@@ -63,18 +76,31 @@ func Boot(ctx context.Context, opts Options) (*App, error) {
 		}
 		ui = embedded
 	}
-	a := &App{ui: ui, logger: opts.Logger, baseCtx: ctx, mode: opts.Env.Mode()}
+	probes := system.NewProbes(string(opts.Env.Mode()), "", opts.Logger)
+	var metrics *system.Metrics
+	if opts.Server.MetricsEnabled {
+		metrics = system.NewMetrics(system.MetricsOptions{
+			Version: opts.Version,
+			Commit:  opts.Commit,
+			Token:   opts.Server.MetricsToken,
+		})
+	}
+	a := &App{
+		ui: ui, logger: opts.Logger, baseCtx: ctx, mode: opts.Env.Mode(),
+		probes: probes, metrics: metrics, opts: opts,
+	}
 	if a.mode == config.ModeLive {
 		cfg, err := opts.Env.Config()
 		if err != nil {
 			return nil, err
 		}
-		live, err := BuildLive(ctx, cfg, a.logger)
+		live, err := BuildLiveWithOptions(ctx, cfg, a.logger, a.liveOptions(opts.Env.HasConfigFile()))
 		if err != nil {
 			return nil, err
 		}
 		a.live = live
 		a.handler = httpserver.NewSwitchableHandler(webui.Wrap(live.Handler(), a.ui))
+		a.root = a.wrapOperational(a.handler)
 		return a, nil
 	}
 
@@ -83,7 +109,44 @@ func Boot(ctx context.Context, opts Options) (*App, error) {
 		return nil, err
 	}
 	a.handler = httpserver.NewSwitchableHandler(webui.Wrap(setup, a.ui))
+	a.root = a.wrapOperational(a.handler)
 	return a, nil
+}
+
+func (a *App) liveOptions(hasConfigFile bool) LiveOptions {
+	return LiveOptions{
+		Version:           a.opts.Version,
+		Commit:            a.opts.Commit,
+		HasConfigFile:     hasConfigFile,
+		Probes:            a.probes,
+		Metrics:           a.metrics,
+		ClusterKeyPrefix:  a.opts.ClusterKeyPrefix,
+		HeartbeatInterval: a.opts.HeartbeatInterval,
+		HeartbeatTTL:      a.opts.HeartbeatTTL,
+	}
+}
+
+func (a *App) wrapOperational(next http.Handler) http.Handler {
+	inner := next
+	if a.metrics != nil {
+		inner = a.metrics.Middleware(next)
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case system.HealthzPath:
+			a.probes.ServeHealthz(w, r)
+			return
+		case system.ReadyzPath:
+			a.probes.ServeReadyz(w, r)
+			return
+		case system.MetricsPath:
+			if a.metrics != nil {
+				a.metrics.ServeHTTP(w, r)
+				return
+			}
+		}
+		inner.ServeHTTP(w, r)
+	})
 }
 
 func (a *App) setupHandler(opts Options) (http.Handler, error) {
@@ -127,8 +190,35 @@ func (a *App) setupHandler(opts Options) (http.Handler, error) {
 	return handler, nil
 }
 
-// Handler serves every request of the HTTP server.
-func (a *App) Handler() http.Handler { return a.handler }
+// Handler serves every request of the HTTP server, including /healthz, /readyz,
+// and optional /metrics.
+func (a *App) Handler() http.Handler { return a.root }
+
+// Probes returns the shared liveness/readiness probe controller.
+func (a *App) Probes() *system.Probes { return a.probes }
+
+// NodeID returns the live instance's cluster node ID, or empty in Setup Mode.
+func (a *App) NodeID() string {
+	a.mu.Lock()
+	live := a.live
+	a.mu.Unlock()
+	if live == nil {
+		return ""
+	}
+	return live.NodeID()
+}
+
+// StartDraining flips /readyz immediately to 503 and updates the Redis cluster
+// heartbeat to draining so load balancers stop routing traffic here.
+func (a *App) StartDraining(ctx context.Context) {
+	a.probes.MarkDraining()
+	a.mu.Lock()
+	live := a.live
+	a.mu.Unlock()
+	if live != nil {
+		live.StartDraining(ctx)
+	}
+}
 
 // Mode is the mode currently served.
 func (a *App) Mode() config.Mode {
@@ -152,7 +242,7 @@ func (a *App) Close(ctx context.Context) error {
 // Prepare implements installer.Activator: it builds the application on the
 // context of Boot, not on that of the installing request.
 func (a *App) Prepare(_ context.Context, cfg config.Config) (installer.Activation, error) {
-	live, err := BuildLive(a.baseCtx, cfg, a.logger) //nolint:contextcheck // see above
+	live, err := BuildLiveWithOptions(a.baseCtx, cfg, a.logger, a.liveOptions(true)) //nolint:contextcheck // see above
 	if err != nil {
 		return nil, err
 	}
