@@ -104,6 +104,30 @@ func (h *Handler) ImportUsers(ctx context.Context, request generated.ImportUsers
 	}, nil
 }
 
+// ImportUsersAsync implements generated.StrictServerInterface.
+func (h *Handler) ImportUsersAsync(ctx context.Context, request generated.ImportUsersAsyncRequestObject) (generated.ImportUsersAsyncResponseObject, error) {
+	actorID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = h.service.AuthorizeUserImport(ctx, actorID); err != nil {
+		return nil, err
+	}
+	raw, err := readCSVFilePart(request.Body)
+	if err != nil {
+		return nil, err
+	}
+	job, err := h.service.EnqueueUserImport(ctx, actorID, bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	return generated.ImportUsersAsync202JSONResponse{
+		JobId:   job.ID,
+		JobType: job.JobType,
+		Status:  generated.BackgroundJobStatus(job.Status),
+	}, nil
+}
+
 // GetUserImportTemplate implements generated.StrictServerInterface.
 func (h *Handler) GetUserImportTemplate(ctx context.Context, _ generated.GetUserImportTemplateRequestObject) (generated.GetUserImportTemplateResponseObject, error) {
 	actorID, err := caller(ctx)

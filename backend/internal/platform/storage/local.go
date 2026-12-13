@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"strings"
 	"syscall"
 	"time"
 
@@ -242,4 +243,52 @@ func (s *LocalStore) SignDownloadURL(key, filename string, ttl time.Duration) (s
 // have not expired.
 func (s *LocalStore) VerifyDownloadURL(key, filename string, expires int64, signature string) bool {
 	return ValidateKey(key) == nil && s.signer.verify(key, filename, expires, signature, s.now())
+}
+
+// ListObjects implements Lister, returning every stored object under the local
+// root while skipping internal dot-files (.meta, .tmp-*).
+func (s *LocalStore) ListObjects(ctx context.Context) ([]ListedObject, error) {
+	var objects []ListedObject
+	err := fs.WalkDir(s.root.FS(), ".", func(p string, d fs.DirEntry, walkErr error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if walkErr != nil {
+			return walkErr
+		}
+		if p == "." {
+			return nil
+		}
+		base := path.Base(p)
+		if strings.HasPrefix(base, ".") {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		info, statErr := d.Info()
+		if statErr != nil {
+			if errors.Is(statErr, fs.ErrNotExist) {
+				return nil
+			}
+			return statErr
+		}
+		if keyErr := ValidateKey(p); keyErr != nil {
+			// Skip stray files in the storage directory that are not valid object keys.
+			return nil //nolint:nilerr // intentionally ignore non-object entries while walking
+		}
+		objects = append(objects, ListedObject{
+			Key:        p,
+			Size:       info.Size(),
+			ModifiedAt: info.ModTime().UTC(),
+		})
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("storage.ListObjects: %w", err)
+	}
+	return objects, nil
 }

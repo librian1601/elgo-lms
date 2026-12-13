@@ -178,13 +178,16 @@ type Service struct {
 	authorizer Authorizer
 	publisher  Publisher
 	// files is nil where pictures are not handled, such as in operator tools.
-	files        Files
-	cohorts      CohortResolver
-	tokens       *TokenIssuer
-	refreshTTL   time.Duration
-	logger       *slog.Logger
-	now          func() time.Time
-	hashPassword PasswordHasher
+	files         Files
+	cohorts       CohortResolver
+	asyncEnqueuer AsyncImportEnqueuer
+	importBlobs   EphemeralBlobStore
+	importSecret  string
+	tokens        *TokenIssuer
+	refreshTTL    time.Duration
+	logger        *slog.Logger
+	now           func() time.Time
+	hashPassword  PasswordHasher
 	// decoyHash is verified for unknown logins, so that response times do not
 	// reveal which accounts exist.
 	decoyHash string

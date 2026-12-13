@@ -372,6 +372,41 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/users/import/async:
+    post:
+      tags:
+        - Users
+      operationId: importUsersAsync
+      summary: Enqueue a CSV bulk user import on the Redis background worker
+      description: >-
+        Requires `user:manage`. Encrypts the uploaded CSV ephemerally in Redis
+        (never persisting plaintext passwords in `background_jobs.payload`) and
+        enqueues a durable background job, returning `202 Accepted` with the
+        `job_id` for polling via `GET /api/v1/jobs/{jobId}`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UserImportUploadRequest"
+      responses:
+        "202":
+          description: Bulk import queued for asynchronous execution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AsyncJobAcceptedResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/users/import/template:
     get:
       tags:
@@ -6728,6 +6763,309 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/jobs/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Jobs
+      operationId: getBackgroundJob
+      summary: Poll status and result of a background job
+      description: >-
+        Readable only by the user who created the job (`created_by`) or a user
+        holding `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Background job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackgroundJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/jobs:
+    get:
+      tags:
+        - Jobs
+      operationId: listBackgroundJobs
+      summary: List background jobs and queue counts
+      description: Requires `system:manage`. Returns paginated jobs and aggregate status counts.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/BackgroundJobStatus"
+        - name: job_type
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Paginated background jobs and status summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackgroundJobList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{activityId}/completion-rule:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Completion
+      operationId: setActivityCompletionRule
+      summary: Configure completion tracking rules for an activity
+      description: Requires `activity:manage` on the activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetActivityCompletionRuleRequest"
+      responses:
+        "200":
+          description: Updated completion rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityCompletionRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{activityId}/prerequisites:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Completion
+      operationId: setActivityPrerequisites
+      summary: Set prerequisite activities required before accessing this activity
+      description: >-
+        Requires `activity:manage` on the activity. Rejects cross-course
+        references and direct or transitive dependency cycles (`409 prerequisite_cycle`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetActivityPrerequisitesRequest"
+      responses:
+        "200":
+          description: Updated prerequisite list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPrerequisitesResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{activityId}/completion:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Completion
+      operationId: setManualActivityCompletion
+      summary: Manually toggle completion state for an activity
+      description: >-
+        Allowed for enrolled participants when the course enables completion
+        tracking, the activity rule mode is `manual`, and prerequisites are met.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetManualCompletionRequest"
+      responses:
+        "200":
+          description: Updated activity completion state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityCompletionState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{activityId}/view:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Completion
+      operationId: recordActivityView
+      summary: Record that the caller viewed an activity
+      description: >-
+        Enforces activity visibility and prerequisites (`403 prerequisite_not_met`).
+        When completion tracking is enabled and the rule is `auto` with
+        `require_view`, updates the caller's completion state idempotently.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current activity completion state for the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityCompletionState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/completion:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Completion
+      operationId: getCourseCompletion
+      summary: Get course completion progress, rules, and prerequisite lock states
+      description: >-
+        Available to course participants and instructors. Returns each visible
+        activity's completion rule, caller status, prerequisites, lock status,
+        unmet prerequisites, and overall progress percentage.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Course completion summary for the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseCompletionSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/completion/report:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Completion
+      operationId: getCourseCompletionReport
+      summary: Get course completion progress matrix for all enrolled students
+      description: Requires `activity:manage` on the course. Respects user `email_visibility`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Completion progress matrix
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseCompletionReport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -12927,3 +13265,406 @@ components:
           type: string
         username:
           type: string
+
+    BackgroundJobStatus:
+      type: string
+      enum:
+        - queued
+        - running
+        - completed
+        - failed
+      x-enum-varnames:
+        - BackgroundJobStatusQueued
+        - BackgroundJobStatusRunning
+        - BackgroundJobStatusCompleted
+        - BackgroundJobStatusFailed
+
+    AsyncJobAcceptedResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - job_id
+        - job_type
+        - status
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        job_type:
+          type: string
+        status:
+          $ref: "#/components/schemas/BackgroundJobStatus"
+
+    BackgroundJob:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - job_type
+        - status
+        - attempts
+        - max_attempts
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        job_type:
+          type: string
+        status:
+          $ref: "#/components/schemas/BackgroundJobStatus"
+        result:
+          type: object
+          additionalProperties: true
+        error_message:
+          type: string
+        attempts:
+          type: integer
+        max_attempts:
+          type: integer
+        created_by:
+          type: string
+          format: uuid
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    BackgroundJobCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - queued
+        - running
+        - completed
+        - failed
+      properties:
+        queued:
+          type: integer
+          format: int64
+        running:
+          type: integer
+          format: int64
+        completed:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+
+    BackgroundJobList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - counts
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackgroundJob"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+        counts:
+          $ref: "#/components/schemas/BackgroundJobCounts"
+
+    CompletionRuleMode:
+      type: string
+      enum:
+        - none
+        - manual
+        - auto
+      x-enum-varnames:
+        - CompletionRuleModeNone
+        - CompletionRuleModeManual
+        - CompletionRuleModeAuto
+
+    CompletionStatus:
+      type: string
+      enum:
+        - incomplete
+        - completed
+      x-enum-varnames:
+        - CompletionStatusIncomplete
+        - CompletionStatusCompleted
+
+    CompletionSource:
+      type: string
+      enum:
+        - manual
+        - auto
+      x-enum-varnames:
+        - CompletionSourceManual
+        - CompletionSourceAuto
+
+    ActivityCompletionRule:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - mode
+        - require_view
+        - require_submit
+        - require_grade
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        mode:
+          $ref: "#/components/schemas/CompletionRuleMode"
+        require_view:
+          type: boolean
+        require_submit:
+          type: boolean
+        require_grade:
+          type: boolean
+        min_grade_percent:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          maximum: 100
+
+    SetActivityCompletionRuleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - mode
+      properties:
+        mode:
+          $ref: "#/components/schemas/CompletionRuleMode"
+        require_view:
+          type: boolean
+        require_submit:
+          type: boolean
+        require_grade:
+          type: boolean
+        min_grade_percent:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          maximum: 100
+
+    SetActivityPrerequisitesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - prerequisite_activity_ids
+      properties:
+        prerequisite_activity_ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+
+    ActivityPrerequisitesResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - prerequisite_activity_ids
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        prerequisite_activity_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    SetManualCompletionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          $ref: "#/components/schemas/CompletionStatus"
+
+    ActivityCompletionState:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - status
+        - source
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/CompletionStatus"
+        source:
+          $ref: "#/components/schemas/CompletionSource"
+        completed_at:
+          type: string
+          format: date-time
+
+    PrerequisiteSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - kind
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        kind:
+          type: string
+
+    CourseActivityCompletion:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - rule
+        - status
+        - source
+        - locked
+        - prerequisite_ids
+        - unmet_prerequisites
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        rule:
+          $ref: "#/components/schemas/ActivityCompletionRule"
+        status:
+          $ref: "#/components/schemas/CompletionStatus"
+        source:
+          $ref: "#/components/schemas/CompletionSource"
+        completed_at:
+          type: string
+          format: date-time
+        locked:
+          type: boolean
+        prerequisite_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unmet_prerequisites:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrerequisiteSummary"
+
+    CourseCompletionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - course_id
+        - completion_enabled
+        - show_completion_conditions
+        - tracked_count
+        - completed_count
+        - progress_percent
+        - activities
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        completion_enabled:
+          type: boolean
+        show_completion_conditions:
+          type: boolean
+        tracked_count:
+          type: integer
+        completed_count:
+          type: integer
+        progress_percent:
+          type: number
+          format: double
+        activities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourseActivityCompletion"
+
+    CompletionReportActivity:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - kind
+        - mode
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        kind:
+          type: string
+        mode:
+          $ref: "#/components/schemas/CompletionRuleMode"
+
+    CompletionReportStudentRow:
+      type: object
+      additionalProperties: false
+      required:
+        - user
+        - completed_count
+        - tracked_count
+        - progress_percent
+        - completions
+      properties:
+        user:
+          $ref: "#/components/schemas/Participant"
+        completed_count:
+          type: integer
+        tracked_count:
+          type: integer
+        progress_percent:
+          type: number
+          format: double
+        completions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityCompletionState"
+
+    CourseCompletionReport:
+      type: object
+      additionalProperties: false
+      required:
+        - course_id
+        - completion_enabled
+        - activities
+        - students
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        completion_enabled:
+          type: boolean
+        activities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompletionReportActivity"
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompletionReportStudentRow"

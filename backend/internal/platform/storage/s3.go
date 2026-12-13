@@ -219,6 +219,47 @@ func (s *S3Store) objectKey(key string) string {
 	return s.prefix + "/" + key
 }
 
+// ListObjects implements Lister via paginated ListObjectsV2 calls.
+func (s *S3Store) ListObjects(ctx context.Context) ([]ListedObject, error) {
+	input := &s3.ListObjectsV2Input{Bucket: aws.String(s.bucket)}
+	prefixWithSlash := ""
+	if s.prefix != "" {
+		prefixWithSlash = s.prefix + "/"
+		input.Prefix = aws.String(prefixWithSlash)
+	}
+	paginator := s3.NewListObjectsV2Paginator(s.client, input)
+	var objects []ListedObject
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("storage.ListObjects: %w", err)
+		}
+		for _, obj := range page.Contents {
+			if obj.Key == nil {
+				continue
+			}
+			key := strings.TrimPrefix(*obj.Key, prefixWithSlash)
+			if key == "" || ValidateKey(key) != nil {
+				continue
+			}
+			var size int64
+			if obj.Size != nil {
+				size = *obj.Size
+			}
+			var mod time.Time
+			if obj.LastModified != nil {
+				mod = obj.LastModified.UTC()
+			}
+			objects = append(objects, ListedObject{
+				Key:        key,
+				Size:       size,
+				ModifiedAt: mod,
+			})
+		}
+	}
+	return objects, nil
+}
+
 // Put implements Store. It validates key and exact size before completing the
 // upload, so mismatched lengths never publish an object.
 func (s *S3Store) Put(ctx context.Context, key string, r io.Reader, size int64, contentType string) (ObjectInfo, error) {

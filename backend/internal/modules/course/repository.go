@@ -633,3 +633,12 @@ func (s queries) ReassignCohortSyncEnrollment(ctx context.Context, courseID, enr
 	})
 	return Enrollment(row), translate("ReassignCohortSyncEnrollment", err)
 }
+
+// ReferencedStorageKeys implements worker.KeyReporter for course cover images.
+func (s queries) ReferencedStorageKeys(ctx context.Context) ([]string, error) {
+	keys, err := s.q.ListReferencedCourseImageStorageKeys(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("course.ReferencedStorageKeys: %w", err)
+	}
+	return keys, nil
+}

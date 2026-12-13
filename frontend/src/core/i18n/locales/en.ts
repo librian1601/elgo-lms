@@ -1,6 +1,7 @@
 import { accountsEnMessages } from './accounts.en.ts'
 import { activitiesEnMessages } from './activities.en.ts'
 import { cohortsEnMessages } from './cohorts.en.ts'
+import { completionEnMessages } from './completion.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
 import { installerEnMessages } from './installer.en.ts'
@@ -16,6 +17,7 @@ export const enMessages: TranslationDictionary = {
   ...installerEnMessages,
   ...accountsEnMessages,
   ...cohortsEnMessages,
+  ...completionEnMessages,
   ...portalEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',

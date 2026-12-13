@@ -168,6 +168,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/import/async": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enqueue a CSV bulk user import on the Redis background worker
+         * @description Requires `user:manage`. Encrypts the uploaded CSV ephemerally in Redis (never persisting plaintext passwords in `background_jobs.payload`) and enqueues a durable background job, returning `202 Accepted` with the `job_id` for polling via `GET /api/v1/jobs/{jobId}`.
+         */
+        post: operations["importUsersAsync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/import/template": {
         parameters: {
             query?: never;
@@ -2888,6 +2908,180 @@ export interface paths {
         patch: operations["updatePortalAgendaItem"];
         trace?: never;
     };
+    "/api/v1/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Poll status and result of a background job
+         * @description Readable only by the user who created the job (`created_by`) or a user holding `system:manage`.
+         */
+        get: operations["getBackgroundJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List background jobs and queue counts
+         * @description Requires `system:manage`. Returns paginated jobs and aggregate status counts.
+         */
+        get: operations["listBackgroundJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activityId}/completion-rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Configure completion tracking rules for an activity
+         * @description Requires `activity:manage` on the activity.
+         */
+        put: operations["setActivityCompletionRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activityId}/prerequisites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set prerequisite activities required before accessing this activity
+         * @description Requires `activity:manage` on the activity. Rejects cross-course references and direct or transitive dependency cycles (`409 prerequisite_cycle`).
+         */
+        put: operations["setActivityPrerequisites"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activityId}/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Manually toggle completion state for an activity
+         * @description Allowed for enrolled participants when the course enables completion tracking, the activity rule mode is `manual`, and prerequisites are met.
+         */
+        put: operations["setManualActivityCompletion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activityId}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the caller viewed an activity
+         * @description Enforces activity visibility and prerequisites (`403 prerequisite_not_met`). When completion tracking is enabled and the rule is `auto` with `require_view`, updates the caller's completion state idempotently.
+         */
+        post: operations["recordActivityView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get course completion progress, rules, and prerequisite lock states
+         * @description Available to course participants and instructors. Returns each visible activity's completion rule, caller status, prerequisites, lock status, unmet prerequisites, and overall progress percentage.
+         */
+        get: operations["getCourseCompletion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/completion/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get course completion progress matrix for all enrolled students
+         * @description Requires `activity:manage` on the course. Respects user `email_visibility`.
+         */
+        get: operations["getCourseCompletionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5403,6 +5597,148 @@ export interface components {
             email: string;
             username: string;
         };
+        /** @enum {string} */
+        BackgroundJobStatus: "queued" | "running" | "completed" | "failed";
+        AsyncJobAcceptedResponse: {
+            /** Format: uuid */
+            job_id: string;
+            job_type: string;
+            status: components["schemas"]["BackgroundJobStatus"];
+        };
+        BackgroundJob: {
+            /** Format: uuid */
+            id: string;
+            job_type: string;
+            status: components["schemas"]["BackgroundJobStatus"];
+            result?: {
+                [key: string]: unknown;
+            };
+            error_message?: string;
+            attempts: number;
+            max_attempts: number;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BackgroundJobCounts: {
+            /** Format: int64 */
+            queued: number;
+            /** Format: int64 */
+            running: number;
+            /** Format: int64 */
+            completed: number;
+            /** Format: int64 */
+            failed: number;
+        };
+        BackgroundJobList: {
+            items: components["schemas"]["BackgroundJob"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+            counts: components["schemas"]["BackgroundJobCounts"];
+        };
+        /** @enum {string} */
+        CompletionRuleMode: "none" | "manual" | "auto";
+        /** @enum {string} */
+        CompletionStatus: "incomplete" | "completed";
+        /** @enum {string} */
+        CompletionSource: "manual" | "auto";
+        ActivityCompletionRule: {
+            /** Format: uuid */
+            activity_id: string;
+            mode: components["schemas"]["CompletionRuleMode"];
+            require_view: boolean;
+            require_submit: boolean;
+            require_grade: boolean;
+            /** Format: double */
+            min_grade_percent?: number | null;
+        };
+        SetActivityCompletionRuleRequest: {
+            mode: components["schemas"]["CompletionRuleMode"];
+            require_view?: boolean;
+            require_submit?: boolean;
+            require_grade?: boolean;
+            /** Format: double */
+            min_grade_percent?: number | null;
+        };
+        SetActivityPrerequisitesRequest: {
+            prerequisite_activity_ids: string[];
+        };
+        ActivityPrerequisitesResponse: {
+            /** Format: uuid */
+            activity_id: string;
+            prerequisite_activity_ids: string[];
+        };
+        SetManualCompletionRequest: {
+            status: components["schemas"]["CompletionStatus"];
+        };
+        ActivityCompletionState: {
+            /** Format: uuid */
+            activity_id: string;
+            status: components["schemas"]["CompletionStatus"];
+            source: components["schemas"]["CompletionSource"];
+            /** Format: date-time */
+            completed_at?: string;
+        };
+        PrerequisiteSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: string;
+        };
+        CourseActivityCompletion: {
+            /** Format: uuid */
+            activity_id: string;
+            rule: components["schemas"]["ActivityCompletionRule"];
+            status: components["schemas"]["CompletionStatus"];
+            source: components["schemas"]["CompletionSource"];
+            /** Format: date-time */
+            completed_at?: string;
+            locked: boolean;
+            prerequisite_ids: string[];
+            unmet_prerequisites: components["schemas"]["PrerequisiteSummary"][];
+        };
+        CourseCompletionSummary: {
+            /** Format: uuid */
+            course_id: string;
+            completion_enabled: boolean;
+            show_completion_conditions: boolean;
+            tracked_count: number;
+            completed_count: number;
+            /** Format: double */
+            progress_percent: number;
+            activities: components["schemas"]["CourseActivityCompletion"][];
+        };
+        CompletionReportActivity: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: string;
+            mode: components["schemas"]["CompletionRuleMode"];
+        };
+        CompletionReportStudentRow: {
+            user: components["schemas"]["Participant"];
+            completed_count: number;
+            tracked_count: number;
+            /** Format: double */
+            progress_percent: number;
+            completions: components["schemas"]["ActivityCompletionState"][];
+        };
+        CourseCompletionReport: {
+            /** Format: uuid */
+            course_id: string;
+            completion_enabled: boolean;
+            activities: components["schemas"]["CompletionReportActivity"][];
+            students: components["schemas"]["CompletionReportStudentRow"][];
+        };
     };
     responses: {
         /** @description The request is invalid */
@@ -5740,6 +6076,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserImportExecuteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    importUsersAsync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UserImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Bulk import queued for asynchronous execution */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsyncJobAcceptedResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -10726,6 +11090,234 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getBackgroundJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Background job status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listBackgroundJobs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                status?: components["schemas"]["BackgroundJobStatus"];
+                job_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated background jobs and status summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundJobList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setActivityCompletionRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetActivityCompletionRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated completion rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityCompletionRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setActivityPrerequisites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetActivityPrerequisitesRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated prerequisite list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPrerequisitesResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setManualActivityCompletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetManualCompletionRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated activity completion state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityCompletionState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    recordActivityView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current activity completion state for the caller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityCompletionState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCourseCompletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Course completion summary for the caller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseCompletionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCourseCompletionReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completion progress matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseCompletionReport"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
