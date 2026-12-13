@@ -1513,6 +1513,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/question-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List question bank categories of a course
+         * @description Requires `quiz:manage` on the course. Automatically ensures a Default root category exists and returns all live categories with direct question counts.
+         */
+        get: operations["listQuestionCategories"];
+        put?: never;
+        /**
+         * Create a question bank category
+         * @description Requires `quiz:manage` on the course.
+         */
+        post: operations["createQuestionCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/question-categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a question bank category without deleting questions
+         * @description Requires `quiz:manage` on the course. Refuses deleting the Default category. If the category still contains questions or active subcategories, `move_to_category_id` is required so its questions and child categories are migrated atomically before deletion.
+         */
+        delete: operations["deleteQuestionCategory"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a question bank category
+         * @description Requires `quiz:manage` on the course. Enforces same-course parentage, tree depth limits, and cycle prevention.
+         */
+        patch: operations["updateQuestionCategory"];
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/questions/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move questions to another category in bulk
+         * @description Requires `quiz:manage` on the course. Atomically validates that every question and the target category belong to the course and are active.
+         */
+        post: operations["moveQuestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/questions": {
         parameters: {
             query?: never;
@@ -4316,16 +4391,73 @@ export interface components {
             correct_answer?: boolean;
             accepted_answers?: string[];
             case_sensitive?: boolean;
+            /** @description Optional rich-text HTML or plain text guidance shown to students on essay questions (sanitized server-side). */
             guidance?: string;
+            /** @description Optional rich-text HTML or plain text grading rubric shown to graders on essay questions (sanitized server-side). */
             rubric?: string;
+            /** @description Optional rich-text HTML feedback/explanation shown after results are revealed (sanitized server-side). */
+            explanation?: string;
+        };
+        QuestionCategory: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            /** Format: uuid */
+            parent_id?: string;
+            name: string;
+            /** @description Sanitized HTML description. */
+            description: string;
+            position: number;
+            is_default: boolean;
+            /** Format: int64 */
+            question_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        QuestionCategoryList: {
+            items: components["schemas"]["QuestionCategory"][];
+        };
+        CreateQuestionCategoryRequest: {
+            /** Format: uuid */
+            parent_id?: string;
+            name: string;
+            description?: string;
+            position?: number;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateQuestionCategoryRequest: {
+            /**
+             * Format: uuid
+             * @description null moves the category to the top level.
+             */
+            parent_id?: string | null;
+            name?: string;
+            description?: string;
+            position?: number;
+        };
+        MoveQuestionsRequest: {
+            question_ids: string[];
+            /** Format: uuid */
+            target_category_id: string;
+        };
+        MoveQuestionsResponse: {
+            /** Format: int64 */
+            moved_count: number;
+            /** Format: uuid */
+            target_category_id: string;
         };
         Question: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             course_id: string;
+            /** Format: uuid */
+            category_id?: string;
             kind: components["schemas"]["QuestionKind"];
-            /** @description Untrusted markdown. Sanitize before rendering. */
+            /** @description Sanitized HTML (or legacy plain text / markdown). Sanitize before rendering. */
             prompt: string;
             payload: components["schemas"]["QuestionPayload"];
             /** Format: double */
@@ -4346,6 +4478,11 @@ export interface components {
             offset: number;
         };
         CreateQuestionRequest: {
+            /**
+             * Format: uuid
+             * @description Target category within the course. Defaults to the course's Default category when omitted.
+             */
+            category_id?: string;
             kind: components["schemas"]["QuestionKind"];
             prompt: string;
             payload: components["schemas"]["QuestionPayload"];
@@ -4359,6 +4496,8 @@ export interface components {
         };
         /** @description Omitted fields are left unchanged. */
         UpdateQuestionRequest: {
+            /** Format: uuid */
+            category_id?: string;
             prompt?: string;
             payload?: components["schemas"]["QuestionPayload"];
             /** Format: double */
@@ -7897,6 +8036,158 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    listQuestionCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Question categories of the course */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionCategoryList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createQuestionCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuestionCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Question category created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteQuestionCategory: {
+        parameters: {
+            query?: {
+                /** @description Target category within the same course to receive existing questions and child categories. */
+                move_to_category_id?: string;
+            };
+            header?: never;
+            path: {
+                courseId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Question category deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateQuestionCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQuestionCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Question category updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    moveQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveQuestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Questions moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveQuestionsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     listQuestions: {
         parameters: {
             query?: {
@@ -7907,6 +8198,10 @@ export interface operations {
                 tag?: string;
                 /** @description Case-insensitive substring of the prompt. */
                 search?: string;
+                /** @description Filter questions belonging to this category in the course. */
+                category_id?: string;
+                /** @description When true alongside `category_id`, includes questions from all descendant categories. */
+                include_subcategories?: boolean;
             };
             header?: never;
             path: {

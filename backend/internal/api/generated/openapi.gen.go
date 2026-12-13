@@ -1850,8 +1850,19 @@ type CreatePortalAnnouncementRequest struct {
 	Title     string `json:"title"`
 }
 
+// CreateQuestionCategoryRequest defines model for CreateQuestionCategoryRequest.
+type CreateQuestionCategoryRequest struct {
+	Description *string             `json:"description,omitempty"`
+	Name        string              `json:"name"`
+	ParentId    *openapi_types.UUID `json:"parent_id,omitempty"`
+	Position    *int                `json:"position,omitempty"`
+}
+
 // CreateQuestionRequest defines model for CreateQuestionRequest.
 type CreateQuestionRequest struct {
+	// CategoryId Target category within the course. Defaults to the course's Default category when omitted.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+
 	// DefaultPoints Above 0, at most 9999.99, with two decimals. Defaults to 1.
 	DefaultPoints *float64     `json:"default_points,omitempty"`
 	Kind          QuestionKind `json:"kind"`
@@ -2336,6 +2347,18 @@ type MeResponse struct {
 	Username  string           `json:"username"`
 }
 
+// MoveQuestionsRequest defines model for MoveQuestionsRequest.
+type MoveQuestionsRequest struct {
+	QuestionIds      []openapi_types.UUID `json:"question_ids"`
+	TargetCategoryId openapi_types.UUID   `json:"target_category_id"`
+}
+
+// MoveQuestionsResponse defines model for MoveQuestionsResponse.
+type MoveQuestionsResponse struct {
+	MovedCount       int64              `json:"moved_count"`
+	TargetCategoryId openapi_types.UUID `json:"target_category_id"`
+}
+
 // MultiSelectScoring `all_or_nothing` awards the points only for exactly the correct set. `partial` awards points × (right choices − wrong choices) / correct options, never below 0.
 type MultiSelectScoring string
 
@@ -2445,20 +2468,42 @@ type PutAttendanceRecordsRequest struct {
 
 // Question defines model for Question.
 type Question struct {
-	CourseId      openapi_types.UUID `json:"course_id"`
-	CreatedAt     time.Time          `json:"created_at"`
-	CreatedBy     openapi_types.UUID `json:"created_by"`
-	DefaultPoints float64            `json:"default_points"`
-	Id            openapi_types.UUID `json:"id"`
-	Kind          QuestionKind       `json:"kind"`
+	CategoryId    *openapi_types.UUID `json:"category_id,omitempty"`
+	CourseId      openapi_types.UUID  `json:"course_id"`
+	CreatedAt     time.Time           `json:"created_at"`
+	CreatedBy     openapi_types.UUID  `json:"created_by"`
+	DefaultPoints float64             `json:"default_points"`
+	Id            openapi_types.UUID  `json:"id"`
+	Kind          QuestionKind        `json:"kind"`
 
 	// Payload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt.
 	Payload QuestionPayload `json:"payload"`
 
-	// Prompt Untrusted markdown. Sanitize before rendering.
+	// Prompt Sanitized HTML (or legacy plain text / markdown). Sanitize before rendering.
 	Prompt    string    `json:"prompt"`
 	Tags      []string  `json:"tags"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// QuestionCategory defines model for QuestionCategory.
+type QuestionCategory struct {
+	CourseId  openapi_types.UUID `json:"course_id"`
+	CreatedAt time.Time          `json:"created_at"`
+
+	// Description Sanitized HTML description.
+	Description   string              `json:"description"`
+	Id            openapi_types.UUID  `json:"id"`
+	IsDefault     bool                `json:"is_default"`
+	Name          string              `json:"name"`
+	ParentId      *openapi_types.UUID `json:"parent_id,omitempty"`
+	Position      int                 `json:"position"`
+	QuestionCount int64               `json:"question_count"`
+	UpdatedAt     time.Time           `json:"updated_at"`
+}
+
+// QuestionCategoryList defines model for QuestionCategoryList.
+type QuestionCategoryList struct {
+	Items []QuestionCategory `json:"items"`
 }
 
 // QuestionKind defines model for QuestionKind.
@@ -2483,14 +2528,21 @@ type QuestionOption struct {
 
 // QuestionPayload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt.
 type QuestionPayload struct {
-	AcceptedAnswers  *[]string         `json:"accepted_answers,omitempty"`
-	CaseSensitive    *bool             `json:"case_sensitive,omitempty"`
-	CorrectAnswer    *bool             `json:"correct_answer,omitempty"`
-	CorrectOptionId  *string           `json:"correct_option_id,omitempty"`
-	CorrectOptionIds *[]string         `json:"correct_option_ids,omitempty"`
-	Guidance         *string           `json:"guidance,omitempty"`
-	Options          *[]QuestionOption `json:"options,omitempty"`
-	Rubric           *string           `json:"rubric,omitempty"`
+	AcceptedAnswers  *[]string `json:"accepted_answers,omitempty"`
+	CaseSensitive    *bool     `json:"case_sensitive,omitempty"`
+	CorrectAnswer    *bool     `json:"correct_answer,omitempty"`
+	CorrectOptionId  *string   `json:"correct_option_id,omitempty"`
+	CorrectOptionIds *[]string `json:"correct_option_ids,omitempty"`
+
+	// Explanation Optional rich-text HTML feedback/explanation shown after results are revealed (sanitized server-side).
+	Explanation *string `json:"explanation,omitempty"`
+
+	// Guidance Optional rich-text HTML or plain text guidance shown to students on essay questions (sanitized server-side).
+	Guidance *string           `json:"guidance,omitempty"`
+	Options  *[]QuestionOption `json:"options,omitempty"`
+
+	// Rubric Optional rich-text HTML or plain text grading rubric shown to graders on essay questions (sanitized server-side).
+	Rubric *string `json:"rubric,omitempty"`
 
 	// Scoring `all_or_nothing` awards the points only for exactly the correct set. `partial` awards points × (right choices − wrong choices) / correct options, never below 0.
 	Scoring *MultiSelectScoring `json:"scoring,omitempty"`
@@ -3140,9 +3192,20 @@ type UpdatePortalAnnouncementRequest struct {
 	Title     *string `json:"title,omitempty"`
 }
 
+// UpdateQuestionCategoryRequest Omitted fields are left unchanged.
+type UpdateQuestionCategoryRequest struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
+
+	// ParentId null moves the category to the top level.
+	ParentId nullable.Nullable[openapi_types.UUID] `json:"parent_id,omitempty"`
+	Position *int                                  `json:"position,omitempty"`
+}
+
 // UpdateQuestionRequest Omitted fields are left unchanged.
 type UpdateQuestionRequest struct {
-	DefaultPoints *float64 `json:"default_points,omitempty"`
+	CategoryId    *openapi_types.UUID `json:"category_id,omitempty"`
+	DefaultPoints *float64            `json:"default_points,omitempty"`
 
 	// Payload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt.
 	Payload *QuestionPayload `json:"payload,omitempty"`
@@ -3593,6 +3656,12 @@ type UploadCourseMediaMultipartBody struct {
 	File openapi_types.File `json:"file"`
 }
 
+// DeleteQuestionCategoryParams defines parameters for DeleteQuestionCategory.
+type DeleteQuestionCategoryParams struct {
+	// MoveToCategoryId Target category within the same course to receive existing questions and child categories.
+	MoveToCategoryId *openapi_types.UUID `form:"move_to_category_id,omitempty" json:"move_to_category_id,omitempty"`
+}
+
 // ListQuestionsParams defines parameters for ListQuestions.
 type ListQuestionsParams struct {
 	Limit  *PageLimit    `form:"limit,omitempty" json:"limit,omitempty"`
@@ -3604,6 +3673,12 @@ type ListQuestionsParams struct {
 
 	// Search Case-insensitive substring of the prompt.
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// CategoryId Filter questions belonging to this category in the course.
+	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// IncludeSubcategories When true alongside `category_id`, includes questions from all descendant categories.
+	IncludeSubcategories *bool `form:"include_subcategories,omitempty" json:"include_subcategories,omitempty"`
 }
 
 // ListEnrollmentsParams defines parameters for ListEnrollments.
@@ -3780,8 +3855,17 @@ type UploadCourseImageMultipartRequestBody = UploadCourseImageRequest
 // UploadCourseMediaMultipartRequestBody defines body for UploadCourseMedia for multipart/form-data ContentType.
 type UploadCourseMediaMultipartRequestBody UploadCourseMediaMultipartBody
 
+// CreateQuestionCategoryJSONRequestBody defines body for CreateQuestionCategory for application/json ContentType.
+type CreateQuestionCategoryJSONRequestBody = CreateQuestionCategoryRequest
+
+// UpdateQuestionCategoryJSONRequestBody defines body for UpdateQuestionCategory for application/json ContentType.
+type UpdateQuestionCategoryJSONRequestBody = UpdateQuestionCategoryRequest
+
 // CreateQuestionJSONRequestBody defines body for CreateQuestion for application/json ContentType.
 type CreateQuestionJSONRequestBody = CreateQuestionRequest
+
+// MoveQuestionsJSONRequestBody defines body for MoveQuestions for application/json ContentType.
+type MoveQuestionsJSONRequestBody = MoveQuestionsRequest
 
 // CreateActivityJSONRequestBody defines body for CreateActivity for application/json ContentType.
 type CreateActivityJSONRequestBody = CreateActivityRequest
@@ -4154,12 +4238,27 @@ type ServerInterface interface {
 	// UploadCourseMedia Upload a safe inline raster image for course rich-text content
 	// (POST /api/v1/courses/{courseId}/media)
 	UploadCourseMedia(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// ListQuestionCategories List question bank categories of a course
+	// (GET /api/v1/courses/{courseId}/question-categories)
+	ListQuestionCategories(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// CreateQuestionCategory Create a question bank category
+	// (POST /api/v1/courses/{courseId}/question-categories)
+	CreateQuestionCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// DeleteQuestionCategory Delete a question bank category without deleting questions
+	// (DELETE /api/v1/courses/{courseId}/question-categories/{categoryId})
+	DeleteQuestionCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, categoryId openapi_types.UUID, params DeleteQuestionCategoryParams)
+	// UpdateQuestionCategory Update a question bank category
+	// (PATCH /api/v1/courses/{courseId}/question-categories/{categoryId})
+	UpdateQuestionCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, categoryId openapi_types.UUID)
 	// ListQuestions List the question bank of a course
 	// (GET /api/v1/courses/{courseId}/questions)
 	ListQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ListQuestionsParams)
 	// CreateQuestion Add a question to the bank
 	// (POST /api/v1/courses/{courseId}/questions)
 	CreateQuestion(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// MoveQuestions Move questions to another category in bulk
+	// (POST /api/v1/courses/{courseId}/questions/move)
+	MoveQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
 	// CreateActivity Add a page or a link
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/activities)
 	CreateActivity(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
@@ -4903,6 +5002,30 @@ func (_ Unimplemented) UploadCourseMedia(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListQuestionCategories List question bank categories of a course
+// (GET /api/v1/courses/{courseId}/question-categories)
+func (_ Unimplemented) ListQuestionCategories(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateQuestionCategory Create a question bank category
+// (POST /api/v1/courses/{courseId}/question-categories)
+func (_ Unimplemented) CreateQuestionCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteQuestionCategory Delete a question bank category without deleting questions
+// (DELETE /api/v1/courses/{courseId}/question-categories/{categoryId})
+func (_ Unimplemented) DeleteQuestionCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, categoryId openapi_types.UUID, params DeleteQuestionCategoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateQuestionCategory Update a question bank category
+// (PATCH /api/v1/courses/{courseId}/question-categories/{categoryId})
+func (_ Unimplemented) UpdateQuestionCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, categoryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListQuestions List the question bank of a course
 // (GET /api/v1/courses/{courseId}/questions)
 func (_ Unimplemented) ListQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ListQuestionsParams) {
@@ -4912,6 +5035,12 @@ func (_ Unimplemented) ListQuestions(w http.ResponseWriter, r *http.Request, cou
 // CreateQuestion Add a question to the bank
 // (POST /api/v1/courses/{courseId}/questions)
 func (_ Unimplemented) CreateQuestion(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MoveQuestions Move questions to another category in bulk
+// (POST /api/v1/courses/{courseId}/questions/move)
+func (_ Unimplemented) MoveQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7820,6 +7949,144 @@ func (siw *ServerInterfaceWrapper) UploadCourseMedia(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListQuestionCategories operation middleware
+func (siw *ServerInterfaceWrapper) ListQuestionCategories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListQuestionCategories(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateQuestionCategory operation middleware
+func (siw *ServerInterfaceWrapper) CreateQuestionCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateQuestionCategory(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteQuestionCategory operation middleware
+func (siw *ServerInterfaceWrapper) DeleteQuestionCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", chi.URLParam(r, "categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteQuestionCategoryParams
+
+	// ------------- Optional query parameter "move_to_category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "move_to_category_id", r.URL.Query(), &params.MoveToCategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "move_to_category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "move_to_category_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteQuestionCategory(w, r, courseId, categoryId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateQuestionCategory operation middleware
+func (siw *ServerInterfaceWrapper) UpdateQuestionCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "categoryId" -------------
+	var categoryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "categoryId", chi.URLParam(r, "categoryId"), &categoryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "categoryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateQuestionCategory(w, r, courseId, categoryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListQuestions operation middleware
 func (siw *ServerInterfaceWrapper) ListQuestions(w http.ResponseWriter, r *http.Request) {
 
@@ -7903,6 +8170,32 @@ func (siw *ServerInterfaceWrapper) ListQuestions(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_subcategories" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_subcategories", r.URL.Query(), &params.IncludeSubcategories, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_subcategories"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_subcategories", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListQuestions(w, r, courseId, params)
 	}))
@@ -7931,6 +8224,32 @@ func (siw *ServerInterfaceWrapper) CreateQuestion(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateQuestion(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveQuestions operation middleware
+func (siw *ServerInterfaceWrapper) MoveQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveQuestions(w, r, courseId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10831,6 +11150,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/assignments/{id}/submissions/{submissionId}/grade", wrapper.GradeSubmission)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/question-categories", wrapper.ListQuestionCategories)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/question-categories", wrapper.CreateQuestionCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/courses/{courseId}/question-categories/{categoryId}", wrapper.DeleteQuestionCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/courses/{courseId}/question-categories/{categoryId}", wrapper.UpdateQuestionCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/questions/move", wrapper.MoveQuestions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/questions", wrapper.ListQuestions)
@@ -19343,6 +19677,449 @@ func (response UploadCourseMediadefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ListQuestionCategoriesRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type ListQuestionCategoriesResponseObject interface {
+	VisitListQuestionCategoriesResponse(w http.ResponseWriter) error
+}
+
+type ListQuestionCategories200JSONResponse QuestionCategoryList
+
+func (response ListQuestionCategories200JSONResponse) VisitListQuestionCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListQuestionCategories401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListQuestionCategories401ApplicationProblemPlusJSONResponse) VisitListQuestionCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListQuestionCategories403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListQuestionCategories403ApplicationProblemPlusJSONResponse) VisitListQuestionCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListQuestionCategories404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListQuestionCategories404ApplicationProblemPlusJSONResponse) VisitListQuestionCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListQuestionCategoriesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListQuestionCategoriesdefaultApplicationProblemPlusJSONResponse) VisitListQuestionCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateQuestionCategoryRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *CreateQuestionCategoryJSONRequestBody
+}
+
+type CreateQuestionCategoryResponseObject interface {
+	VisitCreateQuestionCategoryResponse(w http.ResponseWriter) error
+}
+
+type CreateQuestionCategory201JSONResponse QuestionCategory
+
+func (response CreateQuestionCategory201JSONResponse) VisitCreateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateQuestionCategory400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateQuestionCategory400ApplicationProblemPlusJSONResponse) VisitCreateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateQuestionCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateQuestionCategory401ApplicationProblemPlusJSONResponse) VisitCreateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateQuestionCategory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateQuestionCategory403ApplicationProblemPlusJSONResponse) VisitCreateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateQuestionCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateQuestionCategory404ApplicationProblemPlusJSONResponse) VisitCreateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateQuestionCategory409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateQuestionCategory409ApplicationProblemPlusJSONResponse) VisitCreateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateQuestionCategorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateQuestionCategorydefaultApplicationProblemPlusJSONResponse) VisitCreateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuestionCategoryRequestObject struct {
+	CourseId   openapi_types.UUID `json:"courseId"`
+	CategoryId openapi_types.UUID `json:"categoryId"`
+	Params     DeleteQuestionCategoryParams
+}
+
+type DeleteQuestionCategoryResponseObject interface {
+	VisitDeleteQuestionCategoryResponse(w http.ResponseWriter) error
+}
+
+type DeleteQuestionCategory204Response struct {
+}
+
+func (response DeleteQuestionCategory204Response) VisitDeleteQuestionCategoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteQuestionCategory400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuestionCategory400ApplicationProblemPlusJSONResponse) VisitDeleteQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuestionCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuestionCategory401ApplicationProblemPlusJSONResponse) VisitDeleteQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuestionCategory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuestionCategory403ApplicationProblemPlusJSONResponse) VisitDeleteQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuestionCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuestionCategory404ApplicationProblemPlusJSONResponse) VisitDeleteQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuestionCategory409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuestionCategory409ApplicationProblemPlusJSONResponse) VisitDeleteQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuestionCategorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteQuestionCategorydefaultApplicationProblemPlusJSONResponse) VisitDeleteQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateQuestionCategoryRequestObject struct {
+	CourseId   openapi_types.UUID `json:"courseId"`
+	CategoryId openapi_types.UUID `json:"categoryId"`
+	Body       *UpdateQuestionCategoryJSONRequestBody
+}
+
+type UpdateQuestionCategoryResponseObject interface {
+	VisitUpdateQuestionCategoryResponse(w http.ResponseWriter) error
+}
+
+type UpdateQuestionCategory200JSONResponse QuestionCategory
+
+func (response UpdateQuestionCategory200JSONResponse) VisitUpdateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateQuestionCategory400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateQuestionCategory400ApplicationProblemPlusJSONResponse) VisitUpdateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateQuestionCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateQuestionCategory401ApplicationProblemPlusJSONResponse) VisitUpdateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateQuestionCategory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateQuestionCategory403ApplicationProblemPlusJSONResponse) VisitUpdateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateQuestionCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateQuestionCategory404ApplicationProblemPlusJSONResponse) VisitUpdateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateQuestionCategory409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateQuestionCategory409ApplicationProblemPlusJSONResponse) VisitUpdateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateQuestionCategorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateQuestionCategorydefaultApplicationProblemPlusJSONResponse) VisitUpdateQuestionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListQuestionsRequestObject struct {
 	CourseId openapi_types.UUID `json:"courseId"`
 	Params   ListQuestionsParams
@@ -19540,6 +20317,110 @@ type CreateQuestiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateQuestiondefaultApplicationProblemPlusJSONResponse) VisitCreateQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveQuestionsRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *MoveQuestionsJSONRequestBody
+}
+
+type MoveQuestionsResponseObject interface {
+	VisitMoveQuestionsResponse(w http.ResponseWriter) error
+}
+
+type MoveQuestions200JSONResponse MoveQuestionsResponse
+
+func (response MoveQuestions200JSONResponse) VisitMoveQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveQuestions400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response MoveQuestions400ApplicationProblemPlusJSONResponse) VisitMoveQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveQuestions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response MoveQuestions401ApplicationProblemPlusJSONResponse) VisitMoveQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveQuestions403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response MoveQuestions403ApplicationProblemPlusJSONResponse) VisitMoveQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveQuestions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response MoveQuestions404ApplicationProblemPlusJSONResponse) VisitMoveQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveQuestionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response MoveQuestionsdefaultApplicationProblemPlusJSONResponse) VisitMoveQuestionsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -28469,12 +29350,27 @@ type StrictServerInterface interface {
 	// UploadCourseMedia Upload a safe inline raster image for course rich-text content
 	// (POST /api/v1/courses/{courseId}/media)
 	UploadCourseMedia(ctx context.Context, request UploadCourseMediaRequestObject) (UploadCourseMediaResponseObject, error)
+	// ListQuestionCategories List question bank categories of a course
+	// (GET /api/v1/courses/{courseId}/question-categories)
+	ListQuestionCategories(ctx context.Context, request ListQuestionCategoriesRequestObject) (ListQuestionCategoriesResponseObject, error)
+	// CreateQuestionCategory Create a question bank category
+	// (POST /api/v1/courses/{courseId}/question-categories)
+	CreateQuestionCategory(ctx context.Context, request CreateQuestionCategoryRequestObject) (CreateQuestionCategoryResponseObject, error)
+	// DeleteQuestionCategory Delete a question bank category without deleting questions
+	// (DELETE /api/v1/courses/{courseId}/question-categories/{categoryId})
+	DeleteQuestionCategory(ctx context.Context, request DeleteQuestionCategoryRequestObject) (DeleteQuestionCategoryResponseObject, error)
+	// UpdateQuestionCategory Update a question bank category
+	// (PATCH /api/v1/courses/{courseId}/question-categories/{categoryId})
+	UpdateQuestionCategory(ctx context.Context, request UpdateQuestionCategoryRequestObject) (UpdateQuestionCategoryResponseObject, error)
 	// ListQuestions List the question bank of a course
 	// (GET /api/v1/courses/{courseId}/questions)
 	ListQuestions(ctx context.Context, request ListQuestionsRequestObject) (ListQuestionsResponseObject, error)
 	// CreateQuestion Add a question to the bank
 	// (POST /api/v1/courses/{courseId}/questions)
 	CreateQuestion(ctx context.Context, request CreateQuestionRequestObject) (CreateQuestionResponseObject, error)
+	// MoveQuestions Move questions to another category in bulk
+	// (POST /api/v1/courses/{courseId}/questions/move)
+	MoveQuestions(ctx context.Context, request MoveQuestionsRequestObject) (MoveQuestionsResponseObject, error)
 	// CreateActivity Add a page or a link
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/activities)
 	CreateActivity(ctx context.Context, request CreateActivityRequestObject) (CreateActivityResponseObject, error)
@@ -31092,6 +31988,127 @@ func (sh *strictHandler) UploadCourseMedia(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// ListQuestionCategories operation middleware
+func (sh *strictHandler) ListQuestionCategories(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request ListQuestionCategoriesRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListQuestionCategories(ctx, request.(ListQuestionCategoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListQuestionCategories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListQuestionCategoriesResponseObject); ok {
+		if err := validResponse.VisitListQuestionCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateQuestionCategory operation middleware
+func (sh *strictHandler) CreateQuestionCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request CreateQuestionCategoryRequestObject
+
+	request.CourseId = courseId
+
+	var body CreateQuestionCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateQuestionCategory(ctx, request.(CreateQuestionCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateQuestionCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateQuestionCategoryResponseObject); ok {
+		if err := validResponse.VisitCreateQuestionCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteQuestionCategory operation middleware
+func (sh *strictHandler) DeleteQuestionCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, categoryId openapi_types.UUID, params DeleteQuestionCategoryParams) {
+	var request DeleteQuestionCategoryRequestObject
+
+	request.CourseId = courseId
+	request.CategoryId = categoryId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteQuestionCategory(ctx, request.(DeleteQuestionCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteQuestionCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteQuestionCategoryResponseObject); ok {
+		if err := validResponse.VisitDeleteQuestionCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateQuestionCategory operation middleware
+func (sh *strictHandler) UpdateQuestionCategory(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, categoryId openapi_types.UUID) {
+	var request UpdateQuestionCategoryRequestObject
+
+	request.CourseId = courseId
+	request.CategoryId = categoryId
+
+	var body UpdateQuestionCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateQuestionCategory(ctx, request.(UpdateQuestionCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateQuestionCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateQuestionCategoryResponseObject); ok {
+		if err := validResponse.VisitUpdateQuestionCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListQuestions operation middleware
 func (sh *strictHandler) ListQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ListQuestionsParams) {
 	var request ListQuestionsRequestObject
@@ -31145,6 +32162,39 @@ func (sh *strictHandler) CreateQuestion(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateQuestionResponseObject); ok {
 		if err := validResponse.VisitCreateQuestionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MoveQuestions operation middleware
+func (sh *strictHandler) MoveQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request MoveQuestionsRequestObject
+
+	request.CourseId = courseId
+
+	var body MoveQuestionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MoveQuestions(ctx, request.(MoveQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MoveQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MoveQuestionsResponseObject); ok {
+		if err := validResponse.VisitMoveQuestionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

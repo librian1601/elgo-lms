@@ -82,6 +82,115 @@ func optional[T, U any](field nullable.Nullable[T], convert func(T) (U, error)) 
 
 func sameTime(t time.Time) (time.Time, error) { return t, nil }
 
+func sameUUID(id uuid.UUID) (uuid.UUID, error) { return id, nil }
+
+// ---- question categories ----
+
+// ListQuestionCategories implements generated.StrictServerInterface.
+func (h *Handler) ListQuestionCategories(ctx context.Context, request generated.ListQuestionCategoriesRequestObject) (generated.ListQuestionCategoriesResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	found, err := h.service.ListQuestionCategories(ctx, userID, request.CourseId)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]generated.QuestionCategory, len(found))
+	for i, cat := range found {
+		items[i] = questionCategoryResponse(cat)
+	}
+	return generated.ListQuestionCategories200JSONResponse{Items: items}, nil
+}
+
+// CreateQuestionCategory implements generated.StrictServerInterface.
+func (h *Handler) CreateQuestionCategory(ctx context.Context, request generated.CreateQuestionCategoryRequestObject) (generated.CreateQuestionCategoryResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := request.Body
+	if body == nil {
+		return nil, apperr.ErrValidation
+	}
+	pos, err := int32Of("position", body.Position)
+	if err != nil {
+		return nil, err
+	}
+	created, err := h.service.CreateQuestionCategory(ctx, userID, request.CourseId, NewQuestionCategory{
+		ParentID:    body.ParentId,
+		Name:        body.Name,
+		Description: valueOr(body.Description, ""),
+		Position:    valueOr(pos, 0),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return generated.CreateQuestionCategory201JSONResponse(questionCategoryResponse(created)), nil
+}
+
+// UpdateQuestionCategory implements generated.StrictServerInterface.
+func (h *Handler) UpdateQuestionCategory(ctx context.Context, request generated.UpdateQuestionCategoryRequestObject) (generated.UpdateQuestionCategoryResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := request.Body
+	if body == nil {
+		return nil, apperr.ErrValidation
+	}
+	parentID, err := optional(body.ParentId, sameUUID)
+	if err != nil {
+		return nil, err
+	}
+	pos, err := int32Of("position", body.Position)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := h.service.UpdateQuestionCategory(ctx, userID, request.CourseId, request.CategoryId, QuestionCategoryChanges{
+		ParentID:    parentID,
+		Name:        body.Name,
+		Description: body.Description,
+		Position:    pos,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return generated.UpdateQuestionCategory200JSONResponse(questionCategoryResponse(updated)), nil
+}
+
+// DeleteQuestionCategory implements generated.StrictServerInterface.
+func (h *Handler) DeleteQuestionCategory(ctx context.Context, request generated.DeleteQuestionCategoryRequestObject) (generated.DeleteQuestionCategoryResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = h.service.DeleteQuestionCategory(ctx, userID, request.CourseId, request.CategoryId, request.Params.MoveToCategoryId); err != nil {
+		return nil, err
+	}
+	return generated.DeleteQuestionCategory204Response{}, nil
+}
+
+// MoveQuestions implements generated.StrictServerInterface.
+func (h *Handler) MoveQuestions(ctx context.Context, request generated.MoveQuestionsRequestObject) (generated.MoveQuestionsResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := request.Body
+	if body == nil {
+		return nil, apperr.ErrValidation
+	}
+	result, err := h.service.MoveQuestions(ctx, userID, request.CourseId, body.QuestionIds, body.TargetCategoryId)
+	if err != nil {
+		return nil, err
+	}
+	return generated.MoveQuestions200JSONResponse{
+		MovedCount:       result.MovedCount,
+		TargetCategoryId: result.TargetCategoryID,
+	}, nil
+}
+
 // ---- question bank ----
 
 // ListQuestions implements generated.StrictServerInterface.
@@ -95,7 +204,12 @@ func (h *Handler) ListQuestions(ctx context.Context, request generated.ListQuest
 	if err != nil {
 		return nil, err
 	}
-	filter := QuestionFilter{Tag: valueOr(params.Tag, ""), Search: valueOr(params.Search, "")}
+	filter := QuestionFilter{
+		Tag:                  valueOr(params.Tag, ""),
+		Search:               valueOr(params.Search, ""),
+		CategoryID:           params.CategoryId,
+		IncludeSubcategories: valueOr(params.IncludeSubcategories, false),
+	}
 	if params.Kind != nil {
 		filter.Kind = string(*params.Kind)
 	}
@@ -123,7 +237,8 @@ func (h *Handler) CreateQuestion(ctx context.Context, request generated.CreateQu
 		return nil, apperr.ErrValidation
 	}
 	created, err := h.service.CreateQuestion(ctx, userID, request.CourseId, NewQuestion{
-		Kind: string(body.Kind), Prompt: body.Prompt, Payload: payloadFrom(body.Payload),
+		CategoryID: body.CategoryId,
+		Kind:       string(body.Kind), Prompt: body.Prompt, Payload: payloadFrom(body.Payload),
 		DefaultPoints: body.DefaultPoints, Tags: valueOr(body.Tags, []string{}),
 	})
 	if err != nil {
@@ -155,7 +270,9 @@ func (h *Handler) UpdateQuestion(ctx context.Context, request generated.UpdateQu
 	if body == nil {
 		return nil, apperr.ErrValidation
 	}
-	changes := QuestionChanges{Prompt: body.Prompt, DefaultPoints: body.DefaultPoints, Tags: body.Tags}
+	changes := QuestionChanges{
+		CategoryID: body.CategoryId, Prompt: body.Prompt, DefaultPoints: body.DefaultPoints, Tags: body.Tags,
+	}
 	if body.Payload != nil {
 		payload := payloadFrom(*body.Payload)
 		changes.Payload = &payload
@@ -473,7 +590,8 @@ func payloadFrom(p generated.QuestionPayload) Payload {
 		CorrectOptionID: p.CorrectOptionId, CorrectOptionIDs: present(p.CorrectOptionIds),
 		CorrectAnswer: p.CorrectAnswer, AcceptedAnswers: present(p.AcceptedAnswers),
 		CaseSensitive: p.CaseSensitive, Guidance: p.Guidance, Rubric: p.Rubric,
-		Scoring: (*string)(p.Scoring),
+		Explanation: p.Explanation,
+		Scoring:     (*string)(p.Scoring),
 	}
 	if p.Options != nil {
 		payload.Options = make([]Option, len(*p.Options))
@@ -490,6 +608,22 @@ func payloadResponse(p Payload) generated.QuestionPayload {
 		CorrectOptionIds: listOf(p.CorrectOptionIDs), Scoring: (*generated.MultiSelectScoring)(p.Scoring),
 		CorrectAnswer: p.CorrectAnswer, AcceptedAnswers: listOf(p.AcceptedAnswers),
 		CaseSensitive: p.CaseSensitive, Guidance: p.Guidance, Rubric: p.Rubric,
+		Explanation: p.Explanation,
+	}
+}
+
+func questionCategoryResponse(cat QuestionCategory) generated.QuestionCategory {
+	return generated.QuestionCategory{
+		Id:            cat.ID,
+		CourseId:      cat.CourseID,
+		ParentId:      cat.ParentID,
+		Name:          cat.Name,
+		Description:   cat.Description,
+		Position:      int(cat.Position),
+		IsDefault:     cat.IsDefault,
+		QuestionCount: cat.QuestionCount,
+		CreatedAt:     cat.CreatedAt,
+		UpdatedAt:     cat.UpdatedAt,
 	}
 }
 
@@ -506,7 +640,7 @@ func optionsResponse(options []Option) *[]generated.QuestionOption {
 
 func questionResponse(q Question) generated.Question {
 	return generated.Question{
-		Id: q.ID, CourseId: q.CourseID, Kind: generated.QuestionKind(q.Kind), Prompt: q.Prompt,
+		Id: q.ID, CourseId: q.CourseID, CategoryId: q.CategoryID, Kind: generated.QuestionKind(q.Kind), Prompt: q.Prompt,
 		Payload: payloadResponse(q.Payload), DefaultPoints: q.DefaultPoints, Tags: q.Tags,
 		CreatedBy: q.CreatedBy, CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt,
 	}

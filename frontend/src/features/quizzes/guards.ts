@@ -8,7 +8,10 @@ import type {
   AttemptStatus,
   AttemptSummary,
   ForceSubmitResult,
+  MoveQuestionsResponse,
   Question,
+  QuestionCategory,
+  QuestionCategoryList,
   QuestionKind,
   QuestionList,
   QuestionOption,
@@ -94,7 +97,40 @@ function isQuestionPayload(value: unknown): boolean {
     optional(value['accepted_answers'], isStringArray) &&
     optional(value['case_sensitive'], isBoolean) &&
     optional(value['guidance'], isString) &&
-    optional(value['rubric'], isString)
+    optional(value['rubric'], isString) &&
+    optional(value['explanation'], isString)
+  )
+}
+
+export function isQuestionCategory(value: unknown): value is QuestionCategory {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['course_id'] === 'string' &&
+    optional(value['parent_id'], isString) &&
+    typeof value['name'] === 'string' &&
+    typeof value['description'] === 'string' &&
+    typeof value['position'] === 'number' &&
+    typeof value['is_default'] === 'boolean' &&
+    typeof value['question_count'] === 'number' &&
+    typeof value['created_at'] === 'string' &&
+    typeof value['updated_at'] === 'string'
+  )
+}
+
+export function isQuestionCategoryList(value: unknown): value is QuestionCategoryList {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['items']) &&
+    value['items'].every(isQuestionCategory)
+  )
+}
+
+export function isMoveQuestionsResponse(value: unknown): value is MoveQuestionsResponse {
+  return (
+    isRecord(value) &&
+    typeof value['moved_count'] === 'number' &&
+    typeof value['target_category_id'] === 'string'
   )
 }
 
@@ -103,6 +139,7 @@ export function isQuestion(value: unknown): value is Question {
     isRecord(value) &&
     typeof value['id'] === 'string' &&
     typeof value['course_id'] === 'string' &&
+    optional(value['category_id'], isString) &&
     isQuestionKind(value['kind']) &&
     typeof value['prompt'] === 'string' &&
     isQuestionPayload(value['payload']) &&

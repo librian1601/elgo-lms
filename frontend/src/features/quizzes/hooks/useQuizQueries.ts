@@ -3,20 +3,72 @@ import { activityKeys, useViewerId } from '../../activities/hooks/useActivityQue
 import * as api from '../api.ts'
 import type { ListAttemptsParams, ListQuestionsParams } from '../api.ts'
 import type {
+  CreateQuestionCategoryRequest,
   CreateQuestionRequest,
   GradeResponseRequest,
+  MoveQuestionsRequest,
   QuizDetail,
   SetQuizQuestionsRequest,
+  UpdateQuestionCategoryRequest,
   UpdateQuestionRequest,
   UpdateQuizRequest,
 } from '../types.ts'
 
 export const quizKeys = {
+  categories: (courseId: string) => ['quizzes', 'categories', courseId] as const,
   questions: (courseId: string) => ['quizzes', 'questions', courseId] as const,
   question: (questionId: string) => ['quizzes', 'question', questionId] as const,
   detail: (quizId: string) => ['quizzes', 'detail', quizId] as const,
   attempts: (quizId: string) => ['quizzes', 'attempts', quizId] as const,
   attempt: (attemptId: string) => ['quizzes', 'attempt', attemptId] as const,
+}
+
+// Question categories
+
+export function useQuestionCategoriesQuery(courseId: string, enabled = true) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...quizKeys.categories(courseId), viewer],
+    queryFn: ({ signal }) => api.listQuestionCategories(courseId, signal),
+    enabled: enabled && viewer !== null,
+    retry: false,
+  })
+}
+
+export function useQuestionCategoryMutations(courseId: string) {
+  const client = useQueryClient()
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: quizKeys.categories(courseId) }),
+      client.invalidateQueries({ queryKey: quizKeys.questions(courseId) }),
+    ])
+  return {
+    create: useMutation({
+      mutationFn: (body: CreateQuestionCategoryRequest) =>
+        api.createQuestionCategory(courseId, body),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({
+        categoryId,
+        body,
+      }: {
+        readonly categoryId: string
+        readonly body: UpdateQuestionCategoryRequest
+      }) => api.updateQuestionCategory(courseId, categoryId, body),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: ({
+        categoryId,
+        moveToCategoryId,
+      }: {
+        readonly categoryId: string
+        readonly moveToCategoryId?: string
+      }) => api.deleteQuestionCategory(courseId, categoryId, moveToCategoryId),
+      onSuccess: refresh,
+    }),
+  }
 }
 
 // Question bank
@@ -44,7 +96,11 @@ export function useQuestionQuery(questionId: string, enabled = true) {
 
 export function useQuestionMutations(courseId: string) {
   const client = useQueryClient()
-  const refresh = () => client.invalidateQueries({ queryKey: quizKeys.questions(courseId) })
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: quizKeys.questions(courseId) }),
+      client.invalidateQueries({ queryKey: quizKeys.categories(courseId) }),
+    ])
   return {
     create: useMutation({
       mutationFn: (body: CreateQuestionRequest) => api.createQuestion(courseId, body),
@@ -62,6 +118,10 @@ export function useQuestionMutations(courseId: string) {
         ]),
     }),
     remove: useMutation({ mutationFn: api.deleteQuestion, onSuccess: refresh }),
+    move: useMutation({
+      mutationFn: (body: MoveQuestionsRequest) => api.moveQuestions(courseId, body),
+      onSuccess: refresh,
+    }),
   }
 }
 

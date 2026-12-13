@@ -9,6 +9,7 @@ import type {
   UpdateQuestionRequest,
 } from '../types.ts'
 import { parsePoints } from './format.ts'
+import { hasRichTextContent } from './questionCategories.ts'
 
 function isEnLocale(locale?: SiteLocale): boolean {
   if (locale !== undefined) {
@@ -25,6 +26,7 @@ export interface OptionDraft {
 
 /** What the question form holds, for every kind. Inputs keep their text. */
 export interface QuestionDraft {
+  readonly categoryId: string
   readonly kind: QuestionKind
   readonly prompt: string
   readonly points: string
@@ -39,6 +41,7 @@ export interface QuestionDraft {
   readonly caseSensitive: boolean
   readonly guidance: string
   readonly rubric: string
+  readonly explanation: string
 }
 
 export const MAX_OPTIONS = 50
@@ -61,6 +64,7 @@ export function nextOptionId(options: readonly OptionDraft[]): string {
 }
 
 export const EMPTY_QUESTION_DRAFT: QuestionDraft = {
+  categoryId: '',
   kind: 'mcq',
   prompt: '',
   points: '1',
@@ -79,12 +83,14 @@ export const EMPTY_QUESTION_DRAFT: QuestionDraft = {
   caseSensitive: false,
   guidance: '',
   rubric: '',
+  explanation: '',
 }
 
 export function draftFromQuestion(question: Question): QuestionDraft {
   const payload = question.payload
   return {
     ...EMPTY_QUESTION_DRAFT,
+    categoryId: question.category_id ?? '',
     kind: question.kind,
     prompt: question.prompt,
     points: String(question.default_points),
@@ -100,6 +106,7 @@ export function draftFromQuestion(question: Question): QuestionDraft {
     caseSensitive: payload.case_sensitive ?? false,
     guidance: payload.guidance ?? '',
     rubric: payload.rubric ?? '',
+    explanation: payload.explanation ?? '',
   }
 }
 
@@ -130,6 +137,9 @@ function filledOptions(draft: QuestionDraft): OptionDraft[] {
 
 function toPayload(draft: QuestionDraft, locale?: SiteLocale): QuestionPayload {
   const isEn = isEnLocale(locale)
+  const explanationField = hasRichTextContent(draft.explanation)
+    ? { explanation: draft.explanation }
+    : {}
   switch (draft.kind) {
     case 'mcq': {
       const options = filledOptions(draft)
@@ -146,7 +156,7 @@ function toPayload(draft: QuestionDraft, locale?: SiteLocale): QuestionPayload {
           isEn ? 'Mark one correct option.' : 'Tandai satu opsi yang benar.',
         )
       }
-      return { options, correct_option_id: correct }
+      return { options, correct_option_id: correct, ...explanationField }
     }
     case 'multi_select': {
       const options = filledOptions(draft)
@@ -165,7 +175,7 @@ function toPayload(draft: QuestionDraft, locale?: SiteLocale): QuestionPayload {
           isEn ? 'Mark at least one correct option.' : 'Tandai paling sedikit satu opsi yang benar.',
         )
       }
-      return { options, correct_option_ids: correct, scoring: draft.scoring }
+      return { options, correct_option_ids: correct, scoring: draft.scoring, ...explanationField }
     }
     case 'true_false':
       if (draft.correctAnswer === null) {
@@ -176,7 +186,7 @@ function toPayload(draft: QuestionDraft, locale?: SiteLocale): QuestionPayload {
             : 'Pilih apakah pernyataan ini benar atau salah.',
         )
       }
-      return { correct_answer: draft.correctAnswer }
+      return { correct_answer: draft.correctAnswer, ...explanationField }
     case 'short_answer': {
       const accepted = draft.acceptedAnswers
         .split('\n')
@@ -190,18 +200,19 @@ function toPayload(draft: QuestionDraft, locale?: SiteLocale): QuestionPayload {
             : 'Tulis paling sedikit satu jawaban yang diterima.',
         )
       }
-      return { accepted_answers: accepted, case_sensitive: draft.caseSensitive }
+      return { accepted_answers: accepted, case_sensitive: draft.caseSensitive, ...explanationField }
     }
     case 'essay':
       return {
-        ...(draft.guidance.trim() !== '' ? { guidance: draft.guidance } : {}),
-        ...(draft.rubric.trim() !== '' ? { rubric: draft.rubric } : {}),
+        ...(hasRichTextContent(draft.guidance) ? { guidance: draft.guidance } : {}),
+        ...(hasRichTextContent(draft.rubric) ? { rubric: draft.rubric } : {}),
+        ...explanationField,
       }
   }
 }
 
 function checkPrompt(draft: QuestionDraft, locale?: SiteLocale): void {
-  if (draft.prompt.trim() === '') {
+  if (!hasRichTextContent(draft.prompt)) {
     throw invalidField('prompt', isEnLocale(locale) ? 'Enter the question prompt.' : 'Tulis pertanyaannya.')
   }
 }
@@ -209,6 +220,7 @@ function checkPrompt(draft: QuestionDraft, locale?: SiteLocale): void {
 export function toCreateQuestion(draft: QuestionDraft, locale?: SiteLocale): CreateQuestionRequest {
   checkPrompt(draft, locale)
   return {
+    ...(draft.categoryId !== '' ? { category_id: draft.categoryId } : {}),
     kind: draft.kind,
     prompt: draft.prompt,
     payload: toPayload(draft, locale),
@@ -221,6 +233,7 @@ export function toCreateQuestion(draft: QuestionDraft, locale?: SiteLocale): Cre
 export function toUpdateQuestion(draft: QuestionDraft, locale?: SiteLocale): UpdateQuestionRequest {
   checkPrompt(draft, locale)
   return {
+    ...(draft.categoryId !== '' ? { category_id: draft.categoryId } : {}),
     prompt: draft.prompt,
     payload: toPayload(draft, locale),
     default_points: pointsOf(draft.points, locale),

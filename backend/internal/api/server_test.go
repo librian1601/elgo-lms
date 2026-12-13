@@ -93,8 +93,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// the 6 portal writes (both portal listings are optional).
 	// 133 before the 18 protected operations of M6B-04 Slice 2: 5 choice operations and
 	// 13 attendance operations.
-	if protected != 151 {
-		t.Errorf("protected routes = %d, want 151", protected)
+	// 151 before the 5 protected operations of M6C-01: 4 question-category operations
+	// and bulk move questions.
+	if protected != 156 {
+		t.Errorf("protected routes = %d, want 156", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

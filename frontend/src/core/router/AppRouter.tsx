@@ -144,6 +144,11 @@ const QuestionFormPage = lazy(async () => {
   return { default: module.QuestionFormPage }
 })
 
+const QuestionCategoryFormPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/QuestionCategoryFormPage.tsx')
+  return { default: module.QuestionCategoryFormPage }
+})
+
 const AttemptReviewPage = lazy(async () => {
   const module = await import('../../features/quizzes/pages/AttemptReviewPage.tsx')
   return { default: module.AttemptReviewPage }
@@ -574,6 +579,22 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <QuestionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/question-categories/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionCategoryFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/question-categories/:categoryId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionCategoryFormPage />
               </Suspense>
             }
           />

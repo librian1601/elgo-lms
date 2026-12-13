@@ -1,5 +1,7 @@
 import { Plus, X } from 'lucide-react'
 import { useId } from 'react'
+import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
+import type { RichTextEditorProps } from '../../../components/editor/RichTextEditor.tsx'
 import { Button, Checkbox, cn, RadioGroup, Select, Textarea } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { optionLetter } from '../utils/format.ts'
@@ -10,6 +12,8 @@ export interface QuestionPayloadFieldsProps {
   readonly draft: QuestionDraft
   readonly onChange: (changes: Partial<QuestionDraft>) => void
   readonly errors: Readonly<Record<string, string>>
+  readonly onImageUpload?: RichTextEditorProps['onImageUpload']
+  readonly imageMaxBytes?: number
 }
 
 function FieldError({ id, message }: { readonly id: string; readonly message: string | undefined }) {
@@ -208,25 +212,23 @@ export function QuestionPayloadFields(props: QuestionPayloadFieldsProps) {
     case 'essay':
       return (
         <>
-          <Textarea
+          <RichTextEditor
             label={t('quiz.payload.guidanceLabel')}
-            name="guidance"
-            rows={4}
             hint={t('quiz.payload.guidanceHint')}
             value={draft.guidance}
-            onChange={(event) => onChange({ guidance: event.target.value })}
+            onChange={(guidance) => onChange({ guidance })}
             error={errors['payload.guidance']}
-            maxLength={20000}
+            onImageUpload={props.onImageUpload}
+            imageMaxBytes={props.imageMaxBytes}
           />
-          <Textarea
+          <RichTextEditor
             label={t('quiz.payload.rubricLabel')}
-            name="rubric"
-            rows={5}
             hint={t('quiz.payload.rubricHint')}
             value={draft.rubric}
-            onChange={(event) => onChange({ rubric: event.target.value })}
+            onChange={(rubric) => onChange({ rubric })}
             error={errors['payload.rubric']}
-            maxLength={20000}
+            onImageUpload={props.onImageUpload}
+            imageMaxBytes={props.imageMaxBytes}
           />
         </>
       )
