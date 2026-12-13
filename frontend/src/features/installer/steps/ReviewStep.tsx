@@ -1,7 +1,13 @@
 import { AlertCircle, Lock } from 'lucide-react'
 import { Button } from '../../../components/ui/index.ts'
 import { LOCALE_DESCRIPTORS, useI18n } from '../../../core/i18n/index.ts'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
+import {
+  DEFAULT_K8S_NAMESPACE,
+  isClusterProfile,
+  parseTrustedProxiesInput,
+} from '../deploymentProfile.ts'
 import {
   DEFAULT_LOCAL_STORAGE_DIR,
   DEFAULT_S3_REGION,
@@ -12,6 +18,13 @@ import {
   STEP_LABEL_KEYS,
 } from '../draft.ts'
 import type { CompleteInstallError, InstallerDraft, InstallerStepId } from '../draft.ts'
+import type { DeploymentProfile } from '../types.ts'
+
+const PROFILE_TITLE_KEYS: Readonly<Record<DeploymentProfile, TranslationKey>> = {
+  standalone: 'install.profile.standalone.title',
+  load_balancer: 'install.profile.loadBalancer.title',
+  kubernetes: 'install.profile.kubernetes.title',
+}
 
 export interface ReviewStepProps {
   readonly draft: InstallerDraft
@@ -112,11 +125,57 @@ export function ReviewStep({
       ? `${draft.institution.logo.name} (${formatFileSize(draft.institution.logo.size)})`
       : t('install.review.noLogo')
 
+  const parsedProxies = parseTrustedProxiesInput(draft.deployment.trustedProxies)
+  const clusterRows: readonly SummaryRow[] = [
+    {
+      label: t('install.review.deploymentProfile'),
+      value: t(PROFILE_TITLE_KEYS[draft.deployment.profile]),
+    },
+    ...(parsedProxies.length > 0
+      ? [
+          {
+            label: t('install.review.trustedProxies'),
+            value: parsedProxies.join(', '),
+            mono: true,
+          },
+        ]
+      : []),
+    ...(isClusterProfile(draft.deployment.profile) ||
+    draft.deployment.drainDelaySeconds.trim() !== '0'
+      ? [
+          {
+            label: t('install.review.drainDelay'),
+            value: t('install.review.drainDelayValue', {
+              seconds: draft.deployment.drainDelaySeconds.trim() || '0',
+            }),
+            mono: true,
+          },
+        ]
+      : []),
+    ...(draft.deployment.profile === 'kubernetes'
+      ? [
+          {
+            label: t('install.review.k8sNamespace'),
+            value: draft.deployment.kubernetesNamespace.trim() || DEFAULT_K8S_NAMESPACE,
+            mono: true,
+          },
+        ]
+      : []),
+  ]
+
   const connectionRows: readonly SummaryRow[] = [
+    ...clusterRows,
     { label: t('install.review.database'), value: databaseSummary, mono: !draft.database.useEnv },
     { label: t('install.review.redis'), value: redisSummary, mono: !draft.redis.useEnv },
     ...storageRows,
   ]
+
+  const secretsNoteKey: TranslationKey =
+    draft.deployment.profile === 'kubernetes'
+      ? 'install.review.secretsNoteKubernetes'
+      : draft.deployment.profile === 'load_balancer'
+        ? 'install.review.secretsNoteLoadBalancer'
+        : 'install.review.secretsNote'
 
   const adminRows: readonly SummaryRow[] = [
     { label: t('install.review.adminName'), value: draft.admin.fullName.trim() },
@@ -333,7 +392,7 @@ export function ReviewStep({
 
         <div className="flex items-start gap-2.5 border-t border-border pt-5 text-xs leading-relaxed text-text-muted">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <p>{t('install.review.secretsNote')}</p>
+          <p>{t(secretsNoteKey)}</p>
         </div>
 
         {isInstalling && (

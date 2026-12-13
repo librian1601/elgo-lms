@@ -21,6 +21,11 @@ const (
 	EnvDevelopment = "development"
 	EnvTest        = "test"
 	EnvProduction  = "production"
+
+	// Supported DEPLOYMENT_PROFILE values.
+	ProfileStandalone   = "standalone"
+	ProfileLoadBalancer = "load_balancer"
+	ProfileKubernetes   = "kubernetes"
 )
 
 const (
@@ -58,6 +63,9 @@ type Config struct {
 	FrontendOrigin string
 	// AppURL is the public address of the portal, when known.
 	AppURL string
+	// DeploymentProfile records the chosen topology ("standalone",
+	// "load_balancer", or "kubernetes"). Defaults to "standalone".
+	DeploymentProfile string
 	// TrustedProxies lists the IP addresses or CIDRs whose forwarding headers
 	// are trusted. Empty means always use the direct peer address.
 	TrustedProxies []netip.Prefix
@@ -262,26 +270,27 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 	srv := r.server()
 	redis := r.redis()
 	cfg := Config{
-		AppEnv:          srv.AppEnv,
-		AppPort:         srv.AppPort,
-		FrontendOrigin:  srv.FrontendOrigin,
-		AppURL:          str("APP_URL", ""),
-		TrustedProxies:  srv.TrustedProxies,
-		AutoMigrate:     r.boolean("AUTO_MIGRATE", false),
-		DrainDelay:      srv.DrainDelay,
-		MetricsEnabled:  srv.MetricsEnabled,
-		MetricsToken:    srv.MetricsToken,
-		NodeID:          strings.TrimSpace(str("NODE_ID", "")),
-		PodName:         strings.TrimSpace(str("POD_NAME", "")),
-		PodNamespace:    strings.TrimSpace(str("POD_NAMESPACE", "")),
-		DatabaseURL:     str("DATABASE_URL", ""),
-		TestDatabaseURL: str("TEST_DATABASE_URL", ""),
-		RedisAddr:       redis.Addr,
-		RedisPassword:   redis.Password,
-		RedisDB:         redis.DB,
-		JWTSecret:       str("JWT_SECRET", ""),
-		JWTAccessTTL:    duration("JWT_ACCESS_TTL", 15*time.Minute),
-		JWTRefreshTTL:   duration("JWT_REFRESH_TTL", 168*time.Hour),
+		AppEnv:            srv.AppEnv,
+		AppPort:           srv.AppPort,
+		FrontendOrigin:    srv.FrontendOrigin,
+		AppURL:            str("APP_URL", ""),
+		DeploymentProfile: strings.TrimSpace(str("DEPLOYMENT_PROFILE", ProfileStandalone)),
+		TrustedProxies:    srv.TrustedProxies,
+		AutoMigrate:       r.boolean("AUTO_MIGRATE", false),
+		DrainDelay:        srv.DrainDelay,
+		MetricsEnabled:    srv.MetricsEnabled,
+		MetricsToken:      srv.MetricsToken,
+		NodeID:            strings.TrimSpace(str("NODE_ID", "")),
+		PodName:           strings.TrimSpace(str("POD_NAME", "")),
+		PodNamespace:      strings.TrimSpace(str("POD_NAMESPACE", "")),
+		DatabaseURL:       str("DATABASE_URL", ""),
+		TestDatabaseURL:   str("TEST_DATABASE_URL", ""),
+		RedisAddr:         redis.Addr,
+		RedisPassword:     redis.Password,
+		RedisDB:           redis.DB,
+		JWTSecret:         str("JWT_SECRET", ""),
+		JWTAccessTTL:      duration("JWT_ACCESS_TTL", 15*time.Minute),
+		JWTRefreshTTL:     duration("JWT_REFRESH_TTL", 168*time.Hour),
 
 		StorageDriver:            str("STORAGE_DRIVER", storage.DriverLocal),
 		StorageLocalDir:          str("STORAGE_LOCAL_DIR", "./data/uploads"),
@@ -305,6 +314,11 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 
 	if cfg.AppURL != "" && !isHTTPURL(cfg.AppURL) {
 		invalid("APP_URL", "must be an http or https address")
+	}
+	switch cfg.DeploymentProfile {
+	case ProfileStandalone, ProfileLoadBalancer, ProfileKubernetes:
+	default:
+		invalid("DEPLOYMENT_PROFILE", "must be standalone, load_balancer or kubernetes")
 	}
 	if cfg.DatabaseURL == "" {
 		invalid("DATABASE_URL", "is required")

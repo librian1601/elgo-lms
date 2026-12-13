@@ -152,10 +152,19 @@ Look for the `Setup token:` line in the `elgo-lms is not installed yet` banner.
 
 1. Open `https://lms.example.edu/install` in your browser.
 2. **Step 1 — Language & Token:** Select the portal language (`Bahasa Indonesia` or `English`), enter the Setup Token, and click **Verify & continue**.
-3. **Step 2 — Database, Redis & Storage:** Enter your PostgreSQL credentials (`elgo` / `elgo_lms`), Redis address (`127.0.0.1:6379`), and choose either **Local disk** (`./data/uploads` -> `/var/lib/elgo-lms/data/uploads`) or **S3 / S3-compatible**. Click **Test connections** and confirm all three components report OK.
+3. **Step 2 — Deployment Profile, Database, Redis & Storage:**
+   - Choose a **Deployment Profile**:
+     - **Standalone (Single Server)** *(default)* — for a single VPS/host. Supports either **Local disk** (`./data/uploads` -> `/var/lib/elgo-lms/data/uploads`) or **S3 / S3-compatible** storage, with optional reverse-proxy **Trusted Proxies** and **Drain Delay** settings.
+     - **Load Balancer (Multi-Node)** — for two or more Linux servers behind Nginx or HAProxy. Enforces **S3-compatible object storage** and at least one **Trusted Proxies** IP/CIDR (default `Drain Delay: 5s`).
+     - **Kubernetes (Multi-Pod)** — for multi-pod Kubernetes clusters. Enforces **S3-compatible object storage** and **Trusted Proxies** IP/CIDR, configures the target **Kubernetes Namespace** (default `elgo-lms`) and **Drain Delay** (default `5s`), and sets `AUTO_MIGRATE="false"` for application pods.
+   - Enter your PostgreSQL credentials (`elgo` / `elgo_lms`), Redis address (`127.0.0.1:6379`), and storage details. Click **Test connections** and confirm all three components report OK.
 4. **Step 3 — Institution & Theme:** Enter your institution name, verify the public portal URL (`https://lms.example.edu`), optionally upload a PNG/JPEG/WebP logo (max 2 MiB), and pick a starting theme preset.
 5. **Step 4 — Administrator:** Create the first System Administrator (its username is automatically `admin`).
-6. **Step 5 — Review & Install:** Click **Install elgo-lms**. The backend applies embedded migrations, seeds the admin account and theme, writes `/var/lib/elgo-lms/elgo.yaml` (mode `0600`) with freshly generated cryptographic secrets, and switches immediately to **Live Mode** without requiring a restart.
+6. **Step 5 — Review & Install:** Click **Install elgo-lms**. The backend applies embedded migrations, seeds the admin account and theme, generates fresh 256-bit `jwt.secret` and `storage.signing_secret` keys, writes `/var/lib/elgo-lms/elgo.yaml` (mode `0600`, best-effort on read-only Kubernetes root filesystems), and switches immediately to **Live Mode** without requiring a restart.
+7. **Save One-Time Cluster Artifacts (`Load Balancer` and `Kubernetes` profiles only):**
+   - For **Load Balancer**, copy or download the generated `elgo.yaml` and distribute it (mode `0600`) to Node 2..N so every replica shares identical cryptographic secrets, database/Redis endpoints, S3 settings, and `trusted_proxies`.
+   - For **Kubernetes**, copy or download `configmap.yaml` and `secret.yaml`, apply them to your cluster (`kubectl apply -f configmap.yaml -f secret.yaml`), and roll out [`deploy/k8s/`](../deploy/k8s/).
+   - **Security note:** One-time cluster artifacts are delivered with `Cache-Control: no-store`, kept strictly in browser memory for the completion screen only, and never written to browser storage or server logs. Never commit `elgo.yaml` or `secret.yaml` to Git.
 
 Verify health after installation:
 
@@ -371,6 +380,11 @@ Internet (HTTPS :443)
    [Shared PostgreSQL 16+] + [Shared Redis 7+] + [Shared S3 Object Storage]
 ```
 
+### Bootstrap Workflow via Web Installer
+1. Run the Web Installer (`/install`) on **Node 1** and select the **Load Balancer (Multi-Node)** profile in Step 2.
+2. Provide your shared PostgreSQL, Redis, S3-compatible storage, and load balancer **Trusted Proxies** CIDRs, then complete installation.
+3. Download the one-time `elgo.yaml` from the completion screen and copy it to `/var/lib/elgo-lms/elgo.yaml` on every additional node with strict permissions (`sudo install -o elgo -g elgo -m 0600 elgo.yaml /var/lib/elgo-lms/elgo.yaml`) before starting `elgo-lms` on those nodes. Every replica will then share identical `jwt.secret` and `storage.signing_secret` keys and boot straight into Live Mode.
+
 ### Mandatory Multi-Node Checklist
 1. **Shared Object Storage (`STORAGE_DRIVER=s3`):** Local disk uploads (`STORAGE_DRIVER=local`) exist only on the node that received the upload. Configure AWS S3, Cloudflare R2, or MinIO before adding a second replica.
 2. **Trusted Proxies (`TRUSTED_PROXIES`):** List your load balancer's private IP/CIDR on every node so rate limiters and structured access logs inspect real client IPs from `X-Forwarded-For`.
@@ -396,6 +410,8 @@ Internet (HTTPS :443)
 - **Read-Only Cluster Visibility (`/admin/system`):** Each pod refreshes a lightweight Redis heartbeat (`elgo:cluster:nodes:<node_id>`, 30s TTL) populated from the Kubernetes Downward API (`POD_NAME`, `POD_NAMESPACE`). Administrators open **Site Administration → System Health (`/admin/system`)** to inspect live pod topology, per-namespace WebSocket counts (`quiz`, `forum`, `proctor`), and the automated **HA Readiness Checklist**—without granting the app `kubectl` or Kubernetes API credentials.
 
 ### Rollout Sequence
+
+You can either customize [`deploy/k8s/configmap.example.yaml`](../deploy/k8s/configmap.example.yaml) and [`deploy/k8s/secret.example.yaml`](../deploy/k8s/secret.example.yaml) by hand, **or** run a temporary Setup Mode instance and select the **Kubernetes (Multi-Pod)** profile in the Web Installer (`/install`) to test connections, initialize PostgreSQL, and download ready-to-apply `configmap.yaml` and `secret.yaml` manifests (with `AUTO_MIGRATE="false"`, `TRUSTED_PROXIES`, `DRAIN_DELAY`, and fresh 256-bit `JWT_SECRET` + `STORAGE_SIGNING_SECRET` already populated). Keep `secret.yaml` out of Git—apply it directly or migrate its values into your cluster's secret manager.
 
 ```bash
 # 1. Build and push the release image (or pull a tagged release image)

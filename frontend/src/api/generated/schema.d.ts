@@ -2409,6 +2409,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/install/host-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inspect current server resources and runtime
+         * @description Returns a read-only hardware and execution environment snapshot of the host running Setup Mode (CPU cores, total memory, free disk space on the working filesystem, detected runtime, OS, and architecture) so the installer can recommend an appropriate deployment profile. Requires a valid `X-Setup-Token`, never executes external shell commands, responds with `Cache-Control: no-store`, and returns 404 after installation switches the server to Live Mode.
+         */
+        get: operations["getInstallHostProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/install/test-connections": {
         parameters: {
             query?: never;
@@ -5599,6 +5619,26 @@ export interface components {
         SetupTokenVerification: {
             valid: boolean;
         };
+        /** @description Read-only hardware and runtime snapshot of the host running Setup Mode, used to estimate single-node exam capacity and guide deployment profile selection. */
+        InstallHostProfile: {
+            /** @description Effective CPU cores available to this process (cgroup-aware in Linux containers). */
+            cpu_cores: number;
+            /**
+             * Format: int64
+             * @description Total physical or container-limited memory in bytes, or 0 if undetectable.
+             */
+            memory_bytes: number;
+            /**
+             * Format: int64
+             * @description Available free disk space in bytes on the working/upload filesystem, or 0 if undetectable.
+             */
+            disk_free_bytes: number;
+            runtime: components["schemas"]["ClusterRuntime"];
+            /** @description Target operating system (`runtime.GOOS`). */
+            os: string;
+            /** @description Target CPU architecture (`runtime.GOARCH`). */
+            arch: string;
+        };
         /**
          * @description libpq `sslmode` of the PostgreSQL connection.
          * @enum {string}
@@ -5670,7 +5710,14 @@ export interface components {
             /** @description Required when `driver` is `s3`. */
             s3?: components["schemas"]["InstallS3Settings"];
         };
+        /**
+         * @description Target deployment topology selected during installation. `load_balancer` and `kubernetes` require shared S3-compatible object storage and at least one trusted reverse-proxy CIDR/IP.
+         * @default standalone
+         * @enum {string}
+         */
+        DeploymentProfile: "standalone" | "load_balancer" | "kubernetes";
         InstallConnectionsRequest: {
+            deployment_profile?: components["schemas"]["DeploymentProfile"];
             database: components["schemas"]["InstallDatabaseSettings"];
             redis: components["schemas"]["InstallRedisSettings"];
             storage: components["schemas"]["InstallStorageSettings"];
@@ -5683,7 +5730,7 @@ export interface components {
         InstallCheck: {
             status: components["schemas"]["InstallCheckStatus"];
             /**
-             * @description Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `bucket_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
+             * @description Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `s3_required_for_cluster`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `bucket_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
              * @example ok
              */
             code: string;
@@ -5733,6 +5780,13 @@ export interface components {
         };
         InstallCompletePayload: {
             locale: components["schemas"]["SiteLocale"];
+            deployment_profile?: components["schemas"]["DeploymentProfile"];
+            /** @description IP addresses or CIDR prefixes of trusted reverse proxies / load balancers. Required (at least one entry) for `load_balancer` and `kubernetes` profiles. */
+            trusted_proxies?: string[];
+            /** @description Seconds to pause after flipping `/readyz` to 503 on SIGTERM so load balancers drain traffic cleanly. Defaults to 0 for standalone and 5 for cluster profiles. */
+            drain_delay_seconds?: number;
+            /** @description Target Kubernetes namespace (DNS-1123 label) used in generated ConfigMap and Secret manifests when `deployment_profile` is `kubernetes`. Defaults to `elgo-lms`. */
+            kubernetes_namespace?: string;
             database: components["schemas"]["InstallDatabaseSettings"];
             redis: components["schemas"]["InstallRedisSettings"];
             storage: components["schemas"]["InstallStorageSettings"];
@@ -5747,9 +5801,25 @@ export interface components {
              */
             logo?: string;
         };
+        InstallArtifact: {
+            /** @example configmap.yaml */
+            filename: string;
+            /** @example application/yaml */
+            media_type: string;
+            contains_secrets: boolean;
+            /** @description Structured YAML configuration artifact returned once upon installation completion. */
+            content: string;
+        };
+        InstallDeploymentArtifacts: {
+            profile: components["schemas"]["DeploymentProfile"];
+            /** @description Whether `elgo.yaml` was persisted on this instance's local filesystem. */
+            config_written: boolean;
+            files: components["schemas"]["InstallArtifact"][];
+        };
         InstallCompleteResponse: {
             installed: boolean;
             admin: components["schemas"]["InstallAdminAccount"];
+            deployment_artifacts?: components["schemas"]["InstallDeploymentArtifacts"];
         };
         InstallAdminAccount: {
             /** Format: uuid */
@@ -10269,6 +10339,36 @@ export interface operations {
                 };
             };
             401: components["responses"]["InvalidSetupToken"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getInstallHostProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current host resource and runtime snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallHostProfile"];
+                };
+            };
+            401: components["responses"]["InvalidSetupToken"];
+            /** @description The server is installed (Live Mode), so the installer is gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };

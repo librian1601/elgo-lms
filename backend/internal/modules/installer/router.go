@@ -55,6 +55,7 @@ func NewRouter(opts RouterOptions) http.Handler {
 		ErrorHandlerFunc: httpserver.RequestErrorHandler(logger),
 		// The last middleware runs first.
 		Middlewares: []installapi.MiddlewareFunc{
+			noStoreHeaders,
 			requireToken(opts.Token, opts.Limiter, opts.TrustedProxies, logger),
 			limitBody(logger),
 		},
@@ -66,6 +67,17 @@ func NewRouter(opts RouterOptions) http.Handler {
 		httpserver.WriteProblem(logger, w, req, setupRequired)
 	}))
 	return r
+}
+
+// noStoreHeaders keeps installer responses (including one-time deployment
+// artifacts containing generated secrets) out of browser and proxy caches.
+func noStoreHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Pragma", "no-cache")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // requireToken checks X-Setup-Token on every installer route but the status,

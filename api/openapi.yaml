@@ -5494,6 +5494,38 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/install/host-profile:
+    get:
+      tags:
+        - Installer
+      operationId: getInstallHostProfile
+      summary: Inspect current server resources and runtime
+      description: >-
+        Returns a read-only hardware and execution environment snapshot of the
+        host running Setup Mode (CPU cores, total memory, free disk space on the
+        working filesystem, detected runtime, OS, and architecture) so the
+        installer can recommend an appropriate deployment profile. Requires a
+        valid `X-Setup-Token`, never executes external shell commands, responds
+        with `Cache-Control: no-store`, and returns 404 after installation
+        switches the server to Live Mode.
+      security:
+        - setupToken: []
+      responses:
+        "200":
+          description: Current host resource and runtime snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallHostProfile"
+        "401":
+          $ref: "#/components/responses/InvalidSetupToken"
+        "404":
+          description: The server is installed (Live Mode), so the installer is gone
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/install/test-connections:
     post:
       tags:
@@ -13241,6 +13273,44 @@ components:
         valid:
           type: boolean
 
+    InstallHostProfile:
+      type: object
+      additionalProperties: false
+      description: >-
+        Read-only hardware and runtime snapshot of the host running Setup Mode,
+        used to estimate single-node exam capacity and guide deployment profile
+        selection.
+      required:
+        - cpu_cores
+        - memory_bytes
+        - disk_free_bytes
+        - runtime
+        - os
+        - arch
+      properties:
+        cpu_cores:
+          type: integer
+          minimum: 1
+          description: Effective CPU cores available to this process (cgroup-aware in Linux containers).
+        memory_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total physical or container-limited memory in bytes, or 0 if undetectable.
+        disk_free_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Available free disk space in bytes on the working/upload filesystem, or 0 if undetectable.
+        runtime:
+          $ref: "#/components/schemas/ClusterRuntime"
+        os:
+          type: string
+          description: Target operating system (`runtime.GOOS`).
+        arch:
+          type: string
+          description: Target CPU architecture (`runtime.GOARCH`).
+
     InstallSslMode:
       type: string
       enum:
@@ -13389,6 +13459,18 @@ components:
           $ref: "#/components/schemas/InstallS3Settings"
           description: Required when `driver` is `s3`.
 
+    DeploymentProfile:
+      type: string
+      enum:
+        - standalone
+        - load_balancer
+        - kubernetes
+      default: standalone
+      description: >-
+        Target deployment topology selected during installation. `load_balancer`
+        and `kubernetes` require shared S3-compatible object storage and at
+        least one trusted reverse-proxy CIDR/IP.
+
     InstallConnectionsRequest:
       type: object
       additionalProperties: false
@@ -13397,6 +13479,8 @@ components:
         - redis
         - storage
       properties:
+        deployment_profile:
+          $ref: "#/components/schemas/DeploymentProfile"
         database:
           $ref: "#/components/schemas/InstallDatabaseSettings"
         redis:
@@ -13428,10 +13512,10 @@ components:
           type: string
           description: >-
             Machine-readable result for localized messages: `ok`,
-            `env_missing`, `invalid_settings`, `unreachable`, `timeout`,
-            `auth_failed`, `database_missing`, `bucket_missing`,
-            `unsupported_version`, `already_installed`, `not_writable`,
-            `unsupported_driver` or `failed`.
+            `env_missing`, `invalid_settings`, `s3_required_for_cluster`,
+            `unreachable`, `timeout`, `auth_failed`, `database_missing`,
+            `bucket_missing`, `unsupported_version`, `already_installed`,
+            `not_writable`, `unsupported_driver` or `failed`.
           example: ok
         message:
           type: string
@@ -13548,6 +13632,32 @@ components:
       properties:
         locale:
           $ref: "#/components/schemas/SiteLocale"
+        deployment_profile:
+          $ref: "#/components/schemas/DeploymentProfile"
+        trusted_proxies:
+          type: array
+          maxItems: 64
+          description: >-
+            IP addresses or CIDR prefixes of trusted reverse proxies / load
+            balancers. Required (at least one entry) for `load_balancer` and
+            `kubernetes` profiles.
+          items:
+            type: string
+        drain_delay_seconds:
+          type: integer
+          minimum: 0
+          maximum: 60
+          description: >-
+            Seconds to pause after flipping `/readyz` to 503 on SIGTERM so
+            load balancers drain traffic cleanly. Defaults to 0 for standalone
+            and 5 for cluster profiles.
+        kubernetes_namespace:
+          type: string
+          maxLength: 63
+          description: >-
+            Target Kubernetes namespace (DNS-1123 label) used in generated
+            ConfigMap and Secret manifests when `deployment_profile` is
+            `kubernetes`. Defaults to `elgo-lms`.
         database:
           $ref: "#/components/schemas/InstallDatabaseSettings"
         redis:
@@ -13571,6 +13681,45 @@ components:
           format: binary
           description: Optional PNG, JPEG or WebP institution logo, at most 2 MiB.
 
+    InstallArtifact:
+      type: object
+      additionalProperties: false
+      required:
+        - filename
+        - media_type
+        - contains_secrets
+        - content
+      properties:
+        filename:
+          type: string
+          example: configmap.yaml
+        media_type:
+          type: string
+          example: application/yaml
+        contains_secrets:
+          type: boolean
+        content:
+          type: string
+          description: Structured YAML configuration artifact returned once upon installation completion.
+
+    InstallDeploymentArtifacts:
+      type: object
+      additionalProperties: false
+      required:
+        - profile
+        - config_written
+        - files
+      properties:
+        profile:
+          $ref: "#/components/schemas/DeploymentProfile"
+        config_written:
+          type: boolean
+          description: Whether `elgo.yaml` was persisted on this instance's local filesystem.
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/InstallArtifact"
+
     InstallCompleteResponse:
       type: object
       additionalProperties: false
@@ -13582,6 +13731,8 @@ components:
           type: boolean
         admin:
           $ref: "#/components/schemas/InstallAdminAccount"
+        deployment_artifacts:
+          $ref: "#/components/schemas/InstallDeploymentArtifacts"
 
     InstallAdminAccount:
       type: object
