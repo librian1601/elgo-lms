@@ -4,6 +4,12 @@ import { courseKeys } from '../../courses/hooks/useCourseQueries.ts'
 import { createQuiz } from '../../quizzes/api.ts'
 import type { CreateQuizRequest } from '../../quizzes/types.ts'
 import * as api from '../api.ts'
+import { createAttendance, updateAttendance } from '../attendance/api.ts'
+import type { CreateAttendanceRequest, UpdateAttendanceRequest } from '../attendance/types.ts'
+import { attendanceKeys } from '../attendance/useAttendanceQueries.ts'
+import { createChoice, updateChoice } from '../choice/api.ts'
+import type { CreateChoiceRequest, UpdateChoiceRequest } from '../choice/types.ts'
+import { choiceKeys } from '../choice/useChoiceQueries.ts'
 import { applyOptimisticModuleStar } from '../chooser/chooserLogic.ts'
 import { createForum, updateForum } from '../forum/api.ts'
 import type { CreateForumRequest, UpdateForumRequest } from '../forum/types.ts'
@@ -130,11 +136,15 @@ export type NewActivityInput =
   | { readonly type: 'assignment'; readonly body: CreateAssignmentRequest }
   | { readonly type: 'quiz'; readonly body: CreateQuizRequest }
   | { readonly type: 'forum'; readonly body: CreateForumRequest }
+  | { readonly type: 'choice'; readonly body: CreateChoiceRequest }
+  | { readonly type: 'attendance'; readonly body: CreateAttendanceRequest }
 
 export type ActivityChange =
   | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
   | { readonly type: 'assignment'; readonly id: string; readonly body: UpdateAssignmentRequest }
   | { readonly type: 'forum'; readonly id: string; readonly body: UpdateForumRequest }
+  | { readonly type: 'choice'; readonly id: string; readonly body: UpdateChoiceRequest }
+  | { readonly type: 'attendance'; readonly id: string; readonly body: UpdateAttendanceRequest }
 
 export function useActivityMutations(courseId: string) {
   const client = useQueryClient()
@@ -159,6 +169,10 @@ export function useActivityMutations(courseId: string) {
             return (await createQuiz(courseId, sectionId, input.body)).id
           case 'forum':
             return (await createForum(courseId, sectionId, input.body)).activity.id
+          case 'choice':
+            return (await createChoice(courseId, sectionId, input.body)).activity.id
+          case 'attendance':
+            return (await createAttendance(courseId, sectionId, input.body)).activity.id
           case 'json':
             return (await api.createActivity(courseId, sectionId, input.body)).id
         }
@@ -171,6 +185,10 @@ export function useActivityMutations(courseId: string) {
           await api.updateAssignment(change.id, change.body)
         } else if (change.type === 'forum') {
           await updateForum(change.id, change.body)
+        } else if (change.type === 'choice') {
+          await updateChoice(change.id, change.body)
+        } else if (change.type === 'attendance') {
+          await updateAttendance(change.id, change.body)
         } else {
           await api.updateActivity(change.id, change.body)
         }
@@ -181,6 +199,9 @@ export function useActivityMutations(courseId: string) {
           client.invalidateQueries({ queryKey: activityKeys.detail(change.id) }),
           client.invalidateQueries({ queryKey: activityKeys.assignment(change.id) }),
           client.invalidateQueries({ queryKey: forumKeys.detail(change.id) }),
+          client.invalidateQueries({ queryKey: choiceKeys.detail(change.id) }),
+          client.invalidateQueries({ queryKey: attendanceKeys.detail(change.id) }),
+          client.invalidateQueries({ queryKey: attendanceKeys.sessions(change.id) }),
         ]),
     }),
     // The deleted activity's own queries are left alone: they would answer 404.

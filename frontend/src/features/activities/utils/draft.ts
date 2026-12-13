@@ -2,6 +2,8 @@ import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { EMPTY_QUIZ_SETTINGS, toCreateQuiz } from '../../quizzes/utils/quizDraft.ts'
 import type { QuizSettingsDraft } from '../../quizzes/utils/quizDraft.ts'
 import type { ActivityChange, NewActivityInput } from '../hooks/useActivityQueries.ts'
+import { parseChoiceOptionsDraft } from '../choice/guards.ts'
+import type { Choice, ChoiceOptionDraft, ChoiceShowResults } from '../choice/types.ts'
 import type { Forum, ForumType } from '../forum/types.ts'
 import type {
   ActivityDetail,
@@ -39,8 +41,15 @@ export type DraftType =
   | 'folder'
   | 'book'
   | 'forum'
+  | 'choice'
+  | 'attendance'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
+
+const DEFAULT_CHOICE_OPTIONS: readonly ChoiceOptionDraft[] = Object.freeze([
+  { key: 'opt-default-1', label: '', maxAnswers: '' },
+  { key: 'opt-default-2', label: '', maxAnswers: '' },
+])
 
 /** What the activity form holds, for every type. Inputs keep their text. */
 export interface ActivityDraft {
@@ -64,6 +73,14 @@ export interface ActivityDraft {
   /** Forum settings (general discussion vs. course announcements). */
   readonly forumType: ForumType
   readonly allowStudentThreads: boolean
+  /** Choice settings and editable options list. */
+  readonly choiceOptions: readonly ChoiceOptionDraft[]
+  readonly choiceAllowUpdate: boolean
+  readonly choiceAllowMultiple: boolean
+  readonly choiceShowResults: ChoiceShowResults
+  readonly choiceShowNames: boolean
+  readonly choiceOpenAt: string
+  readonly choiceCloseAt: string
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -89,6 +106,13 @@ export const EMPTY_DRAFT: ActivityDraft = {
   maxFileMb: '10',
   forumType: 'general',
   allowStudentThreads: true,
+  choiceOptions: DEFAULT_CHOICE_OPTIONS,
+  choiceAllowUpdate: true,
+  choiceAllowMultiple: false,
+  choiceShowResults: 'after_answer',
+  choiceShowNames: false,
+  choiceOpenAt: '',
+  choiceCloseAt: '',
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -104,9 +128,11 @@ export function draftFromActivity(activity: ActivityDetail): ActivityDraft {
           ? 'folder'
           : activity.kind === 'book'
             ? 'book'
-            : activity.resource?.resource_type === 'url'
-              ? 'url'
-              : 'file'
+            : activity.kind === 'attendance'
+              ? 'attendance'
+              : activity.resource?.resource_type === 'url'
+                ? 'url'
+                : 'file'
   return {
     ...EMPTY_DRAFT,
     type,
@@ -150,6 +176,73 @@ export function draftFromForum(forum: Forum): ActivityDraft {
     forumType: forum.forum_type,
     allowStudentThreads: forum.allow_student_threads,
   }
+}
+
+export function draftFromChoice(choice: Choice): ActivityDraft {
+  return {
+    ...EMPTY_DRAFT,
+    type: 'choice',
+    title: choice.activity.title,
+    summary: choice.activity.summary,
+    isVisible: choice.activity.is_visible,
+    choiceAllowUpdate: choice.allow_update,
+    choiceAllowMultiple: choice.allow_multiple,
+    choiceShowResults: choice.show_results,
+    choiceShowNames: choice.show_names,
+    choiceOpenAt: toLocalInput(choice.open_at ?? undefined),
+    choiceCloseAt: toLocalInput(choice.close_at ?? undefined),
+    choiceOptions:
+      choice.options.length >= 2
+        ? choice.options.map((opt) => ({
+            key: opt.id,
+            id: opt.id,
+            label: opt.label,
+            maxAnswers:
+              opt.max_answers !== null && opt.max_answers !== undefined
+                ? String(opt.max_answers)
+                : '',
+          }))
+        : DEFAULT_CHOICE_OPTIONS,
+  }
+}
+
+function validateChoiceFields(draft: ActivityDraft, locale: SiteLocale) {
+  const isEn = locale === 'en'
+  const parsed = parseChoiceOptionsDraft(draft.choiceOptions)
+  if (!parsed.ok) {
+    if (parsed.problem.kind === 'min_options') {
+      throw invalidField(
+        'options',
+        isEn ? 'Provide at least 2 choice options.' : 'Sediakan minimal 2 opsi pilihan.',
+      )
+    }
+    const number = parsed.problem.index + 1
+    if (parsed.problem.kind === 'empty_label') {
+      throw invalidField(
+        `options[${parsed.problem.index}].label`,
+        isEn
+          ? `Label for option #${number} is required.`
+          : `Label opsi ke-${number} wajib diisi.`,
+      )
+    }
+    throw invalidField(
+      `options[${parsed.problem.index}].max_answers`,
+      isEn
+        ? `Capacity limit for option #${number} must be a whole number of at least 1.`
+        : `Kuota opsi ke-${number} harus berupa bilangan bulat minimal 1.`,
+    )
+  }
+  if (draft.choiceOpenAt !== '' && draft.choiceCloseAt !== '') {
+    if (new Date(draft.choiceCloseAt).getTime() <= new Date(draft.choiceOpenAt).getTime()) {
+      throw invalidField(
+        'close_at',
+        isEn
+          ? 'Closing time must be later than opening time.'
+          : 'Waktu tutup harus lebih lambat daripada waktu buka.',
+      )
+    }
+  }
+  return parsed.items
 }
 
 function parseMaxScore(input: string, locale?: SiteLocale): number {
@@ -262,6 +355,27 @@ export function toNewActivity(
             draft.forumType === 'announcements' ? false : draft.allowStudentThreads,
         },
       }
+    case 'choice': {
+      const options = validateChoiceFields(draft, active)
+      return {
+        type: 'choice',
+        body: {
+          ...base,
+          allow_update: draft.choiceAllowUpdate,
+          allow_multiple: draft.choiceAllowMultiple,
+          show_results: draft.choiceShowResults,
+          show_names: draft.choiceShowNames,
+          open_at: draft.choiceOpenAt !== '' ? toIso(draft.choiceOpenAt) : null,
+          close_at: draft.choiceCloseAt !== '' ? toIso(draft.choiceCloseAt) : null,
+          options: options.map(({ label, max_answers }) => ({ label, max_answers })),
+        },
+      }
+    }
+    case 'attendance':
+      return {
+        type: 'attendance',
+        body: base,
+      }
   }
 }
 
@@ -316,6 +430,38 @@ export function toActivityChange(
         allow_student_threads:
           draft.forumType === 'announcements' ? false : draft.allowStudentThreads,
       },
+    }
+  }
+
+  if (draft.type === 'choice') {
+    const options = validateChoiceFields(draft, active)
+    const openAt = changedTime(draft.choiceOpenAt, original.choiceOpenAt)
+    const closeAt = changedTime(draft.choiceCloseAt, original.choiceCloseAt)
+    return {
+      type: 'choice',
+      id,
+      body: {
+        ...base,
+        allow_update: draft.choiceAllowUpdate,
+        allow_multiple: draft.choiceAllowMultiple,
+        show_results: draft.choiceShowResults,
+        show_names: draft.choiceShowNames,
+        ...(openAt !== undefined ? { open_at: openAt } : {}),
+        ...(closeAt !== undefined ? { close_at: closeAt } : {}),
+        options: options.map((opt) => ({
+          ...(opt.id !== undefined ? { id: opt.id } : {}),
+          label: opt.label,
+          max_answers: opt.max_answers,
+        })),
+      },
+    }
+  }
+
+  if (draft.type === 'attendance') {
+    return {
+      type: 'attendance',
+      id,
+      body: base,
     }
   }
 

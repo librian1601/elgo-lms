@@ -30,11 +30,11 @@ func TestIntegrationActivityModulesAndStars(t *testing.T) {
 	it.expect(t, http.StatusUnauthorized, call{method: http.MethodPut, path: activityModuleStarPath("quiz")})
 	it.expect(t, http.StatusUnauthorized, call{method: http.MethodDelete, path: activityModuleStarPath("quiz")})
 
-	// Initial list contains exactly the 8 active modules in deterministic order.
+	// Initial list contains exactly the 11 active modules in deterministic order.
 	list := decode[generated.ActivityModuleList](t, it.expect(t, http.StatusOK, call{
 		method: http.MethodGet, path: "/api/v1/activity-modules", token: teacher.token,
 	}))
-	wantOrder := []string{"assignment", "quiz", "file", "page", "url", "text_media", "folder", "book", "forum"}
+	wantOrder := []string{"assignment", "quiz", "file", "page", "url", "text_media", "folder", "book", "forum", "choice", "attendance"}
 	gotOrder := make([]string, len(list.Items))
 	for i, m := range list.Items {
 		gotOrder[i] = m.Type
@@ -56,12 +56,14 @@ func TestIntegrationActivityModulesAndStars(t *testing.T) {
 		list.Items[5].Category != generated.ActivityModuleCategoryResource ||
 		list.Items[6].Category != generated.ActivityModuleCategoryResource ||
 		list.Items[7].Category != generated.ActivityModuleCategoryResource ||
-		list.Items[8].Category != generated.ActivityModuleCategoryActivity {
+		list.Items[8].Category != generated.ActivityModuleCategoryActivity ||
+		list.Items[9].Category != generated.ActivityModuleCategoryActivity ||
+		list.Items[10].Category != generated.ActivityModuleCategoryActivity {
 		t.Fatalf("unexpected module categories: %+v", list.Items)
 	}
 
 	// Unknown / not-yet-shipped module types are rejected with 404 on PUT and DELETE.
-	for _, bad := range []string{"choice", "attendance", "does_not_exist"} {
+	for _, bad := range []string{"feedback", "wiki", "does_not_exist"} {
 		it.expect(t, http.StatusNotFound, call{
 			method: http.MethodPut, path: activityModuleStarPath(bad), token: teacher.token,
 		})
@@ -173,7 +175,7 @@ func TestIntegrationActivityRepositoryCreateInTxRejectsUnregisteredKind(t *testi
 		ID:        uuid.Must(uuid.NewV7()),
 		CourseID:  uuid.New(),
 		SectionID: uuid.New(),
-		Kind:      "choice",
+		Kind:      "feedback",
 		Title:     "Unregistered kind",
 		CreatedBy: uuid.New(),
 	})

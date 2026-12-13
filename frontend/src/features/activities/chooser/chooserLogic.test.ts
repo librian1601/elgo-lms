@@ -114,6 +114,28 @@ const SERVER_MODULES: readonly ActivityModule[] = [
     required_capability: 'activity:manage',
     starred: false,
   },
+  {
+    type: 'choice',
+    kind: 'choice',
+    category: 'activity',
+    default_order: 100,
+    name_key: 'activity.module.choice.name',
+    description_key: 'activity.module.choice.description',
+    tips_key: 'activity.module.choice.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
+  {
+    type: 'attendance',
+    kind: 'attendance',
+    category: 'activity',
+    default_order: 110,
+    name_key: 'activity.module.attendance.name',
+    description_key: 'activity.module.attendance.description',
+    tips_key: 'activity.module.attendance.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
 ]
 
 describe('activity module runtime type guards', () => {
@@ -139,7 +161,19 @@ describe('resolveChooserModules & availability enforcement', () => {
 
     assert.deepEqual(
       resolved.map((m) => m.type),
-      ['assignment', 'quiz', 'file', 'page', 'url', 'text_media', 'folder', 'book', 'forum'],
+      [
+        'assignment',
+        'quiz',
+        'file',
+        'page',
+        'url',
+        'text_media',
+        'folder',
+        'book',
+        'forum',
+        'choice',
+        'attendance',
+      ],
     )
     assert.equal(
       resolved[0]?.createRoute,
@@ -162,6 +196,14 @@ describe('resolveChooserModules & availability enforcement', () => {
       '/courses/course-1/sections/sec-2/activities/new?type=forum',
     )
     assert.equal(
+      resolved[9]?.createRoute,
+      '/courses/course-1/sections/sec-2/activities/new?type=choice',
+    )
+    assert.equal(
+      resolved[10]?.createRoute,
+      '/courses/course-1/sections/sec-2/activities/new?type=attendance',
+    )
+    assert.equal(
       buildModuleCreateRoute('c/1', 's/2', 'quiz'),
       '/courses/c%2F1/sections/s%2F2/activities/new?type=quiz',
     )
@@ -179,13 +221,13 @@ describe('resolveChooserModules & availability enforcement', () => {
     const withUnregistered: readonly ActivityModule[] = [
       ...SERVER_MODULES,
       {
-        type: 'choice',
+        type: 'feedback',
         kind: 'resource',
         category: 'activity',
-        default_order: 100,
-        name_key: 'activity.module.choice.name',
-        description_key: 'activity.module.choice.description',
-        tips_key: 'activity.module.choice.tips',
+        default_order: 120,
+        name_key: 'activity.module.feedback.name',
+        description_key: 'activity.module.feedback.description',
+        tips_key: 'activity.module.feedback.tips',
         required_capability: 'activity:manage',
         starred: false,
       },
@@ -201,7 +243,7 @@ describe('resolveChooserModules & availability enforcement', () => {
 
     assert.deepEqual(
       resolved.map((m) => m.type),
-      ['assignment', 'quiz', 'file', 'url', 'text_media', 'folder', 'book', 'forum'],
+      ['assignment', 'quiz', 'file', 'url', 'text_media', 'folder', 'book', 'forum', 'choice', 'attendance'],
     )
   })
 
@@ -215,7 +257,7 @@ describe('resolveChooserModules & availability enforcement', () => {
 
     assert.deepEqual(
       resolved.map((m) => m.type),
-      ['assignment', 'file', 'page', 'url', 'text_media', 'folder', 'book', 'forum'],
+      ['assignment', 'file', 'page', 'url', 'text_media', 'folder', 'book', 'forum', 'choice', 'attendance'],
     )
   })
 })
@@ -232,12 +274,12 @@ describe('filterChooserModules & search', () => {
     const allText = (m: (typeof resolved)[number]) =>
       `${activitiesIdMessages[m.nameKey]} ${activitiesIdMessages[m.summaryKey]}`
 
-    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 9)
+    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 11)
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'activity', query: '', getSearchText: allText }).map(
         (m) => m.type,
       ),
-      ['assignment', 'quiz', 'forum'],
+      ['assignment', 'quiz', 'forum', 'choice', 'attendance'],
     )
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'resource', query: '', getSearchText: allText }).map(
@@ -307,6 +349,18 @@ describe('filterChooserModules & search', () => {
       ),
       ['forum'],
     )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'activity', query: 'kuota', getSearchText: idSearch }).map(
+        (m) => m.type,
+      ),
+      ['choice'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'activity', query: 'roll-call', getSearchText: enSearch }).map(
+        (m) => m.type,
+      ),
+      ['attendance'],
+    )
   })
 })
 
@@ -334,7 +388,9 @@ describe('applyOptimisticModuleStar & isActivityModuleKey', () => {
     assert.equal(isActivityModuleKey('folder'), true)
     assert.equal(isActivityModuleKey('book'), true)
     assert.equal(isActivityModuleKey('forum'), true)
-    assert.equal(isActivityModuleKey('choice'), false)
+    assert.equal(isActivityModuleKey('choice'), true)
+    assert.equal(isActivityModuleKey('attendance'), true)
+    assert.equal(isActivityModuleKey('feedback'), false)
     assert.equal(isActivityModuleKey(null), false)
   })
 })

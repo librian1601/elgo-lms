@@ -13,6 +13,8 @@ export type ActivityModuleKey =
   | 'folder'
   | 'book'
   | 'forum'
+  | 'choice'
+  | 'attendance'
 
 export type ActivityToneToken =
   | 'assignment'
@@ -23,6 +25,8 @@ export type ActivityToneToken =
   | 'folder'
   | 'book'
   | 'forum'
+  | 'choice'
+  | 'attendance'
 
 export interface ModuleRegistryMeta {
   readonly type: ActivityModuleKey
@@ -61,9 +65,8 @@ export function buildModuleCreateRoute(
 }
 
 /**
- * Frontend Activity Registry metadata for active modules.
- * Future waves (M6B-04: forum, choice, attendance) add one entry here once
- * their forms and backend endpoints ship.
+ * Frontend Activity Registry metadata for all 11 active modules
+ * (Core 5 + Wave 1A + Wave 1B: forum, choice, attendance).
  */
 export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, ModuleRegistryMeta>> = {
   assignment: {
@@ -158,6 +161,28 @@ export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, Module
     tipsKey: 'activity.module.forum.tips',
     available: true,
     buildCreateRoute: (courseId, sectionId) => buildModuleCreateRoute(courseId, sectionId, 'forum'),
+  },
+  choice: {
+    type: 'choice',
+    tone: 'choice',
+    nameKey: 'activity.module.choice.name',
+    summaryKey: 'activity.module.choice.description',
+    infoKey: 'activity.module.choice.info',
+    tipsKey: 'activity.module.choice.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'choice'),
+  },
+  attendance: {
+    type: 'attendance',
+    tone: 'attendance',
+    nameKey: 'activity.module.attendance.name',
+    summaryKey: 'activity.module.attendance.description',
+    infoKey: 'activity.module.attendance.info',
+    tipsKey: 'activity.module.attendance.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'attendance'),
   },
 }
 

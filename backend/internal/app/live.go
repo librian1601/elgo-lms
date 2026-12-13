@@ -17,6 +17,8 @@ import (
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
@@ -162,8 +164,11 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	assignmentRepository := assignment.NewRepository(pool, api.NewAssignmentActivityWriter(activityRepository))
 	quizRepository := quiz.NewRepository(pool, api.NewQuizActivityWriter(activityRepository))
 	forumRepository := forum.NewRepository(pool, api.NewForumActivityWriter(activityRepository))
+	choiceRepository := choice.NewRepository(pool, api.NewChoiceActivityWriter(activityRepository))
+	attendanceRepository := attendance.NewRepository(pool, api.NewAttendanceActivityWriter(activityRepository))
 	courseRepository := course.NewRepository(pool, iamRepository, activityRepository,
-		api.NewSectionRecords(activityRepository, assignmentRepository, quizRepository, forumRepository))
+		api.NewSectionRecords(activityRepository, assignmentRepository, quizRepository,
+			forumRepository, choiceRepository, attendanceRepository))
 	resolver := activity.NewContextResolver(activityRepository, course.NewContextResolver(courseRepository))
 	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)
@@ -224,6 +229,23 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	// Committed changes of a forum reach the readers who have it open.
 	forum.Subscribe(bus, hub)
 
+	choiceService := choice.NewService(choice.Dependencies{
+		Store:      choiceRepository,
+		Activities: api.NewChoiceActivities(activityService),
+		Enrolments: api.NewEnrolments(courseRepository),
+		Directory:  api.NewChoiceDirectory(iamService),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	attendanceService := attendance.NewService(attendance.Dependencies{
+		Store:      attendanceRepository,
+		Activities: api.NewAttendanceActivities(activityService),
+		Roster:     api.NewAttendanceRoster(courseRepository),
+		Directory:  api.NewAttendanceDirectory(iamService),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+
 	gradebookService := gradebook.NewService(gradebook.Dependencies{
 		Store:      gradebook.NewRepository(pool),
 		Courses:    api.NewGradebookCourses(courseRepository),
@@ -240,13 +262,13 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	exams := quiz.NewLive(quizService)
 	hub.SetHooks(exams.Hooks())
 	examSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
-		AllowedOrigin: cfg.FrontendOrigin, Resolver: exams, Tokens: iamService, Tickets: tickets,
+		AllowedOrigin: cfg.FrontendOrigin, Namespace: "quiz", Resolver: exams, Tokens: iamService, Tickets: tickets,
 	})
 	if err != nil {
 		return nil, err
 	}
 	forumSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
-		AllowedOrigin: cfg.FrontendOrigin, Resolver: forum.NewLive(forumService), Tokens: iamService, Tickets: tickets,
+		AllowedOrigin: cfg.FrontendOrigin, Namespace: "forum", Resolver: forum.NewLive(forumService), Tokens: iamService, Tickets: tickets,
 	})
 	if err != nil {
 		return nil, err
@@ -290,6 +312,8 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		theme.NewHandler(themeService, logger),
 		site.NewHandler(siteService),
 		forum.NewHandler(forumService),
+		choice.NewHandler(choiceService),
+		attendance.NewHandler(attendanceService),
 		downloads,
 	), iamService, limits, logger)
 	api.MountExamSocket(router, examSocket)

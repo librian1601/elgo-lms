@@ -89,23 +89,39 @@ type ThreadChecker interface {
 	HaveThreads(ctx context.Context, tx pgx.Tx, forumIDs []uuid.UUID) (bool, error)
 }
 
+// ChoiceResponseChecker is the part of the choice module SectionRecords needs.
+type ChoiceResponseChecker interface {
+	HaveResponses(ctx context.Context, tx pgx.Tx, choiceIDs []uuid.UUID) (bool, error)
+}
+
+// AttendanceRecordChecker is the part of the attendance module SectionRecords needs.
+type AttendanceRecordChecker interface {
+	HaveRecords(ctx context.Context, tx pgx.Tx, attendanceIDs []uuid.UUID) (bool, error)
+}
+
 // SectionRecords gives the course module the course.StudentRecords it asks for
 // before deleting a section. Each module answers for its own tables, in the
 // transaction of the course module: activity lists the activities of the
-// section, deleted ones included, and assignment, quiz and forum look for
-// submissions, attempts and discussions among them.
+// section, deleted ones included, and assignment, quiz, forum, choice and
+// attendance look for student records among them.
 type SectionRecords struct {
 	activities  SectionActivityLister
 	submissions SubmissionChecker
 	attempts    AttemptChecker
 	threads     ThreadChecker
+	choices     ChoiceResponseChecker
+	attendance  AttendanceRecordChecker
 }
 
 var _ course.StudentRecords = SectionRecords{}
 
 // NewSectionRecords creates a SectionRecords.
-func NewSectionRecords(activities SectionActivityLister, submissions SubmissionChecker, attempts AttemptChecker, threads ThreadChecker) SectionRecords {
-	return SectionRecords{activities: activities, submissions: submissions, attempts: attempts, threads: threads}
+func NewSectionRecords(activities SectionActivityLister, submissions SubmissionChecker, attempts AttemptChecker,
+	threads ThreadChecker, choices ChoiceResponseChecker, attendance AttendanceRecordChecker) SectionRecords {
+	return SectionRecords{
+		activities: activities, submissions: submissions, attempts: attempts,
+		threads: threads, choices: choices, attendance: attendance,
+	}
 }
 
 // HasStudentRecords implements course.StudentRecords. An id of another kind of
@@ -132,6 +148,18 @@ func (r SectionRecords) HasStudentRecords(ctx context.Context, tx pgx.Tx, sectio
 		return true, nil
 	}
 	if found, err = r.threads.HaveThreads(ctx, tx, ids); err != nil {
+		return false, fmt.Errorf("api.HasStudentRecords: %w", err)
+	}
+	if found {
+		return true, nil
+	}
+	if found, err = r.choices.HaveResponses(ctx, tx, ids); err != nil {
+		return false, fmt.Errorf("api.HasStudentRecords: %w", err)
+	}
+	if found {
+		return true, nil
+	}
+	if found, err = r.attendance.HaveRecords(ctx, tx, ids); err != nil {
 		return false, fmt.Errorf("api.HasStudentRecords: %w", err)
 	}
 	return found, nil

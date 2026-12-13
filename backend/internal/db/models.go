@@ -39,6 +39,19 @@ type ActivityBookChapter struct {
 	UpdatedAt    time.Time `json:"updated_at"`
 }
 
+type ActivityChoice struct {
+	ActivityID    uuid.UUID  `json:"activity_id"`
+	AllowUpdate   bool       `json:"allow_update"`
+	AllowMultiple bool       `json:"allow_multiple"`
+	ShowResults   string     `json:"show_results"`
+	ShowNames     bool       `json:"show_names"`
+	OpenAt        *time.Time `json:"open_at"`
+	CloseAt       *time.Time `json:"close_at"`
+	Metadata      []byte     `json:"metadata"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
 type ActivityFolderFile struct {
 	ID               uuid.UUID `json:"id"`
 	ActivityID       uuid.UUID `json:"activity_id"`
@@ -118,6 +131,32 @@ type AssignmentSubmission struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
+type AttendanceRecord struct {
+	ID         uuid.UUID `json:"id"`
+	SessionID  uuid.UUID `json:"session_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	Status     string    `json:"status"`
+	Remarks    string    `json:"remarks"`
+	MarkedBy   uuid.UUID `json:"marked_by"`
+	MarkedAt   time.Time `json:"marked_at"`
+	SelfMarked bool      `json:"self_marked"`
+}
+
+type AttendanceSession struct {
+	ID            uuid.UUID  `json:"id"`
+	ActivityID    uuid.UUID  `json:"activity_id"`
+	Title         string     `json:"title"`
+	Description   string     `json:"description"`
+	StartsAt      time.Time  `json:"starts_at"`
+	EndsAt        time.Time  `json:"ends_at"`
+	AllowSelfMark bool       `json:"allow_self_mark"`
+	SelfMarkCode  *string    `json:"self_mark_code"`
+	Metadata      []byte     `json:"metadata"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	DeletedAt     *time.Time `json:"deleted_at"`
+}
+
 type Capability struct {
 	ID          uuid.UUID `json:"id"`
 	Key         string    `json:"key"`
@@ -137,6 +176,23 @@ type Category struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	DeletedAt   *time.Time `json:"deleted_at"`
+}
+
+type ChoiceOption struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+	Label      string    `json:"label"`
+	MaxAnswers *int32    `json:"max_answers"`
+	Position   int32     `json:"position"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type ChoiceResponse struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+	OptionID   uuid.UUID `json:"option_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type Cohort struct {

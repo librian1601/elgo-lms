@@ -2357,6 +2357,296 @@ export interface paths {
         patch: operations["updateForumPost"];
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a choice poll
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `choice` with its options to the section.
+         */
+        post: operations["createChoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/choices/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a choice poll and visible results
+         * @description For participants and staff of the course. Regular participants see counts and respondents according to `show_results` and `show_names`; `activity:manage` always sees full counts and respondents.
+         */
+        get: operations["getChoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a choice poll
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged; `open_at` and `close_at` are cleared with null. When `options` is provided, options with an existing `id` are updated in place, options without an `id` are added, and omitted existing options are removed.
+         */
+        patch: operations["updateChoice"];
+        trace?: never;
+    };
+    "/api/v1/choices/{activityId}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Submit or update a choice response
+         * @description Enforces `open_at`/`close_at`, `allow_update`, `allow_multiple`, and per-option `max_answers` under a row lock so concurrent responses never exceed an option's quota (409 `choice_option_full`).
+         */
+        put: operations["submitChoiceResponse"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/choices/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export choice responses as CSV
+         * @description Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+         */
+        get: operations["exportChoiceCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an attendance activity
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `attendance` to the section.
+         */
+        post: operations["createAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an attendance activity
+         * @description For participants and staff of the course.
+         */
+        get: operations["getAttendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update an attendance activity
+         * @description Requires `activity:manage` on the activity.
+         */
+        patch: operations["updateAttendance"];
+        trace?: never;
+    };
+    "/api/v1/attendance/{activityId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List sessions of an attendance activity
+         * @description Ordered by `starts_at`. Includes status counts for `activity:manage` and the caller's own record for participants. `self_mark_code` is only exposed to `activity:manage`.
+         */
+        get: operations["listAttendanceSessions"];
+        put?: never;
+        /**
+         * Create an attendance session
+         * @description Requires `activity:manage` on the activity.
+         */
+        post: operations["createAttendanceSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an attendance session
+         * @description For participants and staff of the course. `self_mark_code` is only exposed to `activity:manage`.
+         */
+        get: operations["getAttendanceSession"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an attendance session
+         * @description Requires `activity:manage` on the activity. Soft-deletes the session.
+         */
+        delete: operations["deleteAttendanceSession"];
+        options?: never;
+        head?: never;
+        /**
+         * Update an attendance session
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged; `self_mark_code` is cleared with null.
+         */
+        patch: operations["updateAttendanceSession"];
+        trace?: never;
+    };
+    "/api/v1/attendance/sessions/{sessionId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List roll-call roster and records for a session
+         * @description Requires `activity:manage`. Returns all actively enrolled students in the course with their current attendance status in this session (if recorded).
+         */
+        get: operations["listAttendanceSessionRecords"];
+        /**
+         * Save bulk attendance roll-call for a session
+         * @description Requires `activity:manage`. Upserts attendance status and remarks for the listed students in a single transaction.
+         */
+        put: operations["putAttendanceSessionRecords"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/sessions/{sessionId}/self-mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record student self-attendance
+         * @description For actively enrolled students when `allow_self_mark` is enabled and the current time is within `[starts_at, ends_at]`. Verifies `self_mark_code` in constant time when configured and is rate-limited per user and session.
+         */
+        post: operations["selfMarkAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{activityId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get attendance summary and percentages
+         * @description Returns per-student counts and attendance rate (`(present + late + excused) / taken * 100`, 0 when no session has been recorded for the student yet). Staff (`activity:manage`) see every actively enrolled student; regular participants see only their own summary.
+         */
+        get: operations["getAttendanceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export attendance summary matrix as CSV
+         * @description Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+         */
+        get: operations["exportAttendanceCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/announcements": {
         parameters: {
             query?: never;
@@ -3266,7 +3556,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance";
         /**
          * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
          * @enum {string}
@@ -3376,6 +3666,237 @@ export interface components {
         };
         UpdateForumPostRequest: {
             body_html: string;
+        };
+        /** @enum {string} */
+        ChoiceShowResults: "never" | "after_answer" | "after_close" | "always";
+        ChoiceOptionInput: {
+            label: string;
+            max_answers?: number | null;
+        };
+        ChoiceOptionUpsert: {
+            /** Format: uuid */
+            id?: string;
+            label: string;
+            max_answers?: number | null;
+        };
+        ChoiceRespondent: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            /** @description Absent when the user hides it from the caller. */
+            email?: string;
+            avatar_url?: string;
+            /** Format: date-time */
+            responded_at: string;
+        };
+        ChoiceOption: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            max_answers?: number | null;
+            position: number;
+            is_full: boolean;
+            remaining_slots?: number | null;
+            response_count?: number | null;
+            respondents?: components["schemas"]["ChoiceRespondent"][];
+        };
+        Choice: {
+            activity: components["schemas"]["Activity"];
+            allow_update: boolean;
+            allow_multiple: boolean;
+            show_results: components["schemas"]["ChoiceShowResults"];
+            show_names: boolean;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+            options: components["schemas"]["ChoiceOption"][];
+            my_option_ids: string[];
+            /** @description Number of distinct respondents; null when results are hidden. */
+            total_responses?: number | null;
+            results_visible: boolean;
+            is_open: boolean;
+            can_respond: boolean;
+            can_manage: boolean;
+        };
+        CreateChoiceRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /** @default true */
+            allow_update: boolean;
+            /** @default false */
+            allow_multiple: boolean;
+            show_results?: components["schemas"]["ChoiceShowResults"];
+            /** @default false */
+            show_names: boolean;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+            options: components["schemas"]["ChoiceOptionInput"][];
+        };
+        /** @description Omitted fields are left unchanged. `open_at` and `close_at` are cleared with null. */
+        UpdateChoiceRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            allow_update?: boolean;
+            allow_multiple?: boolean;
+            show_results?: components["schemas"]["ChoiceShowResults"];
+            show_names?: boolean;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+            options?: components["schemas"]["ChoiceOptionUpsert"][];
+        };
+        SubmitChoiceResponseRequest: {
+            option_ids: string[];
+        };
+        /** @enum {string} */
+        AttendanceStatus: "present" | "late" | "excused" | "absent";
+        AttendanceActivity: {
+            activity: components["schemas"]["Activity"];
+            can_manage: boolean;
+        };
+        CreateAttendanceRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+        };
+        UpdateAttendanceRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+        };
+        AttendanceRecord: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            session_id: string;
+            /** Format: uuid */
+            user_id: string;
+            status: components["schemas"]["AttendanceStatus"];
+            remarks: string;
+            /** Format: uuid */
+            marked_by: string;
+            /** Format: date-time */
+            marked_at: string;
+            self_marked: boolean;
+        };
+        AttendanceSessionCounts: {
+            present: number;
+            late: number;
+            excused: number;
+            absent: number;
+            total_marked: number;
+        };
+        AttendanceSession: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            title: string;
+            description: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            allow_self_mark: boolean;
+            requires_code: boolean;
+            /** @description Only populated for callers with `activity:manage`. */
+            self_mark_code?: string | null;
+            is_open_for_self_mark: boolean;
+            my_record?: components["schemas"]["AttendanceRecord"];
+            counts?: components["schemas"]["AttendanceSessionCounts"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AttendanceSessionList: {
+            items: components["schemas"]["AttendanceSession"][];
+            can_manage: boolean;
+        };
+        CreateAttendanceSessionRequest: {
+            title?: string;
+            description?: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @default false */
+            allow_self_mark: boolean;
+            self_mark_code?: string | null;
+        };
+        /** @description Omitted fields are left unchanged. `self_mark_code` is cleared with null. */
+        UpdateAttendanceSessionRequest: {
+            title?: string;
+            description?: string;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string;
+            allow_self_mark?: boolean;
+            self_mark_code?: string | null;
+        };
+        AttendanceRosterEntry: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            username: string;
+            /** @description Absent when the user hides it from the caller. */
+            email?: string;
+            avatar_url?: string;
+            status?: components["schemas"]["AttendanceStatus"];
+            remarks: string;
+            /** Format: uuid */
+            marked_by?: string | null;
+            /** Format: date-time */
+            marked_at?: string | null;
+            self_marked: boolean;
+        };
+        AttendanceSessionRecords: {
+            session: components["schemas"]["AttendanceSession"];
+            items: components["schemas"]["AttendanceRosterEntry"][];
+        };
+        PutAttendanceRecordItem: {
+            /** Format: uuid */
+            user_id: string;
+            status: components["schemas"]["AttendanceStatus"];
+            remarks?: string;
+        };
+        PutAttendanceRecordsRequest: {
+            records: components["schemas"]["PutAttendanceRecordItem"][];
+        };
+        SelfMarkAttendanceRequest: {
+            code?: string;
+        };
+        AttendanceStudentSummary: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            username: string;
+            /** @description Absent when the user hides it from the caller. */
+            email?: string;
+            avatar_url?: string;
+            present_count: number;
+            late_count: number;
+            excused_count: number;
+            absent_count: number;
+            unmarked_count: number;
+            /** Format: double */
+            attendance_rate: number;
+        };
+        AttendanceSummary: {
+            /** Format: uuid */
+            activity_id: string;
+            total_sessions: number;
+            can_manage: boolean;
+            students: components["schemas"]["AttendanceStudentSummary"][];
         };
         PortalAnnouncement: {
             /** Format: uuid */
@@ -8693,6 +9214,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -8864,6 +9386,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -8914,6 +9437,536 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForumPost"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Choice created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Choice detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Choice updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    submitChoiceResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitChoiceResponseRequest"];
+            };
+        };
+        responses: {
+            /** @description Choice with updated response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportChoiceCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Choice responses CSV */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance activity created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceActivity"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance activity detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceActivity"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance activity updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceActivity"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listAttendanceSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSessionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createAttendanceSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAttendanceSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance session created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAttendanceSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance session detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteAttendanceSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAttendanceSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAttendanceSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance session updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listAttendanceSessionRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session roll-call roster */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSessionRecords"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    putAttendanceSessionRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutAttendanceRecordsRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated session roll-call roster */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSessionRecords"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    selfMarkAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SelfMarkAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRecord"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAttendanceSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportAttendanceCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance summary CSV */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
                 };
             };
             400: components["responses"]["BadRequest"];

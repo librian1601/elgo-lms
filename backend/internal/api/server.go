@@ -13,6 +13,8 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
@@ -124,6 +126,8 @@ type (
 	themeHandler      = theme.Handler
 	siteHandler       = site.Handler
 	forumHandler      = forum.Handler
+	choiceHandler     = choice.Handler
+	attendanceHandler = attendance.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -139,6 +143,8 @@ type Server struct {
 	*themeHandler
 	*siteHandler
 	*forumHandler
+	*choiceHandler
+	*attendanceHandler
 	downloadHandler
 }
 
@@ -149,12 +155,14 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModule *cohort.Handler,
 	courseModule *course.Handler, activityModule *activity.Handler, assignmentModule *assignment.Handler,
 	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
-	siteModule *site.Handler, forumModule *forum.Handler, downloads storage.SelfServed) *Server {
+	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
+	attendanceModule *attendance.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
 		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
 		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
-		siteHandler: siteModule, forumHandler: forumModule, downloadHandler: downloadHandler{files: downloads},
+		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
+		attendanceHandler: attendanceModule, downloadHandler: downloadHandler{files: downloads},
 	}
 }
 

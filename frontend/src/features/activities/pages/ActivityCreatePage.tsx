@@ -100,6 +100,16 @@ function ActivityCreateForm({
       label: t('activity.create.optForumLabel'),
       hint: t('activity.create.optForumHint'),
     },
+    {
+      value: 'choice',
+      label: t('activity.create.optChoiceLabel'),
+      hint: t('activity.create.optChoiceHint'),
+    },
+    {
+      value: 'attendance',
+      label: t('activity.create.optAttendanceLabel'),
+      hint: t('activity.create.optAttendanceHint'),
+    },
   ]
 
   const submitLabels: Readonly<Record<DraftType, string>> = {
@@ -112,6 +122,8 @@ function ActivityCreateForm({
     assignment: t('activity.create.submitAssignment'),
     quiz: t('activity.create.submitQuiz'),
     forum: t('activity.create.submitForum'),
+    choice: t('activity.create.submitChoice'),
+    attendance: t('activity.create.submitAttendance'),
   }
 
   const submit = async (): Promise<string> => {

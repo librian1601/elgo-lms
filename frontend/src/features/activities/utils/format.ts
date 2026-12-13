@@ -49,6 +49,10 @@ export function activityKindLabel(
         return 'Book'
       case 'forum':
         return 'Forum'
+      case 'choice':
+        return 'Choice'
+      case 'attendance':
+        return 'Attendance'
     }
   }
   switch (activity.kind) {
@@ -68,6 +72,10 @@ export function activityKindLabel(
       return 'Buku'
     case 'forum':
       return 'Forum'
+    case 'choice':
+      return 'Pilihan'
+    case 'attendance':
+      return 'Presensi'
   }
 }
 
@@ -132,6 +140,26 @@ export function editForumThreadRoute(
   threadId: string,
 ): string {
   return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/threads/${encodeURIComponent(threadId)}/edit`
+}
+
+export function newAttendanceSessionRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/attendance/sessions/new`
+}
+
+export function editAttendanceSessionRoute(
+  courseId: string,
+  activityId: string,
+  sessionId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/attendance/sessions/${encodeURIComponent(sessionId)}/edit`
+}
+
+export function takeAttendanceSessionRoute(
+  courseId: string,
+  activityId: string,
+  sessionId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/attendance/sessions/${encodeURIComponent(sessionId)}/take`
 }
 
 const NUMBER_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
