@@ -36,6 +36,8 @@ import (
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
@@ -201,8 +203,10 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	assignmentRepo := assignment.NewRepository(pool, NewAssignmentActivityWriter(activityRepo))
 	quizRepo := quiz.NewRepository(pool, NewQuizActivityWriter(activityRepo))
 	forumRepo := forum.NewRepository(pool, NewForumActivityWriter(activityRepo))
+	choiceRepo := choice.NewRepository(pool, NewChoiceActivityWriter(activityRepo))
+	attendanceRepo := attendance.NewRepository(pool, NewAttendanceActivityWriter(activityRepo))
 	courseRepo := course.NewRepository(pool, repo, activityRepo,
-		NewSectionRecords(activityRepo, assignmentRepo, quizRepo, forumRepo))
+		NewSectionRecords(activityRepo, assignmentRepo, quizRepo, forumRepo, choiceRepo, attendanceRepo))
 	if resolver == nil {
 		resolver = activity.NewContextResolver(activityRepo, course.NewContextResolver(courseRepo))
 	}
@@ -262,8 +266,24 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:     logger,
 	})
 	t.Cleanup(forum.Subscribe(bus, hub))
+	choiceService := choice.NewService(choice.Dependencies{
+		Store:      choiceRepo,
+		Activities: NewChoiceActivities(activityService),
+		Enrolments: NewEnrolments(courseRepo),
+		Directory:  NewChoiceDirectory(service),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	attendanceService := attendance.NewService(attendance.Dependencies{
+		Store:      attendanceRepo,
+		Activities: NewAttendanceActivities(activityService),
+		Roster:     NewAttendanceRoster(courseRepo),
+		Directory:  NewAttendanceDirectory(service),
+		Publisher:  bus,
+		Logger:     logger,
+	})
 	forumSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
-		AllowedOrigin: frontendOrigin, Resolver: forum.NewLive(forumService), Tokens: service, Tickets: tickets,
+		AllowedOrigin: frontendOrigin, Namespace: "forum", Resolver: forum.NewLive(forumService), Tokens: service, Tickets: tickets,
 	})
 	if err != nil {
 		t.Fatalf("realtime.NewHandler: %v", err)
@@ -281,7 +301,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	live := quiz.NewLive(quizService)
 	hub.SetHooks(live.Hooks())
 	socket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
-		AllowedOrigin: frontendOrigin, Resolver: live, Tokens: service, Tickets: tickets,
+		AllowedOrigin: frontendOrigin, Namespace: "quiz", Resolver: live, Tokens: service, Tickets: tickets,
 	})
 	if err != nil {
 		t.Fatalf("realtime.NewHandler: %v", err)
@@ -336,6 +356,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		theme.NewHandler(themeService, logger),
 		site.NewHandler(siteService),
 		forum.NewHandler(forumService),
+		choice.NewHandler(choiceService),
+		attendance.NewHandler(attendanceService),
 		files,
 	), service, limits, logger)
 	MountExamSocket(router, socket)

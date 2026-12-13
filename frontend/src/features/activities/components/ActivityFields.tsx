@@ -25,6 +25,7 @@ import {
   validateFolderUploadBatch,
 } from '../utils/folderFiles.ts'
 import { formatBytes, getSubmissionTypeLabel } from '../utils/format.ts'
+import { ChoiceFields } from './ChoiceFields.tsx'
 import { MultiFileDropzone } from './MultiFileDropzone.tsx'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -199,6 +200,10 @@ export function ActivityFields({
           onChange={(changes) => onChange({ quiz: { ...draft.quiz, ...changes } })}
           errors={errors}
         />
+      )}
+
+      {draft.type === 'choice' && (
+        <ChoiceFields draft={draft} onChange={onChange} errors={errors} />
       )}
 
       <Checkbox

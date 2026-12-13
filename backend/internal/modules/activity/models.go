@@ -30,6 +30,10 @@ const (
 	KindBook       = "book"
 	// KindForum is created and configured through the forum module.
 	KindForum = "forum"
+	// KindChoice is created and configured through the choice module.
+	KindChoice = "choice"
+	// KindAttendance is created and configured through the attendance module.
+	KindAttendance = "attendance"
 )
 
 // Resource types.

@@ -20,7 +20,7 @@ const (
 // Canonical module type keys for active Activity Chooser entries.
 // Only modules that are fully implemented end-to-end are registered in
 // defaultModules. Wave 1A (M6B-03) adds text_media, folder, and book; Wave 1B
-// (M6B-04) adds forum, with choice and attendance to follow once they ship.
+// (M6B-04) adds forum, choice, and attendance.
 const (
 	ModuleTypeAssignment = "assignment"
 	ModuleTypeQuiz       = "quiz"
@@ -31,6 +31,8 @@ const (
 	ModuleTypeFolder     = "folder"
 	ModuleTypeBook       = "book"
 	ModuleTypeForum      = "forum"
+	ModuleTypeChoice     = "choice"
+	ModuleTypeAttendance = "attendance"
 )
 
 // ModuleDefinition describes one registered activity or resource module.
@@ -255,6 +257,28 @@ var defaultModules = []ModuleDefinition{
 		NameKey:            "activity.module.forum.name",
 		DescriptionKey:     "activity.module.forum.description",
 		TipsKey:            "activity.module.forum.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeChoice,
+		Kind:               KindChoice,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       100,
+		NameKey:            "activity.module.choice.name",
+		DescriptionKey:     "activity.module.choice.description",
+		TipsKey:            "activity.module.choice.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeAttendance,
+		Kind:               KindAttendance,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       110,
+		NameKey:            "activity.module.attendance.name",
+		DescriptionKey:     "activity.module.attendance.description",
+		TipsKey:            "activity.module.attendance.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          true,
 	},

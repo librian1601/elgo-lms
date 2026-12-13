@@ -35,6 +35,10 @@ tags:
     description: Assignments, submissions and grading
   - name: Forums
     description: Discussion forums, their threads and replies.
+  - name: Choices
+    description: Quick polls and group choices inside courses.
+  - name: Attendance
+    description: Attendance sessions, teacher roll-call, student self-marking and summaries.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -5148,6 +5152,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -5342,6 +5348,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -5397,6 +5405,668 @@ paths:
       responses:
         "204":
           description: Delete a reply
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/choices:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Choices
+      operationId: createChoice
+      summary: Add a choice poll
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of kind `choice` with its options to the section.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChoiceRequest"
+      responses:
+        "201":
+          description: Choice created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Choice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/choices/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Choices
+      operationId: getChoice
+      summary: Get a choice poll and visible results
+      description: >-
+        For participants and staff of the course. Regular participants see counts and respondents according to `show_results` and `show_names`; `activity:manage` always sees full counts and respondents.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Choice detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Choice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Choices
+      operationId: updateChoice
+      summary: Update a choice poll
+      description: >-
+        Requires `activity:manage` on the activity. Omitted fields are left unchanged; `open_at` and `close_at` are cleared with null. When `options` is provided, options with an existing `id` are updated in place, options without an `id` are added, and omitted existing options are removed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateChoiceRequest"
+      responses:
+        "200":
+          description: Choice updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Choice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/choices/{activityId}/response:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Choices
+      operationId: submitChoiceResponse
+      summary: Submit or update a choice response
+      description: >-
+        Enforces `open_at`/`close_at`, `allow_update`, `allow_multiple`, and per-option `max_answers` under a row lock so concurrent responses never exceed an option's quota (409 `choice_option_full`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitChoiceResponseRequest"
+      responses:
+        "200":
+          description: Choice with updated response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Choice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/choices/{activityId}/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Choices
+      operationId: exportChoiceCsv
+      summary: Export choice responses as CSV
+      description: >-
+        Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Choice responses CSV
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/attendance:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Attendance
+      operationId: createAttendance
+      summary: Add an attendance activity
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of kind `attendance` to the section.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAttendanceRequest"
+      responses:
+        "201":
+          description: Attendance activity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceActivity"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: getAttendance
+      summary: Get an attendance activity
+      description: >-
+        For participants and staff of the course.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance activity detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceActivity"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Attendance
+      operationId: updateAttendance
+      summary: Update an attendance activity
+      description: >-
+        Requires `activity:manage` on the activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAttendanceRequest"
+      responses:
+        "200":
+          description: Attendance activity updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceActivity"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/{activityId}/sessions:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: listAttendanceSessions
+      summary: List sessions of an attendance activity
+      description: >-
+        Ordered by `starts_at`. Includes status counts for `activity:manage` and the caller's own record for participants. `self_mark_code` is only exposed to `activity:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance sessions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSessionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Attendance
+      operationId: createAttendanceSession
+      summary: Create an attendance session
+      description: >-
+        Requires `activity:manage` on the activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAttendanceSessionRequest"
+      responses:
+        "201":
+          description: Attendance session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/sessions/{sessionId}:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: getAttendanceSession
+      summary: Get an attendance session
+      description: >-
+        For participants and staff of the course. `self_mark_code` is only exposed to `activity:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance session detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Attendance
+      operationId: updateAttendanceSession
+      summary: Update an attendance session
+      description: >-
+        Requires `activity:manage` on the activity. Omitted fields are left unchanged; `self_mark_code` is cleared with null.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAttendanceSessionRequest"
+      responses:
+        "200":
+          description: Attendance session updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Attendance
+      operationId: deleteAttendanceSession
+      summary: Delete an attendance session
+      description: >-
+        Requires `activity:manage` on the activity. Soft-deletes the session.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Session deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/sessions/{sessionId}/records:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: listAttendanceSessionRecords
+      summary: List roll-call roster and records for a session
+      description: >-
+        Requires `activity:manage`. Returns all actively enrolled students in the course with their current attendance status in this session (if recorded).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Session roll-call roster
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSessionRecords"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Attendance
+      operationId: putAttendanceSessionRecords
+      summary: Save bulk attendance roll-call for a session
+      description: >-
+        Requires `activity:manage`. Upserts attendance status and remarks for the listed students in a single transaction.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutAttendanceRecordsRequest"
+      responses:
+        "200":
+          description: Updated session roll-call roster
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSessionRecords"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/sessions/{sessionId}/self-mark:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Attendance
+      operationId: selfMarkAttendance
+      summary: Record student self-attendance
+      description: >-
+        For actively enrolled students when `allow_self_mark` is enabled and the current time is within `[starts_at, ends_at]`. Verifies `self_mark_code` in constant time when configured and is rate-limited per user and session.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelfMarkAttendanceRequest"
+      responses:
+        "200":
+          description: Attendance recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceRecord"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/{activityId}/summary:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: getAttendanceSummary
+      summary: Get attendance summary and percentages
+      description: >-
+        Returns per-student counts and attendance rate (`(present + late + excused) / taken * 100`, 0 when no session has been recorded for the student yet). Staff (`activity:manage`) see every actively enrolled student; regular participants see only their own summary.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/{activityId}/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: exportAttendanceCsv
+      summary: Export attendance summary matrix as CSV
+      description: >-
+        Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance summary CSV
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -7793,6 +8463,8 @@ components:
         - folder
         - book
         - forum
+        - choice
+        - attendance
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
@@ -7802,6 +8474,8 @@ components:
         - ActivityKindFolder
         - ActivityKindBook
         - ActivityKindForum
+        - ActivityKindChoice
+        - ActivityKindAttendance
 
     ForumType:
       type: string
@@ -8085,6 +8759,639 @@ components:
         body_html:
           type: string
           maxLength: 100000
+
+    ChoiceShowResults:
+      type: string
+      enum:
+        - never
+        - after_answer
+        - after_close
+        - always
+      x-enum-varnames:
+        - ChoiceShowResultsNever
+        - ChoiceShowResultsAfterAnswer
+        - ChoiceShowResultsAfterClose
+        - ChoiceShowResultsAlways
+
+    ChoiceOptionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - label
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 200
+        max_answers:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          nullable: true
+
+    ChoiceOptionUpsert:
+      type: object
+      additionalProperties: false
+      required:
+        - label
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+          minLength: 1
+          maxLength: 200
+        max_answers:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          nullable: true
+
+    ChoiceRespondent:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+        - responded_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+        responded_at:
+          type: string
+          format: date-time
+
+    ChoiceOption:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - label
+        - position
+        - is_full
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        max_answers:
+          type: integer
+          nullable: true
+        position:
+          type: integer
+        is_full:
+          type: boolean
+        remaining_slots:
+          type: integer
+          nullable: true
+        response_count:
+          type: integer
+          nullable: true
+        respondents:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceRespondent"
+
+    Choice:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - allow_update
+        - allow_multiple
+        - show_results
+        - show_names
+        - options
+        - my_option_ids
+        - results_visible
+        - is_open
+        - can_respond
+        - can_manage
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        allow_update:
+          type: boolean
+        allow_multiple:
+          type: boolean
+        show_results:
+          $ref: "#/components/schemas/ChoiceShowResults"
+        show_names:
+          type: boolean
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceOption"
+        my_option_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        total_responses:
+          type: integer
+          nullable: true
+          description: Number of distinct respondents; null when results are hidden.
+        results_visible:
+          type: boolean
+        is_open:
+          type: boolean
+        can_respond:
+          type: boolean
+        can_manage:
+          type: boolean
+
+    CreateChoiceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - options
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+        allow_update:
+          type: boolean
+          default: true
+        allow_multiple:
+          type: boolean
+          default: false
+        show_results:
+          $ref: "#/components/schemas/ChoiceShowResults"
+        show_names:
+          type: boolean
+          default: false
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        options:
+          type: array
+          minItems: 2
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChoiceOptionInput"
+
+    UpdateChoiceRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `open_at` and `close_at` are cleared with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+        allow_update:
+          type: boolean
+        allow_multiple:
+          type: boolean
+        show_results:
+          $ref: "#/components/schemas/ChoiceShowResults"
+        show_names:
+          type: boolean
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        options:
+          type: array
+          minItems: 2
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChoiceOptionUpsert"
+
+    SubmitChoiceResponseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - option_ids
+      properties:
+        option_ids:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+
+    AttendanceStatus:
+      type: string
+      enum:
+        - present
+        - late
+        - excused
+        - absent
+      x-enum-varnames:
+        - AttendanceStatusPresent
+        - AttendanceStatusLate
+        - AttendanceStatusExcused
+        - AttendanceStatusAbsent
+
+    AttendanceActivity:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - can_manage
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        can_manage:
+          type: boolean
+
+    CreateAttendanceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+
+    UpdateAttendanceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+
+    AttendanceRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - session_id
+        - user_id
+        - status
+        - remarks
+        - marked_by
+        - marked_at
+        - self_marked
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        remarks:
+          type: string
+        marked_by:
+          type: string
+          format: uuid
+        marked_at:
+          type: string
+          format: date-time
+        self_marked:
+          type: boolean
+
+    AttendanceSessionCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - present
+        - late
+        - excused
+        - absent
+        - total_marked
+      properties:
+        present:
+          type: integer
+        late:
+          type: integer
+        excused:
+          type: integer
+        absent:
+          type: integer
+        total_marked:
+          type: integer
+
+    AttendanceSession:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - title
+        - description
+        - starts_at
+        - ends_at
+        - allow_self_mark
+        - requires_code
+        - is_open_for_self_mark
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        allow_self_mark:
+          type: boolean
+        requires_code:
+          type: boolean
+        self_mark_code:
+          type: string
+          nullable: true
+          description: Only populated for callers with `activity:manage`.
+        is_open_for_self_mark:
+          type: boolean
+        my_record:
+          $ref: "#/components/schemas/AttendanceRecord"
+        counts:
+          $ref: "#/components/schemas/AttendanceSessionCounts"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AttendanceSessionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - can_manage
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceSession"
+        can_manage:
+          type: boolean
+
+    CreateAttendanceSessionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - starts_at
+        - ends_at
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        allow_self_mark:
+          type: boolean
+          default: false
+        self_mark_code:
+          type: string
+          maxLength: 32
+          nullable: true
+
+    UpdateAttendanceSessionRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `self_mark_code` is cleared with null.
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        allow_self_mark:
+          type: boolean
+        self_mark_code:
+          type: string
+          maxLength: 32
+          nullable: true
+
+    AttendanceRosterEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+        - username
+        - remarks
+        - self_marked
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        remarks:
+          type: string
+        marked_by:
+          type: string
+          format: uuid
+          nullable: true
+        marked_at:
+          type: string
+          format: date-time
+          nullable: true
+        self_marked:
+          type: boolean
+
+    AttendanceSessionRecords:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - items
+      properties:
+        session:
+          $ref: "#/components/schemas/AttendanceSession"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceRosterEntry"
+
+    PutAttendanceRecordItem:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - status
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        remarks:
+          type: string
+          maxLength: 500
+
+    PutAttendanceRecordsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - records
+      properties:
+        records:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/PutAttendanceRecordItem"
+
+    SelfMarkAttendanceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 32
+
+    AttendanceStudentSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+        - username
+        - present_count
+        - late_count
+        - excused_count
+        - absent_count
+        - unmarked_count
+        - attendance_rate
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+        present_count:
+          type: integer
+        late_count:
+          type: integer
+        excused_count:
+          type: integer
+        absent_count:
+          type: integer
+        unmarked_count:
+          type: integer
+        attendance_rate:
+          type: number
+          format: double
+
+    AttendanceSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - total_sessions
+        - can_manage
+        - students
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        total_sessions:
+          type: integer
+        can_manage:
+          type: boolean
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceStudentSummary"
 
     PortalAnnouncement:
       type: object

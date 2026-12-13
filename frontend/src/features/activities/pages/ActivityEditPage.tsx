@@ -7,6 +7,7 @@ import { FormPageUnavailable } from '../../courses/components/FormPageUnavailabl
 import { hasChanges } from '../../courses/utils/changes.ts'
 import { courseCrumb, courseRoute } from '../../courses/utils/routes.ts'
 import { ActivityFields } from '../components/ActivityFields.tsx'
+import { useChoiceQuery } from '../choice/useChoiceQueries.ts'
 import { useForumQuery } from '../forum/useForumQueries.ts'
 import { useActivityManagedCourse } from '../hooks/useActivityFormAccess.ts'
 import {
@@ -18,6 +19,7 @@ import type { Activity, FolderFile } from '../types.ts'
 import {
   draftFromActivity,
   draftFromAssignment,
+  draftFromChoice,
   draftFromForum,
   toActivityChange,
 } from '../utils/draft.ts'
@@ -42,6 +44,12 @@ function editTitleKey(activity: Pick<Activity, 'kind'>) {
   }
   if (activity.kind === 'forum') {
     return 'activity.edit.titleForum'
+  }
+  if (activity.kind === 'choice') {
+    return 'activity.edit.titleChoice'
+  }
+  if (activity.kind === 'attendance') {
+    return 'activity.edit.titleAttendance'
   }
   return 'activity.edit.titleMaterial'
 }
@@ -124,10 +132,12 @@ function ActivityEditor({ activity, courseMaxUploadBytes, breadcrumbs }: Activit
   const { t } = useI18n()
   const isAssignment = activity.kind === 'assignment'
   const isForum = activity.kind === 'forum'
+  const isChoice = activity.kind === 'choice'
   const detail = useActivityQuery(activity.id)
   const assignment = useAssignmentQuery(activity.id, isAssignment)
   const forum = useForumQuery(activity.id, isForum)
-  const query = isAssignment ? assignment : isForum ? forum : detail
+  const choice = useChoiceQuery(activity.id, isChoice)
+  const query = isAssignment ? assignment : isForum ? forum : isChoice ? choice : detail
   // Taken once, from a read made now, so that an old cached copy is never saved
   // back. Later refetches, failed ones included, leave the open form alone.
   const [initial, setInitial] = useState<ActivityDraft | null>(null)
@@ -137,7 +147,9 @@ function ActivityEditor({ activity, courseMaxUploadBytes, breadcrumbs }: Activit
       setInitial(draftFromAssignment(assignment.data))
     } else if (isForum && forum.data !== undefined) {
       setInitial(draftFromForum(forum.data))
-    } else if (!isAssignment && !isForum && detail.data !== undefined) {
+    } else if (isChoice && choice.data !== undefined) {
+      setInitial(draftFromChoice(choice.data))
+    } else if (!isAssignment && !isForum && !isChoice && detail.data !== undefined) {
       setInitial(draftFromActivity(detail.data))
     }
   }

@@ -119,6 +119,16 @@ const ForumThreadFormPage = lazy(async () => {
   return { default: module.ForumThreadFormPage }
 })
 
+const AttendanceSessionFormPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/AttendanceSessionFormPage.tsx')
+  return { default: module.AttendanceSessionFormPage }
+})
+
+const AttendanceTakePage = lazy(async () => {
+  const module = await import('../../features/activities/pages/AttendanceTakePage.tsx')
+  return { default: module.AttendanceTakePage }
+})
+
 const SubmissionGradePage = lazy(async () => {
   const module = await import('../../features/activities/pages/SubmissionGradePage.tsx')
   return { default: module.SubmissionGradePage }
@@ -508,6 +518,30 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <ForumThreadFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/attendance/sessions/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <AttendanceSessionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/attendance/sessions/:sessionId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <AttendanceSessionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/attendance/sessions/:sessionId/take"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <AttendanceTakePage />
               </Suspense>
             }
           />

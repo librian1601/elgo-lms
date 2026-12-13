@@ -61,6 +61,9 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/auth/refresh", echo)
 	limited.Get("/api/v1/courses/{courseId}/enrolments/candidates", echo)
 	limited.Get("/api/v1/cohorts/{id}/candidates", echo)
+	limited.Post("/api/v1/forums/{id}/threads", echo)
+	limited.Post("/api/v1/forum-threads/{id}/posts", echo)
+	limited.Post("/api/v1/attendance/sessions/{sessionId}/self-mark", echo)
 	return router
 }
 
@@ -262,4 +265,48 @@ func TestRateLimitCandidateSearch(t *testing.T) {
 		}
 	}
 	assertRateLimited(t, getReq(cohortPath))
+}
+
+func TestRateLimitForumWrites(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // ForumWrite = 2/min per user
+	userID := uuid.New()
+	handler := limitedRouter(limits, userID)
+
+	threadPath := "/api/v1/forums/" + uuid.NewString() + "/threads"
+	postPath := "/api/v1/forum-threads/" + uuid.NewString() + "/posts"
+	if rec := post(t, handler, threadPath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("thread write = %d", rec.Code)
+	}
+	if rec := post(t, handler, postPath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("post write = %d", rec.Code)
+	}
+	assertRateLimited(t, post(t, handler, postPath, "198.51.100.7:4000", `{}`))
+
+	// Another user is unaffected.
+	otherHandler := limitedRouter(limits, uuid.New())
+	if rec := post(t, otherHandler, threadPath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("other user thread write = %d", rec.Code)
+	}
+}
+
+func TestRateLimitAttendanceSelfMark(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // AttendanceSelfMark = 1/min per user + session
+	userID := uuid.New()
+	sessionID := uuid.New()
+	handler := limitedRouter(limits, userID)
+
+	sessionPath := "/api/v1/attendance/sessions/" + sessionID.String() + "/self-mark"
+	if rec := post(t, handler, sessionPath, "198.51.100.7:4000", `{"code":"0000"}`); rec.Code != http.StatusOK {
+		t.Fatalf("first self-mark = %d", rec.Code)
+	}
+	// Same user + session (even with uppercase UUID) is rate-limited.
+	assertRateLimited(t, post(t, handler, "/api/v1/attendance/sessions/"+strings.ToUpper(sessionID.String())+"/self-mark", "198.51.100.7:4000", `{"code":"1234"}`))
+
+	// Another session for the same user has its own bucket.
+	otherSessionPath := "/api/v1/attendance/sessions/" + uuid.NewString() + "/self-mark"
+	if rec := post(t, handler, otherSessionPath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("other session self-mark = %d", rec.Code)
+	}
 }

@@ -42,6 +42,10 @@
   --color-activity-book-fg: #47366E;
   --color-activity-forum-bg: #E7F1F3;
   --color-activity-forum-fg: #1D5663;
+  --color-activity-choice-bg: #F8ECEE;
+  --color-activity-choice-fg: #8B2F42;
+  --color-activity-attendance-bg: #E7F3EC;
+  --color-activity-attendance-fg: #1F5C3B;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -109,6 +113,10 @@
   --color-activity-book-fg: #47366E;
   --color-activity-forum-bg: #E7F1F3;
   --color-activity-forum-fg: #1D5663;
+  --color-activity-choice-bg: #F8ECEE;
+  --color-activity-choice-fg: #8B2F42;
+  --color-activity-attendance-bg: #E7F3EC;
+  --color-activity-attendance-fg: #1F5C3B;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -170,6 +178,10 @@
   --color-activity-book-fg: #C4B6E8;
   --color-activity-forum-bg: #1A2A2E;
   --color-activity-forum-fg: #8CC7D4;
+  --color-activity-choice-bg: #2E1F23;
+  --color-activity-choice-fg: #E8A6B4;
+  --color-activity-attendance-bg: #1A2B22;
+  --color-activity-attendance-fg: #8ED4AE;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.24);
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 4px 14px -4px rgb(0 0 0 / 0.36);
