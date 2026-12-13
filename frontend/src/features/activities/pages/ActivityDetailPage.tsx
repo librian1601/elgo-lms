@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Pencil } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
@@ -13,14 +13,14 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { useCourseIndexSidebar } from '../../courses/hooks/useCourseIndexSidebar.tsx'
 import { useCanEditCourse } from '../../courses/hooks/useCoursePermissions.ts'
 import { useCourseQuery } from '../../courses/hooks/useCourseQueries.ts'
+import { looksLikeHtml } from '../../courses/utils/courseDraft.ts'
 import { toFormError } from '../../courses/utils/format.ts'
-import { QuizView } from '../../quizzes/components/QuizView.tsx'
 import { quizKeys } from '../../quizzes/hooks/useQuizQueries.ts'
 import { editQuizRoute } from '../../quizzes/utils/routes.ts'
-import { ActivityContent } from '../components/ActivityContent.tsx'
+import { ActivityRegistryView } from '../chooser/ActivityRegistryView.tsx'
 import { ActivityKindIcon } from '../components/ActivityKindIcon.tsx'
-import { AssignmentView } from '../components/AssignmentView.tsx'
 import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
+import { forumKeys } from '../forum/useForumQueries.ts'
 import { useCanManageActivities } from '../hooks/useActivityPermissions.ts'
 import { activityKeys, useActivityQuery } from '../hooks/useActivityQueries.ts'
 import type { ActivityDetail } from '../types.ts'
@@ -75,8 +75,25 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
     await navigate(`/courses/${encodeURIComponent(activity.course_id)}`, { replace: true })
     client.removeQueries({ queryKey: activityKeys.detail(activity.id) })
     client.removeQueries({ queryKey: activityKeys.assignment(activity.id) })
+    client.removeQueries({ queryKey: activityKeys.folderFiles(activity.id) })
+    client.removeQueries({ queryKey: activityKeys.bookChapters(activity.id) })
+    client.removeQueries({ queryKey: forumKeys.forum(activity.id) })
     client.removeQueries({ queryKey: quizKeys.detail(activity.id) })
   }
+
+  const needsCourseContext = activity.kind === 'assignment' || activity.kind === 'quiz'
+  const bodyLoadingLabel =
+    activity.kind === 'quiz'
+      ? t('quiz.view.loading')
+      : activity.kind === 'assignment'
+        ? t('assignment.loading')
+        : activity.kind === 'folder'
+          ? t('activity.folder.loading')
+          : activity.kind === 'book'
+            ? t('activity.book.loading')
+            : activity.kind === 'forum'
+              ? t('activity.forum.loading')
+              : t('activity.loadingDetail')
 
   return (
     <div className="space-y-6">
@@ -99,7 +116,11 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         </div>
 
         {activity.summary !== '' && (
-          <SafeContent content={activity.summary} format="text" className="text-text-muted" />
+          <SafeContent
+            content={activity.summary}
+            format={activity.kind === 'forum' && looksLikeHtml(activity.summary) ? 'html' : 'text'}
+            className="text-text-muted"
+          />
         )}
         {canManage && effectiveEditMode && (
           <div className="space-y-3 border-t border-border pt-4">
@@ -130,21 +151,27 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         )}
       </header>
 
-      {activity.kind !== 'assignment' && activity.kind !== 'quiz' ? (
-        <ActivityContent activity={activity} />
-      ) : course.isPending ? (
+      {needsCourseContext && course.isPending ? (
         // Who may grade depends on the course, so wait rather than flash a form.
         <p aria-live="polite" className="text-sm text-text-muted">
-          {activity.kind === 'quiz' ? t('quiz.view.loading') : t('assignment.loading')}
+          {bodyLoadingLabel}
         </p>
-      ) : activity.kind === 'quiz' ? (
-        <QuizView quizId={activity.id} courseId={activity.course_id} categoryId={categoryId} />
       ) : (
-        <AssignmentView
-          assignmentId={activity.id}
-          courseId={activity.course_id}
-          categoryId={categoryId}
-        />
+        <Suspense
+          fallback={
+            <p aria-live="polite" className="text-sm text-text-muted">
+              {bodyLoadingLabel}
+            </p>
+          }
+        >
+          <ActivityRegistryView
+            activity={activity}
+            categoryId={categoryId}
+            courseMaxUploadBytes={course.data?.max_upload_bytes}
+            canManage={canManage}
+            effectiveEditMode={effectiveEditMode}
+          />
+        </Suspense>
       )}
 
       <ExtensionSlot

@@ -4,14 +4,31 @@ import { courseKeys } from '../../courses/hooks/useCourseQueries.ts'
 import { createQuiz } from '../../quizzes/api.ts'
 import type { CreateQuizRequest } from '../../quizzes/types.ts'
 import * as api from '../api.ts'
+import { createAttendance, updateAttendance } from '../attendance/api.ts'
+import type { CreateAttendanceRequest, UpdateAttendanceRequest } from '../attendance/types.ts'
+import { attendanceKeys } from '../attendance/useAttendanceQueries.ts'
+import { createChoice, updateChoice } from '../choice/api.ts'
+import type { CreateChoiceRequest, UpdateChoiceRequest } from '../choice/types.ts'
+import { choiceKeys } from '../choice/useChoiceQueries.ts'
+import { applyOptimisticModuleStar } from '../chooser/chooserLogic.ts'
+import { createForum, updateForum } from '../forum/api.ts'
+import type { CreateForumRequest, UpdateForumRequest } from '../forum/types.ts'
+import { forumKeys } from '../forum/useForumQueries.ts'
 import type {
   Activity,
   ActivityList,
+  ActivityModuleList,
+  BookChapter,
+  BookChapterList,
   CreateActivityRequest,
   CreateAssignmentRequest,
+  CreateBookChapterRequest,
+  FolderFile,
+  FolderFileList,
   NewFileActivity,
   UpdateActivityRequest,
   UpdateAssignmentRequest,
+  UpdateBookChapterRequest,
 } from '../types.ts'
 
 /** Download URLs live five minutes; screens that show one refresh it before. */
@@ -22,10 +39,61 @@ export const activityKeys = {
   list: (courseId: string) => [...courseKeys.courses, 'activities', courseId] as const,
   detail: (activityId: string) => ['activities', 'detail', activityId] as const,
   assignment: (assignmentId: string) => ['assignments', 'detail', assignmentId] as const,
+  folderFiles: (activityId: string) => ['activities', 'folder-files', activityId] as const,
+  bookChapters: (activityId: string) => ['activities', 'book-chapters', activityId] as const,
+  modules: (viewer: string | null) => ['activities', 'modules', viewer] as const,
 }
 
 export function useViewerId(): string | null {
   return useAuthStore((state) => state.user?.id ?? null)
+}
+
+export function useActivityModulesQuery(enabled = true) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: activityKeys.modules(viewer),
+    queryFn: ({ signal }) => api.listActivityModules(signal),
+    enabled: enabled && viewer !== null,
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export interface ToggleModuleStarInput {
+  readonly moduleType: string
+  readonly starred: boolean
+}
+
+/**
+ * Optimistically toggles a module's starred state for the current user and
+ * rolls back automatically if the server request fails.
+ */
+export function useToggleActivityModuleStarMutation() {
+  const client = useQueryClient()
+  const viewer = useViewerId()
+  const key = activityKeys.modules(viewer)
+
+  return useMutation({
+    mutationFn: ({ moduleType, starred }: ToggleModuleStarInput) =>
+      starred ? api.starActivityModule(moduleType) : api.unstarActivityModule(moduleType),
+    onMutate: async ({ moduleType, starred }) => {
+      await client.cancelQueries({ queryKey: key })
+      const previous = client.getQueryData<ActivityModuleList>(key)
+      if (previous !== undefined) {
+        client.setQueryData<ActivityModuleList>(
+          key,
+          applyOptimisticModuleStar(previous, moduleType, starred),
+        )
+      }
+      return { previous }
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous !== undefined) {
+        client.setQueryData<ActivityModuleList>(key, context.previous)
+      }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  })
 }
 
 export function useCourseActivitiesQuery(courseId: string) {
@@ -67,10 +135,16 @@ export type NewActivityInput =
   | { readonly type: 'file'; readonly body: NewFileActivity }
   | { readonly type: 'assignment'; readonly body: CreateAssignmentRequest }
   | { readonly type: 'quiz'; readonly body: CreateQuizRequest }
+  | { readonly type: 'forum'; readonly body: CreateForumRequest }
+  | { readonly type: 'choice'; readonly body: CreateChoiceRequest }
+  | { readonly type: 'attendance'; readonly body: CreateAttendanceRequest }
 
 export type ActivityChange =
   | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
   | { readonly type: 'assignment'; readonly id: string; readonly body: UpdateAssignmentRequest }
+  | { readonly type: 'forum'; readonly id: string; readonly body: UpdateForumRequest }
+  | { readonly type: 'choice'; readonly id: string; readonly body: UpdateChoiceRequest }
+  | { readonly type: 'attendance'; readonly id: string; readonly body: UpdateAttendanceRequest }
 
 export function useActivityMutations(courseId: string) {
   const client = useQueryClient()
@@ -93,6 +167,12 @@ export function useActivityMutations(courseId: string) {
             return (await api.createAssignment(courseId, sectionId, input.body)).id
           case 'quiz':
             return (await createQuiz(courseId, sectionId, input.body)).id
+          case 'forum':
+            return (await createForum(courseId, sectionId, input.body)).activity.id
+          case 'choice':
+            return (await createChoice(courseId, sectionId, input.body)).activity.id
+          case 'attendance':
+            return (await createAttendance(courseId, sectionId, input.body)).activity.id
           case 'json':
             return (await api.createActivity(courseId, sectionId, input.body)).id
         }
@@ -103,6 +183,12 @@ export function useActivityMutations(courseId: string) {
       mutationFn: async (change: ActivityChange): Promise<void> => {
         if (change.type === 'assignment') {
           await api.updateAssignment(change.id, change.body)
+        } else if (change.type === 'forum') {
+          await updateForum(change.id, change.body)
+        } else if (change.type === 'choice') {
+          await updateChoice(change.id, change.body)
+        } else if (change.type === 'attendance') {
+          await updateAttendance(change.id, change.body)
         } else {
           await api.updateActivity(change.id, change.body)
         }
@@ -112,6 +198,10 @@ export function useActivityMutations(courseId: string) {
           refreshList(),
           client.invalidateQueries({ queryKey: activityKeys.detail(change.id) }),
           client.invalidateQueries({ queryKey: activityKeys.assignment(change.id) }),
+          client.invalidateQueries({ queryKey: forumKeys.detail(change.id) }),
+          client.invalidateQueries({ queryKey: choiceKeys.detail(change.id) }),
+          client.invalidateQueries({ queryKey: attendanceKeys.detail(change.id) }),
+          client.invalidateQueries({ queryKey: attendanceKeys.sessions(change.id) }),
         ]),
     }),
     // The deleted activity's own queries are left alone: they would answer 404.
@@ -137,6 +227,121 @@ export function useActivityMutations(courseId: string) {
         )
       },
       onSettled: refreshList,
+    }),
+  }
+}
+
+export function useFolderFilesQuery(
+  activityId: string,
+  initialFiles?: readonly FolderFile[],
+  enabled = true,
+) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...activityKeys.folderFiles(activityId), viewer],
+    queryFn: ({ signal }) => api.listFolderFiles(activityId, signal),
+    enabled: enabled && viewer !== null,
+    initialData:
+      initialFiles !== undefined ? { items: [...initialFiles] } : undefined,
+    // Refresh short-lived signed download URLs before they expire.
+    refetchInterval: (query) =>
+      (query.state.data?.items.length ?? 0) > 0 ? DOWNLOAD_REFRESH_MS : false,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+}
+
+export function useFolderFileMutations(activityId: string) {
+  const client = useQueryClient()
+  const filesKey = activityKeys.folderFiles(activityId)
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: filesKey }),
+      client.invalidateQueries({ queryKey: activityKeys.detail(activityId) }),
+    ])
+
+  return {
+    upload: useMutation({
+      mutationFn: (files: readonly File[]) => api.uploadFolderFiles(activityId, files),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (fileId: string) => api.deleteFolderFile(activityId, fileId),
+      onSuccess: refresh,
+    }),
+    reorder: useMutation({
+      mutationFn: (ordered: readonly FolderFile[]) =>
+        api.reorderFolderFiles(activityId, { file_ids: ordered.map((file) => file.id) }),
+      onMutate: async (ordered) => {
+        await client.cancelQueries({ queryKey: filesKey })
+        const nextItems = ordered.map((file, position) => ({ ...file, position }))
+        client.setQueriesData<FolderFileList>({ queryKey: filesKey }, () => ({
+          items: nextItems,
+        }))
+      },
+      onSettled: refresh,
+    }),
+  }
+}
+
+export function useBookChaptersQuery(
+  activityId: string,
+  initialChapters?: readonly BookChapter[],
+  enabled = true,
+) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...activityKeys.bookChapters(activityId), viewer],
+    queryFn: ({ signal }) => api.listBookChapters(activityId, signal),
+    enabled: enabled && viewer !== null,
+    initialData:
+      initialChapters !== undefined ? { items: [...initialChapters] } : undefined,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+}
+
+export function useBookChapterMutations(activityId: string) {
+  const client = useQueryClient()
+  const chaptersKey = activityKeys.bookChapters(activityId)
+  const refresh = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: chaptersKey }),
+      client.invalidateQueries({ queryKey: activityKeys.detail(activityId) }),
+    ])
+
+  return {
+    create: useMutation({
+      mutationFn: (body: CreateBookChapterRequest) => api.createBookChapter(activityId, body),
+      onSuccess: refresh,
+    }),
+    update: useMutation({
+      mutationFn: ({
+        chapterId,
+        body,
+      }: {
+        readonly chapterId: string
+        readonly body: UpdateBookChapterRequest
+      }) => api.updateBookChapter(activityId, chapterId, body),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (chapterId: string) => api.deleteBookChapter(activityId, chapterId),
+      onSuccess: refresh,
+    }),
+    reorder: useMutation({
+      mutationFn: (ordered: readonly BookChapter[]) =>
+        api.reorderBookChapters(activityId, {
+          chapter_ids: ordered.map((chapter) => chapter.id),
+        }),
+      onMutate: async (ordered) => {
+        await client.cancelQueries({ queryKey: chaptersKey })
+        const nextItems = ordered.map((chapter, position) => ({ ...chapter, position }))
+        client.setQueriesData<BookChapterList>({ queryKey: chaptersKey }, () => ({
+          items: nextItems,
+        }))
+      },
+      onSettled: refresh,
     }),
   }
 }

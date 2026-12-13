@@ -1,8 +1,13 @@
 package course
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/oapi-codegen/nullable"
@@ -10,9 +15,16 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/authctx"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/imagecheck"
 )
 
-const defaultPageSize = 20
+const (
+	defaultPageSize              = 20
+	courseImageOpenCacheControl  = "private, max-age=31536000, immutable"
+	courseImageDraftCacheControl = "private, no-store"
+	courseImageCSP               = "default-src 'none'; sandbox"
+	courseImageNoSniff           = "nosniff"
+)
 
 // Handler implements the course operations of the strict server interface.
 type Handler struct {
@@ -145,12 +157,37 @@ func (h *Handler) CreateCourse(ctx context.Context, request generated.CreateCour
 	if body == nil {
 		return nil, apperr.ErrValidation
 	}
+	var tags []string
+	if body.Tags != nil {
+		tags = *body.Tags
+	}
 	course, err := h.service.CreateCourse(ctx, actorID, NewCourse{
-		CategoryID: body.CategoryId, Code: body.Code, Title: body.Title,
-		ShortName: valueOr(body.ShortName, ""), Summary: valueOr(body.Summary, ""),
-		Visibility:       string(valueOr(body.Visibility, "")),
-		SelfEnrolEnabled: valueOr(body.SelfEnrolEnabled, false),
-		EnrollmentKey:    body.EnrollmentKey, MaxStudents: body.MaxStudents,
+		CategoryID:               body.CategoryId,
+		Code:                     body.Code,
+		IDNumber:                 body.IdNumber,
+		Title:                    body.Title,
+		ShortName:                valueOr(body.ShortName, ""),
+		Summary:                  valueOr(body.Summary, ""),
+		Visibility:               string(valueOr(body.Visibility, "")),
+		Visible:                  body.Visible,
+		StartDate:                body.StartDate,
+		EndDate:                  body.EndDate,
+		CourseFormat:             string(valueOr(body.CourseFormat, "")),
+		HiddenSections:           string(valueOr(body.HiddenSections, "")),
+		CourseLayout:             string(valueOr(body.CourseLayout, "")),
+		ForceLanguage:            string(valueOr(body.ForceLanguage, "")),
+		AnnouncementsCount:       body.AnnouncementsCount,
+		ShowGrades:               body.ShowGrades,
+		ShowActivityDates:        body.ShowActivityDates,
+		MaxUploadBytes:           body.MaxUploadBytes,
+		CompletionEnabled:        body.CompletionEnabled,
+		ShowCompletionConditions: body.ShowCompletionConditions,
+		GroupMode:                string(valueOr(body.GroupMode, "")),
+		ForceGroupMode:           body.ForceGroupMode,
+		Tags:                     tags,
+		SelfEnrolEnabled:         valueOr(body.SelfEnrolEnabled, false),
+		EnrollmentKey:            body.EnrollmentKey,
+		MaxStudents:              body.MaxStudents,
 	})
 	if err != nil {
 		return nil, err
@@ -178,13 +215,62 @@ func (h *Handler) UpdateCourse(ctx context.Context, request generated.UpdateCour
 		return nil, apperr.ErrValidation
 	}
 	changes := CourseChanges{
-		CategoryID: body.CategoryId, Code: body.Code, Title: body.Title, ShortName: body.ShortName,
-		Summary: body.Summary, SelfEnrolEnabled: body.SelfEnrolEnabled,
-		SetEnrollmentKey: body.EnrollmentKey.IsSpecified(), SetMaxStudents: body.MaxStudents.IsSpecified(),
+		CategoryID:               body.CategoryId,
+		Code:                     body.Code,
+		SetIDNumber:              body.IdNumber.IsSpecified(),
+		Title:                    body.Title,
+		ShortName:                body.ShortName,
+		Summary:                  body.Summary,
+		Visible:                  body.Visible,
+		SetStartDate:             body.StartDate.IsSpecified(),
+		SetEndDate:               body.EndDate.IsSpecified(),
+		AnnouncementsCount:       body.AnnouncementsCount,
+		ShowGrades:               body.ShowGrades,
+		ShowActivityDates:        body.ShowActivityDates,
+		MaxUploadBytes:           body.MaxUploadBytes,
+		CompletionEnabled:        body.CompletionEnabled,
+		ShowCompletionConditions: body.ShowCompletionConditions,
+		ForceGroupMode:           body.ForceGroupMode,
+		SelfEnrolEnabled:         body.SelfEnrolEnabled,
+		SetEnrollmentKey:         body.EnrollmentKey.IsSpecified(),
+		SetMaxStudents:           body.MaxStudents.IsSpecified(),
 	}
 	if body.Visibility != nil {
 		visibility := string(*body.Visibility)
 		changes.Visibility = &visibility
+	}
+	if body.CourseFormat != nil {
+		v := string(*body.CourseFormat)
+		changes.CourseFormat = &v
+	}
+	if body.HiddenSections != nil {
+		v := string(*body.HiddenSections)
+		changes.HiddenSections = &v
+	}
+	if body.CourseLayout != nil {
+		v := string(*body.CourseLayout)
+		changes.CourseLayout = &v
+	}
+	if body.ForceLanguage != nil {
+		v := string(*body.ForceLanguage)
+		changes.ForceLanguage = &v
+	}
+	if body.GroupMode != nil {
+		v := string(*body.GroupMode)
+		changes.GroupMode = &v
+	}
+	if body.Tags != nil {
+		changes.SetTags = true
+		changes.Tags = *body.Tags
+	}
+	if changes.IDNumber, _, err = optional("id_number", body.IdNumber); err != nil {
+		return nil, err
+	}
+	if changes.StartDate, _, err = optional("start_date", body.StartDate); err != nil {
+		return nil, err
+	}
+	if changes.EndDate, _, err = optional("end_date", body.EndDate); err != nil {
+		return nil, err
 	}
 	if changes.EnrollmentKey, _, err = optional("enrollment_key", body.EnrollmentKey); err != nil {
 		return nil, err
@@ -235,6 +321,109 @@ func (h *Handler) ArchiveCourse(ctx context.Context, request generated.ArchiveCo
 		return nil, err
 	}
 	return generated.ArchiveCourse200JSONResponse(courseResponse(course)), nil
+}
+
+// ---- course images & tags ----
+
+// UploadCourseImage implements generated.StrictServerInterface.
+func (h *Handler) UploadCourseImage(ctx context.Context, request generated.UploadCourseImageRequestObject) (generated.UploadCourseImageResponseObject, error) {
+	actorID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = h.service.AuthorizeCourseImage(ctx, actorID, request.CourseId); err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, apperr.Invalid(imagecheck.Field, "exactly one file is required")
+	}
+	raw, err := readImageFilePart(request.Body)
+	if err != nil {
+		return nil, err
+	}
+	uploaded, err := h.service.SetCourseImage(ctx, actorID, request.CourseId, bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	return generated.UploadCourseImage201JSONResponse{
+		ImageUrl: uploaded.URL, ContentType: uploaded.ContentType, FileSize: uploaded.Size,
+	}, nil
+}
+
+// DeleteCourseImage implements generated.StrictServerInterface.
+func (h *Handler) DeleteCourseImage(ctx context.Context, request generated.DeleteCourseImageRequestObject) (generated.DeleteCourseImageResponseObject, error) {
+	actorID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.service.DeleteCourseImage(ctx, actorID, request.CourseId); err != nil {
+		return nil, err
+	}
+	return generated.DeleteCourseImage204Response{}, nil
+}
+
+// GetCourseImage implements generated.StrictServerInterface.
+func (h *Handler) GetCourseImage(ctx context.Context, request generated.GetCourseImageRequestObject) (generated.GetCourseImageResponseObject, error) {
+	img, err := h.service.OpenCourseImage(ctx, viewer(ctx), request.Filename)
+	if err != nil {
+		return nil, err
+	}
+	cacheControl := courseImageDraftCacheControl
+	if img.Open {
+		cacheControl = courseImageOpenCacheControl
+	}
+	csp, noSniff := courseImageCSP, courseImageNoSniff
+	return generated.GetCourseImage200AsteriskResponse{
+		Body:          img.Body,
+		ContentType:   img.ContentType,
+		ContentLength: img.Size,
+		Headers: generated.GetCourseImage200ResponseHeaders{
+			CacheControl: &cacheControl, ContentSecurityPolicy: &csp, XContentTypeOptions: &noSniff,
+		},
+	}, nil
+}
+
+// ListCourseTags implements generated.StrictServerInterface.
+func (h *Handler) ListCourseTags(ctx context.Context, request generated.ListCourseTagsRequestObject) (generated.ListCourseTagsResponseObject, error) {
+	if _, err := caller(ctx); err != nil {
+		return nil, err
+	}
+	names, err := h.service.SearchCourseTags(ctx, valueOr(request.Params.Q, ""))
+	if err != nil {
+		return nil, err
+	}
+	if names == nil {
+		names = []string{}
+	}
+	return generated.ListCourseTags200JSONResponse{Items: names}, nil
+}
+
+func readImageFilePart(body *multipart.Reader) ([]byte, error) {
+	for {
+		part, err := body.NextPart()
+		if errors.Is(err, io.EOF) {
+			return nil, apperr.Invalid(imagecheck.Field, "exactly one file is required")
+		}
+		if err != nil {
+			return nil, imageUploadError(err)
+		}
+		if part.FormName() != imagecheck.Field {
+			continue
+		}
+		raw, err := io.ReadAll(io.LimitReader(part, MaxImageSize+1))
+		if err != nil {
+			return nil, imageUploadError(err)
+		}
+		return raw, nil
+	}
+}
+
+func imageUploadError(err error) error {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		return apperr.Invalid(imagecheck.Field, "must not be larger than 2 MiB")
+	}
+	return fmt.Errorf("course: read upload: %w: %w", apperr.ErrValidation, err)
 }
 
 // ---- sections ----
@@ -475,14 +664,45 @@ func categoryResponse(c Category) generated.Category {
 	}
 }
 
-// courseResponse is the only conversion of a course: it never includes the key.
+// courseResponse is the only conversion of a course: it never includes the key
+// or raw storage key.
 func courseResponse(c Course) generated.Course {
+	tags := c.Tags
+	if tags == nil {
+		tags = []string{}
+	}
 	response := generated.Course{
-		Id: c.ID, CategoryId: c.CategoryID, Code: c.Code, Title: c.Title, ShortName: c.ShortName,
-		Summary: c.Summary, Status: generated.CourseStatus(c.Status),
-		Visibility:       generated.CourseVisibility(c.Visibility),
-		SelfEnrolEnabled: c.SelfEnrolEnabled, HasEnrollmentKey: c.EnrollmentKey != nil,
-		CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		Id:                       c.ID,
+		CategoryId:               c.CategoryID,
+		Code:                     c.Code,
+		IdNumber:                 c.IDNumber,
+		Title:                    c.Title,
+		ShortName:                c.ShortName,
+		Summary:                  c.Summary,
+		Status:                   generated.CourseStatus(c.Status),
+		Visibility:               generated.CourseVisibility(c.Visibility),
+		Visible:                  c.Visible,
+		StartDate:                c.StartDate,
+		EndDate:                  c.EndDate,
+		ImageUrl:                 optionalString(ImageURL(c.ImageStorageKey)),
+		CourseFormat:             generated.CourseFormat(c.CourseFormat),
+		HiddenSections:           generated.CourseHiddenSections(c.HiddenSections),
+		CourseLayout:             generated.CourseLayout(c.CourseLayout),
+		ForceLanguage:            generated.CourseForceLanguage(c.ForceLanguage),
+		AnnouncementsCount:       int(c.AnnouncementsCount),
+		ShowGrades:               c.ShowGrades,
+		ShowActivityDates:        c.ShowActivityDates,
+		MaxUploadBytes:           c.MaxUploadBytes,
+		CompletionEnabled:        c.CompletionEnabled,
+		ShowCompletionConditions: c.ShowCompletionConditions,
+		GroupMode:                generated.CourseGroupMode(c.GroupMode),
+		ForceGroupMode:           c.ForceGroupMode,
+		Tags:                     tags,
+		SelfEnrolEnabled:         c.SelfEnrolEnabled,
+		HasEnrollmentKey:         c.EnrollmentKey != nil,
+		CreatedBy:                c.CreatedBy,
+		CreatedAt:                c.CreatedAt,
+		UpdatedAt:                c.UpdatedAt,
 	}
 	if c.MaxStudents != nil {
 		limit := int(*c.MaxStudents)
@@ -502,11 +722,39 @@ func courseResponses(courses []Course) []generated.Course {
 func courseDetail(course Course, sections []Section) generated.CourseDetail {
 	c := courseResponse(course)
 	return generated.CourseDetail{
-		Id: c.Id, CategoryId: c.CategoryId, Code: c.Code, Title: c.Title, ShortName: c.ShortName,
-		Summary: c.Summary, Status: c.Status, Visibility: c.Visibility,
-		SelfEnrolEnabled: c.SelfEnrolEnabled, HasEnrollmentKey: c.HasEnrollmentKey,
-		MaxStudents: c.MaxStudents, CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
-		Sections: sectionResponses(sections),
+		Id:                       c.Id,
+		CategoryId:               c.CategoryId,
+		Code:                     c.Code,
+		IdNumber:                 c.IdNumber,
+		Title:                    c.Title,
+		ShortName:                c.ShortName,
+		Summary:                  c.Summary,
+		Status:                   c.Status,
+		Visibility:               c.Visibility,
+		Visible:                  c.Visible,
+		StartDate:                c.StartDate,
+		EndDate:                  c.EndDate,
+		ImageUrl:                 c.ImageUrl,
+		CourseFormat:             c.CourseFormat,
+		HiddenSections:           c.HiddenSections,
+		CourseLayout:             c.CourseLayout,
+		ForceLanguage:            c.ForceLanguage,
+		AnnouncementsCount:       c.AnnouncementsCount,
+		ShowGrades:               c.ShowGrades,
+		ShowActivityDates:        c.ShowActivityDates,
+		MaxUploadBytes:           c.MaxUploadBytes,
+		CompletionEnabled:        c.CompletionEnabled,
+		ShowCompletionConditions: c.ShowCompletionConditions,
+		GroupMode:                c.GroupMode,
+		ForceGroupMode:           c.ForceGroupMode,
+		Tags:                     c.Tags,
+		SelfEnrolEnabled:         c.SelfEnrolEnabled,
+		HasEnrollmentKey:         c.HasEnrollmentKey,
+		MaxStudents:              c.MaxStudents,
+		CreatedBy:                c.CreatedBy,
+		CreatedAt:                c.CreatedAt,
+		UpdatedAt:                c.UpdatedAt,
+		Sections:                 sectionResponses(sections),
 	}
 }
 

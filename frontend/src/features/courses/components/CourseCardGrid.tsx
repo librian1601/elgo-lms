@@ -3,6 +3,7 @@ import { StatusIndicator, cn } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { Course, CourseStatus } from '../types.ts'
+import { plainTextSummary } from '../utils/courseDraft.ts'
 import { CourseCover } from './CourseCover.tsx'
 
 export interface CourseCardGridProps {
@@ -48,6 +49,8 @@ export function CourseCardGrid({
     >
       {courses.map((course) => {
         const category = categoryNames.get(course.category_id)
+        const excerpt = plainTextSummary(course.summary)
+        const isOpen = course.status === 'published' && course.visibility === 'public' && course.visible
         return (
           <li
             key={course.id}
@@ -60,6 +63,8 @@ export function CourseCardGrid({
             <CourseCover
               seed={`${course.id}:${course.category_id}:${course.code}`}
               code={course.code}
+              imageUrl={course.image_url}
+              isOpen={isOpen}
             />
 
             <div className="flex flex-1 flex-col justify-between p-5">
@@ -75,9 +80,9 @@ export function CourseCardGrid({
                   </Heading>
                 </div>
 
-                {course.summary !== '' && (
+                {excerpt !== '' && (
                   <p className="line-clamp-2 text-sm leading-relaxed break-words text-text-muted">
-                    {course.summary}
+                    {excerpt}
                   </p>
                 )}
               </div>
@@ -89,6 +94,13 @@ export function CourseCardGrid({
                     <StatusIndicator
                       label={statusLabel(course.status)}
                       tone={STATUS_TONES[course.status]}
+                      variant="quiet"
+                    />
+                  )}
+                  {showStatus && !course.visible && (
+                    <StatusIndicator
+                      label={t('course.hiddenBadge')}
+                      tone="neutral"
                       variant="quiet"
                     />
                   )}

@@ -33,6 +33,12 @@ tags:
     description: Learning materials inside course sections
   - name: Assignments
     description: Assignments, submissions and grading
+  - name: Forums
+    description: Discussion forums, their threads and replies.
+  - name: Choices
+    description: Quick polls and group choices inside courses.
+  - name: Attendance
+    description: Attendance sessions, teacher roll-call, student self-marking and summaries.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -47,6 +53,8 @@ tags:
     description: Institution branding and semantic design tokens
   - name: Site
     description: Institution-wide site and locale settings
+  - name: Portal
+    description: Announcements and agenda of the public home page.
   - name: Installer
     description: >-
       First-run web installer. These routes exist only while the server runs
@@ -1637,6 +1645,151 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/image:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Courses
+      operationId: uploadCourseImage
+      summary: Upload a course cover image
+      description: >-
+        Requires `course:edit` on the course. Accepts a PNG, JPEG or WebP image
+        of at most 2 MiB and 4096 pixels a side; SVG, GIF and anything else are
+        refused. The image is stored under a new random UUID name and replaces
+        any previous cover image.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadCourseImageRequest"
+      responses:
+        "201":
+          description: Course cover image stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseImageUploadResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Courses
+      operationId: deleteCourseImage
+      summary: Remove a course cover image
+      description: Requires `course:edit` on the course.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Course cover image removed, or there was none
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/course-images/{filename}:
+    parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Courses
+      operationId: getCourseImage
+      summary: Fetch a course cover image
+      description: >-
+        Honors course catalog visibility: published, public and visible courses
+        serve their cover image to anonymous callers; draft, archived, private
+        or hidden courses require an authenticated caller who may view or edit
+        the course. Serves only active cover images with `X-Content-Type-Options: nosniff`
+        and a sandboxing CSP.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The course cover image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/course-tags:
+    get:
+      tags:
+        - Courses
+      operationId: listCourseTags
+      summary: Suggest course tags
+      description: >-
+        Tags assigned to active courses whose name starts with `q` (case-insensitive),
+        for autocomplete in course forms. Any signed-in user may request suggestions.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        "200":
+          description: Up to 10 matching course tag suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseTagList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{id}/sections:
     parameters:
       - $ref: "#/components/parameters/CourseId"
@@ -2126,6 +2279,86 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/activity-modules:
+    get:
+      tags:
+        - Activities
+      operationId: listActivityModules
+      summary: List available activity and resource modules
+      description: >-
+        Returns the active activity and resource modules registered in the
+        Activity Registry in deterministic display order, merged with whether
+        the authenticated caller has starred each module. Unimplemented or
+        unavailable modules are never returned.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Available activity modules with per-user star state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityModuleList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activity-modules/{moduleType}/star:
+    parameters:
+      - name: moduleType
+        in: path
+        required: true
+        description: Canonical module type key registered in the Activity Registry (e.g. `assignment`, `quiz`, `file`, `page`, `url`).
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    put:
+      tags:
+        - Activities
+      operationId: starActivityModule
+      summary: Star an activity or resource module
+      description: >-
+        Idempotently marks an available activity or resource module as starred
+        for the authenticated caller. Rejects unknown or unavailable module
+        types with 404.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Module starred
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Activities
+      operationId: unstarActivityModule
+      summary: Unstar an activity or resource module
+      description: >-
+        Idempotently removes an available activity or resource module from the
+        authenticated caller's starred list. Rejects unknown or unavailable
+        module types with 404.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Module unstarred, or was not starred
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{courseId}/activities:
     parameters:
       - name: courseId
@@ -2388,6 +2621,495 @@ paths:
       responses:
         "204":
           description: Activity deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/media:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Activities
+      operationId: uploadCourseMedia
+      summary: Upload a safe inline raster image for course rich-text content
+      description: >-
+        Requires `activity:manage` or `course:edit` on the course. Accepts a PNG,
+        JPEG, or WebP image (up to 2 MiB and the course upload limit, at most
+        4096 pixels per side); SVG, GIF, and all other formats are rejected.
+        Returns a permanent `/api/v1/course-media/{uuid}.{ext}` URL allowed by
+        the server HTML sanitizer inside `<img src="...">`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Inline course media uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseMediaUpload"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/course-media/{filename}:
+    parameters:
+      - name: filename
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Activities
+      operationId: getCourseMedia
+      summary: Fetch a safe inline course media image
+      description: >-
+        Honors course visibility and access: open courses (published, public,
+        and visible) serve inline media to anonymous and signed-in callers;
+        non-open courses require an authenticated participant or course staff
+        member. Served with `X-Content-Type-Options: nosniff` and a sandboxing CSP.
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The course media image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/folder/files:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Activities
+      operationId: listFolderFiles
+      summary: List files in a folder activity
+      description: >-
+        For participants and staff who may view the folder activity. Each file
+        includes a short-lived signed download URL.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Files of the folder in display order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderFileList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Activities
+      operationId: uploadFolderFiles
+      summary: Upload one or more files into a folder activity
+      description: >-
+        Requires `activity:manage` on the folder activity. Enforces the course
+        `max_upload_bytes` limit per file, up to 50 files and 100 MiB total per
+        folder.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        "201":
+          description: Uploaded folder files
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderFileList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/folder/files/{fileId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Activities
+      operationId: deleteFolderFile
+      summary: Delete a file from a folder activity
+      description: >-
+        Requires `activity:manage` on the folder activity. Removes the database
+        row, closes the position gap, and removes the object from storage after
+        commit.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Folder file deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/folder/files/reorder:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Activities
+      operationId: reorderFolderFiles
+      summary: Reorder files inside a folder activity
+      description: >-
+        Requires `activity:manage` on the folder activity. `file_ids` must list
+        every file in the folder exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderFolderFilesRequest"
+      responses:
+        "200":
+          description: Folder files in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FolderFileList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/folder/download-zip:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Activities
+      operationId: downloadFolderZip
+      summary: Stream all files in a folder activity as a ZIP archive
+      description: >-
+        For participants and staff who may view the folder activity. Streams a
+        ZIP archive directly without buffering all files in memory, sanitizing
+        every archive entry name against zip-slip path traversal and
+        deduplicating repeated filenames.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Streamed ZIP archive of all folder files
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/chapters:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Activities
+      operationId: listBookChapters
+      summary: List chapters of a book activity
+      description: >-
+        For participants and staff who may view the book activity. Callers
+        without `activity:manage` do not receive chapters marked `hidden = true`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Book chapters in display order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookChapterList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Activities
+      operationId: createBookChapter
+      summary: Append a chapter or sub-chapter to a book activity
+      description: >-
+        Requires `activity:manage` on the book activity. `content_html` is
+        sanitized with `platform/sanitize.HTML` before storage.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookChapterRequest"
+      responses:
+        "201":
+          description: Book chapter created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookChapter"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/chapters/{chapterId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: chapterId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Activities
+      operationId: updateBookChapter
+      summary: Update a book chapter
+      description: >-
+        Requires `activity:manage` on the book activity. When provided,
+        `content_html` is sanitized before storage.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBookChapterRequest"
+      responses:
+        "200":
+          description: Book chapter updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookChapter"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Activities
+      operationId: deleteBookChapter
+      summary: Delete a book chapter
+      description: >-
+        Requires `activity:manage` on the book activity. Removes the chapter and
+        closes the position gap.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Book chapter deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{id}/chapters/reorder:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Activities
+      operationId: reorderBookChapters
+      summary: Reorder chapters of a book activity
+      description: >-
+        Requires `activity:manage` on the book activity. `chapter_ids` must list
+        every chapter of the book exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderBookChaptersRequest"
+      responses:
+        "200":
+          description: Book chapters in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookChapterList"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -4249,6 +4971,1376 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/sections/{sectionId}/forums:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Forums
+      operationId: createForum
+      summary: Add a forum
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of kind `forum` to the section. It is deleted and reordered like any other activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateForumRequest"
+      responses:
+        "201":
+          description: Add a forum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Forum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forums/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Forums
+      operationId: getForum
+      summary: Get a forum
+      description: >-
+        For participants and staff of the course, and holders of `activity:read` on the activity.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Get a forum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Forum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Forums
+      operationId: updateForum
+      summary: Update a forum
+      description: >-
+        Requires `activity:manage` on the forum.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateForumRequest"
+      responses:
+        "200":
+          description: Update a forum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Forum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forums/{id}/threads:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Forums
+      operationId: listForumThreads
+      summary: List the discussions of a forum
+      description: >-
+        Pinned discussions first, then by latest activity. For whoever may read the forum.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: List the discussions of a forum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumThreadList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Forums
+      operationId: createForumThread
+      summary: Start a discussion
+      description: >-
+        Participants may start discussions in a `general` forum with `allow_student_threads`; otherwise only `activity:manage` may. `body_html` is sanitized before it is stored.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateForumThreadRequest"
+      responses:
+        "201":
+          description: Start a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumThread"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forums/{id}/ws-ticket:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Forums
+      operationId: issueForumTicket
+      summary: Get a ticket for the forum socket
+      description: >-
+        For whoever may read the forum. The ticket opens the WebSocket at `path` once, within 30 seconds, from the frontend origin; offer `subprotocols` as given. The socket sends `forum.thread_created`, `forum.thread_updated`, `forum.thread_deleted`, `forum.post_created`, `forum.post_updated` and `forum.post_deleted`, each with the payload `{forum_id, thread_id, post_id?}` and no content; fetch what changed through this API.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Get a ticket for the forum socket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeTicket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forum-threads/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Forums
+      operationId: getForumThread
+      summary: Get a discussion
+      description: >-
+        For whoever may read its forum.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Get a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumThread"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Forums
+      operationId: updateForumThread
+      summary: Update a discussion
+      description: >-
+        Authors may change `title` and `body_html` while the discussion is not locked (403 `thread_locked`). `activity:manage` may edit any discussion, and alone may change `pinned` and `locked`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateForumThreadRequest"
+      responses:
+        "200":
+          description: Update a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumThread"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Forums
+      operationId: deleteForumThread
+      summary: Delete a discussion
+      description: >-
+        Deletes it with its replies. Authors may delete their own while it is not locked (403 `thread_locked`); `activity:manage` may delete any.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Delete a discussion
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forum-threads/{id}/posts:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Forums
+      operationId: listForumPosts
+      summary: List the replies of a discussion
+      description: >-
+        Oldest first, as a flat list; `parent_post_id` gives the nesting, one level deep. A deleted reply that has answers is listed with `deleted` true, an empty body and no author.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: List the replies of a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumPostList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Forums
+      operationId: createForumPost
+      summary: Reply to a discussion
+      description: >-
+        For participants and `activity:manage`. A locked discussion takes replies from `activity:manage` only (403 `thread_locked`). `body_html` is sanitized before it is stored.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateForumPostRequest"
+      responses:
+        "201":
+          description: Reply to a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumPost"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forum-posts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Forums
+      operationId: updateForumPost
+      summary: Edit a reply
+      description: >-
+        Authors may edit their own while the discussion is not locked (403 `thread_locked`); `activity:manage` may edit any.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateForumPostRequest"
+      responses:
+        "200":
+          description: Edit a reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumPost"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Forums
+      operationId: deleteForumPost
+      summary: Delete a reply
+      description: >-
+        Authors may delete their own while the discussion is not locked (403 `thread_locked`); `activity:manage` may delete any.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Delete a reply
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/choices:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Choices
+      operationId: createChoice
+      summary: Add a choice poll
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of kind `choice` with its options to the section.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateChoiceRequest"
+      responses:
+        "201":
+          description: Choice created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Choice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/choices/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Choices
+      operationId: getChoice
+      summary: Get a choice poll and visible results
+      description: >-
+        For participants and staff of the course. Regular participants see counts and respondents according to `show_results` and `show_names`; `activity:manage` always sees full counts and respondents.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Choice detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Choice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Choices
+      operationId: updateChoice
+      summary: Update a choice poll
+      description: >-
+        Requires `activity:manage` on the activity. Omitted fields are left unchanged; `open_at` and `close_at` are cleared with null. When `options` is provided, options with an existing `id` are updated in place, options without an `id` are added, and omitted existing options are removed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateChoiceRequest"
+      responses:
+        "200":
+          description: Choice updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Choice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/choices/{activityId}/response:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Choices
+      operationId: submitChoiceResponse
+      summary: Submit or update a choice response
+      description: >-
+        Enforces `open_at`/`close_at`, `allow_update`, `allow_multiple`, and per-option `max_answers` under a row lock so concurrent responses never exceed an option's quota (409 `choice_option_full`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitChoiceResponseRequest"
+      responses:
+        "200":
+          description: Choice with updated response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Choice"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/choices/{activityId}/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Choices
+      operationId: exportChoiceCsv
+      summary: Export choice responses as CSV
+      description: >-
+        Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Choice responses CSV
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/attendance:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Attendance
+      operationId: createAttendance
+      summary: Add an attendance activity
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of kind `attendance` to the section.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAttendanceRequest"
+      responses:
+        "201":
+          description: Attendance activity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceActivity"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: getAttendance
+      summary: Get an attendance activity
+      description: >-
+        For participants and staff of the course.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance activity detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceActivity"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Attendance
+      operationId: updateAttendance
+      summary: Update an attendance activity
+      description: >-
+        Requires `activity:manage` on the activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAttendanceRequest"
+      responses:
+        "200":
+          description: Attendance activity updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceActivity"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/{activityId}/sessions:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: listAttendanceSessions
+      summary: List sessions of an attendance activity
+      description: >-
+        Ordered by `starts_at`. Includes status counts for `activity:manage` and the caller's own record for participants. `self_mark_code` is only exposed to `activity:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance sessions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSessionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Attendance
+      operationId: createAttendanceSession
+      summary: Create an attendance session
+      description: >-
+        Requires `activity:manage` on the activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAttendanceSessionRequest"
+      responses:
+        "201":
+          description: Attendance session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/sessions/{sessionId}:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: getAttendanceSession
+      summary: Get an attendance session
+      description: >-
+        For participants and staff of the course. `self_mark_code` is only exposed to `activity:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance session detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Attendance
+      operationId: updateAttendanceSession
+      summary: Update an attendance session
+      description: >-
+        Requires `activity:manage` on the activity. Omitted fields are left unchanged; `self_mark_code` is cleared with null.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAttendanceSessionRequest"
+      responses:
+        "200":
+          description: Attendance session updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Attendance
+      operationId: deleteAttendanceSession
+      summary: Delete an attendance session
+      description: >-
+        Requires `activity:manage` on the activity. Soft-deletes the session.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Session deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/sessions/{sessionId}/records:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: listAttendanceSessionRecords
+      summary: List roll-call roster and records for a session
+      description: >-
+        Requires `activity:manage`. Returns all actively enrolled students in the course with their current attendance status in this session (if recorded).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Session roll-call roster
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSessionRecords"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Attendance
+      operationId: putAttendanceSessionRecords
+      summary: Save bulk attendance roll-call for a session
+      description: >-
+        Requires `activity:manage`. Upserts attendance status and remarks for the listed students in a single transaction.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutAttendanceRecordsRequest"
+      responses:
+        "200":
+          description: Updated session roll-call roster
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSessionRecords"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/sessions/{sessionId}/self-mark:
+    parameters:
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Attendance
+      operationId: selfMarkAttendance
+      summary: Record student self-attendance
+      description: >-
+        For actively enrolled students when `allow_self_mark` is enabled and the current time is within `[starts_at, ends_at]`. Verifies `self_mark_code` in constant time when configured and is rate-limited per user and session.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SelfMarkAttendanceRequest"
+      responses:
+        "200":
+          description: Attendance recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceRecord"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/{activityId}/summary:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: getAttendanceSummary
+      summary: Get attendance summary and percentages
+      description: >-
+        Returns per-student counts and attendance rate (`(present + late + excused) / taken * 100`, 0 when no session has been recorded for the student yet). Staff (`activity:manage`) see every actively enrolled student; regular participants see only their own summary.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/attendance/{activityId}/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Attendance
+      operationId: exportAttendanceCsv
+      summary: Export attendance summary matrix as CSV
+      description: >-
+        Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attendance summary CSV
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/portal/announcements:
+    get:
+      tags:
+        - Portal
+      operationId: listPortalAnnouncements
+      summary: List portal announcements
+      description: >-
+        Public. Pinned first, then the newest. Only published items are returned; `include_unpublished=true` adds drafts for `system:manage` and is ignored for everybody else.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+        - name: include_unpublished
+          in: query
+          required: false
+          description: Add drafts; `system:manage` only.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: List portal announcements
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAnnouncementList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Portal
+      operationId: createPortalAnnouncement
+      summary: Create a portal announcement
+      description: >-
+        Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePortalAnnouncementRequest"
+      responses:
+        "201":
+          description: Create a portal announcement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAnnouncement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/portal/announcements/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Portal
+      operationId: updatePortalAnnouncement
+      summary: Update a portal announcement
+      description: >-
+        Requires `system:manage`. Omitted fields are left unchanged.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePortalAnnouncementRequest"
+      responses:
+        "200":
+          description: Update a portal announcement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAnnouncement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Portal
+      operationId: deletePortalAnnouncement
+      summary: Delete a portal announcement
+      description: >-
+        Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Delete a portal announcement
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/portal/agenda:
+    get:
+      tags:
+        - Portal
+      operationId: listPortalAgendaItems
+      summary: List portal agenda items
+      description: >-
+        Public. Ordered by `starts_at`. Only published items are returned; `include_unpublished=true` adds drafts for `system:manage` and is ignored for everybody else.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+        - name: include_unpublished
+          in: query
+          required: false
+          description: Add drafts; `system:manage` only.
+          schema:
+            type: boolean
+            default: false
+        - name: upcoming
+          in: query
+          required: false
+          description: Leave out the items that are over.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: List portal agenda items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAgendaItemList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Portal
+      operationId: createPortalAgendaItem
+      summary: Create a portal agenda item
+      description: >-
+        Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePortalAgendaItemRequest"
+      responses:
+        "201":
+          description: Create a portal agenda item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAgendaItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/portal/agenda/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Portal
+      operationId: updatePortalAgendaItem
+      summary: Update a portal agenda item
+      description: >-
+        Requires `system:manage`. Omitted fields are left unchanged.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePortalAgendaItemRequest"
+      responses:
+        "200":
+          description: Update a portal agenda item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAgendaItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Portal
+      operationId: deletePortalAgendaItem
+      summary: Delete a portal agenda item
+      description: >-
+        Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Delete a portal agenda item
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -5292,6 +7384,94 @@ components:
         - CourseVisibilityPublic
         - CourseVisibilityPrivate
 
+    CourseFormat:
+      type: string
+      enum:
+        - topics
+        - weekly
+        - single_activity
+      x-enum-varnames:
+        - CourseFormatTopics
+        - CourseFormatWeekly
+        - CourseFormatSingleActivity
+
+    CourseHiddenSections:
+      type: string
+      enum:
+        - collapsed
+        - invisible
+      x-enum-varnames:
+        - CourseHiddenSectionsCollapsed
+        - CourseHiddenSectionsInvisible
+
+    CourseLayout:
+      type: string
+      enum:
+        - all_sections
+        - one_section_per_page
+      x-enum-varnames:
+        - CourseLayoutAllSections
+        - CourseLayoutOneSectionPerPage
+
+    CourseForceLanguage:
+      type: string
+      enum:
+        - ""
+        - id
+        - en
+      x-enum-varnames:
+        - CourseForceLanguageNone
+        - CourseForceLanguageID
+        - CourseForceLanguageEN
+
+    CourseGroupMode:
+      type: string
+      enum:
+        - none
+        - separate
+        - visible
+      x-enum-varnames:
+        - CourseGroupModeNone
+        - CourseGroupModeSeparate
+        - CourseGroupModeVisible
+
+    UploadCourseImageRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: PNG, JPEG or WebP image, at most 2 MiB and 4096 pixels a side.
+
+    CourseImageUploadResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - image_url
+        - content_type
+        - file_size
+      properties:
+        image_url:
+          type: string
+        content_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+
+    CourseTagList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+
     Course:
       type: object
       required:
@@ -5303,6 +7483,20 @@ components:
         - summary
         - status
         - visibility
+        - visible
+        - course_format
+        - hidden_sections
+        - course_layout
+        - force_language
+        - announcements_count
+        - show_grades
+        - show_activity_dates
+        - max_upload_bytes
+        - completion_enabled
+        - show_completion_conditions
+        - group_mode
+        - force_group_mode
+        - tags
         - self_enrol_enabled
         - has_enrollment_key
         - created_by
@@ -5317,16 +7511,68 @@ components:
           format: uuid
         code:
           type: string
+        id_number:
+          type: string
+          description: Optional institutional ID number, unique among active courses ignoring case.
         title:
           type: string
         short_name:
           type: string
         summary:
           type: string
+          description: Sanitized HTML course summary.
         status:
           $ref: "#/components/schemas/CourseStatus"
         visibility:
           $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+          description: Whether the course is shown (true) or hidden from students and the public catalog (false).
+        start_date:
+          type: string
+          format: date-time
+          description: Optional course start timestamp in UTC.
+        end_date:
+          type: string
+          format: date-time
+          description: Optional course end timestamp in UTC; always after start_date when both are set.
+        image_url:
+          type: string
+          description: URL of the course cover image when one has been uploaded.
+        course_format:
+          $ref: "#/components/schemas/CourseFormat"
+        hidden_sections:
+          $ref: "#/components/schemas/CourseHiddenSections"
+        course_layout:
+          $ref: "#/components/schemas/CourseLayout"
+        force_language:
+          $ref: "#/components/schemas/CourseForceLanguage"
+        announcements_count:
+          type: integer
+          minimum: 0
+          maximum: 10
+        show_grades:
+          type: boolean
+        show_activity_dates:
+          type: boolean
+        max_upload_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 26214400
+          description: Maximum upload size in bytes enforced by course-scoped uploads.
+        completion_enabled:
+          type: boolean
+        show_completion_conditions:
+          type: boolean
+        group_mode:
+          $ref: "#/components/schemas/CourseGroupMode"
+        force_group_mode:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
         self_enrol_enabled:
           type: boolean
         has_enrollment_key:
@@ -5394,6 +7640,10 @@ components:
           description: Unique among courses, ignoring case.
           minLength: 1
           maxLength: 50
+        id_number:
+          type: string
+          description: Optional institutional ID number, unique among active courses ignoring case.
+          maxLength: 100
         title:
           type: string
           minLength: 1
@@ -5403,9 +7653,60 @@ components:
           maxLength: 100
         summary:
           type: string
-          maxLength: 10000
+          maxLength: 32768
         visibility:
           $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+          description: Defaults to true.
+        start_date:
+          type: string
+          format: date-time
+        end_date:
+          type: string
+          format: date-time
+        course_format:
+          $ref: "#/components/schemas/CourseFormat"
+        hidden_sections:
+          $ref: "#/components/schemas/CourseHiddenSections"
+        course_layout:
+          $ref: "#/components/schemas/CourseLayout"
+        force_language:
+          $ref: "#/components/schemas/CourseForceLanguage"
+        announcements_count:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: Defaults to 5.
+        show_grades:
+          type: boolean
+          description: Defaults to true.
+        show_activity_dates:
+          type: boolean
+          description: Defaults to true.
+        max_upload_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 26214400
+          description: Defaults to 26214400 (25 MiB). Must not exceed the site limit.
+        completion_enabled:
+          type: boolean
+          description: Defaults to false.
+        show_completion_conditions:
+          type: boolean
+          description: Defaults to true.
+        group_mode:
+          $ref: "#/components/schemas/CourseGroupMode"
+        force_group_mode:
+          type: boolean
+          description: Defaults to false.
+        tags:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            maxLength: 50
         self_enrol_enabled:
           type: boolean
           default: false
@@ -5428,6 +7729,11 @@ components:
           type: string
           minLength: 1
           maxLength: 50
+        id_number:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: null or an empty string clears the ID number.
         title:
           type: string
           minLength: 1
@@ -5437,9 +7743,57 @@ components:
           maxLength: 100
         summary:
           type: string
-          maxLength: 10000
+          maxLength: 32768
         visibility:
           $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+        start_date:
+          type: string
+          format: date-time
+          nullable: true
+          description: null clears the start date.
+        end_date:
+          type: string
+          format: date-time
+          nullable: true
+          description: null clears the end date.
+        course_format:
+          $ref: "#/components/schemas/CourseFormat"
+        hidden_sections:
+          $ref: "#/components/schemas/CourseHiddenSections"
+        course_layout:
+          $ref: "#/components/schemas/CourseLayout"
+        force_language:
+          $ref: "#/components/schemas/CourseForceLanguage"
+        announcements_count:
+          type: integer
+          minimum: 0
+          maximum: 10
+        show_grades:
+          type: boolean
+        show_activity_dates:
+          type: boolean
+        max_upload_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 26214400
+        completion_enabled:
+          type: boolean
+        show_completion_conditions:
+          type: boolean
+        group_mode:
+          $ref: "#/components/schemas/CourseGroupMode"
+        force_group_mode:
+          type: boolean
+        tags:
+          type: array
+          maxItems: 30
+          items:
+            type: string
+            maxLength: 50
+          description: Replaces the course tags when specified.
         self_enrol_enabled:
           type: boolean
         enrollment_key:
@@ -6038,6 +8392,66 @@ components:
           $ref: "#/components/schemas/CourseRole"
           description: Defaults to `student`.
 
+    ActivityModuleCategory:
+      type: string
+      enum:
+        - activity
+        - resource
+      x-enum-varnames:
+        - ActivityModuleCategoryActivity
+        - ActivityModuleCategoryResource
+
+    ActivityModule:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - kind
+        - category
+        - default_order
+        - name_key
+        - description_key
+        - tips_key
+        - required_capability
+        - starred
+      properties:
+        type:
+          type: string
+          description: Canonical Activity Chooser module key (e.g. `assignment`, `quiz`, `file`, `page`, `url`).
+        kind:
+          $ref: "#/components/schemas/ActivityKind"
+        category:
+          $ref: "#/components/schemas/ActivityModuleCategory"
+        default_order:
+          type: integer
+          description: Deterministic display order in the Activity Chooser.
+        name_key:
+          type: string
+          description: i18n copy key for the module display name.
+        description_key:
+          type: string
+          description: i18n copy key for the short module description.
+        tips_key:
+          type: string
+          description: i18n copy key for usage tips in the module info panel.
+        required_capability:
+          type: string
+          description: Capability required to create an instance of this module in a course.
+        starred:
+          type: boolean
+          description: Whether the authenticated caller has starred this module.
+
+    ActivityModuleList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityModule"
+
     ActivityKind:
       type: string
       enum:
@@ -6045,11 +8459,1145 @@ components:
         - page
         - assignment
         - quiz
+        - text_media
+        - folder
+        - book
+        - forum
+        - choice
+        - attendance
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
         - ActivityKindAssignment
         - ActivityKindQuiz
+        - ActivityKindTextMedia
+        - ActivityKindFolder
+        - ActivityKindBook
+        - ActivityKindForum
+        - ActivityKindChoice
+        - ActivityKindAttendance
+
+    ForumType:
+      type: string
+      description: >-
+        `general` forums take discussions from participants;
+        `announcements` forums take them from `activity:manage` only.
+      enum:
+        - general
+        - announcements
+      x-enum-varnames:
+        - ForumTypeGeneral
+        - ForumTypeAnnouncements
+
+    Forum:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - forum_type
+        - allow_student_threads
+        - can_manage
+        - can_create_thread
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        forum_type:
+          $ref: "#/components/schemas/ForumType"
+        allow_student_threads:
+          type: boolean
+        can_manage:
+          type: boolean
+        can_create_thread:
+          type: boolean
+
+    CreateForumRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `is_visible` and `allow_student_threads` default to true, `forum_type` to `general`.
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        forum_type:
+          $ref: "#/components/schemas/ForumType"
+        allow_student_threads:
+          type: boolean
+
+    UpdateForumRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        forum_type:
+          $ref: "#/components/schemas/ForumType"
+        allow_student_threads:
+          type: boolean
+
+    ForumAuthor:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - full_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+
+    ForumThread:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - forum_id
+        - title
+        - body_html
+        - pinned
+        - locked
+        - reply_count
+        - last_activity_at
+        - created_at
+        - updated_at
+        - can_edit
+        - can_delete
+        - can_reply
+      properties:
+        id:
+          type: string
+          format: uuid
+        forum_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body_html:
+          type: string
+        pinned:
+          type: boolean
+        locked:
+          type: boolean
+        reply_count:
+          type: integer
+        last_activity_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        author:
+          $ref: "#/components/schemas/ForumAuthor"
+        can_edit:
+          type: boolean
+        can_delete:
+          type: boolean
+        can_reply:
+          type: boolean
+
+    ForumThreadList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForumThread"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateForumThreadRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - body_html
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+
+    UpdateForumThreadRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+        pinned:
+          type: boolean
+        locked:
+          type: boolean
+
+    ForumPost:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - thread_id
+        - body_html
+        - deleted
+        - created_at
+        - updated_at
+        - can_edit
+        - can_delete
+      properties:
+        id:
+          type: string
+          format: uuid
+        thread_id:
+          type: string
+          format: uuid
+        parent_post_id:
+          type: string
+          format: uuid
+        body_html:
+          type: string
+        deleted:
+          type: boolean
+        author:
+          $ref: "#/components/schemas/ForumAuthor"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        can_edit:
+          type: boolean
+        can_delete:
+          type: boolean
+
+    ForumPostList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForumPost"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateForumPostRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body_html
+      properties:
+        body_html:
+          type: string
+          maxLength: 100000
+        parent_post_id:
+          type: string
+          format: uuid
+          description: A reply of this discussion that is not itself an answer.
+
+    UpdateForumPostRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body_html
+      properties:
+        body_html:
+          type: string
+          maxLength: 100000
+
+    ChoiceShowResults:
+      type: string
+      enum:
+        - never
+        - after_answer
+        - after_close
+        - always
+      x-enum-varnames:
+        - ChoiceShowResultsNever
+        - ChoiceShowResultsAfterAnswer
+        - ChoiceShowResultsAfterClose
+        - ChoiceShowResultsAlways
+
+    ChoiceOptionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - label
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 200
+        max_answers:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          nullable: true
+
+    ChoiceOptionUpsert:
+      type: object
+      additionalProperties: false
+      required:
+        - label
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+          minLength: 1
+          maxLength: 200
+        max_answers:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          nullable: true
+
+    ChoiceRespondent:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+        - responded_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+        responded_at:
+          type: string
+          format: date-time
+
+    ChoiceOption:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - label
+        - position
+        - is_full
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        max_answers:
+          type: integer
+          nullable: true
+        position:
+          type: integer
+        is_full:
+          type: boolean
+        remaining_slots:
+          type: integer
+          nullable: true
+        response_count:
+          type: integer
+          nullable: true
+        respondents:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceRespondent"
+
+    Choice:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - allow_update
+        - allow_multiple
+        - show_results
+        - show_names
+        - options
+        - my_option_ids
+        - results_visible
+        - is_open
+        - can_respond
+        - can_manage
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        allow_update:
+          type: boolean
+        allow_multiple:
+          type: boolean
+        show_results:
+          $ref: "#/components/schemas/ChoiceShowResults"
+        show_names:
+          type: boolean
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceOption"
+        my_option_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        total_responses:
+          type: integer
+          nullable: true
+          description: Number of distinct respondents; null when results are hidden.
+        results_visible:
+          type: boolean
+        is_open:
+          type: boolean
+        can_respond:
+          type: boolean
+        can_manage:
+          type: boolean
+
+    CreateChoiceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - options
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+        allow_update:
+          type: boolean
+          default: true
+        allow_multiple:
+          type: boolean
+          default: false
+        show_results:
+          $ref: "#/components/schemas/ChoiceShowResults"
+        show_names:
+          type: boolean
+          default: false
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        options:
+          type: array
+          minItems: 2
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChoiceOptionInput"
+
+    UpdateChoiceRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `open_at` and `close_at` are cleared with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+        allow_update:
+          type: boolean
+        allow_multiple:
+          type: boolean
+        show_results:
+          $ref: "#/components/schemas/ChoiceShowResults"
+        show_names:
+          type: boolean
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        options:
+          type: array
+          minItems: 2
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ChoiceOptionUpsert"
+
+    SubmitChoiceResponseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - option_ids
+      properties:
+        option_ids:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+
+    AttendanceStatus:
+      type: string
+      enum:
+        - present
+        - late
+        - excused
+        - absent
+      x-enum-varnames:
+        - AttendanceStatusPresent
+        - AttendanceStatusLate
+        - AttendanceStatusExcused
+        - AttendanceStatusAbsent
+
+    AttendanceActivity:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - can_manage
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        can_manage:
+          type: boolean
+
+    CreateAttendanceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+
+    UpdateAttendanceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+
+    AttendanceRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - session_id
+        - user_id
+        - status
+        - remarks
+        - marked_by
+        - marked_at
+        - self_marked
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        remarks:
+          type: string
+        marked_by:
+          type: string
+          format: uuid
+        marked_at:
+          type: string
+          format: date-time
+        self_marked:
+          type: boolean
+
+    AttendanceSessionCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - present
+        - late
+        - excused
+        - absent
+        - total_marked
+      properties:
+        present:
+          type: integer
+        late:
+          type: integer
+        excused:
+          type: integer
+        absent:
+          type: integer
+        total_marked:
+          type: integer
+
+    AttendanceSession:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - title
+        - description
+        - starts_at
+        - ends_at
+        - allow_self_mark
+        - requires_code
+        - is_open_for_self_mark
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        allow_self_mark:
+          type: boolean
+        requires_code:
+          type: boolean
+        self_mark_code:
+          type: string
+          nullable: true
+          description: Only populated for callers with `activity:manage`.
+        is_open_for_self_mark:
+          type: boolean
+        my_record:
+          $ref: "#/components/schemas/AttendanceRecord"
+        counts:
+          $ref: "#/components/schemas/AttendanceSessionCounts"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AttendanceSessionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - can_manage
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceSession"
+        can_manage:
+          type: boolean
+
+    CreateAttendanceSessionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - starts_at
+        - ends_at
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        allow_self_mark:
+          type: boolean
+          default: false
+        self_mark_code:
+          type: string
+          maxLength: 32
+          nullable: true
+
+    UpdateAttendanceSessionRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `self_mark_code` is cleared with null.
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        allow_self_mark:
+          type: boolean
+        self_mark_code:
+          type: string
+          maxLength: 32
+          nullable: true
+
+    AttendanceRosterEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+        - username
+        - remarks
+        - self_marked
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        remarks:
+          type: string
+        marked_by:
+          type: string
+          format: uuid
+          nullable: true
+        marked_at:
+          type: string
+          format: date-time
+          nullable: true
+        self_marked:
+          type: boolean
+
+    AttendanceSessionRecords:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - items
+      properties:
+        session:
+          $ref: "#/components/schemas/AttendanceSession"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceRosterEntry"
+
+    PutAttendanceRecordItem:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - status
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        remarks:
+          type: string
+          maxLength: 500
+
+    PutAttendanceRecordsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - records
+      properties:
+        records:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/PutAttendanceRecordItem"
+
+    SelfMarkAttendanceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 32
+
+    AttendanceStudentSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+        - username
+        - present_count
+        - late_count
+        - excused_count
+        - absent_count
+        - unmarked_count
+        - attendance_rate
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+        present_count:
+          type: integer
+        late_count:
+          type: integer
+        excused_count:
+          type: integer
+        absent_count:
+          type: integer
+        unmarked_count:
+          type: integer
+        attendance_rate:
+          type: number
+          format: double
+
+    AttendanceSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - total_sessions
+        - can_manage
+        - students
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        total_sessions:
+          type: integer
+        can_manage:
+          type: boolean
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceStudentSummary"
+
+    PortalAnnouncement:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - body_html
+        - published
+        - pinned
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body_html:
+          type: string
+        published:
+          type: boolean
+        pinned:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          description: When the item was first published.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PortalAnnouncementList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalAnnouncement"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreatePortalAnnouncementRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `published` defaults to true and `pinned` to false.
+      required:
+        - title
+        - body_html
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+        published:
+          type: boolean
+        pinned:
+          type: boolean
+
+    UpdatePortalAnnouncementRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+        published:
+          type: boolean
+        pinned:
+          type: boolean
+
+    PortalAgendaItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - starts_at
+        - location
+        - published
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        location:
+          type: string
+        published:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PortalAgendaItemList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalAgendaItem"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreatePortalAgendaItemRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `published` defaults to true. `ends_at` must not be before `starts_at`.
+      required:
+        - title
+        - starts_at
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 10000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        location:
+          type: string
+          maxLength: 200
+        published:
+          type: boolean
+
+    UpdatePortalAgendaItemRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `ends_at` is removed with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 10000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          maxLength: 200
+        published:
+          type: boolean
 
     ResourceType:
       type: string
@@ -6138,12 +9686,209 @@ components:
           type: boolean
         resource:
           $ref: "#/components/schemas/ActivityResource"
+        text_media:
+          $ref: "#/components/schemas/ActivityTextMedia"
         created_at:
           type: string
           format: date-time
         updated_at:
           type: string
           format: date-time
+
+    ActivityTextMedia:
+      type: object
+      additionalProperties: false
+      required:
+        - content_html
+      properties:
+        content_html:
+          type: string
+          description: Sanitized HTML rendered inline inside the course section.
+
+    FolderFile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - original_filename
+        - content_type
+        - size_bytes
+        - position
+        - download_url
+        - download_expires_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        original_filename:
+          type: string
+        content_type:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+        position:
+          type: integer
+        download_url:
+          type: string
+          description: Short-lived signed download URL.
+        download_expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    FolderFileList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FolderFile"
+
+    ReorderFolderFilesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - file_ids
+      properties:
+        file_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    BookChapter:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - title
+        - content_html
+        - is_subchapter
+        - position
+        - hidden
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        content_html:
+          type: string
+        is_subchapter:
+          type: boolean
+        position:
+          type: integer
+        hidden:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    BookChapterList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookChapter"
+
+    CreateBookChapterRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content_html:
+          type: string
+          maxLength: 100000
+        is_subchapter:
+          type: boolean
+          default: false
+        hidden:
+          type: boolean
+          default: false
+
+    UpdateBookChapterRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content_html:
+          type: string
+          maxLength: 100000
+        is_subchapter:
+          type: boolean
+        hidden:
+          type: boolean
+
+    ReorderBookChaptersRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - chapter_ids
+      properties:
+        chapter_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    CourseMediaUpload:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - url
+        - content_type
+        - file_size
+        - width
+        - height
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          description: Permanent relative URL (`/api/v1/course-media/{uuid}.{ext}`).
+        content_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+        width:
+          type: integer
+        height:
+          type: integer
 
     ActivityDetail:
       allOf:
@@ -6152,6 +9897,14 @@ components:
           properties:
             page:
               $ref: "#/components/schemas/ActivityPage"
+            folder_files:
+              type: array
+              items:
+                $ref: "#/components/schemas/FolderFile"
+            book_chapters:
+              type: array
+              items:
+                $ref: "#/components/schemas/BookChapter"
             download_url:
               type: string
               description: >-
@@ -6177,7 +9930,8 @@ components:
       additionalProperties: false
       description: >-
         A `resource` requires `external_url` and takes no page fields; a `page`
-        takes no `external_url`.
+        takes no `external_url`; `text_media` stores sanitized HTML `body`;
+        `folder` and `book` take only title, summary, and visibility.
       required:
         - kind
         - title
@@ -6187,9 +9941,15 @@ components:
           enum:
             - page
             - resource
+            - text_media
+            - folder
+            - book
           x-enum-varnames:
             - CreateActivityKindPage
             - CreateActivityKindResource
+            - CreateActivityKindTextMedia
+            - CreateActivityKindFolder
+            - CreateActivityKindBook
         title:
           type: string
           minLength: 1

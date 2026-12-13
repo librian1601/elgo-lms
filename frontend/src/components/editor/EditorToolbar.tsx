@@ -4,6 +4,7 @@ import {
   Code,
   Heading2,
   Heading3,
+  ImagePlus,
   Italic,
   Link as LinkIcon,
   List,
@@ -15,13 +16,21 @@ import {
   Underline,
   Undo2,
 } from 'lucide-react'
-import { useState } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
+import { ApiError } from '../../api/types.ts'
 import { useI18n } from '../../core/i18n/index.ts'
 import { Button } from '../ui/Button.tsx'
 import { cn } from '../ui/cn.ts'
 import { Input } from '../ui/Input.tsx'
+import {
+  effectiveInlineImageMaxBytes,
+  INLINE_IMAGE_ACCEPT,
+  isSafeCourseMediaSrc,
+  validateInlineImageFile,
+} from './imageUpload.ts'
 import { normalizeLinkUrl } from './linkUrl.ts'
+import type { RichTextImageUploadHandler } from './types.ts'
 
 interface Tool {
   readonly key: string
@@ -48,13 +57,21 @@ export interface EditorToolbarProps {
   /** Id of the editable area the toolbar formats. */
   readonly editorId: string
   readonly disabled: boolean
+  readonly onImageUpload?: RichTextImageUploadHandler
+  readonly imageMaxBytes?: number
 }
 
 /**
  * The formatting bar above the editor. It is one tab stop: the arrow keys,
  * Home and End move between its buttons (WAI-ARIA toolbar pattern).
  */
-export function EditorToolbar({ editor, editorId, disabled }: EditorToolbarProps) {
+export function EditorToolbar({
+  editor,
+  editorId,
+  disabled,
+  onImageUpload,
+  imageMaxBytes,
+}: EditorToolbarProps) {
   const { t } = useI18n()
   const state = useEditorState({
     editor,
@@ -77,6 +94,7 @@ export function EditorToolbar({ editor, editorId, disabled }: EditorToolbarProps
   })
   const [focusKey, setFocusKey] = useState('bold')
   const [linkOpen, setLinkOpen] = useState(false)
+  const [imageOpen, setImageOpen] = useState(false)
 
   const chain = () => editor.chain().focus()
 
@@ -175,8 +193,25 @@ export function EditorToolbar({ editor, editorId, disabled }: EditorToolbarProps
         label: t('editor.link'),
         icon: <LinkIcon className={ICON_CLASS} aria-hidden="true" />,
         pressed: state.link || linkOpen,
-        run: () => setLinkOpen((open) => !open),
+        run: () => {
+          setImageOpen(false)
+          setLinkOpen((open) => !open)
+        },
       },
+      ...(onImageUpload !== undefined
+        ? [
+            {
+              key: 'image',
+              label: t('editor.image'),
+              icon: <ImagePlus className={ICON_CLASS} aria-hidden="true" />,
+              pressed: imageOpen,
+              run: () => {
+                setLinkOpen(false)
+                setImageOpen((open) => !open)
+              },
+            },
+          ]
+        : []),
     ],
     [
       {
@@ -240,6 +275,14 @@ export function EditorToolbar({ editor, editorId, disabled }: EditorToolbarProps
       </div>
       {linkOpen && !disabled && (
         <LinkBar editor={editor} hasLink={state.link} onClose={() => setLinkOpen(false)} />
+      )}
+      {imageOpen && !disabled && onImageUpload !== undefined && (
+        <ImageBar
+          editor={editor}
+          onImageUpload={onImageUpload}
+          maxBytes={effectiveInlineImageMaxBytes(imageMaxBytes)}
+          onClose={() => setImageOpen(false)}
+        />
       )}
     </>
   )
@@ -367,6 +410,215 @@ function LinkBar({ editor, hasLink, onClose }: LinkBarProps) {
         <Button variant="ghost" size="sm" onClick={close}>
           {t('common.cancel')}
         </Button>
+      </div>
+    </div>
+  )
+}
+
+function formatImageLimit(bytes: number): string {
+  const mb = 1024 * 1024
+  if (bytes >= mb && bytes % mb === 0) {
+    return `${bytes / mb} MB`
+  }
+  const kb = 1024
+  if (bytes >= kb && bytes % kb === 0) {
+    return `${bytes / kb} KB`
+  }
+  return `${Math.max(1, Math.round(bytes / kb))} KB`
+}
+
+interface ImageBarProps {
+  readonly editor: Editor
+  readonly onImageUpload: RichTextImageUploadHandler
+  readonly maxBytes: number
+  readonly onClose: () => void
+}
+
+/**
+ * Uploads a safe raster image (PNG, JPEG, WebP only) and inserts it as an
+ * inline course media node. Never uses a <form> so Enter/Escape cannot submit
+ * the outer form page.
+ */
+function ImageBar({ editor, onImageUpload, maxBytes, onClose }: ImageBarProps) {
+  const { t } = useI18n()
+  const inputId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [alt, setAlt] = useState('')
+  const [dragging, setDragging] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState<string | undefined>(undefined)
+
+  const maxLabel = formatImageLimit(maxBytes)
+
+  const close = () => {
+    onClose()
+    editor.commands.focus()
+  }
+
+  const pickFile = (file: File) => {
+    const issue = validateInlineImageFile(file, maxBytes)
+    if (issue === 'svg_rejected') {
+      setSelectedFile(null)
+      setError(t('editor.imageSvgRejected'))
+      return
+    }
+    if (issue === 'type_rejected') {
+      setSelectedFile(null)
+      setError(t('editor.imageTypeRejected'))
+      return
+    }
+    if (issue === 'too_large') {
+      setSelectedFile(null)
+      setError(t('editor.imageTooLarge', { max: maxLabel }))
+      return
+    }
+    setError(undefined)
+    setSelectedFile(file)
+  }
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    setDragging(false)
+    const file = event.dataTransfer.files.item(0)
+    if (!uploading && file !== null) {
+      pickFile(file)
+    }
+  }
+
+  const insert = async () => {
+    if (selectedFile === null || uploading) {
+      return
+    }
+    setUploading(true)
+    setError(undefined)
+    try {
+      const uploaded = await onImageUpload(selectedFile)
+      if (!isSafeCourseMediaSrc(uploaded.url)) {
+        setError(t('editor.imageUploadFailed'))
+        setUploading(false)
+        return
+      }
+      editor
+        .chain()
+        .focus()
+        .insertContent([
+          {
+            type: 'courseMediaImage',
+            attrs: { src: uploaded.url, alt: alt.trim() },
+          },
+          { type: 'paragraph' },
+        ])
+        .run()
+      onClose()
+    } catch (cause: unknown) {
+      if (cause instanceof ApiError && cause.message.trim() !== '') {
+        setError(cause.message)
+      } else {
+        setError(t('editor.imageUploadFailed'))
+      }
+      setUploading(false)
+    }
+  }
+
+  return (
+    <div
+      className="space-y-3 border-b border-border bg-surface-muted/40 px-3 py-3"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          close()
+        }
+      }}
+    >
+      <div
+        onDragOver={(event) => {
+          event.preventDefault()
+          if (!uploading) {
+            setDragging(true)
+          }
+        }}
+        onDragLeave={(event) => {
+          const into = event.relatedTarget
+          if (!(into instanceof Node) || !event.currentTarget.contains(into)) {
+            setDragging(false)
+          }
+        }}
+        onDrop={handleDrop}
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-3 rounded-sm border border-dashed px-3 py-2.5 transition-colors',
+          dragging ? 'border-primary bg-surface-muted' : 'border-border bg-surface',
+        )}
+      >
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-xs font-medium text-foreground">
+            {selectedFile !== null ? selectedFile.name : t('editor.imageDrop')}
+          </p>
+          <p className="text-xs text-text-muted">{t('editor.imageHint', { max: maxLabel })}</p>
+        </div>
+        <input
+          ref={inputRef}
+          id={inputId}
+          type="file"
+          accept={INLINE_IMAGE_ACCEPT}
+          disabled={uploading}
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.target.files?.item(0) ?? null
+            event.target.value = ''
+            if (file !== null) {
+              pickFile(file)
+            }
+          }}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={uploading}
+          onClick={() => inputRef.current?.click()}
+        >
+          {t('editor.imageChoose')}
+        </Button>
+      </div>
+
+      {error !== undefined && (
+        <p role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-52 flex-1">
+          <Input
+            label={t('editor.imageAlt')}
+            type="text"
+            value={alt}
+            disabled={uploading}
+            onChange={(event) => setAlt(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && selectedFile !== null) {
+                event.preventDefault()
+                void insert()
+              }
+            }}
+            placeholder={t('editor.imageAltPlaceholder')}
+            maxLength={300}
+            autoComplete="off"
+          />
+        </div>
+        <div className="flex items-center gap-2 pb-0.5">
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={selectedFile === null || uploading}
+            onClick={() => void insert()}
+          >
+            {uploading ? t('editor.imageUploading') : t('editor.imageInsert')}
+          </Button>
+          <Button variant="ghost" size="sm" disabled={uploading} onClick={close}>
+            {t('common.cancel')}
+          </Button>
+        </div>
       </div>
     </div>
   )

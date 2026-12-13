@@ -23,6 +23,8 @@ const (
 	CodeSectionHasStudentRecords = "section_has_student_records"
 	CodeAlreadyEnrolled          = "already_enrolled"
 	CodeCourseFull               = "course_full"
+	CodeCourseCodeTaken          = "course_code_taken"
+	CodeIDNumberTaken            = "id_number_taken"
 )
 
 // Course states.
@@ -36,6 +38,47 @@ const (
 const (
 	VisibilityPublic  = "public"
 	VisibilityPrivate = "private"
+)
+
+// Course format options.
+const (
+	FormatTopics         = "topics"
+	FormatWeekly         = "weekly"
+	FormatSingleActivity = "single_activity"
+)
+
+// Hidden section display modes.
+const (
+	HiddenSectionsCollapsed = "collapsed"
+	HiddenSectionsInvisible = "invisible"
+)
+
+// Course layout modes.
+const (
+	LayoutAllSections       = "all_sections"
+	LayoutOneSectionPerPage = "one_section_per_page"
+)
+
+// Forced course language options. Empty inherits the viewer/site locale.
+const (
+	ForceLanguageNone = ""
+	ForceLanguageID   = "id"
+	ForceLanguageEN   = "en"
+)
+
+// Group mode options (stored in Phase 2; group management ships later).
+const (
+	GroupModeNone     = "none"
+	GroupModeSeparate = "separate"
+	GroupModeVisible  = "visible"
+)
+
+// Course setting defaults and limits.
+const (
+	DefaultAnnouncementsCount int32 = 5
+	MaxAnnouncementsCount     int32 = 10
+	// SiteMaxUploadBytes is the global upper bound on course max_upload_bytes (25 MiB).
+	SiteMaxUploadBytes int64 = 25 << 20
 )
 
 // Roles an enrolment can carry. They are the only roles this module ever grants,
@@ -78,15 +121,36 @@ type Category struct {
 
 // Course is a learning workspace.
 type Course struct {
-	ID               uuid.UUID
-	CategoryID       uuid.UUID
-	Code             string
-	Title            string
-	ShortName        string
-	Summary          string
-	Status           string
-	Visibility       string
-	SelfEnrolEnabled bool
+	ID         uuid.UUID
+	CategoryID uuid.UUID
+	Code       string
+	IDNumber   *string
+	Title      string
+	ShortName  string
+	// Summary is sanitized HTML (platform/sanitize).
+	Summary    string
+	Status     string
+	Visibility string
+	Visible    bool
+	StartDate  *time.Time
+	EndDate    *time.Time
+	// ImageStorageKey locates the cover image in object storage and is never
+	// returned raw to clients; ImageURL converts it to a served path.
+	ImageStorageKey          *string
+	CourseFormat             string
+	HiddenSections           string
+	CourseLayout             string
+	ForceLanguage            string
+	AnnouncementsCount       int32
+	ShowGrades               bool
+	ShowActivityDates        bool
+	MaxUploadBytes           int64
+	CompletionEnabled        bool
+	ShowCompletionConditions bool
+	GroupMode                string
+	ForceGroupMode           bool
+	Tags                     []string
+	SelfEnrolEnabled         bool
 	// EnrollmentKey is a secret: it is never returned to clients.
 	EnrollmentKey *string
 	MaxStudents   *int32
@@ -97,7 +161,7 @@ type Course struct {
 
 // Open reports whether anyone, signed in or not, may read the course.
 func (c Course) Open() bool {
-	return c.Status == StatusPublished && c.Visibility == VisibilityPublic
+	return c.Status == StatusPublished && c.Visibility == VisibilityPublic && c.Visible
 }
 
 // Section groups content inside a course.
@@ -167,10 +231,15 @@ type Page struct {
 // caller, who sees open courses only.
 type CatalogQuery struct {
 	ViewerID uuid.UUID
-	// SeeAll, VisibleCategoryIDs and VisibleCourseIDs widen what is listed.
-	SeeAll             bool
-	VisibleCategoryIDs []uuid.UUID
-	VisibleCourseIDs   []uuid.UUID
+	// SeeAll, EditCategoryIDs and EditCourseIDs cover courses the viewer can
+	// edit (including drafts, private and hidden courses).
+	SeeAll          bool
+	EditCategoryIDs []uuid.UUID
+	EditCourseIDs   []uuid.UUID
+	// ReadCategoryIDs and ReadCourseIDs cover courses the viewer can read
+	// (including drafts and private courses, but only when visible is true).
+	ReadCategoryIDs []uuid.UUID
+	ReadCourseIDs   []uuid.UUID
 
 	CategoryID    *uuid.UUID
 	Status        string

@@ -20,30 +20,36 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 )
 
-// The routes where a caller could guess a secret or scrape the user directory.
+// The routes where a caller could guess a secret, spam discussions, or scrape
+// the user directory.
 const (
-	loginRoute           = "POST /api/v1/auth/login"
-	passwordRoute        = "POST /api/v1/account/password" // #nosec G101 -- a route, not a credential
-	enrolRoute           = "POST /api/v1/courses/{id}/enrol"
-	courseCandidateRoute = "GET /api/v1/courses/{courseId}/enrolments/candidates"
-	cohortCandidateRoute = "GET /api/v1/cohorts/{id}/candidates"
+	loginRoute              = "POST /api/v1/auth/login"
+	passwordRoute           = "POST /api/v1/account/password" // #nosec G101 -- a route, not a credential
+	enrolRoute              = "POST /api/v1/courses/{id}/enrol"
+	courseCandidateRoute    = "GET /api/v1/courses/{courseId}/enrolments/candidates"
+	cohortCandidateRoute    = "GET /api/v1/cohorts/{id}/candidates"
+	forumThreadCreateRoute  = "POST /api/v1/forums/{id}/threads"
+	forumPostCreateRoute    = "POST /api/v1/forum-threads/{id}/posts"
+	attendanceSelfMarkRoute = "POST /api/v1/attendance/sessions/{sessionId}/self-mark"
 )
 
-// RateLimits are the limits of the routes where a caller could guess a secret
-// or scrape candidate accounts. A nil Limiter turns them off.
+// RateLimits are the limits of the routes where a caller could guess a secret,
+// spam forum writes, or scrape candidate accounts. A nil Limiter turns them off.
 type RateLimits struct {
-	Limiter         *ratelimit.Limiter
-	Login           ratelimit.Rule
-	Password        ratelimit.Rule
-	Enrol           ratelimit.Rule
-	CandidateSearch ratelimit.Rule
-	TrustedProxies  []netip.Prefix
+	Limiter            *ratelimit.Limiter
+	Login              ratelimit.Rule
+	Password           ratelimit.Rule
+	Enrol              ratelimit.Rule
+	CandidateSearch    ratelimit.Rule
+	ForumWrite         ratelimit.Rule
+	AttendanceSelfMark ratelimit.Rule
+	TrustedProxies     []netip.Prefix
 }
 
 // NewRateLimits limits logins per client address and login name, password
-// changes per user like logins, self enrolments per user and course, and
-// candidate directory searches per user and course/cohort, to the attempts per
-// minute given; 0 turns one of them off.
+// changes per user like logins, self enrolments and attendance self-mark PIN
+// attempts per user and target, and candidate directory searches and forum
+// writes per user, to the attempts per minute given; 0 turns one of them off.
 //
 // A login is counted per address and name, so that many users behind one
 // address, such as a school network, do not lock each other out. The address is
@@ -51,12 +57,14 @@ type RateLimits struct {
 // forwarding headers).
 func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMinute int, trustedProxies ...netip.Prefix) RateLimits {
 	return RateLimits{
-		Limiter:         limiter,
-		Login:           ratelimit.PerMinute("login", loginsPerMinute),
-		Password:        ratelimit.PerMinute("password", loginsPerMinute),
-		Enrol:           ratelimit.PerMinute("enrol", enrolmentsPerMinute),
-		CandidateSearch: ratelimit.PerMinute("candidates", enrolmentsPerMinute*2),
-		TrustedProxies:  trustedProxies,
+		Limiter:            limiter,
+		Login:              ratelimit.PerMinute("login", loginsPerMinute),
+		Password:           ratelimit.PerMinute("password", loginsPerMinute),
+		Enrol:              ratelimit.PerMinute("enrol", enrolmentsPerMinute),
+		CandidateSearch:    ratelimit.PerMinute("candidates", enrolmentsPerMinute*2),
+		ForumWrite:         ratelimit.PerMinute("forum_write", enrolmentsPerMinute*2),
+		AttendanceSelfMark: ratelimit.PerMinute("attendance_self_mark", enrolmentsPerMinute),
+		TrustedProxies:     trustedProxies,
 	}
 }
 
@@ -120,6 +128,22 @@ func (l RateLimits) check(r *http.Request) error {
 			return apperr.Invalid("id", "must be a UUID")
 		}
 		return l.Limiter.Allow(r.Context(), l.CandidateSearch, enrolKey(userID, cohortID))
+	case forumThreadCreateRoute, forumPostCreateRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.ForumWrite, userID.String())
+	case attendanceSelfMarkRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		sessionID, err := uuid.Parse(chi.URLParam(r, "sessionId"))
+		if err != nil {
+			return apperr.Invalid("sessionId", "must be a UUID")
+		}
+		return l.Limiter.Allow(r.Context(), l.AttendanceSelfMark, enrolKey(userID, sessionID))
 	default:
 		return nil
 	}

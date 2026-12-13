@@ -1,3 +1,7 @@
+export type RichTextImageUploadHandler = (
+  file: File,
+) => Promise<{ readonly url: string }>
+
 /** Props of the shared rich text field (`RichTextEditor`). */
 export interface RichTextEditorProps {
   /** Shown above the editor. Omit it only when `aria-labelledby` names a label elsewhere. */
@@ -13,6 +17,10 @@ export interface RichTextEditorProps {
   readonly hint?: string
   readonly error?: string
   readonly disabled?: boolean
+  /** When set, reveals an inline image button that uploads safe raster images. */
+  readonly onImageUpload?: RichTextImageUploadHandler
+  /** Optional course-level byte cap (clamped to 2 MiB max by the server). */
+  readonly imageMaxBytes?: number
 }
 
 /** What the field hands to the editor it loads lazily. */
@@ -25,4 +33,6 @@ export interface RichTextSurfaceProps {
   readonly invalid: boolean
   readonly disabled: boolean
   readonly placeholder: string
+  readonly onImageUpload?: RichTextImageUploadHandler
+  readonly imageMaxBytes?: number
 }

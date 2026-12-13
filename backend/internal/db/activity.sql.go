@@ -28,6 +28,38 @@ func (q *Queries) CloseActivityGap(ctx context.Context, arg CloseActivityGapPara
 	return err
 }
 
+const closeBookChapterGap = `-- name: CloseBookChapterGap :exec
+UPDATE activity_book_chapters
+SET position = position - 1, updated_at = NOW()
+WHERE activity_id = $1 AND position > $2
+`
+
+type CloseBookChapterGapParams struct {
+	ActivityID      uuid.UUID `json:"activity_id"`
+	RemovedPosition int32     `json:"removed_position"`
+}
+
+func (q *Queries) CloseBookChapterGap(ctx context.Context, arg CloseBookChapterGapParams) error {
+	_, err := q.db.Exec(ctx, closeBookChapterGap, arg.ActivityID, arg.RemovedPosition)
+	return err
+}
+
+const closeFolderFileGap = `-- name: CloseFolderFileGap :exec
+UPDATE activity_folder_files
+SET position = position - 1
+WHERE activity_id = $1 AND position > $2
+`
+
+type CloseFolderFileGapParams struct {
+	ActivityID      uuid.UUID `json:"activity_id"`
+	RemovedPosition int32     `json:"removed_position"`
+}
+
+func (q *Queries) CloseFolderFileGap(ctx context.Context, arg CloseFolderFileGapParams) error {
+	_, err := q.db.Exec(ctx, closeFolderFileGap, arg.ActivityID, arg.RemovedPosition)
+	return err
+}
+
 const createActivity = `-- name: CreateActivity :one
 INSERT INTO activities (id, course_id, section_id, kind, title, summary, position, is_visible, created_by)
 VALUES (
@@ -157,6 +189,276 @@ func (q *Queries) CreateActivityResource(ctx context.Context, arg CreateActivity
 	return i, err
 }
 
+const createActivityTextMedia = `-- name: CreateActivityTextMedia :one
+
+INSERT INTO activity_text_media (activity_id, content_html)
+VALUES ($1, $2)
+RETURNING activity_id, content_html, updated_at
+`
+
+type CreateActivityTextMediaParams struct {
+	ActivityID  uuid.UUID `json:"activity_id"`
+	ContentHtml string    `json:"content_html"`
+}
+
+// ---- Text and Media Area ----
+func (q *Queries) CreateActivityTextMedia(ctx context.Context, arg CreateActivityTextMediaParams) (ActivityTextMedium, error) {
+	row := q.db.QueryRow(ctx, createActivityTextMedia, arg.ActivityID, arg.ContentHtml)
+	var i ActivityTextMedium
+	err := row.Scan(&i.ActivityID, &i.ContentHtml, &i.UpdatedAt)
+	return i, err
+}
+
+const createBookChapter = `-- name: CreateBookChapter :one
+
+INSERT INTO activity_book_chapters (id, activity_id, title, content_html, is_subchapter, position, hidden)
+VALUES (
+    $1, $2, $3, $4, $5,
+    (SELECT COALESCE(MAX(c.position) + 1, 0) FROM activity_book_chapters c WHERE c.activity_id = $2),
+    $6
+)
+RETURNING id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at
+`
+
+type CreateBookChapterParams struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Title        string    `json:"title"`
+	ContentHtml  string    `json:"content_html"`
+	IsSubchapter bool      `json:"is_subchapter"`
+	Hidden       bool      `json:"hidden"`
+}
+
+type CreateBookChapterRow struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Title        string    `json:"title"`
+	ContentHtml  string    `json:"content_html"`
+	IsSubchapter bool      `json:"is_subchapter"`
+	Position     int32     `json:"position"`
+	Hidden       bool      `json:"hidden"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+// ---- Book Chapters ----
+func (q *Queries) CreateBookChapter(ctx context.Context, arg CreateBookChapterParams) (CreateBookChapterRow, error) {
+	row := q.db.QueryRow(ctx, createBookChapter,
+		arg.ID,
+		arg.ActivityID,
+		arg.Title,
+		arg.ContentHtml,
+		arg.IsSubchapter,
+		arg.Hidden,
+	)
+	var i CreateBookChapterRow
+	err := row.Scan(
+		&i.ID,
+		&i.ActivityID,
+		&i.Title,
+		&i.ContentHtml,
+		&i.IsSubchapter,
+		&i.Position,
+		&i.Hidden,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createCourseMedia = `-- name: CreateCourseMedia :one
+
+INSERT INTO course_media (id, course_id, filename, storage_key, content_type, size_bytes, width, height, uploaded_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, course_id, filename, storage_key, content_type, size_bytes, width, height, uploaded_by, created_at
+`
+
+type CreateCourseMediaParams struct {
+	ID          uuid.UUID `json:"id"`
+	CourseID    uuid.UUID `json:"course_id"`
+	Filename    string    `json:"filename"`
+	StorageKey  string    `json:"storage_key"`
+	ContentType string    `json:"content_type"`
+	SizeBytes   int64     `json:"size_bytes"`
+	Width       int32     `json:"width"`
+	Height      int32     `json:"height"`
+	UploadedBy  uuid.UUID `json:"uploaded_by"`
+}
+
+type CreateCourseMediaRow struct {
+	ID          uuid.UUID `json:"id"`
+	CourseID    uuid.UUID `json:"course_id"`
+	Filename    string    `json:"filename"`
+	StorageKey  string    `json:"storage_key"`
+	ContentType string    `json:"content_type"`
+	SizeBytes   int64     `json:"size_bytes"`
+	Width       int32     `json:"width"`
+	Height      int32     `json:"height"`
+	UploadedBy  uuid.UUID `json:"uploaded_by"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+// ---- Safe Inline Course Media ----
+func (q *Queries) CreateCourseMedia(ctx context.Context, arg CreateCourseMediaParams) (CreateCourseMediaRow, error) {
+	row := q.db.QueryRow(ctx, createCourseMedia,
+		arg.ID,
+		arg.CourseID,
+		arg.Filename,
+		arg.StorageKey,
+		arg.ContentType,
+		arg.SizeBytes,
+		arg.Width,
+		arg.Height,
+		arg.UploadedBy,
+	)
+	var i CreateCourseMediaRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.Filename,
+		&i.StorageKey,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Width,
+		&i.Height,
+		&i.UploadedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const createFolderFile = `-- name: CreateFolderFile :one
+
+INSERT INTO activity_folder_files (id, activity_id, storage_key, original_filename, content_type, size_bytes, position)
+VALUES (
+    $1, $2, $3, $4, $5, $6,
+    (SELECT COALESCE(MAX(f.position) + 1, 0) FROM activity_folder_files f WHERE f.activity_id = $2)
+)
+RETURNING id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at
+`
+
+type CreateFolderFileParams struct {
+	ID               uuid.UUID `json:"id"`
+	ActivityID       uuid.UUID `json:"activity_id"`
+	StorageKey       string    `json:"storage_key"`
+	OriginalFilename string    `json:"original_filename"`
+	ContentType      string    `json:"content_type"`
+	SizeBytes        int64     `json:"size_bytes"`
+}
+
+type CreateFolderFileRow struct {
+	ID               uuid.UUID `json:"id"`
+	ActivityID       uuid.UUID `json:"activity_id"`
+	StorageKey       string    `json:"storage_key"`
+	OriginalFilename string    `json:"original_filename"`
+	ContentType      string    `json:"content_type"`
+	SizeBytes        int64     `json:"size_bytes"`
+	Position         int32     `json:"position"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+// ---- Folder Files ----
+func (q *Queries) CreateFolderFile(ctx context.Context, arg CreateFolderFileParams) (CreateFolderFileRow, error) {
+	row := q.db.QueryRow(ctx, createFolderFile,
+		arg.ID,
+		arg.ActivityID,
+		arg.StorageKey,
+		arg.OriginalFilename,
+		arg.ContentType,
+		arg.SizeBytes,
+	)
+	var i CreateFolderFileRow
+	err := row.Scan(
+		&i.ID,
+		&i.ActivityID,
+		&i.StorageKey,
+		&i.OriginalFilename,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Position,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const deleteBookChapter = `-- name: DeleteBookChapter :one
+DELETE FROM activity_book_chapters
+WHERE id = $1 AND activity_id = $2
+RETURNING id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at
+`
+
+type DeleteBookChapterParams struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+}
+
+type DeleteBookChapterRow struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Title        string    `json:"title"`
+	ContentHtml  string    `json:"content_html"`
+	IsSubchapter bool      `json:"is_subchapter"`
+	Position     int32     `json:"position"`
+	Hidden       bool      `json:"hidden"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+func (q *Queries) DeleteBookChapter(ctx context.Context, arg DeleteBookChapterParams) (DeleteBookChapterRow, error) {
+	row := q.db.QueryRow(ctx, deleteBookChapter, arg.ID, arg.ActivityID)
+	var i DeleteBookChapterRow
+	err := row.Scan(
+		&i.ID,
+		&i.ActivityID,
+		&i.Title,
+		&i.ContentHtml,
+		&i.IsSubchapter,
+		&i.Position,
+		&i.Hidden,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const deleteFolderFile = `-- name: DeleteFolderFile :one
+DELETE FROM activity_folder_files
+WHERE id = $1 AND activity_id = $2
+RETURNING id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at
+`
+
+type DeleteFolderFileParams struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+}
+
+type DeleteFolderFileRow struct {
+	ID               uuid.UUID `json:"id"`
+	ActivityID       uuid.UUID `json:"activity_id"`
+	StorageKey       string    `json:"storage_key"`
+	OriginalFilename string    `json:"original_filename"`
+	ContentType      string    `json:"content_type"`
+	SizeBytes        int64     `json:"size_bytes"`
+	Position         int32     `json:"position"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+func (q *Queries) DeleteFolderFile(ctx context.Context, arg DeleteFolderFileParams) (DeleteFolderFileRow, error) {
+	row := q.db.QueryRow(ctx, deleteFolderFile, arg.ID, arg.ActivityID)
+	var i DeleteFolderFileRow
+	err := row.Scan(
+		&i.ID,
+		&i.ActivityID,
+		&i.StorageKey,
+		&i.OriginalFilename,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Position,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getActivity = `-- name: GetActivity :one
 SELECT id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
 FROM activities
@@ -249,6 +551,94 @@ func (q *Queries) GetActivityResource(ctx context.Context, activityID uuid.UUID)
 	return i, err
 }
 
+const getActivityTextMedia = `-- name: GetActivityTextMedia :one
+SELECT activity_id, content_html, updated_at
+FROM activity_text_media
+WHERE activity_id = $1
+`
+
+func (q *Queries) GetActivityTextMedia(ctx context.Context, activityID uuid.UUID) (ActivityTextMedium, error) {
+	row := q.db.QueryRow(ctx, getActivityTextMedia, activityID)
+	var i ActivityTextMedium
+	err := row.Scan(&i.ActivityID, &i.ContentHtml, &i.UpdatedAt)
+	return i, err
+}
+
+const getCourseMediaByFilename = `-- name: GetCourseMediaByFilename :one
+SELECT id, course_id, filename, storage_key, content_type, size_bytes, width, height, uploaded_by, created_at
+FROM course_media
+WHERE filename = $1
+`
+
+type GetCourseMediaByFilenameRow struct {
+	ID          uuid.UUID `json:"id"`
+	CourseID    uuid.UUID `json:"course_id"`
+	Filename    string    `json:"filename"`
+	StorageKey  string    `json:"storage_key"`
+	ContentType string    `json:"content_type"`
+	SizeBytes   int64     `json:"size_bytes"`
+	Width       int32     `json:"width"`
+	Height      int32     `json:"height"`
+	UploadedBy  uuid.UUID `json:"uploaded_by"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+func (q *Queries) GetCourseMediaByFilename(ctx context.Context, filename string) (GetCourseMediaByFilenameRow, error) {
+	row := q.db.QueryRow(ctx, getCourseMediaByFilename, filename)
+	var i GetCourseMediaByFilenameRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.Filename,
+		&i.StorageKey,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Width,
+		&i.Height,
+		&i.UploadedBy,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getFolderFile = `-- name: GetFolderFile :one
+SELECT id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at
+FROM activity_folder_files
+WHERE id = $1 AND activity_id = $2
+`
+
+type GetFolderFileParams struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+}
+
+type GetFolderFileRow struct {
+	ID               uuid.UUID `json:"id"`
+	ActivityID       uuid.UUID `json:"activity_id"`
+	StorageKey       string    `json:"storage_key"`
+	OriginalFilename string    `json:"original_filename"`
+	ContentType      string    `json:"content_type"`
+	SizeBytes        int64     `json:"size_bytes"`
+	Position         int32     `json:"position"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+func (q *Queries) GetFolderFile(ctx context.Context, arg GetFolderFileParams) (GetFolderFileRow, error) {
+	row := q.db.QueryRow(ctx, getFolderFile, arg.ID, arg.ActivityID)
+	var i GetFolderFileRow
+	err := row.Scan(
+		&i.ID,
+		&i.ActivityID,
+		&i.StorageKey,
+		&i.OriginalFilename,
+		&i.ContentType,
+		&i.SizeBytes,
+		&i.Position,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const hasActiveSectionActivities = `-- name: HasActiveSectionActivities :one
 SELECT EXISTS (
     SELECT 1 FROM activities
@@ -262,6 +652,55 @@ func (q *Queries) HasActiveSectionActivities(ctx context.Context, sectionID uuid
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listBookChapters = `-- name: ListBookChapters :many
+SELECT id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at
+FROM activity_book_chapters
+WHERE activity_id = $1
+ORDER BY position, id
+`
+
+type ListBookChaptersRow struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Title        string    `json:"title"`
+	ContentHtml  string    `json:"content_html"`
+	IsSubchapter bool      `json:"is_subchapter"`
+	Position     int32     `json:"position"`
+	Hidden       bool      `json:"hidden"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+func (q *Queries) ListBookChapters(ctx context.Context, activityID uuid.UUID) ([]ListBookChaptersRow, error) {
+	rows, err := q.db.Query(ctx, listBookChapters, activityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListBookChaptersRow{}
+	for rows.Next() {
+		var i ListBookChaptersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActivityID,
+			&i.Title,
+			&i.ContentHtml,
+			&i.IsSubchapter,
+			&i.Position,
+			&i.Hidden,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listCourseActivities = `-- name: ListCourseActivities :many
@@ -342,6 +781,80 @@ func (q *Queries) ListCourseResources(ctx context.Context, courseID uuid.UUID) (
 			&i.MimeType,
 			&i.FileSize,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCourseTextMedia = `-- name: ListCourseTextMedia :many
+SELECT tm.activity_id, tm.content_html, tm.updated_at
+FROM activity_text_media tm
+JOIN activities a ON a.id = tm.activity_id
+WHERE a.course_id = $1 AND a.deleted_at IS NULL
+`
+
+func (q *Queries) ListCourseTextMedia(ctx context.Context, courseID uuid.UUID) ([]ActivityTextMedium, error) {
+	rows, err := q.db.Query(ctx, listCourseTextMedia, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActivityTextMedium{}
+	for rows.Next() {
+		var i ActivityTextMedium
+		if err := rows.Scan(&i.ActivityID, &i.ContentHtml, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFolderFiles = `-- name: ListFolderFiles :many
+SELECT id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at
+FROM activity_folder_files
+WHERE activity_id = $1
+ORDER BY position, id
+`
+
+type ListFolderFilesRow struct {
+	ID               uuid.UUID `json:"id"`
+	ActivityID       uuid.UUID `json:"activity_id"`
+	StorageKey       string    `json:"storage_key"`
+	OriginalFilename string    `json:"original_filename"`
+	ContentType      string    `json:"content_type"`
+	SizeBytes        int64     `json:"size_bytes"`
+	Position         int32     `json:"position"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+func (q *Queries) ListFolderFiles(ctx context.Context, activityID uuid.UUID) ([]ListFolderFilesRow, error) {
+	rows, err := q.db.Query(ctx, listFolderFiles, activityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFolderFilesRow{}
+	for rows.Next() {
+		var i ListFolderFilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActivityID,
+			&i.StorageKey,
+			&i.OriginalFilename,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Position,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -436,6 +949,33 @@ func (q *Queries) ListSectionActivityIDs(ctx context.Context, sectionID uuid.UUI
 	return items, nil
 }
 
+const listStarredActivityModules = `-- name: ListStarredActivityModules :many
+SELECT module_type
+FROM user_starred_activity_modules
+WHERE user_id = $1
+ORDER BY module_type
+`
+
+func (q *Queries) ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listStarredActivityModules, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var module_type string
+		if err := rows.Scan(&module_type); err != nil {
+			return nil, err
+		}
+		items = append(items, module_type)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActivity = `-- name: LockActivity :one
 SELECT id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
 FROM activities
@@ -470,6 +1010,47 @@ func (q *Queries) LockActivity(ctx context.Context, id uuid.UUID) (LockActivityR
 		&i.Position,
 		&i.IsVisible,
 		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockBookChapter = `-- name: LockBookChapter :one
+SELECT id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at
+FROM activity_book_chapters
+WHERE id = $1 AND activity_id = $2
+FOR UPDATE
+`
+
+type LockBookChapterParams struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+}
+
+type LockBookChapterRow struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Title        string    `json:"title"`
+	ContentHtml  string    `json:"content_html"`
+	IsSubchapter bool      `json:"is_subchapter"`
+	Position     int32     `json:"position"`
+	Hidden       bool      `json:"hidden"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+func (q *Queries) LockBookChapter(ctx context.Context, arg LockBookChapterParams) (LockBookChapterRow, error) {
+	row := q.db.QueryRow(ctx, lockBookChapter, arg.ID, arg.ActivityID)
+	var i LockBookChapterRow
+	err := row.Scan(
+		&i.ID,
+		&i.ActivityID,
+		&i.Title,
+		&i.ContentHtml,
+		&i.IsSubchapter,
+		&i.Position,
+		&i.Hidden,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -514,6 +1095,44 @@ func (q *Queries) ReorderActivities(ctx context.Context, arg ReorderActivitiesPa
 	return result.RowsAffected(), nil
 }
 
+const reorderBookChapters = `-- name: ReorderBookChapters :execrows
+UPDATE activity_book_chapters
+SET position = array_position($1::uuid[], id) - 1, updated_at = NOW()
+WHERE activity_id = $2 AND id = ANY($1::uuid[])
+`
+
+type ReorderBookChaptersParams struct {
+	ChapterIds []uuid.UUID `json:"chapter_ids"`
+	ActivityID uuid.UUID   `json:"activity_id"`
+}
+
+func (q *Queries) ReorderBookChapters(ctx context.Context, arg ReorderBookChaptersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reorderBookChapters, arg.ChapterIds, arg.ActivityID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reorderFolderFiles = `-- name: ReorderFolderFiles :execrows
+UPDATE activity_folder_files
+SET position = array_position($1::uuid[], id) - 1
+WHERE activity_id = $2 AND id = ANY($1::uuid[])
+`
+
+type ReorderFolderFilesParams struct {
+	FileIds    []uuid.UUID `json:"file_ids"`
+	ActivityID uuid.UUID   `json:"activity_id"`
+}
+
+func (q *Queries) ReorderFolderFiles(ctx context.Context, arg ReorderFolderFilesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reorderFolderFiles, arg.FileIds, arg.ActivityID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const softDeleteActivity = `-- name: SoftDeleteActivity :execrows
 UPDATE activities
 SET deleted_at = NOW(), updated_at = NOW()
@@ -526,6 +1145,37 @@ func (q *Queries) SoftDeleteActivity(ctx context.Context, id uuid.UUID) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const starActivityModule = `-- name: StarActivityModule :exec
+INSERT INTO user_starred_activity_modules (user_id, module_type)
+VALUES ($1, $2)
+ON CONFLICT (user_id, module_type) DO NOTHING
+`
+
+type StarActivityModuleParams struct {
+	UserID     uuid.UUID `json:"user_id"`
+	ModuleType string    `json:"module_type"`
+}
+
+func (q *Queries) StarActivityModule(ctx context.Context, arg StarActivityModuleParams) error {
+	_, err := q.db.Exec(ctx, starActivityModule, arg.UserID, arg.ModuleType)
+	return err
+}
+
+const unstarActivityModule = `-- name: UnstarActivityModule :exec
+DELETE FROM user_starred_activity_modules
+WHERE user_id = $1 AND module_type = $2
+`
+
+type UnstarActivityModuleParams struct {
+	UserID     uuid.UUID `json:"user_id"`
+	ModuleType string    `json:"module_type"`
+}
+
+func (q *Queries) UnstarActivityModule(ctx context.Context, arg UnstarActivityModuleParams) error {
+	_, err := q.db.Exec(ctx, unstarActivityModule, arg.UserID, arg.ModuleType)
+	return err
 }
 
 const updateActivity = `-- name: UpdateActivity :one
@@ -631,6 +1281,81 @@ func (q *Queries) UpdateActivityResourceURL(ctx context.Context, arg UpdateActiv
 		&i.FileName,
 		&i.MimeType,
 		&i.FileSize,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateActivityTextMedia = `-- name: UpdateActivityTextMedia :one
+UPDATE activity_text_media
+SET content_html = $1, updated_at = NOW()
+WHERE activity_id = $2
+RETURNING activity_id, content_html, updated_at
+`
+
+type UpdateActivityTextMediaParams struct {
+	ContentHtml string    `json:"content_html"`
+	ActivityID  uuid.UUID `json:"activity_id"`
+}
+
+func (q *Queries) UpdateActivityTextMedia(ctx context.Context, arg UpdateActivityTextMediaParams) (ActivityTextMedium, error) {
+	row := q.db.QueryRow(ctx, updateActivityTextMedia, arg.ContentHtml, arg.ActivityID)
+	var i ActivityTextMedium
+	err := row.Scan(&i.ActivityID, &i.ContentHtml, &i.UpdatedAt)
+	return i, err
+}
+
+const updateBookChapter = `-- name: UpdateBookChapter :one
+UPDATE activity_book_chapters
+SET title = $1,
+    content_html = $2,
+    is_subchapter = $3,
+    hidden = $4,
+    updated_at = NOW()
+WHERE id = $5 AND activity_id = $6
+RETURNING id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at
+`
+
+type UpdateBookChapterParams struct {
+	Title        string    `json:"title"`
+	ContentHtml  string    `json:"content_html"`
+	IsSubchapter bool      `json:"is_subchapter"`
+	Hidden       bool      `json:"hidden"`
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+}
+
+type UpdateBookChapterRow struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Title        string    `json:"title"`
+	ContentHtml  string    `json:"content_html"`
+	IsSubchapter bool      `json:"is_subchapter"`
+	Position     int32     `json:"position"`
+	Hidden       bool      `json:"hidden"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpdateBookChapter(ctx context.Context, arg UpdateBookChapterParams) (UpdateBookChapterRow, error) {
+	row := q.db.QueryRow(ctx, updateBookChapter,
+		arg.Title,
+		arg.ContentHtml,
+		arg.IsSubchapter,
+		arg.Hidden,
+		arg.ID,
+		arg.ActivityID,
+	)
+	var i UpdateBookChapterRow
+	err := row.Scan(
+		&i.ID,
+		&i.ActivityID,
+		&i.Title,
+		&i.ContentHtml,
+		&i.IsSubchapter,
+		&i.Position,
+		&i.Hidden,
+		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err

@@ -1,10 +1,15 @@
+import { useState } from 'react'
 import { cn } from '../../../components/ui/cn.ts'
+import { useCourseImageSrc } from '../hooks/useCourseImageSrc.ts'
 
 export type CourseCoverVariant = 'card' | 'banner'
 
 export interface CourseCoverProps {
   readonly seed: string
   readonly code?: string
+  readonly imageUrl?: string
+  readonly isOpen?: boolean
+  readonly alt?: string
   readonly variant?: CourseCoverVariant
   readonly className?: string
 }
@@ -15,12 +20,14 @@ interface CoverTone {
   readonly secondary: string
 }
 
+const DEFAULT_TONE: CoverTone = {
+  bg: 'var(--color-activity-page-bg)',
+  primary: 'var(--color-primary)',
+  secondary: 'var(--color-accent)',
+}
+
 const COVER_TONES: readonly CoverTone[] = [
-  {
-    bg: 'var(--color-activity-page-bg)',
-    primary: 'var(--color-primary)',
-    secondary: 'var(--color-accent)',
-  },
+  DEFAULT_TONE,
   {
     bg: 'var(--color-activity-assignment-bg)',
     primary: 'var(--color-activity-assignment-fg)',
@@ -248,31 +255,48 @@ function PatternArt({ pattern, tone }: { readonly pattern: number; readonly tone
 export function CourseCover({
   seed,
   code,
+  imageUrl,
+  isOpen = true,
+  alt = '',
   variant = 'card',
   className,
 }: CourseCoverProps) {
   const hash = hashSeed(seed)
   const pattern = hash % PATTERN_COUNT
-  const tone = COVER_TONES[(hash >>> 4) % COVER_TONES.length] ?? COVER_TONES[0]!
+  const tone = COVER_TONES[(hash >>> 4) % COVER_TONES.length] ?? DEFAULT_TONE
+  const resolvedSrc = useCourseImageSrc(imageUrl, isOpen)
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const showImage = resolvedSrc !== undefined && failedSrc !== resolvedSrc
 
   return (
     <div
       className={cn(
         'relative w-full overflow-hidden border-b border-border select-none',
-        variant === 'banner' ? 'h-24 sm:h-28' : 'h-28',
+        variant === 'banner' ? 'h-32 sm:h-40' : 'h-32',
         className,
       )}
       style={{ backgroundColor: tone.bg }}
     >
-      <svg
-        viewBox="0 0 400 140"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        focusable="false"
-        className="h-full w-full"
-      >
-        <PatternArt pattern={pattern} tone={tone} />
-      </svg>
+      {showImage ? (
+        <img
+          src={resolvedSrc}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailedSrc(resolvedSrc)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <svg
+          viewBox="0 0 400 140"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+          focusable="false"
+          className="h-full w-full"
+        >
+          <PatternArt pattern={pattern} tone={tone} />
+        </svg>
+      )}
 
       {code !== undefined && code !== '' && (
         <span

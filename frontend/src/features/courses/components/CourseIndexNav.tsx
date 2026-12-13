@@ -147,10 +147,14 @@ export function CourseIndexNav({
                         <ul className="ms-3 space-y-0.5 border-s border-border ps-2.5 pb-1">
                           {sectionActivities.map((activity) => {
                             const isCurrent = activity.id === activeActivityId
+                            const target =
+                              activity.kind === 'text_media'
+                                ? `${courseHomePath}#activity-${encodeURIComponent(activity.id)}`
+                                : activityRoute(activity)
                             return (
                               <li key={activity.id}>
                                 <Link
-                                  to={activityRoute(activity)}
+                                  to={target}
                                   onClick={onNavigate}
                                   aria-current={isCurrent ? 'page' : undefined}
                                   className={cn(

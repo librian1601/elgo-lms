@@ -2,6 +2,9 @@ import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { EMPTY_QUIZ_SETTINGS, toCreateQuiz } from '../../quizzes/utils/quizDraft.ts'
 import type { QuizSettingsDraft } from '../../quizzes/utils/quizDraft.ts'
 import type { ActivityChange, NewActivityInput } from '../hooks/useActivityQueries.ts'
+import { parseChoiceOptionsDraft } from '../choice/guards.ts'
+import type { Choice, ChoiceOptionDraft, ChoiceShowResults } from '../choice/types.ts'
+import type { Forum, ForumType } from '../forum/types.ts'
 import type {
   ActivityDetail,
   AssignmentDetail,
@@ -10,11 +13,13 @@ import type {
 } from '../types.ts'
 import {
   BYTES_PER_MB,
+  formatBytes,
   invalidField,
   MAX_UPLOAD_BYTES,
   parseDecimal,
   toLocalInput,
 } from './format.ts'
+import { effectiveFolderPerFileLimit } from './folderFiles.ts'
 
 function resolveLocale(locale?: SiteLocale): SiteLocale {
   if (locale !== undefined) {
@@ -26,7 +31,25 @@ function resolveLocale(locale?: SiteLocale): SiteLocale {
   return 'id'
 }
 
-export type DraftType = 'file' | 'url' | 'page' | 'assignment' | 'quiz'
+export type DraftType =
+  | 'file'
+  | 'url'
+  | 'page'
+  | 'assignment'
+  | 'quiz'
+  | 'text_media'
+  | 'folder'
+  | 'book'
+  | 'forum'
+  | 'choice'
+  | 'attendance'
+
+const NO_STAGED_FILES: readonly File[] = Object.freeze([])
+
+const DEFAULT_CHOICE_OPTIONS: readonly ChoiceOptionDraft[] = Object.freeze([
+  { key: 'opt-default-1', label: '', maxAnswers: '' },
+  { key: 'opt-default-2', label: '', maxAnswers: '' },
+])
 
 /** What the activity form holds, for every type. Inputs keep their text. */
 export interface ActivityDraft {
@@ -36,6 +59,8 @@ export interface ActivityDraft {
   readonly isVisible: boolean
   readonly url: string
   readonly file: File | null
+  /** Initial files staged while creating a Folder resource. */
+  readonly folderFiles: readonly File[]
   readonly contentFormat: ContentFormat
   readonly body: string
   readonly instructions: string
@@ -45,6 +70,17 @@ export interface ActivityDraft {
   readonly allowLate: boolean
   readonly lateCutoffAt: string
   readonly maxFileMb: string
+  /** Forum settings (general discussion vs. course announcements). */
+  readonly forumType: ForumType
+  readonly allowStudentThreads: boolean
+  /** Choice settings and editable options list. */
+  readonly choiceOptions: readonly ChoiceOptionDraft[]
+  readonly choiceAllowUpdate: boolean
+  readonly choiceAllowMultiple: boolean
+  readonly choiceShowResults: ChoiceShowResults
+  readonly choiceShowNames: boolean
+  readonly choiceOpenAt: string
+  readonly choiceCloseAt: string
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -56,6 +92,7 @@ export const EMPTY_DRAFT: ActivityDraft = {
   isVisible: true,
   url: '',
   file: null,
+  folderFiles: NO_STAGED_FILES,
   // New pages are written in the rich text editor; Markdown is kept for
   // pages written before it.
   contentFormat: 'html',
@@ -67,14 +104,35 @@ export const EMPTY_DRAFT: ActivityDraft = {
   allowLate: true,
   lateCutoffAt: '',
   maxFileMb: '10',
+  forumType: 'general',
+  allowStudentThreads: true,
+  choiceOptions: DEFAULT_CHOICE_OPTIONS,
+  choiceAllowUpdate: true,
+  choiceAllowMultiple: false,
+  choiceShowResults: 'after_answer',
+  choiceShowNames: false,
+  choiceOpenAt: '',
+  choiceCloseAt: '',
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
 const toMbInput = (bytes: number): string => String(Math.round((bytes / BYTES_PER_MB) * 100) / 100)
 
 export function draftFromActivity(activity: ActivityDetail): ActivityDraft {
-  const type =
-    activity.kind === 'page' ? 'page' : activity.resource?.resource_type === 'url' ? 'url' : 'file'
+  const type: DraftType =
+    activity.kind === 'page'
+      ? 'page'
+      : activity.kind === 'text_media'
+        ? 'text_media'
+        : activity.kind === 'folder'
+          ? 'folder'
+          : activity.kind === 'book'
+            ? 'book'
+            : activity.kind === 'attendance'
+              ? 'attendance'
+              : activity.resource?.resource_type === 'url'
+                ? 'url'
+                : 'file'
   return {
     ...EMPTY_DRAFT,
     type,
@@ -82,8 +140,12 @@ export function draftFromActivity(activity: ActivityDetail): ActivityDraft {
     summary: activity.summary,
     isVisible: activity.is_visible,
     url: activity.resource?.external_url ?? '',
-    contentFormat: activity.page?.content_format ?? 'markdown',
-    body: activity.page?.body ?? '',
+    contentFormat:
+      activity.kind === 'text_media' ? 'html' : (activity.page?.content_format ?? 'markdown'),
+    body:
+      activity.kind === 'text_media'
+        ? (activity.text_media?.content_html ?? '')
+        : (activity.page?.body ?? ''),
   }
 }
 
@@ -102,6 +164,85 @@ export function draftFromAssignment(assignment: AssignmentDetail): ActivityDraft
     lateCutoffAt: toLocalInput(assignment.late_cutoff_at),
     maxFileMb: toMbInput(assignment.max_file_size_bytes),
   }
+}
+
+export function draftFromForum(forum: Forum): ActivityDraft {
+  return {
+    ...EMPTY_DRAFT,
+    type: 'forum',
+    title: forum.activity.title,
+    summary: forum.activity.summary,
+    isVisible: forum.activity.is_visible,
+    forumType: forum.forum_type,
+    allowStudentThreads: forum.allow_student_threads,
+  }
+}
+
+export function draftFromChoice(choice: Choice): ActivityDraft {
+  return {
+    ...EMPTY_DRAFT,
+    type: 'choice',
+    title: choice.activity.title,
+    summary: choice.activity.summary,
+    isVisible: choice.activity.is_visible,
+    choiceAllowUpdate: choice.allow_update,
+    choiceAllowMultiple: choice.allow_multiple,
+    choiceShowResults: choice.show_results,
+    choiceShowNames: choice.show_names,
+    choiceOpenAt: toLocalInput(choice.open_at ?? undefined),
+    choiceCloseAt: toLocalInput(choice.close_at ?? undefined),
+    choiceOptions:
+      choice.options.length >= 2
+        ? choice.options.map((opt) => ({
+            key: opt.id,
+            id: opt.id,
+            label: opt.label,
+            maxAnswers:
+              opt.max_answers !== null && opt.max_answers !== undefined
+                ? String(opt.max_answers)
+                : '',
+          }))
+        : DEFAULT_CHOICE_OPTIONS,
+  }
+}
+
+function validateChoiceFields(draft: ActivityDraft, locale: SiteLocale) {
+  const isEn = locale === 'en'
+  const parsed = parseChoiceOptionsDraft(draft.choiceOptions)
+  if (!parsed.ok) {
+    if (parsed.problem.kind === 'min_options') {
+      throw invalidField(
+        'options',
+        isEn ? 'Provide at least 2 choice options.' : 'Sediakan minimal 2 opsi pilihan.',
+      )
+    }
+    const number = parsed.problem.index + 1
+    if (parsed.problem.kind === 'empty_label') {
+      throw invalidField(
+        `options[${parsed.problem.index}].label`,
+        isEn
+          ? `Label for option #${number} is required.`
+          : `Label opsi ke-${number} wajib diisi.`,
+      )
+    }
+    throw invalidField(
+      `options[${parsed.problem.index}].max_answers`,
+      isEn
+        ? `Capacity limit for option #${number} must be a whole number of at least 1.`
+        : `Kuota opsi ke-${number} harus berupa bilangan bulat minimal 1.`,
+    )
+  }
+  if (draft.choiceOpenAt !== '' && draft.choiceCloseAt !== '') {
+    if (new Date(draft.choiceCloseAt).getTime() <= new Date(draft.choiceOpenAt).getTime()) {
+      throw invalidField(
+        'close_at',
+        isEn
+          ? 'Closing time must be later than opening time.'
+          : 'Waktu tutup harus lebih lambat daripada waktu buka.',
+      )
+    }
+  }
+  return parsed.items
 }
 
 function parseMaxScore(input: string, locale?: SiteLocale): number {
@@ -133,7 +274,11 @@ function parseMaxFileBytes(input: string, locale?: SiteLocale): number {
 
 const toIso = (local: string): string => new Date(local).toISOString()
 
-export function toNewActivity(draft: ActivityDraft, locale?: SiteLocale): NewActivityInput {
+export function toNewActivity(
+  draft: ActivityDraft,
+  locale?: SiteLocale,
+  courseMaxUploadBytes?: number,
+): NewActivityInput {
   const active = resolveLocale(locale)
   const isEn = active === 'en'
   const base = { title: draft.title, summary: draft.summary, is_visible: draft.isVisible }
@@ -146,10 +291,14 @@ export function toNewActivity(draft: ActivityDraft, locale?: SiteLocale): NewAct
           isEn ? 'Select a file to upload.' : 'Pilih file yang akan diunggah.',
         )
       }
-      if (draft.file.size > MAX_UPLOAD_BYTES) {
+      const limit = effectiveFolderPerFileLimit(courseMaxUploadBytes)
+      if (draft.file.size > limit) {
+        const formatted = formatBytes(limit, active)
         throw invalidField(
           'file',
-          isEn ? 'Maximum file size is 25 MB.' : 'Ukuran file maksimal 25 MB.',
+          isEn
+            ? `Maximum file size is ${formatted}.`
+            : `Ukuran file maksimal ${formatted}.`,
         )
       }
       return { type: 'file', body: { ...base, file: draft.file } }
@@ -160,6 +309,21 @@ export function toNewActivity(draft: ActivityDraft, locale?: SiteLocale): NewAct
       return {
         type: 'json',
         body: { ...base, kind: 'page', content_format: draft.contentFormat, body: draft.body },
+      }
+    case 'text_media':
+      return {
+        type: 'json',
+        body: { ...base, kind: 'text_media', body: draft.body },
+      }
+    case 'folder':
+      return {
+        type: 'json',
+        body: { ...base, kind: 'folder' },
+      }
+    case 'book':
+      return {
+        type: 'json',
+        body: { ...base, kind: 'book' },
       }
     case 'assignment':
       return {
@@ -181,6 +345,37 @@ export function toNewActivity(draft: ActivityDraft, locale?: SiteLocale): NewAct
       }
     case 'quiz':
       return { type: 'quiz', body: toCreateQuiz(base, draft.quiz) }
+    case 'forum':
+      return {
+        type: 'forum',
+        body: {
+          ...base,
+          forum_type: draft.forumType,
+          allow_student_threads:
+            draft.forumType === 'announcements' ? false : draft.allowStudentThreads,
+        },
+      }
+    case 'choice': {
+      const options = validateChoiceFields(draft, active)
+      return {
+        type: 'choice',
+        body: {
+          ...base,
+          allow_update: draft.choiceAllowUpdate,
+          allow_multiple: draft.choiceAllowMultiple,
+          show_results: draft.choiceShowResults,
+          show_names: draft.choiceShowNames,
+          open_at: draft.choiceOpenAt !== '' ? toIso(draft.choiceOpenAt) : null,
+          close_at: draft.choiceCloseAt !== '' ? toIso(draft.choiceCloseAt) : null,
+          options: options.map(({ label, max_answers }) => ({ label, max_answers })),
+        },
+      }
+    }
+    case 'attendance':
+      return {
+        type: 'attendance',
+        body: base,
+      }
   }
 }
 
@@ -225,6 +420,51 @@ export function toActivityChange(
     }
   }
 
+  if (draft.type === 'forum') {
+    return {
+      type: 'forum',
+      id,
+      body: {
+        ...base,
+        forum_type: draft.forumType,
+        allow_student_threads:
+          draft.forumType === 'announcements' ? false : draft.allowStudentThreads,
+      },
+    }
+  }
+
+  if (draft.type === 'choice') {
+    const options = validateChoiceFields(draft, active)
+    const openAt = changedTime(draft.choiceOpenAt, original.choiceOpenAt)
+    const closeAt = changedTime(draft.choiceCloseAt, original.choiceCloseAt)
+    return {
+      type: 'choice',
+      id,
+      body: {
+        ...base,
+        allow_update: draft.choiceAllowUpdate,
+        allow_multiple: draft.choiceAllowMultiple,
+        show_results: draft.choiceShowResults,
+        show_names: draft.choiceShowNames,
+        ...(openAt !== undefined ? { open_at: openAt } : {}),
+        ...(closeAt !== undefined ? { close_at: closeAt } : {}),
+        options: options.map((opt) => ({
+          ...(opt.id !== undefined ? { id: opt.id } : {}),
+          label: opt.label,
+          max_answers: opt.max_answers,
+        })),
+      },
+    }
+  }
+
+  if (draft.type === 'attendance') {
+    return {
+      type: 'attendance',
+      id,
+      body: base,
+    }
+  }
+
   return {
     type: 'activity',
     id,
@@ -234,6 +474,7 @@ export function toActivityChange(
       ...(draft.type === 'page'
         ? { content_format: draft.contentFormat, body: draft.body }
         : {}),
+      ...(draft.type === 'text_media' ? { body: draft.body } : {}),
     },
   }
 }

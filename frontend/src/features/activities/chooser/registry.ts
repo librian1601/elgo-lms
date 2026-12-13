@@ -1,0 +1,42 @@
+import {
+  BookMarked,
+  BookOpenText,
+  CalendarCheck2,
+  ClipboardList,
+  FileImage,
+  FileText,
+  FolderOpen,
+  Link2,
+  ListChecks,
+  MessagesSquare,
+  Vote,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import type { ActivityModuleKey, ActivityToneToken } from './chooserLogic.ts'
+
+export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = {
+  page: 'bg-activity-page-bg text-activity-page-fg',
+  resource: 'bg-activity-resource-bg text-activity-resource-fg',
+  assignment: 'bg-activity-assignment-bg text-activity-assignment-fg',
+  quiz: 'bg-activity-quiz-bg text-activity-quiz-fg',
+  text_media: 'bg-activity-text-media-bg text-activity-text-media-fg',
+  folder: 'bg-activity-folder-bg text-activity-folder-fg',
+  book: 'bg-activity-book-bg text-activity-book-fg',
+  forum: 'bg-activity-forum-bg text-activity-forum-fg',
+  choice: 'bg-activity-choice-bg text-activity-choice-fg',
+  attendance: 'bg-activity-attendance-bg text-activity-attendance-fg',
+}
+
+export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
+  assignment: ClipboardList,
+  quiz: ListChecks,
+  file: FileText,
+  page: BookOpenText,
+  url: Link2,
+  text_media: FileImage,
+  folder: FolderOpen,
+  book: BookMarked,
+  forum: MessagesSquare,
+  choice: Vote,
+  attendance: CalendarCheck2,
+}

@@ -127,3 +127,138 @@ WHERE section_id = @section_id AND deleted_at IS NULL AND position > @removed_po
 UPDATE activities
 SET position = array_position(@activity_ids::uuid[], id) - 1, updated_at = NOW()
 WHERE section_id = @section_id AND deleted_at IS NULL AND id = ANY(@activity_ids::uuid[]);
+
+-- name: ListStarredActivityModules :many
+SELECT module_type
+FROM user_starred_activity_modules
+WHERE user_id = @user_id
+ORDER BY module_type;
+
+-- name: StarActivityModule :exec
+INSERT INTO user_starred_activity_modules (user_id, module_type)
+VALUES (@user_id, @module_type)
+ON CONFLICT (user_id, module_type) DO NOTHING;
+
+-- name: UnstarActivityModule :exec
+DELETE FROM user_starred_activity_modules
+WHERE user_id = @user_id AND module_type = @module_type;
+
+-- ---- Text and Media Area ----
+
+-- name: CreateActivityTextMedia :one
+INSERT INTO activity_text_media (activity_id, content_html)
+VALUES (@activity_id, @content_html)
+RETURNING activity_id, content_html, updated_at;
+
+-- name: GetActivityTextMedia :one
+SELECT activity_id, content_html, updated_at
+FROM activity_text_media
+WHERE activity_id = @activity_id;
+
+-- name: ListCourseTextMedia :many
+SELECT tm.activity_id, tm.content_html, tm.updated_at
+FROM activity_text_media tm
+JOIN activities a ON a.id = tm.activity_id
+WHERE a.course_id = @course_id AND a.deleted_at IS NULL;
+
+-- name: UpdateActivityTextMedia :one
+UPDATE activity_text_media
+SET content_html = @content_html, updated_at = NOW()
+WHERE activity_id = @activity_id
+RETURNING activity_id, content_html, updated_at;
+
+-- ---- Folder Files ----
+
+-- name: CreateFolderFile :one
+INSERT INTO activity_folder_files (id, activity_id, storage_key, original_filename, content_type, size_bytes, position)
+VALUES (
+    @id, @activity_id, @storage_key, @original_filename, @content_type, @size_bytes,
+    (SELECT COALESCE(MAX(f.position) + 1, 0) FROM activity_folder_files f WHERE f.activity_id = @activity_id)
+)
+RETURNING id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at;
+
+-- name: ListFolderFiles :many
+SELECT id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at
+FROM activity_folder_files
+WHERE activity_id = @activity_id
+ORDER BY position, id;
+
+-- name: GetFolderFile :one
+SELECT id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at
+FROM activity_folder_files
+WHERE id = @id AND activity_id = @activity_id;
+
+-- name: DeleteFolderFile :one
+DELETE FROM activity_folder_files
+WHERE id = @id AND activity_id = @activity_id
+RETURNING id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at;
+
+-- name: CloseFolderFileGap :exec
+UPDATE activity_folder_files
+SET position = position - 1
+WHERE activity_id = @activity_id AND position > @removed_position;
+
+-- name: ReorderFolderFiles :execrows
+UPDATE activity_folder_files
+SET position = array_position(@file_ids::uuid[], id) - 1
+WHERE activity_id = @activity_id AND id = ANY(@file_ids::uuid[]);
+
+-- ---- Book Chapters ----
+
+-- name: CreateBookChapter :one
+INSERT INTO activity_book_chapters (id, activity_id, title, content_html, is_subchapter, position, hidden)
+VALUES (
+    @id, @activity_id, @title, @content_html, @is_subchapter,
+    (SELECT COALESCE(MAX(c.position) + 1, 0) FROM activity_book_chapters c WHERE c.activity_id = @activity_id),
+    @hidden
+)
+RETURNING id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at;
+
+-- name: ListBookChapters :many
+SELECT id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at
+FROM activity_book_chapters
+WHERE activity_id = @activity_id
+ORDER BY position, id;
+
+-- name: LockBookChapter :one
+SELECT id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at
+FROM activity_book_chapters
+WHERE id = @id AND activity_id = @activity_id
+FOR UPDATE;
+
+-- name: UpdateBookChapter :one
+UPDATE activity_book_chapters
+SET title = @title,
+    content_html = @content_html,
+    is_subchapter = @is_subchapter,
+    hidden = @hidden,
+    updated_at = NOW()
+WHERE id = @id AND activity_id = @activity_id
+RETURNING id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at;
+
+-- name: DeleteBookChapter :one
+DELETE FROM activity_book_chapters
+WHERE id = @id AND activity_id = @activity_id
+RETURNING id, activity_id, title, content_html, is_subchapter, position, hidden, created_at, updated_at;
+
+-- name: CloseBookChapterGap :exec
+UPDATE activity_book_chapters
+SET position = position - 1, updated_at = NOW()
+WHERE activity_id = @activity_id AND position > @removed_position;
+
+-- name: ReorderBookChapters :execrows
+UPDATE activity_book_chapters
+SET position = array_position(@chapter_ids::uuid[], id) - 1, updated_at = NOW()
+WHERE activity_id = @activity_id AND id = ANY(@chapter_ids::uuid[]);
+
+-- ---- Safe Inline Course Media ----
+
+-- name: CreateCourseMedia :one
+INSERT INTO course_media (id, course_id, filename, storage_key, content_type, size_bytes, width, height, uploaded_by)
+VALUES (@id, @course_id, @filename, @storage_key, @content_type, @size_bytes, @width, @height, @uploaded_by)
+RETURNING id, course_id, filename, storage_key, content_type, size_bytes, width, height, uploaded_by, created_at;
+
+-- name: GetCourseMediaByFilename :one
+SELECT id, course_id, filename, storage_key, content_type, size_bytes, width, height, uploaded_by, created_at
+FROM course_media
+WHERE filename = @filename;

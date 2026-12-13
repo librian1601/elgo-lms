@@ -1,13 +1,16 @@
 package course
 
 import (
+	"fmt"
 	"math"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	htmlpolicy "github.com/librian1601/elgo-lms/backend/internal/platform/sanitize"
 )
 
 const (
@@ -15,14 +18,22 @@ const (
 	maxSlugLen        = 100
 	maxDescriptionLen = 5000
 	maxCodeLen        = 50
+	maxIDNumberLen    = 100
 	maxShortNameLen   = 100
-	maxSummaryLen     = 10000
+	maxSummaryBytes   = 32 << 10
+	maxSectionSummary = 10000
 	maxKeyLen         = 128
 	maxSearchLen      = 100
 	maxPageSize       = 100
+	maxCourseTags     = 30
+	maxCourseTagLen   = 50
 )
 
-var slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+var (
+	slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	// emptyHTML matches what a rich-text editor emits when cleared.
+	emptyHTML = regexp.MustCompile(`^(?:\s|<p>(?:\s|<br\s*/?>)*</p>)*$`)
+)
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
@@ -58,6 +69,34 @@ func prose(field, value string, maxLen int) error {
 	return nil
 }
 
+// normalizeSummary sanitizes untrusted HTML via platform/sanitize and treats
+// empty rich-text editor markup as an empty string while preserving plain text
+// and legacy Markdown safely.
+func normalizeSummary(raw string) (string, error) {
+	if !validText(raw) {
+		return "", apperr.Invalid("summary", "contains invalid characters")
+	}
+	if len(raw) > maxSummaryBytes*2 {
+		return "", apperr.Invalid("summary", "is too long")
+	}
+	clean := strings.TrimSpace(htmlpolicy.HTML(raw))
+	if emptyHTML.MatchString(clean) {
+		return "", nil
+	}
+	if len(clean) > maxSummaryBytes {
+		return "", apperr.Invalid("summary", "is too long")
+	}
+	return clean, nil
+}
+
+func storedTime(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	utc := t.UTC().Truncate(time.Microsecond)
+	return &utc
+}
+
 func normalizeCategory(category Category) (Category, error) {
 	var err error
 	if category.Name, err = line("name", category.Name, 1, maxNameLen); err != nil {
@@ -78,22 +117,68 @@ func normalizeCourse(course Course) (Course, error) {
 	if course.Code, err = line("code", course.Code, 1, maxCodeLen); err != nil {
 		return Course{}, err
 	}
+	if course.IDNumber != nil {
+		idNum, idErr := line("id_number", *course.IDNumber, 0, maxIDNumberLen)
+		if idErr != nil {
+			return Course{}, idErr
+		}
+		course.IDNumber = nil
+		if idNum != "" {
+			course.IDNumber = &idNum
+		}
+	}
 	if course.Title, err = line("title", course.Title, 1, maxNameLen); err != nil {
 		return Course{}, err
 	}
 	if course.ShortName, err = line("short_name", course.ShortName, 0, maxShortNameLen); err != nil {
 		return Course{}, err
 	}
-	if err := prose("summary", course.Summary, maxSummaryLen); err != nil {
+	if course.Summary, err = normalizeSummary(course.Summary); err != nil {
 		return Course{}, err
 	}
 	if course.Visibility != VisibilityPublic && course.Visibility != VisibilityPrivate {
 		return Course{}, apperr.Invalid("visibility", "must be public or private")
 	}
+	course.StartDate = storedTime(course.StartDate)
+	course.EndDate = storedTime(course.EndDate)
+	if course.StartDate != nil && course.EndDate != nil && !course.EndDate.After(*course.StartDate) {
+		return Course{}, apperr.Invalid("end_date", "must be after start_date")
+	}
+	switch course.CourseFormat {
+	case FormatTopics, FormatWeekly, FormatSingleActivity:
+	default:
+		return Course{}, apperr.Invalid("course_format", "must be topics, weekly or single_activity")
+	}
+	switch course.HiddenSections {
+	case HiddenSectionsCollapsed, HiddenSectionsInvisible:
+	default:
+		return Course{}, apperr.Invalid("hidden_sections", "must be collapsed or invisible")
+	}
+	switch course.CourseLayout {
+	case LayoutAllSections, LayoutOneSectionPerPage:
+	default:
+		return Course{}, apperr.Invalid("course_layout", "must be all_sections or one_section_per_page")
+	}
+	switch course.ForceLanguage {
+	case ForceLanguageNone, ForceLanguageID, ForceLanguageEN:
+	default:
+		return Course{}, apperr.Invalid("force_language", "must be empty, id or en")
+	}
+	if course.AnnouncementsCount < 0 || course.AnnouncementsCount > MaxAnnouncementsCount {
+		return Course{}, apperr.Invalid("announcements_count", "must be between 0 and 10")
+	}
+	if course.MaxUploadBytes <= 0 || course.MaxUploadBytes > SiteMaxUploadBytes {
+		return Course{}, apperr.Invalid("max_upload_bytes", "must be between 1 byte and 25 MiB")
+	}
+	switch course.GroupMode {
+	case GroupModeNone, GroupModeSeparate, GroupModeVisible:
+	default:
+		return Course{}, apperr.Invalid("group_mode", "must be none, separate or visible")
+	}
 	if course.EnrollmentKey != nil {
-		key, err := line("enrollment_key", *course.EnrollmentKey, 0, maxKeyLen)
-		if err != nil {
-			return Course{}, err
+		key, keyErr := line("enrollment_key", *course.EnrollmentKey, 0, maxKeyLen)
+		if keyErr != nil {
+			return Course{}, keyErr
 		}
 		// An empty key means no key.
 		course.EnrollmentKey = nil
@@ -104,12 +189,38 @@ func normalizeCourse(course Course) (Course, error) {
 	return course, nil
 }
 
+// normalizeCourseTags trims tags, collapses internal spaces, drops blanks and
+// case-insensitive duplicates, and preserves first-entered spelling and order.
+func normalizeCourseTags(tags []string) ([]string, error) {
+	out := make([]string, 0, len(tags))
+	seen := make(map[string]bool, len(tags))
+	for _, raw := range tags {
+		tag := strings.Join(strings.Fields(raw), " ")
+		if tag == "" {
+			continue
+		}
+		if !validText(tag) || strings.ContainsFunc(tag, unicode.IsControl) ||
+			utf8.RuneCountInString(tag) > maxCourseTagLen {
+			return nil, apperr.Invalid("tags", fmt.Sprintf("each tag must be one line of at most %d characters", maxCourseTagLen))
+		}
+		key := strings.ToLower(tag)
+		if !seen[key] {
+			seen[key] = true
+			out = append(out, tag)
+		}
+	}
+	if len(out) > maxCourseTags {
+		return nil, apperr.Invalid("tags", fmt.Sprintf("must list at most %d tags", maxCourseTags))
+	}
+	return out, nil
+}
+
 func normalizeSection(section Section) (Section, error) {
 	var err error
 	if section.Title, err = line("title", section.Title, 1, maxNameLen); err != nil {
 		return Section{}, err
 	}
-	if err := prose("summary", section.Summary, maxSummaryLen); err != nil {
+	if err := prose("summary", section.Summary, maxSectionSummary); err != nil {
 		return Section{}, err
 	}
 	return section, nil

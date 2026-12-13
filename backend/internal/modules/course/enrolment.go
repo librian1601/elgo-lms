@@ -163,7 +163,7 @@ func (s *Service) SelfEnrol(ctx context.Context, userID, courseID uuid.UUID, key
 }
 
 func checkSelfEnrol(course Course, key string) error {
-	if course.Status != StatusPublished || !course.SelfEnrolEnabled {
+	if course.Status != StatusPublished || !course.Visible || !course.SelfEnrolEnabled {
 		return fmt.Errorf("self enrolment is closed: %w", apperr.ErrForbidden)
 	}
 	// Stored keys are trimmed, so a pasted key with stray spaces still matches.

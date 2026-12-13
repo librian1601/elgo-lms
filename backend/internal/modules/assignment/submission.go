@@ -77,6 +77,15 @@ func (s *Service) Submit(ctx context.Context, userID, assignmentID uuid.UUID, wo
 	if err = checkWork(found.Settings, work); err != nil {
 		return SubmissionDetail{}, err
 	}
+	if work.File != nil {
+		courseLimit, limitErr := s.courseMaxUploadBytes(ctx, found.Activity.CourseID)
+		if limitErr != nil {
+			return SubmissionDetail{}, fmt.Errorf("assignment.Submit: %w", limitErr)
+		}
+		if work.File.Size > courseLimit {
+			return SubmissionDetail{}, apperr.Invalid("file", "is larger than this course allows")
+		}
+	}
 
 	submission := Submission{AssignmentID: assignmentID, UserID: userID}
 	if strings.TrimSpace(work.Text) != "" {

@@ -25,14 +25,30 @@ const (
 // apperr sentinels.
 type Repository struct {
 	queries
-	pool *pgxpool.Pool
+	pool     *pgxpool.Pool
+	registry *Registry
 }
 
 var _ Store = (*Repository)(nil)
 
-// NewRepository creates a Repository on pool.
+// NewRepository creates a Repository on pool using DefaultRegistry.
 func NewRepository(pool *pgxpool.Pool) *Repository {
-	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool}
+	return NewRepositoryWithRegistry(pool, DefaultRegistry())
+}
+
+// NewRepositoryWithRegistry creates a Repository validated against registry.
+func NewRepositoryWithRegistry(pool *pgxpool.Pool, registry *Registry) *Repository {
+	if registry == nil {
+		registry = DefaultRegistry()
+	}
+	return &Repository{queries: queries{q: sqlcdb.New(pool)}, pool: pool, registry: registry}
+}
+
+func (r *Repository) activeRegistry() *Registry {
+	if r == nil || r.registry == nil {
+		return DefaultRegistry()
+	}
+	return r.registry
 }
 
 // InTx runs fn in one transaction. A nil result means it was committed. fn must
@@ -64,11 +80,14 @@ func (r *Repository) SectionActivityIDs(ctx context.Context, tx pgx.Tx, sectionI
 // checks the permission and that the section exists, writes the detail rows in
 // the same transaction and announces the activity after committing.
 func (r *Repository) CreateInTx(ctx context.Context, tx pgx.Tx, activity Activity) (Activity, error) {
+	if !r.activeRegistry().IsKindAvailable(activity.Kind) {
+		return Activity{}, apperr.Invalid("kind", "activity kind is not registered or available")
+	}
 	activity, err := normalizeActivity(activity)
 	if err != nil {
 		return Activity{}, err
 	}
-	created, err := insert(ctx, queries{q: sqlcdb.New(tx)}, activity, nil, nil)
+	created, err := insert(ctx, queries{q: sqlcdb.New(tx)}, activity, nil, nil, nil)
 	return created.Activity, err
 }
 
@@ -256,4 +275,192 @@ func (s queries) ReorderActivities(ctx context.Context, sectionID uuid.UUID, act
 		err = apperr.ErrConflict
 	}
 	return translate("ReorderActivities", err)
+}
+
+func (s queries) ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := s.q.ListStarredActivityModules(ctx, userID)
+	if err != nil {
+		return nil, translate("ListStarredActivityModules", err)
+	}
+	return rows, nil
+}
+
+func (s queries) StarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error {
+	return translate("StarActivityModule", s.q.StarActivityModule(ctx, sqlcdb.StarActivityModuleParams{
+		UserID: userID, ModuleType: moduleType,
+	}))
+}
+
+func (s queries) UnstarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error {
+	return translate("UnstarActivityModule", s.q.UnstarActivityModule(ctx, sqlcdb.UnstarActivityModuleParams{
+		UserID: userID, ModuleType: moduleType,
+	}))
+}
+
+// ---- text_media ----
+
+func textMediaFrom(row sqlcdb.ActivityTextMedium) TextMedia {
+	return TextMedia{ActivityID: row.ActivityID, ContentHTML: row.ContentHtml, UpdatedAt: row.UpdatedAt}
+}
+
+func (s queries) CreateTextMedia(ctx context.Context, tm TextMedia) (TextMedia, error) {
+	row, err := s.q.CreateActivityTextMedia(ctx, sqlcdb.CreateActivityTextMediaParams{
+		ActivityID: tm.ActivityID, ContentHtml: tm.ContentHTML,
+	})
+	return textMediaFrom(row), translate("CreateTextMedia", err)
+}
+
+func (s queries) GetTextMedia(ctx context.Context, activityID uuid.UUID) (TextMedia, error) {
+	row, err := s.q.GetActivityTextMedia(ctx, activityID)
+	return textMediaFrom(row), translate("GetTextMedia", err)
+}
+
+func (s queries) ListCourseTextMedia(ctx context.Context, courseID uuid.UUID) ([]TextMedia, error) {
+	rows, err := s.q.ListCourseTextMedia(ctx, courseID)
+	if err != nil {
+		return nil, translate("ListCourseTextMedia", err)
+	}
+	out := make([]TextMedia, len(rows))
+	for i, row := range rows {
+		out[i] = textMediaFrom(row)
+	}
+	return out, nil
+}
+
+func (s queries) UpdateTextMedia(ctx context.Context, tm TextMedia) (TextMedia, error) {
+	row, err := s.q.UpdateActivityTextMedia(ctx, sqlcdb.UpdateActivityTextMediaParams{
+		ActivityID: tm.ActivityID, ContentHtml: tm.ContentHTML,
+	})
+	return textMediaFrom(row), translate("UpdateTextMedia", err)
+}
+
+// ---- folder files ----
+
+func (s queries) LockFolder(ctx context.Context, activityID uuid.UUID) error {
+	return translate("LockFolder", s.q.LockSectionActivities(ctx, "activity.folder:"+activityID.String()))
+}
+
+func (s queries) CreateFolderFile(ctx context.Context, file FolderFile) (FolderFile, error) {
+	row, err := s.q.CreateFolderFile(ctx, sqlcdb.CreateFolderFileParams{
+		ID: file.ID, ActivityID: file.ActivityID, StorageKey: file.StorageKey,
+		OriginalFilename: file.OriginalFilename, ContentType: file.ContentType, SizeBytes: file.SizeBytes,
+	})
+	return FolderFile(row), translate("CreateFolderFile", err)
+}
+
+func (s queries) ListFolderFiles(ctx context.Context, activityID uuid.UUID) ([]FolderFile, error) {
+	rows, err := s.q.ListFolderFiles(ctx, activityID)
+	if err != nil {
+		return nil, translate("ListFolderFiles", err)
+	}
+	out := make([]FolderFile, len(rows))
+	for i, row := range rows {
+		out[i] = FolderFile(row)
+	}
+	return out, nil
+}
+
+func (s queries) DeleteFolderFile(ctx context.Context, activityID, fileID uuid.UUID) (FolderFile, error) {
+	row, err := s.q.DeleteFolderFile(ctx, sqlcdb.DeleteFolderFileParams{ID: fileID, ActivityID: activityID})
+	return FolderFile(row), translate("DeleteFolderFile", err)
+}
+
+func (s queries) CloseFolderFileGap(ctx context.Context, activityID uuid.UUID, removedPosition int32) error {
+	return translate("CloseFolderFileGap", s.q.CloseFolderFileGap(ctx, sqlcdb.CloseFolderFileGapParams{
+		ActivityID: activityID, RemovedPosition: removedPosition,
+	}))
+}
+
+func (s queries) ReorderFolderFiles(ctx context.Context, activityID uuid.UUID, fileIDs []uuid.UUID) error {
+	affected, err := s.q.ReorderFolderFiles(ctx, sqlcdb.ReorderFolderFilesParams{
+		ActivityID: activityID, FileIds: fileIDs,
+	})
+	if err == nil && affected != int64(len(fileIDs)) {
+		err = apperr.ErrConflict
+	}
+	return translate("ReorderFolderFiles", err)
+}
+
+// ---- book chapters ----
+
+func bookChapterFrom(row sqlcdb.ListBookChaptersRow) BookChapter {
+	return BookChapter{
+		ID: row.ID, ActivityID: row.ActivityID, Title: row.Title, ContentHTML: row.ContentHtml,
+		IsSubchapter: row.IsSubchapter, Position: row.Position, Hidden: row.Hidden,
+		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
+}
+
+func (s queries) LockBook(ctx context.Context, activityID uuid.UUID) error {
+	return translate("LockBook", s.q.LockSectionActivities(ctx, "activity.book:"+activityID.String()))
+}
+
+func (s queries) CreateBookChapter(ctx context.Context, ch BookChapter) (BookChapter, error) {
+	row, err := s.q.CreateBookChapter(ctx, sqlcdb.CreateBookChapterParams{
+		ID: ch.ID, ActivityID: ch.ActivityID, Title: ch.Title, ContentHtml: ch.ContentHTML,
+		IsSubchapter: ch.IsSubchapter, Hidden: ch.Hidden,
+	})
+	return bookChapterFrom(sqlcdb.ListBookChaptersRow(row)), translate("CreateBookChapter", err)
+}
+
+func (s queries) ListBookChapters(ctx context.Context, activityID uuid.UUID) ([]BookChapter, error) {
+	rows, err := s.q.ListBookChapters(ctx, activityID)
+	if err != nil {
+		return nil, translate("ListBookChapters", err)
+	}
+	out := make([]BookChapter, len(rows))
+	for i, row := range rows {
+		out[i] = bookChapterFrom(row)
+	}
+	return out, nil
+}
+
+func (s queries) LockBookChapter(ctx context.Context, activityID, chapterID uuid.UUID) (BookChapter, error) {
+	row, err := s.q.LockBookChapter(ctx, sqlcdb.LockBookChapterParams{ID: chapterID, ActivityID: activityID})
+	return bookChapterFrom(sqlcdb.ListBookChaptersRow(row)), translate("LockBookChapter", err)
+}
+
+func (s queries) UpdateBookChapter(ctx context.Context, ch BookChapter) (BookChapter, error) {
+	row, err := s.q.UpdateBookChapter(ctx, sqlcdb.UpdateBookChapterParams{
+		ID: ch.ID, ActivityID: ch.ActivityID, Title: ch.Title, ContentHtml: ch.ContentHTML,
+		IsSubchapter: ch.IsSubchapter, Hidden: ch.Hidden,
+	})
+	return bookChapterFrom(sqlcdb.ListBookChaptersRow(row)), translate("UpdateBookChapter", err)
+}
+
+func (s queries) DeleteBookChapter(ctx context.Context, activityID, chapterID uuid.UUID) (BookChapter, error) {
+	row, err := s.q.DeleteBookChapter(ctx, sqlcdb.DeleteBookChapterParams{ID: chapterID, ActivityID: activityID})
+	return bookChapterFrom(sqlcdb.ListBookChaptersRow(row)), translate("DeleteBookChapter", err)
+}
+
+func (s queries) CloseBookChapterGap(ctx context.Context, activityID uuid.UUID, removedPosition int32) error {
+	return translate("CloseBookChapterGap", s.q.CloseBookChapterGap(ctx, sqlcdb.CloseBookChapterGapParams{
+		ActivityID: activityID, RemovedPosition: removedPosition,
+	}))
+}
+
+func (s queries) ReorderBookChapters(ctx context.Context, activityID uuid.UUID, chapterIDs []uuid.UUID) error {
+	affected, err := s.q.ReorderBookChapters(ctx, sqlcdb.ReorderBookChaptersParams{
+		ActivityID: activityID, ChapterIds: chapterIDs,
+	})
+	if err == nil && affected != int64(len(chapterIDs)) {
+		err = apperr.ErrConflict
+	}
+	return translate("ReorderBookChapters", err)
+}
+
+// ---- safe inline course media ----
+
+func (s queries) CreateCourseMedia(ctx context.Context, media CourseMedia) (CourseMedia, error) {
+	row, err := s.q.CreateCourseMedia(ctx, sqlcdb.CreateCourseMediaParams{
+		ID: media.ID, CourseID: media.CourseID, Filename: media.Filename, StorageKey: media.StorageKey,
+		ContentType: media.ContentType, SizeBytes: media.SizeBytes, Width: media.Width, Height: media.Height,
+		UploadedBy: media.UploadedBy,
+	})
+	return CourseMedia(row), translate("CreateCourseMedia", err)
+}
+
+func (s queries) GetCourseMediaByFilename(ctx context.Context, filename string) (CourseMedia, error) {
+	row, err := s.q.GetCourseMediaByFilename(ctx, filename)
+	return CourseMedia(row), translate("GetCourseMediaByFilename", err)
 }

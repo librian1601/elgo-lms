@@ -122,15 +122,36 @@ FROM subtree;
 -- Courses ---------------------------------------------------------------------
 
 -- name: GetCourse :one
-SELECT id, category_id, code, title, short_name, summary, status, visibility,
+SELECT id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+       start_date, end_date, image_storage_key,
+       course_format, hidden_sections, course_layout,
+       force_language, announcements_count, show_grades, show_activity_dates,
+       max_upload_bytes, completion_enabled, show_completion_conditions,
+       group_mode, force_group_mode,
        self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
 FROM courses
 WHERE id = @id AND deleted_at IS NULL;
 
+-- name: GetCourseByImageKey :one
+SELECT id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+       start_date, end_date, image_storage_key,
+       course_format, hidden_sections, course_layout,
+       force_language, announcements_count, show_grades, show_activity_dates,
+       max_upload_bytes, completion_enabled, show_completion_conditions,
+       group_mode, force_group_mode,
+       self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
+FROM courses
+WHERE image_storage_key = @image_storage_key::text AND deleted_at IS NULL;
+
 -- name: LockCourse :one
 -- Serializes enrolments (and so the capacity check), section ordering and state
 -- changes of one course until the transaction ends.
-SELECT id, category_id, code, title, short_name, summary, status, visibility,
+SELECT id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+       start_date, end_date, image_storage_key,
+       course_format, hidden_sections, course_layout,
+       force_language, announcements_count, show_grades, show_activity_dates,
+       max_upload_bytes, completion_enabled, show_completion_conditions,
+       group_mode, force_group_mode,
        self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at
 FROM courses
 WHERE id = @id AND deleted_at IS NULL
@@ -142,20 +163,33 @@ FROM courses
 WHERE id = @id AND deleted_at IS NULL;
 
 -- name: ListCourses :many
--- A course is listed if it is public and published, or if the viewer may see it
--- anyway. The nil viewer_id and empty arrays describe an anonymous caller.
-SELECT c.id, c.category_id, c.code, c.title, c.short_name, c.summary, c.status, c.visibility,
+-- A course is listed if it is public, published and visible; if the viewer has
+-- course:edit covering it (even when draft, private or hidden); or if it is
+-- visible and the viewer has scoped course:read or an active/completed enrolment.
+SELECT c.id, c.category_id, c.code, c.id_number, c.title, c.short_name, c.summary, c.status, c.visibility, c.visible,
+       c.start_date, c.end_date, c.image_storage_key,
+       c.course_format, c.hidden_sections, c.course_layout,
+       c.force_language, c.announcements_count, c.show_grades, c.show_activity_dates,
+       c.max_upload_bytes, c.completion_enabled, c.show_completion_conditions,
+       c.group_mode, c.force_group_mode,
        c.self_enrol_enabled, c.enrollment_key, c.max_students, c.created_by, c.created_at, c.updated_at
 FROM courses c
 WHERE c.deleted_at IS NULL
   AND (
-      (c.status = 'published' AND c.visibility = 'public')
+      (c.status = 'published' AND c.visibility = 'public' AND c.visible = TRUE)
       OR @see_all::boolean
-      OR c.category_id = ANY(@visible_category_ids::uuid[])
-      OR c.id = ANY(@visible_course_ids::uuid[])
-      OR EXISTS (
-          SELECT 1 FROM enrollments e
-          WHERE e.course_id = c.id AND e.user_id = @viewer_id AND e.status IN ('active', 'completed')
+      OR c.category_id = ANY(@edit_category_ids::uuid[])
+      OR c.id = ANY(@edit_course_ids::uuid[])
+      OR (
+          c.visible = TRUE
+          AND (
+              c.category_id = ANY(@read_category_ids::uuid[])
+              OR c.id = ANY(@read_course_ids::uuid[])
+              OR EXISTS (
+                  SELECT 1 FROM enrollments e
+                  WHERE e.course_id = c.id AND e.user_id = @viewer_id AND e.status IN ('active', 'completed')
+              )
+          )
       )
   )
   AND (sqlc.narg('category_id')::uuid IS NULL OR c.category_id = sqlc.narg('category_id')::uuid)
@@ -165,6 +199,7 @@ WHERE c.deleted_at IS NULL
       OR c.title ILIKE @search_pattern::text
       OR c.code ILIKE @search_pattern::text
       OR c.short_name ILIKE @search_pattern::text
+      OR COALESCE(c.id_number, '') ILIKE @search_pattern::text
   )
 ORDER BY c.created_at DESC, c.id DESC
 LIMIT @page_limit OFFSET @page_offset;
@@ -174,13 +209,20 @@ SELECT COUNT(*)
 FROM courses c
 WHERE c.deleted_at IS NULL
   AND (
-      (c.status = 'published' AND c.visibility = 'public')
+      (c.status = 'published' AND c.visibility = 'public' AND c.visible = TRUE)
       OR @see_all::boolean
-      OR c.category_id = ANY(@visible_category_ids::uuid[])
-      OR c.id = ANY(@visible_course_ids::uuid[])
-      OR EXISTS (
-          SELECT 1 FROM enrollments e
-          WHERE e.course_id = c.id AND e.user_id = @viewer_id AND e.status IN ('active', 'completed')
+      OR c.category_id = ANY(@edit_category_ids::uuid[])
+      OR c.id = ANY(@edit_course_ids::uuid[])
+      OR (
+          c.visible = TRUE
+          AND (
+              c.category_id = ANY(@read_category_ids::uuid[])
+              OR c.id = ANY(@read_course_ids::uuid[])
+              OR EXISTS (
+                  SELECT 1 FROM enrollments e
+                  WHERE e.course_id = c.id AND e.user_id = @viewer_id AND e.status IN ('active', 'completed')
+              )
+          )
       )
   )
   AND (sqlc.narg('category_id')::uuid IS NULL OR c.category_id = sqlc.narg('category_id')::uuid)
@@ -190,19 +232,28 @@ WHERE c.deleted_at IS NULL
       OR c.title ILIKE @search_pattern::text
       OR c.code ILIKE @search_pattern::text
       OR c.short_name ILIKE @search_pattern::text
+      OR COALESCE(c.id_number, '') ILIKE @search_pattern::text
   );
 
 -- name: ListMyCourses :many
-SELECT c.id, c.category_id, c.code, c.title, c.short_name, c.summary, c.status, c.visibility,
+SELECT c.id, c.category_id, c.code, c.id_number, c.title, c.short_name, c.summary, c.status, c.visibility, c.visible,
+       c.start_date, c.end_date, c.image_storage_key,
+       c.course_format, c.hidden_sections, c.course_layout,
+       c.force_language, c.announcements_count, c.show_grades, c.show_activity_dates,
+       c.max_upload_bytes, c.completion_enabled, c.show_completion_conditions,
+       c.group_mode, c.force_group_mode,
        c.self_enrol_enabled, c.enrollment_key, c.max_students, c.created_by, c.created_at, c.updated_at
 FROM courses c
 WHERE c.deleted_at IS NULL
   AND (
       c.created_by = @user_id
       OR c.id = ANY(@teaching_course_ids::uuid[])
-      OR EXISTS (
-          SELECT 1 FROM enrollments e
-          WHERE e.course_id = c.id AND e.user_id = @user_id AND e.status = 'active'
+      OR (
+          c.visible = TRUE
+          AND EXISTS (
+              SELECT 1 FROM enrollments e
+              WHERE e.course_id = c.id AND e.user_id = @user_id AND e.status = 'active'
+          )
       )
   )
 ORDER BY c.created_at DESC, c.id DESC
@@ -215,45 +266,132 @@ WHERE c.deleted_at IS NULL
   AND (
       c.created_by = @user_id
       OR c.id = ANY(@teaching_course_ids::uuid[])
-      OR EXISTS (
-          SELECT 1 FROM enrollments e
-          WHERE e.course_id = c.id AND e.user_id = @user_id AND e.status = 'active'
+      OR (
+          c.visible = TRUE
+          AND EXISTS (
+              SELECT 1 FROM enrollments e
+              WHERE e.course_id = c.id AND e.user_id = @user_id AND e.status = 'active'
+          )
       )
   );
 
 -- name: CreateCourse :one
 INSERT INTO courses (
-    id, category_id, code, title, short_name, summary, status, visibility,
+    id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+    start_date, end_date, image_storage_key,
+    course_format, hidden_sections, course_layout,
+    force_language, announcements_count, show_grades, show_activity_dates,
+    max_upload_bytes, completion_enabled, show_completion_conditions,
+    group_mode, force_group_mode,
     self_enrol_enabled, enrollment_key, max_students, created_by
 )
 VALUES (
-    @id, @category_id, @code, @title, @short_name, @summary, @status, @visibility,
+    @id, @category_id, @code, @id_number, @title, @short_name, @summary, @status, @visibility, @visible,
+    @start_date, @end_date, @image_storage_key,
+    @course_format, @hidden_sections, @course_layout,
+    @force_language, @announcements_count, @show_grades, @show_activity_dates,
+    @max_upload_bytes, @completion_enabled, @show_completion_conditions,
+    @group_mode, @force_group_mode,
     @self_enrol_enabled, @enrollment_key, @max_students, @created_by
 )
-RETURNING id, category_id, code, title, short_name, summary, status, visibility,
+RETURNING id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+          start_date, end_date, image_storage_key,
+          course_format, hidden_sections, course_layout,
+          force_language, announcements_count, show_grades, show_activity_dates,
+          max_upload_bytes, completion_enabled, show_completion_conditions,
+          group_mode, force_group_mode,
           self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at;
 
 -- name: UpdateCourse :one
 UPDATE courses
 SET category_id = @category_id,
     code = @code,
+    id_number = @id_number,
     title = @title,
     short_name = @short_name,
     summary = @summary,
     status = @status,
     visibility = @visibility,
+    visible = @visible,
+    start_date = @start_date,
+    end_date = @end_date,
+    image_storage_key = @image_storage_key,
+    course_format = @course_format,
+    hidden_sections = @hidden_sections,
+    course_layout = @course_layout,
+    force_language = @force_language,
+    announcements_count = @announcements_count,
+    show_grades = @show_grades,
+    show_activity_dates = @show_activity_dates,
+    max_upload_bytes = @max_upload_bytes,
+    completion_enabled = @completion_enabled,
+    show_completion_conditions = @show_completion_conditions,
+    group_mode = @group_mode,
+    force_group_mode = @force_group_mode,
     self_enrol_enabled = @self_enrol_enabled,
     enrollment_key = @enrollment_key,
     max_students = @max_students,
     updated_at = NOW()
 WHERE id = @id AND deleted_at IS NULL
-RETURNING id, category_id, code, title, short_name, summary, status, visibility,
+RETURNING id, category_id, code, id_number, title, short_name, summary, status, visibility, visible,
+          start_date, end_date, image_storage_key,
+          course_format, hidden_sections, course_layout,
+          force_language, announcements_count, show_grades, show_activity_dates,
+          max_upload_bytes, completion_enabled, show_completion_conditions,
+          group_mode, force_group_mode,
           self_enrol_enabled, enrollment_key, max_students, created_by, created_at, updated_at;
 
 -- name: SoftDeleteCourse :execrows
 UPDATE courses
 SET deleted_at = NOW(), updated_at = NOW()
 WHERE id = @id AND deleted_at IS NULL;
+
+-- Course Tags -----------------------------------------------------------------
+
+-- name: ListCourseTags :many
+SELECT t.name
+FROM course_tag_assignments cta
+JOIN course_tags t ON t.id = cta.tag_id
+WHERE cta.course_id = @course_id
+ORDER BY cta.position;
+
+-- name: ListCourseTagsByCourseIDs :many
+SELECT cta.course_id, t.name
+FROM course_tag_assignments cta
+JOIN course_tags t ON t.id = cta.tag_id
+WHERE cta.course_id = ANY(@course_ids::uuid[])
+ORDER BY cta.course_id, cta.position;
+
+-- name: DeleteCourseTags :exec
+DELETE FROM course_tag_assignments
+WHERE course_id = @course_id;
+
+-- name: EnsureCourseTag :one
+-- Returns the tag spelled like name in any case, creating it if needed. The
+-- no-op update locks an existing tag, so the id stays valid until commit.
+INSERT INTO course_tags (id, name)
+VALUES (@id, @name)
+ON CONFLICT (name_key) DO UPDATE SET name = course_tags.name
+RETURNING id;
+
+-- name: AddCourseTag :exec
+INSERT INTO course_tag_assignments (course_id, tag_id, position)
+VALUES (@course_id, @tag_id, @position);
+
+-- name: SearchCourseTags :many
+-- Tags currently assigned to at least one non-deleted course whose lowercase
+-- name starts with prefix_pattern (wildcards escaped, trailing %).
+SELECT t.name
+FROM course_tags t
+WHERE t.name_key LIKE @prefix_pattern::text
+  AND EXISTS (
+      SELECT 1
+      FROM course_tag_assignments cta
+      JOIN courses c ON c.id = cta.course_id
+      WHERE cta.tag_id = t.id AND c.deleted_at IS NULL
+  )
+ORDER BY t.name_key
+LIMIT @max_results;
 
 -- Sections --------------------------------------------------------------------
 
