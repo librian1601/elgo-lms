@@ -2,11 +2,12 @@ import { ArrowLeft, LogIn, Pencil } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
+import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { useEditMode, useRegisterCourseEditContext } from '../../../core/editmode/index.ts'
-import { useI18n } from '../../../core/i18n/index.ts'
+import { LocaleScope, preloadLocaleDictionary, useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import {
   useCanEditGrades,
@@ -28,7 +29,8 @@ import { useCategoriesQuery, useCourseQuery } from '../hooks/useCourseQueries.ts
 import { PARTICIPANTS_PAGE_SIZE, useEnrollmentsQuery } from '../hooks/useEnrollmentQueries.ts'
 import type { CourseDetail, CourseStatus } from '../types.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
-import { toFormError } from '../utils/format.ts'
+import { looksLikeHtml } from '../utils/courseDraft.ts'
+import { formatDate, toFormError } from '../utils/format.ts'
 import { recordLastVisitedCourse } from '../utils/lastCourse.ts'
 
 const FIRST_PARTICIPANTS_PAGE = { limit: PARTICIPANTS_PAGE_SIZE, offset: 0 }
@@ -94,7 +96,7 @@ function Unavailable({ error, onRetry }: { readonly error: Error; readonly onRet
 }
 
 function Workspace({ course }: { readonly course: CourseDetail }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [params] = useSearchParams()
   const categoriesQuery = useCategoriesQuery(useHasCapability('category:manage'))
   const categories = useMemo(
@@ -124,7 +126,8 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
   const canDelete = useCanDeleteCourse(course.id, categoryLineage)
   const canViewAllGrades = useCanViewAllGrades(course.id, course.category_id)
   const canEditGrades = useCanEditGrades(course.id, course.category_id)
-  const canViewGrades = useIsStudentOf(course.id) || canViewAllGrades
+  const isStudent = useIsStudentOf(course.id)
+  const canViewGrades = canViewAllGrades || (course.show_grades && isStudent)
 
   const hasCourseEditCapability =
     canManage || canEditCourse || canManageActivities || canManageQuizzes
@@ -153,6 +156,20 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
         ? t('myCourses.statusArchived')
         : t('myCourses.statusDraft')
 
+  const isOpenCourse =
+    course.status === 'published' && course.visibility === 'public' && course.visible
+  const scheduleLabel =
+    course.start_date !== undefined && course.end_date !== undefined
+      ? t('course.scheduleRange', {
+          start: formatDate(course.start_date, locale),
+          end: formatDate(course.end_date, locale),
+        })
+      : course.start_date !== undefined
+        ? t('course.startsOn', { date: formatDate(course.start_date, locale) })
+        : course.end_date !== undefined
+          ? t('course.endsOn', { date: formatDate(course.end_date, locale) })
+          : undefined
+
   return (
     <div className="space-y-6">
       <BackToCatalog />
@@ -162,6 +179,8 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
         <CourseCover
           seed={`${course.id}:${course.category_id}:${course.code}`}
           code={course.code}
+          imageUrl={course.image_url}
+          isOpen={isOpenCourse}
           variant="banner"
         />
         <div className="space-y-4 p-6 sm:p-7">
@@ -174,6 +193,9 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
                 <span className="break-words">{category.category.name}</span>
               )}
               <StatusIndicator label={statusLabel} tone={STATUS_TONES[course.status]} />
+              {!course.visible && (
+                <StatusIndicator label={t('course.hiddenBadge')} tone="neutral" variant="quiet" />
+              )}
               {canManage && (
                 <span>
                   {course.visibility === 'public'
@@ -181,11 +203,34 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
                     : t('course.visibilityPrivate')}
                 </span>
               )}
+              {scheduleLabel !== undefined && <span>{scheduleLabel}</span>}
+              {canManage && course.id_number !== undefined && course.id_number !== '' && (
+                <span translate="no" className="font-mono text-xs tabular-nums">
+                  {t('course.idNumberMeta', { id: course.id_number })}
+                </span>
+              )}
             </div>
             {course.summary !== '' && (
-              <p className="max-w-prose pt-1 text-sm leading-relaxed break-words whitespace-pre-line text-text-muted">
-                {course.summary}
-              </p>
+              <SafeContent
+                content={course.summary}
+                format={looksLikeHtml(course.summary) ? 'html' : 'markdown'}
+                className="pt-1 text-sm leading-relaxed text-text-muted"
+              />
+            )}
+            {course.tags.length > 0 && (
+              <ul
+                aria-label={t('course.tagsAria')}
+                className="flex flex-wrap items-center gap-1.5 pt-1"
+              >
+                {course.tags.map((tag) => (
+                  <li
+                    key={tag}
+                    className="rounded-sm bg-surface-muted px-2 py-0.5 text-xs text-text-muted"
+                  >
+                    {tag}
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
           {effectiveEditMode && (
@@ -262,10 +307,24 @@ export function CourseWorkspacePage() {
   const { t } = useI18n()
   const { id = '' } = useParams()
   const courseQuery = useCourseQuery(id)
+  const forcedLocale =
+    courseQuery.data?.force_language === 'id' || courseQuery.data?.force_language === 'en'
+      ? courseQuery.data.force_language
+      : null
+
+  useEffect(() => {
+    if (forcedLocale !== null) {
+      void preloadLocaleDictionary(forcedLocale)
+    }
+  }, [forcedLocale])
 
   if (courseQuery.data !== undefined) {
     // Keyed so that dialogs and form state never carry over between courses.
-    return <Workspace key={courseQuery.data.id} course={courseQuery.data} />
+    const workspace = <Workspace key={courseQuery.data.id} course={courseQuery.data} />
+    if (forcedLocale !== null) {
+      return <LocaleScope locale={forcedLocale}>{workspace}</LocaleScope>
+    }
+    return workspace
   }
   if (courseQuery.isError) {
     return <Unavailable error={courseQuery.error} onRetry={() => void courseQuery.refetch()} />

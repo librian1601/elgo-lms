@@ -1,10 +1,11 @@
-import { isRecord } from '../../api/types.ts'
 import type {
   Category,
   CategoryList,
   Course,
   CourseDetail,
+  CourseImageUploadResponse,
   CourseList,
+  CourseTagList,
   Enrollment,
   EnrollmentList,
   Section,
@@ -12,6 +13,10 @@ import type {
   UserCandidate,
   UserCandidateList,
 } from './types.ts'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 export function isCategory(value: unknown): value is Category {
   return (
@@ -36,8 +41,29 @@ export function isCourse(value: unknown): value is Course {
     typeof value['code'] === 'string' &&
     typeof value['title'] === 'string' &&
     typeof value['status'] === 'string' &&
+    typeof value['visible'] === 'boolean' &&
+    typeof value['course_format'] === 'string' &&
+    typeof value['max_upload_bytes'] === 'number' &&
+    Array.isArray(value['tags']) &&
     typeof value['self_enrol_enabled'] === 'boolean' &&
     typeof value['has_enrollment_key'] === 'boolean'
+  )
+}
+
+export function isCourseImageUploadResponse(value: unknown): value is CourseImageUploadResponse {
+  return (
+    isRecord(value) &&
+    typeof value['image_url'] === 'string' &&
+    typeof value['content_type'] === 'string' &&
+    typeof value['file_size'] === 'number'
+  )
+}
+
+export function isCourseTagList(value: unknown): value is CourseTagList {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['items']) &&
+    value['items'].every((item): item is string => typeof item === 'string')
   )
 }
 
