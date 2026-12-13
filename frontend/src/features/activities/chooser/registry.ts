@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Link2,
   ListChecks,
+  MessagesSquare,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ActivityModuleKey, ActivityToneToken } from './chooserLogic.ts'
@@ -19,6 +20,7 @@ export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = 
   text_media: 'bg-activity-text-media-bg text-activity-text-media-fg',
   folder: 'bg-activity-folder-bg text-activity-folder-fg',
   book: 'bg-activity-book-bg text-activity-book-fg',
+  forum: 'bg-activity-forum-bg text-activity-forum-fg',
 }
 
 export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
@@ -30,4 +32,5 @@ export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
   text_media: FileImage,
   folder: FolderOpen,
   book: BookMarked,
+  forum: MessagesSquare,
 }

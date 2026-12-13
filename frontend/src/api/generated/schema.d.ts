@@ -2178,6 +2178,285 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/forums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a forum
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `forum` to the section. It is deleted and reordered like any other activity.
+         */
+        post: operations["createForum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forums/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a forum
+         * @description For participants and staff of the course, and holders of `activity:read` on the activity.
+         */
+        get: operations["getForum"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a forum
+         * @description Requires `activity:manage` on the forum.
+         */
+        patch: operations["updateForum"];
+        trace?: never;
+    };
+    "/api/v1/forums/{id}/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the discussions of a forum
+         * @description Pinned discussions first, then by latest activity. For whoever may read the forum.
+         */
+        get: operations["listForumThreads"];
+        put?: never;
+        /**
+         * Start a discussion
+         * @description Participants may start discussions in a `general` forum with `allow_student_threads`; otherwise only `activity:manage` may. `body_html` is sanitized before it is stored.
+         */
+        post: operations["createForumThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forums/{id}/ws-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a ticket for the forum socket
+         * @description For whoever may read the forum. The ticket opens the WebSocket at `path` once, within 30 seconds, from the frontend origin; offer `subprotocols` as given. The socket sends `forum.thread_created`, `forum.thread_updated`, `forum.thread_deleted`, `forum.post_created`, `forum.post_updated` and `forum.post_deleted`, each with the payload `{forum_id, thread_id, post_id?}` and no content; fetch what changed through this API.
+         */
+        post: operations["issueForumTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forum-threads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a discussion
+         * @description For whoever may read its forum.
+         */
+        get: operations["getForumThread"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a discussion
+         * @description Deletes it with its replies. Authors may delete their own while it is not locked (403 `thread_locked`); `activity:manage` may delete any.
+         */
+        delete: operations["deleteForumThread"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a discussion
+         * @description Authors may change `title` and `body_html` while the discussion is not locked (403 `thread_locked`). `activity:manage` may edit any discussion, and alone may change `pinned` and `locked`.
+         */
+        patch: operations["updateForumThread"];
+        trace?: never;
+    };
+    "/api/v1/forum-threads/{id}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the replies of a discussion
+         * @description Oldest first, as a flat list; `parent_post_id` gives the nesting, one level deep. A deleted reply that has answers is listed with `deleted` true, an empty body and no author.
+         */
+        get: operations["listForumPosts"];
+        put?: never;
+        /**
+         * Reply to a discussion
+         * @description For participants and `activity:manage`. A locked discussion takes replies from `activity:manage` only (403 `thread_locked`). `body_html` is sanitized before it is stored.
+         */
+        post: operations["createForumPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forum-posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a reply
+         * @description Authors may delete their own while the discussion is not locked (403 `thread_locked`); `activity:manage` may delete any.
+         */
+        delete: operations["deleteForumPost"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a reply
+         * @description Authors may edit their own while the discussion is not locked (403 `thread_locked`); `activity:manage` may edit any.
+         */
+        patch: operations["updateForumPost"];
+        trace?: never;
+    };
+    "/api/v1/portal/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List portal announcements
+         * @description Public. Pinned first, then the newest. Only published items are returned; `include_unpublished=true` adds drafts for `system:manage` and is ignored for everybody else.
+         */
+        get: operations["listPortalAnnouncements"];
+        put?: never;
+        /**
+         * Create a portal announcement
+         * @description Requires `system:manage`.
+         */
+        post: operations["createPortalAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a portal announcement
+         * @description Requires `system:manage`.
+         */
+        delete: operations["deletePortalAnnouncement"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a portal announcement
+         * @description Requires `system:manage`. Omitted fields are left unchanged.
+         */
+        patch: operations["updatePortalAnnouncement"];
+        trace?: never;
+    };
+    "/api/v1/portal/agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List portal agenda items
+         * @description Public. Ordered by `starts_at`. Only published items are returned; `include_unpublished=true` adds drafts for `system:manage` and is ignored for everybody else.
+         */
+        get: operations["listPortalAgendaItems"];
+        put?: never;
+        /**
+         * Create a portal agenda item
+         * @description Requires `system:manage`.
+         */
+        post: operations["createPortalAgendaItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/agenda/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a portal agenda item
+         * @description Requires `system:manage`.
+         */
+        delete: operations["deletePortalAgendaItem"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a portal agenda item
+         * @description Requires `system:manage`. Omitted fields are left unchanged.
+         */
+        patch: operations["updatePortalAgendaItem"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2987,7 +3266,200 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum";
+        /**
+         * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
+         * @enum {string}
+         */
+        ForumType: "general" | "announcements";
+        Forum: {
+            activity: components["schemas"]["Activity"];
+            forum_type: components["schemas"]["ForumType"];
+            allow_student_threads: boolean;
+            can_manage: boolean;
+            can_create_thread: boolean;
+        };
+        /** @description `is_visible` and `allow_student_threads` default to true, `forum_type` to `general`. */
+        CreateForumRequest: {
+            title: string;
+            summary?: string;
+            is_visible?: boolean;
+            forum_type?: components["schemas"]["ForumType"];
+            allow_student_threads?: boolean;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateForumRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            forum_type?: components["schemas"]["ForumType"];
+            allow_student_threads?: boolean;
+        };
+        ForumAuthor: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            /** @description Absent when the user hides it from the caller. */
+            email?: string;
+            avatar_url?: string;
+        };
+        ForumThread: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            forum_id: string;
+            title: string;
+            body_html: string;
+            pinned: boolean;
+            locked: boolean;
+            reply_count: number;
+            /** Format: date-time */
+            last_activity_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            author?: components["schemas"]["ForumAuthor"];
+            can_edit: boolean;
+            can_delete: boolean;
+            can_reply: boolean;
+        };
+        ForumThreadList: {
+            items: components["schemas"]["ForumThread"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateForumThreadRequest: {
+            title: string;
+            body_html: string;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateForumThreadRequest: {
+            title?: string;
+            body_html?: string;
+            pinned?: boolean;
+            locked?: boolean;
+        };
+        ForumPost: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            thread_id: string;
+            /** Format: uuid */
+            parent_post_id?: string;
+            body_html: string;
+            deleted: boolean;
+            author?: components["schemas"]["ForumAuthor"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            can_edit: boolean;
+            can_delete: boolean;
+        };
+        ForumPostList: {
+            items: components["schemas"]["ForumPost"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateForumPostRequest: {
+            body_html: string;
+            /**
+             * Format: uuid
+             * @description A reply of this discussion that is not itself an answer.
+             */
+            parent_post_id?: string;
+        };
+        UpdateForumPostRequest: {
+            body_html: string;
+        };
+        PortalAnnouncement: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            body_html: string;
+            published: boolean;
+            pinned: boolean;
+            /**
+             * Format: date-time
+             * @description When the item was first published.
+             */
+            published_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PortalAnnouncementList: {
+            items: components["schemas"]["PortalAnnouncement"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        /** @description `published` defaults to true and `pinned` to false. */
+        CreatePortalAnnouncementRequest: {
+            title: string;
+            body_html: string;
+            published?: boolean;
+            pinned?: boolean;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdatePortalAnnouncementRequest: {
+            title?: string;
+            body_html?: string;
+            published?: boolean;
+            pinned?: boolean;
+        };
+        PortalAgendaItem: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            description: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string;
+            location: string;
+            published: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PortalAgendaItemList: {
+            items: components["schemas"]["PortalAgendaItem"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        /** @description `published` defaults to true. `ends_at` must not be before `starts_at`. */
+        CreatePortalAgendaItemRequest: {
+            title: string;
+            description?: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string;
+            location?: string;
+            published?: boolean;
+        };
+        /** @description Omitted fields are left unchanged. `ends_at` is removed with null. */
+        UpdatePortalAgendaItemRequest: {
+            title?: string;
+            description?: string;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            location?: string;
+            published?: boolean;
+        };
         /** @enum {string} */
         ResourceType: "file" | "url";
         /** @enum {string} */
@@ -8070,6 +8542,610 @@ export interface operations {
                 };
             };
             429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createForum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateForumRequest"];
+            };
+        };
+        responses: {
+            /** @description Add a forum */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forum"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getForum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get a forum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forum"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateForum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateForumRequest"];
+            };
+        };
+        responses: {
+            /** @description Update a forum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forum"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listForumThreads: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the discussions of a forum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumThreadList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createForumThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateForumThreadRequest"];
+            };
+        };
+        responses: {
+            /** @description Start a discussion */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumThread"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    issueForumTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get a ticket for the forum socket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealtimeTicket"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getForumThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get a discussion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumThread"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteForumThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a discussion */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateForumThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateForumThreadRequest"];
+            };
+        };
+        responses: {
+            /** @description Update a discussion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumThread"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listForumPosts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the replies of a discussion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumPostList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createForumPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateForumPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Reply to a discussion */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumPost"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteForumPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a reply */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateForumPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateForumPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Edit a reply */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumPost"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPortalAnnouncements: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                /** @description Add drafts; `system:manage` only. */
+                include_unpublished?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List portal announcements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAnnouncementList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createPortalAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePortalAnnouncementRequest"];
+            };
+        };
+        responses: {
+            /** @description Create a portal announcement */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAnnouncement"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deletePortalAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a portal announcement */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updatePortalAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePortalAnnouncementRequest"];
+            };
+        };
+        responses: {
+            /** @description Update a portal announcement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAnnouncement"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPortalAgendaItems: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                /** @description Add drafts; `system:manage` only. */
+                include_unpublished?: boolean;
+                /** @description Leave out the items that are over. */
+                upcoming?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List portal agenda items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgendaItemList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createPortalAgendaItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePortalAgendaItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Create a portal agenda item */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgendaItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deletePortalAgendaItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a portal agenda item */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updatePortalAgendaItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePortalAgendaItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Update a portal agenda item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgendaItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

@@ -4,6 +4,7 @@ import { cohortsIdMessages } from './cohorts.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
 import { installerIdMessages } from './installer.id.ts'
+import { portalIdMessages } from './portal.id.ts'
 import { quizzesIdMessages } from './quizzes.id.ts'
 
 export const idMessages = {
@@ -14,6 +15,7 @@ export const idMessages = {
   ...installerIdMessages,
   ...accountsIdMessages,
   ...cohortsIdMessages,
+  ...portalIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',
@@ -214,6 +216,7 @@ export const idMessages = {
   'home.editModeSubtitle': 'Akses cepat untuk mengelola tampilan, bahasa, dan konten beranda portal.',
   'home.editModeThemeShortcut': 'Identitas & Tema',
   'home.editModeSiteShortcut': 'Bahasa & Situs',
+  'home.editModePortalShortcut': 'Pengumuman & Agenda',
   'home.editModeManageAnnouncements': 'Kelola pengumuman',
   'home.editModeManageAgenda': 'Kelola agenda',
   'home.editModeComingSoonHint':

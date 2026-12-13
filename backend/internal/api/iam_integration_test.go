@@ -38,6 +38,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -199,7 +200,9 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	activityRepo := activity.NewRepository(pool)
 	assignmentRepo := assignment.NewRepository(pool, NewAssignmentActivityWriter(activityRepo))
 	quizRepo := quiz.NewRepository(pool, NewQuizActivityWriter(activityRepo))
-	courseRepo := course.NewRepository(pool, repo, activityRepo, NewSectionRecords(activityRepo, assignmentRepo, quizRepo))
+	forumRepo := forum.NewRepository(pool, NewForumActivityWriter(activityRepo))
+	courseRepo := course.NewRepository(pool, repo, activityRepo,
+		NewSectionRecords(activityRepo, assignmentRepo, quizRepo, forumRepo))
 	if resolver == nil {
 		resolver = activity.NewContextResolver(activityRepo, course.NewContextResolver(courseRepo))
 	}
@@ -249,6 +252,22 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Tickets:    tickets,
 		Logger:     logger,
 	})
+	forumService := forum.NewService(forum.Dependencies{
+		Store:      forumRepo,
+		Activities: NewForumActivities(activityService),
+		Enrolments: NewEnrolments(courseRepo),
+		Directory:  NewForumDirectory(service),
+		Publisher:  bus,
+		Tickets:    tickets,
+		Logger:     logger,
+	})
+	t.Cleanup(forum.Subscribe(bus, hub))
+	forumSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: frontendOrigin, Resolver: forum.NewLive(forumService), Tokens: service, Tickets: tickets,
+	})
+	if err != nil {
+		t.Fatalf("realtime.NewHandler: %v", err)
+	}
 	gradebookService := gradebook.NewService(gradebook.Dependencies{
 		Store:      gradebook.NewRepository(pool),
 		Courses:    NewGradebookCourses(courseRepo),
@@ -279,8 +298,10 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	siteRepo := site.NewRepository(pool)
 	siteService := site.NewService(site.Dependencies{
-		Store:      site.NewRepository(pool),
+		Store:      siteRepo,
+		Portal:     siteRepo,
 		Cache:      site.NewRedisCache(redisClient),
 		Authorizer: checker,
 		Publisher:  bus,
@@ -314,9 +335,11 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		gradebook.NewHandler(gradebookService),
 		theme.NewHandler(themeService, logger),
 		site.NewHandler(siteService),
+		forum.NewHandler(forumService),
 		files,
 	), service, limits, logger)
 	MountExamSocket(router, socket)
+	MountForumSocket(router, forumSocket)
 	// httptest listens on a random loopback port.
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)

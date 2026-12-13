@@ -12,6 +12,7 @@ export type ActivityModuleKey =
   | 'text_media'
   | 'folder'
   | 'book'
+  | 'forum'
 
 export type ActivityToneToken =
   | 'assignment'
@@ -21,6 +22,7 @@ export type ActivityToneToken =
   | 'text_media'
   | 'folder'
   | 'book'
+  | 'forum'
 
 export interface ModuleRegistryMeta {
   readonly type: ActivityModuleKey
@@ -146,6 +148,16 @@ export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, Module
     tipsKey: 'activity.module.book.tips',
     available: true,
     buildCreateRoute: (courseId, sectionId) => buildModuleCreateRoute(courseId, sectionId, 'book'),
+  },
+  forum: {
+    type: 'forum',
+    tone: 'forum',
+    nameKey: 'activity.module.forum.name',
+    summaryKey: 'activity.module.forum.description',
+    infoKey: 'activity.module.forum.info',
+    tipsKey: 'activity.module.forum.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) => buildModuleCreateRoute(courseId, sectionId, 'forum'),
   },
 }
 

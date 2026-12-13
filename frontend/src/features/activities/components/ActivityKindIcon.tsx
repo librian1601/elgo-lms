@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Link2,
   ListChecks,
+  MessagesSquare,
 } from 'lucide-react'
 import { cn } from '../../../components/ui/cn.ts'
 import type { Activity, ActivityKind } from '../types.ts'
@@ -27,6 +28,7 @@ const TINT_CLASSES: Readonly<Record<ActivityKind, string>> = {
   text_media: 'bg-activity-text-media-bg text-activity-text-media-fg',
   folder: 'bg-activity-folder-bg text-activity-folder-fg',
   book: 'bg-activity-book-bg text-activity-book-fg',
+  forum: 'bg-activity-forum-bg text-activity-forum-fg',
 }
 
 const BOX_SIZE_CLASSES: Readonly<Record<ActivityIconSize, string>> = {
@@ -54,9 +56,11 @@ export function ActivityKindIcon({ activity, size = 'md', className }: ActivityK
               ? FolderOpen
               : activity.kind === 'book'
                 ? BookMarked
-                : activity.resource?.resource_type === 'url'
-                  ? Link2
-                  : FileText
+                : activity.kind === 'forum'
+                  ? MessagesSquare
+                  : activity.resource?.resource_type === 'url'
+                    ? Link2
+                    : FileText
 
   return (
     <span

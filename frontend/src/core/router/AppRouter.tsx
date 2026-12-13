@@ -109,6 +109,16 @@ const BookChapterFormPage = lazy(async () => {
   return { default: module.BookChapterFormPage }
 })
 
+const ForumThreadPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/ForumThreadPage.tsx')
+  return { default: module.ForumThreadPage }
+})
+
+const ForumThreadFormPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/ForumThreadFormPage.tsx')
+  return { default: module.ForumThreadFormPage }
+})
+
 const SubmissionGradePage = lazy(async () => {
   const module = await import('../../features/activities/pages/SubmissionGradePage.tsx')
   return { default: module.SubmissionGradePage }
@@ -164,6 +174,21 @@ const GeneralSettingsPage = lazy(async () => {
 const ThemeCustomizerPage = lazy(async () => {
   const module = await import('../../features/theme/pages/ThemeCustomizerPage.tsx')
   return { default: module.ThemeCustomizerPage }
+})
+
+const PortalAdminPage = lazy(async () => {
+  const module = await import('../../features/portal/pages/PortalAdminPage.tsx')
+  return { default: module.PortalAdminPage }
+})
+
+const PortalAnnouncementFormPage = lazy(async () => {
+  const module = await import('../../features/portal/pages/PortalAnnouncementFormPage.tsx')
+  return { default: module.PortalAnnouncementFormPage }
+})
+
+const PortalAgendaFormPage = lazy(async () => {
+  const module = await import('../../features/portal/pages/PortalAgendaFormPage.tsx')
+  return { default: module.PortalAgendaFormPage }
 })
 
 const UsersPage = lazy(async () => {
@@ -463,6 +488,30 @@ const router = createBrowserRouter(
             }
           />
           <Route
+            path="/courses/:courseId/activities/:activityId/threads/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <ForumThreadFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/threads/:threadId"
+            element={
+              <Suspense fallback={<WorkspaceFallback labelKey="activity.forum.loadingThread" />}>
+                <ForumThreadPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/threads/:threadId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <ForumThreadFormPage />
+              </Suspense>
+            }
+          />
+          <Route
             path="/courses/:courseId/activities/:activityId/submissions/:submissionId"
             element={
               <Suspense fallback={<FormFallback />}>
@@ -557,6 +606,55 @@ const router = createBrowserRouter(
                 </RequireCapability>
               }
             />
+            <Route
+              path="portal"
+              element={
+                <RequireCapability capability="system:manage">
+                  <Outlet />
+                </RequireCapability>
+              }
+            >
+              <Route
+                index
+                element={
+                  <Suspense fallback={<WorkspaceFallback />}>
+                    <PortalAdminPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="announcements/new"
+                element={
+                  <Suspense fallback={<FormFallback />}>
+                    <PortalAnnouncementFormPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="announcements/:announcementId/edit"
+                element={
+                  <Suspense fallback={<FormFallback />}>
+                    <PortalAnnouncementFormPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="agenda/new"
+                element={
+                  <Suspense fallback={<FormFallback />}>
+                    <PortalAgendaFormPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="agenda/:agendaId/edit"
+                element={
+                  <Suspense fallback={<FormFallback />}>
+                    <PortalAgendaFormPage />
+                  </Suspense>
+                }
+              />
+            </Route>
             {/* The forms keep the capability their dialogs had: the list's, then their own */}
             <Route
               path="users"

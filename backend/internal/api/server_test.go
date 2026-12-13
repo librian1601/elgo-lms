@@ -16,6 +16,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -45,7 +46,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false),
 		cohort.NewHandler(nil), course.NewHandler(nil),
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
-		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), nil),
+		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), forum.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
 	registered := map[string]bool{}
@@ -85,8 +86,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	}
 	// 103 before the 11 protected operations of M6B-03: upload course media,
 	// 5 folder operations, and 5 book chapter operations (getCourseMedia is optional).
-	if protected != 114 {
-		t.Errorf("protected routes = %d, want 114", protected)
+	// 114 before the 19 protected operations of M6B-04: 13 forum operations and
+	// the 6 portal writes (both portal listings are optional).
+	if protected != 133 {
+		t.Errorf("protected routes = %d, want 133", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

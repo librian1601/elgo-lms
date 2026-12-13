@@ -2,6 +2,7 @@ import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { EMPTY_QUIZ_SETTINGS, toCreateQuiz } from '../../quizzes/utils/quizDraft.ts'
 import type { QuizSettingsDraft } from '../../quizzes/utils/quizDraft.ts'
 import type { ActivityChange, NewActivityInput } from '../hooks/useActivityQueries.ts'
+import type { Forum, ForumType } from '../forum/types.ts'
 import type {
   ActivityDetail,
   AssignmentDetail,
@@ -37,6 +38,7 @@ export type DraftType =
   | 'text_media'
   | 'folder'
   | 'book'
+  | 'forum'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
@@ -59,6 +61,9 @@ export interface ActivityDraft {
   readonly allowLate: boolean
   readonly lateCutoffAt: string
   readonly maxFileMb: string
+  /** Forum settings (general discussion vs. course announcements). */
+  readonly forumType: ForumType
+  readonly allowStudentThreads: boolean
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -82,6 +87,8 @@ export const EMPTY_DRAFT: ActivityDraft = {
   allowLate: true,
   lateCutoffAt: '',
   maxFileMb: '10',
+  forumType: 'general',
+  allowStudentThreads: true,
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -130,6 +137,18 @@ export function draftFromAssignment(assignment: AssignmentDetail): ActivityDraft
     allowLate: assignment.allow_late,
     lateCutoffAt: toLocalInput(assignment.late_cutoff_at),
     maxFileMb: toMbInput(assignment.max_file_size_bytes),
+  }
+}
+
+export function draftFromForum(forum: Forum): ActivityDraft {
+  return {
+    ...EMPTY_DRAFT,
+    type: 'forum',
+    title: forum.activity.title,
+    summary: forum.activity.summary,
+    isVisible: forum.activity.is_visible,
+    forumType: forum.forum_type,
+    allowStudentThreads: forum.allow_student_threads,
   }
 }
 
@@ -233,6 +252,16 @@ export function toNewActivity(
       }
     case 'quiz':
       return { type: 'quiz', body: toCreateQuiz(base, draft.quiz) }
+    case 'forum':
+      return {
+        type: 'forum',
+        body: {
+          ...base,
+          forum_type: draft.forumType,
+          allow_student_threads:
+            draft.forumType === 'announcements' ? false : draft.allowStudentThreads,
+        },
+      }
   }
 }
 
@@ -273,6 +302,19 @@ export function toActivityChange(
         ...(draft.submissionType !== 'text' && draft.maxFileMb !== original.maxFileMb
           ? { max_file_size_bytes: parseMaxFileBytes(draft.maxFileMb, active) }
           : {}),
+      },
+    }
+  }
+
+  if (draft.type === 'forum') {
+    return {
+      type: 'forum',
+      id,
+      body: {
+        ...base,
+        forum_type: draft.forumType,
+        allow_student_threads:
+          draft.forumType === 'announcements' ? false : draft.allowStudentThreads,
       },
     }
   }

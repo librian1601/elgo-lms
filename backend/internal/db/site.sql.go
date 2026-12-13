@@ -7,9 +7,155 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+const countPortalAgendaItems = `-- name: CountPortalAgendaItems :one
+SELECT COUNT(*)
+FROM portal_agenda_items
+WHERE deleted_at IS NULL
+  AND (published OR $1::boolean)
+  AND ($2::timestamptz IS NULL
+       OR COALESCE(ends_at, starts_at) >= $2::timestamptz)
+`
+
+type CountPortalAgendaItemsParams struct {
+	IncludeUnpublished bool       `json:"include_unpublished"`
+	UpcomingAfter      *time.Time `json:"upcoming_after"`
+}
+
+func (q *Queries) CountPortalAgendaItems(ctx context.Context, arg CountPortalAgendaItemsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPortalAgendaItems, arg.IncludeUnpublished, arg.UpcomingAfter)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPortalAnnouncements = `-- name: CountPortalAnnouncements :one
+SELECT COUNT(*)
+FROM portal_announcements
+WHERE deleted_at IS NULL
+  AND (published OR $1::boolean)
+`
+
+func (q *Queries) CountPortalAnnouncements(ctx context.Context, includeUnpublished bool) (int64, error) {
+	row := q.db.QueryRow(ctx, countPortalAnnouncements, includeUnpublished)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createPortalAgendaItem = `-- name: CreatePortalAgendaItem :one
+INSERT INTO portal_agenda_items (id, title, description, starts_at, ends_at, location, published, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
+`
+
+type CreatePortalAgendaItemParams struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+}
+
+type CreatePortalAgendaItemRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) CreatePortalAgendaItem(ctx context.Context, arg CreatePortalAgendaItemParams) (CreatePortalAgendaItemRow, error) {
+	row := q.db.QueryRow(ctx, createPortalAgendaItem,
+		arg.ID,
+		arg.Title,
+		arg.Description,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.Location,
+		arg.Published,
+		arg.CreatedBy,
+	)
+	var i CreatePortalAgendaItemRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.Location,
+		&i.Published,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createPortalAnnouncement = `-- name: CreatePortalAnnouncement :one
+INSERT INTO portal_announcements (id, title, body_html, published, pinned, published_at, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, title, body_html, published, pinned, published_at, created_by, created_at, updated_at
+`
+
+type CreatePortalAnnouncementParams struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	BodyHtml    string     `json:"body_html"`
+	Published   bool       `json:"published"`
+	Pinned      bool       `json:"pinned"`
+	PublishedAt *time.Time `json:"published_at"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+}
+
+type CreatePortalAnnouncementRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	BodyHtml    string     `json:"body_html"`
+	Published   bool       `json:"published"`
+	Pinned      bool       `json:"pinned"`
+	PublishedAt *time.Time `json:"published_at"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) CreatePortalAnnouncement(ctx context.Context, arg CreatePortalAnnouncementParams) (CreatePortalAnnouncementRow, error) {
+	row := q.db.QueryRow(ctx, createPortalAnnouncement,
+		arg.ID,
+		arg.Title,
+		arg.BodyHtml,
+		arg.Published,
+		arg.Pinned,
+		arg.PublishedAt,
+		arg.CreatedBy,
+	)
+	var i CreatePortalAnnouncementRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.BodyHtml,
+		&i.Published,
+		&i.Pinned,
+		&i.PublishedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
 
 const getSiteSettings = `-- name: GetSiteSettings :one
 
@@ -18,6 +164,9 @@ FROM institution_settings
 WHERE key = 'site_settings'
 `
 
+// Queries of the site module: its settings row and the public portal content
+// (portal_announcements, portal_agenda_items).
+//
 // The site module owns exactly one row of the keyed institution_settings
 // table. The key is fixed in every query so this module can never read or
 // overwrite another module's row (such as the theme's 'active_theme').
@@ -29,6 +178,352 @@ func (q *Queries) GetSiteSettings(ctx context.Context) (InstitutionSetting, erro
 		&i.Payload,
 		&i.Metadata,
 		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const listPortalAgendaItems = `-- name: ListPortalAgendaItems :many
+SELECT id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
+FROM portal_agenda_items
+WHERE deleted_at IS NULL
+  AND (published OR $1::boolean)
+  AND ($2::timestamptz IS NULL
+       OR COALESCE(ends_at, starts_at) >= $2::timestamptz)
+ORDER BY starts_at ASC, id ASC
+LIMIT $4 OFFSET $3
+`
+
+type ListPortalAgendaItemsParams struct {
+	IncludeUnpublished bool       `json:"include_unpublished"`
+	UpcomingAfter      *time.Time `json:"upcoming_after"`
+	PageOffset         int32      `json:"page_offset"`
+	PageLimit          int32      `json:"page_limit"`
+}
+
+type ListPortalAgendaItemsRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// upcoming_after, when set, leaves out the items that ended before it.
+func (q *Queries) ListPortalAgendaItems(ctx context.Context, arg ListPortalAgendaItemsParams) ([]ListPortalAgendaItemsRow, error) {
+	rows, err := q.db.Query(ctx, listPortalAgendaItems,
+		arg.IncludeUnpublished,
+		arg.UpcomingAfter,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPortalAgendaItemsRow{}
+	for rows.Next() {
+		var i ListPortalAgendaItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Description,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.Location,
+			&i.Published,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPortalAnnouncements = `-- name: ListPortalAnnouncements :many
+SELECT id, title, body_html, published, pinned, published_at, created_by, created_at, updated_at
+FROM portal_announcements
+WHERE deleted_at IS NULL
+  AND (published OR $1::boolean)
+ORDER BY pinned DESC, COALESCE(published_at, created_at) DESC, id DESC
+LIMIT $3 OFFSET $2
+`
+
+type ListPortalAnnouncementsParams struct {
+	IncludeUnpublished bool  `json:"include_unpublished"`
+	PageOffset         int32 `json:"page_offset"`
+	PageLimit          int32 `json:"page_limit"`
+}
+
+type ListPortalAnnouncementsRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	BodyHtml    string     `json:"body_html"`
+	Published   bool       `json:"published"`
+	Pinned      bool       `json:"pinned"`
+	PublishedAt *time.Time `json:"published_at"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) ListPortalAnnouncements(ctx context.Context, arg ListPortalAnnouncementsParams) ([]ListPortalAnnouncementsRow, error) {
+	rows, err := q.db.Query(ctx, listPortalAnnouncements, arg.IncludeUnpublished, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPortalAnnouncementsRow{}
+	for rows.Next() {
+		var i ListPortalAnnouncementsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.BodyHtml,
+			&i.Published,
+			&i.Pinned,
+			&i.PublishedAt,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockPortalAgendaItem = `-- name: LockPortalAgendaItem :one
+SELECT id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
+FROM portal_agenda_items
+WHERE id = $1 AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockPortalAgendaItemRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) LockPortalAgendaItem(ctx context.Context, id uuid.UUID) (LockPortalAgendaItemRow, error) {
+	row := q.db.QueryRow(ctx, lockPortalAgendaItem, id)
+	var i LockPortalAgendaItemRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.Location,
+		&i.Published,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockPortalAnnouncement = `-- name: LockPortalAnnouncement :one
+SELECT id, title, body_html, published, pinned, published_at, created_by, created_at, updated_at
+FROM portal_announcements
+WHERE id = $1 AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockPortalAnnouncementRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	BodyHtml    string     `json:"body_html"`
+	Published   bool       `json:"published"`
+	Pinned      bool       `json:"pinned"`
+	PublishedAt *time.Time `json:"published_at"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) LockPortalAnnouncement(ctx context.Context, id uuid.UUID) (LockPortalAnnouncementRow, error) {
+	row := q.db.QueryRow(ctx, lockPortalAnnouncement, id)
+	var i LockPortalAnnouncementRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.BodyHtml,
+		&i.Published,
+		&i.Pinned,
+		&i.PublishedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const softDeletePortalAgendaItem = `-- name: SoftDeletePortalAgendaItem :execrows
+UPDATE portal_agenda_items
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) SoftDeletePortalAgendaItem(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeletePortalAgendaItem, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const softDeletePortalAnnouncement = `-- name: SoftDeletePortalAnnouncement :execrows
+UPDATE portal_announcements
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) SoftDeletePortalAnnouncement(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeletePortalAnnouncement, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updatePortalAgendaItem = `-- name: UpdatePortalAgendaItem :one
+UPDATE portal_agenda_items
+SET title = $2,
+    description = $3,
+    starts_at = $4,
+    ends_at = $5,
+    location = $6,
+    published = $7,
+    updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
+`
+
+type UpdatePortalAgendaItemParams struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+}
+
+type UpdatePortalAgendaItemRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) UpdatePortalAgendaItem(ctx context.Context, arg UpdatePortalAgendaItemParams) (UpdatePortalAgendaItemRow, error) {
+	row := q.db.QueryRow(ctx, updatePortalAgendaItem,
+		arg.ID,
+		arg.Title,
+		arg.Description,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.Location,
+		arg.Published,
+	)
+	var i UpdatePortalAgendaItemRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.Location,
+		&i.Published,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updatePortalAnnouncement = `-- name: UpdatePortalAnnouncement :one
+UPDATE portal_announcements
+SET title = $2,
+    body_html = $3,
+    published = $4,
+    pinned = $5,
+    published_at = $6,
+    updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, title, body_html, published, pinned, published_at, created_by, created_at, updated_at
+`
+
+type UpdatePortalAnnouncementParams struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	BodyHtml    string     `json:"body_html"`
+	Published   bool       `json:"published"`
+	Pinned      bool       `json:"pinned"`
+	PublishedAt *time.Time `json:"published_at"`
+}
+
+type UpdatePortalAnnouncementRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	BodyHtml    string     `json:"body_html"`
+	Published   bool       `json:"published"`
+	Pinned      bool       `json:"pinned"`
+	PublishedAt *time.Time `json:"published_at"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) UpdatePortalAnnouncement(ctx context.Context, arg UpdatePortalAnnouncementParams) (UpdatePortalAnnouncementRow, error) {
+	row := q.db.QueryRow(ctx, updatePortalAnnouncement,
+		arg.ID,
+		arg.Title,
+		arg.BodyHtml,
+		arg.Published,
+		arg.Pinned,
+		arg.PublishedAt,
+	)
+	var i UpdatePortalAnnouncementRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.BodyHtml,
+		&i.Published,
+		&i.Pinned,
+		&i.PublishedAt,
+		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

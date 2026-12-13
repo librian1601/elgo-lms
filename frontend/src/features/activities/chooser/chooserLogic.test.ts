@@ -103,6 +103,17 @@ const SERVER_MODULES: readonly ActivityModule[] = [
     required_capability: 'activity:manage',
     starred: true,
   },
+  {
+    type: 'forum',
+    kind: 'forum',
+    category: 'activity',
+    default_order: 90,
+    name_key: 'activity.module.forum.name',
+    description_key: 'activity.module.forum.description',
+    tips_key: 'activity.module.forum.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
 ]
 
 describe('activity module runtime type guards', () => {
@@ -128,7 +139,7 @@ describe('resolveChooserModules & availability enforcement', () => {
 
     assert.deepEqual(
       resolved.map((m) => m.type),
-      ['assignment', 'quiz', 'file', 'page', 'url', 'text_media', 'folder', 'book'],
+      ['assignment', 'quiz', 'file', 'page', 'url', 'text_media', 'folder', 'book', 'forum'],
     )
     assert.equal(
       resolved[0]?.createRoute,
@@ -145,6 +156,10 @@ describe('resolveChooserModules & availability enforcement', () => {
     assert.equal(
       resolved[7]?.createRoute,
       '/courses/course-1/sections/sec-2/activities/new?type=book',
+    )
+    assert.equal(
+      resolved[8]?.createRoute,
+      '/courses/course-1/sections/sec-2/activities/new?type=forum',
     )
     assert.equal(
       buildModuleCreateRoute('c/1', 's/2', 'quiz'),
@@ -164,13 +179,13 @@ describe('resolveChooserModules & availability enforcement', () => {
     const withUnregistered: readonly ActivityModule[] = [
       ...SERVER_MODULES,
       {
-        type: 'forum',
+        type: 'choice',
         kind: 'resource',
         category: 'activity',
-        default_order: 60,
-        name_key: 'activity.module.forum.name',
-        description_key: 'activity.module.forum.description',
-        tips_key: 'activity.module.forum.tips',
+        default_order: 100,
+        name_key: 'activity.module.choice.name',
+        description_key: 'activity.module.choice.description',
+        tips_key: 'activity.module.choice.tips',
         required_capability: 'activity:manage',
         starred: false,
       },
@@ -186,7 +201,7 @@ describe('resolveChooserModules & availability enforcement', () => {
 
     assert.deepEqual(
       resolved.map((m) => m.type),
-      ['assignment', 'quiz', 'file', 'url', 'text_media', 'folder', 'book'],
+      ['assignment', 'quiz', 'file', 'url', 'text_media', 'folder', 'book', 'forum'],
     )
   })
 
@@ -200,7 +215,7 @@ describe('resolveChooserModules & availability enforcement', () => {
 
     assert.deepEqual(
       resolved.map((m) => m.type),
-      ['assignment', 'file', 'page', 'url', 'text_media', 'folder', 'book'],
+      ['assignment', 'file', 'page', 'url', 'text_media', 'folder', 'book', 'forum'],
     )
   })
 })
@@ -217,12 +232,12 @@ describe('filterChooserModules & search', () => {
     const allText = (m: (typeof resolved)[number]) =>
       `${activitiesIdMessages[m.nameKey]} ${activitiesIdMessages[m.summaryKey]}`
 
-    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 8)
+    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 9)
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'activity', query: '', getSearchText: allText }).map(
         (m) => m.type,
       ),
-      ['assignment', 'quiz'],
+      ['assignment', 'quiz', 'forum'],
     )
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'resource', query: '', getSearchText: allText }).map(
@@ -280,6 +295,18 @@ describe('filterChooserModules & search', () => {
       ),
       ['text_media'],
     )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'activity', query: 'pengumuman', getSearchText: idSearch }).map(
+        (m) => m.type,
+      ),
+      ['forum'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'activity', query: 'threaded', getSearchText: enSearch }).map(
+        (m) => m.type,
+      ),
+      ['forum'],
+    )
   })
 })
 
@@ -306,7 +333,8 @@ describe('applyOptimisticModuleStar & isActivityModuleKey', () => {
     assert.equal(isActivityModuleKey('text_media'), true)
     assert.equal(isActivityModuleKey('folder'), true)
     assert.equal(isActivityModuleKey('book'), true)
-    assert.equal(isActivityModuleKey('forum'), false)
+    assert.equal(isActivityModuleKey('forum'), true)
+    assert.equal(isActivityModuleKey('choice'), false)
     assert.equal(isActivityModuleKey(null), false)
   })
 })

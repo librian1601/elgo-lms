@@ -171,6 +171,9 @@ func QuizRoom(quizID uuid.UUID) string { return "quiz:" + quizID.String() }
 // AttemptRoom is the private room of one attempt.
 func AttemptRoom(attemptID uuid.UUID) string { return "attempt:" + attemptID.String() }
 
+// ForumRoom is the room of everybody reading a forum.
+func ForumRoom(forumID uuid.UUID) string { return "forum:" + forumID.String() }
+
 // ValidRoom reports whether room is a usable room name. The restricted alphabet
 // keeps names safe inside Redis channel names and log lines.
 func ValidRoom(room string) bool {

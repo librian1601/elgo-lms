@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import type { WidgetComponentProps } from '../../../core/widgets/widgetRegistry.ts'
+import { usePortalAgendaQuery } from '../../../features/portal/hooks/usePortalQueries.ts'
+import { groupAgendaByLocalDate } from '../../../features/portal/utils/portalDraft.ts'
 import { cn } from '../../ui/cn.ts'
 
 const WEEKDAY_KEYS: readonly TranslationKey[] = [
@@ -15,12 +17,7 @@ const WEEKDAY_KEYS: readonly TranslationKey[] = [
   'calendar.weekdaySu',
 ]
 
-const ACADEMIC_NOTE_KEYS: Readonly<Record<string, TranslationKey>> = {
-  '2026-12-07': 'home.milestone1Label',
-  '2026-12-11': 'home.milestone2Label',
-  '2026-12-14': 'home.milestone3Label',
-  '2026-12-28': 'home.milestone4Label',
-}
+const CALENDAR_AGENDA_PARAMS = { limit: 100, offset: 0 } as const
 
 interface MonthCursor {
   readonly year: number
@@ -70,6 +67,12 @@ function buildMonthGrid(year: number, month: number): readonly (number | null)[]
 export function MiniAcademicCalendar() {
   const { t, formatDate } = useI18n()
   const today = useMemo(() => getTodayParts(), [])
+  const agendaQuery = usePortalAgendaQuery(CALENDAR_AGENDA_PARAMS)
+
+  const agendaByDate = useMemo(
+    () => groupAgendaByLocalDate(agendaQuery.data?.items ?? []),
+    [agendaQuery.data?.items],
+  )
 
   const [cursor, setCursor] = useState<MonthCursor>(() => ({
     year: today.year,
@@ -122,7 +125,7 @@ export function MiniAcademicCalendar() {
     [formatDate, selectedKey],
   )
 
-  const selectedNoteKey = ACADEMIC_NOTE_KEYS[selectedKey]
+  const selectedItems = agendaByDate.get(selectedKey) ?? []
 
   return (
     <div className="space-y-3">
@@ -177,7 +180,8 @@ export function MiniAcademicCalendar() {
           const dateKey = toDateKey(cursor.year, cursor.month, day)
           const isToday = dateKey === today.key
           const isSelected = dateKey === selectedKey
-          const noteKey = ACADEMIC_NOTE_KEYS[dateKey]
+          const dayItems = agendaByDate.get(dateKey)
+          const hasEvents = dayItems !== undefined && dayItems.length > 0
 
           return (
             <div key={dateKey} role="gridcell" className="flex items-center justify-center">
@@ -186,7 +190,7 @@ export function MiniAcademicCalendar() {
                 onClick={() => setSelectedKey(dateKey)}
                 aria-current={isToday ? 'date' : undefined}
                 aria-pressed={isSelected}
-                aria-label={`${day} ${monthLabel}${noteKey !== undefined ? `, ${t(noteKey)}` : ''}`}
+                aria-label={`${day} ${monthLabel}${hasEvents ? `, ${dayItems.map((entry) => entry.title).join(', ')}` : ''}`}
                 className={cn(
                   'relative flex h-8 w-8 cursor-pointer flex-col items-center justify-center rounded-sm text-xs tabular-nums transition-colors',
                   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
@@ -198,7 +202,7 @@ export function MiniAcademicCalendar() {
                 )}
               >
                 <span>{day}</span>
-                {noteKey !== undefined && (
+                {hasEvents && (
                   <span
                     aria-hidden="true"
                     className={cn(
@@ -215,9 +219,18 @@ export function MiniAcademicCalendar() {
 
       <div className="border-t border-border pt-2.5 text-xs">
         <p className="font-medium text-foreground">{selectedDateLabel}</p>
-        <p className="mt-0.5 text-text-muted">
-          {selectedNoteKey !== undefined ? t(selectedNoteKey) : t('calendar.noDeadlines')}
-        </p>
+        {selectedItems.length === 0 ? (
+          <p className="mt-0.5 text-text-muted">{t('calendar.noDeadlines')}</p>
+        ) : (
+          <ul className="mt-1 space-y-1">
+            {selectedItems.map((item) => (
+              <li key={item.id} className="text-text-muted">
+                <span className="font-medium text-foreground">{item.title}</span>
+                {item.location !== '' && <span> · {item.location}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   )

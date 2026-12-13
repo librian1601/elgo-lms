@@ -47,6 +47,8 @@ export function activityKindLabel(
         return 'Folder'
       case 'book':
         return 'Book'
+      case 'forum':
+        return 'Forum'
     }
   }
   switch (activity.kind) {
@@ -64,6 +66,8 @@ export function activityKindLabel(
       return 'Folder'
     case 'book':
       return 'Buku'
+    case 'forum':
+      return 'Forum'
   }
 }
 
@@ -108,6 +112,26 @@ export function editBookChapterRoute(
   chapterId: string,
 ): string {
   return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/chapters/${encodeURIComponent(chapterId)}/edit`
+}
+
+export function forumThreadRoute(
+  courseId: string,
+  activityId: string,
+  threadId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/threads/${encodeURIComponent(threadId)}`
+}
+
+export function newForumThreadRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/threads/new`
+}
+
+export function editForumThreadRoute(
+  courseId: string,
+  activityId: string,
+  threadId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/threads/${encodeURIComponent(threadId)}/edit`
 }
 
 const NUMBER_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {

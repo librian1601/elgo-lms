@@ -24,6 +24,7 @@ const (
 	ActivityKindAssignment ActivityKind = "assignment"
 	ActivityKindBook       ActivityKind = "book"
 	ActivityKindFolder     ActivityKind = "folder"
+	ActivityKindForum      ActivityKind = "forum"
 	ActivityKindPage       ActivityKind = "page"
 	ActivityKindQuiz       ActivityKind = "quiz"
 	ActivityKindResource   ActivityKind = "resource"
@@ -38,6 +39,8 @@ func (e ActivityKind) Valid() bool {
 	case ActivityKindBook:
 		return true
 	case ActivityKindFolder:
+		return true
+	case ActivityKindForum:
 		return true
 	case ActivityKindPage:
 		return true
@@ -436,6 +439,24 @@ func (e EnrollmentStatus) Valid() bool {
 	case EnrollmentStatusCompleted:
 		return true
 	case EnrollmentStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ForumType.
+const (
+	ForumTypeAnnouncements ForumType = "announcements"
+	ForumTypeGeneral       ForumType = "general"
+)
+
+// Valid indicates whether the value is a known member of the ForumType enum.
+func (e ForumType) Valid() bool {
+	switch e {
+	case ForumTypeAnnouncements:
+		return true
+	case ForumTypeGeneral:
 		return true
 	default:
 		return false
@@ -1516,6 +1537,31 @@ type CreateFileActivityRequest struct {
 	Title     string             `json:"title"`
 }
 
+// CreateForumPostRequest defines model for CreateForumPostRequest.
+type CreateForumPostRequest struct {
+	BodyHtml string `json:"body_html"`
+
+	// ParentPostId A reply of this discussion that is not itself an answer.
+	ParentPostId *openapi_types.UUID `json:"parent_post_id,omitempty"`
+}
+
+// CreateForumRequest `is_visible` and `allow_student_threads` default to true, `forum_type` to `general`.
+type CreateForumRequest struct {
+	AllowStudentThreads *bool `json:"allow_student_threads,omitempty"`
+
+	// ForumType `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
+	ForumType *ForumType `json:"forum_type,omitempty"`
+	IsVisible *bool      `json:"is_visible,omitempty"`
+	Summary   *string    `json:"summary,omitempty"`
+	Title     string     `json:"title"`
+}
+
+// CreateForumThreadRequest defines model for CreateForumThreadRequest.
+type CreateForumThreadRequest struct {
+	BodyHtml string `json:"body_html"`
+	Title    string `json:"title"`
+}
+
 // CreateGradeCategoryRequest defines model for CreateGradeCategoryRequest.
 type CreateGradeCategoryRequest struct {
 	Name      string   `json:"name"`
@@ -1537,6 +1583,24 @@ type CreateGradeItemRequest struct {
 
 	// Weight 0 to 999.99, with two decimals.
 	Weight *float64 `json:"weight,omitempty"`
+}
+
+// CreatePortalAgendaItemRequest `published` defaults to true. `ends_at` must not be before `starts_at`.
+type CreatePortalAgendaItemRequest struct {
+	Description *string    `json:"description,omitempty"`
+	EndsAt      *time.Time `json:"ends_at,omitempty"`
+	Location    *string    `json:"location,omitempty"`
+	Published   *bool      `json:"published,omitempty"`
+	StartsAt    time.Time  `json:"starts_at"`
+	Title       string     `json:"title"`
+}
+
+// CreatePortalAnnouncementRequest `published` defaults to true and `pinned` to false.
+type CreatePortalAnnouncementRequest struct {
+	BodyHtml  string `json:"body_html"`
+	Pinned    *bool  `json:"pinned,omitempty"`
+	Published *bool  `json:"published,omitempty"`
+	Title     string `json:"title"`
 }
 
 // CreateQuestionRequest defines model for CreateQuestionRequest.
@@ -1742,6 +1806,78 @@ type ForceSubmitRequest struct {
 type ForceSubmitResult struct {
 	AttemptIds []openapi_types.UUID `json:"attempt_ids"`
 }
+
+// Forum defines model for Forum.
+type Forum struct {
+	Activity            Activity `json:"activity"`
+	AllowStudentThreads bool     `json:"allow_student_threads"`
+	CanCreateThread     bool     `json:"can_create_thread"`
+	CanManage           bool     `json:"can_manage"`
+
+	// ForumType `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
+	ForumType ForumType `json:"forum_type"`
+}
+
+// ForumAuthor defines model for ForumAuthor.
+type ForumAuthor struct {
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
+	// Email Absent when the user hides it from the caller.
+	Email    *string            `json:"email,omitempty"`
+	FullName string             `json:"full_name"`
+	Id       openapi_types.UUID `json:"id"`
+}
+
+// ForumPost defines model for ForumPost.
+type ForumPost struct {
+	Author       *ForumAuthor        `json:"author,omitempty"`
+	BodyHtml     string              `json:"body_html"`
+	CanDelete    bool                `json:"can_delete"`
+	CanEdit      bool                `json:"can_edit"`
+	CreatedAt    time.Time           `json:"created_at"`
+	Deleted      bool                `json:"deleted"`
+	Id           openapi_types.UUID  `json:"id"`
+	ParentPostId *openapi_types.UUID `json:"parent_post_id,omitempty"`
+	ThreadId     openapi_types.UUID  `json:"thread_id"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+}
+
+// ForumPostList defines model for ForumPostList.
+type ForumPostList struct {
+	Items  []ForumPost `json:"items"`
+	Limit  int         `json:"limit"`
+	Offset int         `json:"offset"`
+	Total  int64       `json:"total"`
+}
+
+// ForumThread defines model for ForumThread.
+type ForumThread struct {
+	Author         *ForumAuthor       `json:"author,omitempty"`
+	BodyHtml       string             `json:"body_html"`
+	CanDelete      bool               `json:"can_delete"`
+	CanEdit        bool               `json:"can_edit"`
+	CanReply       bool               `json:"can_reply"`
+	CreatedAt      time.Time          `json:"created_at"`
+	ForumId        openapi_types.UUID `json:"forum_id"`
+	Id             openapi_types.UUID `json:"id"`
+	LastActivityAt time.Time          `json:"last_activity_at"`
+	Locked         bool               `json:"locked"`
+	Pinned         bool               `json:"pinned"`
+	ReplyCount     int                `json:"reply_count"`
+	Title          string             `json:"title"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+}
+
+// ForumThreadList defines model for ForumThreadList.
+type ForumThreadList struct {
+	Items  []ForumThread `json:"items"`
+	Limit  int           `json:"limit"`
+	Offset int           `json:"offset"`
+	Total  int64         `json:"total"`
+}
+
+// ForumType `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
+type ForumType string
 
 // GradeCategory defines model for GradeCategory.
 type GradeCategory struct {
@@ -1966,6 +2102,49 @@ type Participant struct {
 	FullName string             `json:"full_name"`
 	Id       openapi_types.UUID `json:"id"`
 	Username string             `json:"username"`
+}
+
+// PortalAgendaItem defines model for PortalAgendaItem.
+type PortalAgendaItem struct {
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	EndsAt      *time.Time         `json:"ends_at,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+	Location    string             `json:"location"`
+	Published   bool               `json:"published"`
+	StartsAt    time.Time          `json:"starts_at"`
+	Title       string             `json:"title"`
+	UpdatedAt   time.Time          `json:"updated_at"`
+}
+
+// PortalAgendaItemList defines model for PortalAgendaItemList.
+type PortalAgendaItemList struct {
+	Items  []PortalAgendaItem `json:"items"`
+	Limit  int                `json:"limit"`
+	Offset int                `json:"offset"`
+	Total  int64              `json:"total"`
+}
+
+// PortalAnnouncement defines model for PortalAnnouncement.
+type PortalAnnouncement struct {
+	BodyHtml  string             `json:"body_html"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Pinned    bool               `json:"pinned"`
+	Published bool               `json:"published"`
+
+	// PublishedAt When the item was first published.
+	PublishedAt *time.Time `json:"published_at,omitempty"`
+	Title       string     `json:"title"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// PortalAnnouncementList defines model for PortalAnnouncementList.
+type PortalAnnouncementList struct {
+	Items  []PortalAnnouncement `json:"items"`
+	Limit  int                  `json:"limit"`
+	Offset int                  `json:"offset"`
+	Total  int64                `json:"total"`
 }
 
 // ProblemDetail defines model for ProblemDetail.
@@ -2600,6 +2779,30 @@ type UpdateEnrollmentRequest struct {
 	Status   *EnrollmentStatus `json:"status,omitempty"`
 }
 
+// UpdateForumPostRequest defines model for UpdateForumPostRequest.
+type UpdateForumPostRequest struct {
+	BodyHtml string `json:"body_html"`
+}
+
+// UpdateForumRequest Omitted fields are left unchanged.
+type UpdateForumRequest struct {
+	AllowStudentThreads *bool `json:"allow_student_threads,omitempty"`
+
+	// ForumType `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
+	ForumType *ForumType `json:"forum_type,omitempty"`
+	IsVisible *bool      `json:"is_visible,omitempty"`
+	Summary   *string    `json:"summary,omitempty"`
+	Title     *string    `json:"title,omitempty"`
+}
+
+// UpdateForumThreadRequest Omitted fields are left unchanged.
+type UpdateForumThreadRequest struct {
+	BodyHtml *string `json:"body_html,omitempty"`
+	Locked   *bool   `json:"locked,omitempty"`
+	Pinned   *bool   `json:"pinned,omitempty"`
+	Title    *string `json:"title,omitempty"`
+}
+
 // UpdateGradeCategoryRequest Omitted fields are left unchanged.
 type UpdateGradeCategoryRequest struct {
 	Name      *string  `json:"name,omitempty"`
@@ -2617,6 +2820,24 @@ type UpdateGradeItemRequest struct {
 	// Title Manual items only.
 	Title  *string  `json:"title,omitempty"`
 	Weight *float64 `json:"weight,omitempty"`
+}
+
+// UpdatePortalAgendaItemRequest Omitted fields are left unchanged. `ends_at` is removed with null.
+type UpdatePortalAgendaItemRequest struct {
+	Description *string                      `json:"description,omitempty"`
+	EndsAt      nullable.Nullable[time.Time] `json:"ends_at,omitempty"`
+	Location    *string                      `json:"location,omitempty"`
+	Published   *bool                        `json:"published,omitempty"`
+	StartsAt    *time.Time                   `json:"starts_at,omitempty"`
+	Title       *string                      `json:"title,omitempty"`
+}
+
+// UpdatePortalAnnouncementRequest Omitted fields are left unchanged.
+type UpdatePortalAnnouncementRequest struct {
+	BodyHtml  *string `json:"body_html,omitempty"`
+	Pinned    *bool   `json:"pinned,omitempty"`
+	Published *bool   `json:"published,omitempty"`
+	Title     *string `json:"title,omitempty"`
 }
 
 // UpdateQuestionRequest Omitted fields are left unchanged.
@@ -3091,9 +3312,42 @@ type ListEnrollmentsParams struct {
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListForumPostsParams defines parameters for ListForumPosts.
+type ListForumPostsParams struct {
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListForumThreadsParams defines parameters for ListForumThreads.
+type ListForumThreadsParams struct {
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListInterestsParams defines parameters for ListInterests.
 type ListInterestsParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// ListPortalAgendaItemsParams defines parameters for ListPortalAgendaItems.
+type ListPortalAgendaItemsParams struct {
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// IncludeUnpublished Add drafts; `system:manage` only.
+	IncludeUnpublished *bool `form:"include_unpublished,omitempty" json:"include_unpublished,omitempty"`
+
+	// Upcoming Leave out the items that are over.
+	Upcoming *bool `form:"upcoming,omitempty" json:"upcoming,omitempty"`
+}
+
+// ListPortalAnnouncementsParams defines parameters for ListPortalAnnouncements.
+type ListPortalAnnouncementsParams struct {
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// IncludeUnpublished Add drafts; `system:manage` only.
+	IncludeUnpublished *bool `form:"include_unpublished,omitempty" json:"include_unpublished,omitempty"`
 }
 
 // ListQuizAttemptsParams defines parameters for ListQuizAttempts.
@@ -3220,6 +3474,9 @@ type ReorderActivitiesJSONRequestBody = ReorderActivitiesRequest
 // CreateAssignmentJSONRequestBody defines body for CreateAssignment for application/json ContentType.
 type CreateAssignmentJSONRequestBody = CreateAssignmentRequest
 
+// CreateForumJSONRequestBody defines body for CreateForum for application/json ContentType.
+type CreateForumJSONRequestBody = CreateForumRequest
+
 // CreateQuizJSONRequestBody defines body for CreateQuiz for application/json ContentType.
 type CreateQuizJSONRequestBody = CreateQuizRequest
 
@@ -3244,6 +3501,21 @@ type ReorderSectionsJSONRequestBody = ReorderSectionsRequest
 // UpdateSectionJSONRequestBody defines body for UpdateSection for application/json ContentType.
 type UpdateSectionJSONRequestBody = UpdateSectionRequest
 
+// UpdateForumPostJSONRequestBody defines body for UpdateForumPost for application/json ContentType.
+type UpdateForumPostJSONRequestBody = UpdateForumPostRequest
+
+// UpdateForumThreadJSONRequestBody defines body for UpdateForumThread for application/json ContentType.
+type UpdateForumThreadJSONRequestBody = UpdateForumThreadRequest
+
+// CreateForumPostJSONRequestBody defines body for CreateForumPost for application/json ContentType.
+type CreateForumPostJSONRequestBody = CreateForumPostRequest
+
+// UpdateForumJSONRequestBody defines body for UpdateForum for application/json ContentType.
+type UpdateForumJSONRequestBody = UpdateForumRequest
+
+// CreateForumThreadJSONRequestBody defines body for CreateForumThread for application/json ContentType.
+type CreateForumThreadJSONRequestBody = CreateForumThreadRequest
+
 // UpdateGradeCategoryJSONRequestBody defines body for UpdateGradeCategory for application/json ContentType.
 type UpdateGradeCategoryJSONRequestBody = UpdateGradeCategoryRequest
 
@@ -3252,6 +3524,18 @@ type UpdateGradeItemJSONRequestBody = UpdateGradeItemRequest
 
 // SetGradeEntryJSONRequestBody defines body for SetGradeEntry for application/json ContentType.
 type SetGradeEntryJSONRequestBody = SetGradeEntryRequest
+
+// CreatePortalAgendaItemJSONRequestBody defines body for CreatePortalAgendaItem for application/json ContentType.
+type CreatePortalAgendaItemJSONRequestBody = CreatePortalAgendaItemRequest
+
+// UpdatePortalAgendaItemJSONRequestBody defines body for UpdatePortalAgendaItem for application/json ContentType.
+type UpdatePortalAgendaItemJSONRequestBody = UpdatePortalAgendaItemRequest
+
+// CreatePortalAnnouncementJSONRequestBody defines body for CreatePortalAnnouncement for application/json ContentType.
+type CreatePortalAnnouncementJSONRequestBody = CreatePortalAnnouncementRequest
+
+// UpdatePortalAnnouncementJSONRequestBody defines body for UpdatePortalAnnouncement for application/json ContentType.
+type UpdatePortalAnnouncementJSONRequestBody = UpdatePortalAnnouncementRequest
 
 // UpdateQuestionJSONRequestBody defines body for UpdateQuestion for application/json ContentType.
 type UpdateQuestionJSONRequestBody = UpdateQuestionRequest
@@ -3513,6 +3797,9 @@ type ServerInterface interface {
 	// CreateAssignment Add an assignment
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/assignments)
 	CreateAssignment(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateForum Add a forum
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/forums)
+	CreateForum(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
@@ -3558,6 +3845,42 @@ type ServerInterface interface {
 	// UpdateSection Update a section
 	// (PATCH /api/v1/courses/{id}/sections/{sectionId})
 	UpdateSection(w http.ResponseWriter, r *http.Request, id CourseId, sectionId openapi_types.UUID)
+	// DeleteForumPost Delete a reply
+	// (DELETE /api/v1/forum-posts/{id})
+	DeleteForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateForumPost Edit a reply
+	// (PATCH /api/v1/forum-posts/{id})
+	UpdateForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DeleteForumThread Delete a discussion
+	// (DELETE /api/v1/forum-threads/{id})
+	DeleteForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetForumThread Get a discussion
+	// (GET /api/v1/forum-threads/{id})
+	GetForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateForumThread Update a discussion
+	// (PATCH /api/v1/forum-threads/{id})
+	UpdateForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListForumPosts List the replies of a discussion
+	// (GET /api/v1/forum-threads/{id}/posts)
+	ListForumPosts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListForumPostsParams)
+	// CreateForumPost Reply to a discussion
+	// (POST /api/v1/forum-threads/{id}/posts)
+	CreateForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetForum Get a forum
+	// (GET /api/v1/forums/{id})
+	GetForum(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateForum Update a forum
+	// (PATCH /api/v1/forums/{id})
+	UpdateForum(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListForumThreads List the discussions of a forum
+	// (GET /api/v1/forums/{id}/threads)
+	ListForumThreads(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListForumThreadsParams)
+	// CreateForumThread Start a discussion
+	// (POST /api/v1/forums/{id}/threads)
+	CreateForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// IssueForumTicket Get a ticket for the forum socket
+	// (POST /api/v1/forums/{id}/ws-ticket)
+	IssueForumTicket(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// DeleteGradeCategory Remove a grade category
 	// (DELETE /api/v1/grade-categories/{id})
 	DeleteGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -3579,6 +3902,30 @@ type ServerInterface interface {
 	// ListInterests Suggest interests
 	// (GET /api/v1/interests)
 	ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams)
+	// ListPortalAgendaItems List portal agenda items
+	// (GET /api/v1/portal/agenda)
+	ListPortalAgendaItems(w http.ResponseWriter, r *http.Request, params ListPortalAgendaItemsParams)
+	// CreatePortalAgendaItem Create a portal agenda item
+	// (POST /api/v1/portal/agenda)
+	CreatePortalAgendaItem(w http.ResponseWriter, r *http.Request)
+	// DeletePortalAgendaItem Delete a portal agenda item
+	// (DELETE /api/v1/portal/agenda/{id})
+	DeletePortalAgendaItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdatePortalAgendaItem Update a portal agenda item
+	// (PATCH /api/v1/portal/agenda/{id})
+	UpdatePortalAgendaItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListPortalAnnouncements List portal announcements
+	// (GET /api/v1/portal/announcements)
+	ListPortalAnnouncements(w http.ResponseWriter, r *http.Request, params ListPortalAnnouncementsParams)
+	// CreatePortalAnnouncement Create a portal announcement
+	// (POST /api/v1/portal/announcements)
+	CreatePortalAnnouncement(w http.ResponseWriter, r *http.Request)
+	// DeletePortalAnnouncement Delete a portal announcement
+	// (DELETE /api/v1/portal/announcements/{id})
+	DeletePortalAnnouncement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdatePortalAnnouncement Update a portal announcement
+	// (PATCH /api/v1/portal/announcements/{id})
+	UpdatePortalAnnouncement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// DeleteQuestion Delete a question
 	// (DELETE /api/v1/questions/{id})
 	DeleteQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -4115,6 +4462,12 @@ func (_ Unimplemented) CreateAssignment(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateForum Add a forum
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/forums)
+func (_ Unimplemented) CreateForum(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CreateQuiz Add a quiz
 // (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 func (_ Unimplemented) CreateQuiz(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
@@ -4205,6 +4558,78 @@ func (_ Unimplemented) UpdateSection(w http.ResponseWriter, r *http.Request, id 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DeleteForumPost Delete a reply
+// (DELETE /api/v1/forum-posts/{id})
+func (_ Unimplemented) DeleteForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateForumPost Edit a reply
+// (PATCH /api/v1/forum-posts/{id})
+func (_ Unimplemented) UpdateForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteForumThread Delete a discussion
+// (DELETE /api/v1/forum-threads/{id})
+func (_ Unimplemented) DeleteForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetForumThread Get a discussion
+// (GET /api/v1/forum-threads/{id})
+func (_ Unimplemented) GetForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateForumThread Update a discussion
+// (PATCH /api/v1/forum-threads/{id})
+func (_ Unimplemented) UpdateForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListForumPosts List the replies of a discussion
+// (GET /api/v1/forum-threads/{id}/posts)
+func (_ Unimplemented) ListForumPosts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListForumPostsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateForumPost Reply to a discussion
+// (POST /api/v1/forum-threads/{id}/posts)
+func (_ Unimplemented) CreateForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetForum Get a forum
+// (GET /api/v1/forums/{id})
+func (_ Unimplemented) GetForum(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateForum Update a forum
+// (PATCH /api/v1/forums/{id})
+func (_ Unimplemented) UpdateForum(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListForumThreads List the discussions of a forum
+// (GET /api/v1/forums/{id}/threads)
+func (_ Unimplemented) ListForumThreads(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListForumThreadsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateForumThread Start a discussion
+// (POST /api/v1/forums/{id}/threads)
+func (_ Unimplemented) CreateForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// IssueForumTicket Get a ticket for the forum socket
+// (POST /api/v1/forums/{id}/ws-ticket)
+func (_ Unimplemented) IssueForumTicket(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteGradeCategory Remove a grade category
 // (DELETE /api/v1/grade-categories/{id})
 func (_ Unimplemented) DeleteGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -4244,6 +4669,54 @@ func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
 // ListInterests Suggest interests
 // (GET /api/v1/interests)
 func (_ Unimplemented) ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPortalAgendaItems List portal agenda items
+// (GET /api/v1/portal/agenda)
+func (_ Unimplemented) ListPortalAgendaItems(w http.ResponseWriter, r *http.Request, params ListPortalAgendaItemsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreatePortalAgendaItem Create a portal agenda item
+// (POST /api/v1/portal/agenda)
+func (_ Unimplemented) CreatePortalAgendaItem(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeletePortalAgendaItem Delete a portal agenda item
+// (DELETE /api/v1/portal/agenda/{id})
+func (_ Unimplemented) DeletePortalAgendaItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePortalAgendaItem Update a portal agenda item
+// (PATCH /api/v1/portal/agenda/{id})
+func (_ Unimplemented) UpdatePortalAgendaItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPortalAnnouncements List portal announcements
+// (GET /api/v1/portal/announcements)
+func (_ Unimplemented) ListPortalAnnouncements(w http.ResponseWriter, r *http.Request, params ListPortalAnnouncementsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreatePortalAnnouncement Create a portal announcement
+// (POST /api/v1/portal/announcements)
+func (_ Unimplemented) CreatePortalAnnouncement(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeletePortalAnnouncement Delete a portal announcement
+// (DELETE /api/v1/portal/announcements/{id})
+func (_ Unimplemented) DeletePortalAnnouncement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePortalAnnouncement Update a portal announcement
+// (PATCH /api/v1/portal/announcements/{id})
+func (_ Unimplemented) UpdatePortalAnnouncement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6702,6 +7175,41 @@ func (siw *ServerInterfaceWrapper) CreateAssignment(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// CreateForum operation middleware
+func (siw *ServerInterfaceWrapper) CreateForum(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateForum(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateQuiz operation middleware
 func (siw *ServerInterfaceWrapper) CreateQuiz(w http.ResponseWriter, r *http.Request) {
 
@@ -7166,6 +7674,376 @@ func (siw *ServerInterfaceWrapper) UpdateSection(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteForumPost operation middleware
+func (siw *ServerInterfaceWrapper) DeleteForumPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteForumPost(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateForumPost operation middleware
+func (siw *ServerInterfaceWrapper) UpdateForumPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateForumPost(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteForumThread operation middleware
+func (siw *ServerInterfaceWrapper) DeleteForumThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteForumThread(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetForumThread operation middleware
+func (siw *ServerInterfaceWrapper) GetForumThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetForumThread(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateForumThread operation middleware
+func (siw *ServerInterfaceWrapper) UpdateForumThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateForumThread(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListForumPosts operation middleware
+func (siw *ServerInterfaceWrapper) ListForumPosts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListForumPostsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListForumPosts(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateForumPost operation middleware
+func (siw *ServerInterfaceWrapper) CreateForumPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateForumPost(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetForum operation middleware
+func (siw *ServerInterfaceWrapper) GetForum(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetForum(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateForum operation middleware
+func (siw *ServerInterfaceWrapper) UpdateForum(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateForum(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListForumThreads operation middleware
+func (siw *ServerInterfaceWrapper) ListForumThreads(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListForumThreadsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListForumThreads(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateForumThread operation middleware
+func (siw *ServerInterfaceWrapper) CreateForumThread(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateForumThread(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueForumTicket operation middleware
+func (siw *ServerInterfaceWrapper) IssueForumTicket(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueForumTicket(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteGradeCategory operation middleware
 func (siw *ServerInterfaceWrapper) DeleteGradeCategory(w http.ResponseWriter, r *http.Request) {
 
@@ -7343,6 +8221,269 @@ func (siw *ServerInterfaceWrapper) ListInterests(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListInterests(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPortalAgendaItems operation middleware
+func (siw *ServerInterfaceWrapper) ListPortalAgendaItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPortalAgendaItemsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_unpublished" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_unpublished", r.URL.Query(), &params.IncludeUnpublished, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_unpublished"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_unpublished", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "upcoming" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "upcoming", r.URL.Query(), &params.Upcoming, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "upcoming"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "upcoming", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPortalAgendaItems(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePortalAgendaItem operation middleware
+func (siw *ServerInterfaceWrapper) CreatePortalAgendaItem(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePortalAgendaItem(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePortalAgendaItem operation middleware
+func (siw *ServerInterfaceWrapper) DeletePortalAgendaItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePortalAgendaItem(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePortalAgendaItem operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePortalAgendaItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePortalAgendaItem(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPortalAnnouncements operation middleware
+func (siw *ServerInterfaceWrapper) ListPortalAnnouncements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPortalAnnouncementsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_unpublished" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_unpublished", r.URL.Query(), &params.IncludeUnpublished, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_unpublished"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_unpublished", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPortalAnnouncements(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePortalAnnouncement operation middleware
+func (siw *ServerInterfaceWrapper) CreatePortalAnnouncement(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePortalAnnouncement(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePortalAnnouncement operation middleware
+func (siw *ServerInterfaceWrapper) DeletePortalAnnouncement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePortalAnnouncement(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePortalAnnouncement operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePortalAnnouncement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePortalAnnouncement(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8820,6 +9961,69 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/site", wrapper.UpdateSiteSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/forums", wrapper.CreateForum)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/forums/{id}", wrapper.GetForum)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/forums/{id}", wrapper.UpdateForum)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/forums/{id}/threads", wrapper.ListForumThreads)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/forums/{id}/threads", wrapper.CreateForumThread)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/forums/{id}/ws-ticket", wrapper.IssueForumTicket)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/forum-threads/{id}", wrapper.DeleteForumThread)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/forum-threads/{id}", wrapper.GetForumThread)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/forum-threads/{id}", wrapper.UpdateForumThread)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/forum-threads/{id}/posts", wrapper.ListForumPosts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/forum-threads/{id}/posts", wrapper.CreateForumPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/forum-posts/{id}", wrapper.DeleteForumPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/forum-posts/{id}", wrapper.UpdateForumPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/portal/announcements", wrapper.ListPortalAnnouncements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/portal/announcements", wrapper.CreatePortalAnnouncement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/portal/announcements/{id}", wrapper.DeletePortalAnnouncement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/portal/announcements/{id}", wrapper.UpdatePortalAnnouncement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/portal/agenda", wrapper.ListPortalAgendaItems)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/portal/agenda", wrapper.CreatePortalAgendaItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/portal/agenda/{id}", wrapper.DeletePortalAgendaItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/portal/agenda/{id}", wrapper.UpdatePortalAgendaItem)
 	})
 
 	return r
@@ -15956,6 +17160,111 @@ func (response CreateAssignmentdefaultApplicationProblemPlusJSONResponse) VisitC
 	return err
 }
 
+type CreateForumRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *CreateForumJSONRequestBody
+}
+
+type CreateForumResponseObject interface {
+	VisitCreateForumResponse(w http.ResponseWriter) error
+}
+
+type CreateForum201JSONResponse Forum
+
+func (response CreateForum201JSONResponse) VisitCreateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForum400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForum400ApplicationProblemPlusJSONResponse) VisitCreateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForum401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForum401ApplicationProblemPlusJSONResponse) VisitCreateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForum403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForum403ApplicationProblemPlusJSONResponse) VisitCreateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForum404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForum404ApplicationProblemPlusJSONResponse) VisitCreateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateForumdefaultApplicationProblemPlusJSONResponse) VisitCreateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateQuizRequestObject struct {
 	CourseId  openapi_types.UUID `json:"courseId"`
 	SectionId openapi_types.UUID `json:"sectionId"`
@@ -17586,6 +18895,1237 @@ func (response UpdateSectiondefaultApplicationProblemPlusJSONResponse) VisitUpda
 	return err
 }
 
+type DeleteForumPostRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteForumPostResponseObject interface {
+	VisitDeleteForumPostResponse(w http.ResponseWriter) error
+}
+
+type DeleteForumPost204Response struct {
+}
+
+func (response DeleteForumPost204Response) VisitDeleteForumPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteForumPost400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteForumPost400ApplicationProblemPlusJSONResponse) VisitDeleteForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteForumPost401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteForumPost401ApplicationProblemPlusJSONResponse) VisitDeleteForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteForumPost403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteForumPost403ApplicationProblemPlusJSONResponse) VisitDeleteForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteForumPost404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteForumPost404ApplicationProblemPlusJSONResponse) VisitDeleteForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteForumPostdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteForumPostdefaultApplicationProblemPlusJSONResponse) VisitDeleteForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumPostRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateForumPostJSONRequestBody
+}
+
+type UpdateForumPostResponseObject interface {
+	VisitUpdateForumPostResponse(w http.ResponseWriter) error
+}
+
+type UpdateForumPost200JSONResponse ForumPost
+
+func (response UpdateForumPost200JSONResponse) VisitUpdateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumPost400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForumPost400ApplicationProblemPlusJSONResponse) VisitUpdateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumPost401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForumPost401ApplicationProblemPlusJSONResponse) VisitUpdateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumPost403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForumPost403ApplicationProblemPlusJSONResponse) VisitUpdateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumPost404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForumPost404ApplicationProblemPlusJSONResponse) VisitUpdateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumPostdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateForumPostdefaultApplicationProblemPlusJSONResponse) VisitUpdateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteForumThreadRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteForumThreadResponseObject interface {
+	VisitDeleteForumThreadResponse(w http.ResponseWriter) error
+}
+
+type DeleteForumThread204Response struct {
+}
+
+func (response DeleteForumThread204Response) VisitDeleteForumThreadResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteForumThread400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteForumThread400ApplicationProblemPlusJSONResponse) VisitDeleteForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteForumThread401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteForumThread401ApplicationProblemPlusJSONResponse) VisitDeleteForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteForumThread403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteForumThread403ApplicationProblemPlusJSONResponse) VisitDeleteForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteForumThread404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteForumThread404ApplicationProblemPlusJSONResponse) VisitDeleteForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteForumThreaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteForumThreaddefaultApplicationProblemPlusJSONResponse) VisitDeleteForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForumThreadRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetForumThreadResponseObject interface {
+	VisitGetForumThreadResponse(w http.ResponseWriter) error
+}
+
+type GetForumThread200JSONResponse ForumThread
+
+func (response GetForumThread200JSONResponse) VisitGetForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForumThread400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetForumThread400ApplicationProblemPlusJSONResponse) VisitGetForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForumThread401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetForumThread401ApplicationProblemPlusJSONResponse) VisitGetForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForumThread403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetForumThread403ApplicationProblemPlusJSONResponse) VisitGetForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForumThread404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetForumThread404ApplicationProblemPlusJSONResponse) VisitGetForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForumThreaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetForumThreaddefaultApplicationProblemPlusJSONResponse) VisitGetForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumThreadRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateForumThreadJSONRequestBody
+}
+
+type UpdateForumThreadResponseObject interface {
+	VisitUpdateForumThreadResponse(w http.ResponseWriter) error
+}
+
+type UpdateForumThread200JSONResponse ForumThread
+
+func (response UpdateForumThread200JSONResponse) VisitUpdateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumThread400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForumThread400ApplicationProblemPlusJSONResponse) VisitUpdateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumThread401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForumThread401ApplicationProblemPlusJSONResponse) VisitUpdateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumThread403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForumThread403ApplicationProblemPlusJSONResponse) VisitUpdateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumThread404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForumThread404ApplicationProblemPlusJSONResponse) VisitUpdateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumThreaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateForumThreaddefaultApplicationProblemPlusJSONResponse) VisitUpdateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumPostsRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params ListForumPostsParams
+}
+
+type ListForumPostsResponseObject interface {
+	VisitListForumPostsResponse(w http.ResponseWriter) error
+}
+
+type ListForumPosts200JSONResponse ForumPostList
+
+func (response ListForumPosts200JSONResponse) VisitListForumPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumPosts400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListForumPosts400ApplicationProblemPlusJSONResponse) VisitListForumPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumPosts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListForumPosts401ApplicationProblemPlusJSONResponse) VisitListForumPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumPosts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListForumPosts403ApplicationProblemPlusJSONResponse) VisitListForumPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumPosts404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListForumPosts404ApplicationProblemPlusJSONResponse) VisitListForumPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumPostsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListForumPostsdefaultApplicationProblemPlusJSONResponse) VisitListForumPostsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumPostRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *CreateForumPostJSONRequestBody
+}
+
+type CreateForumPostResponseObject interface {
+	VisitCreateForumPostResponse(w http.ResponseWriter) error
+}
+
+type CreateForumPost201JSONResponse ForumPost
+
+func (response CreateForumPost201JSONResponse) VisitCreateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumPost400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForumPost400ApplicationProblemPlusJSONResponse) VisitCreateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumPost401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForumPost401ApplicationProblemPlusJSONResponse) VisitCreateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumPost403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForumPost403ApplicationProblemPlusJSONResponse) VisitCreateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumPost404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForumPost404ApplicationProblemPlusJSONResponse) VisitCreateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumPostdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateForumPostdefaultApplicationProblemPlusJSONResponse) VisitCreateForumPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForumRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetForumResponseObject interface {
+	VisitGetForumResponse(w http.ResponseWriter) error
+}
+
+type GetForum200JSONResponse Forum
+
+func (response GetForum200JSONResponse) VisitGetForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForum400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetForum400ApplicationProblemPlusJSONResponse) VisitGetForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForum401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetForum401ApplicationProblemPlusJSONResponse) VisitGetForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForum403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetForum403ApplicationProblemPlusJSONResponse) VisitGetForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForum404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetForum404ApplicationProblemPlusJSONResponse) VisitGetForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForumdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetForumdefaultApplicationProblemPlusJSONResponse) VisitGetForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateForumJSONRequestBody
+}
+
+type UpdateForumResponseObject interface {
+	VisitUpdateForumResponse(w http.ResponseWriter) error
+}
+
+type UpdateForum200JSONResponse Forum
+
+func (response UpdateForum200JSONResponse) VisitUpdateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForum400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForum400ApplicationProblemPlusJSONResponse) VisitUpdateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForum401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForum401ApplicationProblemPlusJSONResponse) VisitUpdateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForum403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForum403ApplicationProblemPlusJSONResponse) VisitUpdateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForum404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateForum404ApplicationProblemPlusJSONResponse) VisitUpdateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateForumdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateForumdefaultApplicationProblemPlusJSONResponse) VisitUpdateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumThreadsRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params ListForumThreadsParams
+}
+
+type ListForumThreadsResponseObject interface {
+	VisitListForumThreadsResponse(w http.ResponseWriter) error
+}
+
+type ListForumThreads200JSONResponse ForumThreadList
+
+func (response ListForumThreads200JSONResponse) VisitListForumThreadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumThreads400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListForumThreads400ApplicationProblemPlusJSONResponse) VisitListForumThreadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumThreads401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListForumThreads401ApplicationProblemPlusJSONResponse) VisitListForumThreadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumThreads403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListForumThreads403ApplicationProblemPlusJSONResponse) VisitListForumThreadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumThreads404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListForumThreads404ApplicationProblemPlusJSONResponse) VisitListForumThreadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListForumThreadsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListForumThreadsdefaultApplicationProblemPlusJSONResponse) VisitListForumThreadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumThreadRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *CreateForumThreadJSONRequestBody
+}
+
+type CreateForumThreadResponseObject interface {
+	VisitCreateForumThreadResponse(w http.ResponseWriter) error
+}
+
+type CreateForumThread201JSONResponse ForumThread
+
+func (response CreateForumThread201JSONResponse) VisitCreateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumThread400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForumThread400ApplicationProblemPlusJSONResponse) VisitCreateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumThread401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForumThread401ApplicationProblemPlusJSONResponse) VisitCreateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumThread403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForumThread403ApplicationProblemPlusJSONResponse) VisitCreateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumThread404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateForumThread404ApplicationProblemPlusJSONResponse) VisitCreateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateForumThreaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateForumThreaddefaultApplicationProblemPlusJSONResponse) VisitCreateForumThreadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueForumTicketRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type IssueForumTicketResponseObject interface {
+	VisitIssueForumTicketResponse(w http.ResponseWriter) error
+}
+
+type IssueForumTicket200JSONResponse RealtimeTicket
+
+func (response IssueForumTicket200JSONResponse) VisitIssueForumTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueForumTicket400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response IssueForumTicket400ApplicationProblemPlusJSONResponse) VisitIssueForumTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueForumTicket401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response IssueForumTicket401ApplicationProblemPlusJSONResponse) VisitIssueForumTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueForumTicket403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response IssueForumTicket403ApplicationProblemPlusJSONResponse) VisitIssueForumTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueForumTicket404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response IssueForumTicket404ApplicationProblemPlusJSONResponse) VisitIssueForumTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueForumTicketdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response IssueForumTicketdefaultApplicationProblemPlusJSONResponse) VisitIssueForumTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteGradeCategoryRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -18188,6 +20728,724 @@ type ListInterestsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListInterestsdefaultApplicationProblemPlusJSONResponse) VisitListInterestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortalAgendaItemsRequestObject struct {
+	Params ListPortalAgendaItemsParams
+}
+
+type ListPortalAgendaItemsResponseObject interface {
+	VisitListPortalAgendaItemsResponse(w http.ResponseWriter) error
+}
+
+type ListPortalAgendaItems200JSONResponse PortalAgendaItemList
+
+func (response ListPortalAgendaItems200JSONResponse) VisitListPortalAgendaItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortalAgendaItems400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListPortalAgendaItems400ApplicationProblemPlusJSONResponse) VisitListPortalAgendaItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortalAgendaItems401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPortalAgendaItems401ApplicationProblemPlusJSONResponse) VisitListPortalAgendaItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortalAgendaItemsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListPortalAgendaItemsdefaultApplicationProblemPlusJSONResponse) VisitListPortalAgendaItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAgendaItemRequestObject struct {
+	Body *CreatePortalAgendaItemJSONRequestBody
+}
+
+type CreatePortalAgendaItemResponseObject interface {
+	VisitCreatePortalAgendaItemResponse(w http.ResponseWriter) error
+}
+
+type CreatePortalAgendaItem201JSONResponse PortalAgendaItem
+
+func (response CreatePortalAgendaItem201JSONResponse) VisitCreatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAgendaItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePortalAgendaItem400ApplicationProblemPlusJSONResponse) VisitCreatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAgendaItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePortalAgendaItem401ApplicationProblemPlusJSONResponse) VisitCreatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAgendaItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePortalAgendaItem403ApplicationProblemPlusJSONResponse) VisitCreatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAgendaItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreatePortalAgendaItemdefaultApplicationProblemPlusJSONResponse) VisitCreatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAgendaItemRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeletePortalAgendaItemResponseObject interface {
+	VisitDeletePortalAgendaItemResponse(w http.ResponseWriter) error
+}
+
+type DeletePortalAgendaItem204Response struct {
+}
+
+func (response DeletePortalAgendaItem204Response) VisitDeletePortalAgendaItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePortalAgendaItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePortalAgendaItem400ApplicationProblemPlusJSONResponse) VisitDeletePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAgendaItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePortalAgendaItem401ApplicationProblemPlusJSONResponse) VisitDeletePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAgendaItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePortalAgendaItem403ApplicationProblemPlusJSONResponse) VisitDeletePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAgendaItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePortalAgendaItem404ApplicationProblemPlusJSONResponse) VisitDeletePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAgendaItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeletePortalAgendaItemdefaultApplicationProblemPlusJSONResponse) VisitDeletePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAgendaItemRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdatePortalAgendaItemJSONRequestBody
+}
+
+type UpdatePortalAgendaItemResponseObject interface {
+	VisitUpdatePortalAgendaItemResponse(w http.ResponseWriter) error
+}
+
+type UpdatePortalAgendaItem200JSONResponse PortalAgendaItem
+
+func (response UpdatePortalAgendaItem200JSONResponse) VisitUpdatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAgendaItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePortalAgendaItem400ApplicationProblemPlusJSONResponse) VisitUpdatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAgendaItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePortalAgendaItem401ApplicationProblemPlusJSONResponse) VisitUpdatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAgendaItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePortalAgendaItem403ApplicationProblemPlusJSONResponse) VisitUpdatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAgendaItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePortalAgendaItem404ApplicationProblemPlusJSONResponse) VisitUpdatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAgendaItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdatePortalAgendaItemdefaultApplicationProblemPlusJSONResponse) VisitUpdatePortalAgendaItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortalAnnouncementsRequestObject struct {
+	Params ListPortalAnnouncementsParams
+}
+
+type ListPortalAnnouncementsResponseObject interface {
+	VisitListPortalAnnouncementsResponse(w http.ResponseWriter) error
+}
+
+type ListPortalAnnouncements200JSONResponse PortalAnnouncementList
+
+func (response ListPortalAnnouncements200JSONResponse) VisitListPortalAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortalAnnouncements400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListPortalAnnouncements400ApplicationProblemPlusJSONResponse) VisitListPortalAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortalAnnouncements401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPortalAnnouncements401ApplicationProblemPlusJSONResponse) VisitListPortalAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPortalAnnouncementsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListPortalAnnouncementsdefaultApplicationProblemPlusJSONResponse) VisitListPortalAnnouncementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAnnouncementRequestObject struct {
+	Body *CreatePortalAnnouncementJSONRequestBody
+}
+
+type CreatePortalAnnouncementResponseObject interface {
+	VisitCreatePortalAnnouncementResponse(w http.ResponseWriter) error
+}
+
+type CreatePortalAnnouncement201JSONResponse PortalAnnouncement
+
+func (response CreatePortalAnnouncement201JSONResponse) VisitCreatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAnnouncement400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePortalAnnouncement400ApplicationProblemPlusJSONResponse) VisitCreatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAnnouncement401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePortalAnnouncement401ApplicationProblemPlusJSONResponse) VisitCreatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAnnouncement403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreatePortalAnnouncement403ApplicationProblemPlusJSONResponse) VisitCreatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePortalAnnouncementdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreatePortalAnnouncementdefaultApplicationProblemPlusJSONResponse) VisitCreatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAnnouncementRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeletePortalAnnouncementResponseObject interface {
+	VisitDeletePortalAnnouncementResponse(w http.ResponseWriter) error
+}
+
+type DeletePortalAnnouncement204Response struct {
+}
+
+func (response DeletePortalAnnouncement204Response) VisitDeletePortalAnnouncementResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeletePortalAnnouncement400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePortalAnnouncement400ApplicationProblemPlusJSONResponse) VisitDeletePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAnnouncement401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePortalAnnouncement401ApplicationProblemPlusJSONResponse) VisitDeletePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAnnouncement403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePortalAnnouncement403ApplicationProblemPlusJSONResponse) VisitDeletePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAnnouncement404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeletePortalAnnouncement404ApplicationProblemPlusJSONResponse) VisitDeletePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePortalAnnouncementdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeletePortalAnnouncementdefaultApplicationProblemPlusJSONResponse) VisitDeletePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAnnouncementRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdatePortalAnnouncementJSONRequestBody
+}
+
+type UpdatePortalAnnouncementResponseObject interface {
+	VisitUpdatePortalAnnouncementResponse(w http.ResponseWriter) error
+}
+
+type UpdatePortalAnnouncement200JSONResponse PortalAnnouncement
+
+func (response UpdatePortalAnnouncement200JSONResponse) VisitUpdatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAnnouncement400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePortalAnnouncement400ApplicationProblemPlusJSONResponse) VisitUpdatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAnnouncement401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePortalAnnouncement401ApplicationProblemPlusJSONResponse) VisitUpdatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAnnouncement403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePortalAnnouncement403ApplicationProblemPlusJSONResponse) VisitUpdatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAnnouncement404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePortalAnnouncement404ApplicationProblemPlusJSONResponse) VisitUpdatePortalAnnouncementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePortalAnnouncementdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdatePortalAnnouncementdefaultApplicationProblemPlusJSONResponse) VisitUpdatePortalAnnouncementResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -22110,6 +25368,9 @@ type StrictServerInterface interface {
 	// CreateAssignment Add an assignment
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/assignments)
 	CreateAssignment(ctx context.Context, request CreateAssignmentRequestObject) (CreateAssignmentResponseObject, error)
+	// CreateForum Add a forum
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/forums)
+	CreateForum(ctx context.Context, request CreateForumRequestObject) (CreateForumResponseObject, error)
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(ctx context.Context, request CreateQuizRequestObject) (CreateQuizResponseObject, error)
@@ -22155,6 +25416,42 @@ type StrictServerInterface interface {
 	// UpdateSection Update a section
 	// (PATCH /api/v1/courses/{id}/sections/{sectionId})
 	UpdateSection(ctx context.Context, request UpdateSectionRequestObject) (UpdateSectionResponseObject, error)
+	// DeleteForumPost Delete a reply
+	// (DELETE /api/v1/forum-posts/{id})
+	DeleteForumPost(ctx context.Context, request DeleteForumPostRequestObject) (DeleteForumPostResponseObject, error)
+	// UpdateForumPost Edit a reply
+	// (PATCH /api/v1/forum-posts/{id})
+	UpdateForumPost(ctx context.Context, request UpdateForumPostRequestObject) (UpdateForumPostResponseObject, error)
+	// DeleteForumThread Delete a discussion
+	// (DELETE /api/v1/forum-threads/{id})
+	DeleteForumThread(ctx context.Context, request DeleteForumThreadRequestObject) (DeleteForumThreadResponseObject, error)
+	// GetForumThread Get a discussion
+	// (GET /api/v1/forum-threads/{id})
+	GetForumThread(ctx context.Context, request GetForumThreadRequestObject) (GetForumThreadResponseObject, error)
+	// UpdateForumThread Update a discussion
+	// (PATCH /api/v1/forum-threads/{id})
+	UpdateForumThread(ctx context.Context, request UpdateForumThreadRequestObject) (UpdateForumThreadResponseObject, error)
+	// ListForumPosts List the replies of a discussion
+	// (GET /api/v1/forum-threads/{id}/posts)
+	ListForumPosts(ctx context.Context, request ListForumPostsRequestObject) (ListForumPostsResponseObject, error)
+	// CreateForumPost Reply to a discussion
+	// (POST /api/v1/forum-threads/{id}/posts)
+	CreateForumPost(ctx context.Context, request CreateForumPostRequestObject) (CreateForumPostResponseObject, error)
+	// GetForum Get a forum
+	// (GET /api/v1/forums/{id})
+	GetForum(ctx context.Context, request GetForumRequestObject) (GetForumResponseObject, error)
+	// UpdateForum Update a forum
+	// (PATCH /api/v1/forums/{id})
+	UpdateForum(ctx context.Context, request UpdateForumRequestObject) (UpdateForumResponseObject, error)
+	// ListForumThreads List the discussions of a forum
+	// (GET /api/v1/forums/{id}/threads)
+	ListForumThreads(ctx context.Context, request ListForumThreadsRequestObject) (ListForumThreadsResponseObject, error)
+	// CreateForumThread Start a discussion
+	// (POST /api/v1/forums/{id}/threads)
+	CreateForumThread(ctx context.Context, request CreateForumThreadRequestObject) (CreateForumThreadResponseObject, error)
+	// IssueForumTicket Get a ticket for the forum socket
+	// (POST /api/v1/forums/{id}/ws-ticket)
+	IssueForumTicket(ctx context.Context, request IssueForumTicketRequestObject) (IssueForumTicketResponseObject, error)
 	// DeleteGradeCategory Remove a grade category
 	// (DELETE /api/v1/grade-categories/{id})
 	DeleteGradeCategory(ctx context.Context, request DeleteGradeCategoryRequestObject) (DeleteGradeCategoryResponseObject, error)
@@ -22176,6 +25473,30 @@ type StrictServerInterface interface {
 	// ListInterests Suggest interests
 	// (GET /api/v1/interests)
 	ListInterests(ctx context.Context, request ListInterestsRequestObject) (ListInterestsResponseObject, error)
+	// ListPortalAgendaItems List portal agenda items
+	// (GET /api/v1/portal/agenda)
+	ListPortalAgendaItems(ctx context.Context, request ListPortalAgendaItemsRequestObject) (ListPortalAgendaItemsResponseObject, error)
+	// CreatePortalAgendaItem Create a portal agenda item
+	// (POST /api/v1/portal/agenda)
+	CreatePortalAgendaItem(ctx context.Context, request CreatePortalAgendaItemRequestObject) (CreatePortalAgendaItemResponseObject, error)
+	// DeletePortalAgendaItem Delete a portal agenda item
+	// (DELETE /api/v1/portal/agenda/{id})
+	DeletePortalAgendaItem(ctx context.Context, request DeletePortalAgendaItemRequestObject) (DeletePortalAgendaItemResponseObject, error)
+	// UpdatePortalAgendaItem Update a portal agenda item
+	// (PATCH /api/v1/portal/agenda/{id})
+	UpdatePortalAgendaItem(ctx context.Context, request UpdatePortalAgendaItemRequestObject) (UpdatePortalAgendaItemResponseObject, error)
+	// ListPortalAnnouncements List portal announcements
+	// (GET /api/v1/portal/announcements)
+	ListPortalAnnouncements(ctx context.Context, request ListPortalAnnouncementsRequestObject) (ListPortalAnnouncementsResponseObject, error)
+	// CreatePortalAnnouncement Create a portal announcement
+	// (POST /api/v1/portal/announcements)
+	CreatePortalAnnouncement(ctx context.Context, request CreatePortalAnnouncementRequestObject) (CreatePortalAnnouncementResponseObject, error)
+	// DeletePortalAnnouncement Delete a portal announcement
+	// (DELETE /api/v1/portal/announcements/{id})
+	DeletePortalAnnouncement(ctx context.Context, request DeletePortalAnnouncementRequestObject) (DeletePortalAnnouncementResponseObject, error)
+	// UpdatePortalAnnouncement Update a portal announcement
+	// (PATCH /api/v1/portal/announcements/{id})
+	UpdatePortalAnnouncement(ctx context.Context, request UpdatePortalAnnouncementRequestObject) (UpdatePortalAnnouncementResponseObject, error)
 	// DeleteQuestion Delete a question
 	// (DELETE /api/v1/questions/{id})
 	DeleteQuestion(ctx context.Context, request DeleteQuestionRequestObject) (DeleteQuestionResponseObject, error)
@@ -24374,6 +27695,40 @@ func (sh *strictHandler) CreateAssignment(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// CreateForum operation middleware
+func (sh *strictHandler) CreateForum(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateForumRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	var body CreateForumJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateForum(ctx, request.(CreateForumRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateForum")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateForumResponseObject); ok {
+		if err := validResponse.VisitCreateForumResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateQuiz operation middleware
 func (sh *strictHandler) CreateQuiz(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
 	var request CreateQuizRequestObject
@@ -24829,6 +28184,355 @@ func (sh *strictHandler) UpdateSection(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
+// DeleteForumPost operation middleware
+func (sh *strictHandler) DeleteForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteForumPostRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteForumPost(ctx, request.(DeleteForumPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteForumPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteForumPostResponseObject); ok {
+		if err := validResponse.VisitDeleteForumPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateForumPost operation middleware
+func (sh *strictHandler) UpdateForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateForumPostRequestObject
+
+	request.Id = id
+
+	var body UpdateForumPostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateForumPost(ctx, request.(UpdateForumPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateForumPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateForumPostResponseObject); ok {
+		if err := validResponse.VisitUpdateForumPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteForumThread operation middleware
+func (sh *strictHandler) DeleteForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteForumThreadRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteForumThread(ctx, request.(DeleteForumThreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteForumThread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteForumThreadResponseObject); ok {
+		if err := validResponse.VisitDeleteForumThreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetForumThread operation middleware
+func (sh *strictHandler) GetForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetForumThreadRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetForumThread(ctx, request.(GetForumThreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetForumThread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetForumThreadResponseObject); ok {
+		if err := validResponse.VisitGetForumThreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateForumThread operation middleware
+func (sh *strictHandler) UpdateForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateForumThreadRequestObject
+
+	request.Id = id
+
+	var body UpdateForumThreadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateForumThread(ctx, request.(UpdateForumThreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateForumThread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateForumThreadResponseObject); ok {
+		if err := validResponse.VisitUpdateForumThreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListForumPosts operation middleware
+func (sh *strictHandler) ListForumPosts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListForumPostsParams) {
+	var request ListForumPostsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListForumPosts(ctx, request.(ListForumPostsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListForumPosts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListForumPostsResponseObject); ok {
+		if err := validResponse.VisitListForumPostsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateForumPost operation middleware
+func (sh *strictHandler) CreateForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CreateForumPostRequestObject
+
+	request.Id = id
+
+	var body CreateForumPostJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateForumPost(ctx, request.(CreateForumPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateForumPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateForumPostResponseObject); ok {
+		if err := validResponse.VisitCreateForumPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetForum operation middleware
+func (sh *strictHandler) GetForum(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetForumRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetForum(ctx, request.(GetForumRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetForum")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetForumResponseObject); ok {
+		if err := validResponse.VisitGetForumResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateForum operation middleware
+func (sh *strictHandler) UpdateForum(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateForumRequestObject
+
+	request.Id = id
+
+	var body UpdateForumJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateForum(ctx, request.(UpdateForumRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateForum")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateForumResponseObject); ok {
+		if err := validResponse.VisitUpdateForumResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListForumThreads operation middleware
+func (sh *strictHandler) ListForumThreads(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListForumThreadsParams) {
+	var request ListForumThreadsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListForumThreads(ctx, request.(ListForumThreadsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListForumThreads")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListForumThreadsResponseObject); ok {
+		if err := validResponse.VisitListForumThreadsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateForumThread operation middleware
+func (sh *strictHandler) CreateForumThread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CreateForumThreadRequestObject
+
+	request.Id = id
+
+	var body CreateForumThreadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateForumThread(ctx, request.(CreateForumThreadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateForumThread")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateForumThreadResponseObject); ok {
+		if err := validResponse.VisitCreateForumThreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssueForumTicket operation middleware
+func (sh *strictHandler) IssueForumTicket(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request IssueForumTicketRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.IssueForumTicket(ctx, request.(IssueForumTicketRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssueForumTicket")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssueForumTicketResponseObject); ok {
+		if err := validResponse.VisitIssueForumTicketResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteGradeCategory operation middleware
 func (sh *strictHandler) DeleteGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request DeleteGradeCategoryRequestObject
@@ -25024,6 +28728,238 @@ func (sh *strictHandler) ListInterests(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListInterestsResponseObject); ok {
 		if err := validResponse.VisitListInterestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPortalAgendaItems operation middleware
+func (sh *strictHandler) ListPortalAgendaItems(w http.ResponseWriter, r *http.Request, params ListPortalAgendaItemsParams) {
+	var request ListPortalAgendaItemsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPortalAgendaItems(ctx, request.(ListPortalAgendaItemsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPortalAgendaItems")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPortalAgendaItemsResponseObject); ok {
+		if err := validResponse.VisitListPortalAgendaItemsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePortalAgendaItem operation middleware
+func (sh *strictHandler) CreatePortalAgendaItem(w http.ResponseWriter, r *http.Request) {
+	var request CreatePortalAgendaItemRequestObject
+
+	var body CreatePortalAgendaItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreatePortalAgendaItem(ctx, request.(CreatePortalAgendaItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePortalAgendaItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePortalAgendaItemResponseObject); ok {
+		if err := validResponse.VisitCreatePortalAgendaItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePortalAgendaItem operation middleware
+func (sh *strictHandler) DeletePortalAgendaItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeletePortalAgendaItemRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeletePortalAgendaItem(ctx, request.(DeletePortalAgendaItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePortalAgendaItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePortalAgendaItemResponseObject); ok {
+		if err := validResponse.VisitDeletePortalAgendaItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdatePortalAgendaItem operation middleware
+func (sh *strictHandler) UpdatePortalAgendaItem(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdatePortalAgendaItemRequestObject
+
+	request.Id = id
+
+	var body UpdatePortalAgendaItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdatePortalAgendaItem(ctx, request.(UpdatePortalAgendaItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdatePortalAgendaItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdatePortalAgendaItemResponseObject); ok {
+		if err := validResponse.VisitUpdatePortalAgendaItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPortalAnnouncements operation middleware
+func (sh *strictHandler) ListPortalAnnouncements(w http.ResponseWriter, r *http.Request, params ListPortalAnnouncementsParams) {
+	var request ListPortalAnnouncementsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPortalAnnouncements(ctx, request.(ListPortalAnnouncementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPortalAnnouncements")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPortalAnnouncementsResponseObject); ok {
+		if err := validResponse.VisitListPortalAnnouncementsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePortalAnnouncement operation middleware
+func (sh *strictHandler) CreatePortalAnnouncement(w http.ResponseWriter, r *http.Request) {
+	var request CreatePortalAnnouncementRequestObject
+
+	var body CreatePortalAnnouncementJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreatePortalAnnouncement(ctx, request.(CreatePortalAnnouncementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePortalAnnouncement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePortalAnnouncementResponseObject); ok {
+		if err := validResponse.VisitCreatePortalAnnouncementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePortalAnnouncement operation middleware
+func (sh *strictHandler) DeletePortalAnnouncement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeletePortalAnnouncementRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeletePortalAnnouncement(ctx, request.(DeletePortalAnnouncementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePortalAnnouncement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePortalAnnouncementResponseObject); ok {
+		if err := validResponse.VisitDeletePortalAnnouncementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdatePortalAnnouncement operation middleware
+func (sh *strictHandler) UpdatePortalAnnouncement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdatePortalAnnouncementRequestObject
+
+	request.Id = id
+
+	var body UpdatePortalAnnouncementJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdatePortalAnnouncement(ctx, request.(UpdatePortalAnnouncementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdatePortalAnnouncement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdatePortalAnnouncementResponseObject); ok {
+		if err := validResponse.VisitUpdatePortalAnnouncementResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

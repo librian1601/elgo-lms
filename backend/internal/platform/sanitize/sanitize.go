@@ -94,6 +94,26 @@ func HTML(raw string) string {
 	return dropInvalidImages(out)
 }
 
+// IsBlank reports whether cleaned HTML shows nothing: no image and no text
+// other than white space. Call it on the output of HTML.
+func IsBlank(clean string) bool {
+	z := html.NewTokenizer(strings.NewReader(clean))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return true
+		case html.TextToken:
+			if strings.TrimSpace(string(z.Text())) != "" {
+				return false
+			}
+		case html.StartTagToken, html.SelfClosingTagToken:
+			if name, _ := z.TagName(); string(name) == "img" {
+				return false
+			}
+		}
+	}
+}
+
 // dropInvalidImages removes any <img> tag whose src was stripped by bluemonday
 // (for example <img src="https://evil.test/x.png" alt="x"> leaving <img alt="x">)
 // so that every surviving <img> carries a validated /api/v1/course-media/ src.

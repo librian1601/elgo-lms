@@ -15,6 +15,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -94,10 +95,13 @@ var routeAccess = map[string]iam.Access{
 	"POST /api/v1/auth/refresh": iam.AccessPublic,
 	"POST /api/v1/auth/logout":  iam.AccessPublic,
 	"GET /api/v1/categories":    iam.AccessOptional,
-	"GET /api/v1/courses":       iam.AccessOptional,
-	"GET /api/v1/courses/{id}":  iam.AccessOptional,
-	courseImageGetRoute:         iam.AccessOptional,
-	courseMediaGetRoute:         iam.AccessOptional,
+	// The public home page; drafts are added for system:manage only.
+	"GET /api/v1/portal/announcements": iam.AccessOptional,
+	"GET /api/v1/portal/agenda":        iam.AccessOptional,
+	"GET /api/v1/courses":              iam.AccessOptional,
+	"GET /api/v1/courses/{id}":         iam.AccessOptional,
+	courseImageGetRoute:                iam.AccessOptional,
+	courseMediaGetRoute:                iam.AccessOptional,
 	// Authorized by the signature in the URL instead of a token.
 	downloadRoute: iam.AccessPublic,
 	// Pictures are shown by <img>, which sends no token; their names are random.
@@ -119,6 +123,7 @@ type (
 	gradebookHandler  = gradebook.Handler
 	themeHandler      = theme.Handler
 	siteHandler       = site.Handler
+	forumHandler      = forum.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -133,6 +138,7 @@ type Server struct {
 	*gradebookHandler
 	*themeHandler
 	*siteHandler
+	*forumHandler
 	downloadHandler
 }
 
@@ -143,12 +149,12 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModule *cohort.Handler,
 	courseModule *course.Handler, activityModule *activity.Handler, assignmentModule *assignment.Handler,
 	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
-	siteModule *site.Handler, downloads storage.SelfServed) *Server {
+	siteModule *site.Handler, forumModule *forum.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
 		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
 		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
-		siteHandler: siteModule, downloadHandler: downloadHandler{files: downloads},
+		siteHandler: siteModule, forumHandler: forumModule, downloadHandler: downloadHandler{files: downloads},
 	}
 }
 
@@ -157,6 +163,13 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 // the upgrade itself, with a ticket from issueQuizAttemptTicket.
 func MountExamSocket(router chi.Router, socket http.Handler) {
 	router.Method(http.MethodGet, quiz.SocketRoute, socket)
+}
+
+// MountForumSocket registers the live WebSocket of forums. Like the exam
+// socket it stays outside the Bearer middleware and takes a ticket, from
+// issueForumTicket.
+func MountForumSocket(router chi.Router, socket http.Handler) {
+	router.Method(http.MethodGet, forum.SocketRoute, socket)
 }
 
 // Mount registers all API routes on router.

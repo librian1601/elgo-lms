@@ -27,6 +27,7 @@ func TestDefaultRegistry(t *testing.T) {
 		ModuleTypeTextMedia,
 		ModuleTypeFolder,
 		ModuleTypeBook,
+		ModuleTypeForum,
 	}
 	gotTypes := make([]string, len(got))
 	for i, m := range got {
@@ -51,6 +52,7 @@ func TestDefaultRegistry(t *testing.T) {
 		ModuleTypeTextMedia:  ModuleCategoryResource,
 		ModuleTypeFolder:     ModuleCategoryResource,
 		ModuleTypeBook:       ModuleCategoryResource,
+		ModuleTypeForum:      ModuleCategoryActivity,
 	}
 	for _, m := range got {
 		if want := wantCategories[m.Type]; m.Category != want {
@@ -67,12 +69,12 @@ func TestDefaultRegistry(t *testing.T) {
 		t.Fatalf("Available() exposed internal slice to caller mutation")
 	}
 
-	for _, kind := range []string{KindAssignment, KindQuiz, KindResource, KindPage, KindTextMedia, KindFolder, KindBook} {
+	for _, kind := range []string{KindAssignment, KindQuiz, KindResource, KindPage, KindTextMedia, KindFolder, KindBook, KindForum} {
 		if !reg.IsKindAvailable(kind) {
 			t.Errorf("IsKindAvailable(%q) = false, want true", kind)
 		}
 	}
-	for _, unknown := range []string{"forum", "choice", "attendance", ""} {
+	for _, unknown := range []string{"choice", "attendance", ""} {
 		if reg.IsAvailable(unknown) {
 			t.Errorf("IsAvailable(%q) = true, want false", unknown)
 		}
@@ -141,13 +143,13 @@ func TestServiceActivityModulesAndStars(t *testing.T) {
 
 	f := newFixture(t)
 	defs := append(slices.Clone(defaultModules), ModuleDefinition{
-		Type:               "forum",
-		Kind:               "forum",
+		Type:               "choice",
+		Kind:               "choice",
 		Category:           ModuleCategoryActivity,
 		DefaultOrder:       60,
-		NameKey:            "activity.module.forum.name",
-		DescriptionKey:     "activity.module.forum.description",
-		TipsKey:            "activity.module.forum.tips",
+		NameKey:            "activity.module.choice.name",
+		DescriptionKey:     "activity.module.choice.description",
+		TipsKey:            "activity.module.choice.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          false, // registered-but-unavailable fixture
 	})
@@ -161,12 +163,12 @@ func TestServiceActivityModulesAndStars(t *testing.T) {
 	userB := uuid.New()
 
 	// Even if a stale star exists in storage for an unavailable module, it must never surface.
-	if err = f.store.StarActivityModule(t.Context(), userA, "forum"); err != nil {
+	if err = f.store.StarActivityModule(t.Context(), userA, "choice"); err != nil {
 		t.Fatalf("seed stale star: %v", err)
 	}
 
 	// Starring or unstarring unavailable / unregistered modules is rejected with ErrNotFound.
-	for _, bad := range []string{"forum", "nonexistent", ""} {
+	for _, bad := range []string{"choice", "nonexistent", ""} {
 		if err = svc.StarActivityModule(t.Context(), userA, bad); !errors.Is(err, apperr.ErrNotFound) {
 			t.Errorf("StarActivityModule(%q) = %v, want ErrNotFound", bad, err)
 		}
@@ -190,8 +192,8 @@ func TestServiceActivityModulesAndStars(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListActivityModules(userA): %v", err)
 	}
-	if len(listA) != 8 {
-		t.Fatalf("len(listA) = %d, want 8 (unavailable forum must be excluded)", len(listA))
+	if len(listA) != 9 {
+		t.Fatalf("len(listA) = %d, want 9 (unavailable choice must be excluded)", len(listA))
 	}
 	for _, m := range listA {
 		wantStar := m.Type == ModuleTypeQuiz || m.Type == ModuleTypeURL

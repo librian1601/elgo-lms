@@ -28,6 +28,8 @@ const (
 	KindTextMedia  = "text_media"
 	KindFolder     = "folder"
 	KindBook       = "book"
+	// KindForum is created and configured through the forum module.
+	KindForum = "forum"
 )
 
 // Resource types.
