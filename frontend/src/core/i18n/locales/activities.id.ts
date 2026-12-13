@@ -9,6 +9,7 @@ export const activitiesIdMessages = {
   'activity.kind.text_media': 'Area teks & media',
   'activity.kind.folder': 'Folder',
   'activity.kind.book': 'Buku',
+  'activity.kind.forum': 'Forum',
   'activity.loadingList': 'Memuat materi…',
   'activity.emptyTeacher': 'Belum ada materi, tugas, atau kuis di bagian ini.',
   'activity.emptyStudent': 'Belum ada materi di bagian ini.',
@@ -62,6 +63,8 @@ export const activitiesIdMessages = {
   'activity.create.optFolderHint': 'Kumpulan beberapa berkas materi dengan opsi unduh sekaligus (.zip).',
   'activity.create.optBookLabel': 'Buku',
   'activity.create.optBookHint': 'Bahan bacaan terstruktur dalam beberapa bab dan sub-bab.',
+  'activity.create.optForumLabel': 'Forum Diskusi',
+  'activity.create.optForumHint': 'Ruang diskusi berutas atau pengumuman kelas secara langsung.',
   'activity.create.submitFile': 'Unggah file',
   'activity.create.submitUrl': 'Tambah tautan',
   'activity.create.submitPage': 'Tambah halaman',
@@ -70,9 +73,11 @@ export const activitiesIdMessages = {
   'activity.create.submitTextMedia': 'Tambah area teks & media',
   'activity.create.submitFolder': 'Buat folder',
   'activity.create.submitBook': 'Buat buku',
+  'activity.create.submitForum': 'Buat forum',
 
   'activity.edit.titleMaterial': 'Edit materi',
   'activity.edit.titleAssignment': 'Edit tugas',
+  'activity.edit.titleForum': 'Edit forum',
   'activity.edit.loadingLatest': 'Memuat isi terbaru…',
   'activity.edit.forbidden': 'Anda tidak berwenang mengubah materi ini.',
   'activity.edit.fileImmutable':
@@ -82,6 +87,7 @@ export const activitiesIdMessages = {
   'activity.delete.titleMaterial': 'Hapus materi',
   'activity.delete.titleAssignment': 'Hapus tugas',
   'activity.delete.titleQuiz': 'Hapus kuis',
+  'activity.delete.titleForum': 'Hapus forum',
   'activity.delete.forbidden': 'Anda tidak berwenang menghapus materi ini.',
   'activity.delete.bodyPrefix': 'Hapus',
   'activity.delete.bodySuffix': 'dari silabus?',
@@ -89,6 +95,8 @@ export const activitiesIdMessages = {
     'Pengumpulan dan nilai peserta pada tugas ini tidak dapat lagi dibuka.',
   'activity.delete.quizNote':
     'Percobaan dan nilai peserta pada kuis ini tidak dapat lagi dibuka. Soalnya tetap ada di Bank Soal.',
+  'activity.delete.forumNote':
+    'Seluruh topik diskusi beserta balasannya di dalam forum ini akan dihapus.',
 
   'activity.field.file': 'File materi',
   'activity.field.fileHint': 'Maksimal 25 MB.',
@@ -303,6 +311,14 @@ export const activitiesIdMessages = {
   'activity.module.book.tips':
     'Sangat cocok untuk diktat kuliah, panduan praktikum lengkap, modul belajar mandiri, atau kumpulan materi terstruktur yang terlalu panjang jika dijadikan satu halaman tunggal.',
 
+  'activity.module.forum.name': 'Forum',
+  'activity.module.forum.description':
+    'Selenggarakan diskusi kelas berutas secara langsung atau terbitkan pengumuman resmi mata kuliah.',
+  'activity.module.forum.info':
+    'Modul Forum menghadirkan ruang percakapan akademik berutas dengan editor teks kaya serta pembaruan langsung (realtime). Pengajar dapat memilih tipe Diskusi Umum agar peserta ikut membuka topik dan membalas, atau tipe Pengumuman Kelas agar hanya pengajar yang menerbitkan pengumuman.',
+  'activity.module.forum.tips':
+    'Gunakan tipe Pengumuman Kelas untuk informasi penting perkuliahan yang perlu disematkan, dan Diskusi Umum untuk tanya jawab pekanan, studi kasus, atau refleksi kelompok. Pengajar dapat menyematkan (pin) dan mengunci (lock) topik kapan saja.',
+
   // Text & Media Inline
   'activity.textMedia.empty': 'Area teks & media ini belum berisi konten.',
   'activity.textMedia.editBlockAria': 'Edit area teks & media {title}',
@@ -386,6 +402,99 @@ export const activitiesIdMessages = {
   'activity.book.chapterNotFoundBody': 'Bab ini mungkin telah dihapus atau tautan yang Anda buka keliru.',
   'activity.book.chapterTitleRequired': 'Judul bab wajib diisi.',
   'activity.book.chapterForbidden': 'Anda tidak berwenang mengelola bab di buku ini.',
+
+  // Forum Settings, Thread List, Thread Detail & Realtime
+  'activity.forum.loading': 'Memuat forum…',
+  'activity.forum.loadingThreads': 'Memuat daftar topik…',
+  'activity.forum.loadingThread': 'Memuat topik diskusi…',
+  'activity.forum.loadingPosts': 'Memuat balasan…',
+  'activity.forum.typeGeneral': 'Diskusi Umum',
+  'activity.forum.typeGeneralHint':
+    'Peserta didik dapat membaca, membalas, dan (bila diizinkan) membuka topik diskusi baru.',
+  'activity.forum.typeAnnouncements': 'Pengumuman Kelas',
+  'activity.forum.typeAnnouncementsHint':
+    'Hanya pengajar dan staf kelas yang dapat membuat topik pengumuman baru.',
+  'activity.forum.fieldTypeLegend': 'Tipe forum',
+  'activity.forum.fieldAllowStudentThreads': 'Izinkan peserta didik membuat topik baru',
+  'activity.forum.fieldAllowStudentThreadsHint':
+    'Jika dinonaktifkan, hanya pengajar yang dapat membuka topik baru sementara peserta tetap dapat membalas topik yang terbuka.',
+  'activity.forum.announcementsOnlyHint':
+    'Pada forum Pengumuman Kelas, hanya pengajar yang dapat membuat topik baru.',
+  'activity.forum.fieldDescription': 'Deskripsi forum (opsional)',
+  'activity.forum.fieldDescriptionPlaceholder':
+    'Tuliskan tujuan forum, aturan diskusi, atau panduan partisipasi…',
+  'activity.forum.newThread': 'Buat topik baru',
+  'activity.forum.threadCountOne': '1 topik',
+  'activity.forum.threadCount': '{count} topik',
+  'activity.forum.replyCountOne': '1 balasan',
+  'activity.forum.replyCount': '{count} balasan',
+  'activity.forum.noRepliesYet': 'Belum ada balasan',
+  'activity.forum.lastActivity': 'Aktivitas terakhir {time}',
+  'activity.forum.startedBy': 'Dimulai oleh {author}',
+  'activity.forum.unknownAuthor': 'Pengguna tidak tersedia',
+  'activity.forum.pinnedLabel': 'Disematkan',
+  'activity.forum.lockedLabel': 'Dikunci',
+  'activity.forum.editedLabel': 'Disunting',
+  'activity.forum.emptyCanCreate':
+    'Belum ada topik diskusi. Mulai percakapan pertama untuk kelas ini.',
+  'activity.forum.emptyAnnouncements':
+    'Belum ada pengumuman yang diterbitkan di forum ini.',
+  'activity.forum.emptyReadOnly':
+    'Belum ada topik diskusi di forum ini.',
+  'activity.forum.liveConnected': 'Tersambung langsung',
+  'activity.forum.liveConnecting': 'Menyambungkan…',
+  'activity.forum.liveReconnecting': 'Menyambung ulang…',
+  'activity.forum.liveOffline': 'Luring · muat ulang berkala',
+  'activity.forum.backToForum': 'Kembali ke forum',
+  'activity.forum.pinAction': 'Sematkan',
+  'activity.forum.unpinAction': 'Lepas sematan',
+  'activity.forum.lockAction': 'Kunci topik',
+  'activity.forum.unlockAction': 'Buka kunci',
+  'activity.forum.editThread': 'Edit topik',
+  'activity.forum.deleteThread': 'Hapus topik',
+  'activity.forum.deleteThreadTitle': 'Hapus topik diskusi',
+  'activity.forum.deleteThreadBody':
+    'Hapus topik “{title}” beserta seluruh balasannya? Tindakan ini tidak dapat dibatalkan.',
+  'activity.forum.deleteThreadConfirm': 'Hapus topik',
+  'activity.forum.deleteThreadForbidden': 'Anda tidak berwenang menghapus topik ini.',
+  'activity.forum.threadDeletedNotice': 'Topik diskusi ini telah dihapus.',
+  'activity.forum.threadNotFoundTitle': 'Topik tidak ditemukan',
+  'activity.forum.threadNotFoundBody':
+    'Topik diskusi ini mungkin telah dihapus atau tautan yang Anda buka keliru.',
+  'activity.forum.threadLockedBanner':
+    'Topik ini dikunci. Balasan baru tidak lagi diterima untuk peserta.',
+  'activity.forum.threadLockedError':
+    'Topik ini sudah dikunci sehingga tidak dapat diubah atau dibalas.',
+  'activity.forum.threadFormCreateTitle': 'Buat topik baru',
+  'activity.forum.threadFormEditTitle': 'Edit topik diskusi',
+  'activity.forum.threadFormDesc': 'Di forum “{forum}”.',
+  'activity.forum.threadTitleLabel': 'Judul topik',
+  'activity.forum.threadTitlePlaceholder': 'Tulis judul topik yang ringkas dan jelas…',
+  'activity.forum.threadBodyLabel': 'Isi topik',
+  'activity.forum.threadBodyPlaceholder': 'Tulis pertanyaan, bahasan, atau pengumuman Anda…',
+  'activity.forum.threadTitleRequired': 'Judul topik wajib diisi.',
+  'activity.forum.threadBodyRequired': 'Isi topik wajib diisi.',
+  'activity.forum.threadSubmitCreate': 'Terbitkan topik',
+  'activity.forum.threadForbidden': 'Anda tidak berwenang menulis atau mengubah topik di forum ini.',
+  'activity.forum.repliesHeading': 'Balasan',
+  'activity.forum.noRepliesBody': 'Belum ada balasan. Jadilah yang pertama menanggapi topik ini.',
+  'activity.forum.replyAction': 'Balas',
+  'activity.forum.replyingTo': 'Membalas {author}',
+  'activity.forum.cancelReplyTo': 'Batal membalas',
+  'activity.forum.replyEditorLabel': 'Tulis balasan',
+  'activity.forum.replyEditorPlaceholder': 'Tulis tanggapan Anda di sini…',
+  'activity.forum.replySubmit': 'Kirim balasan',
+  'activity.forum.replySending': 'Mengirim…',
+  'activity.forum.replyRequired': 'Isi balasan tidak boleh kosong.',
+  'activity.forum.replyForbidden': 'Anda tidak dapat membalas topik ini.',
+  'activity.forum.deletedPostPlaceholder': 'Balasan ini telah dihapus.',
+  'activity.forum.editPostLabel': 'Sunting balasan',
+  'activity.forum.deletePostTitle': 'Hapus balasan',
+  'activity.forum.deletePostBody':
+    'Hapus balasan ini? Jika sudah ada tanggapan di bawahnya, tempat balasan tetap dipertahankan tanpa isi.',
+  'activity.forum.deletePostConfirm': 'Hapus balasan',
+  'activity.forum.deletePostForbidden': 'Anda tidak berwenang menghapus balasan ini.',
+  'activity.forum.moderationError': 'Gagal memperbarui status topik. Silakan coba lagi.',
 } as const
 
 export type ActivitiesTranslationKey = keyof typeof activitiesIdMessages

@@ -33,6 +33,8 @@ tags:
     description: Learning materials inside course sections
   - name: Assignments
     description: Assignments, submissions and grading
+  - name: Forums
+    description: Discussion forums, their threads and replies.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -47,6 +49,8 @@ tags:
     description: Institution branding and semantic design tokens
   - name: Site
     description: Institution-wide site and locale settings
+  - name: Portal
+    description: Announcements and agenda of the public home page.
   - name: Installer
     description: >-
       First-run web installer. These routes exist only while the server runs
@@ -4963,6 +4967,710 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/sections/{sectionId}/forums:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Forums
+      operationId: createForum
+      summary: Add a forum
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of kind `forum` to the section. It is deleted and reordered like any other activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateForumRequest"
+      responses:
+        "201":
+          description: Add a forum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Forum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forums/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Forums
+      operationId: getForum
+      summary: Get a forum
+      description: >-
+        For participants and staff of the course, and holders of `activity:read` on the activity.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Get a forum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Forum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Forums
+      operationId: updateForum
+      summary: Update a forum
+      description: >-
+        Requires `activity:manage` on the forum.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateForumRequest"
+      responses:
+        "200":
+          description: Update a forum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Forum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forums/{id}/threads:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Forums
+      operationId: listForumThreads
+      summary: List the discussions of a forum
+      description: >-
+        Pinned discussions first, then by latest activity. For whoever may read the forum.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: List the discussions of a forum
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumThreadList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Forums
+      operationId: createForumThread
+      summary: Start a discussion
+      description: >-
+        Participants may start discussions in a `general` forum with `allow_student_threads`; otherwise only `activity:manage` may. `body_html` is sanitized before it is stored.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateForumThreadRequest"
+      responses:
+        "201":
+          description: Start a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumThread"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forums/{id}/ws-ticket:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Forums
+      operationId: issueForumTicket
+      summary: Get a ticket for the forum socket
+      description: >-
+        For whoever may read the forum. The ticket opens the WebSocket at `path` once, within 30 seconds, from the frontend origin; offer `subprotocols` as given. The socket sends `forum.thread_created`, `forum.thread_updated`, `forum.thread_deleted`, `forum.post_created`, `forum.post_updated` and `forum.post_deleted`, each with the payload `{forum_id, thread_id, post_id?}` and no content; fetch what changed through this API.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Get a ticket for the forum socket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeTicket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forum-threads/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Forums
+      operationId: getForumThread
+      summary: Get a discussion
+      description: >-
+        For whoever may read its forum.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Get a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumThread"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Forums
+      operationId: updateForumThread
+      summary: Update a discussion
+      description: >-
+        Authors may change `title` and `body_html` while the discussion is not locked (403 `thread_locked`). `activity:manage` may edit any discussion, and alone may change `pinned` and `locked`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateForumThreadRequest"
+      responses:
+        "200":
+          description: Update a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumThread"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Forums
+      operationId: deleteForumThread
+      summary: Delete a discussion
+      description: >-
+        Deletes it with its replies. Authors may delete their own while it is not locked (403 `thread_locked`); `activity:manage` may delete any.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Delete a discussion
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forum-threads/{id}/posts:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Forums
+      operationId: listForumPosts
+      summary: List the replies of a discussion
+      description: >-
+        Oldest first, as a flat list; `parent_post_id` gives the nesting, one level deep. A deleted reply that has answers is listed with `deleted` true, an empty body and no author.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: List the replies of a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumPostList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Forums
+      operationId: createForumPost
+      summary: Reply to a discussion
+      description: >-
+        For participants and `activity:manage`. A locked discussion takes replies from `activity:manage` only (403 `thread_locked`). `body_html` is sanitized before it is stored.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateForumPostRequest"
+      responses:
+        "201":
+          description: Reply to a discussion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumPost"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/forum-posts/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Forums
+      operationId: updateForumPost
+      summary: Edit a reply
+      description: >-
+        Authors may edit their own while the discussion is not locked (403 `thread_locked`); `activity:manage` may edit any.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateForumPostRequest"
+      responses:
+        "200":
+          description: Edit a reply
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForumPost"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Forums
+      operationId: deleteForumPost
+      summary: Delete a reply
+      description: >-
+        Authors may delete their own while the discussion is not locked (403 `thread_locked`); `activity:manage` may delete any.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Delete a reply
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/portal/announcements:
+    get:
+      tags:
+        - Portal
+      operationId: listPortalAnnouncements
+      summary: List portal announcements
+      description: >-
+        Public. Pinned first, then the newest. Only published items are returned; `include_unpublished=true` adds drafts for `system:manage` and is ignored for everybody else.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+        - name: include_unpublished
+          in: query
+          required: false
+          description: Add drafts; `system:manage` only.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: List portal announcements
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAnnouncementList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Portal
+      operationId: createPortalAnnouncement
+      summary: Create a portal announcement
+      description: >-
+        Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePortalAnnouncementRequest"
+      responses:
+        "201":
+          description: Create a portal announcement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAnnouncement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/portal/announcements/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Portal
+      operationId: updatePortalAnnouncement
+      summary: Update a portal announcement
+      description: >-
+        Requires `system:manage`. Omitted fields are left unchanged.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePortalAnnouncementRequest"
+      responses:
+        "200":
+          description: Update a portal announcement
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAnnouncement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Portal
+      operationId: deletePortalAnnouncement
+      summary: Delete a portal announcement
+      description: >-
+        Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Delete a portal announcement
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/portal/agenda:
+    get:
+      tags:
+        - Portal
+      operationId: listPortalAgendaItems
+      summary: List portal agenda items
+      description: >-
+        Public. Ordered by `starts_at`. Only published items are returned; `include_unpublished=true` adds drafts for `system:manage` and is ignored for everybody else.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+        - name: include_unpublished
+          in: query
+          required: false
+          description: Add drafts; `system:manage` only.
+          schema:
+            type: boolean
+            default: false
+        - name: upcoming
+          in: query
+          required: false
+          description: Leave out the items that are over.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: List portal agenda items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAgendaItemList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Portal
+      operationId: createPortalAgendaItem
+      summary: Create a portal agenda item
+      description: >-
+        Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePortalAgendaItemRequest"
+      responses:
+        "201":
+          description: Create a portal agenda item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAgendaItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/portal/agenda/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Portal
+      operationId: updatePortalAgendaItem
+      summary: Update a portal agenda item
+      description: >-
+        Requires `system:manage`. Omitted fields are left unchanged.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePortalAgendaItemRequest"
+      responses:
+        "200":
+          description: Update a portal agenda item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAgendaItem"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Portal
+      operationId: deletePortalAgendaItem
+      summary: Delete a portal agenda item
+      description: >-
+        Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Delete a portal agenda item
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -7084,6 +7792,7 @@ components:
         - text_media
         - folder
         - book
+        - forum
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
@@ -7092,6 +7801,496 @@ components:
         - ActivityKindTextMedia
         - ActivityKindFolder
         - ActivityKindBook
+        - ActivityKindForum
+
+    ForumType:
+      type: string
+      description: >-
+        `general` forums take discussions from participants;
+        `announcements` forums take them from `activity:manage` only.
+      enum:
+        - general
+        - announcements
+      x-enum-varnames:
+        - ForumTypeGeneral
+        - ForumTypeAnnouncements
+
+    Forum:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - forum_type
+        - allow_student_threads
+        - can_manage
+        - can_create_thread
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        forum_type:
+          $ref: "#/components/schemas/ForumType"
+        allow_student_threads:
+          type: boolean
+        can_manage:
+          type: boolean
+        can_create_thread:
+          type: boolean
+
+    CreateForumRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `is_visible` and `allow_student_threads` default to true, `forum_type` to `general`.
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        forum_type:
+          $ref: "#/components/schemas/ForumType"
+        allow_student_threads:
+          type: boolean
+
+    UpdateForumRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        forum_type:
+          $ref: "#/components/schemas/ForumType"
+        allow_student_threads:
+          type: boolean
+
+    ForumAuthor:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - full_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+
+    ForumThread:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - forum_id
+        - title
+        - body_html
+        - pinned
+        - locked
+        - reply_count
+        - last_activity_at
+        - created_at
+        - updated_at
+        - can_edit
+        - can_delete
+        - can_reply
+      properties:
+        id:
+          type: string
+          format: uuid
+        forum_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body_html:
+          type: string
+        pinned:
+          type: boolean
+        locked:
+          type: boolean
+        reply_count:
+          type: integer
+        last_activity_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        author:
+          $ref: "#/components/schemas/ForumAuthor"
+        can_edit:
+          type: boolean
+        can_delete:
+          type: boolean
+        can_reply:
+          type: boolean
+
+    ForumThreadList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForumThread"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateForumThreadRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - body_html
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+
+    UpdateForumThreadRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+        pinned:
+          type: boolean
+        locked:
+          type: boolean
+
+    ForumPost:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - thread_id
+        - body_html
+        - deleted
+        - created_at
+        - updated_at
+        - can_edit
+        - can_delete
+      properties:
+        id:
+          type: string
+          format: uuid
+        thread_id:
+          type: string
+          format: uuid
+        parent_post_id:
+          type: string
+          format: uuid
+        body_html:
+          type: string
+        deleted:
+          type: boolean
+        author:
+          $ref: "#/components/schemas/ForumAuthor"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        can_edit:
+          type: boolean
+        can_delete:
+          type: boolean
+
+    ForumPostList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ForumPost"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateForumPostRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body_html
+      properties:
+        body_html:
+          type: string
+          maxLength: 100000
+        parent_post_id:
+          type: string
+          format: uuid
+          description: A reply of this discussion that is not itself an answer.
+
+    UpdateForumPostRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body_html
+      properties:
+        body_html:
+          type: string
+          maxLength: 100000
+
+    PortalAnnouncement:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - body_html
+        - published
+        - pinned
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body_html:
+          type: string
+        published:
+          type: boolean
+        pinned:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          description: When the item was first published.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PortalAnnouncementList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalAnnouncement"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreatePortalAnnouncementRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `published` defaults to true and `pinned` to false.
+      required:
+        - title
+        - body_html
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+        published:
+          type: boolean
+        pinned:
+          type: boolean
+
+    UpdatePortalAnnouncementRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+        published:
+          type: boolean
+        pinned:
+          type: boolean
+
+    PortalAgendaItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - starts_at
+        - location
+        - published
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        location:
+          type: string
+        published:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PortalAgendaItemList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalAgendaItem"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreatePortalAgendaItemRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `published` defaults to true. `ends_at` must not be before `starts_at`.
+      required:
+        - title
+        - starts_at
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 10000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        location:
+          type: string
+          maxLength: 200
+        published:
+          type: boolean
+
+    UpdatePortalAgendaItemRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `ends_at` is removed with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 10000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          maxLength: 200
+        published:
+          type: boolean
 
     ResourceType:
       type: string

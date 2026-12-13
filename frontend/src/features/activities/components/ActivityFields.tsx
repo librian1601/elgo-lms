@@ -1,10 +1,20 @@
 import { ChevronDown, ChevronUp, File, X } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
-import { Button, Checkbox, FileInput, Input, Select, Textarea } from '../../../components/ui/index.ts'
+import {
+  Button,
+  Checkbox,
+  FileInput,
+  Input,
+  RadioGroup,
+  Select,
+  Textarea,
+} from '../../../components/ui/index.ts'
+import type { RadioOption } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { QuizSettingsFields } from '../../quizzes/components/QuizSettingsFields.tsx'
 import { uploadCourseMedia } from '../api.ts'
+import type { ForumType } from '../forum/types.ts'
 import type { SubmissionType } from '../types.ts'
 import type { ActivityDraft } from '../utils/draft.ts'
 import {
@@ -110,7 +120,7 @@ export function ActivityFields({
         />
       )}
 
-      {draft.type !== 'text_media' && (
+      {draft.type !== 'text_media' && draft.type !== 'forum' && (
         <Textarea
           label={t('activity.field.summary')}
           name="summary"
@@ -119,6 +129,16 @@ export function ActivityFields({
           onChange={(event) => onChange({ summary: event.target.value })}
           error={errors['summary']}
           maxLength={10000}
+        />
+      )}
+
+      {draft.type === 'forum' && (
+        <ForumFields
+          draft={draft}
+          onChange={onChange}
+          errors={errors}
+          imageUploadHandler={imageUploadHandler}
+          courseMaxUploadBytes={courseMaxUploadBytes}
         />
       )}
 
@@ -421,6 +441,78 @@ function AssignmentFields({ draft, onChange, errors }: Omit<ActivityFieldsProps,
         hint={t('activity.field.allowLateHint')}
         checked={draft.allowLate}
         onChange={(event) => onChange({ allowLate: event.target.checked })}
+      />
+    </>
+  )
+}
+
+interface ForumFieldsProps {
+  readonly draft: ActivityDraft
+  readonly onChange: (changes: Partial<ActivityDraft>) => void
+  readonly errors: Readonly<Record<string, string>>
+  readonly imageUploadHandler?: (file: File) => Promise<{ readonly url: string }>
+  readonly courseMaxUploadBytes?: number
+}
+
+function ForumFields({
+  draft,
+  onChange,
+  errors,
+  imageUploadHandler,
+  courseMaxUploadBytes,
+}: ForumFieldsProps) {
+  const { t } = useI18n()
+  const forumTypeOptions: readonly RadioOption<ForumType>[] = [
+    {
+      value: 'general',
+      label: t('activity.forum.typeGeneral'),
+      hint: t('activity.forum.typeGeneralHint'),
+    },
+    {
+      value: 'announcements',
+      label: t('activity.forum.typeAnnouncements'),
+      hint: t('activity.forum.typeAnnouncementsHint'),
+    },
+  ]
+
+  return (
+    <>
+      <div className="space-y-1.5">
+        <RadioGroup
+          legend={t('activity.forum.fieldTypeLegend')}
+          name="forum_type"
+          value={draft.forumType}
+          options={forumTypeOptions}
+          onChange={(forumType) => onChange({ forumType })}
+        />
+        {errors['forum_type'] !== undefined && (
+          <p role="alert" className="text-xs text-danger">
+            {errors['forum_type']}
+          </p>
+        )}
+      </div>
+
+      {draft.forumType === 'general' ? (
+        <Checkbox
+          label={t('activity.forum.fieldAllowStudentThreads')}
+          hint={t('activity.forum.fieldAllowStudentThreadsHint')}
+          checked={draft.allowStudentThreads}
+          onChange={(event) => onChange({ allowStudentThreads: event.target.checked })}
+        />
+      ) : (
+        <p className="rounded-sm border border-border bg-surface-muted/60 px-3 py-2 text-xs text-text-muted">
+          {t('activity.forum.announcementsOnlyHint')}
+        </p>
+      )}
+
+      <RichTextEditor
+        label={t('activity.forum.fieldDescription')}
+        value={draft.summary}
+        onChange={(summary) => onChange({ summary })}
+        placeholder={t('activity.forum.fieldDescriptionPlaceholder')}
+        error={errors['summary']}
+        onImageUpload={imageUploadHandler}
+        imageMaxBytes={courseMaxUploadBytes}
       />
     </>
   )

@@ -19,6 +19,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -160,8 +161,9 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	activityRepository := activity.NewRepository(pool)
 	assignmentRepository := assignment.NewRepository(pool, api.NewAssignmentActivityWriter(activityRepository))
 	quizRepository := quiz.NewRepository(pool, api.NewQuizActivityWriter(activityRepository))
+	forumRepository := forum.NewRepository(pool, api.NewForumActivityWriter(activityRepository))
 	courseRepository := course.NewRepository(pool, iamRepository, activityRepository,
-		api.NewSectionRecords(activityRepository, assignmentRepository, quizRepository))
+		api.NewSectionRecords(activityRepository, assignmentRepository, quizRepository, forumRepository))
 	resolver := activity.NewContextResolver(activityRepository, course.NewContextResolver(courseRepository))
 	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)
@@ -210,6 +212,18 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		Logger:     logger,
 	})
 
+	forumService := forum.NewService(forum.Dependencies{
+		Store:      forumRepository,
+		Activities: api.NewForumActivities(activityService),
+		Enrolments: api.NewEnrolments(courseRepository),
+		Directory:  api.NewForumDirectory(iamService),
+		Publisher:  bus,
+		Tickets:    tickets,
+		Logger:     logger,
+	})
+	// Committed changes of a forum reach the readers who have it open.
+	forum.Subscribe(bus, hub)
+
 	gradebookService := gradebook.NewService(gradebook.Dependencies{
 		Store:      gradebook.NewRepository(pool),
 		Courses:    api.NewGradebookCourses(courseRepository),
@@ -231,6 +245,12 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	if err != nil {
 		return nil, err
 	}
+	forumSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: cfg.FrontendOrigin, Resolver: forum.NewLive(forumService), Tokens: iamService, Tickets: tickets,
+	})
+	if err != nil {
+		return nil, err
+	}
 	// Like the hub, the heartbeat ends when the hub is closed.
 	err = hub.StartTimerHeartbeat(context.WithoutCancel(ctx), timerSyncInterval, exams)
 	if err != nil {
@@ -245,8 +265,10 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	siteRepository := site.NewRepository(pool)
 	siteService := site.NewService(site.Dependencies{
-		Store:      site.NewRepository(pool),
+		Store:      siteRepository,
+		Portal:     siteRepository,
 		Cache:      site.NewRedisCache(redisClient),
 		Authorizer: checker,
 		Publisher:  bus,
@@ -267,9 +289,11 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		gradebook.NewHandler(gradebookService),
 		theme.NewHandler(themeService, logger),
 		site.NewHandler(siteService),
+		forum.NewHandler(forumService),
 		downloads,
 	), iamService, limits, logger)
 	api.MountExamSocket(router, examSocket)
+	api.MountForumSocket(router, forumSocket)
 	live.handler = router
 
 	// The sweeper closes the attempts of students who left before their time

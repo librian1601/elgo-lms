@@ -18,3 +18,36 @@ type SettingsUpdated struct {
 
 // EventName implements eventbus.Event.
 func (SettingsUpdated) EventName() string { return EventSettingsUpdated }
+
+// Names of the portal events, published after each committed change.
+const (
+	EventAnnouncementChanged = "site.announcement_changed"
+	EventAgendaChanged       = "site.agenda_changed"
+)
+
+// Actions of the portal events.
+const (
+	ActionCreated = "created"
+	ActionUpdated = "updated"
+	ActionDeleted = "deleted"
+)
+
+// PortalChange says which portal item changed and how.
+type PortalChange struct {
+	ID         uuid.UUID
+	Action     string
+	ActorID    uuid.UUID
+	OccurredAt time.Time
+}
+
+// AnnouncementChanged is published after a portal announcement changed.
+type AnnouncementChanged struct{ PortalChange }
+
+// EventName implements eventbus.Event.
+func (AnnouncementChanged) EventName() string { return EventAnnouncementChanged }
+
+// AgendaChanged is published after a portal agenda item changed.
+type AgendaChanged struct{ PortalChange }
+
+// EventName implements eventbus.Event.
+func (AgendaChanged) EventName() string { return EventAgendaChanged }

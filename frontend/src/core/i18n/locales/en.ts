@@ -4,6 +4,7 @@ import { cohortsEnMessages } from './cohorts.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
 import { installerEnMessages } from './installer.en.ts'
+import { portalEnMessages } from './portal.en.ts'
 import { quizzesEnMessages } from './quizzes.en.ts'
 import type { TranslationDictionary } from './id.ts'
 
@@ -15,6 +16,7 @@ export const enMessages: TranslationDictionary = {
   ...installerEnMessages,
   ...accountsEnMessages,
   ...cohortsEnMessages,
+  ...portalEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',
@@ -216,6 +218,7 @@ export const enMessages: TranslationDictionary = {
   'home.editModeSubtitle': 'Quick shortcuts to manage branding, language, and landing page content.',
   'home.editModeThemeShortcut': 'Identity & Theme',
   'home.editModeSiteShortcut': 'Language & Site',
+  'home.editModePortalShortcut': 'Announcements & Agenda',
   'home.editModeManageAnnouncements': 'Manage announcements',
   'home.editModeManageAgenda': 'Manage agenda',
   'home.editModeComingSoonHint':

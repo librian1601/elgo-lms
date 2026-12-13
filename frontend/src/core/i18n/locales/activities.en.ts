@@ -11,6 +11,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.kind.text_media': 'Text and media area',
   'activity.kind.folder': 'Folder',
   'activity.kind.book': 'Book',
+  'activity.kind.forum': 'Forum',
   'activity.loadingList': 'Loading materials…',
   'activity.emptyTeacher': 'No materials, assignments, or quizzes in this section yet.',
   'activity.emptyStudent': 'No materials in this section yet.',
@@ -64,6 +65,8 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.optFolderHint': 'Group multiple files together with single or bulk (.zip) downloads.',
   'activity.create.optBookLabel': 'Book',
   'activity.create.optBookHint': 'Structured multi-chapter reading material with chapters and subchapters.',
+  'activity.create.optForumLabel': 'Discussion Forum',
+  'activity.create.optForumHint': 'Live threaded discussions or course-wide announcements.',
   'activity.create.submitFile': 'Upload file',
   'activity.create.submitUrl': 'Add link',
   'activity.create.submitPage': 'Add page',
@@ -72,9 +75,11 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.submitTextMedia': 'Add text and media area',
   'activity.create.submitFolder': 'Create folder',
   'activity.create.submitBook': 'Create book',
+  'activity.create.submitForum': 'Create forum',
 
   'activity.edit.titleMaterial': 'Edit material',
   'activity.edit.titleAssignment': 'Edit assignment',
+  'activity.edit.titleForum': 'Edit forum',
   'activity.edit.loadingLatest': 'Loading latest content…',
   'activity.edit.forbidden': 'You do not have permission to edit this material.',
   'activity.edit.fileImmutable':
@@ -84,6 +89,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.delete.titleMaterial': 'Delete material',
   'activity.delete.titleAssignment': 'Delete assignment',
   'activity.delete.titleQuiz': 'Delete quiz',
+  'activity.delete.titleForum': 'Delete forum',
   'activity.delete.forbidden': 'You do not have permission to delete this material.',
   'activity.delete.bodyPrefix': 'Remove',
   'activity.delete.bodySuffix': 'from the syllabus?',
@@ -91,6 +97,8 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'Student submissions and grades for this assignment will no longer be accessible.',
   'activity.delete.quizNote':
     'Student attempts and scores for this quiz will no longer be accessible. Questions remain in the Question Bank.',
+  'activity.delete.forumNote':
+    'All discussion topics and replies inside this forum will be removed.',
 
   'activity.field.file': 'Material file',
   'activity.field.fileHint': 'Maximum 25 MB.',
@@ -305,6 +313,14 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.module.book.tips':
     'Best for lecture handbooks, multi-step lab manuals, self-study modules, or reference guides that would feel overwhelming as a single long page.',
 
+  'activity.module.forum.name': 'Forum',
+  'activity.module.forum.description':
+    'Host live threaded class discussions or publish official course announcements.',
+  'activity.module.forum.info':
+    'The Forum module provides a realtime, threaded academic discussion space with a rich text editor. Choose General discussion so enrolled participants can open topics and reply, or Course announcements so only instructors and staff publish new notices.',
+  'activity.module.forum.tips':
+    'Use Course announcements for pinned notices students should never miss, and General discussion for weekly Q&A, case-study debates, or peer reflections. Instructors can pin or lock topics at any time.',
+
   // Text & Media Inline
   'activity.textMedia.empty': 'This text and media area has no content yet.',
   'activity.textMedia.editBlockAria': 'Edit text and media area {title}',
@@ -388,4 +404,97 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.book.chapterNotFoundBody': 'This chapter may have been deleted or the link you opened is incorrect.',
   'activity.book.chapterTitleRequired': 'Chapter title is required.',
   'activity.book.chapterForbidden': 'You do not have permission to manage chapters in this book.',
+
+  // Forum Settings, Thread List, Thread Detail & Realtime
+  'activity.forum.loading': 'Loading forum…',
+  'activity.forum.loadingThreads': 'Loading discussions…',
+  'activity.forum.loadingThread': 'Loading discussion…',
+  'activity.forum.loadingPosts': 'Loading replies…',
+  'activity.forum.typeGeneral': 'General discussion',
+  'activity.forum.typeGeneralHint':
+    'Participants can read, reply, and (when enabled) start new discussion topics.',
+  'activity.forum.typeAnnouncements': 'Course announcements',
+  'activity.forum.typeAnnouncementsHint':
+    'Only instructors and course staff can start new announcement topics.',
+  'activity.forum.fieldTypeLegend': 'Forum type',
+  'activity.forum.fieldAllowStudentThreads': 'Allow students to start new topics',
+  'activity.forum.fieldAllowStudentThreadsHint':
+    'When unchecked, only instructors can open new topics while students can still reply to open ones.',
+  'activity.forum.announcementsOnlyHint':
+    'In a Course announcements forum, only instructors can publish new topics.',
+  'activity.forum.fieldDescription': 'Forum description (optional)',
+  'activity.forum.fieldDescriptionPlaceholder':
+    'Describe the forum’s purpose, discussion guidelines, or participation expectations…',
+  'activity.forum.newThread': 'New topic',
+  'activity.forum.threadCountOne': '1 topic',
+  'activity.forum.threadCount': '{count} topics',
+  'activity.forum.replyCountOne': '1 reply',
+  'activity.forum.replyCount': '{count} replies',
+  'activity.forum.noRepliesYet': 'No replies yet',
+  'activity.forum.lastActivity': 'Last activity {time}',
+  'activity.forum.startedBy': 'Started by {author}',
+  'activity.forum.unknownAuthor': 'Account unavailable',
+  'activity.forum.pinnedLabel': 'Pinned',
+  'activity.forum.lockedLabel': 'Locked',
+  'activity.forum.editedLabel': 'Edited',
+  'activity.forum.emptyCanCreate':
+    'No discussion topics yet. Start the first conversation for this course.',
+  'activity.forum.emptyAnnouncements':
+    'No announcements have been posted in this forum yet.',
+  'activity.forum.emptyReadOnly':
+    'No discussion topics have been posted in this forum yet.',
+  'activity.forum.liveConnected': 'Live',
+  'activity.forum.liveConnecting': 'Connecting…',
+  'activity.forum.liveReconnecting': 'Reconnecting…',
+  'activity.forum.liveOffline': 'Offline · periodic refresh',
+  'activity.forum.backToForum': 'Back to forum',
+  'activity.forum.pinAction': 'Pin',
+  'activity.forum.unpinAction': 'Unpin',
+  'activity.forum.lockAction': 'Lock topic',
+  'activity.forum.unlockAction': 'Unlock',
+  'activity.forum.editThread': 'Edit topic',
+  'activity.forum.deleteThread': 'Delete topic',
+  'activity.forum.deleteThreadTitle': 'Delete discussion topic',
+  'activity.forum.deleteThreadBody':
+    'Delete “{title}” and all of its replies? This action cannot be undone.',
+  'activity.forum.deleteThreadConfirm': 'Delete topic',
+  'activity.forum.deleteThreadForbidden': 'You do not have permission to delete this topic.',
+  'activity.forum.threadDeletedNotice': 'This discussion topic has been deleted.',
+  'activity.forum.threadNotFoundTitle': 'Discussion not found',
+  'activity.forum.threadNotFoundBody':
+    'This discussion may have been deleted or the link you opened is incorrect.',
+  'activity.forum.threadLockedBanner':
+    'This discussion is locked. New student replies are no longer accepted.',
+  'activity.forum.threadLockedError':
+    'This discussion is locked and can no longer be edited or replied to.',
+  'activity.forum.threadFormCreateTitle': 'Start a new topic',
+  'activity.forum.threadFormEditTitle': 'Edit discussion topic',
+  'activity.forum.threadFormDesc': 'In forum “{forum}”.',
+  'activity.forum.threadTitleLabel': 'Topic title',
+  'activity.forum.threadTitlePlaceholder': 'Write a clear, descriptive topic title…',
+  'activity.forum.threadBodyLabel': 'Message',
+  'activity.forum.threadBodyPlaceholder': 'Write your question, discussion prompt, or notice…',
+  'activity.forum.threadTitleRequired': 'Topic title is required.',
+  'activity.forum.threadBodyRequired': 'Topic message is required.',
+  'activity.forum.threadSubmitCreate': 'Post topic',
+  'activity.forum.threadForbidden': 'You do not have permission to post or edit topics in this forum.',
+  'activity.forum.repliesHeading': 'Replies',
+  'activity.forum.noRepliesBody': 'No replies yet. Be the first to respond to this discussion.',
+  'activity.forum.replyAction': 'Reply',
+  'activity.forum.replyingTo': 'Replying to {author}',
+  'activity.forum.cancelReplyTo': 'Cancel reply',
+  'activity.forum.replyEditorLabel': 'Write a reply',
+  'activity.forum.replyEditorPlaceholder': 'Share your response here…',
+  'activity.forum.replySubmit': 'Post reply',
+  'activity.forum.replySending': 'Posting…',
+  'activity.forum.replyRequired': 'Reply message cannot be empty.',
+  'activity.forum.replyForbidden': 'You cannot reply to this discussion.',
+  'activity.forum.deletedPostPlaceholder': 'This reply has been deleted.',
+  'activity.forum.editPostLabel': 'Edit reply',
+  'activity.forum.deletePostTitle': 'Delete reply',
+  'activity.forum.deletePostBody':
+    'Delete this reply? If it has answers beneath it, its placeholder remains without content.',
+  'activity.forum.deletePostConfirm': 'Delete reply',
+  'activity.forum.deletePostForbidden': 'You do not have permission to delete this reply.',
+  'activity.forum.moderationError': 'Could not update the discussion status. Please try again.',
 }

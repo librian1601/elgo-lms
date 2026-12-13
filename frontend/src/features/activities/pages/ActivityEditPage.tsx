@@ -7,6 +7,7 @@ import { FormPageUnavailable } from '../../courses/components/FormPageUnavailabl
 import { hasChanges } from '../../courses/utils/changes.ts'
 import { courseCrumb, courseRoute } from '../../courses/utils/routes.ts'
 import { ActivityFields } from '../components/ActivityFields.tsx'
+import { useForumQuery } from '../forum/useForumQueries.ts'
 import { useActivityManagedCourse } from '../hooks/useActivityFormAccess.ts'
 import {
   useActivityMutations,
@@ -14,7 +15,12 @@ import {
   useAssignmentQuery,
 } from '../hooks/useActivityQueries.ts'
 import type { Activity, FolderFile } from '../types.ts'
-import { draftFromActivity, draftFromAssignment, toActivityChange } from '../utils/draft.ts'
+import {
+  draftFromActivity,
+  draftFromAssignment,
+  draftFromForum,
+  toActivityChange,
+} from '../utils/draft.ts'
 import type { ActivityDraft } from '../utils/draft.ts'
 import { editQuizRoute } from '../../quizzes/utils/routes.ts'
 import { activityRoute, editActivityRoute } from '../utils/format.ts'
@@ -31,7 +37,13 @@ interface ActivityEditorProps {
 }
 
 function editTitleKey(activity: Pick<Activity, 'kind'>) {
-  return activity.kind === 'assignment' ? 'activity.edit.titleAssignment' : 'activity.edit.titleMaterial'
+  if (activity.kind === 'assignment') {
+    return 'activity.edit.titleAssignment'
+  }
+  if (activity.kind === 'forum') {
+    return 'activity.edit.titleForum'
+  }
+  return 'activity.edit.titleMaterial'
 }
 
 function ActivityEditForm({
@@ -111,9 +123,11 @@ function ActivityEditForm({
 function ActivityEditor({ activity, courseMaxUploadBytes, breadcrumbs }: ActivityEditorProps) {
   const { t } = useI18n()
   const isAssignment = activity.kind === 'assignment'
+  const isForum = activity.kind === 'forum'
   const detail = useActivityQuery(activity.id)
   const assignment = useAssignmentQuery(activity.id, isAssignment)
-  const query = isAssignment ? assignment : detail
+  const forum = useForumQuery(activity.id, isForum)
+  const query = isAssignment ? assignment : isForum ? forum : detail
   // Taken once, from a read made now, so that an old cached copy is never saved
   // back. Later refetches, failed ones included, leave the open form alone.
   const [initial, setInitial] = useState<ActivityDraft | null>(null)
@@ -121,7 +135,9 @@ function ActivityEditor({ activity, courseMaxUploadBytes, breadcrumbs }: Activit
   if (initial === null && query.isFetchedAfterMount && !query.isError) {
     if (isAssignment && assignment.data !== undefined) {
       setInitial(draftFromAssignment(assignment.data))
-    } else if (!isAssignment && detail.data !== undefined) {
+    } else if (isForum && forum.data !== undefined) {
+      setInitial(draftFromForum(forum.data))
+    } else if (!isAssignment && !isForum && detail.data !== undefined) {
       setInitial(draftFromActivity(detail.data))
     }
   }

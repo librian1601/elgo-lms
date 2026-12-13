@@ -80,6 +80,14 @@ const LazyBookActivityView = lazy(async () => {
   return { default: Component }
 })
 
+const LazyForumActivityView = lazy(async () => {
+  const module = await import('../components/ForumView.tsx')
+  const Component: ComponentType<ActivityRegistryViewProps> = ({ activity }) => (
+    <module.ForumView courseId={activity.course_id} activityId={activity.id} />
+  )
+  return { default: Component }
+})
+
 const VIEW_BY_KIND: Readonly<Record<ActivityKind, ComponentType<ActivityRegistryViewProps>>> = {
   page: LazyActivityContentView,
   resource: LazyActivityContentView,
@@ -88,6 +96,7 @@ const VIEW_BY_KIND: Readonly<Record<ActivityKind, ComponentType<ActivityRegistry
   text_media: LazyActivityContentView,
   folder: LazyFolderActivityView,
   book: LazyBookActivityView,
+  forum: LazyForumActivityView,
 }
 
 /**

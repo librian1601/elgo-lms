@@ -32,13 +32,14 @@ type Store interface {
 // Repository backs Store with sqlc queries on PostgreSQL.
 type Repository struct {
 	queries *sqlcdb.Queries
+	pool    *pgxpool.Pool
 }
 
 var _ Store = (*Repository)(nil)
 
 // NewRepository creates a Repository on pool.
 func NewRepository(pool *pgxpool.Pool) *Repository {
-	return &Repository{queries: sqlcdb.New(pool)}
+	return &Repository{queries: sqlcdb.New(pool), pool: pool}
 }
 
 // Get implements Store.

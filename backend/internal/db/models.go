@@ -51,6 +51,15 @@ type ActivityFolderFile struct {
 	CreatedAt        time.Time `json:"created_at"`
 }
 
+type ActivityForum struct {
+	ActivityID          uuid.UUID `json:"activity_id"`
+	ForumType           string    `json:"forum_type"`
+	AllowStudentThreads bool      `json:"allow_student_threads"`
+	Metadata            []byte    `json:"metadata"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
 type ActivityPage struct {
 	ActivityID    uuid.UUID `json:"activity_id"`
 	ContentFormat string    `json:"content_format"`
@@ -253,6 +262,34 @@ type Enrollment struct {
 	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
 }
 
+type ForumPost struct {
+	ID           uuid.UUID  `json:"id"`
+	ThreadID     uuid.UUID  `json:"thread_id"`
+	ParentPostID *uuid.UUID `json:"parent_post_id"`
+	AuthorID     uuid.UUID  `json:"author_id"`
+	BodyHtml     string     `json:"body_html"`
+	Metadata     []byte     `json:"metadata"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+	DeletedAt    *time.Time `json:"deleted_at"`
+}
+
+type ForumThread struct {
+	ID             uuid.UUID  `json:"id"`
+	ActivityID     uuid.UUID  `json:"activity_id"`
+	AuthorID       uuid.UUID  `json:"author_id"`
+	Title          string     `json:"title"`
+	BodyHtml       string     `json:"body_html"`
+	Pinned         bool       `json:"pinned"`
+	Locked         bool       `json:"locked"`
+	ReplyCount     int32      `json:"reply_count"`
+	LastActivityAt time.Time  `json:"last_activity_at"`
+	Metadata       []byte     `json:"metadata"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	DeletedAt      *time.Time `json:"deleted_at"`
+}
+
 type GradeCategory struct {
 	ID        uuid.UUID `json:"id"`
 	CourseID  uuid.UUID `json:"course_id"`
@@ -323,6 +360,35 @@ type InterestTag struct {
 	NameKey   string    `json:"name_key"`
 	Metadata  []byte    `json:"metadata"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type PortalAgendaItem struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	Metadata    []byte     `json:"metadata"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+}
+
+type PortalAnnouncement struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	BodyHtml    string     `json:"body_html"`
+	Published   bool       `json:"published"`
+	Pinned      bool       `json:"pinned"`
+	PublishedAt *time.Time `json:"published_at"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	Metadata    []byte     `json:"metadata"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
 }
 
 type Question struct {

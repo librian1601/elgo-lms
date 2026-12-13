@@ -13,12 +13,14 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { useCourseIndexSidebar } from '../../courses/hooks/useCourseIndexSidebar.tsx'
 import { useCanEditCourse } from '../../courses/hooks/useCoursePermissions.ts'
 import { useCourseQuery } from '../../courses/hooks/useCourseQueries.ts'
+import { looksLikeHtml } from '../../courses/utils/courseDraft.ts'
 import { toFormError } from '../../courses/utils/format.ts'
 import { quizKeys } from '../../quizzes/hooks/useQuizQueries.ts'
 import { editQuizRoute } from '../../quizzes/utils/routes.ts'
 import { ActivityRegistryView } from '../chooser/ActivityRegistryView.tsx'
 import { ActivityKindIcon } from '../components/ActivityKindIcon.tsx'
 import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
+import { forumKeys } from '../forum/useForumQueries.ts'
 import { useCanManageActivities } from '../hooks/useActivityPermissions.ts'
 import { activityKeys, useActivityQuery } from '../hooks/useActivityQueries.ts'
 import type { ActivityDetail } from '../types.ts'
@@ -75,6 +77,7 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
     client.removeQueries({ queryKey: activityKeys.assignment(activity.id) })
     client.removeQueries({ queryKey: activityKeys.folderFiles(activity.id) })
     client.removeQueries({ queryKey: activityKeys.bookChapters(activity.id) })
+    client.removeQueries({ queryKey: forumKeys.forum(activity.id) })
     client.removeQueries({ queryKey: quizKeys.detail(activity.id) })
   }
 
@@ -88,7 +91,9 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
           ? t('activity.folder.loading')
           : activity.kind === 'book'
             ? t('activity.book.loading')
-            : t('activity.loadingDetail')
+            : activity.kind === 'forum'
+              ? t('activity.forum.loading')
+              : t('activity.loadingDetail')
 
   return (
     <div className="space-y-6">
@@ -111,7 +116,11 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         </div>
 
         {activity.summary !== '' && (
-          <SafeContent content={activity.summary} format="text" className="text-text-muted" />
+          <SafeContent
+            content={activity.summary}
+            format={activity.kind === 'forum' && looksLikeHtml(activity.summary) ? 'html' : 'text'}
+            className="text-text-muted"
+          />
         )}
         {canManage && effectiveEditMode && (
           <div className="space-y-3 border-t border-border pt-4">

@@ -5,6 +5,9 @@ import { createQuiz } from '../../quizzes/api.ts'
 import type { CreateQuizRequest } from '../../quizzes/types.ts'
 import * as api from '../api.ts'
 import { applyOptimisticModuleStar } from '../chooser/chooserLogic.ts'
+import { createForum, updateForum } from '../forum/api.ts'
+import type { CreateForumRequest, UpdateForumRequest } from '../forum/types.ts'
+import { forumKeys } from '../forum/useForumQueries.ts'
 import type {
   Activity,
   ActivityList,
@@ -126,10 +129,12 @@ export type NewActivityInput =
   | { readonly type: 'file'; readonly body: NewFileActivity }
   | { readonly type: 'assignment'; readonly body: CreateAssignmentRequest }
   | { readonly type: 'quiz'; readonly body: CreateQuizRequest }
+  | { readonly type: 'forum'; readonly body: CreateForumRequest }
 
 export type ActivityChange =
   | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
   | { readonly type: 'assignment'; readonly id: string; readonly body: UpdateAssignmentRequest }
+  | { readonly type: 'forum'; readonly id: string; readonly body: UpdateForumRequest }
 
 export function useActivityMutations(courseId: string) {
   const client = useQueryClient()
@@ -152,6 +157,8 @@ export function useActivityMutations(courseId: string) {
             return (await api.createAssignment(courseId, sectionId, input.body)).id
           case 'quiz':
             return (await createQuiz(courseId, sectionId, input.body)).id
+          case 'forum':
+            return (await createForum(courseId, sectionId, input.body)).activity.id
           case 'json':
             return (await api.createActivity(courseId, sectionId, input.body)).id
         }
@@ -162,6 +169,8 @@ export function useActivityMutations(courseId: string) {
       mutationFn: async (change: ActivityChange): Promise<void> => {
         if (change.type === 'assignment') {
           await api.updateAssignment(change.id, change.body)
+        } else if (change.type === 'forum') {
+          await updateForum(change.id, change.body)
         } else {
           await api.updateActivity(change.id, change.body)
         }
@@ -171,6 +180,7 @@ export function useActivityMutations(courseId: string) {
           refreshList(),
           client.invalidateQueries({ queryKey: activityKeys.detail(change.id) }),
           client.invalidateQueries({ queryKey: activityKeys.assignment(change.id) }),
+          client.invalidateQueries({ queryKey: forumKeys.detail(change.id) }),
         ]),
     }),
     // The deleted activity's own queries are left alone: they would answer 404.

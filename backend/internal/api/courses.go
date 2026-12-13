@@ -84,22 +84,28 @@ type AttemptChecker interface {
 	HaveAttempts(ctx context.Context, tx pgx.Tx, quizIDs []uuid.UUID) (bool, error)
 }
 
+// ThreadChecker is the part of the forum module SectionRecords needs.
+type ThreadChecker interface {
+	HaveThreads(ctx context.Context, tx pgx.Tx, forumIDs []uuid.UUID) (bool, error)
+}
+
 // SectionRecords gives the course module the course.StudentRecords it asks for
 // before deleting a section. Each module answers for its own tables, in the
 // transaction of the course module: activity lists the activities of the
-// section, deleted ones included, and assignment and quiz look for submissions
-// and attempts among them.
+// section, deleted ones included, and assignment, quiz and forum look for
+// submissions, attempts and discussions among them.
 type SectionRecords struct {
 	activities  SectionActivityLister
 	submissions SubmissionChecker
 	attempts    AttemptChecker
+	threads     ThreadChecker
 }
 
 var _ course.StudentRecords = SectionRecords{}
 
 // NewSectionRecords creates a SectionRecords.
-func NewSectionRecords(activities SectionActivityLister, submissions SubmissionChecker, attempts AttemptChecker) SectionRecords {
-	return SectionRecords{activities: activities, submissions: submissions, attempts: attempts}
+func NewSectionRecords(activities SectionActivityLister, submissions SubmissionChecker, attempts AttemptChecker, threads ThreadChecker) SectionRecords {
+	return SectionRecords{activities: activities, submissions: submissions, attempts: attempts, threads: threads}
 }
 
 // HasStudentRecords implements course.StudentRecords. An id of another kind of
@@ -120,6 +126,12 @@ func (r SectionRecords) HasStudentRecords(ctx context.Context, tx pgx.Tx, sectio
 		return true, nil
 	}
 	if found, err = r.attempts.HaveAttempts(ctx, tx, ids); err != nil {
+		return false, fmt.Errorf("api.HasStudentRecords: %w", err)
+	}
+	if found {
+		return true, nil
+	}
+	if found, err = r.threads.HaveThreads(ctx, tx, ids); err != nil {
 		return false, fmt.Errorf("api.HasStudentRecords: %w", err)
 	}
 	return found, nil

@@ -40,6 +40,8 @@
   --color-activity-folder-fg: #6E5015;
   --color-activity-book-bg: #EFEBF5;
   --color-activity-book-fg: #47366E;
+  --color-activity-forum-bg: #E7F1F3;
+  --color-activity-forum-fg: #1D5663;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -105,6 +107,8 @@
   --color-activity-folder-fg: #6E5015;
   --color-activity-book-bg: #EFEBF5;
   --color-activity-book-fg: #47366E;
+  --color-activity-forum-bg: #E7F1F3;
+  --color-activity-forum-fg: #1D5663;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -164,6 +168,8 @@
   --color-activity-folder-fg: #E3C582;
   --color-activity-book-bg: #241F30;
   --color-activity-book-fg: #C4B6E8;
+  --color-activity-forum-bg: #1A2A2E;
+  --color-activity-forum-fg: #8CC7D4;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.24);
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 4px 14px -4px rgb(0 0 0 / 0.36);
