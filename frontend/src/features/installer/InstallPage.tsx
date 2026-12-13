@@ -13,6 +13,7 @@ import type { TranslationKey } from '../../core/i18n/index.ts'
 import { clearCachedThemeConfig, useTheme } from '../../core/theme/index.ts'
 import {
   completeInstall,
+  fetchInstallHostProfile,
   testInstallConnections,
   useInstallStatusQuery,
   verifySetupToken,
@@ -32,11 +33,22 @@ import {
   validateConnectionsDraft,
   validateInstitutionDraft,
 } from './draft.ts'
+import {
+  DEFAULT_CLUSTER_DRAIN_SECONDS,
+  isClusterProfile,
+} from './deploymentProfile.ts'
+import {
+  DEFAULT_CONCURRENT_EXAM_USERS,
+  inferDefaultHostingEnvironment,
+  inferDefaultServerTier,
+} from './recommendation.ts'
+import type { HostingEnvironment, ProfileRecommendation, ServerTier } from './recommendation.ts'
 import type {
   AdminDraft,
   CompleteInstallError,
   ConnectionsApiErrorInfo,
   DatabaseDraft,
+  DeploymentDraft,
   InstallerDraft,
   InstallerStepId,
   InstitutionDraft,
@@ -51,6 +63,7 @@ import { WelcomeStep } from './steps/WelcomeStep.tsx'
 import type {
   InstallCompleteResponse,
   InstallConnectionsReport,
+  InstallHostProfile,
   InstallStatus,
   SiteLocale,
 } from './types.ts'
@@ -141,8 +154,24 @@ function InstallerWorkspace({
   const [isInstalling, setIsInstalling] = useState(false)
   const [completeError, setCompleteError] = useState<CompleteInstallError | null>(null)
   const [completedResult, setCompletedResult] = useState<InstallCompleteResponse | null>(null)
+  const [hostProfile, setHostProfile] = useState<InstallHostProfile | null>(null)
+  const [isLoadingHostProfile, setIsLoadingHostProfile] = useState(false)
+  const [hostProfileError, setHostProfileError] = useState(false)
+  const [hostingEnvironment, setHostingEnvironment] = useState<HostingEnvironment>(() =>
+    inferDefaultHostingEnvironment(null, draft.database.host),
+  )
+  const [serverTier, setServerTier] = useState<ServerTier>(() => inferDefaultServerTier(null))
+  const [concurrentUsersInput, setConcurrentUsersInput] = useState(
+    String(DEFAULT_CONCURRENT_EXAM_USERS),
+  )
+  const [requireHighAvailability, setRequireHighAvailability] = useState(false)
+  const [appliedSignature, setAppliedSignature] = useState<string | null>(null)
 
   const connectionTestRunIdRef = useRef(0)
+  const hostProfileRunIdRef = useRef(0)
+  const hostProfileAbortRef = useRef<AbortController | null>(null)
+  const hostingTouchedRef = useRef(false)
+  const tierTouchedRef = useRef(false)
 
   useEffect(() => {
     const previousTitle = document.title
@@ -151,6 +180,53 @@ function InstallerWorkspace({
       document.title = previousTitle
     }
   }, [t])
+
+  useEffect(() => {
+    return () => {
+      hostProfileAbortRef.current?.abort()
+      // Clear any one-time secrets from in-memory React state on unmount.
+      setCompletedResult(null)
+    }
+  }, [])
+
+  const loadHostProfile = (token: string, currentDatabaseHost: string): void => {
+    const trimmed = token.trim()
+    if (trimmed.length === 0) {
+      return
+    }
+    hostProfileAbortRef.current?.abort()
+    const controller = new AbortController()
+    hostProfileAbortRef.current = controller
+    const runId = hostProfileRunIdRef.current + 1
+    hostProfileRunIdRef.current = runId
+    setIsLoadingHostProfile(true)
+    setHostProfileError(false)
+
+    void fetchInstallHostProfile(trimmed, controller.signal)
+      .then((profile) => {
+        if (hostProfileRunIdRef.current !== runId) {
+          return
+        }
+        setHostProfile(profile)
+        if (!hostingTouchedRef.current) {
+          setHostingEnvironment(inferDefaultHostingEnvironment(profile, currentDatabaseHost))
+        }
+        if (!tierTouchedRef.current) {
+          setServerTier(inferDefaultServerTier(profile))
+        }
+      })
+      .catch(() => {
+        if (hostProfileRunIdRef.current !== runId) {
+          return
+        }
+        setHostProfileError(true)
+      })
+      .finally(() => {
+        if (hostProfileRunIdRef.current === runId) {
+          setIsLoadingHostProfile(false)
+        }
+      })
+  }
 
   const goToStep = (step: InstallerStepId): void => {
     setCurrentStep(step)
@@ -190,6 +266,12 @@ function InstallerWorkspace({
     onUpdateDraft((current) => ({ ...current, token: nextToken }))
     setTokenError(null)
     clearFieldErrorKeys(['token'])
+    hostProfileRunIdRef.current += 1
+    hostProfileAbortRef.current?.abort()
+    setHostProfile(null)
+    setHostProfileError(false)
+    setIsLoadingHostProfile(false)
+    setAppliedSignature(null)
   }
 
   const handleVerifyToken = async (): Promise<void> => {
@@ -210,12 +292,147 @@ function InstallerWorkspace({
         setTokenError(t('install.error.invalidToken'))
         return
       }
+      loadHostProfile(trimmed, draft.database.host)
       goToStep('connections')
     } catch (error: unknown) {
       setTokenError(describeTokenVerifyError(error, t))
     } finally {
       setIsVerifyingToken(false)
     }
+  }
+
+  const handleDeploymentChange = (changes: Partial<DeploymentDraft>): void => {
+    if (changes.profile !== undefined) {
+      invalidateConnectionProbe()
+      setAppliedSignature(null)
+    }
+    onUpdateDraft((current) => {
+      const nextProfile = changes.profile ?? current.deployment.profile
+      const switchingToCluster =
+        changes.profile !== undefined &&
+        isClusterProfile(nextProfile) &&
+        !isClusterProfile(current.deployment.profile)
+      const switchingToStandalone =
+        changes.profile !== undefined &&
+        !isClusterProfile(nextProfile) &&
+        isClusterProfile(current.deployment.profile)
+
+      const nextDrain =
+        changes.drainDelaySeconds !== undefined
+          ? changes.drainDelaySeconds
+          : switchingToCluster && current.deployment.drainDelaySeconds.trim() === '0'
+            ? String(DEFAULT_CLUSTER_DRAIN_SECONDS)
+            : switchingToStandalone &&
+                current.deployment.drainDelaySeconds.trim() === String(DEFAULT_CLUSTER_DRAIN_SECONDS)
+              ? '0'
+              : current.deployment.drainDelaySeconds
+
+      return {
+        ...current,
+        deployment: {
+          ...current.deployment,
+          ...changes,
+          drainDelaySeconds: nextDrain,
+        },
+        storage:
+          isClusterProfile(nextProfile) && current.storage.driver !== 's3'
+            ? { ...current.storage, driver: 's3' }
+            : current.storage,
+      }
+    })
+    clearFieldErrorKeys([
+      'deployment_profile',
+      'trusted_proxies',
+      'drain_delay_seconds',
+      'kubernetes_namespace',
+      'storage.driver',
+    ])
+  }
+
+  const handleHostingEnvironmentChange = (next: HostingEnvironment): void => {
+    hostingTouchedRef.current = true
+    setHostingEnvironment(next)
+    setAppliedSignature(null)
+  }
+
+  const handleServerTierChange = (next: ServerTier): void => {
+    tierTouchedRef.current = true
+    setServerTier(next)
+    setAppliedSignature(null)
+  }
+
+  const handleConcurrentUsersInputChange = (next: string): void => {
+    setConcurrentUsersInput(next)
+    setAppliedSignature(null)
+  }
+
+  const handleRequireHighAvailabilityChange = (checked: boolean): void => {
+    setRequireHighAvailability(checked)
+    setAppliedSignature(null)
+  }
+
+  const handleApplyRecommendation = (recommendation: ProfileRecommendation): void => {
+    invalidateConnectionProbe()
+    const nextProfile = recommendation.recommendedProfile
+    const defaults = recommendation.suggestedFormDefaults
+
+    onUpdateDraft((current) => {
+      const switchingToCluster =
+        isClusterProfile(nextProfile) && !isClusterProfile(current.deployment.profile)
+      const switchingToStandalone =
+        !isClusterProfile(nextProfile) && isClusterProfile(current.deployment.profile)
+
+      const nextDrain =
+        switchingToCluster && current.deployment.drainDelaySeconds.trim() === '0'
+          ? String(DEFAULT_CLUSTER_DRAIN_SECONDS)
+          : switchingToStandalone &&
+              current.deployment.drainDelaySeconds.trim() === String(DEFAULT_CLUSTER_DRAIN_SECONDS)
+            ? '0'
+            : current.deployment.drainDelaySeconds
+
+      const nextTrustedProxies =
+        isClusterProfile(nextProfile) && current.deployment.trustedProxies.trim().length === 0
+          ? defaults.trustedProxiesPreset
+          : current.deployment.trustedProxies
+
+      const nextStorage: StorageDraft = isClusterProfile(nextProfile)
+        ? {
+            ...current.storage,
+            driver: 's3',
+            s3: {
+              ...current.storage.s3,
+              forcePathStyle: defaults.s3ForcePathStyle,
+            },
+          }
+        : current.storage
+
+      return {
+        ...current,
+        deployment: {
+          ...current.deployment,
+          profile: nextProfile,
+          drainDelaySeconds: nextDrain,
+          trustedProxies: nextTrustedProxies,
+        },
+        database: {
+          ...current.database,
+          sslMode: defaults.sslMode,
+        },
+        storage: nextStorage,
+      }
+    })
+
+    clearFieldErrorKeys([
+      'deployment_profile',
+      'trusted_proxies',
+      'drain_delay_seconds',
+      'kubernetes_namespace',
+      'storage.driver',
+      'database.ssl_mode',
+    ])
+    setAppliedSignature(
+      `${nextProfile}|${hostingEnvironment}|${serverTier}|${concurrentUsersInput}|${String(requireHighAvailability)}`,
+    )
   }
 
   const handleDatabaseChange = (changes: Partial<DatabaseDraft>): void => {
@@ -480,6 +697,23 @@ function InstallerWorkspace({
               {currentStep === 'connections' && (
                 <ConnectionsStep
                   envHints={status.env_hints}
+                  hostProfile={hostProfile}
+                  isLoadingHostProfile={isLoadingHostProfile}
+                  hostProfileError={hostProfileError}
+                  hostingEnvironment={hostingEnvironment}
+                  serverTier={serverTier}
+                  concurrentUsersInput={concurrentUsersInput}
+                  concurrentUsersValue={
+                    concurrentUsersInput.trim().length > 0 && Number(concurrentUsersInput) > 0
+                      ? Number(concurrentUsersInput)
+                      : DEFAULT_CONCURRENT_EXAM_USERS
+                  }
+                  requireHighAvailability={requireHighAvailability}
+                  isRecommendationApplied={
+                    appliedSignature ===
+                    `${draft.deployment.profile}|${hostingEnvironment}|${serverTier}|${concurrentUsersInput}|${String(requireHighAvailability)}`
+                  }
+                  deployment={draft.deployment}
                   database={draft.database}
                   redis={draft.redis}
                   storage={draft.storage}
@@ -487,6 +721,13 @@ function InstallerWorkspace({
                   apiError={connectionsApiError}
                   report={connectionsReport}
                   isTesting={isTestingConnections}
+                  onHostingEnvironmentChange={handleHostingEnvironmentChange}
+                  onServerTierChange={handleServerTierChange}
+                  onConcurrentUsersInputChange={handleConcurrentUsersInputChange}
+                  onRequireHighAvailabilityChange={handleRequireHighAvailabilityChange}
+                  onApplyRecommendation={handleApplyRecommendation}
+                  onRetryHostProfile={() => loadHostProfile(draft.token, draft.database.host)}
+                  onDeploymentChange={handleDeploymentChange}
                   onDatabaseChange={handleDatabaseChange}
                   onRedisChange={handleRedisChange}
                   onStorageChange={handleStorageChange}

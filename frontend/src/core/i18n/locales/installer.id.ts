@@ -118,6 +118,8 @@ export const installerIdMessages = {
   'install.check.notWritable': 'Server tidak dapat membuat atau menulisi folder ini.',
   'install.check.envMissing': 'Variabel environment server belum diatur.',
   'install.check.invalidSettings': 'Pengaturan belum valid.',
+  'install.check.s3RequiredForCluster':
+    'Profil Load Balancer dan Kubernetes mewajibkan penyimpanan objek kompatibel S3.',
   'install.check.unsupportedDriver': 'Jenis penyimpanan ini belum didukung.',
   'install.check.failed': 'Koneksi gagal.',
   'install.check.serverSays': 'Pesan server: {message}',
@@ -195,6 +197,203 @@ export const installerIdMessages = {
   'install.done.backupNote':
     'Simpan cadangan elgo.yaml dari server di tempat aman: berkas itu memuat kunci rahasia instalasi ini.',
   'install.done.signIn': 'Masuk ke Aplikasi',
+
+  // Deployment Profiles & Cluster Settings
+  'install.profile.title': 'Profil deployment',
+  'install.profile.description':
+    'Pilih arsitektur operasional yang akan menjalankan elgo-lms. Profil klaster memastikan penyimpanan dan jaringan siap lintas node.',
+  'install.profile.standalone.title': 'Standalone (Server Tunggal)',
+  'install.profile.standalone.desc':
+    'Satu VPS atau server Linux dengan binary tunggal. Mendukung penyimpanan disk lokal maupun S3.',
+  'install.profile.loadBalancer.title': 'Load Balancer (Multi-Node)',
+  'install.profile.loadBalancer.desc':
+    'Dua atau lebih server Linux di belakang Nginx atau HAProxy. Wajib S3, Trusted Proxies, dan menghasilkan elgo.yaml bersama.',
+  'install.profile.kubernetes.title': 'Kubernetes (Multi-Pod)',
+  'install.profile.kubernetes.desc':
+    'Klaster Kubernetes dengan banyak pod. Wajib S3, Trusted Proxies, menonaktifkan auto-migrate, dan menghasilkan ConfigMap + Secret YAML.',
+  'install.storage.clusterS3Required':
+    'Profil {profile} mewajibkan penyimpanan objek S3-compatible agar berkas unggahan dapat diakses seragam oleh seluruh node/pod.',
+  'install.cluster.title': 'Jaringan klaster & graceful draining',
+  'install.cluster.description':
+    'Wajib diisi untuk profil multi-node agar rate limiter membaca IP asli klien dan rolling update tidak memutus sesi aktif.',
+  'install.cluster.optionalTitle': 'Pengaturan reverse proxy & drain (opsional)',
+  'install.cluster.trustedProxiesLabel': 'Trusted Proxies (IP atau CIDR)',
+  'install.cluster.trustedProxiesPlaceholder': '10.0.0.0/8, 172.16.0.0/12',
+  'install.cluster.trustedProxiesHint':
+    'Pisahkan dengan koma atau baris baru (mis. 127.0.0.1/32, ::1/128 untuk proxy lokal, atau CIDR jaringan internal Nginx/HAProxy/Ingress).',
+  'install.cluster.drainDelayLabel': 'Jeda graceful drain (detik)',
+  'install.cluster.drainDelayHint':
+    'Waktu tunggu setelah /readyz mengembalikan 503 saat shutdown agar load balancer berhenti mengirim trafik baru (0–60 detik).',
+  'install.cluster.k8sNamespaceLabel': 'Namespace Kubernetes',
+  'install.cluster.k8sNamespacePlaceholder': 'elgo-lms',
+  'install.cluster.k8sNamespaceHint':
+    'Label DNS-1123 (huruf kecil, angka, tanda hubung; bawaan: elgo-lms) untuk ConfigMap & Secret yang dihasilkan.',
+
+  // Profile Recommendation Assistant, Beginner Guides & Quick Presets
+  'install.assistant.title': 'Asisten rekomendasi profil',
+  'install.assistant.subtitle':
+    'Bantu tentukan arsitektur yang pas berdasarkan spesifikasi server ini dan perkiraan beban ujian.',
+  'install.assistant.hostChecking': 'Memeriksa spesifikasi server ini…',
+  'install.assistant.hostUnavailable':
+    'Spesifikasi server tidak dapat dibaca; rekomendasi memakai estimasi bawaan.',
+  'install.assistant.hostRetry': 'Cek ulang',
+  'install.assistant.hostPrefix': 'Server ini:',
+  'install.assistant.hostCpu': '{cores} vCPU',
+  'install.assistant.hostRam': '{ram} RAM',
+  'install.assistant.hostDisk': '{disk} disk tersedia',
+  'install.assistant.runtime.kubernetes': 'Kubernetes',
+  'install.assistant.runtime.container': 'Container',
+  'install.assistant.runtime.bare_metal': 'VPS / Bare Metal',
+  'install.assistant.hostingLabel': 'Lokasi server',
+  'install.assistant.hosting.local_lan': 'Server lokal / jaringan sekolah (LAN)',
+  'install.assistant.hosting.cloud_hosting': 'Hosting / VPS / Cloud publik',
+  'install.assistant.tierLabel': 'Jenis perangkat',
+  'install.assistant.tier.standard_pc': 'PC biasa / server lab sederhana',
+  'install.assistant.tier.vps_dedicated': 'VPS / Dedicated Server',
+  'install.assistant.tier.k8s_cluster': 'Sudah memiliki klaster Kubernetes',
+  'install.assistant.usersLabel': 'Perkiraan peserta ujian bersamaan',
+  'install.assistant.usersHint':
+    'Jumlah siswa yang mengerjakan kuis atau ujian pada waktu bersamaan saat puncak.',
+  'install.assistant.preset200': '≤ 200',
+  'install.assistant.preset500': '500',
+  'install.assistant.preset1500': '1.500',
+  'install.assistant.preset4000': '4.000+',
+  'install.assistant.haLabel': 'Tetap online jika 1 server mati (High Availability)',
+  'install.assistant.haHint':
+    'Centang bila ujian tidak boleh terhenti saat satu server mengalami gangguan atau pemeliharaan.',
+  'install.assistant.recommendedLabel': 'Rekomendasi:',
+  'install.assistant.recommendedTag': 'Direkomendasikan',
+  'install.assistant.apply': 'Terapkan rekomendasi & setelan awal',
+  'install.assistant.applied': 'Sudah diterapkan',
+  'install.assistant.appliedFeedback':
+    'Profil dan setelan awal (SSL, penyimpanan & proxy) sudah diterapkan. Anda tetap bebas mengubah kolom mana pun di bawah.',
+  'install.assistant.comparisonTitle': 'Perbandingan singkat 3 profil',
+  'install.assistant.capacityLine':
+    'Estimasi kapasitas server ini: ~{capacity} peserta ujian bersamaan.',
+  'install.assistant.nodesLine': 'Perkiraan kebutuhan: minimal {nodes} server/pod aktif.',
+  'install.assistant.reason.kubernetes_runtime':
+    'Aplikasi ini terdeteksi berjalan di dalam klaster Kubernetes, sehingga profil Kubernetes paling selaras untuk menghasilkan ConfigMap & Secret siap pakai.',
+  'install.assistant.reason.k8s_cluster_selected':
+    'Karena Anda sudah memiliki klaster Kubernetes, profil Kubernetes paling selaras untuk menghasilkan ConfigMap & Secret siap pakai.',
+  'install.assistant.reason.large_scale_kubernetes':
+    'Beban di atas 3.000 peserta bersamaan cocok dijalankan di Kubernetes agar jumlah pod dapat diskalakan otomatis saat ujian besar berlangsung.',
+  'install.assistant.reason.standard_pc_ha_load_balancer':
+    'Untuk PC biasa atau server lab dengan kebutuhan High Availability, profil Load Balancer memakai 2+ PC jauh lebih praktis dan stabil dibanding Kubernetes.',
+  'install.assistant.reason.standard_pc_scale_load_balancer':
+    'Target {users} peserta melebihi kapasitas nyaman 1 PC ini (~{capacity} peserta). Gunakan Load Balancer dengan beberapa PC—jauh lebih cocok untuk perangkat lab dibanding Kubernetes.',
+  'install.assistant.reason.ha_required':
+    'Karena Anda mengaktifkan High Availability, profil Load Balancer menjalankan minimal 2 server agar layanan tetap hidup meski 1 server berhenti.',
+  'install.assistant.reason.exceeds_single_node':
+    'Target {users} peserta melebihi kapasitas nyaman server tunggal ini (~{capacity} peserta), sehingga beban sebaiknya dibagi ke beberapa server dengan Load Balancer.',
+  'install.assistant.reason.standalone_sufficient':
+    'Server ini cukup nyaman untuk {users} peserta bersamaan. Profil Standalone paling sederhana, hemat biaya, dan tidak mewajibkan S3 maupun load balancer.',
+  'install.assistant.tip.low_disk_local_storage':
+    'Ruang disk kosong di server ini kurang dari 2 GB. Jika memakai disk lokal untuk berkas kursus dan tugas, segera tambah kapasitas disk atau gunakan penyimpanan S3.',
+  'install.assistant.tip.undersized_host_for_target':
+    'Spesifikasi server ini terlalu kecil untuk menampung {users} peserta sendirian. Siapkan server tambahan di belakang load balancer atau tingkatkan vCPU & RAM.',
+  'install.assistant.tip.tight_headroom_host':
+    'Target peserta mendekati batas nyaman server ini (~{capacity} peserta). Pertimbangkan sedikit cadangan RAM/CPU sebelum jadwal ujian serentak.',
+  'install.assistant.tip.standard_pc_no_kubernetes':
+    'PC biasa lebih cocok memakai 2+ PC di belakang Load Balancer dengan 1 server pusat untuk PostgreSQL, Redis, dan MinIO; Kubernetes memerlukan dedicated server atau klaster terkelola.',
+  'install.assistant.tip.lb_alternative_for_large_scale':
+    'Belum memiliki klaster Kubernetes? Profil Load Balancer dengan beberapa VPS berukuran besar juga tetap dapat digunakan.',
+  'install.assistant.tip.prepare_s3_and_proxy':
+    'Siapkan bucket penyimpanan S3 (mis. MinIO, Cloudflare R2, atau AWS S3) serta alamat CIDR proxy/load balancer Anda di bawah ini.',
+  'install.assistant.tip.standalone_simple_ops':
+    'Anda tetap dapat beralih ke Load Balancer atau Kubernetes kapan saja di kemudian hari bila jumlah siswa berkembang.',
+  'install.assistant.guidance.local_lan_standalone':
+    'Setelan LAN lokal: mode SSL “prefer” cocok untuk jaringan sekolah dan berkas dapat disimpan langsung di disk lokal.',
+  'install.assistant.guidance.local_lan_load_balancer':
+    'Setelan LAN lokal: gunakan 1 PC/server utama untuk PostgreSQL (SSL “prefer”), Redis, dan MinIO (Force Path Style aktif), lalu salin elgo.yaml ke PC lainnya.',
+  'install.assistant.guidance.local_lan_kubernetes':
+    'Setelan LAN Kubernetes: gunakan SSL “prefer” pada jaringan internal, MinIO (Force Path Style aktif), dan CIDR jaringan LAN (192.168.0.0/16).',
+  'install.assistant.guidance.cloud_hosting_standalone':
+    'Setelan Cloud/VPS: gunakan SSL “require” untuk koneksi PostgreSQL; baik disk lokal maupun S3/R2 sama-sama didukung.',
+  'install.assistant.guidance.cloud_hosting_load_balancer':
+    'Setelan Cloud/VPS: gunakan managed PostgreSQL (SSL “require”), Redis bersama, serta AWS S3 / Cloudflare R2 / Spaces (Force Path Style nonaktif).',
+  'install.assistant.guidance.cloud_hosting_kubernetes':
+    'Setelan Cloud Kubernetes: gunakan managed PostgreSQL (SSL “require”), Redis bersama, AWS S3 / Cloudflare R2 / Spaces, dan CIDR jaringan privat klaster (10.0.0.0/8, 172.16.0.0/12).',
+
+  'install.guide.profileTrigger': 'Butuh bantuan memilih profil & mengisi pengaturan?',
+  'install.guide.profileColName': 'Profil',
+  'install.guide.profileColBestFor': 'Cocok untuk siapa',
+  'install.guide.profileColPrepare': 'Yang perlu disiapkan',
+  'install.guide.profileStandaloneBestFor':
+    'Sekolah, pelatihan, atau kampus kecil–menengah yang baru memulai di 1 VPS.',
+  'install.guide.profileStandalonePrepare':
+    '1 server Linux + PostgreSQL + Redis. Berkas boleh di disk lokal (paling praktis).',
+  'install.guide.profileLoadBalancerBestFor':
+    'Ujian serentak berskala menengah–besar atau butuh layanan tetap hidup bila 1 server mati.',
+  'install.guide.profileLoadBalancerPrepare':
+    '2+ server Linux, Nginx/HAProxy di depan, PostgreSQL & Redis bersama, plus penyimpanan S3.',
+  'install.guide.profileKubernetesBestFor':
+    'Institusi besar / multi-kampus yang sudah mengoperasikan klaster Kubernetes.',
+  'install.guide.profileKubernetesPrepare':
+    'Klaster Kubernetes + Ingress, PostgreSQL & Redis eksternal, serta bucket S3.',
+
+  'install.guide.s3Trigger': 'Butuh panduan mengisi bagian ini?',
+  'install.guide.s3Intro':
+    'Penyimpanan S3 menyimpan berkas unggahan (materi, tugas, logo) di tempat terpusat agar semua server membaca berkas yang sama.',
+  'install.guide.s3Aws':
+    'AWS S3: kosongkan kolom Endpoint, isi Region (mis. ap-southeast-1), nama Bucket, dan Access/Secret Key. Force Path Style tidak perlu dicentang.',
+  'install.guide.s3R2':
+    'Cloudflare R2: isi Endpoint https://<account-id>.r2.cloudflarestorage.com, isi Region dengan “auto”, lalu masukkan Bucket dan API Token S3.',
+  'install.guide.s3Minio':
+    'MinIO (self-hosted): isi Endpoint server MinIO Anda, Region “us-east-1”, nama Bucket, kunci akses, dan centang “Force Path Style”.',
+
+  'install.guide.clusterTrigger': 'Butuh panduan mengisi bagian ini?',
+  'install.guide.clusterTrustedProxies':
+    'Trusted Proxies adalah alamat IP/jaringan dari reverse proxy atau load balancer (Caddy, Nginx, HAProxy, Ingress) yang berada di depan elgo-lms. Tanpa ini, server hanya melihat IP proxy dan pembatas login bisa salah memblokir semua pengguna.',
+  'install.guide.clusterDrainDelay':
+    'Jeda graceful drain (bawaan 5 detik pada klaster) memberi waktu bagi load balancer untuk menghentikan trafik baru setelah /readyz berstatus 503 saat pembaruan server, sehingga peserta ujian tidak terputus mendadak.',
+
+  'install.cluster.quickPresetsLabel': 'Isi cepat:',
+  'install.cluster.presetLocalProxy': '+ Proxy di server ini (127.0.0.1/32)',
+  'install.cluster.presetPrivateNetwork':
+    '+ Jaringan privat / Docker (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)',
+
+  'install.review.deploymentProfile': 'Profil deployment',
+  'install.review.trustedProxies': 'Trusted proxies',
+  'install.review.drainDelay': 'Jeda graceful drain',
+  'install.review.drainDelayValue': '{seconds} detik',
+  'install.review.k8sNamespace': 'Namespace Kubernetes',
+  'install.review.secretsNoteLoadBalancer':
+    'Kunci JWT dan kunci penandatangan berkas 256-bit dibuat otomatis dan disimpan di elgo.yaml (mode 0600). Pada langkah selesai Anda akan menerima salinan sekali-lihat untuk diterapkan ke node lain.',
+  'install.review.secretsNoteKubernetes':
+    'Kunci JWT dan kunci penandatangan berkas 256-bit dibuat otomatis, dengan AUTO_MIGRATE=false. Pada langkah selesai Anda akan menerima berkas configmap.yaml dan secret.yaml sekali-lihat siap diterapkan ke klaster.',
+
+  'install.done.artifactsTitle': 'Artefak konfigurasi sekali-lihat',
+  'install.done.artifactsWarning':
+    'Rahasia di bawah ini hanya ditampilkan SATU KALI di memori tab browser ini dan tidak dicatat di log server atau penyimpanan browser. Unduh atau salin semua berkas sebelum melanjutkan.',
+  'install.done.k8sReadOnlyNote':
+    'Instance ini berjalan tanpa menulis elgo.yaml ke disk lokal. Terapkan ConfigMap dan Secret di bawah ini ke klaster Kubernetes Anda agar replika berikutnya boot langsung ke Live Mode.',
+  'install.done.containsSecrets': 'Memuat rahasia',
+  'install.done.nonSensitive': 'Non-rahasia',
+  'install.done.copy': 'Salin',
+  'install.done.copied': 'Tersalin',
+  'install.done.download': 'Unduh berkas',
+  'install.done.downloaded': 'Terunduh',
+  'install.done.showPreview': 'Lihat pratinjau',
+  'install.done.hidePreview': 'Sembunyikan pratinjau',
+  'install.done.nextStepsTitle': 'Langkah lanjutan klaster',
+  'install.done.nextStepsLoadBalancer':
+    'Salin berkas elgo.yaml ini (mode 0600) ke node 2, 3, dst. agar seluruh node berbagi JWT_SECRET & STORAGE_SIGNING_SECRET yang sama, lalu arahkan load balancer menggunakan contoh di deploy/loadbalancer/ (Nginx atau HAProxy).',
+  'install.done.nextStepsKubernetes':
+    'Simpan secret.yaml di brankas rahasia Anda (jangan commit ke Git), lalu terapkan ke klaster bersama manifest di deploy/k8s/: kubectl apply -f configmap.yaml && kubectl apply -f secret.yaml, lanjutkan dengan deploy/k8s/deployment.yaml.',
+  'install.done.leaveDialogTitle': 'Artefak konfigurasi belum disimpan',
+  'install.done.leaveDialogDesc':
+    'Anda belum mengunduh atau menyalin seluruh berkas konfigurasi sekali-lihat. Jika Anda meninggalkan halaman ini, kunci JWT dan rahasia yang baru dibuat tidak dapat ditampilkan kembali.',
+  'install.done.leaveDialogStay': 'Tetap di sini & unduh',
+  'install.done.leaveDialogProceed': 'Tetap masuk ke aplikasi',
+
+  'install.validation.trustedProxiesRequired':
+    'Masukkan minimal satu alamat IP atau CIDR proxy untuk profil multi-node.',
+  'install.validation.trustedProxiesInvalid':
+    'Alamat IP/CIDR tidak valid: “{value}”. Contoh valid: 10.0.0.0/8 atau 127.0.0.1/32.',
+  'install.validation.trustedProxiesTooMany': 'Maksimal 64 entri IP/CIDR.',
+  'install.validation.drainDelay': 'Masukkan angka bulat antara 0 hingga 60 detik.',
+  'install.validation.k8sNamespace':
+    'Gunakan 1–63 huruf kecil, angka, atau tanda hubung (diawali & diakhiri huruf/angka).',
 
   // Errors
   'install.error.invalidToken': 'Token setup tidak cocok. Periksa kembali log terminal server.',

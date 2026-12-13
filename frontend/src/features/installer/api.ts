@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { ApiError, apiRequest } from '../../api/client.ts'
 import { isRecord, isSiteLocale } from '../../api/types.ts'
+import { isInstallDeploymentArtifacts } from './deploymentProfile.ts'
+import { isInstallHostProfile } from './recommendation.ts'
 import type {
   InstallCheck,
   InstallCompletePayload,
@@ -9,6 +11,7 @@ import type {
   InstallConnectionsReport,
   InstallConnectionsRequest,
   InstallDatabaseCheck,
+  InstallHostProfile,
   InstallStatus,
   SetupTokenVerification,
 } from './types.ts'
@@ -74,12 +77,14 @@ function isInstallCompleteResponse(value: unknown): value is InstallCompleteResp
     return false
   }
   const admin = value['admin']
+  const artifacts = value['deployment_artifacts']
   return (
     value['installed'] === true &&
     isRecord(admin) &&
     typeof admin['id'] === 'string' &&
     typeof admin['email'] === 'string' &&
-    typeof admin['username'] === 'string'
+    typeof admin['username'] === 'string' &&
+    (artifacts === undefined || isInstallDeploymentArtifacts(artifacts))
   )
 }
 
@@ -119,6 +124,18 @@ export async function verifySetupToken(token: string): Promise<SetupTokenVerific
     method: 'POST',
     headers: { [SETUP_TOKEN_HEADER]: token },
     validate: isSetupTokenVerification,
+  })
+}
+
+export async function fetchInstallHostProfile(
+  token: string,
+  signal?: AbortSignal,
+): Promise<InstallHostProfile> {
+  return apiRequest<InstallHostProfile>('/api/v1/install/host-profile', {
+    method: 'GET',
+    signal,
+    headers: { [SETUP_TOKEN_HEADER]: token },
+    validate: isInstallHostProfile,
   })
 }
 

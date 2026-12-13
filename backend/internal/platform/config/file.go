@@ -59,11 +59,14 @@ func (s *StringList) UnmarshalYAML(value *yaml.Node) error {
 
 // AppFile holds the server settings.
 type AppFile struct {
-	Env            string     `yaml:"env,omitempty"`             // APP_ENV
-	Port           int        `yaml:"port,omitempty"`            // APP_PORT
-	URL            string     `yaml:"url,omitempty"`             // APP_URL
-	FrontendOrigin string     `yaml:"frontend_origin,omitempty"` // FRONTEND_ORIGIN
-	TrustedProxies StringList `yaml:"trusted_proxies,omitempty"` // TRUSTED_PROXIES
+	Env               string     `yaml:"env,omitempty"`                // APP_ENV
+	Port              int        `yaml:"port,omitempty"`               // APP_PORT
+	URL               string     `yaml:"url,omitempty"`                // APP_URL
+	FrontendOrigin    string     `yaml:"frontend_origin,omitempty"`    // FRONTEND_ORIGIN
+	DeploymentProfile string     `yaml:"deployment_profile,omitempty"` // DEPLOYMENT_PROFILE
+	TrustedProxies    StringList `yaml:"trusted_proxies,omitempty"`    // TRUSTED_PROXIES
+	DrainDelay        string     `yaml:"drain_delay,omitempty"`        // DRAIN_DELAY
+	AutoMigrate       *bool      `yaml:"auto_migrate,omitempty"`       // AUTO_MIGRATE
 }
 
 // DatabaseFile holds the PostgreSQL connection.
@@ -118,7 +121,12 @@ func (f File) values() map[string]string {
 	}
 	set("APP_URL", f.App.URL)
 	set("FRONTEND_ORIGIN", f.App.FrontendOrigin)
+	set("DEPLOYMENT_PROFILE", f.App.DeploymentProfile)
 	set("TRUSTED_PROXIES", string(f.App.TrustedProxies))
+	set("DRAIN_DELAY", f.App.DrainDelay)
+	if f.App.AutoMigrate != nil {
+		set("AUTO_MIGRATE", strconv.FormatBool(*f.App.AutoMigrate))
+	}
 	set("DATABASE_URL", f.Database.URL)
 	set("REDIS_ADDR", f.Redis.Addr)
 	set("REDIS_PASSWORD", f.Redis.Password)
@@ -172,9 +180,19 @@ type StagedFile struct {
 	temp string
 }
 
+// EncodeFile marshals f into a structured YAML document with the standard
+// elgo.yaml header using go.yaml.in/yaml/v3.
+func EncodeFile(f File) ([]byte, error) {
+	body, err := yaml.Marshal(f)
+	if err != nil {
+		return nil, fmt.Errorf("config: encode yaml: %w", err)
+	}
+	return append([]byte(fileHeader), body...), nil
+}
+
 // StageFile writes f to a private temporary file in the directory of path.
 func StageFile(path string, f File) (*StagedFile, error) {
-	body, err := yaml.Marshal(f)
+	data, err := EncodeFile(f)
 	if err != nil {
 		return nil, fmt.Errorf("config: encode %s: %w", path, err)
 	}
@@ -185,7 +203,7 @@ func StageFile(path string, f File) (*StagedFile, error) {
 	}
 	staged := &StagedFile{path: path, temp: tmp.Name()}
 
-	err = writeSynced(tmp, append([]byte(fileHeader), body...))
+	err = writeSynced(tmp, data)
 	if closeErr := tmp.Close(); err == nil && closeErr != nil {
 		err = fmt.Errorf("config: close %s: %w", staged.temp, closeErr)
 	}

@@ -236,3 +236,52 @@ func TestLoadEnvOverridesFile(t *testing.T) {
 		t.Error("Load must not modify the process environment")
 	}
 }
+
+func TestElgoYamlClusterFieldsAndBackwardsCompatibility(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+
+	// Legacy elgo.yaml without deployment_profile, drain_delay, or auto_migrate still loads with standalone defaults.
+	legacyPath := filepath.Join(dir, "legacy.yaml")
+	legacyYAML := "app:\n  env: production\n  port: 8080\n  frontend_origin: https://lms.example.edu\ndatabase:\n  url: postgres://u:p@db/elgo\nredis:\n  addr: 127.0.0.1:6379\njwt:\n  secret: " + testSecret + "\nstorage:\n  driver: local\n  local_dir: ./data/uploads\n"
+	if err := os.WriteFile(legacyPath, []byte(legacyYAML), 0o600); err != nil {
+		t.Fatalf("write legacy.yaml: %v", err)
+	}
+	legacyEnv, err := ReadEnvironment(Source{
+		ConfigPath: legacyPath,
+		LookupEnv:  func(string) (string, bool) { return "", false },
+	})
+	if err != nil {
+		t.Fatalf("ReadEnvironment(legacy): %v", err)
+	}
+	legacyCfg, err := legacyEnv.Config()
+	if err != nil {
+		t.Fatalf("legacy Config(): %v", err)
+	}
+	if legacyCfg.DeploymentProfile != ProfileStandalone || legacyCfg.DrainDelay != 0 || legacyCfg.AutoMigrate {
+		t.Errorf("legacy defaults = profile:%q drain:%s autoMigrate:%v", legacyCfg.DeploymentProfile, legacyCfg.DrainDelay, legacyCfg.AutoMigrate)
+	}
+
+	// Modern elgo.yaml with cluster fields decodes cleanly.
+	clusterPath := filepath.Join(dir, "cluster.yaml")
+	clusterYAML := "app:\n  env: production\n  port: 8080\n  frontend_origin: https://lms.example.edu\n  deployment_profile: load_balancer\n  trusted_proxies:\n    - 10.0.0.0/8\n    - 172.16.0.1/32\n  drain_delay: 5s\n  auto_migrate: false\ndatabase:\n  url: postgres://u:p@db/elgo\nredis:\n  addr: 127.0.0.1:6379\njwt:\n  secret: " + testSecret + "\nstorage:\n  driver: local\n"
+	if writeErr := os.WriteFile(clusterPath, []byte(clusterYAML), 0o600); writeErr != nil {
+		t.Fatalf("write cluster.yaml: %v", writeErr)
+	}
+	clusterEnv, err := ReadEnvironment(Source{
+		ConfigPath: clusterPath,
+		LookupEnv:  func(string) (string, bool) { return "", false },
+	})
+	if err != nil {
+		t.Fatalf("ReadEnvironment(cluster): %v", err)
+	}
+	clusterCfg, err := clusterEnv.Config()
+	if err != nil {
+		t.Fatalf("cluster Config(): %v", err)
+	}
+	if clusterCfg.DeploymentProfile != ProfileLoadBalancer || clusterCfg.DrainDelay != 5*time.Second ||
+		clusterCfg.AutoMigrate || len(clusterCfg.TrustedProxies) != 2 {
+		t.Errorf("cluster cfg = profile:%q drain:%s autoMigrate:%v proxies:%v",
+			clusterCfg.DeploymentProfile, clusterCfg.DrainDelay, clusterCfg.AutoMigrate, clusterCfg.TrustedProxies)
+	}
+}

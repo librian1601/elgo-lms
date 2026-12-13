@@ -14,6 +14,8 @@ export interface DisclosureProps {
   readonly forceOpen?: boolean
   /** Separates the group from the one above it with a hairline. */
   readonly divided?: boolean
+  /** Renders a quiet inline help trigger suitable inside an existing section. */
+  readonly compact?: boolean
   readonly children: ReactNode
 }
 
@@ -26,6 +28,7 @@ export function Disclosure({
   onOpenChange,
   forceOpen = false,
   divided = false,
+  compact = false,
   children,
 }: DisclosureProps) {
   const contentId = useId()
@@ -49,6 +52,36 @@ export function Disclosure({
       setUncontrolledOpen(next)
     }
     onOpenChange?.(next)
+  }
+
+  if (compact) {
+    return (
+      <div className={cn(divided && 'border-t border-border pt-3')}>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={contentId}
+          onClick={toggle}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <span>{title}</span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn(
+              'h-3.5 w-3.5 shrink-0 transition-transform duration-150 motion-reduce:transition-none',
+              isOpen && 'rotate-180',
+            )}
+          />
+        </button>
+        <div
+          id={contentId}
+          hidden={!isOpen}
+          className="mt-2.5 space-y-2.5 border-s-2 border-border ps-3.5 text-xs leading-relaxed text-text-muted"
+        >
+          {children}
+        </div>
+      </div>
+    )
   }
 
   return (
