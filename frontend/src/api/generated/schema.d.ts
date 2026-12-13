@@ -1181,6 +1181,218 @@ export interface paths {
         patch: operations["updateActivity"];
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a safe inline raster image for course rich-text content
+         * @description Requires `activity:manage` or `course:edit` on the course. Accepts a PNG, JPEG, or WebP image (up to 2 MiB and the course upload limit, at most 4096 pixels per side); SVG, GIF, and all other formats are rejected. Returns a permanent `/api/v1/course-media/{uuid}.{ext}` URL allowed by the server HTML sanitizer inside `<img src="...">`.
+         */
+        post: operations["uploadCourseMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/course-media/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch a safe inline course media image
+         * @description Honors course visibility and access: open courses (published, public, and visible) serve inline media to anonymous and signed-in callers; non-open courses require an authenticated participant or course staff member. Served with `X-Content-Type-Options: nosniff` and a sandboxing CSP.
+         */
+        get: operations["getCourseMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/folder/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List files in a folder activity
+         * @description For participants and staff who may view the folder activity. Each file includes a short-lived signed download URL.
+         */
+        get: operations["listFolderFiles"];
+        put?: never;
+        /**
+         * Upload one or more files into a folder activity
+         * @description Requires `activity:manage` on the folder activity. Enforces the course `max_upload_bytes` limit per file, up to 50 files and 100 MiB total per folder.
+         */
+        post: operations["uploadFolderFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/folder/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a file from a folder activity
+         * @description Requires `activity:manage` on the folder activity. Removes the database row, closes the position gap, and removes the object from storage after commit.
+         */
+        delete: operations["deleteFolderFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/folder/files/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder files inside a folder activity
+         * @description Requires `activity:manage` on the folder activity. `file_ids` must list every file in the folder exactly once.
+         */
+        put: operations["reorderFolderFiles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/folder/download-zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Stream all files in a folder activity as a ZIP archive
+         * @description For participants and staff who may view the folder activity. Streams a ZIP archive directly without buffering all files in memory, sanitizing every archive entry name against zip-slip path traversal and deduplicating repeated filenames.
+         */
+        get: operations["downloadFolderZip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List chapters of a book activity
+         * @description For participants and staff who may view the book activity. Callers without `activity:manage` do not receive chapters marked `hidden = true`.
+         */
+        get: operations["listBookChapters"];
+        put?: never;
+        /**
+         * Append a chapter or sub-chapter to a book activity
+         * @description Requires `activity:manage` on the book activity. `content_html` is sanitized with `platform/sanitize.HTML` before storage.
+         */
+        post: operations["createBookChapter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/chapters/{chapterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                chapterId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a book chapter
+         * @description Requires `activity:manage` on the book activity. Removes the chapter and closes the position gap.
+         */
+        delete: operations["deleteBookChapter"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a book chapter
+         * @description Requires `activity:manage` on the book activity. When provided, `content_html` is sanitized before storage.
+         */
+        patch: operations["updateBookChapter"];
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/chapters/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder chapters of a book activity
+         * @description Requires `activity:manage` on the book activity. `chapter_ids` must list every chapter of the book exactly once.
+         */
+        put: operations["reorderBookChapters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/sections/{sectionId}/assignments": {
         parameters: {
             query?: never;
@@ -2775,7 +2987,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book";
         /** @enum {string} */
         ResourceType: "file" | "url";
         /** @enum {string} */
@@ -2809,13 +3021,89 @@ export interface components {
             position: number;
             is_visible: boolean;
             resource?: components["schemas"]["ActivityResource"];
+            text_media?: components["schemas"]["ActivityTextMedia"];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
         };
+        ActivityTextMedia: {
+            /** @description Sanitized HTML rendered inline inside the course section. */
+            content_html: string;
+        };
+        FolderFile: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            original_filename: string;
+            content_type: string;
+            /** Format: int64 */
+            size_bytes: number;
+            position: number;
+            /** @description Short-lived signed download URL. */
+            download_url: string;
+            /** Format: date-time */
+            download_expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FolderFileList: {
+            items: components["schemas"]["FolderFile"][];
+        };
+        ReorderFolderFilesRequest: {
+            file_ids: string[];
+        };
+        BookChapter: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            title: string;
+            content_html: string;
+            is_subchapter: boolean;
+            position: number;
+            hidden: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BookChapterList: {
+            items: components["schemas"]["BookChapter"][];
+        };
+        CreateBookChapterRequest: {
+            title: string;
+            content_html?: string;
+            /** @default false */
+            is_subchapter: boolean;
+            /** @default false */
+            hidden: boolean;
+        };
+        UpdateBookChapterRequest: {
+            title?: string;
+            content_html?: string;
+            is_subchapter?: boolean;
+            hidden?: boolean;
+        };
+        ReorderBookChaptersRequest: {
+            chapter_ids: string[];
+        };
+        CourseMediaUpload: {
+            /** Format: uuid */
+            id: string;
+            /** @description Permanent relative URL (`/api/v1/course-media/{uuid}.{ext}`). */
+            url: string;
+            content_type: string;
+            /** Format: int64 */
+            file_size: number;
+            width: number;
+            height: number;
+        };
         ActivityDetail: components["schemas"]["Activity"] & {
             page?: components["schemas"]["ActivityPage"];
+            folder_files?: components["schemas"]["FolderFile"][];
+            book_chapters?: components["schemas"]["BookChapter"][];
             /** @description For `file` resources: a signed URL, relative to the API server when it starts with `/`. */
             download_url?: string;
             /** Format: date-time */
@@ -2824,10 +3112,10 @@ export interface components {
         ActivityList: {
             items: components["schemas"]["Activity"][];
         };
-        /** @description A `resource` requires `external_url` and takes no page fields; a `page` takes no `external_url`. */
+        /** @description A `resource` requires `external_url` and takes no page fields; a `page` takes no `external_url`; `text_media` stores sanitized HTML `body`; `folder` and `book` take only title, summary, and visibility. */
         CreateActivityRequest: {
             /** @enum {string} */
-            kind: "page" | "resource";
+            kind: "page" | "resource" | "text_media" | "folder" | "book";
             title: string;
             summary?: string;
             /** @default true */
@@ -6037,6 +6325,363 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadCourseMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Inline course media uploaded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMediaUpload"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCourseMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The course media image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listFolderFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Files of the folder in display order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderFileList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadFolderFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Uploaded folder files */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderFileList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteFolderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Folder file deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderFolderFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderFolderFilesRequest"];
+            };
+        };
+        responses: {
+            /** @description Folder files in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderFileList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    downloadFolderZip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Streamed ZIP archive of all folder files */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listBookChapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Book chapters in display order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChapterList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createBookChapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookChapterRequest"];
+            };
+        };
+        responses: {
+            /** @description Book chapter created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChapter"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteBookChapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                chapterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Book chapter deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateBookChapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                chapterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBookChapterRequest"];
+            };
+        };
+        responses: {
+            /** @description Book chapter updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChapter"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderBookChapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderBookChaptersRequest"];
+            };
+        };
+        responses: {
+            /** @description Book chapters in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChapterList"];
                 };
             };
             400: components["responses"]["BadRequest"];

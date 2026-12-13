@@ -1,4 +1,13 @@
-import { BookOpenText, ClipboardList, FileText, Link2, ListChecks } from 'lucide-react'
+import {
+  BookMarked,
+  BookOpenText,
+  ClipboardList,
+  FileImage,
+  FileText,
+  FolderOpen,
+  Link2,
+  ListChecks,
+} from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { ActivityModuleKey, ActivityToneToken } from './chooserLogic.ts'
 
@@ -7,6 +16,9 @@ export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = 
   resource: 'bg-activity-resource-bg text-activity-resource-fg',
   assignment: 'bg-activity-assignment-bg text-activity-assignment-fg',
   quiz: 'bg-activity-quiz-bg text-activity-quiz-fg',
+  text_media: 'bg-activity-text-media-bg text-activity-text-media-fg',
+  folder: 'bg-activity-folder-bg text-activity-folder-fg',
+  book: 'bg-activity-book-bg text-activity-book-fg',
 }
 
 export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
@@ -15,4 +27,7 @@ export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
   file: FileText,
   page: BookOpenText,
   url: Link2,
+  text_media: FileImage,
+  folder: FolderOpen,
+  book: BookMarked,
 }

@@ -266,7 +266,7 @@ export function ActivityChooserModal({
               aria-live="polite"
               className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3"
             >
-              {Array.from({ length: 5 }, (_, idx) => (
+              {Array.from({ length: 8 }, (_, idx) => (
                 <div
                   key={idx}
                   className="h-28 animate-pulse rounded-md border border-border bg-surface-muted"

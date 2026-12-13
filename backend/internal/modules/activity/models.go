@@ -19,12 +19,15 @@ const (
 	CapCourseEdit = "course:edit"
 )
 
-// Activity kinds. Assignment and quiz are reserved for later modules.
+// Activity kinds.
 const (
 	KindResource   = "resource"
 	KindPage       = "page"
 	KindAssignment = "assignment"
 	KindQuiz       = "quiz"
+	KindTextMedia  = "text_media"
+	KindFolder     = "folder"
+	KindBook       = "book"
 )
 
 // Resource types.
@@ -40,8 +43,22 @@ const (
 )
 
 const (
-	// MaxFileSize is the largest file a resource can hold.
+	// MaxFileSize is the largest single file a resource or folder entry can hold.
 	MaxFileSize = 25 << 20
+	// MaxFolderFiles bounds how many files a single folder activity can store.
+	MaxFolderFiles = 50
+	// MaxFolderUploadBatch caps files uploaded in a single multipart request.
+	MaxFolderUploadBatch = 20
+	// MaxFolderTotalBytes bounds the combined byte size of all files in one folder
+	// (and therefore also caps streamed ZIP download payloads).
+	MaxFolderTotalBytes = 100 << 20
+	// MaxInlineMediaSize caps safe inline raster images uploaded via RichTextEditor.
+	MaxInlineMediaSize = 2 << 20
+	// maxInlineMediaDimension caps inline raster width and height in pixels.
+	maxInlineMediaDimension = 4096
+	// CourseMediaURLPrefix is the permanent relative path prefix for safe inline
+	// course media images allowed by platform/sanitize.
+	CourseMediaURLPrefix = "/api/v1/course-media/"
 	// DownloadTTL is how long a signed download URL works. Anyone holding the
 	// URL can use it, so it is kept short.
 	DownloadTTL = 5 * time.Minute
@@ -86,17 +103,122 @@ type Page struct {
 	UpdatedAt time.Time
 }
 
+// TextMedia is the inline HTML detail of a text_media activity.
+type TextMedia struct {
+	ActivityID  uuid.UUID
+	ContentHTML string
+	UpdatedAt   time.Time
+}
+
+// FolderFile is one stored file inside a folder activity.
+type FolderFile struct {
+	ID               uuid.UUID
+	ActivityID       uuid.UUID
+	StorageKey       string
+	OriginalFilename string
+	ContentType      string
+	SizeBytes        int64
+	Position         int32
+	CreatedAt        time.Time
+}
+
+// FolderFileItem is a FolderFile enriched with a short-lived signed download URL.
+type FolderFileItem struct {
+	FolderFile
+	DownloadURL       string
+	DownloadExpiresAt time.Time
+}
+
+// NewFolderFile is one uploaded file inside a multipart folder upload batch.
+type NewFolderFile struct {
+	FileName    string
+	ContentType string
+	Size        int64
+	Content     io.Reader
+}
+
+// FolderZipStream carries a streamed ZIP archive of a folder activity.
+type FolderZipStream struct {
+	Body     io.ReadCloser
+	FileName string
+}
+
+// BookChapter is one structured chapter or sub-chapter of a book activity.
+type BookChapter struct {
+	ID           uuid.UUID
+	ActivityID   uuid.UUID
+	Title        string
+	ContentHTML  string
+	IsSubchapter bool
+	Position     int32
+	Hidden       bool
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// NewBookChapter is the input of CreateBookChapter.
+type NewBookChapter struct {
+	Title        string
+	ContentHTML  string
+	IsSubchapter bool
+	Hidden       bool
+}
+
+// BookChapterChanges is the partial update input of UpdateBookChapter.
+type BookChapterChanges struct {
+	Title        *string
+	ContentHTML  *string
+	IsSubchapter *bool
+	Hidden       *bool
+}
+
+// CourseMedia is a safe raster inline image uploaded inside a course.
+type CourseMedia struct {
+	ID          uuid.UUID
+	CourseID    uuid.UUID
+	Filename    string
+	StorageKey  string
+	ContentType string
+	SizeBytes   int64
+	Width       int32
+	Height      int32
+	UploadedBy  uuid.UUID
+	CreatedAt   time.Time
+}
+
+// CourseMediaUpload is returned when an inline image is uploaded.
+type CourseMediaUpload struct {
+	ID          uuid.UUID
+	URL         string
+	ContentType string
+	Size        int64
+	Width       int
+	Height      int
+}
+
+// CourseMediaStream is a verified inline image stream ready to serve.
+type CourseMediaStream struct {
+	Body        io.ReadCloser
+	ContentType string
+	Size        int64
+	Open        bool
+}
+
 // Item is an activity as it appears in a listing.
 type Item struct {
 	Activity
-	Resource *Resource
+	Resource  *Resource
+	TextMedia *TextMedia
 }
 
 // Detail is an activity with its content.
 type Detail struct {
 	Activity
-	Resource *Resource
-	Page     *Page
+	Resource     *Resource
+	Page         *Page
+	TextMedia    *TextMedia
+	FolderFiles  []FolderFileItem
+	BookChapters []BookChapter
 	// DownloadURL and DownloadExpiresAt are set for file resources.
 	DownloadURL       string
 	DownloadExpiresAt time.Time

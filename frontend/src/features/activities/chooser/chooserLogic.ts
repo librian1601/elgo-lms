@@ -3,9 +3,24 @@ import type { ActivityKind, ActivityModule, ActivityModuleCategory, ActivityModu
 
 export type ChooserTab = 'all' | 'activity' | 'resource' | 'starred'
 
-export type ActivityModuleKey = 'assignment' | 'quiz' | 'file' | 'page' | 'url'
+export type ActivityModuleKey =
+  | 'assignment'
+  | 'quiz'
+  | 'file'
+  | 'page'
+  | 'url'
+  | 'text_media'
+  | 'folder'
+  | 'book'
 
-export type ActivityToneToken = 'assignment' | 'quiz' | 'resource' | 'page'
+export type ActivityToneToken =
+  | 'assignment'
+  | 'quiz'
+  | 'resource'
+  | 'page'
+  | 'text_media'
+  | 'folder'
+  | 'book'
 
 export interface ModuleRegistryMeta {
   readonly type: ActivityModuleKey
@@ -45,8 +60,8 @@ export function buildModuleCreateRoute(
 
 /**
  * Frontend Activity Registry metadata for active modules.
- * Future waves (M6B-03: text_media, folder, book; M6B-04: forum, choice,
- * attendance) add one entry here once their forms and backend endpoints ship.
+ * Future waves (M6B-04: forum, choice, attendance) add one entry here once
+ * their forms and backend endpoints ship.
  */
 export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, ModuleRegistryMeta>> = {
   assignment: {
@@ -99,6 +114,38 @@ export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, Module
     tipsKey: 'activity.module.url.tips',
     available: true,
     buildCreateRoute: (courseId, sectionId) => buildModuleCreateRoute(courseId, sectionId, 'url'),
+  },
+  text_media: {
+    type: 'text_media',
+    tone: 'text_media',
+    nameKey: 'activity.module.text_media.name',
+    summaryKey: 'activity.module.text_media.description',
+    infoKey: 'activity.module.text_media.info',
+    tipsKey: 'activity.module.text_media.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'text_media'),
+  },
+  folder: {
+    type: 'folder',
+    tone: 'folder',
+    nameKey: 'activity.module.folder.name',
+    summaryKey: 'activity.module.folder.description',
+    infoKey: 'activity.module.folder.info',
+    tipsKey: 'activity.module.folder.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'folder'),
+  },
+  book: {
+    type: 'book',
+    tone: 'book',
+    nameKey: 'activity.module.book.name',
+    summaryKey: 'activity.module.book.description',
+    infoKey: 'activity.module.book.info',
+    tipsKey: 'activity.module.book.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) => buildModuleCreateRoute(courseId, sectionId, 'book'),
   },
 }
 

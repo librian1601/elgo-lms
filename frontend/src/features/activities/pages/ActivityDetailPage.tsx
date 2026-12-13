@@ -73,6 +73,8 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
     await navigate(`/courses/${encodeURIComponent(activity.course_id)}`, { replace: true })
     client.removeQueries({ queryKey: activityKeys.detail(activity.id) })
     client.removeQueries({ queryKey: activityKeys.assignment(activity.id) })
+    client.removeQueries({ queryKey: activityKeys.folderFiles(activity.id) })
+    client.removeQueries({ queryKey: activityKeys.bookChapters(activity.id) })
     client.removeQueries({ queryKey: quizKeys.detail(activity.id) })
   }
 
@@ -82,7 +84,11 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
       ? t('quiz.view.loading')
       : activity.kind === 'assignment'
         ? t('assignment.loading')
-        : t('activity.loadingDetail')
+        : activity.kind === 'folder'
+          ? t('activity.folder.loading')
+          : activity.kind === 'book'
+            ? t('activity.book.loading')
+            : t('activity.loadingDetail')
 
   return (
     <div className="space-y-6">
@@ -149,7 +155,13 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
             </p>
           }
         >
-          <ActivityRegistryView activity={activity} categoryId={categoryId} />
+          <ActivityRegistryView
+            activity={activity}
+            categoryId={categoryId}
+            courseMaxUploadBytes={course.data?.max_upload_bytes}
+            canManage={canManage}
+            effectiveEditMode={effectiveEditMode}
+          />
         </Suspense>
       )}
 

@@ -60,6 +60,15 @@ func (c CourseSections) CourseMaxUploadBytes(ctx context.Context, courseID uuid.
 	return found.MaxUploadBytes, nil
 }
 
+// IsCourseOpen implements activity.Courses.
+func (c CourseSections) IsCourseOpen(ctx context.Context, courseID uuid.UUID) (bool, error) {
+	found, err := c.courses.GetCourse(ctx, courseID)
+	if err != nil {
+		return false, fmt.Errorf("api.IsCourseOpen: %w", err)
+	}
+	return found.Open(), nil
+}
+
 // SectionActivityLister is the part of the activity module SectionRecords needs.
 type SectionActivityLister interface {
 	SectionActivityIDs(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) ([]uuid.UUID, error)

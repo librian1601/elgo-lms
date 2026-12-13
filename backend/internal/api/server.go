@@ -35,6 +35,10 @@ const (
 	maxAvatarUploadBytes = iam.MaxAvatarSize + maxBodyBytes
 	// maxCourseImageUploadBytes caps course cover image uploads tightly around 2 MiB.
 	maxCourseImageUploadBytes = course.MaxImageSize + maxBodyBytes
+	// maxCourseMediaUploadBytes caps inline course media raster uploads tightly around 2 MiB.
+	maxCourseMediaUploadBytes = activity.MaxInlineMediaSize + maxBodyBytes
+	// maxFolderUploadBytes caps multi-file folder multipart uploads tightly around MaxFolderTotalBytes.
+	maxFolderUploadBytes = activity.MaxFolderTotalBytes + maxBodyBytes
 	// maxCSVUploadBytes caps bulk CSV import multipart bodies tightly around 2 MiB.
 	maxCSVUploadBytes = iam.MaxImportSize + maxBodyBytes
 	// transferTimeout replaces the server's timeouts, which are too short for
@@ -42,12 +46,16 @@ const (
 	transferTimeout = 5 * time.Minute
 
 	uploadRoute            = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
+	folderUploadRoute      = "POST /api/v1/activities/{id}/folder/files"
+	folderZipRoute         = "GET /api/v1/activities/{id}/folder/download-zip"
 	submissionRoute        = "PUT /api/v1/assignments/{id}/submissions/me"
 	logoUploadRoute        = "POST /api/v1/theme/logo"
 	logoGetRoute           = "GET /api/v1/theme/logo/{filename}"
 	downloadRoute          = "GET " + storage.DownloadPath
 	courseImageUploadRoute = "POST /api/v1/courses/{courseId}/image"
 	courseImageGetRoute    = "GET /api/v1/course-images/{filename}"
+	courseMediaUploadRoute = "POST /api/v1/courses/{courseId}/media"
+	courseMediaGetRoute    = "GET /api/v1/course-media/{filename}"
 
 	userAvatarRoute        = "POST /api/v1/users/{id}/avatar"
 	accountAvatarRoute     = "POST /api/v1/account/avatar"
@@ -59,8 +67,9 @@ const (
 
 // acceptsFile reports whether the route receives an uploaded file.
 func acceptsFile(route string) bool {
-	return route == uploadRoute || route == submissionRoute || route == logoUploadRoute ||
-		route == courseImageUploadRoute || isAvatarUpload(route) || isCSVImportUpload(route)
+	return route == uploadRoute || route == folderUploadRoute || route == submissionRoute ||
+		route == logoUploadRoute || route == courseImageUploadRoute || route == courseMediaUploadRoute ||
+		isAvatarUpload(route) || isCSVImportUpload(route)
 }
 
 func isAvatarUpload(route string) bool {
@@ -88,6 +97,7 @@ var routeAccess = map[string]iam.Access{
 	"GET /api/v1/courses":       iam.AccessOptional,
 	"GET /api/v1/courses/{id}":  iam.AccessOptional,
 	courseImageGetRoute:         iam.AccessOptional,
+	courseMediaGetRoute:         iam.AccessOptional,
 	// Authorized by the signature in the URL instead of a token.
 	downloadRoute: iam.AccessPublic,
 	// Pictures are shown by <img>, which sends no token; their names are random.
@@ -184,6 +194,10 @@ func limitBody(next http.Handler) http.Handler {
 			limit = maxLogoUploadBytes
 		case route == courseImageUploadRoute:
 			limit = maxCourseImageUploadBytes
+		case route == courseMediaUploadRoute:
+			limit = maxCourseMediaUploadBytes
+		case route == folderUploadRoute:
+			limit = maxFolderUploadBytes
 		case isAvatarUpload(route):
 			limit = maxAvatarUploadBytes
 		case isCSVImportUpload(route):
@@ -201,7 +215,7 @@ func limitBody(next http.Handler) http.Handler {
 func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if route := routeOf(r); acceptsFile(route) || route == downloadRoute {
+			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute {
 				controller := http.NewResponseController(w)
 				deadline := time.Now().Add(transferTimeout)
 				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))

@@ -41,6 +41,12 @@ export function activityKindLabel(
         return activity.resource?.resource_type === 'url' ? 'Link' : 'File'
       case 'quiz':
         return 'Quiz'
+      case 'text_media':
+        return 'Text and media area'
+      case 'folder':
+        return 'Folder'
+      case 'book':
+        return 'Book'
     }
   }
   switch (activity.kind) {
@@ -52,6 +58,12 @@ export function activityKindLabel(
       return activity.resource?.resource_type === 'url' ? 'Tautan' : 'File'
     case 'quiz':
       return 'Kuis'
+    case 'text_media':
+      return 'Area teks & media'
+    case 'folder':
+      return 'Folder'
+    case 'book':
+      return 'Buku'
   }
 }
 
@@ -77,6 +89,25 @@ export function submissionRoute(
   submissionId: string,
 ): string {
   return `${activityRoute(assignment)}/submissions/${encodeURIComponent(submissionId)}`
+}
+
+export function bookChapterRoute(
+  book: Pick<Activity, 'course_id' | 'id'>,
+  chapterId: string,
+): string {
+  return `${activityRoute(book)}?chapter=${encodeURIComponent(chapterId)}`
+}
+
+export function newBookChapterRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/chapters/new`
+}
+
+export function editBookChapterRoute(
+  courseId: string,
+  activityId: string,
+  chapterId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/chapters/${encodeURIComponent(chapterId)}/edit`
 }
 
 const NUMBER_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {

@@ -25,10 +25,14 @@ import (
 type fakeStore struct {
 	tx sync.Mutex
 
-	activities map[uuid.UUID]Activity
-	resources  map[uuid.UUID]Resource
-	pages      map[uuid.UUID]Page
-	stars      map[uuid.UUID]map[string]bool
+	activities  map[uuid.UUID]Activity
+	resources   map[uuid.UUID]Resource
+	pages       map[uuid.UUID]Page
+	textMedia   map[uuid.UUID]TextMedia
+	folderFiles map[uuid.UUID]FolderFile
+	chapters    map[uuid.UUID]BookChapter
+	courseMedia map[string]CourseMedia
+	stars       map[uuid.UUID]map[string]bool
 
 	createErr error // returned by CreateResource
 	commitErr error // returned by InTx after fn succeeded
@@ -39,16 +43,30 @@ type fakeStore struct {
 
 func newFakeStore() *fakeStore {
 	return &fakeStore{
-		activities: map[uuid.UUID]Activity{}, resources: map[uuid.UUID]Resource{}, pages: map[uuid.UUID]Page{},
-		stars: map[uuid.UUID]map[string]bool{},
+		activities:  map[uuid.UUID]Activity{},
+		resources:   map[uuid.UUID]Resource{},
+		pages:       map[uuid.UUID]Page{},
+		textMedia:   map[uuid.UUID]TextMedia{},
+		folderFiles: map[uuid.UUID]FolderFile{},
+		chapters:    map[uuid.UUID]BookChapter{},
+		courseMedia: map[string]CourseMedia{},
+		stars:       map[uuid.UUID]map[string]bool{},
 	}
 }
 
 func (f *fakeStore) InTx(_ context.Context, fn func(Querier) error) error {
 	f.tx.Lock()
 	defer f.tx.Unlock()
-	activities, resources, pages := maps.Clone(f.activities), maps.Clone(f.resources), maps.Clone(f.pages)
-	rollback := func() { f.activities, f.resources, f.pages = activities, resources, pages }
+	activities := maps.Clone(f.activities)
+	resources := maps.Clone(f.resources)
+	pages := maps.Clone(f.pages)
+	textMedia := maps.Clone(f.textMedia)
+	folderFiles := maps.Clone(f.folderFiles)
+	chapters := maps.Clone(f.chapters)
+	rollback := func() {
+		f.activities, f.resources, f.pages = activities, resources, pages
+		f.textMedia, f.folderFiles, f.chapters = textMedia, folderFiles, chapters
+	}
 	if err := fn(f); err != nil {
 		rollback()
 		return err
@@ -213,11 +231,176 @@ func (f *fakeStore) UnstarActivityModule(_ context.Context, userID uuid.UUID, mo
 	return nil
 }
 
+func (f *fakeStore) CreateTextMedia(_ context.Context, tm TextMedia) (TextMedia, error) {
+	f.textMedia[tm.ActivityID] = tm
+	return tm, nil
+}
+
+func (f *fakeStore) GetTextMedia(_ context.Context, activityID uuid.UUID) (TextMedia, error) {
+	return get(f.textMedia, activityID)
+}
+
+func (f *fakeStore) ListCourseTextMedia(_ context.Context, courseID uuid.UUID) ([]TextMedia, error) {
+	var out []TextMedia
+	for id, tm := range f.textMedia {
+		if f.activities[id].CourseID == courseID {
+			out = append(out, tm)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) UpdateTextMedia(_ context.Context, tm TextMedia) (TextMedia, error) {
+	f.textMedia[tm.ActivityID] = tm
+	return tm, nil
+}
+
+func (f *fakeStore) LockFolder(context.Context, uuid.UUID) error { return nil }
+
+func (f *fakeStore) CreateFolderFile(ctx context.Context, file FolderFile) (FolderFile, error) {
+	existing, err := f.ListFolderFiles(ctx, file.ActivityID)
+	if err != nil {
+		return FolderFile{}, err
+	}
+	file.Position = int32(len(existing)) // #nosec G115 -- tiny fixtures
+	file.CreatedAt = time.Now().UTC()
+	f.folderFiles[file.ID] = file
+	return file, nil
+}
+
+func (f *fakeStore) ListFolderFiles(_ context.Context, activityID uuid.UUID) ([]FolderFile, error) {
+	var out []FolderFile
+	for _, item := range f.folderFiles {
+		if item.ActivityID == activityID {
+			out = append(out, item)
+		}
+	}
+	slices.SortFunc(out, func(a, b FolderFile) int { return cmp.Compare(a.Position, b.Position) })
+	return out, nil
+}
+
+func (f *fakeStore) DeleteFolderFile(_ context.Context, activityID, fileID uuid.UUID) (FolderFile, error) {
+	item, ok := f.folderFiles[fileID]
+	if !ok || item.ActivityID != activityID {
+		return FolderFile{}, apperr.ErrNotFound
+	}
+	delete(f.folderFiles, fileID)
+	return item, nil
+}
+
+func (f *fakeStore) CloseFolderFileGap(_ context.Context, activityID uuid.UUID, removed int32) error {
+	for id, item := range f.folderFiles {
+		if item.ActivityID == activityID && item.Position > removed {
+			item.Position--
+			f.folderFiles[id] = item
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) ReorderFolderFiles(_ context.Context, _ uuid.UUID, fileIDs []uuid.UUID) error {
+	for pos, id := range fileIDs {
+		item := f.folderFiles[id]
+		item.Position = int32(pos) // #nosec G115 -- tiny fixtures
+		f.folderFiles[id] = item
+	}
+	return nil
+}
+
+func (f *fakeStore) LockBook(context.Context, uuid.UUID) error { return nil }
+
+func (f *fakeStore) CreateBookChapter(ctx context.Context, ch BookChapter) (BookChapter, error) {
+	existing, err := f.ListBookChapters(ctx, ch.ActivityID)
+	if err != nil {
+		return BookChapter{}, err
+	}
+	ch.Position = int32(len(existing)) // #nosec G115 -- tiny fixtures
+	now := time.Now().UTC()
+	ch.CreatedAt, ch.UpdatedAt = now, now
+	f.chapters[ch.ID] = ch
+	return ch, nil
+}
+
+func (f *fakeStore) ListBookChapters(_ context.Context, activityID uuid.UUID) ([]BookChapter, error) {
+	var out []BookChapter
+	for _, ch := range f.chapters {
+		if ch.ActivityID == activityID {
+			out = append(out, ch)
+		}
+	}
+	slices.SortFunc(out, func(a, b BookChapter) int { return cmp.Compare(a.Position, b.Position) })
+	return out, nil
+}
+
+func (f *fakeStore) LockBookChapter(_ context.Context, activityID, chapterID uuid.UUID) (BookChapter, error) {
+	ch, ok := f.chapters[chapterID]
+	if !ok || ch.ActivityID != activityID {
+		return BookChapter{}, apperr.ErrNotFound
+	}
+	return ch, nil
+}
+
+func (f *fakeStore) UpdateBookChapter(_ context.Context, ch BookChapter) (BookChapter, error) {
+	ch.UpdatedAt = time.Now().UTC()
+	f.chapters[ch.ID] = ch
+	return ch, nil
+}
+
+func (f *fakeStore) DeleteBookChapter(_ context.Context, activityID, chapterID uuid.UUID) (BookChapter, error) {
+	ch, ok := f.chapters[chapterID]
+	if !ok || ch.ActivityID != activityID {
+		return BookChapter{}, apperr.ErrNotFound
+	}
+	delete(f.chapters, chapterID)
+	return ch, nil
+}
+
+func (f *fakeStore) CloseBookChapterGap(_ context.Context, activityID uuid.UUID, removed int32) error {
+	for id, ch := range f.chapters {
+		if ch.ActivityID == activityID && ch.Position > removed {
+			ch.Position--
+			f.chapters[id] = ch
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) ReorderBookChapters(_ context.Context, _ uuid.UUID, chapterIDs []uuid.UUID) error {
+	for pos, id := range chapterIDs {
+		ch := f.chapters[id]
+		ch.Position = int32(pos) // #nosec G115 -- tiny fixtures
+		f.chapters[id] = ch
+	}
+	return nil
+}
+
+func (f *fakeStore) CreateCourseMedia(_ context.Context, media CourseMedia) (CourseMedia, error) {
+	f.tx.Lock()
+	defer f.tx.Unlock()
+	media.CreatedAt = time.Now().UTC()
+	f.courseMedia[media.Filename] = media
+	return media, nil
+}
+
+func (f *fakeStore) GetCourseMediaByFilename(_ context.Context, filename string) (CourseMedia, error) {
+	f.tx.Lock()
+	defer f.tx.Unlock()
+	media, ok := f.courseMedia[filename]
+	if !ok {
+		return CourseMedia{}, apperr.ErrNotFound
+	}
+	return media, nil
+}
+
 // fakeCourses holds the sections of each course.
-type fakeCourses map[uuid.UUID][]Section
+type fakeCourses struct {
+	sections       map[uuid.UUID][]Section
+	maxUploadBytes map[uuid.UUID]int64
+	open           map[uuid.UUID]bool
+}
 
 func (f fakeCourses) CourseSections(_ context.Context, courseID uuid.UUID) ([]Section, error) {
-	sections, ok := f[courseID]
+	sections, ok := f.sections[courseID]
 	if !ok {
 		return nil, apperr.ErrNotFound
 	}
@@ -225,10 +408,20 @@ func (f fakeCourses) CourseSections(_ context.Context, courseID uuid.UUID) ([]Se
 }
 
 func (f fakeCourses) CourseMaxUploadBytes(_ context.Context, courseID uuid.UUID) (int64, error) {
-	if _, ok := f[courseID]; !ok {
+	if _, ok := f.sections[courseID]; !ok {
 		return 0, apperr.ErrNotFound
 	}
+	if limit, ok := f.maxUploadBytes[courseID]; ok {
+		return limit, nil
+	}
 	return MaxFileSize, nil
+}
+
+func (f fakeCourses) IsCourseOpen(_ context.Context, courseID uuid.UUID) (bool, error) {
+	if _, ok := f.sections[courseID]; !ok {
+		return false, apperr.ErrNotFound
+	}
+	return f.open[courseID], nil
 }
 
 // courseResolver puts every course in one category, as the course module would.
@@ -279,7 +472,15 @@ func (f *fakeFiles) Put(_ context.Context, key string, r io.Reader, _ int64, con
 	}
 	f.puts++
 	f.objects[key] = content.Bytes()
-	return storage.ObjectInfo{Key: key, ContentType: contentType}, nil
+	return storage.ObjectInfo{Key: key, Size: int64(content.Len()), ContentType: contentType}, nil
+}
+
+func (f *fakeFiles) Open(_ context.Context, key string) (io.ReadCloser, storage.ObjectInfo, error) {
+	raw, ok := f.objects[key]
+	if !ok {
+		return nil, storage.ObjectInfo{}, apperr.ErrNotFound
+	}
+	return io.NopCloser(bytes.NewReader(raw)), storage.ObjectInfo{Key: key, Size: int64(len(raw))}, nil
 }
 
 func (f *fakeFiles) Delete(_ context.Context, key string) error {
@@ -327,10 +528,16 @@ func newFixture(t *testing.T) *fixture {
 		grants:   grants{},
 		category: uuid.New(), course: uuid.New(), visible: uuid.New(), hidden: uuid.New(),
 	}
-	f.courses = fakeCourses{f.course: {
-		{ID: f.visible, Position: 0, IsVisible: true},
-		{ID: f.hidden, Position: 1, IsVisible: false},
-	}}
+	f.courses = fakeCourses{
+		sections: map[uuid.UUID][]Section{
+			f.course: {
+				{ID: f.visible, Position: 0, IsVisible: true},
+				{ID: f.hidden, Position: 1, IsVisible: false},
+			},
+		},
+		maxUploadBytes: map[uuid.UUID]int64{},
+		open:           map[uuid.UUID]bool{},
+	}
 	f.resolver = NewContextResolver(f.store, courseResolver{category: f.category})
 	logger := slog.New(slog.DiscardHandler)
 	f.checker = rbac.NewChecker(f.grants, noCache{}, f.resolver, logger)

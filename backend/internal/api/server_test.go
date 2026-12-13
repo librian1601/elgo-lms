@@ -83,10 +83,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	if err != nil {
 		t.Fatalf("walk: %v", err)
 	}
-	// 100 before the 3 protected operations of M6B-02: list activity modules
-	// and PUT/DELETE per-user module star.
-	if protected != 103 {
-		t.Errorf("protected routes = %d, want 103", protected)
+	// 103 before the 11 protected operations of M6B-03: upload course media,
+	// 5 folder operations, and 5 book chapter operations (getCourseMedia is optional).
+	if protected != 114 {
+		t.Errorf("protected routes = %d, want 114", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

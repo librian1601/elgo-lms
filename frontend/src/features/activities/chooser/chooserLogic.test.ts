@@ -70,6 +70,39 @@ const SERVER_MODULES: readonly ActivityModule[] = [
     required_capability: 'activity:manage',
     starred: false,
   },
+  {
+    type: 'book',
+    kind: 'book',
+    category: 'resource',
+    default_order: 80,
+    name_key: 'activity.module.book.name',
+    description_key: 'activity.module.book.description',
+    tips_key: 'activity.module.book.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
+  {
+    type: 'text_media',
+    kind: 'text_media',
+    category: 'resource',
+    default_order: 60,
+    name_key: 'activity.module.text_media.name',
+    description_key: 'activity.module.text_media.description',
+    tips_key: 'activity.module.text_media.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
+  {
+    type: 'folder',
+    kind: 'folder',
+    category: 'resource',
+    default_order: 70,
+    name_key: 'activity.module.folder.name',
+    description_key: 'activity.module.folder.description',
+    tips_key: 'activity.module.folder.tips',
+    required_capability: 'activity:manage',
+    starred: true,
+  },
 ]
 
 describe('activity module runtime type guards', () => {
@@ -95,11 +128,23 @@ describe('resolveChooserModules & availability enforcement', () => {
 
     assert.deepEqual(
       resolved.map((m) => m.type),
-      ['assignment', 'quiz', 'file', 'page', 'url'],
+      ['assignment', 'quiz', 'file', 'page', 'url', 'text_media', 'folder', 'book'],
     )
     assert.equal(
       resolved[0]?.createRoute,
       '/courses/course-1/sections/sec-2/activities/new?type=assignment',
+    )
+    assert.equal(
+      resolved[5]?.createRoute,
+      '/courses/course-1/sections/sec-2/activities/new?type=text_media',
+    )
+    assert.equal(
+      resolved[6]?.createRoute,
+      '/courses/course-1/sections/sec-2/activities/new?type=folder',
+    )
+    assert.equal(
+      resolved[7]?.createRoute,
+      '/courses/course-1/sections/sec-2/activities/new?type=book',
     )
     assert.equal(
       buildModuleCreateRoute('c/1', 's/2', 'quiz'),
@@ -141,7 +186,7 @@ describe('resolveChooserModules & availability enforcement', () => {
 
     assert.deepEqual(
       resolved.map((m) => m.type),
-      ['assignment', 'quiz', 'file', 'url'],
+      ['assignment', 'quiz', 'file', 'url', 'text_media', 'folder', 'book'],
     )
   })
 
@@ -155,7 +200,7 @@ describe('resolveChooserModules & availability enforcement', () => {
 
     assert.deepEqual(
       resolved.map((m) => m.type),
-      ['assignment', 'file', 'page', 'url'],
+      ['assignment', 'file', 'page', 'url', 'text_media', 'folder', 'book'],
     )
   })
 })
@@ -172,7 +217,7 @@ describe('filterChooserModules & search', () => {
     const allText = (m: (typeof resolved)[number]) =>
       `${activitiesIdMessages[m.nameKey]} ${activitiesIdMessages[m.summaryKey]}`
 
-    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 5)
+    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 8)
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'activity', query: '', getSearchText: allText }).map(
         (m) => m.type,
@@ -183,13 +228,13 @@ describe('filterChooserModules & search', () => {
       filterChooserModules(resolved, { tab: 'resource', query: '', getSearchText: allText }).map(
         (m) => m.type,
       ),
-      ['file', 'page', 'url'],
+      ['file', 'page', 'url', 'text_media', 'folder', 'book'],
     )
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'starred', query: '', getSearchText: allText }).map(
         (m) => m.type,
       ),
-      ['assignment', 'file'],
+      ['assignment', 'file', 'folder'],
     )
   })
 
@@ -217,6 +262,24 @@ describe('filterChooserModules & search', () => {
       ),
       ['assignment'],
     )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'resource', query: 'zip', getSearchText: enSearch }).map(
+        (m) => m.type,
+      ),
+      ['folder'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'resource', query: 'sub-bab', getSearchText: idSearch }).map(
+        (m) => m.type,
+      ),
+      ['book'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'resource', query: 'inline', getSearchText: enSearch }).map(
+        (m) => m.type,
+      ),
+      ['text_media'],
+    )
   })
 })
 
@@ -240,6 +303,9 @@ describe('applyOptimisticModuleStar & isActivityModuleKey', () => {
     assert.equal(isActivityModuleKey('file'), true)
     assert.equal(isActivityModuleKey('page'), true)
     assert.equal(isActivityModuleKey('url'), true)
+    assert.equal(isActivityModuleKey('text_media'), true)
+    assert.equal(isActivityModuleKey('folder'), true)
+    assert.equal(isActivityModuleKey('book'), true)
     assert.equal(isActivityModuleKey('forum'), false)
     assert.equal(isActivityModuleKey(null), false)
   })

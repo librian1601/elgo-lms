@@ -34,6 +34,12 @@
   --color-activity-assignment-fg: #8F4716;
   --color-activity-quiz-bg: #F4ECF2;
   --color-activity-quiz-fg: #6B2D5C;
+  --color-activity-text-media-bg: #EFF2E9;
+  --color-activity-text-media-fg: #3B5228;
+  --color-activity-folder-bg: #F4EFE3;
+  --color-activity-folder-fg: #6E5015;
+  --color-activity-book-bg: #EFEBF5;
+  --color-activity-book-fg: #47366E;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -93,6 +99,12 @@
   --color-activity-assignment-fg: #8F4716;
   --color-activity-quiz-bg: #F4ECF2;
   --color-activity-quiz-fg: #6B2D5C;
+  --color-activity-text-media-bg: #EFF2E9;
+  --color-activity-text-media-fg: #3B5228;
+  --color-activity-folder-bg: #F4EFE3;
+  --color-activity-folder-fg: #6E5015;
+  --color-activity-book-bg: #EFEBF5;
+  --color-activity-book-fg: #47366E;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -146,6 +158,12 @@
   --color-activity-assignment-fg: #F4BA8D;
   --color-activity-quiz-bg: #2C202A;
   --color-activity-quiz-fg: #D9A4CC;
+  --color-activity-text-media-bg: #222B1E;
+  --color-activity-text-media-fg: #B5D19C;
+  --color-activity-folder-bg: #2C261A;
+  --color-activity-folder-fg: #E3C582;
+  --color-activity-book-bg: #241F30;
+  --color-activity-book-fg: #C4B6E8;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.24);
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 4px 14px -4px rgb(0 0 0 / 0.36);

@@ -10,6 +10,16 @@ import { FileAttachment } from './FileAttachment.tsx'
 export function ActivityContent({ activity }: { readonly activity: ActivityDetail }) {
   const { t } = useI18n()
 
+  if (activity.text_media !== undefined) {
+    return activity.text_media.content_html.trim() === '' ? (
+      <p className="text-sm text-text-muted">{t('activity.textMedia.empty')}</p>
+    ) : (
+      <article className="rounded-md border border-border bg-surface p-6 shadow-card">
+        <SafeContent content={activity.text_media.content_html} format="html" />
+      </article>
+    )
+  }
+
   if (activity.page !== undefined) {
     return activity.page.body.trim() === '' ? (
       <p className="text-sm text-text-muted">{t('activity.content.emptyPage')}</p>

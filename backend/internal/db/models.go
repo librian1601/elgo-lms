@@ -26,6 +26,31 @@ type Activity struct {
 	DeletedAt *time.Time `json:"deleted_at"`
 }
 
+type ActivityBookChapter struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Title        string    `json:"title"`
+	ContentHtml  string    `json:"content_html"`
+	IsSubchapter bool      `json:"is_subchapter"`
+	Position     int32     `json:"position"`
+	Hidden       bool      `json:"hidden"`
+	Metadata     []byte    `json:"metadata"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type ActivityFolderFile struct {
+	ID               uuid.UUID `json:"id"`
+	ActivityID       uuid.UUID `json:"activity_id"`
+	StorageKey       string    `json:"storage_key"`
+	OriginalFilename string    `json:"original_filename"`
+	ContentType      string    `json:"content_type"`
+	SizeBytes        int64     `json:"size_bytes"`
+	Position         int32     `json:"position"`
+	Metadata         []byte    `json:"metadata"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
 type ActivityPage struct {
 	ActivityID    uuid.UUID `json:"activity_id"`
 	ContentFormat string    `json:"content_format"`
@@ -42,6 +67,12 @@ type ActivityResource struct {
 	MimeType     *string   `json:"mime_type"`
 	FileSize     *int64    `json:"file_size"`
 	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type ActivityTextMedium struct {
+	ActivityID  uuid.UUID `json:"activity_id"`
+	ContentHtml string    `json:"content_html"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type Assignment struct {
@@ -165,6 +196,20 @@ type CourseCohortSync struct {
 	CreatedBy *uuid.UUID `json:"created_by"`
 	Metadata  []byte     `json:"metadata"`
 	CreatedAt time.Time  `json:"created_at"`
+}
+
+type CourseMedium struct {
+	ID          uuid.UUID `json:"id"`
+	CourseID    uuid.UUID `json:"course_id"`
+	Filename    string    `json:"filename"`
+	StorageKey  string    `json:"storage_key"`
+	ContentType string    `json:"content_type"`
+	SizeBytes   int64     `json:"size_bytes"`
+	Width       int32     `json:"width"`
+	Height      int32     `json:"height"`
+	UploadedBy  uuid.UUID `json:"uploaded_by"`
+	Metadata    []byte    `json:"metadata"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 type CourseSection struct {
