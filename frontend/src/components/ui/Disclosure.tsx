@@ -7,6 +7,9 @@ export interface DisclosureProps {
   readonly title: string
   readonly description?: string
   readonly defaultOpen?: boolean
+  /** Controlled expanded state; omit to manage open/close internally. */
+  readonly open?: boolean
+  readonly onOpenChange?: (open: boolean) => void
   /** Opens the group when it becomes true, such as when a field inside has an error. */
   readonly forceOpen?: boolean
   /** Separates the group from the one above it with a hairline. */
@@ -19,18 +22,33 @@ export function Disclosure({
   title,
   description,
   defaultOpen = false,
+  open: controlledOpen,
+  onOpenChange,
   forceOpen = false,
   divided = false,
   children,
 }: DisclosureProps) {
   const contentId = useId()
-  const [open, setOpen] = useState(defaultOpen || forceOpen)
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen || forceOpen)
   const [forced, setForced] = useState(forceOpen)
   if (forced !== forceOpen) {
     setForced(forceOpen)
     if (forceOpen) {
-      setOpen(true)
+      if (controlledOpen === undefined) {
+        setUncontrolledOpen(true)
+      } else if (!controlledOpen) {
+        onOpenChange?.(true)
+      }
     }
+  }
+
+  const isOpen = controlledOpen ?? uncontrolledOpen
+  const toggle = () => {
+    const next = !isOpen
+    if (controlledOpen === undefined) {
+      setUncontrolledOpen(next)
+    }
+    onOpenChange?.(next)
   }
 
   return (
@@ -38,9 +56,9 @@ export function Disclosure({
       <h2 className="font-display text-lg font-medium text-foreground">
         <button
           type="button"
-          aria-expanded={open}
+          aria-expanded={isOpen}
           aria-controls={contentId}
-          onClick={() => setOpen((current) => !current)}
+          onClick={toggle}
           className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <span>{title}</span>
@@ -48,13 +66,13 @@ export function Disclosure({
             aria-hidden="true"
             className={cn(
               'h-4 w-4 shrink-0 text-text-muted transition-transform duration-150 motion-reduce:transition-none',
-              open && 'rotate-180',
+              isOpen && 'rotate-180',
             )}
           />
         </button>
       </h2>
       {description !== undefined && <p className="mt-1 text-sm text-text-muted">{description}</p>}
-      <div id={contentId} hidden={!open} className="mt-4 space-y-4">
+      <div id={contentId} hidden={!isOpen} className="mt-4 space-y-4">
         {children}
       </div>
     </section>
