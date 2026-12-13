@@ -325,12 +325,14 @@ Back up these three assets regularly (store encrypted copies off-server):
    tar -xzf "elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
    ```
 
-4. If the release notes include new database migrations, apply them before restarting the service using `goose` (the Web Installer applies embedded migrations automatically on fresh installs; existing Live Mode upgrades apply new SQL migrations via `goose`):
+4. Apply any new embedded SQL migrations before restarting the service using the built-in migration subcommand (under a PostgreSQL session lock):
 
    ```bash
-   # From a checkout of the matching release tag:
-   goose -dir backend/sql/migrations postgres "$DATABASE_URL" up
+   ./elgo-lms_${VERSION}_linux_${ARCH}/elgo-lms migrate up
+   ./elgo-lms_${VERSION}_linux_${ARCH}/elgo-lms migrate status
    ```
+
+   *(Alternatively, from a source checkout of the matching tag, you can run `goose -dir backend/sql/migrations postgres "$DATABASE_URL" up`.)*
 
 5. Atomically replace the binary and restart the service:
 
@@ -347,3 +349,82 @@ Back up these three assets regularly (store encrypted copies off-server):
    sudo journalctl -u elgo-lms -n 30 --no-pager
    curl -fsS https://lms.example.edu/api/v1/health
    ```
+
+---
+
+## 9. Multi-Node Load Balancing (Nginx & HAProxy)
+
+When scaling horizontally across multiple application servers (for example during campus-wide exams), every node shares the same **PostgreSQL 16+**, **Redis 7+**, and **S3-compatible object storage** (`STORAGE_DRIVER=s3`).
+
+```text
+Internet (HTTPS :443)
+   │
+   ▼
+[Load Balancer: Nginx / HAProxy]
+   ├── Active/Passive readiness probes → GET /readyz (200 ready | 503 draining)
+   ├── WebSocket upgrade (/api/v1/ws/*) → 3600s tunnel/read timeout, buffering off
+   ▼
+[elgo-lms Node 1]   [elgo-lms Node 2]   [elgo-lms Node N]
+   │                       │                       │
+   └───────────────────────┼───────────────────────┘
+                           ▼
+   [Shared PostgreSQL 16+] + [Shared Redis 7+] + [Shared S3 Object Storage]
+```
+
+### Mandatory Multi-Node Checklist
+1. **Shared Object Storage (`STORAGE_DRIVER=s3`):** Local disk uploads (`STORAGE_DRIVER=local`) exist only on the node that received the upload. Configure AWS S3, Cloudflare R2, or MinIO before adding a second replica.
+2. **Trusted Proxies (`TRUSTED_PROXIES`):** List your load balancer's private IP/CIDR on every node so rate limiters and structured access logs inspect real client IPs from `X-Forwarded-For`.
+3. **Zero-Downtime Rolling Restarts (`DRAIN_DELAY`):** Set `DRAIN_DELAY=5s` (or longer than your load balancer's readiness probe failure window). When a node receives `SIGTERM`, `/readyz` immediately flips to `503 Service Unavailable` and its Redis cluster heartbeat updates to `draining`, allowing the load balancer to drain traffic cleanly before HTTP shutdown.
+4. **Block Public `/metrics`:** Keep Prometheus scraping strictly on private networks (or set `METRICS_TOKEN`). Both example configs explicitly return `404` for external `/metrics` requests.
+
+### Reference Templates
+- **Nginx Upstream:** [`deploy/loadbalancer/nginx-upstream.conf`](../deploy/loadbalancer/nginx-upstream.conf) — `least_conn` upstream pool, `/api/v1/ws/` WebSocket upgrades (`3600s`), `X-Forwarded-For`/`X-Forwarded-Proto`, and passive failover on `502`/`503`.
+- **HAProxy:** [`deploy/loadbalancer/haproxy.cfg`](../deploy/loadbalancer/haproxy.cfg) — active HTTP health checks polling `GET /readyz` (`expect status 200`), automatic draining removal, and separate `timeout tunnel 3600s` backend for `/api/v1/ws/`.
+
+---
+
+## 10. Kubernetes Production Deployment
+
+`elgo-lms` ships a multi-stage non-root [`Dockerfile`](../Dockerfile) (embedding the compiled React SPA via `-tags embed_ui`) and production-ready manifests under [`deploy/k8s/`](../deploy/k8s/).
+
+### Cloud-Native Runtime Capabilities
+- **Environment-Only Live Mode:** Providing `DATABASE_URL`, `REDIS_URL` (or `REDIS_ADDR`), and `JWT_SECRET` via `ConfigMap`/`Secret` boots straight into Live Mode without needing or writing `elgo.yaml` (`readOnlyRootFilesystem: true`).
+- **Dedicated Migration CLI (`AUTO_MIGRATE=false`):** Never let concurrently starting pods race schema migrations. Keep `AUTO_MIGRATE=false` in the `Deployment` and run `elgo-lms migrate up` once per release using [`deploy/k8s/migration-job.yaml`](../deploy/k8s/migration-job.yaml) (guarded by a PostgreSQL session lock).
+- **Liveness vs. Readiness Probes:**
+  - `GET /healthz` — lightweight liveness probe with **no** database or Redis pings (prevents cascading pod restarts during transient DB failovers).
+  - `GET /readyz` — verifies PostgreSQL, Redis, and Storage connectivity, and immediately returns `503` once graceful draining begins.
+- **Read-Only Cluster Visibility (`/admin/system`):** Each pod refreshes a lightweight Redis heartbeat (`elgo:cluster:nodes:<node_id>`, 30s TTL) populated from the Kubernetes Downward API (`POD_NAME`, `POD_NAMESPACE`). Administrators open **Site Administration → System Health (`/admin/system`)** to inspect live pod topology, per-namespace WebSocket counts (`quiz`, `forum`, `proctor`), and the automated **HA Readiness Checklist**—without granting the app `kubectl` or Kubernetes API credentials.
+
+### Rollout Sequence
+
+```bash
+# 1. Build and push the release image (or pull a tagged release image)
+docker build \
+  --build-arg VERSION=v1.6.0 \
+  --build-arg COMMIT="$(git rev-parse --short HEAD)" \
+  --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  -t ghcr.io/librian1601/elgo-lms:v1.6.0 .
+
+# 2. Create namespace, ConfigMap, and Secret (customize from *.example.yaml first)
+kubectl apply -f deploy/k8s/namespace.yaml
+kubectl apply -f deploy/k8s/configmap.yaml
+kubectl apply -f deploy/k8s/secret.yaml
+
+# 3. Run database migrations once before rolling out application pods
+kubectl delete job -n elgo-lms elgo-lms-migrate --ignore-not-found
+kubectl apply -f deploy/k8s/migration-job.yaml
+kubectl -n elgo-lms wait --for=condition=complete job/elgo-lms-migrate --timeout=180s
+
+# 4. Deploy application replicas, Service, WebSocket-enabled Ingress, and HPA
+kubectl apply -f deploy/k8s/deployment.yaml
+kubectl apply -f deploy/k8s/service.yaml
+kubectl apply -f deploy/k8s/ingress.yaml
+kubectl apply -f deploy/k8s/hpa.yaml
+
+# 5. Verify zero-downtime rollout and live cluster readiness
+kubectl -n elgo-lms rollout status deployment/elgo-lms
+kubectl -n elgo-lms get pods,hpa,ingress
+```
+
+### Optional Prometheus Metrics
+Set `METRICS_ENABLED=true` and configure `METRICS_TOKEN` in your `Secret` to expose `GET /metrics` in Prometheus text format (`0.0.4`), exporting Go runtime metrics, HTTP request counters/latency, active WebSocket connections per namespace (`quiz`, `forum`, `proctor`), worker status, and node readiness (`elgo_node_ready`).

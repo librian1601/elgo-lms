@@ -87,6 +87,33 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
 
+  /api/v1/admin/cluster:
+    get:
+      tags:
+        - System
+      operationId: getClusterStatus
+      summary: Live cluster topology and HA readiness
+      description: >-
+        Returns read-only multi-node cluster visibility from Redis node
+        heartbeats (`elgo:cluster:nodes:<node_id>`), automatic runtime
+        detection (`kubernetes`, `container`, `bare_metal`), and an automated
+        high-availability readiness checklist. Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Cluster topology and HA readiness audit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClusterStatusResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/auth/login:
     post:
       tags:
@@ -7421,6 +7448,135 @@ components:
           format: date-time
           description: Server UTC timestamp in RFC 3339 format.
           example: "2026-12-06T15:00:00Z"
+
+    ClusterRuntime:
+      type: string
+      enum:
+        - kubernetes
+        - container
+        - bare_metal
+      description: Detected execution environment of the serving node.
+
+    ClusterNodeStatus:
+      type: string
+      enum:
+        - ready
+        - draining
+      description: Operational traffic readiness state of a cluster node.
+
+    ClusterCheckStatus:
+      type: string
+      enum:
+        - pass
+        - warn
+        - fail
+      description: Outcome of an automated HA readiness check.
+
+    ClusterWebSocketCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - total
+        - quiz
+        - forum
+        - proctor
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        quiz:
+          type: integer
+          minimum: 0
+        forum:
+          type: integer
+          minimum: 0
+        proctor:
+          type: integer
+          minimum: 0
+
+    ClusterNode:
+      type: object
+      additionalProperties: false
+      required:
+        - node_id
+        - version
+        - started_at
+        - uptime_seconds
+        - status
+        - ws_connections
+        - last_seen_at
+      properties:
+        node_id:
+          type: string
+        pod_name:
+          type: string
+        pod_namespace:
+          type: string
+        version:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        uptime_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          $ref: "#/components/schemas/ClusterNodeStatus"
+        ws_connections:
+          $ref: "#/components/schemas/ClusterWebSocketCounts"
+        last_seen_at:
+          type: string
+          format: date-time
+
+    ClusterHACheck:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - status
+        - detail
+      properties:
+        key:
+          type: string
+          enum:
+            - storage_driver
+            - trusted_proxies
+            - redis_pubsub
+            - background_worker
+            - config_source
+        status:
+          $ref: "#/components/schemas/ClusterCheckStatus"
+        detail:
+          type: string
+        value:
+          type: string
+
+    ClusterStatusResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - serving_node_id
+        - runtime
+        - checked_at
+        - nodes
+        - ha_checks
+      properties:
+        serving_node_id:
+          type: string
+        runtime:
+          $ref: "#/components/schemas/ClusterRuntime"
+        checked_at:
+          type: string
+          format: date-time
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClusterNode"
+        ha_checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClusterHACheck"
 
     ProblemDetail:
       type: object

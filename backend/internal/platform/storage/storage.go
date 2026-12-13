@@ -74,6 +74,12 @@ type SelfServed interface {
 	VerifyDownloadURL(key, filename string, expires int64, signature string) bool
 }
 
+// HealthChecker is implemented by storage drivers that support lightweight
+// readiness verification (without writing probe objects on every scrape).
+type HealthChecker interface {
+	HealthCheck(ctx context.Context) error
+}
+
 // Options selects and configures a driver.
 type Options struct {
 	Driver string

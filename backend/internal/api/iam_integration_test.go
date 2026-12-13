@@ -397,11 +397,40 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		}
 	})
 
+	clusterKeyPrefix := "elgo:test:cluster:" + uuid.NewString() + ":nodes:"
+	cluster := system.NewCluster(system.ClusterOptions{
+		Redis:             redisClient,
+		KeyPrefix:         clusterKeyPrefix,
+		HeartbeatInterval: 250 * time.Millisecond,
+		HeartbeatTTL:      5 * time.Second,
+		Version:           "test",
+		StorageDriver:     storage.DriverLocal,
+		TrustedProxyCount: 0,
+		HasConfigFile:     false,
+		WSStats:           hub.ConnectionStats,
+		BrokerReady:       hub.BrokerReady,
+		WorkerStatus:      func() (bool, bool) { return workerEngine.Enabled(), workerEngine.Running() },
+		Logger:            logger,
+	})
+	cluster.Start(t.Context())
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+		if closeErr := cluster.Close(ctx); closeErr != nil {
+			t.Errorf("close cluster heartbeat: %v", closeErr)
+		}
+	})
+
+	probes := system.NewProbes("live", cluster.NodeID(), logger)
+	probes.SetLive(cluster.NodeID(), sqlcdb.New(pool), redisClient, files)
+
 	limits := NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		integrationLoginsPerMinute, integrationEnrolmentsPerMinute)
 	router := httpserver.NewRouter(logger, frontendOrigin)
+	router.Get(system.HealthzPath, probes.ServeHealthz)
+	router.Get(system.ReadyzPath, probes.ServeReadyz)
 	Mount(router, NewServer(
-		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
+		system.NewHandler(sqlcdb.New(pool), redisClient, logger).WithCluster(checker, cluster),
 		iam.NewHandler(service, false),
 		cohort.NewHandler(cohortService),
 		course.NewHandler(courseService),

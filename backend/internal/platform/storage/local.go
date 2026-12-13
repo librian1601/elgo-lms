@@ -66,6 +66,21 @@ func (s *LocalStore) Close() error {
 	return nil
 }
 
+// HealthCheck verifies that the storage root directory remains accessible.
+func (s *LocalStore) HealthCheck(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("storage.LocalStore.HealthCheck: %w", err)
+	}
+	info, err := s.root.Stat(".")
+	if err != nil {
+		return fmt.Errorf("storage.LocalStore.HealthCheck: %w", err)
+	}
+	if !info.IsDir() {
+		return errors.New("storage.LocalStore.HealthCheck: root is not a directory")
+	}
+	return nil
+}
+
 func metaPath(key string) string {
 	return path.Join(path.Dir(key), "."+path.Base(key)+".meta")
 }

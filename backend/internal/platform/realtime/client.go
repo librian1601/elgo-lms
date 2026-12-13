@@ -17,10 +17,11 @@ import (
 // one reads, writeLoop owns data frames and the close handshake, and pingLoop
 // detects dead peers.
 type client struct {
-	hub    *Hub
-	conn   *websocket.Conn
-	info   ConnInfo
-	logger *slog.Logger
+	hub       *Hub
+	conn      *websocket.Conn
+	info      ConnInfo
+	namespace string
+	logger    *slog.Logger
 
 	send chan []byte
 
@@ -44,11 +45,12 @@ type client struct {
 	expired map[string]time.Time
 }
 
-func newClient(h *Hub, conn *websocket.Conn, info ConnInfo, logger *slog.Logger) *client {
+func newClient(h *Hub, conn *websocket.Conn, info ConnInfo, namespace string, logger *slog.Logger) *client {
 	return &client{
-		hub:  h,
-		conn: conn,
-		info: info,
+		hub:       h,
+		conn:      conn,
+		info:      info,
+		namespace: normalizeNamespace(namespace),
 		logger: logger.With(
 			slog.String("connection_id", info.ID.String()), slog.String("user_id", info.UserID.String())),
 		send:    make(chan []byte, h.opts.SendBuffer),

@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -70,6 +71,7 @@ type Engine struct {
 
 	startOnce sync.Once
 	stopOnce  sync.Once
+	running   atomic.Bool
 	cancel    context.CancelFunc
 	loopWG    sync.WaitGroup
 	jobWG     sync.WaitGroup
@@ -251,6 +253,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	e.startOnce.Do(func() {
 		runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 		e.cancel = cancel
+		e.running.Store(true)
 
 		e.loopWG.Add(2)
 		go e.readLoop(runCtx)
@@ -267,11 +270,18 @@ func (e *Engine) Start(ctx context.Context) error {
 	return nil
 }
 
+// Enabled reports whether worker execution is enabled on this instance.
+func (e *Engine) Enabled() bool { return e.opts.Enabled }
+
+// Running reports whether the consumer loops are currently active.
+func (e *Engine) Running() bool { return e.running.Load() }
+
 // Stop ceases accepting new jobs and waits for all in-flight jobs to finish
 // cleanly (or until ctx expires).
 func (e *Engine) Stop(ctx context.Context) error {
 	var stopErr error
 	e.stopOnce.Do(func() {
+		e.running.Store(false)
 		if e.cancel != nil {
 			e.cancel()
 		}

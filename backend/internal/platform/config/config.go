@@ -41,6 +41,14 @@ type Server struct {
 	// SetupToken is ELGO_SETUP_TOKEN, read from the environment only. Empty
 	// means a random token is generated at startup.
 	SetupToken string
+	// DrainDelay pauses after marking /readyz 503 on SIGTERM/SIGINT so load
+	// balancers and Kubernetes Endpoints stop sending new traffic before HTTP
+	// shutdown begins.
+	DrainDelay time.Duration
+	// MetricsEnabled enables the Prometheus text exposition endpoint /metrics.
+	MetricsEnabled bool
+	// MetricsToken, when non-empty, requires `Authorization: Bearer <token>` on /metrics.
+	MetricsToken string
 }
 
 // Config holds the runtime settings of the server.
@@ -53,6 +61,20 @@ type Config struct {
 	// TrustedProxies lists the IP addresses or CIDRs whose forwarding headers
 	// are trusted. Empty means always use the direct peer address.
 	TrustedProxies []netip.Prefix
+	// AutoMigrate optionally applies embedded SQL migrations on Live Mode boot.
+	// Keep false in Kubernetes multi-replica deployments and run `elgo-lms migrate up`
+	// in an InitContainer or Migration Job instead.
+	AutoMigrate bool
+	// DrainDelay pauses after switching /readyz to 503 before HTTP shutdown.
+	DrainDelay time.Duration
+	// MetricsEnabled turns on GET /metrics in Prometheus text format.
+	MetricsEnabled bool
+	// MetricsToken optionally guards GET /metrics with a static Bearer token.
+	MetricsToken string
+	// Cluster node identity metadata (Downward API in Kubernetes).
+	NodeID       string
+	PodName      string
+	PodNamespace string
 
 	DatabaseURL     string
 	TestDatabaseURL string
@@ -139,6 +161,19 @@ func (r *reader) duration(key string, fallback time.Duration) time.Duration {
 	return d
 }
 
+func (r *reader) nonNegativeDuration(key string, fallback time.Duration) time.Duration {
+	raw, ok := r.lookup(key)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return fallback
+	}
+	d, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil || d < 0 {
+		r.invalid(key, "must be a non-negative duration such as 0s or 5s")
+		return fallback
+	}
+	return d
+}
+
 func (r *reader) boolean(key string, fallback bool) bool {
 	raw, ok := r.lookup(key)
 	if !ok || strings.TrimSpace(raw) == "" {
@@ -165,6 +200,9 @@ func (r *reader) server() Server {
 		AppEnv:         r.str("APP_ENV", EnvDevelopment),
 		AppPort:        r.integer("APP_PORT", 8080),
 		FrontendOrigin: r.str("FRONTEND_ORIGIN", "http://localhost:5173"),
+		DrainDelay:     r.nonNegativeDuration("DRAIN_DELAY", r.nonNegativeDuration("GRACEFUL_SHUTDOWN_WAIT", 0)),
+		MetricsEnabled: r.boolean("METRICS_ENABLED", false),
+		MetricsToken:   strings.TrimSpace(r.str("METRICS_TOKEN", "")),
 	}
 	switch srv.AppEnv {
 	case EnvDevelopment, EnvTest, EnvProduction:
@@ -229,6 +267,13 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 		FrontendOrigin:  srv.FrontendOrigin,
 		AppURL:          str("APP_URL", ""),
 		TrustedProxies:  srv.TrustedProxies,
+		AutoMigrate:     r.boolean("AUTO_MIGRATE", false),
+		DrainDelay:      srv.DrainDelay,
+		MetricsEnabled:  srv.MetricsEnabled,
+		MetricsToken:    srv.MetricsToken,
+		NodeID:          strings.TrimSpace(str("NODE_ID", "")),
+		PodName:         strings.TrimSpace(str("POD_NAME", "")),
+		PodNamespace:    strings.TrimSpace(str("POD_NAMESPACE", "")),
 		DatabaseURL:     str("DATABASE_URL", ""),
 		TestDatabaseURL: str("TEST_DATABASE_URL", ""),
 		RedisAddr:       redis.Addr,

@@ -104,8 +104,9 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// job endpoints, and 6 activity completion / prerequisite endpoints.
 	// 168 before the 4 protected operations of M6C-04: proctor snapshot, proctor
 	// WS ticket, single-attempt force-submit, and extend-time.
-	if protected != 172 {
-		t.Errorf("protected routes = %d, want 172", protected)
+	// 172 before the 1 protected operation of M6C-05: admin live cluster status.
+	if protected != 173 {
+		t.Errorf("protected routes = %d, want 173", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

@@ -409,6 +409,24 @@ func (s *S3Store) SignDownloadURL(key, filename string, ttl time.Duration) (stri
 	return presigned.URL, nil
 }
 
+// HealthCheck performs a lightweight HeadBucket check suitable for readiness
+// probes without writing or deleting objects.
+func (s *S3Store) HealthCheck(ctx context.Context) error {
+	checkCtx := ctx
+	if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > ProbeTimeout {
+		var cancel context.CancelFunc
+		checkCtx, cancel = context.WithTimeout(ctx, ProbeTimeout)
+		defer cancel()
+	}
+	noRetry := func(o *s3.Options) {
+		o.RetryMaxAttempts = 1
+	}
+	if _, err := s.client.HeadBucket(checkCtx, &s3.HeadBucketInput{Bucket: &s.bucket}, noRetry); err != nil {
+		return classifyS3ProbeError("head_bucket", err)
+	}
+	return nil
+}
+
 // Probe verifies bucket access and write+delete permissions within ProbeTimeout
 // (5 seconds) by checking the bucket with HeadBucket, writing a tiny temporary
 // probe object, and immediately deleting it.
