@@ -64,6 +64,8 @@ type Courses interface {
 	// CourseSections returns every section of a course, hidden ones included. It
 	// returns apperr.ErrNotFound for unknown and deleted courses.
 	CourseSections(ctx context.Context, courseID uuid.UUID) ([]Section, error)
+	// CourseMaxUploadBytes returns the course's maximum upload size in bytes.
+	CourseMaxUploadBytes(ctx context.Context, courseID uuid.UUID) (int64, error)
 }
 
 // Files is the part of storage.Store this module uses.
@@ -474,6 +476,13 @@ func (s *Service) CreateFileActivity(ctx context.Context, actorID, courseID, sec
 	}
 	if err = s.AuthorizeSection(ctx, actorID, courseID, sectionID); err != nil {
 		return Detail{}, fmt.Errorf("activity.CreateFileActivity: %w", err)
+	}
+	courseLimit, err := s.courses.CourseMaxUploadBytes(ctx, courseID)
+	if err != nil {
+		return Detail{}, fmt.Errorf("activity.CreateFileActivity: %w", err)
+	}
+	if courseLimit > 0 && input.Size > min(MaxFileSize, courseLimit) {
+		return Detail{}, apperr.Invalid("file", "is larger than this course allows")
 	}
 	if activity.ID, err = uuid.NewV7(); err != nil {
 		return Detail{}, fmt.Errorf("activity.CreateFileActivity: %w", err)

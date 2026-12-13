@@ -171,7 +171,7 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	}
 
 	courseService := course.NewService(courseRepository, checker,
-		api.NewDirectory(iamService), bus, logger)
+		api.NewDirectory(iamService), files, bus, logger)
 	cohortService := cohort.NewService(
 		cohort.NewRepository(pool),
 		checker,
@@ -189,6 +189,7 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		Store:      assignmentRepository,
 		Activities: api.NewAssignmentActivities(activityService),
 		Enrolments: api.NewEnrolments(courseRepository),
+		Courses:    api.NewCourseSections(courseRepository),
 		Directory:  api.NewAssignmentDirectory(iamService),
 		Authorizer: checker,
 		Files:      files,

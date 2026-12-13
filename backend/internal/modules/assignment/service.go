@@ -71,6 +71,11 @@ type Enrolments interface {
 	ActivelyEnrolled(ctx context.Context, courseID, userID uuid.UUID) (bool, error)
 }
 
+// CourseLimits reads per-course upload limits from the course module.
+type CourseLimits interface {
+	CourseMaxUploadBytes(ctx context.Context, courseID uuid.UUID) (int64, error)
+}
+
 // Directory looks users up. Unknown and deleted users are absent from the result.
 type Directory interface {
 	Participants(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Participant, error)
@@ -93,11 +98,13 @@ type Publisher interface {
 	PublishAsync(ctx context.Context, event eventbus.Event) error
 }
 
-// Dependencies are what a Service works with. All are required.
+// Dependencies are what a Service works with. Courses is optional; when nil,
+// MaxFileSizeLimit applies.
 type Dependencies struct {
 	Store      Store
 	Activities Activities
 	Enrolments Enrolments
+	Courses    CourseLimits
 	Directory  Directory
 	Authorizer Authorizer
 	Files      Files
@@ -110,6 +117,7 @@ type Service struct {
 	store      Store
 	activities Activities
 	enrolments Enrolments
+	courses    CourseLimits
 	directory  Directory
 	authorizer Authorizer
 	files      Files
@@ -122,9 +130,23 @@ type Service struct {
 func NewService(deps Dependencies) *Service {
 	return &Service{
 		store: deps.Store, activities: deps.Activities, enrolments: deps.Enrolments,
-		directory: deps.Directory, authorizer: deps.Authorizer, files: deps.Files,
-		publisher: deps.Publisher, logger: deps.Logger, now: time.Now,
+		courses: deps.Courses, directory: deps.Directory, authorizer: deps.Authorizer,
+		files: deps.Files, publisher: deps.Publisher, logger: deps.Logger, now: time.Now,
 	}
+}
+
+func (s *Service) courseMaxUploadBytes(ctx context.Context, courseID uuid.UUID) (int64, error) {
+	if s.courses == nil {
+		return MaxFileSizeLimit, nil
+	}
+	limit, err := s.courses.CourseMaxUploadBytes(ctx, courseID)
+	if err != nil {
+		return 0, err
+	}
+	if limit <= 0 || limit > MaxFileSizeLimit {
+		return MaxFileSizeLimit, nil
+	}
+	return limit, nil
 }
 
 // ---- permissions ----
@@ -188,6 +210,17 @@ func (s *Service) load(ctx context.Context, activity Activity) (Assignment, erro
 // Create appends an assignment to a section. The activity and its settings are
 // written in one transaction.
 func (s *Service) Create(ctx context.Context, actorID, courseID, sectionID uuid.UUID, input NewAssignment) (Detail, error) {
+	if err := s.activities.AuthorizeSection(ctx, actorID, courseID, sectionID); err != nil {
+		return Detail{}, fmt.Errorf("assignment.Create: %w", err)
+	}
+	courseLimit, err := s.courseMaxUploadBytes(ctx, courseID)
+	if err != nil {
+		return Detail{}, fmt.Errorf("assignment.Create: %w", err)
+	}
+	maxFileSize := min(DefaultMaxFileSize, courseLimit)
+	if input.MaxFileSizeBytes != nil {
+		maxFileSize = *input.MaxFileSizeBytes
+	}
 	settings, err := normalizeSettings(Settings{
 		Instructions:     input.Instructions,
 		SubmissionType:   valueOr(input.SubmissionType, TypeBoth),
@@ -195,13 +228,13 @@ func (s *Service) Create(ctx context.Context, actorID, courseID, sectionID uuid.
 		DueAt:            input.DueAt,
 		AllowLate:        valueOr(input.AllowLate, true),
 		LateCutoffAt:     input.LateCutoffAt,
-		MaxFileSizeBytes: valueOr(input.MaxFileSizeBytes, DefaultMaxFileSize),
+		MaxFileSizeBytes: maxFileSize,
 	})
 	if err != nil {
 		return Detail{}, err
 	}
-	if err = s.activities.AuthorizeSection(ctx, actorID, courseID, sectionID); err != nil {
-		return Detail{}, fmt.Errorf("assignment.Create: %w", err)
+	if settings.MaxFileSizeBytes > courseLimit {
+		return Detail{}, apperr.Invalid("max_file_size_bytes", "exceeds the course upload limit")
 	}
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -261,6 +294,13 @@ func (s *Service) Update(ctx context.Context, actorID, assignmentID uuid.UUID, c
 	current, err := s.privileged(ctx, actorID, assignmentID, CapActivityManage)
 	if err != nil {
 		return Detail{}, fmt.Errorf("assignment.Update: %w", err)
+	}
+	courseLimit, err := s.courseMaxUploadBytes(ctx, current.Activity.CourseID)
+	if err != nil {
+		return Detail{}, fmt.Errorf("assignment.Update: %w", err)
+	}
+	if changes.MaxFileSizeBytes != nil && *changes.MaxFileSizeBytes > courseLimit {
+		return Detail{}, apperr.Invalid("max_file_size_bytes", "exceeds the course upload limit")
 	}
 
 	updated := Assignment{Activity: current.Activity}

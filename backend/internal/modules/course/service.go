@@ -33,6 +33,7 @@ type Querier interface {
 	ListCategorySubtrees(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 
 	GetCourse(ctx context.Context, id uuid.UUID) (Course, error)
+	GetCourseByImageKey(ctx context.Context, key string) (Course, error)
 	// LockCourse serializes enrolments, section ordering and state changes of the
 	// course until commit.
 	LockCourse(ctx context.Context, id uuid.UUID) (Course, error)
@@ -41,6 +42,12 @@ type Querier interface {
 	CreateCourse(ctx context.Context, course Course) (Course, error)
 	UpdateCourse(ctx context.Context, course Course) (Course, error)
 	SoftDeleteCourse(ctx context.Context, id uuid.UUID) error
+
+	ListCourseTags(ctx context.Context, courseID uuid.UUID) ([]string, error)
+	ListCourseTagsByCourseIDs(ctx context.Context, courseIDs []uuid.UUID) (map[uuid.UUID][]string, error)
+	// ReplaceCourseTags must run inside InTx.
+	ReplaceCourseTags(ctx context.Context, courseID uuid.UUID, tags []string) error
+	SearchCourseTags(ctx context.Context, pattern string, limit int32) ([]string, error)
 
 	ListSections(ctx context.Context, courseID uuid.UUID) ([]Section, error)
 	GetSection(ctx context.Context, courseID, sectionID uuid.UUID) (Section, error)
@@ -104,16 +111,18 @@ type Service struct {
 	authorizer Authorizer
 	resolver   *ContextResolver
 	directory  Directory
+	files      Files
 	publisher  Publisher
 	logger     *slog.Logger
 	now        func() time.Time
 }
 
-// NewService creates a Service.
-func NewService(store Store, authorizer Authorizer, directory Directory, publisher Publisher, logger *slog.Logger) *Service {
+// NewService creates a Service. files may be nil where course cover images are
+// not handled.
+func NewService(store Store, authorizer Authorizer, directory Directory, files Files, publisher Publisher, logger *slog.Logger) *Service {
 	return &Service{
 		store: store, authorizer: authorizer, resolver: NewContextResolver(store),
-		directory: directory, publisher: publisher, logger: logger, now: time.Now,
+		directory: directory, files: files, publisher: publisher, logger: logger, now: time.Now,
 	}
 }
 

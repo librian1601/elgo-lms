@@ -122,22 +122,39 @@ type CohortMember struct {
 }
 
 type Course struct {
-	ID               uuid.UUID  `json:"id"`
-	CategoryID       uuid.UUID  `json:"category_id"`
-	Code             string     `json:"code"`
-	Title            string     `json:"title"`
-	ShortName        string     `json:"short_name"`
-	Summary          string     `json:"summary"`
-	Status           string     `json:"status"`
-	Visibility       string     `json:"visibility"`
-	SelfEnrolEnabled bool       `json:"self_enrol_enabled"`
-	EnrollmentKey    *string    `json:"enrollment_key"`
-	MaxStudents      *int32     `json:"max_students"`
-	CreatedBy        uuid.UUID  `json:"created_by"`
-	Metadata         []byte     `json:"metadata"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
-	DeletedAt        *time.Time `json:"deleted_at"`
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
+	Metadata                 []byte     `json:"metadata"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
+	DeletedAt                *time.Time `json:"deleted_at"`
+	IDNumber                 *string    `json:"id_number"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
 }
 
 type CourseCohortSync struct {
@@ -160,6 +177,21 @@ type CourseSection struct {
 	Metadata  []byte    `json:"metadata"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type CourseTag struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	NameKey   string    `json:"name_key"`
+	Metadata  []byte    `json:"metadata"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type CourseTagAssignment struct {
+	CourseID  uuid.UUID `json:"course_id"`
+	TagID     uuid.UUID `json:"tag_id"`
+	Position  int16     `json:"position"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Enrollment struct {

@@ -728,6 +728,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a course cover image
+         * @description Requires `course:edit` on the course. Accepts a PNG, JPEG or WebP image of at most 2 MiB and 4096 pixels a side; SVG, GIF and anything else are refused. The image is stored under a new random UUID name and replaces any previous cover image.
+         */
+        post: operations["uploadCourseImage"];
+        /**
+         * Remove a course cover image
+         * @description Requires `course:edit` on the course.
+         */
+        delete: operations["deleteCourseImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/course-images/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch a course cover image
+         * @description Honors course catalog visibility: published, public and visible courses serve their cover image to anonymous callers; draft, archived, private or hidden courses require an authenticated caller who may view or edit the course. Serves only active cover images with `X-Content-Type-Options: nosniff` and a sandboxing CSP.
+         */
+        get: operations["getCourseImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/course-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest course tags
+         * @description Tags assigned to active courses whose name starts with `q` (case-insensitive), for autocomplete in course forms. Any signed-in user may request suggestions.
+         */
+        get: operations["listCourseTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{id}/sections": {
         parameters: {
             query?: never;
@@ -2220,17 +2288,77 @@ export interface components {
         CourseStatus: "draft" | "published" | "archived";
         /** @enum {string} */
         CourseVisibility: "public" | "private";
+        /** @enum {string} */
+        CourseFormat: "topics" | "weekly" | "single_activity";
+        /** @enum {string} */
+        CourseHiddenSections: "collapsed" | "invisible";
+        /** @enum {string} */
+        CourseLayout: "all_sections" | "one_section_per_page";
+        /** @enum {string} */
+        CourseForceLanguage: "" | "id" | "en";
+        /** @enum {string} */
+        CourseGroupMode: "none" | "separate" | "visible";
+        UploadCourseImageRequest: {
+            /**
+             * Format: binary
+             * @description PNG, JPEG or WebP image, at most 2 MiB and 4096 pixels a side.
+             */
+            file: string;
+        };
+        CourseImageUploadResponse: {
+            image_url: string;
+            content_type: string;
+            /** Format: int64 */
+            file_size: number;
+        };
+        CourseTagList: {
+            items: string[];
+        };
         Course: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             category_id: string;
             code: string;
+            /** @description Optional institutional ID number, unique among active courses ignoring case. */
+            id_number?: string;
             title: string;
             short_name: string;
+            /** @description Sanitized HTML course summary. */
             summary: string;
             status: components["schemas"]["CourseStatus"];
             visibility: components["schemas"]["CourseVisibility"];
+            /** @description Whether the course is shown (true) or hidden from students and the public catalog (false). */
+            visible: boolean;
+            /**
+             * Format: date-time
+             * @description Optional course start timestamp in UTC.
+             */
+            start_date?: string;
+            /**
+             * Format: date-time
+             * @description Optional course end timestamp in UTC; always after start_date when both are set.
+             */
+            end_date?: string;
+            /** @description URL of the course cover image when one has been uploaded. */
+            image_url?: string;
+            course_format: components["schemas"]["CourseFormat"];
+            hidden_sections: components["schemas"]["CourseHiddenSections"];
+            course_layout: components["schemas"]["CourseLayout"];
+            force_language: components["schemas"]["CourseForceLanguage"];
+            announcements_count: number;
+            show_grades: boolean;
+            show_activity_dates: boolean;
+            /**
+             * Format: int64
+             * @description Maximum upload size in bytes enforced by course-scoped uploads.
+             */
+            max_upload_bytes: number;
+            completion_enabled: boolean;
+            show_completion_conditions: boolean;
+            group_mode: components["schemas"]["CourseGroupMode"];
+            force_group_mode: boolean;
+            tags: string[];
             self_enrol_enabled: boolean;
             /** @description The key itself is write-only. */
             has_enrollment_key: boolean;
@@ -2258,10 +2386,41 @@ export interface components {
             category_id: string;
             /** @description Unique among courses, ignoring case. */
             code: string;
+            /** @description Optional institutional ID number, unique among active courses ignoring case. */
+            id_number?: string;
             title: string;
             short_name?: string;
             summary?: string;
             visibility?: components["schemas"]["CourseVisibility"];
+            /** @description Defaults to true. */
+            visible?: boolean;
+            /** Format: date-time */
+            start_date?: string;
+            /** Format: date-time */
+            end_date?: string;
+            course_format?: components["schemas"]["CourseFormat"];
+            hidden_sections?: components["schemas"]["CourseHiddenSections"];
+            course_layout?: components["schemas"]["CourseLayout"];
+            force_language?: components["schemas"]["CourseForceLanguage"];
+            /** @description Defaults to 5. */
+            announcements_count?: number;
+            /** @description Defaults to true. */
+            show_grades?: boolean;
+            /** @description Defaults to true. */
+            show_activity_dates?: boolean;
+            /**
+             * Format: int64
+             * @description Defaults to 26214400 (25 MiB). Must not exceed the site limit.
+             */
+            max_upload_bytes?: number;
+            /** @description Defaults to false. */
+            completion_enabled?: boolean;
+            /** @description Defaults to true. */
+            show_completion_conditions?: boolean;
+            group_mode?: components["schemas"]["CourseGroupMode"];
+            /** @description Defaults to false. */
+            force_group_mode?: boolean;
+            tags?: string[];
             /** @default false */
             self_enrol_enabled: boolean;
             enrollment_key?: string;
@@ -2272,10 +2431,38 @@ export interface components {
             /** Format: uuid */
             category_id?: string;
             code?: string;
+            /** @description null or an empty string clears the ID number. */
+            id_number?: string | null;
             title?: string;
             short_name?: string;
             summary?: string;
             visibility?: components["schemas"]["CourseVisibility"];
+            visible?: boolean;
+            /**
+             * Format: date-time
+             * @description null clears the start date.
+             */
+            start_date?: string | null;
+            /**
+             * Format: date-time
+             * @description null clears the end date.
+             */
+            end_date?: string | null;
+            course_format?: components["schemas"]["CourseFormat"];
+            hidden_sections?: components["schemas"]["CourseHiddenSections"];
+            course_layout?: components["schemas"]["CourseLayout"];
+            force_language?: components["schemas"]["CourseForceLanguage"];
+            announcements_count?: number;
+            show_grades?: boolean;
+            show_activity_dates?: boolean;
+            /** Format: int64 */
+            max_upload_bytes?: number;
+            completion_enabled?: boolean;
+            show_completion_conditions?: boolean;
+            group_mode?: components["schemas"]["CourseGroupMode"];
+            force_group_mode?: boolean;
+            /** @description Replaces the course tags when specified. */
+            tags?: string[];
             self_enrol_enabled?: boolean;
             /** @description null or an empty string removes the key. */
             enrollment_key?: string | null;
@@ -5006,6 +5193,116 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadCourseImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadCourseImageRequest"];
+            };
+        };
+        responses: {
+            /** @description Course cover image stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseImageUploadResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteCourseImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Course cover image removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCourseImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The course cover image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCourseTags: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 10 matching course tag suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseTagList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             default: components["responses"]["UnexpectedError"];
         };
     };

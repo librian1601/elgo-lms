@@ -148,6 +148,105 @@ func (e ContextType) Valid() bool {
 	}
 }
 
+// Defines values for CourseForceLanguage.
+const (
+	CourseForceLanguageEN   CourseForceLanguage = "en"
+	CourseForceLanguageID   CourseForceLanguage = "id"
+	CourseForceLanguageNone CourseForceLanguage = ""
+)
+
+// Valid indicates whether the value is a known member of the CourseForceLanguage enum.
+func (e CourseForceLanguage) Valid() bool {
+	switch e {
+	case CourseForceLanguageEN:
+		return true
+	case CourseForceLanguageID:
+		return true
+	case CourseForceLanguageNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CourseFormat.
+const (
+	CourseFormatSingleActivity CourseFormat = "single_activity"
+	CourseFormatTopics         CourseFormat = "topics"
+	CourseFormatWeekly         CourseFormat = "weekly"
+)
+
+// Valid indicates whether the value is a known member of the CourseFormat enum.
+func (e CourseFormat) Valid() bool {
+	switch e {
+	case CourseFormatSingleActivity:
+		return true
+	case CourseFormatTopics:
+		return true
+	case CourseFormatWeekly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CourseGroupMode.
+const (
+	CourseGroupModeNone     CourseGroupMode = "none"
+	CourseGroupModeSeparate CourseGroupMode = "separate"
+	CourseGroupModeVisible  CourseGroupMode = "visible"
+)
+
+// Valid indicates whether the value is a known member of the CourseGroupMode enum.
+func (e CourseGroupMode) Valid() bool {
+	switch e {
+	case CourseGroupModeNone:
+		return true
+	case CourseGroupModeSeparate:
+		return true
+	case CourseGroupModeVisible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CourseHiddenSections.
+const (
+	CourseHiddenSectionsCollapsed CourseHiddenSections = "collapsed"
+	CourseHiddenSectionsInvisible CourseHiddenSections = "invisible"
+)
+
+// Valid indicates whether the value is a known member of the CourseHiddenSections enum.
+func (e CourseHiddenSections) Valid() bool {
+	switch e {
+	case CourseHiddenSectionsCollapsed:
+		return true
+	case CourseHiddenSectionsInvisible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CourseLayout.
+const (
+	CourseLayoutAllSections       CourseLayout = "all_sections"
+	CourseLayoutOneSectionPerPage CourseLayout = "one_section_per_page"
+)
+
+// Valid indicates whether the value is a known member of the CourseLayout enum.
+func (e CourseLayout) Valid() bool {
+	switch e {
+	case CourseLayoutAllSections:
+		return true
+	case CourseLayoutOneSectionPerPage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CourseRole.
 const (
 	CourseRoleStudent CourseRole = "student"
@@ -988,24 +1087,56 @@ type ContextType string
 
 // Course defines model for Course.
 type Course struct {
-	CategoryId openapi_types.UUID `json:"category_id"`
-	Code       string             `json:"code"`
-	CreatedAt  time.Time          `json:"created_at"`
-	CreatedBy  openapi_types.UUID `json:"created_by"`
+	AnnouncementsCount int                `json:"announcements_count"`
+	CategoryId         openapi_types.UUID `json:"category_id"`
+	Code               string             `json:"code"`
+	CompletionEnabled  bool               `json:"completion_enabled"`
+	CourseFormat       CourseFormat       `json:"course_format"`
+	CourseLayout       CourseLayout       `json:"course_layout"`
+	CreatedAt          time.Time          `json:"created_at"`
+	CreatedBy          openapi_types.UUID `json:"created_by"`
+
+	// EndDate Optional course end timestamp in UTC; always after start_date when both are set.
+	EndDate        *time.Time          `json:"end_date,omitempty"`
+	ForceGroupMode bool                `json:"force_group_mode"`
+	ForceLanguage  CourseForceLanguage `json:"force_language"`
+	GroupMode      CourseGroupMode     `json:"group_mode"`
 
 	// HasEnrollmentKey The key itself is write-only.
-	HasEnrollmentKey bool               `json:"has_enrollment_key"`
-	Id               openapi_types.UUID `json:"id"`
+	HasEnrollmentKey bool                 `json:"has_enrollment_key"`
+	HiddenSections   CourseHiddenSections `json:"hidden_sections"`
+	Id               openapi_types.UUID   `json:"id"`
+
+	// IdNumber Optional institutional ID number, unique among active courses ignoring case.
+	IdNumber *string `json:"id_number,omitempty"`
+
+	// ImageUrl URL of the course cover image when one has been uploaded.
+	ImageUrl *string `json:"image_url,omitempty"`
 
 	// MaxStudents Absent when unlimited.
-	MaxStudents      *int             `json:"max_students,omitempty"`
-	SelfEnrolEnabled bool             `json:"self_enrol_enabled"`
-	ShortName        string           `json:"short_name"`
-	Status           CourseStatus     `json:"status"`
-	Summary          string           `json:"summary"`
-	Title            string           `json:"title"`
-	UpdatedAt        time.Time        `json:"updated_at"`
-	Visibility       CourseVisibility `json:"visibility"`
+	MaxStudents *int `json:"max_students,omitempty"`
+
+	// MaxUploadBytes Maximum upload size in bytes enforced by course-scoped uploads.
+	MaxUploadBytes           int64  `json:"max_upload_bytes"`
+	SelfEnrolEnabled         bool   `json:"self_enrol_enabled"`
+	ShortName                string `json:"short_name"`
+	ShowActivityDates        bool   `json:"show_activity_dates"`
+	ShowCompletionConditions bool   `json:"show_completion_conditions"`
+	ShowGrades               bool   `json:"show_grades"`
+
+	// StartDate Optional course start timestamp in UTC.
+	StartDate *time.Time   `json:"start_date,omitempty"`
+	Status    CourseStatus `json:"status"`
+
+	// Summary Sanitized HTML course summary.
+	Summary    string           `json:"summary"`
+	Tags       []string         `json:"tags"`
+	Title      string           `json:"title"`
+	UpdatedAt  time.Time        `json:"updated_at"`
+	Visibility CourseVisibility `json:"visibility"`
+
+	// Visible Whether the course is shown (true) or hidden from students and the public catalog (false).
+	Visible bool `json:"visible"`
 }
 
 // CourseCohortSync defines model for CourseCohortSync.
@@ -1032,26 +1163,80 @@ type CourseCohortSyncList struct {
 
 // CourseDetail defines model for CourseDetail.
 type CourseDetail struct {
-	CategoryId openapi_types.UUID `json:"category_id"`
-	Code       string             `json:"code"`
-	CreatedAt  time.Time          `json:"created_at"`
-	CreatedBy  openapi_types.UUID `json:"created_by"`
+	AnnouncementsCount int                `json:"announcements_count"`
+	CategoryId         openapi_types.UUID `json:"category_id"`
+	Code               string             `json:"code"`
+	CompletionEnabled  bool               `json:"completion_enabled"`
+	CourseFormat       CourseFormat       `json:"course_format"`
+	CourseLayout       CourseLayout       `json:"course_layout"`
+	CreatedAt          time.Time          `json:"created_at"`
+	CreatedBy          openapi_types.UUID `json:"created_by"`
+
+	// EndDate Optional course end timestamp in UTC; always after start_date when both are set.
+	EndDate        *time.Time          `json:"end_date,omitempty"`
+	ForceGroupMode bool                `json:"force_group_mode"`
+	ForceLanguage  CourseForceLanguage `json:"force_language"`
+	GroupMode      CourseGroupMode     `json:"group_mode"`
 
 	// HasEnrollmentKey The key itself is write-only.
-	HasEnrollmentKey bool               `json:"has_enrollment_key"`
-	Id               openapi_types.UUID `json:"id"`
+	HasEnrollmentKey bool                 `json:"has_enrollment_key"`
+	HiddenSections   CourseHiddenSections `json:"hidden_sections"`
+	Id               openapi_types.UUID   `json:"id"`
+
+	// IdNumber Optional institutional ID number, unique among active courses ignoring case.
+	IdNumber *string `json:"id_number,omitempty"`
+
+	// ImageUrl URL of the course cover image when one has been uploaded.
+	ImageUrl *string `json:"image_url,omitempty"`
 
 	// MaxStudents Absent when unlimited.
-	MaxStudents      *int             `json:"max_students,omitempty"`
-	Sections         []Section        `json:"sections"`
-	SelfEnrolEnabled bool             `json:"self_enrol_enabled"`
-	ShortName        string           `json:"short_name"`
-	Status           CourseStatus     `json:"status"`
-	Summary          string           `json:"summary"`
-	Title            string           `json:"title"`
-	UpdatedAt        time.Time        `json:"updated_at"`
-	Visibility       CourseVisibility `json:"visibility"`
+	MaxStudents *int `json:"max_students,omitempty"`
+
+	// MaxUploadBytes Maximum upload size in bytes enforced by course-scoped uploads.
+	MaxUploadBytes           int64     `json:"max_upload_bytes"`
+	Sections                 []Section `json:"sections"`
+	SelfEnrolEnabled         bool      `json:"self_enrol_enabled"`
+	ShortName                string    `json:"short_name"`
+	ShowActivityDates        bool      `json:"show_activity_dates"`
+	ShowCompletionConditions bool      `json:"show_completion_conditions"`
+	ShowGrades               bool      `json:"show_grades"`
+
+	// StartDate Optional course start timestamp in UTC.
+	StartDate *time.Time   `json:"start_date,omitempty"`
+	Status    CourseStatus `json:"status"`
+
+	// Summary Sanitized HTML course summary.
+	Summary    string           `json:"summary"`
+	Tags       []string         `json:"tags"`
+	Title      string           `json:"title"`
+	UpdatedAt  time.Time        `json:"updated_at"`
+	Visibility CourseVisibility `json:"visibility"`
+
+	// Visible Whether the course is shown (true) or hidden from students and the public catalog (false).
+	Visible bool `json:"visible"`
 }
+
+// CourseForceLanguage defines model for CourseForceLanguage.
+type CourseForceLanguage string
+
+// CourseFormat defines model for CourseFormat.
+type CourseFormat string
+
+// CourseGroupMode defines model for CourseGroupMode.
+type CourseGroupMode string
+
+// CourseHiddenSections defines model for CourseHiddenSections.
+type CourseHiddenSections string
+
+// CourseImageUploadResponse defines model for CourseImageUploadResponse.
+type CourseImageUploadResponse struct {
+	ContentType string `json:"content_type"`
+	FileSize    int64  `json:"file_size"`
+	ImageUrl    string `json:"image_url"`
+}
+
+// CourseLayout defines model for CourseLayout.
+type CourseLayout string
 
 // CourseList defines model for CourseList.
 type CourseList struct {
@@ -1066,6 +1251,11 @@ type CourseRole string
 
 // CourseStatus defines model for CourseStatus.
 type CourseStatus string
+
+// CourseTagList defines model for CourseTagList.
+type CourseTagList struct {
+	Items []string `json:"items"`
+}
 
 // CourseVisibility defines model for CourseVisibility.
 type CourseVisibility string
@@ -1145,17 +1335,51 @@ type CreateCourseCohortSyncRequest struct {
 
 // CreateCourseRequest defines model for CreateCourseRequest.
 type CreateCourseRequest struct {
-	CategoryId openapi_types.UUID `json:"category_id"`
+	// AnnouncementsCount Defaults to 5.
+	AnnouncementsCount *int               `json:"announcements_count,omitempty"`
+	CategoryId         openapi_types.UUID `json:"category_id"`
 
 	// Code Unique among courses, ignoring case.
-	Code             string            `json:"code"`
-	EnrollmentKey    *string           `json:"enrollment_key,omitempty"`
-	MaxStudents      *int              `json:"max_students,omitempty"`
-	SelfEnrolEnabled *bool             `json:"self_enrol_enabled,omitempty"`
-	ShortName        *string           `json:"short_name,omitempty"`
-	Summary          *string           `json:"summary,omitempty"`
-	Title            string            `json:"title"`
-	Visibility       *CourseVisibility `json:"visibility,omitempty"`
+	Code string `json:"code"`
+
+	// CompletionEnabled Defaults to false.
+	CompletionEnabled *bool         `json:"completion_enabled,omitempty"`
+	CourseFormat      *CourseFormat `json:"course_format,omitempty"`
+	CourseLayout      *CourseLayout `json:"course_layout,omitempty"`
+	EndDate           *time.Time    `json:"end_date,omitempty"`
+	EnrollmentKey     *string       `json:"enrollment_key,omitempty"`
+
+	// ForceGroupMode Defaults to false.
+	ForceGroupMode *bool                 `json:"force_group_mode,omitempty"`
+	ForceLanguage  *CourseForceLanguage  `json:"force_language,omitempty"`
+	GroupMode      *CourseGroupMode      `json:"group_mode,omitempty"`
+	HiddenSections *CourseHiddenSections `json:"hidden_sections,omitempty"`
+
+	// IdNumber Optional institutional ID number, unique among active courses ignoring case.
+	IdNumber    *string `json:"id_number,omitempty"`
+	MaxStudents *int    `json:"max_students,omitempty"`
+
+	// MaxUploadBytes Defaults to 26214400 (25 MiB). Must not exceed the site limit.
+	MaxUploadBytes   *int64  `json:"max_upload_bytes,omitempty"`
+	SelfEnrolEnabled *bool   `json:"self_enrol_enabled,omitempty"`
+	ShortName        *string `json:"short_name,omitempty"`
+
+	// ShowActivityDates Defaults to true.
+	ShowActivityDates *bool `json:"show_activity_dates,omitempty"`
+
+	// ShowCompletionConditions Defaults to true.
+	ShowCompletionConditions *bool `json:"show_completion_conditions,omitempty"`
+
+	// ShowGrades Defaults to true.
+	ShowGrades *bool             `json:"show_grades,omitempty"`
+	StartDate  *time.Time        `json:"start_date,omitempty"`
+	Summary    *string           `json:"summary,omitempty"`
+	Tags       *[]string         `json:"tags,omitempty"`
+	Title      string            `json:"title"`
+	Visibility *CourseVisibility `json:"visibility,omitempty"`
+
+	// Visible Defaults to true.
+	Visible *bool `json:"visible,omitempty"`
 }
 
 // CreateEnrollmentRequest defines model for CreateEnrollmentRequest.
@@ -2172,19 +2396,44 @@ type UpdateCohortRequest struct {
 
 // UpdateCourseRequest Omitted fields are left unchanged.
 type UpdateCourseRequest struct {
-	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
-	Code       *string             `json:"code,omitempty"`
+	AnnouncementsCount *int                `json:"announcements_count,omitempty"`
+	CategoryId         *openapi_types.UUID `json:"category_id,omitempty"`
+	Code               *string             `json:"code,omitempty"`
+	CompletionEnabled  *bool               `json:"completion_enabled,omitempty"`
+	CourseFormat       *CourseFormat       `json:"course_format,omitempty"`
+	CourseLayout       *CourseLayout       `json:"course_layout,omitempty"`
+
+	// EndDate null clears the end date.
+	EndDate nullable.Nullable[time.Time] `json:"end_date,omitempty"`
 
 	// EnrollmentKey null or an empty string removes the key.
-	EnrollmentKey nullable.Nullable[string] `json:"enrollment_key,omitempty"`
+	EnrollmentKey  nullable.Nullable[string] `json:"enrollment_key,omitempty"`
+	ForceGroupMode *bool                     `json:"force_group_mode,omitempty"`
+	ForceLanguage  *CourseForceLanguage      `json:"force_language,omitempty"`
+	GroupMode      *CourseGroupMode          `json:"group_mode,omitempty"`
+	HiddenSections *CourseHiddenSections     `json:"hidden_sections,omitempty"`
+
+	// IdNumber null or an empty string clears the ID number.
+	IdNumber nullable.Nullable[string] `json:"id_number,omitempty"`
 
 	// MaxStudents null removes the limit.
-	MaxStudents      nullable.Nullable[int] `json:"max_students,omitempty"`
-	SelfEnrolEnabled *bool                  `json:"self_enrol_enabled,omitempty"`
-	ShortName        *string                `json:"short_name,omitempty"`
-	Summary          *string                `json:"summary,omitempty"`
-	Title            *string                `json:"title,omitempty"`
-	Visibility       *CourseVisibility      `json:"visibility,omitempty"`
+	MaxStudents              nullable.Nullable[int] `json:"max_students,omitempty"`
+	MaxUploadBytes           *int64                 `json:"max_upload_bytes,omitempty"`
+	SelfEnrolEnabled         *bool                  `json:"self_enrol_enabled,omitempty"`
+	ShortName                *string                `json:"short_name,omitempty"`
+	ShowActivityDates        *bool                  `json:"show_activity_dates,omitempty"`
+	ShowCompletionConditions *bool                  `json:"show_completion_conditions,omitempty"`
+	ShowGrades               *bool                  `json:"show_grades,omitempty"`
+
+	// StartDate null clears the start date.
+	StartDate nullable.Nullable[time.Time] `json:"start_date,omitempty"`
+	Summary   *string                      `json:"summary,omitempty"`
+
+	// Tags Replaces the course tags when specified.
+	Tags       *[]string         `json:"tags,omitempty"`
+	Title      *string           `json:"title,omitempty"`
+	Visibility *CourseVisibility `json:"visibility,omitempty"`
+	Visible    *bool             `json:"visible,omitempty"`
 }
 
 // UpdateEnrollmentRequest Omitted fields are left unchanged.
@@ -2310,6 +2559,12 @@ type UpdateUserRequest struct {
 
 // UploadAvatarRequest defines model for UploadAvatarRequest.
 type UploadAvatarRequest struct {
+	File openapi_types.File `json:"file"`
+}
+
+// UploadCourseImageRequest defines model for UploadCourseImageRequest.
+type UploadCourseImageRequest struct {
+	// File PNG, JPEG or WebP image, at most 2 MiB and 4096 pixels a side.
 	File openapi_types.File `json:"file"`
 }
 
@@ -2619,6 +2874,11 @@ type ListCohortMembersParams struct {
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListCourseTagsParams defines parameters for ListCourseTags.
+type ListCourseTagsParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // ListCoursesParams defines parameters for ListCourses.
 type ListCoursesParams struct {
 	// CategoryId Only courses directly in this category.
@@ -2756,6 +3016,9 @@ type CreateGradeCategoryJSONRequestBody = CreateGradeCategoryRequest
 
 // CreateGradeItemJSONRequestBody defines body for CreateGradeItem for application/json ContentType.
 type CreateGradeItemJSONRequestBody = CreateGradeItemRequest
+
+// UploadCourseImageMultipartRequestBody defines body for UploadCourseImage for multipart/form-data ContentType.
+type UploadCourseImageMultipartRequestBody = UploadCourseImageRequest
 
 // CreateQuestionJSONRequestBody defines body for CreateQuestion for application/json ContentType.
 type CreateQuestionJSONRequestBody = CreateQuestionRequest
@@ -2951,6 +3214,12 @@ type ServerInterface interface {
 	// RemoveCohortMember Remove one member from a cohort
 	// (DELETE /api/v1/cohorts/{id}/members/{userId})
 	RemoveCohortMember(w http.ResponseWriter, r *http.Request, id CohortId, userId openapi_types.UUID)
+	// GetCourseImage Fetch a course cover image
+	// (GET /api/v1/course-images/{filename})
+	GetCourseImage(w http.ResponseWriter, r *http.Request, filename string)
+	// ListCourseTags Suggest course tags
+	// (GET /api/v1/course-tags)
+	ListCourseTags(w http.ResponseWriter, r *http.Request, params ListCourseTagsParams)
 	// ListCourses Course catalog
 	// (GET /api/v1/courses)
 	ListCourses(w http.ResponseWriter, r *http.Request, params ListCoursesParams)
@@ -2990,6 +3259,12 @@ type ServerInterface interface {
 	// GetMyGradebook My grades in a course
 	// (GET /api/v1/courses/{courseId}/gradebook/me)
 	GetMyGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// DeleteCourseImage Remove a course cover image
+	// (DELETE /api/v1/courses/{courseId}/image)
+	DeleteCourseImage(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// UploadCourseImage Upload a course cover image
+	// (POST /api/v1/courses/{courseId}/image)
+	UploadCourseImage(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
 	// ListQuestions List the question bank of a course
 	// (GET /api/v1/courses/{courseId}/questions)
 	ListQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ListQuestionsParams)
@@ -3382,6 +3657,18 @@ func (_ Unimplemented) RemoveCohortMember(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetCourseImage Fetch a course cover image
+// (GET /api/v1/course-images/{filename})
+func (_ Unimplemented) GetCourseImage(w http.ResponseWriter, r *http.Request, filename string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCourseTags Suggest course tags
+// (GET /api/v1/course-tags)
+func (_ Unimplemented) ListCourseTags(w http.ResponseWriter, r *http.Request, params ListCourseTagsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListCourses Course catalog
 // (GET /api/v1/courses)
 func (_ Unimplemented) ListCourses(w http.ResponseWriter, r *http.Request, params ListCoursesParams) {
@@ -3457,6 +3744,18 @@ func (_ Unimplemented) ExportGradebookCsv(w http.ResponseWriter, r *http.Request
 // GetMyGradebook My grades in a course
 // (GET /api/v1/courses/{courseId}/gradebook/me)
 func (_ Unimplemented) GetMyGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCourseImage Remove a course cover image
+// (DELETE /api/v1/courses/{courseId}/image)
+func (_ Unimplemented) DeleteCourseImage(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadCourseImage Upload a course cover image
+// (POST /api/v1/courses/{courseId}/image)
+func (_ Unimplemented) UploadCourseImage(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4851,6 +5150,65 @@ func (siw *ServerInterfaceWrapper) RemoveCohortMember(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetCourseImage operation middleware
+func (siw *ServerInterfaceWrapper) GetCourseImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "filename" -------------
+	var filename string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "filename", chi.URLParam(r, "filename"), &filename, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filename", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCourseImage(w, r, filename)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCourseTags operation middleware
+func (siw *ServerInterfaceWrapper) ListCourseTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCourseTagsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCourseTags(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListCourses operation middleware
 func (siw *ServerInterfaceWrapper) ListCourses(w http.ResponseWriter, r *http.Request) {
 
@@ -5298,6 +5656,58 @@ func (siw *ServerInterfaceWrapper) GetMyGradebook(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMyGradebook(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCourseImage operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCourseImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCourseImage(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadCourseImage operation middleware
+func (siw *ServerInterfaceWrapper) UploadCourseImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadCourseImage(w, r, courseId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7442,6 +7852,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/courses/{id}/archive", wrapper.ArchiveCourse)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/courses/{courseId}/image", wrapper.DeleteCourseImage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/image", wrapper.UploadCourseImage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/course-images/{filename}", wrapper.GetCourseImage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/course-tags", wrapper.ListCourseTags)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/courses/{id}/sections", wrapper.CreateSection)
@@ -10931,6 +11353,205 @@ func (response RemoveCohortMemberdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type GetCourseImageRequestObject struct {
+	Filename string `json:"filename"`
+}
+
+type GetCourseImageResponseObject interface {
+	VisitGetCourseImageResponse(w http.ResponseWriter) error
+}
+
+type GetCourseImage200ResponseHeaders struct {
+	CacheControl          *string
+	ContentSecurityPolicy *string
+	XContentTypeOptions   *string
+}
+
+type GetCourseImage200AsteriskResponse struct {
+	Body          io.Reader
+	Headers       GetCourseImage200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetCourseImage200AsteriskResponse) VisitGetCourseImageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Security-Policy", *response.Headers.ContentSecurityPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Security-Policy: %w", err)
+			}
+			w.Header().Set("Content-Security-Policy", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCourseImage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseImage403ApplicationProblemPlusJSONResponse) VisitGetCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseImage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseImage404ApplicationProblemPlusJSONResponse) VisitGetCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseImagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCourseImagedefaultApplicationProblemPlusJSONResponse) VisitGetCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseTagsRequestObject struct {
+	Params ListCourseTagsParams
+}
+
+type ListCourseTagsResponseObject interface {
+	VisitListCourseTagsResponse(w http.ResponseWriter) error
+}
+
+type ListCourseTags200JSONResponse CourseTagList
+
+func (response ListCourseTags200JSONResponse) VisitListCourseTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseTags400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseTags400ApplicationProblemPlusJSONResponse) VisitListCourseTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseTags401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseTags401ApplicationProblemPlusJSONResponse) VisitListCourseTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseTags403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseTags403ApplicationProblemPlusJSONResponse) VisitListCourseTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseTagsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCourseTagsdefaultApplicationProblemPlusJSONResponse) VisitListCourseTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListCoursesRequestObject struct {
 	Params ListCoursesParams
 }
@@ -12217,6 +12838,207 @@ type GetMyGradebookdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMyGradebookdefaultApplicationProblemPlusJSONResponse) VisitGetMyGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseImageRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type DeleteCourseImageResponseObject interface {
+	VisitDeleteCourseImageResponse(w http.ResponseWriter) error
+}
+
+type DeleteCourseImage204Response struct {
+}
+
+func (response DeleteCourseImage204Response) VisitDeleteCourseImageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCourseImage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseImage400ApplicationProblemPlusJSONResponse) VisitDeleteCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseImage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseImage401ApplicationProblemPlusJSONResponse) VisitDeleteCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseImage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseImage403ApplicationProblemPlusJSONResponse) VisitDeleteCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseImage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseImage404ApplicationProblemPlusJSONResponse) VisitDeleteCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseImagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteCourseImagedefaultApplicationProblemPlusJSONResponse) VisitDeleteCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCourseImageRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *multipart.Reader
+}
+
+type UploadCourseImageResponseObject interface {
+	VisitUploadCourseImageResponse(w http.ResponseWriter) error
+}
+
+type UploadCourseImage201JSONResponse CourseImageUploadResponse
+
+func (response UploadCourseImage201JSONResponse) VisitUploadCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCourseImage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCourseImage400ApplicationProblemPlusJSONResponse) VisitUploadCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCourseImage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCourseImage401ApplicationProblemPlusJSONResponse) VisitUploadCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCourseImage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCourseImage403ApplicationProblemPlusJSONResponse) VisitUploadCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCourseImage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCourseImage404ApplicationProblemPlusJSONResponse) VisitUploadCourseImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCourseImagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UploadCourseImagedefaultApplicationProblemPlusJSONResponse) VisitUploadCourseImageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -18896,6 +19718,12 @@ type StrictServerInterface interface {
 	// RemoveCohortMember Remove one member from a cohort
 	// (DELETE /api/v1/cohorts/{id}/members/{userId})
 	RemoveCohortMember(ctx context.Context, request RemoveCohortMemberRequestObject) (RemoveCohortMemberResponseObject, error)
+	// GetCourseImage Fetch a course cover image
+	// (GET /api/v1/course-images/{filename})
+	GetCourseImage(ctx context.Context, request GetCourseImageRequestObject) (GetCourseImageResponseObject, error)
+	// ListCourseTags Suggest course tags
+	// (GET /api/v1/course-tags)
+	ListCourseTags(ctx context.Context, request ListCourseTagsRequestObject) (ListCourseTagsResponseObject, error)
 	// ListCourses Course catalog
 	// (GET /api/v1/courses)
 	ListCourses(ctx context.Context, request ListCoursesRequestObject) (ListCoursesResponseObject, error)
@@ -18935,6 +19763,12 @@ type StrictServerInterface interface {
 	// GetMyGradebook My grades in a course
 	// (GET /api/v1/courses/{courseId}/gradebook/me)
 	GetMyGradebook(ctx context.Context, request GetMyGradebookRequestObject) (GetMyGradebookResponseObject, error)
+	// DeleteCourseImage Remove a course cover image
+	// (DELETE /api/v1/courses/{courseId}/image)
+	DeleteCourseImage(ctx context.Context, request DeleteCourseImageRequestObject) (DeleteCourseImageResponseObject, error)
+	// UploadCourseImage Upload a course cover image
+	// (POST /api/v1/courses/{courseId}/image)
+	UploadCourseImage(ctx context.Context, request UploadCourseImageRequestObject) (UploadCourseImageResponseObject, error)
 	// ListQuestions List the question bank of a course
 	// (GET /api/v1/courses/{courseId}/questions)
 	ListQuestions(ctx context.Context, request ListQuestionsRequestObject) (ListQuestionsResponseObject, error)
@@ -20111,6 +20945,58 @@ func (sh *strictHandler) RemoveCohortMember(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetCourseImage operation middleware
+func (sh *strictHandler) GetCourseImage(w http.ResponseWriter, r *http.Request, filename string) {
+	var request GetCourseImageRequestObject
+
+	request.Filename = filename
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCourseImage(ctx, request.(GetCourseImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCourseImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCourseImageResponseObject); ok {
+		if err := validResponse.VisitGetCourseImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCourseTags operation middleware
+func (sh *strictHandler) ListCourseTags(w http.ResponseWriter, r *http.Request, params ListCourseTagsParams) {
+	var request ListCourseTagsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCourseTags(ctx, request.(ListCourseTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCourseTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCourseTagsResponseObject); ok {
+		if err := validResponse.VisitListCourseTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListCourses operation middleware
 func (sh *strictHandler) ListCourses(w http.ResponseWriter, r *http.Request, params ListCoursesParams) {
 	var request ListCoursesRequestObject
@@ -20470,6 +21356,65 @@ func (sh *strictHandler) GetMyGradebook(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyGradebookResponseObject); ok {
 		if err := validResponse.VisitGetMyGradebookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCourseImage operation middleware
+func (sh *strictHandler) DeleteCourseImage(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request DeleteCourseImageRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCourseImage(ctx, request.(DeleteCourseImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCourseImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCourseImageResponseObject); ok {
+		if err := validResponse.VisitDeleteCourseImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadCourseImage operation middleware
+func (sh *strictHandler) UploadCourseImage(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request UploadCourseImageRequestObject
+
+	request.CourseId = courseId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadCourseImage(ctx, request.(UploadCourseImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadCourseImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadCourseImageResponseObject); ok {
+		if err := validResponse.VisitUploadCourseImageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
