@@ -728,6 +728,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a course cover image
+         * @description Requires `course:edit` on the course. Accepts a PNG, JPEG or WebP image of at most 2 MiB and 4096 pixels a side; SVG, GIF and anything else are refused. The image is stored under a new random UUID name and replaces any previous cover image.
+         */
+        post: operations["uploadCourseImage"];
+        /**
+         * Remove a course cover image
+         * @description Requires `course:edit` on the course.
+         */
+        delete: operations["deleteCourseImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/course-images/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch a course cover image
+         * @description Honors course catalog visibility: published, public and visible courses serve their cover image to anonymous callers; draft, archived, private or hidden courses require an authenticated caller who may view or edit the course. Serves only active cover images with `X-Content-Type-Options: nosniff` and a sandboxing CSP.
+         */
+        get: operations["getCourseImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/course-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest course tags
+         * @description Tags assigned to active courses whose name starts with `q` (case-insensitive), for autocomplete in course forms. Any signed-in user may request suggestions.
+         */
+        get: operations["listCourseTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{id}/sections": {
         parameters: {
             query?: never;
@@ -945,6 +1013,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List available activity and resource modules
+         * @description Returns the active activity and resource modules registered in the Activity Registry in deterministic display order, merged with whether the authenticated caller has starred each module. Unimplemented or unavailable modules are never returned.
+         */
+        get: operations["listActivityModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity-modules/{moduleType}/star": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical module type key registered in the Activity Registry (e.g. `assignment`, `quiz`, `file`, `page`, `url`). */
+                moduleType: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Star an activity or resource module
+         * @description Idempotently marks an available activity or resource module as starred for the authenticated caller. Rejects unknown or unavailable module types with 404.
+         */
+        put: operations["starActivityModule"];
+        post?: never;
+        /**
+         * Unstar an activity or resource module
+         * @description Idempotently removes an available activity or resource module from the authenticated caller's starred list. Rejects unknown or unavailable module types with 404.
+         */
+        delete: operations["unstarActivityModule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/activities": {
         parameters: {
             query?: never;
@@ -1064,6 +1179,218 @@ export interface paths {
          * @description Requires `activity:manage` on the activity. `external_url` applies to link resources, `content_format` and `body` to pages.
          */
         patch: operations["updateActivity"];
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a safe inline raster image for course rich-text content
+         * @description Requires `activity:manage` or `course:edit` on the course. Accepts a PNG, JPEG, or WebP image (up to 2 MiB and the course upload limit, at most 4096 pixels per side); SVG, GIF, and all other formats are rejected. Returns a permanent `/api/v1/course-media/{uuid}.{ext}` URL allowed by the server HTML sanitizer inside `<img src="...">`.
+         */
+        post: operations["uploadCourseMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/course-media/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch a safe inline course media image
+         * @description Honors course visibility and access: open courses (published, public, and visible) serve inline media to anonymous and signed-in callers; non-open courses require an authenticated participant or course staff member. Served with `X-Content-Type-Options: nosniff` and a sandboxing CSP.
+         */
+        get: operations["getCourseMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/folder/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List files in a folder activity
+         * @description For participants and staff who may view the folder activity. Each file includes a short-lived signed download URL.
+         */
+        get: operations["listFolderFiles"];
+        put?: never;
+        /**
+         * Upload one or more files into a folder activity
+         * @description Requires `activity:manage` on the folder activity. Enforces the course `max_upload_bytes` limit per file, up to 50 files and 100 MiB total per folder.
+         */
+        post: operations["uploadFolderFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/folder/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a file from a folder activity
+         * @description Requires `activity:manage` on the folder activity. Removes the database row, closes the position gap, and removes the object from storage after commit.
+         */
+        delete: operations["deleteFolderFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/folder/files/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder files inside a folder activity
+         * @description Requires `activity:manage` on the folder activity. `file_ids` must list every file in the folder exactly once.
+         */
+        put: operations["reorderFolderFiles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/folder/download-zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Stream all files in a folder activity as a ZIP archive
+         * @description For participants and staff who may view the folder activity. Streams a ZIP archive directly without buffering all files in memory, sanitizing every archive entry name against zip-slip path traversal and deduplicating repeated filenames.
+         */
+        get: operations["downloadFolderZip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List chapters of a book activity
+         * @description For participants and staff who may view the book activity. Callers without `activity:manage` do not receive chapters marked `hidden = true`.
+         */
+        get: operations["listBookChapters"];
+        put?: never;
+        /**
+         * Append a chapter or sub-chapter to a book activity
+         * @description Requires `activity:manage` on the book activity. `content_html` is sanitized with `platform/sanitize.HTML` before storage.
+         */
+        post: operations["createBookChapter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/chapters/{chapterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                chapterId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a book chapter
+         * @description Requires `activity:manage` on the book activity. Removes the chapter and closes the position gap.
+         */
+        delete: operations["deleteBookChapter"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a book chapter
+         * @description Requires `activity:manage` on the book activity. When provided, `content_html` is sanitized before storage.
+         */
+        patch: operations["updateBookChapter"];
+        trace?: never;
+    };
+    "/api/v1/activities/{id}/chapters/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder chapters of a book activity
+         * @description Requires `activity:manage` on the book activity. `chapter_ids` must list every chapter of the book exactly once.
+         */
+        put: operations["reorderBookChapters"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/courses/{courseId}/sections/{sectionId}/assignments": {
@@ -1851,6 +2178,575 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/forums": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a forum
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `forum` to the section. It is deleted and reordered like any other activity.
+         */
+        post: operations["createForum"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forums/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a forum
+         * @description For participants and staff of the course, and holders of `activity:read` on the activity.
+         */
+        get: operations["getForum"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a forum
+         * @description Requires `activity:manage` on the forum.
+         */
+        patch: operations["updateForum"];
+        trace?: never;
+    };
+    "/api/v1/forums/{id}/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the discussions of a forum
+         * @description Pinned discussions first, then by latest activity. For whoever may read the forum.
+         */
+        get: operations["listForumThreads"];
+        put?: never;
+        /**
+         * Start a discussion
+         * @description Participants may start discussions in a `general` forum with `allow_student_threads`; otherwise only `activity:manage` may. `body_html` is sanitized before it is stored.
+         */
+        post: operations["createForumThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forums/{id}/ws-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a ticket for the forum socket
+         * @description For whoever may read the forum. The ticket opens the WebSocket at `path` once, within 30 seconds, from the frontend origin; offer `subprotocols` as given. The socket sends `forum.thread_created`, `forum.thread_updated`, `forum.thread_deleted`, `forum.post_created`, `forum.post_updated` and `forum.post_deleted`, each with the payload `{forum_id, thread_id, post_id?}` and no content; fetch what changed through this API.
+         */
+        post: operations["issueForumTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forum-threads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a discussion
+         * @description For whoever may read its forum.
+         */
+        get: operations["getForumThread"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a discussion
+         * @description Deletes it with its replies. Authors may delete their own while it is not locked (403 `thread_locked`); `activity:manage` may delete any.
+         */
+        delete: operations["deleteForumThread"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a discussion
+         * @description Authors may change `title` and `body_html` while the discussion is not locked (403 `thread_locked`). `activity:manage` may edit any discussion, and alone may change `pinned` and `locked`.
+         */
+        patch: operations["updateForumThread"];
+        trace?: never;
+    };
+    "/api/v1/forum-threads/{id}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the replies of a discussion
+         * @description Oldest first, as a flat list; `parent_post_id` gives the nesting, one level deep. A deleted reply that has answers is listed with `deleted` true, an empty body and no author.
+         */
+        get: operations["listForumPosts"];
+        put?: never;
+        /**
+         * Reply to a discussion
+         * @description For participants and `activity:manage`. A locked discussion takes replies from `activity:manage` only (403 `thread_locked`). `body_html` is sanitized before it is stored.
+         */
+        post: operations["createForumPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forum-posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a reply
+         * @description Authors may delete their own while the discussion is not locked (403 `thread_locked`); `activity:manage` may delete any.
+         */
+        delete: operations["deleteForumPost"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a reply
+         * @description Authors may edit their own while the discussion is not locked (403 `thread_locked`); `activity:manage` may edit any.
+         */
+        patch: operations["updateForumPost"];
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a choice poll
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `choice` with its options to the section.
+         */
+        post: operations["createChoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/choices/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a choice poll and visible results
+         * @description For participants and staff of the course. Regular participants see counts and respondents according to `show_results` and `show_names`; `activity:manage` always sees full counts and respondents.
+         */
+        get: operations["getChoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a choice poll
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged; `open_at` and `close_at` are cleared with null. When `options` is provided, options with an existing `id` are updated in place, options without an `id` are added, and omitted existing options are removed.
+         */
+        patch: operations["updateChoice"];
+        trace?: never;
+    };
+    "/api/v1/choices/{activityId}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Submit or update a choice response
+         * @description Enforces `open_at`/`close_at`, `allow_update`, `allow_multiple`, and per-option `max_answers` under a row lock so concurrent responses never exceed an option's quota (409 `choice_option_full`).
+         */
+        put: operations["submitChoiceResponse"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/choices/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export choice responses as CSV
+         * @description Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+         */
+        get: operations["exportChoiceCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an attendance activity
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `attendance` to the section.
+         */
+        post: operations["createAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an attendance activity
+         * @description For participants and staff of the course.
+         */
+        get: operations["getAttendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update an attendance activity
+         * @description Requires `activity:manage` on the activity.
+         */
+        patch: operations["updateAttendance"];
+        trace?: never;
+    };
+    "/api/v1/attendance/{activityId}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List sessions of an attendance activity
+         * @description Ordered by `starts_at`. Includes status counts for `activity:manage` and the caller's own record for participants. `self_mark_code` is only exposed to `activity:manage`.
+         */
+        get: operations["listAttendanceSessions"];
+        put?: never;
+        /**
+         * Create an attendance session
+         * @description Requires `activity:manage` on the activity.
+         */
+        post: operations["createAttendanceSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an attendance session
+         * @description For participants and staff of the course. `self_mark_code` is only exposed to `activity:manage`.
+         */
+        get: operations["getAttendanceSession"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete an attendance session
+         * @description Requires `activity:manage` on the activity. Soft-deletes the session.
+         */
+        delete: operations["deleteAttendanceSession"];
+        options?: never;
+        head?: never;
+        /**
+         * Update an attendance session
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged; `self_mark_code` is cleared with null.
+         */
+        patch: operations["updateAttendanceSession"];
+        trace?: never;
+    };
+    "/api/v1/attendance/sessions/{sessionId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List roll-call roster and records for a session
+         * @description Requires `activity:manage`. Returns all actively enrolled students in the course with their current attendance status in this session (if recorded).
+         */
+        get: operations["listAttendanceSessionRecords"];
+        /**
+         * Save bulk attendance roll-call for a session
+         * @description Requires `activity:manage`. Upserts attendance status and remarks for the listed students in a single transaction.
+         */
+        put: operations["putAttendanceSessionRecords"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/sessions/{sessionId}/self-mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record student self-attendance
+         * @description For actively enrolled students when `allow_self_mark` is enabled and the current time is within `[starts_at, ends_at]`. Verifies `self_mark_code` in constant time when configured and is rate-limited per user and session.
+         */
+        post: operations["selfMarkAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{activityId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get attendance summary and percentages
+         * @description Returns per-student counts and attendance rate (`(present + late + excused) / taken * 100`, 0 when no session has been recorded for the student yet). Staff (`activity:manage`) see every actively enrolled student; regular participants see only their own summary.
+         */
+        get: operations["getAttendanceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export attendance summary matrix as CSV
+         * @description Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+         */
+        get: operations["exportAttendanceCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List portal announcements
+         * @description Public. Pinned first, then the newest. Only published items are returned; `include_unpublished=true` adds drafts for `system:manage` and is ignored for everybody else.
+         */
+        get: operations["listPortalAnnouncements"];
+        put?: never;
+        /**
+         * Create a portal announcement
+         * @description Requires `system:manage`.
+         */
+        post: operations["createPortalAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a portal announcement
+         * @description Requires `system:manage`.
+         */
+        delete: operations["deletePortalAnnouncement"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a portal announcement
+         * @description Requires `system:manage`. Omitted fields are left unchanged.
+         */
+        patch: operations["updatePortalAnnouncement"];
+        trace?: never;
+    };
+    "/api/v1/portal/agenda": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List portal agenda items
+         * @description Public. Ordered by `starts_at`. Only published items are returned; `include_unpublished=true` adds drafts for `system:manage` and is ignored for everybody else.
+         */
+        get: operations["listPortalAgendaItems"];
+        put?: never;
+        /**
+         * Create a portal agenda item
+         * @description Requires `system:manage`.
+         */
+        post: operations["createPortalAgendaItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/agenda/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a portal agenda item
+         * @description Requires `system:manage`.
+         */
+        delete: operations["deletePortalAgendaItem"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a portal agenda item
+         * @description Requires `system:manage`. Omitted fields are left unchanged.
+         */
+        patch: operations["updatePortalAgendaItem"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2220,17 +3116,77 @@ export interface components {
         CourseStatus: "draft" | "published" | "archived";
         /** @enum {string} */
         CourseVisibility: "public" | "private";
+        /** @enum {string} */
+        CourseFormat: "topics" | "weekly" | "single_activity";
+        /** @enum {string} */
+        CourseHiddenSections: "collapsed" | "invisible";
+        /** @enum {string} */
+        CourseLayout: "all_sections" | "one_section_per_page";
+        /** @enum {string} */
+        CourseForceLanguage: "" | "id" | "en";
+        /** @enum {string} */
+        CourseGroupMode: "none" | "separate" | "visible";
+        UploadCourseImageRequest: {
+            /**
+             * Format: binary
+             * @description PNG, JPEG or WebP image, at most 2 MiB and 4096 pixels a side.
+             */
+            file: string;
+        };
+        CourseImageUploadResponse: {
+            image_url: string;
+            content_type: string;
+            /** Format: int64 */
+            file_size: number;
+        };
+        CourseTagList: {
+            items: string[];
+        };
         Course: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             category_id: string;
             code: string;
+            /** @description Optional institutional ID number, unique among active courses ignoring case. */
+            id_number?: string;
             title: string;
             short_name: string;
+            /** @description Sanitized HTML course summary. */
             summary: string;
             status: components["schemas"]["CourseStatus"];
             visibility: components["schemas"]["CourseVisibility"];
+            /** @description Whether the course is shown (true) or hidden from students and the public catalog (false). */
+            visible: boolean;
+            /**
+             * Format: date-time
+             * @description Optional course start timestamp in UTC.
+             */
+            start_date?: string;
+            /**
+             * Format: date-time
+             * @description Optional course end timestamp in UTC; always after start_date when both are set.
+             */
+            end_date?: string;
+            /** @description URL of the course cover image when one has been uploaded. */
+            image_url?: string;
+            course_format: components["schemas"]["CourseFormat"];
+            hidden_sections: components["schemas"]["CourseHiddenSections"];
+            course_layout: components["schemas"]["CourseLayout"];
+            force_language: components["schemas"]["CourseForceLanguage"];
+            announcements_count: number;
+            show_grades: boolean;
+            show_activity_dates: boolean;
+            /**
+             * Format: int64
+             * @description Maximum upload size in bytes enforced by course-scoped uploads.
+             */
+            max_upload_bytes: number;
+            completion_enabled: boolean;
+            show_completion_conditions: boolean;
+            group_mode: components["schemas"]["CourseGroupMode"];
+            force_group_mode: boolean;
+            tags: string[];
             self_enrol_enabled: boolean;
             /** @description The key itself is write-only. */
             has_enrollment_key: boolean;
@@ -2258,10 +3214,41 @@ export interface components {
             category_id: string;
             /** @description Unique among courses, ignoring case. */
             code: string;
+            /** @description Optional institutional ID number, unique among active courses ignoring case. */
+            id_number?: string;
             title: string;
             short_name?: string;
             summary?: string;
             visibility?: components["schemas"]["CourseVisibility"];
+            /** @description Defaults to true. */
+            visible?: boolean;
+            /** Format: date-time */
+            start_date?: string;
+            /** Format: date-time */
+            end_date?: string;
+            course_format?: components["schemas"]["CourseFormat"];
+            hidden_sections?: components["schemas"]["CourseHiddenSections"];
+            course_layout?: components["schemas"]["CourseLayout"];
+            force_language?: components["schemas"]["CourseForceLanguage"];
+            /** @description Defaults to 5. */
+            announcements_count?: number;
+            /** @description Defaults to true. */
+            show_grades?: boolean;
+            /** @description Defaults to true. */
+            show_activity_dates?: boolean;
+            /**
+             * Format: int64
+             * @description Defaults to 26214400 (25 MiB). Must not exceed the site limit.
+             */
+            max_upload_bytes?: number;
+            /** @description Defaults to false. */
+            completion_enabled?: boolean;
+            /** @description Defaults to true. */
+            show_completion_conditions?: boolean;
+            group_mode?: components["schemas"]["CourseGroupMode"];
+            /** @description Defaults to false. */
+            force_group_mode?: boolean;
+            tags?: string[];
             /** @default false */
             self_enrol_enabled: boolean;
             enrollment_key?: string;
@@ -2272,10 +3259,38 @@ export interface components {
             /** Format: uuid */
             category_id?: string;
             code?: string;
+            /** @description null or an empty string clears the ID number. */
+            id_number?: string | null;
             title?: string;
             short_name?: string;
             summary?: string;
             visibility?: components["schemas"]["CourseVisibility"];
+            visible?: boolean;
+            /**
+             * Format: date-time
+             * @description null clears the start date.
+             */
+            start_date?: string | null;
+            /**
+             * Format: date-time
+             * @description null clears the end date.
+             */
+            end_date?: string | null;
+            course_format?: components["schemas"]["CourseFormat"];
+            hidden_sections?: components["schemas"]["CourseHiddenSections"];
+            course_layout?: components["schemas"]["CourseLayout"];
+            force_language?: components["schemas"]["CourseForceLanguage"];
+            announcements_count?: number;
+            show_grades?: boolean;
+            show_activity_dates?: boolean;
+            /** Format: int64 */
+            max_upload_bytes?: number;
+            completion_enabled?: boolean;
+            show_completion_conditions?: boolean;
+            group_mode?: components["schemas"]["CourseGroupMode"];
+            force_group_mode?: boolean;
+            /** @description Replaces the course tags when specified. */
+            tags?: string[];
             self_enrol_enabled?: boolean;
             /** @description null or an empty string removes the key. */
             enrollment_key?: string | null;
@@ -2518,7 +3533,454 @@ export interface components {
             role_slug?: components["schemas"]["CourseRole"];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz";
+        ActivityModuleCategory: "activity" | "resource";
+        ActivityModule: {
+            /** @description Canonical Activity Chooser module key (e.g. `assignment`, `quiz`, `file`, `page`, `url`). */
+            type: string;
+            kind: components["schemas"]["ActivityKind"];
+            category: components["schemas"]["ActivityModuleCategory"];
+            /** @description Deterministic display order in the Activity Chooser. */
+            default_order: number;
+            /** @description i18n copy key for the module display name. */
+            name_key: string;
+            /** @description i18n copy key for the short module description. */
+            description_key: string;
+            /** @description i18n copy key for usage tips in the module info panel. */
+            tips_key: string;
+            /** @description Capability required to create an instance of this module in a course. */
+            required_capability: string;
+            /** @description Whether the authenticated caller has starred this module. */
+            starred: boolean;
+        };
+        ActivityModuleList: {
+            items: components["schemas"]["ActivityModule"][];
+        };
+        /** @enum {string} */
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance";
+        /**
+         * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
+         * @enum {string}
+         */
+        ForumType: "general" | "announcements";
+        Forum: {
+            activity: components["schemas"]["Activity"];
+            forum_type: components["schemas"]["ForumType"];
+            allow_student_threads: boolean;
+            can_manage: boolean;
+            can_create_thread: boolean;
+        };
+        /** @description `is_visible` and `allow_student_threads` default to true, `forum_type` to `general`. */
+        CreateForumRequest: {
+            title: string;
+            summary?: string;
+            is_visible?: boolean;
+            forum_type?: components["schemas"]["ForumType"];
+            allow_student_threads?: boolean;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateForumRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            forum_type?: components["schemas"]["ForumType"];
+            allow_student_threads?: boolean;
+        };
+        ForumAuthor: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            /** @description Absent when the user hides it from the caller. */
+            email?: string;
+            avatar_url?: string;
+        };
+        ForumThread: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            forum_id: string;
+            title: string;
+            body_html: string;
+            pinned: boolean;
+            locked: boolean;
+            reply_count: number;
+            /** Format: date-time */
+            last_activity_at: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            author?: components["schemas"]["ForumAuthor"];
+            can_edit: boolean;
+            can_delete: boolean;
+            can_reply: boolean;
+        };
+        ForumThreadList: {
+            items: components["schemas"]["ForumThread"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateForumThreadRequest: {
+            title: string;
+            body_html: string;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateForumThreadRequest: {
+            title?: string;
+            body_html?: string;
+            pinned?: boolean;
+            locked?: boolean;
+        };
+        ForumPost: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            thread_id: string;
+            /** Format: uuid */
+            parent_post_id?: string;
+            body_html: string;
+            deleted: boolean;
+            author?: components["schemas"]["ForumAuthor"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            can_edit: boolean;
+            can_delete: boolean;
+        };
+        ForumPostList: {
+            items: components["schemas"]["ForumPost"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        CreateForumPostRequest: {
+            body_html: string;
+            /**
+             * Format: uuid
+             * @description A reply of this discussion that is not itself an answer.
+             */
+            parent_post_id?: string;
+        };
+        UpdateForumPostRequest: {
+            body_html: string;
+        };
+        /** @enum {string} */
+        ChoiceShowResults: "never" | "after_answer" | "after_close" | "always";
+        ChoiceOptionInput: {
+            label: string;
+            max_answers?: number | null;
+        };
+        ChoiceOptionUpsert: {
+            /** Format: uuid */
+            id?: string;
+            label: string;
+            max_answers?: number | null;
+        };
+        ChoiceRespondent: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            /** @description Absent when the user hides it from the caller. */
+            email?: string;
+            avatar_url?: string;
+            /** Format: date-time */
+            responded_at: string;
+        };
+        ChoiceOption: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            max_answers?: number | null;
+            position: number;
+            is_full: boolean;
+            remaining_slots?: number | null;
+            response_count?: number | null;
+            respondents?: components["schemas"]["ChoiceRespondent"][];
+        };
+        Choice: {
+            activity: components["schemas"]["Activity"];
+            allow_update: boolean;
+            allow_multiple: boolean;
+            show_results: components["schemas"]["ChoiceShowResults"];
+            show_names: boolean;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+            options: components["schemas"]["ChoiceOption"][];
+            my_option_ids: string[];
+            /** @description Number of distinct respondents; null when results are hidden. */
+            total_responses?: number | null;
+            results_visible: boolean;
+            is_open: boolean;
+            can_respond: boolean;
+            can_manage: boolean;
+        };
+        CreateChoiceRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /** @default true */
+            allow_update: boolean;
+            /** @default false */
+            allow_multiple: boolean;
+            show_results?: components["schemas"]["ChoiceShowResults"];
+            /** @default false */
+            show_names: boolean;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+            options: components["schemas"]["ChoiceOptionInput"][];
+        };
+        /** @description Omitted fields are left unchanged. `open_at` and `close_at` are cleared with null. */
+        UpdateChoiceRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            allow_update?: boolean;
+            allow_multiple?: boolean;
+            show_results?: components["schemas"]["ChoiceShowResults"];
+            show_names?: boolean;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+            options?: components["schemas"]["ChoiceOptionUpsert"][];
+        };
+        SubmitChoiceResponseRequest: {
+            option_ids: string[];
+        };
+        /** @enum {string} */
+        AttendanceStatus: "present" | "late" | "excused" | "absent";
+        AttendanceActivity: {
+            activity: components["schemas"]["Activity"];
+            can_manage: boolean;
+        };
+        CreateAttendanceRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+        };
+        UpdateAttendanceRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+        };
+        AttendanceRecord: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            session_id: string;
+            /** Format: uuid */
+            user_id: string;
+            status: components["schemas"]["AttendanceStatus"];
+            remarks: string;
+            /** Format: uuid */
+            marked_by: string;
+            /** Format: date-time */
+            marked_at: string;
+            self_marked: boolean;
+        };
+        AttendanceSessionCounts: {
+            present: number;
+            late: number;
+            excused: number;
+            absent: number;
+            total_marked: number;
+        };
+        AttendanceSession: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            title: string;
+            description: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            allow_self_mark: boolean;
+            requires_code: boolean;
+            /** @description Only populated for callers with `activity:manage`. */
+            self_mark_code?: string | null;
+            is_open_for_self_mark: boolean;
+            my_record?: components["schemas"]["AttendanceRecord"];
+            counts?: components["schemas"]["AttendanceSessionCounts"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AttendanceSessionList: {
+            items: components["schemas"]["AttendanceSession"][];
+            can_manage: boolean;
+        };
+        CreateAttendanceSessionRequest: {
+            title?: string;
+            description?: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @default false */
+            allow_self_mark: boolean;
+            self_mark_code?: string | null;
+        };
+        /** @description Omitted fields are left unchanged. `self_mark_code` is cleared with null. */
+        UpdateAttendanceSessionRequest: {
+            title?: string;
+            description?: string;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string;
+            allow_self_mark?: boolean;
+            self_mark_code?: string | null;
+        };
+        AttendanceRosterEntry: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            username: string;
+            /** @description Absent when the user hides it from the caller. */
+            email?: string;
+            avatar_url?: string;
+            status?: components["schemas"]["AttendanceStatus"];
+            remarks: string;
+            /** Format: uuid */
+            marked_by?: string | null;
+            /** Format: date-time */
+            marked_at?: string | null;
+            self_marked: boolean;
+        };
+        AttendanceSessionRecords: {
+            session: components["schemas"]["AttendanceSession"];
+            items: components["schemas"]["AttendanceRosterEntry"][];
+        };
+        PutAttendanceRecordItem: {
+            /** Format: uuid */
+            user_id: string;
+            status: components["schemas"]["AttendanceStatus"];
+            remarks?: string;
+        };
+        PutAttendanceRecordsRequest: {
+            records: components["schemas"]["PutAttendanceRecordItem"][];
+        };
+        SelfMarkAttendanceRequest: {
+            code?: string;
+        };
+        AttendanceStudentSummary: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            username: string;
+            /** @description Absent when the user hides it from the caller. */
+            email?: string;
+            avatar_url?: string;
+            present_count: number;
+            late_count: number;
+            excused_count: number;
+            absent_count: number;
+            unmarked_count: number;
+            /** Format: double */
+            attendance_rate: number;
+        };
+        AttendanceSummary: {
+            /** Format: uuid */
+            activity_id: string;
+            total_sessions: number;
+            can_manage: boolean;
+            students: components["schemas"]["AttendanceStudentSummary"][];
+        };
+        PortalAnnouncement: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            body_html: string;
+            published: boolean;
+            pinned: boolean;
+            /**
+             * Format: date-time
+             * @description When the item was first published.
+             */
+            published_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PortalAnnouncementList: {
+            items: components["schemas"]["PortalAnnouncement"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        /** @description `published` defaults to true and `pinned` to false. */
+        CreatePortalAnnouncementRequest: {
+            title: string;
+            body_html: string;
+            published?: boolean;
+            pinned?: boolean;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdatePortalAnnouncementRequest: {
+            title?: string;
+            body_html?: string;
+            published?: boolean;
+            pinned?: boolean;
+        };
+        PortalAgendaItem: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            description: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string;
+            location: string;
+            published: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PortalAgendaItemList: {
+            items: components["schemas"]["PortalAgendaItem"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        /** @description `published` defaults to true. `ends_at` must not be before `starts_at`. */
+        CreatePortalAgendaItemRequest: {
+            title: string;
+            description?: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string;
+            location?: string;
+            published?: boolean;
+        };
+        /** @description Omitted fields are left unchanged. `ends_at` is removed with null. */
+        UpdatePortalAgendaItemRequest: {
+            title?: string;
+            description?: string;
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            location?: string;
+            published?: boolean;
+        };
         /** @enum {string} */
         ResourceType: "file" | "url";
         /** @enum {string} */
@@ -2552,13 +4014,89 @@ export interface components {
             position: number;
             is_visible: boolean;
             resource?: components["schemas"]["ActivityResource"];
+            text_media?: components["schemas"]["ActivityTextMedia"];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
         };
+        ActivityTextMedia: {
+            /** @description Sanitized HTML rendered inline inside the course section. */
+            content_html: string;
+        };
+        FolderFile: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            original_filename: string;
+            content_type: string;
+            /** Format: int64 */
+            size_bytes: number;
+            position: number;
+            /** @description Short-lived signed download URL. */
+            download_url: string;
+            /** Format: date-time */
+            download_expires_at: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        FolderFileList: {
+            items: components["schemas"]["FolderFile"][];
+        };
+        ReorderFolderFilesRequest: {
+            file_ids: string[];
+        };
+        BookChapter: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            title: string;
+            content_html: string;
+            is_subchapter: boolean;
+            position: number;
+            hidden: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BookChapterList: {
+            items: components["schemas"]["BookChapter"][];
+        };
+        CreateBookChapterRequest: {
+            title: string;
+            content_html?: string;
+            /** @default false */
+            is_subchapter: boolean;
+            /** @default false */
+            hidden: boolean;
+        };
+        UpdateBookChapterRequest: {
+            title?: string;
+            content_html?: string;
+            is_subchapter?: boolean;
+            hidden?: boolean;
+        };
+        ReorderBookChaptersRequest: {
+            chapter_ids: string[];
+        };
+        CourseMediaUpload: {
+            /** Format: uuid */
+            id: string;
+            /** @description Permanent relative URL (`/api/v1/course-media/{uuid}.{ext}`). */
+            url: string;
+            content_type: string;
+            /** Format: int64 */
+            file_size: number;
+            width: number;
+            height: number;
+        };
         ActivityDetail: components["schemas"]["Activity"] & {
             page?: components["schemas"]["ActivityPage"];
+            folder_files?: components["schemas"]["FolderFile"][];
+            book_chapters?: components["schemas"]["BookChapter"][];
             /** @description For `file` resources: a signed URL, relative to the API server when it starts with `/`. */
             download_url?: string;
             /** Format: date-time */
@@ -2567,10 +4105,10 @@ export interface components {
         ActivityList: {
             items: components["schemas"]["Activity"][];
         };
-        /** @description A `resource` requires `external_url` and takes no page fields; a `page` takes no `external_url`. */
+        /** @description A `resource` requires `external_url` and takes no page fields; a `page` takes no `external_url`; `text_media` stores sanitized HTML `body`; `folder` and `book` take only title, summary, and visibility. */
         CreateActivityRequest: {
             /** @enum {string} */
-            kind: "page" | "resource";
+            kind: "page" | "resource" | "text_media" | "folder" | "book";
             title: string;
             summary?: string;
             /** @default true */
@@ -5009,6 +6547,116 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    uploadCourseImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadCourseImageRequest"];
+            };
+        };
+        responses: {
+            /** @description Course cover image stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseImageUploadResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteCourseImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Course cover image removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCourseImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The course cover image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCourseTags: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Up to 10 matching course tag suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseTagList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     createSection: {
         parameters: {
             query?: never;
@@ -5401,6 +7049,78 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    listActivityModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available activity modules with per-user star state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityModuleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    starActivityModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical module type key registered in the Activity Registry (e.g. `assignment`, `quiz`, `file`, `page`, `url`). */
+                moduleType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Module starred */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    unstarActivityModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical module type key registered in the Activity Registry (e.g. `assignment`, `quiz`, `file`, `page`, `url`). */
+                moduleType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Module unstarred, or was not starred */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     listActivities: {
         parameters: {
             query?: never;
@@ -5598,6 +7318,363 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadCourseMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Inline course media uploaded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseMediaUpload"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCourseMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                filename: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The course media image */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listFolderFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Files of the folder in display order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderFileList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadFolderFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Uploaded folder files */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderFileList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteFolderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Folder file deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderFolderFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderFolderFilesRequest"];
+            };
+        };
+        responses: {
+            /** @description Folder files in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderFileList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    downloadFolderZip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Streamed ZIP archive of all folder files */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listBookChapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Book chapters in display order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChapterList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createBookChapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBookChapterRequest"];
+            };
+        };
+        responses: {
+            /** @description Book chapter created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChapter"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteBookChapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                chapterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Book chapter deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateBookChapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                chapterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBookChapterRequest"];
+            };
+        };
+        responses: {
+            /** @description Book chapter updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChapter"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderBookChapters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderBookChaptersRequest"];
+            };
+        };
+        responses: {
+            /** @description Book chapters in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookChapterList"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -6986,6 +9063,1142 @@ export interface operations {
                 };
             };
             429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createForum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateForumRequest"];
+            };
+        };
+        responses: {
+            /** @description Add a forum */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forum"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getForum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get a forum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forum"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateForum: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateForumRequest"];
+            };
+        };
+        responses: {
+            /** @description Update a forum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forum"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listForumThreads: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the discussions of a forum */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumThreadList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createForumThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateForumThreadRequest"];
+            };
+        };
+        responses: {
+            /** @description Start a discussion */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumThread"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    issueForumTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get a ticket for the forum socket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealtimeTicket"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getForumThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Get a discussion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumThread"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteForumThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a discussion */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateForumThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateForumThreadRequest"];
+            };
+        };
+        responses: {
+            /** @description Update a discussion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumThread"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listForumPosts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the replies of a discussion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumPostList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createForumPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateForumPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Reply to a discussion */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumPost"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteForumPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a reply */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateForumPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateForumPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Edit a reply */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForumPost"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Choice created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Choice detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateChoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description Choice updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    submitChoiceResponse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitChoiceResponseRequest"];
+            };
+        };
+        responses: {
+            /** @description Choice with updated response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Choice"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportChoiceCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Choice responses CSV */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance activity created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceActivity"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance activity detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceActivity"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance activity updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceActivity"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listAttendanceSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance sessions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSessionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createAttendanceSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAttendanceSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance session created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAttendanceSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance session detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteAttendanceSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAttendanceSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAttendanceSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance session updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listAttendanceSessionRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session roll-call roster */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSessionRecords"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    putAttendanceSessionRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutAttendanceRecordsRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated session roll-call roster */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSessionRecords"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    selfMarkAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SelfMarkAttendanceRequest"];
+            };
+        };
+        responses: {
+            /** @description Attendance recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceRecord"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAttendanceSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportAttendanceCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attendance summary CSV */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPortalAnnouncements: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                /** @description Add drafts; `system:manage` only. */
+                include_unpublished?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List portal announcements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAnnouncementList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createPortalAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePortalAnnouncementRequest"];
+            };
+        };
+        responses: {
+            /** @description Create a portal announcement */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAnnouncement"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deletePortalAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a portal announcement */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updatePortalAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePortalAnnouncementRequest"];
+            };
+        };
+        responses: {
+            /** @description Update a portal announcement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAnnouncement"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listPortalAgendaItems: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                /** @description Add drafts; `system:manage` only. */
+                include_unpublished?: boolean;
+                /** @description Leave out the items that are over. */
+                upcoming?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List portal agenda items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgendaItemList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createPortalAgendaItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePortalAgendaItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Create a portal agenda item */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgendaItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deletePortalAgendaItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delete a portal agenda item */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updatePortalAgendaItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePortalAgendaItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Update a portal agenda item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgendaItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

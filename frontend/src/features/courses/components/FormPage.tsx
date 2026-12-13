@@ -24,6 +24,7 @@ export interface FormPageProps {
   readonly errorByCode?: Readonly<Record<string, string>>
   /** Saves the form and resolves with the path to show next. */
   readonly onSubmit: () => Promise<string>
+  readonly afterCard?: ReactNode
   readonly children: (fieldErrors: Readonly<Record<string, string>>) => ReactNode
 }
 
@@ -42,6 +43,7 @@ export function FormPage({
   errorByStatus,
   errorByCode,
   onSubmit,
+  afterCard,
   children,
 }: FormPageProps) {
   const { t, locale } = useI18n()
@@ -74,6 +76,7 @@ export function FormPage({
       onLeave={navigation.leave}
       isDirty={isDirty}
       width={width}
+      afterCard={afterCard}
       actions={{
         formId,
         submitLabel,

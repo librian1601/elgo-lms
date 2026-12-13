@@ -210,6 +210,87 @@ func TestConnectionLimitPerUser(t *testing.T) {
 	})
 }
 
+func TestConnectionLimitIsolatedByNamespace(t *testing.T) {
+	t.Parallel()
+	hub := NewHub(NewInMemoryBroker(), discard, Options{MaxConnectionsPerUser: 2})
+	t.Cleanup(func() {
+		if err := hub.Close(context.Background()); err != nil {
+			t.Errorf("close hub: %v", err)
+		}
+	})
+	forumHandler, err := NewHandler(hub, HandlerConfig{
+		AllowedOrigin: testOrigin, Namespace: "forum", Rooms: roomRules{}, Tokens: fakeAuth{},
+	})
+	if err != nil {
+		t.Fatalf("NewHandler(forum): %v", err)
+	}
+	quizHandler, err := NewHandler(hub, HandlerConfig{
+		AllowedOrigin: testOrigin, Namespace: "quiz", Rooms: roomRules{}, Tokens: fakeAuth{},
+	})
+	if err != nil {
+		t.Fatalf("NewHandler(quiz): %v", err)
+	}
+	mux := http.NewServeMux()
+	mux.Handle("/ws/forum", forumHandler)
+	mux.Handle("/ws/quiz", quizHandler)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	userID := uuid.New()
+	forumURL := server.URL + "/ws/forum?room=forum:a"
+	quizURL := server.URL + "/ws/quiz?room=attempt:a"
+
+	forum1, status, err := dial(t, forumURL, bearer(userID))
+	if err != nil || status != http.StatusSwitchingProtocols {
+		t.Fatalf("forum 1: status=%d err=%v", status, err)
+	}
+	expect(t, forum1, TypeConnected)
+	forum2, status, err := dial(t, forumURL, bearer(userID))
+	if err != nil || status != http.StatusSwitchingProtocols {
+		t.Fatalf("forum 2: status=%d err=%v", status, err)
+	}
+	expect(t, forum2, TypeConnected)
+
+	// Forum quota is now full for this user.
+	if _, conflictStatus, dialErr := dial(t, forumURL, bearer(userID)); conflictStatus != http.StatusConflict {
+		t.Fatalf("forum 3: status=%d err=%v, want 409", conflictStatus, dialErr)
+	}
+
+	// Quiz quota for the exact same user is completely independent and still accepts connections.
+	quiz1, quizStatus1, err := dial(t, quizURL, bearer(userID))
+	if err != nil || quizStatus1 != http.StatusSwitchingProtocols {
+		t.Fatalf("quiz 1 with full forum quota: status=%d err=%v", quizStatus1, err)
+	}
+	expect(t, quiz1, TypeConnected)
+	quiz2, quizStatus2, err := dial(t, quizURL, bearer(userID))
+	if err != nil || quizStatus2 != http.StatusSwitchingProtocols {
+		t.Fatalf("quiz 2 with full forum quota: status=%d err=%v", quizStatus2, err)
+	}
+	expect(t, quiz2, TypeConnected)
+
+	// Quiz enforces its own quota independently.
+	if _, conflictStatus, dialErr := dial(t, quizURL, bearer(userID)); conflictStatus != http.StatusConflict {
+		t.Fatalf("quiz 3: status=%d err=%v, want 409", conflictStatus, dialErr)
+	}
+
+	// Releasing a forum slot frees forum without disturbing quiz quota.
+	if closeErr := forum1.CloseNow(); closeErr != nil {
+		t.Fatalf("close forum1: %v", closeErr)
+	}
+	eventually(t, func() bool { return hub.ConnectionCount("forum:a") == 1 })
+	if _, conflictStatus, dialErr := dial(t, quizURL, bearer(userID)); conflictStatus != http.StatusConflict {
+		t.Fatalf("quiz still at quota after forum close: status=%d err=%v, want 409", conflictStatus, dialErr)
+	}
+	eventually(t, func() bool {
+		conn, _, retryErr := dial(t, forumURL, bearer(userID))
+		if retryErr != nil {
+			return false
+		}
+		expect(t, conn, TypeConnected)
+		return true
+	})
+}
+
 func TestNewHandlerRejectsUnsafeConfig(t *testing.T) {
 	t.Parallel()
 	hub := NewHub(NewInMemoryBroker(), discard, Options{})

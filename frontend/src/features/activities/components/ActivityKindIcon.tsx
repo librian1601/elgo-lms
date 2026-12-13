@@ -1,4 +1,16 @@
-import { BookOpenText, ClipboardList, FileText, Link2, ListChecks } from 'lucide-react'
+import {
+  BookMarked,
+  BookOpenText,
+  CalendarCheck2,
+  ClipboardList,
+  FileImage,
+  FileText,
+  FolderOpen,
+  Link2,
+  ListChecks,
+  MessagesSquare,
+  Vote,
+} from 'lucide-react'
 import { cn } from '../../../components/ui/cn.ts'
 import type { Activity, ActivityKind } from '../types.ts'
 
@@ -15,6 +27,12 @@ const TINT_CLASSES: Readonly<Record<ActivityKind, string>> = {
   resource: 'bg-activity-resource-bg text-activity-resource-fg',
   assignment: 'bg-activity-assignment-bg text-activity-assignment-fg',
   quiz: 'bg-activity-quiz-bg text-activity-quiz-fg',
+  text_media: 'bg-activity-text-media-bg text-activity-text-media-fg',
+  folder: 'bg-activity-folder-bg text-activity-folder-fg',
+  book: 'bg-activity-book-bg text-activity-book-fg',
+  forum: 'bg-activity-forum-bg text-activity-forum-fg',
+  choice: 'bg-activity-choice-bg text-activity-choice-fg',
+  attendance: 'bg-activity-attendance-bg text-activity-attendance-fg',
 }
 
 const BOX_SIZE_CLASSES: Readonly<Record<ActivityIconSize, string>> = {
@@ -36,9 +54,21 @@ export function ActivityKindIcon({ activity, size = 'md', className }: ActivityK
         ? ListChecks
         : activity.kind === 'page'
           ? BookOpenText
-          : activity.resource?.resource_type === 'url'
-            ? Link2
-            : FileText
+          : activity.kind === 'text_media'
+            ? FileImage
+            : activity.kind === 'folder'
+              ? FolderOpen
+              : activity.kind === 'book'
+                ? BookMarked
+                : activity.kind === 'forum'
+                  ? MessagesSquare
+                  : activity.kind === 'choice'
+                    ? Vote
+                    : activity.kind === 'attendance'
+                      ? CalendarCheck2
+                      : activity.resource?.resource_type === 'url'
+                        ? Link2
+                        : FileText
 
   return (
     <span

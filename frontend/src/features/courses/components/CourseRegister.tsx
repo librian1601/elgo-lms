@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { StatusIndicator } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { Course } from '../types.ts'
+import { plainTextSummary } from '../utils/courseDraft.ts'
 import { getCourseStatusMeta } from '../utils/format.ts'
 
 export interface CourseRegisterProps {
@@ -25,6 +26,7 @@ export function CourseRegister({
       {courses.map((course) => {
         const status = getCourseStatusMeta(course.status, locale)
         const category = categoryNames.get(course.category_id)
+        const excerpt = plainTextSummary(course.summary)
         return (
           <li
             key={course.id}
@@ -45,14 +47,17 @@ export function CourseRegister({
                   {course.title}
                 </Link>
               </Heading>
-              {course.summary !== '' && (
+              {excerpt !== '' && (
                 <p className="line-clamp-2 max-w-prose text-sm break-words text-text-muted">
-                  {course.summary}
+                  {excerpt}
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-muted">
                 {category !== undefined && <span className="break-words">{category}</span>}
                 {showStatus && <StatusIndicator label={status.label} tone={status.tone} />}
+                {showStatus && !course.visible && (
+                  <StatusIndicator label={t('course.hiddenBadge')} tone="neutral" variant="quiet" />
+                )}
                 {course.self_enrol_enabled && course.status === 'published' && (
                   <span>{t('course.selfEnrol.title')}</span>
                 )}

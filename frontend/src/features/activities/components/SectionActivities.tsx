@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
+import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { Button, StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
@@ -26,6 +27,8 @@ export interface SectionActivitiesProps {
   /** In position order. */
   readonly activities: readonly Activity[]
   readonly canManage: boolean
+  /** Opens the Activity & Resource Chooser modal for this section (only when Edit Mode is ON). */
+  readonly onAddActivity?: () => void
 }
 
 /** The activities of one section, and for teachers the tools to arrange them. */
@@ -35,6 +38,7 @@ export function SectionActivities({
   sectionTitle,
   activities,
   canManage,
+  onAddActivity,
 }: SectionActivitiesProps) {
   const { t, locale } = useI18n()
   const { reorder } = useActivityMutations(courseId)
@@ -76,91 +80,146 @@ export function SectionActivities({
           aria-label={t('activity.listAria', { section: sectionTitle })}
           className="divide-y divide-border"
         >
-          {activities.map((activity, index) => (
-            <li
-              key={activity.id}
-              className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-sm px-2 py-2.5 transition-colors hover:bg-surface-muted/70"
-            >
-              <ActivityKindIcon activity={activity} size="md" />
-              <div className="min-w-0 flex-1 basis-40">
-                <Link
-                  to={activityRoute(activity)}
-                  className="rounded-sm text-sm font-medium wrap-anywhere text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-base"
+          {activities.map((activity, index) => {
+            const controls = canManage ? (
+              <div className="ms-auto flex items-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('activity.moveUp', { title: activity.title })}
+                  disabled={index === 0 || reorder.isPending}
+                  onClick={() => move(index, -1)}
                 >
-                  {activity.title}
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('activity.moveDown', { title: activity.title })}
+                  disabled={index === activities.length - 1 || reorder.isPending}
+                  onClick={() => move(index, 1)}
+                >
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                </Button>
+                <Link
+                  to={
+                    activity.kind === 'quiz'
+                      ? editQuizRoute(activity.course_id, activity.id)
+                      : editActivityRoute(activity)
+                  }
+                  state={returnTo}
+                  aria-label={
+                    activity.kind === 'text_media'
+                      ? t('activity.textMedia.editBlockAria', { title: activity.title })
+                      : t('activity.editAria', { title: activity.title })
+                  }
+                  className={buttonClassName('ghost', 'sm')}
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
-                <p className="flex flex-wrap items-center gap-x-3 text-xs text-text-muted">
-                  <span>{activityKindLabel(activity, locale)}</span>
-                  {activity.resource?.file_size !== undefined && (
-                    <span className="font-mono tabular-nums">
-                      {formatBytes(activity.resource.file_size, locale)}
-                    </span>
-                  )}
-                  {!activity.is_visible && (
-                    <StatusIndicator
-                      label={t('course.sections.hiddenBadge')}
-                    />
-                  )}
-                </p>
+                <Button
+                  variant="ghost-danger"
+                  size="sm"
+                  aria-label={t('activity.deleteAria', { title: activity.title })}
+                  onClick={() => setDeleting(activity)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
               </div>
-              {canManage && (
-                <div className="ms-auto flex items-center">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t('activity.moveUp', { title: activity.title })}
-                    disabled={index === 0 || reorder.isPending}
-                    onClick={() => move(index, -1)}
-                  >
-                    <ChevronUp className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t('activity.moveDown', { title: activity.title })}
-                    disabled={index === activities.length - 1 || reorder.isPending}
-                    onClick={() => move(index, 1)}
-                  >
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  </Button>
+            ) : null
+
+            if (activity.kind === 'text_media') {
+              const inlineHtml = activity.text_media?.content_html ?? ''
+              return (
+                <li
+                  key={activity.id}
+                  id={`activity-${activity.id}`}
+                  className="space-y-2 py-3.5"
+                >
+                  {(canManage || !activity.is_visible) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canManage && (
+                        <>
+                          <ActivityKindIcon activity={activity} size="sm" />
+                          <span className="min-w-0 truncate text-xs font-medium text-text-muted">
+                            {activity.title}
+                          </span>
+                        </>
+                      )}
+                      {!activity.is_visible && (
+                        <StatusIndicator label={t('course.sections.hiddenBadge')} />
+                      )}
+                      {controls}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    {inlineHtml.trim() === '' ? (
+                      <p className="text-sm text-text-muted">{t('activity.textMedia.empty')}</p>
+                    ) : (
+                      <SafeContent content={inlineHtml} format="html" />
+                    )}
+                  </div>
+                </li>
+              )
+            }
+
+            return (
+              <li
+                key={activity.id}
+                id={`activity-${activity.id}`}
+                className="-mx-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-sm px-2 py-2.5 transition-colors hover:bg-surface-muted/70"
+              >
+                <ActivityKindIcon activity={activity} size="md" />
+                <div className="min-w-0 flex-1 basis-40">
                   <Link
-                    to={
-                      activity.kind === 'quiz'
-                        ? editQuizRoute(activity.course_id, activity.id)
-                        : editActivityRoute(activity)
-                    }
-                    state={returnTo}
-                    aria-label={t('activity.editAria', { title: activity.title })}
-                    className={buttonClassName('ghost', 'sm')}
+                    to={activityRoute(activity)}
+                    className="rounded-sm text-sm font-medium wrap-anywhere text-foreground underline-offset-4 hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-base"
                   >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    {activity.title}
                   </Link>
-                  <Button
-                    variant="ghost-danger"
-                    size="sm"
-                    aria-label={t('activity.deleteAria', { title: activity.title })}
-                    onClick={() => setDeleting(activity)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
+                  <p className="flex flex-wrap items-center gap-x-3 text-xs text-text-muted">
+                    <span>{activityKindLabel(activity, locale)}</span>
+                    {activity.resource?.file_size !== undefined && (
+                      <span className="font-mono tabular-nums">
+                        {formatBytes(activity.resource.file_size, locale)}
+                      </span>
+                    )}
+                    {!activity.is_visible && (
+                      <StatusIndicator label={t('course.sections.hiddenBadge')} />
+                    )}
+                  </p>
                 </div>
-              )}
-            </li>
-          ))}
+                {controls}
+              </li>
+            )
+          })}
         </ul>
       )}
 
       {canManage && (
         <div className={activities.length > 0 ? 'border-t border-border pt-2' : undefined}>
-          <Link
-            to={newActivityRoute(courseId, sectionId)}
-            state={returnTo}
-            className={buttonClassName('ghost', 'sm', '-ms-2.5')}
-            aria-label={t('activity.addAria', { section: sectionTitle })}
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t('activity.addAction')}</span>
-          </Link>
+          {onAddActivity !== undefined ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ms-2.5 text-primary hover:text-primary-hover"
+              aria-label={t('activity.addAria', { section: sectionTitle })}
+              onClick={onAddActivity}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('activity.addAction')}</span>
+            </Button>
+          ) : (
+            <Link
+              to={newActivityRoute(courseId, sectionId)}
+              state={returnTo}
+              className={buttonClassName('ghost', 'sm', '-ms-2.5')}
+              aria-label={t('activity.addAria', { section: sectionTitle })}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t('activity.addAction')}</span>
+            </Link>
+          )}
         </div>
       )}
 

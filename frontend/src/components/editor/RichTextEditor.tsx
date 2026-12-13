@@ -26,6 +26,8 @@ export function RichTextEditor({
   hint,
   error,
   disabled = false,
+  onImageUpload,
+  imageMaxBytes,
 }: RichTextEditorProps) {
   const generatedId = useId()
   const fieldId = id ?? generatedId
@@ -51,6 +53,8 @@ export function RichTextEditor({
           invalid={errorId !== undefined}
           disabled={disabled}
           placeholder={placeholder ?? ''}
+          onImageUpload={onImageUpload}
+          imageMaxBytes={imageMaxBytes}
         />
       </Suspense>
       {hintId !== undefined && errorId === undefined && (

@@ -49,6 +49,9 @@ type RoomResolver interface {
 type HandlerConfig struct {
 	// AllowedOrigin is the one browser origin accepted, e.g. cfg.FrontendOrigin.
 	AllowedOrigin string
+	// Namespace isolates MaxConnectionsPerUser across independent channels
+	// sharing one Hub (for example "quiz" vs "forum"). Empty uses "default".
+	Namespace string
 	// Exactly one of Rooms and Resolver is required. With Rooms, clients list the
 	// rooms in the query string; with Resolver, the server picks them.
 	Rooms    RoomAuthorizer
@@ -78,6 +81,7 @@ func NewHandler(hub *Hub, cfg HandlerConfig) (http.Handler, error) {
 	if cfg.Tokens == nil && cfg.Tickets == nil {
 		return nil, errors.New("realtime.NewHandler: Tokens or Tickets is required")
 	}
+	cfg.Namespace = normalizeNamespace(strings.TrimSpace(cfg.Namespace))
 	return &handler{hub: hub, cfg: cfg, logger: hub.logger}, nil
 }
 
@@ -112,14 +116,14 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err = h.hub.reserve(userID); errors.Is(err, ErrClosed) {
+	if err = h.hub.reserve(userID, h.cfg.Namespace); errors.Is(err, ErrClosed) {
 		http.Error(w, "server shutting down", http.StatusServiceUnavailable)
 		return
 	} else if err != nil {
 		fail(w, r, err)
 		return
 	}
-	defer h.hub.release(userID)
+	defer h.hub.release(userID, h.cfg.Namespace)
 
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		Subprotocols: []string{Subprotocol},

@@ -4,6 +4,7 @@ import { cohortsIdMessages } from './cohorts.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
 import { installerIdMessages } from './installer.id.ts'
+import { portalIdMessages } from './portal.id.ts'
 import { quizzesIdMessages } from './quizzes.id.ts'
 
 export const idMessages = {
@@ -14,6 +15,7 @@ export const idMessages = {
   ...installerIdMessages,
   ...accountsIdMessages,
   ...cohortsIdMessages,
+  ...portalIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',
@@ -36,6 +38,21 @@ export const idMessages = {
   'editor.linkApply': 'Pasang tautan',
   'editor.linkRemove': 'Hapus tautan',
   'editor.linkInvalid': 'Gunakan alamat web http/https atau alamat email.',
+  'editor.image': 'Sisipkan gambar',
+  'editor.imageChoose': 'Pilih gambar',
+  'editor.imageDrop': 'Seret gambar PNG, JPEG, atau WebP ke sini, atau pilih berkas.',
+  'editor.imageHint': 'Hanya PNG, JPEG, atau WebP (maks. {max}). Format SVG ditolak demi keamanan.',
+  'editor.imageAlt': 'Teks alternatif (opsional)',
+  'editor.imageAltPlaceholder': 'Jelaskan isi gambar untuk pembaca layar…',
+  'editor.imageInsert': 'Sisipkan',
+  'editor.imageUploading': 'Mengunggah gambar…',
+  'editor.imageSvgRejected':
+    'Format SVG tidak diizinkan demi keamanan. Gunakan gambar PNG, JPEG, atau WebP.',
+  'editor.imageTypeRejected': 'Hanya gambar PNG, JPEG, atau WebP yang dapat disisipkan.',
+  'editor.imageTooLarge': 'Ukuran gambar melebihi batas {max}.',
+  'editor.imageUploadFailed': 'Gambar gagal diunggah. Periksa berkas dan coba lagi.',
+  'editor.imageRemoveAria': 'Hapus gambar',
+  'editor.imageAltMissing': 'Gambar disisipkan',
   // Common
   'common.save': 'Simpan',
   'common.saveChanges': 'Simpan perubahan',
@@ -199,6 +216,7 @@ export const idMessages = {
   'home.editModeSubtitle': 'Akses cepat untuk mengelola tampilan, bahasa, dan konten beranda portal.',
   'home.editModeThemeShortcut': 'Identitas & Tema',
   'home.editModeSiteShortcut': 'Bahasa & Situs',
+  'home.editModePortalShortcut': 'Pengumuman & Agenda',
   'home.editModeManageAnnouncements': 'Kelola pengumuman',
   'home.editModeManageAgenda': 'Kelola agenda',
   'home.editModeComingSoonHint':

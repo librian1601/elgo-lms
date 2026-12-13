@@ -37,16 +37,20 @@ type Dependencies struct {
 	Cache      Cache
 	Authorizer Authorizer
 	Publisher  Publisher
+	Portal     PortalStore
 	Logger     *slog.Logger
 }
 
-// Service reads, validates, caches and saves the site settings.
+// Service reads, validates, caches and saves the site settings, and manages the
+// public portal content.
 type Service struct {
 	store      Store
 	cache      Cache
 	authorizer Authorizer
 	publisher  Publisher
+	portal     PortalStore
 	logger     *slog.Logger
+	now        func() time.Time
 }
 
 // NewService constructs a Service.
@@ -60,7 +64,9 @@ func NewService(deps Dependencies) *Service {
 		cache:      deps.Cache,
 		authorizer: deps.Authorizer,
 		publisher:  deps.Publisher,
+		portal:     deps.Portal,
 		logger:     logger,
+		now:        time.Now,
 	}
 }
 

@@ -4,6 +4,7 @@ import { cohortsEnMessages } from './cohorts.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
 import { installerEnMessages } from './installer.en.ts'
+import { portalEnMessages } from './portal.en.ts'
 import { quizzesEnMessages } from './quizzes.en.ts'
 import type { TranslationDictionary } from './id.ts'
 
@@ -15,6 +16,7 @@ export const enMessages: TranslationDictionary = {
   ...installerEnMessages,
   ...accountsEnMessages,
   ...cohortsEnMessages,
+  ...portalEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',
@@ -37,6 +39,21 @@ export const enMessages: TranslationDictionary = {
   'editor.linkApply': 'Apply link',
   'editor.linkRemove': 'Remove link',
   'editor.linkInvalid': 'Use an http or https web address, or an email address.',
+  'editor.image': 'Insert image',
+  'editor.imageChoose': 'Choose image',
+  'editor.imageDrop': 'Drop a PNG, JPEG, or WebP image here, or browse your files.',
+  'editor.imageHint': 'PNG, JPEG, or WebP only (up to {max}). SVG files are blocked for security.',
+  'editor.imageAlt': 'Alternative text (optional)',
+  'editor.imageAltPlaceholder': 'Describe the image for screen readers…',
+  'editor.imageInsert': 'Insert image',
+  'editor.imageUploading': 'Uploading image…',
+  'editor.imageSvgRejected':
+    'SVG files are not allowed for security reasons. Please use PNG, JPEG, or WebP.',
+  'editor.imageTypeRejected': 'Only PNG, JPEG, or WebP images can be inserted.',
+  'editor.imageTooLarge': 'Image exceeds the {max} size limit.',
+  'editor.imageUploadFailed': 'Could not upload the image. Check the file and try again.',
+  'editor.imageRemoveAria': 'Remove image',
+  'editor.imageAltMissing': 'Embedded image',
   // Common
   'common.save': 'Save',
   'common.saveChanges': 'Save changes',
@@ -201,6 +218,7 @@ export const enMessages: TranslationDictionary = {
   'home.editModeSubtitle': 'Quick shortcuts to manage branding, language, and landing page content.',
   'home.editModeThemeShortcut': 'Identity & Theme',
   'home.editModeSiteShortcut': 'Language & Site',
+  'home.editModePortalShortcut': 'Announcements & Agenda',
   'home.editModeManageAnnouncements': 'Manage announcements',
   'home.editModeManageAgenda': 'Manage agenda',
   'home.editModeComingSoonHint':

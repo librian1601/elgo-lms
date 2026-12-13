@@ -26,6 +26,53 @@ type Activity struct {
 	DeletedAt *time.Time `json:"deleted_at"`
 }
 
+type ActivityBookChapter struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Title        string    `json:"title"`
+	ContentHtml  string    `json:"content_html"`
+	IsSubchapter bool      `json:"is_subchapter"`
+	Position     int32     `json:"position"`
+	Hidden       bool      `json:"hidden"`
+	Metadata     []byte    `json:"metadata"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type ActivityChoice struct {
+	ActivityID    uuid.UUID  `json:"activity_id"`
+	AllowUpdate   bool       `json:"allow_update"`
+	AllowMultiple bool       `json:"allow_multiple"`
+	ShowResults   string     `json:"show_results"`
+	ShowNames     bool       `json:"show_names"`
+	OpenAt        *time.Time `json:"open_at"`
+	CloseAt       *time.Time `json:"close_at"`
+	Metadata      []byte     `json:"metadata"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+type ActivityFolderFile struct {
+	ID               uuid.UUID `json:"id"`
+	ActivityID       uuid.UUID `json:"activity_id"`
+	StorageKey       string    `json:"storage_key"`
+	OriginalFilename string    `json:"original_filename"`
+	ContentType      string    `json:"content_type"`
+	SizeBytes        int64     `json:"size_bytes"`
+	Position         int32     `json:"position"`
+	Metadata         []byte    `json:"metadata"`
+	CreatedAt        time.Time `json:"created_at"`
+}
+
+type ActivityForum struct {
+	ActivityID          uuid.UUID `json:"activity_id"`
+	ForumType           string    `json:"forum_type"`
+	AllowStudentThreads bool      `json:"allow_student_threads"`
+	Metadata            []byte    `json:"metadata"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
 type ActivityPage struct {
 	ActivityID    uuid.UUID `json:"activity_id"`
 	ContentFormat string    `json:"content_format"`
@@ -42,6 +89,12 @@ type ActivityResource struct {
 	MimeType     *string   `json:"mime_type"`
 	FileSize     *int64    `json:"file_size"`
 	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type ActivityTextMedium struct {
+	ActivityID  uuid.UUID `json:"activity_id"`
+	ContentHtml string    `json:"content_html"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 type Assignment struct {
@@ -78,6 +131,32 @@ type AssignmentSubmission struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
+type AttendanceRecord struct {
+	ID         uuid.UUID `json:"id"`
+	SessionID  uuid.UUID `json:"session_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	Status     string    `json:"status"`
+	Remarks    string    `json:"remarks"`
+	MarkedBy   uuid.UUID `json:"marked_by"`
+	MarkedAt   time.Time `json:"marked_at"`
+	SelfMarked bool      `json:"self_marked"`
+}
+
+type AttendanceSession struct {
+	ID            uuid.UUID  `json:"id"`
+	ActivityID    uuid.UUID  `json:"activity_id"`
+	Title         string     `json:"title"`
+	Description   string     `json:"description"`
+	StartsAt      time.Time  `json:"starts_at"`
+	EndsAt        time.Time  `json:"ends_at"`
+	AllowSelfMark bool       `json:"allow_self_mark"`
+	SelfMarkCode  *string    `json:"self_mark_code"`
+	Metadata      []byte     `json:"metadata"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	DeletedAt     *time.Time `json:"deleted_at"`
+}
+
 type Capability struct {
 	ID          uuid.UUID `json:"id"`
 	Key         string    `json:"key"`
@@ -97,6 +176,23 @@ type Category struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	DeletedAt   *time.Time `json:"deleted_at"`
+}
+
+type ChoiceOption struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+	Label      string    `json:"label"`
+	MaxAnswers *int32    `json:"max_answers"`
+	Position   int32     `json:"position"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type ChoiceResponse struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+	OptionID   uuid.UUID `json:"option_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 type Cohort struct {
@@ -122,22 +218,39 @@ type CohortMember struct {
 }
 
 type Course struct {
-	ID               uuid.UUID  `json:"id"`
-	CategoryID       uuid.UUID  `json:"category_id"`
-	Code             string     `json:"code"`
-	Title            string     `json:"title"`
-	ShortName        string     `json:"short_name"`
-	Summary          string     `json:"summary"`
-	Status           string     `json:"status"`
-	Visibility       string     `json:"visibility"`
-	SelfEnrolEnabled bool       `json:"self_enrol_enabled"`
-	EnrollmentKey    *string    `json:"enrollment_key"`
-	MaxStudents      *int32     `json:"max_students"`
-	CreatedBy        uuid.UUID  `json:"created_by"`
-	Metadata         []byte     `json:"metadata"`
-	CreatedAt        time.Time  `json:"created_at"`
-	UpdatedAt        time.Time  `json:"updated_at"`
-	DeletedAt        *time.Time `json:"deleted_at"`
+	ID                       uuid.UUID  `json:"id"`
+	CategoryID               uuid.UUID  `json:"category_id"`
+	Code                     string     `json:"code"`
+	Title                    string     `json:"title"`
+	ShortName                string     `json:"short_name"`
+	Summary                  string     `json:"summary"`
+	Status                   string     `json:"status"`
+	Visibility               string     `json:"visibility"`
+	SelfEnrolEnabled         bool       `json:"self_enrol_enabled"`
+	EnrollmentKey            *string    `json:"enrollment_key"`
+	MaxStudents              *int32     `json:"max_students"`
+	CreatedBy                uuid.UUID  `json:"created_by"`
+	Metadata                 []byte     `json:"metadata"`
+	CreatedAt                time.Time  `json:"created_at"`
+	UpdatedAt                time.Time  `json:"updated_at"`
+	DeletedAt                *time.Time `json:"deleted_at"`
+	IDNumber                 *string    `json:"id_number"`
+	Visible                  bool       `json:"visible"`
+	StartDate                *time.Time `json:"start_date"`
+	EndDate                  *time.Time `json:"end_date"`
+	ImageStorageKey          *string    `json:"image_storage_key"`
+	CourseFormat             string     `json:"course_format"`
+	HiddenSections           string     `json:"hidden_sections"`
+	CourseLayout             string     `json:"course_layout"`
+	ForceLanguage            string     `json:"force_language"`
+	AnnouncementsCount       int32      `json:"announcements_count"`
+	ShowGrades               bool       `json:"show_grades"`
+	ShowActivityDates        bool       `json:"show_activity_dates"`
+	MaxUploadBytes           int64      `json:"max_upload_bytes"`
+	CompletionEnabled        bool       `json:"completion_enabled"`
+	ShowCompletionConditions bool       `json:"show_completion_conditions"`
+	GroupMode                string     `json:"group_mode"`
+	ForceGroupMode           bool       `json:"force_group_mode"`
 }
 
 type CourseCohortSync struct {
@@ -148,6 +261,20 @@ type CourseCohortSync struct {
 	CreatedBy *uuid.UUID `json:"created_by"`
 	Metadata  []byte     `json:"metadata"`
 	CreatedAt time.Time  `json:"created_at"`
+}
+
+type CourseMedium struct {
+	ID          uuid.UUID `json:"id"`
+	CourseID    uuid.UUID `json:"course_id"`
+	Filename    string    `json:"filename"`
+	StorageKey  string    `json:"storage_key"`
+	ContentType string    `json:"content_type"`
+	SizeBytes   int64     `json:"size_bytes"`
+	Width       int32     `json:"width"`
+	Height      int32     `json:"height"`
+	UploadedBy  uuid.UUID `json:"uploaded_by"`
+	Metadata    []byte    `json:"metadata"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 type CourseSection struct {
@@ -162,6 +289,21 @@ type CourseSection struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type CourseTag struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name"`
+	NameKey   string    `json:"name_key"`
+	Metadata  []byte    `json:"metadata"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type CourseTagAssignment struct {
+	CourseID  uuid.UUID `json:"course_id"`
+	TagID     uuid.UUID `json:"tag_id"`
+	Position  int16     `json:"position"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Enrollment struct {
 	ID           uuid.UUID  `json:"id"`
 	CourseID     uuid.UUID  `json:"course_id"`
@@ -174,6 +316,34 @@ type Enrollment struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
+}
+
+type ForumPost struct {
+	ID           uuid.UUID  `json:"id"`
+	ThreadID     uuid.UUID  `json:"thread_id"`
+	ParentPostID *uuid.UUID `json:"parent_post_id"`
+	AuthorID     uuid.UUID  `json:"author_id"`
+	BodyHtml     string     `json:"body_html"`
+	Metadata     []byte     `json:"metadata"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+	DeletedAt    *time.Time `json:"deleted_at"`
+}
+
+type ForumThread struct {
+	ID             uuid.UUID  `json:"id"`
+	ActivityID     uuid.UUID  `json:"activity_id"`
+	AuthorID       uuid.UUID  `json:"author_id"`
+	Title          string     `json:"title"`
+	BodyHtml       string     `json:"body_html"`
+	Pinned         bool       `json:"pinned"`
+	Locked         bool       `json:"locked"`
+	ReplyCount     int32      `json:"reply_count"`
+	LastActivityAt time.Time  `json:"last_activity_at"`
+	Metadata       []byte     `json:"metadata"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	DeletedAt      *time.Time `json:"deleted_at"`
 }
 
 type GradeCategory struct {
@@ -246,6 +416,35 @@ type InterestTag struct {
 	NameKey   string    `json:"name_key"`
 	Metadata  []byte    `json:"metadata"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type PortalAgendaItem struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	Metadata    []byte     `json:"metadata"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+}
+
+type PortalAnnouncement struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	BodyHtml    string     `json:"body_html"`
+	Published   bool       `json:"published"`
+	Pinned      bool       `json:"pinned"`
+	PublishedAt *time.Time `json:"published_at"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	Metadata    []byte     `json:"metadata"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
 }
 
 type Question struct {
@@ -410,4 +609,10 @@ type UserProfile struct {
 	Metadata          []byte    `json:"metadata"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+type UserStarredActivityModule struct {
+	UserID     uuid.UUID `json:"user_id"`
+	ModuleType string    `json:"module_type"`
+	CreatedAt  time.Time `json:"created_at"`
 }

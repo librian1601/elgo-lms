@@ -89,6 +89,17 @@ type Hooks struct {
 	OnAutosave func(ctx context.Context, conn ConnInfo, msg Message) (AutosaveAckPayload, error)
 }
 
+// defaultNamespace is used when HandlerConfig.Namespace is empty so callers
+// that do not configure a namespace share one per-user bucket.
+const defaultNamespace = "default"
+
+// userQuotaKey scopes MaxConnectionsPerUser per user and channel namespace
+// (for example "quiz" vs "forum") so one channel cannot starve another.
+type userQuotaKey struct {
+	userID    uuid.UUID
+	namespace string
+}
+
 // Hub tracks the connections of this instance and fans messages out to them. It
 // is safe for concurrent use.
 type Hub struct {
@@ -110,8 +121,8 @@ type Hub struct {
 	hooks   Hooks
 	clients map[*client]struct{}
 	rooms   map[string]map[*client]struct{}
-	// users counts connections and upgrades in progress.
-	users   map[uuid.UUID]int
+	// users counts connections and upgrades in progress per (user, namespace).
+	users   map[userQuotaKey]int
 	timers  map[*heartbeat]struct{}
 	closing bool
 
@@ -136,7 +147,7 @@ func NewHub(broker Broker, logger *slog.Logger, opts Options) *Hub {
 		ready:       make(chan struct{}),
 		clients:     make(map[*client]struct{}),
 		rooms:       make(map[string]map[*client]struct{}),
-		users:       make(map[uuid.UUID]int),
+		users:       make(map[userQuotaKey]int),
 		timers:      make(map[*heartbeat]struct{}),
 		drained:     make(chan struct{}),
 	}
@@ -268,30 +279,40 @@ func (h *Hub) deliver(room string, data []byte) {
 	}
 }
 
-// reserve claims a connection slot before the upgrade. Every successful call
-// must be paired with release.
-func (h *Hub) reserve(userID uuid.UUID) error {
+// reserve claims a connection slot before the upgrade within the given
+// namespace. Every successful call must be paired with release using the same
+// userID and namespace.
+func (h *Hub) reserve(userID uuid.UUID, namespace string) error {
+	key := userQuotaKey{userID: userID, namespace: normalizeNamespace(namespace)}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closing {
 		return ErrClosed
 	}
-	if h.users[userID] >= h.opts.MaxConnectionsPerUser {
+	if h.users[key] >= h.opts.MaxConnectionsPerUser {
 		return errTooManyConnections
 	}
-	h.users[userID]++
+	h.users[key]++
 	h.wg.Add(1)
 	return nil
 }
 
-func (h *Hub) release(userID uuid.UUID) {
+func (h *Hub) release(userID uuid.UUID, namespace string) {
+	key := userQuotaKey{userID: userID, namespace: normalizeNamespace(namespace)}
 	h.mu.Lock()
-	h.users[userID]--
-	if h.users[userID] <= 0 {
-		delete(h.users, userID)
+	h.users[key]--
+	if h.users[key] <= 0 {
+		delete(h.users, key)
 	}
 	h.mu.Unlock()
 	h.wg.Done()
+}
+
+func normalizeNamespace(namespace string) string {
+	if namespace == "" {
+		return defaultNamespace
+	}
+	return namespace
 }
 
 // register makes c reachable. It reports false if the hub started closing.

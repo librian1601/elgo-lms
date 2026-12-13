@@ -206,6 +206,17 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'is not a valid WEBP image': 'Berkas WebP rusak atau tidak valid.',
   'has no pixels': 'Gambar tidak berisi piksel.',
   'must not be wider or taller than 4096 pixels': 'Lebar dan tinggi gambar maksimal 4096 piksel.',
+  // Course settings & tags
+  'must be after start_date': 'Tanggal selesai harus setelah tanggal mulai.',
+  'must be topics, weekly or single_activity': 'Pilih format topik, mingguan, atau aktivitas tunggal.',
+  'must be collapsed or invisible': 'Pilih tampilan bagian tersembunyi.',
+  'must be all_sections or one_section_per_page': 'Pilih tata letak bagian kelas.',
+  'must be empty, id or en': 'Pilih bahasa yang didukung atau biarkan mengikuti situs.',
+  'must be between 0 and 10': 'Isi bilangan bulat antara 0 sampai 10.',
+  'must be none, separate or visible': 'Pilih mode grup yang tersedia.',
+  'each tag must be one line of at most 50 characters':
+    'Setiap tag berisi satu baris, maksimal 50 karakter.',
+  'must list at most 30 tags': 'Maksimal 30 tag per kelas.',
 }
 
 const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
@@ -298,6 +309,17 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'is not a valid WEBP image': 'The WebP file is damaged or invalid.',
   'has no pixels': 'The image has no pixels.',
   'must not be wider or taller than 4096 pixels': 'The image must be at most 4096 pixels wide and tall.',
+  // Course settings & tags
+  'must be after start_date': 'End date must be after the start date.',
+  'must be topics, weekly or single_activity': 'Choose Topics, Weekly, or Single activity format.',
+  'must be collapsed or invisible': 'Choose how hidden sections are displayed.',
+  'must be all_sections or one_section_per_page': 'Choose a valid course layout.',
+  'must be empty, id or en': 'Choose a supported language or leave it unforced.',
+  'must be between 0 and 10': 'Enter a whole number between 0 and 10.',
+  'must be none, separate or visible': 'Choose a valid group mode.',
+  'each tag must be one line of at most 50 characters':
+    'Each tag is one line of at most 50 characters.',
+  'must list at most 30 tags': 'At most 30 tags per course.',
 }
 
 function activeDocumentLocale(): SiteLocale {

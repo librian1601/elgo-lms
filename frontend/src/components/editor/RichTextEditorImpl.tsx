@@ -7,13 +7,18 @@ import { StarterKit } from '@tiptap/starter-kit'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '../ui/cn.ts'
 import { EditorToolbar } from './EditorToolbar.tsx'
+import { CourseMediaImage } from './courseMediaImage.ts'
 import { isSafeLinkHref } from './linkUrl.ts'
 import type { RichTextSurfaceProps } from './types.ts'
 import './richTextEditor.css'
 
-/** The document as HTML, with an empty document as ''. */
+/** The document as HTML, with an empty document (no text and no images) as ''. */
 function documentHtml(editor: Editor): string {
-  return editor.isEmpty ? '' : editor.getHTML()
+  const html = editor.getHTML()
+  if (editor.isEmpty && !html.includes('<img ')) {
+    return ''
+  }
+  return html
 }
 
 /**
@@ -29,6 +34,8 @@ export function RichTextEditorImpl({
   invalid,
   disabled,
   placeholder,
+  onImageUpload,
+  imageMaxBytes,
 }: RichTextSurfaceProps) {
   // The editor reads its content and extensions once, when it is created;
   // later values reach it through the effects below.
@@ -59,6 +66,7 @@ export function RichTextEditorImpl({
       Placeholder.configure({
         placeholder: ({ editor: current }) => current.view.dom.getAttribute('aria-placeholder') ?? '',
       }),
+      CourseMediaImage,
     ],
     [],
   )
@@ -127,7 +135,13 @@ export function RichTextEditorImpl({
         'has-[.ProseMirror-focused]:border-primary has-[.ProseMirror-focused]:outline-2 has-[.ProseMirror-focused]:outline-offset-0 has-[.ProseMirror-focused]:outline-primary',
       )}
     >
-      <EditorToolbar editor={editor} editorId={id} disabled={disabled} />
+      <EditorToolbar
+        editor={editor}
+        editorId={id}
+        disabled={disabled}
+        onImageUpload={onImageUpload}
+        imageMaxBytes={imageMaxBytes}
+      />
       <EditorContent editor={editor} />
     </div>
   )

@@ -1,28 +1,42 @@
-import { apiRequest } from '../../api/client.ts'
-import type { ApiRequestOptions } from '../../api/client.ts'
+import { apiDownload, apiRequest } from '../../api/client.ts'
+import type { ApiRequestOptions, DownloadedFile } from '../../api/client.ts'
 import { API_BASE_URL, ApiError, isEmptyPayload } from '../../api/types.ts'
 import {
   isActivityDetail,
   isActivityList,
+  isActivityModuleList,
   isAssignmentDetail,
+  isBookChapter,
+  isBookChapterList,
+  isCourseMediaUpload,
+  isFolderFileList,
   isSubmission,
   isSubmissionList,
 } from './guards.ts'
 import type {
   ActivityDetail,
   ActivityList,
+  ActivityModuleList,
   AssignmentDetail,
+  BookChapter,
+  BookChapterList,
+  CourseMediaUpload,
   CreateActivityRequest,
   CreateAssignmentRequest,
+  CreateBookChapterRequest,
+  FolderFileList,
   GradeSubmissionRequest,
   NewFileActivity,
   NewSubmission,
   ReorderActivitiesRequest,
+  ReorderBookChaptersRequest,
+  ReorderFolderFilesRequest,
   Submission,
   SubmissionList,
   SubmissionStatus,
   UpdateActivityRequest,
   UpdateAssignmentRequest,
+  UpdateBookChapterRequest,
 } from './types.ts'
 
 const id = encodeURIComponent
@@ -58,6 +72,30 @@ function send<T>(
 /** Download URLs are signed and, from the local driver, relative to the API. */
 export function resolveDownloadUrl(url: string): string {
   return url.startsWith('/') ? `${API_BASE_URL}${url}` : url
+}
+
+// Activity Registry & Stars
+
+export function listActivityModules(signal?: AbortSignal): Promise<ActivityModuleList> {
+  return read('/api/v1/activity-modules', isActivityModuleList, signal)
+}
+
+export async function starActivityModule(moduleType: string): Promise<void> {
+  await apiRequest<undefined>(`/api/v1/activity-modules/${id(moduleType)}/star`, {
+    method: 'PUT',
+    auth: true,
+    acceptedStatuses: [204],
+    validate: isEmptyPayload,
+  })
+}
+
+export async function unstarActivityModule(moduleType: string): Promise<void> {
+  await apiRequest<undefined>(`/api/v1/activity-modules/${id(moduleType)}/star`, {
+    method: 'DELETE',
+    auth: true,
+    acceptedStatuses: [204],
+    validate: isEmptyPayload,
+  })
 }
 
 // Activities
@@ -231,4 +269,107 @@ export function gradeSubmission(
     isSubmission,
     { json: body },
   )
+}
+
+// Inline Course Media
+
+export function uploadCourseMedia(courseId: string, file: File): Promise<CourseMediaUpload> {
+  const form = new FormData()
+  form.set('file', file)
+  return send('POST', `/api/v1/courses/${id(courseId)}/media`, isCourseMediaUpload, { form })
+}
+
+// Folder Files
+
+export function listFolderFiles(
+  activityId: string,
+  signal?: AbortSignal,
+): Promise<FolderFileList> {
+  return read(`${activityPath(activityId)}/folder/files`, isFolderFileList, signal)
+}
+
+export function uploadFolderFiles(
+  activityId: string,
+  files: readonly File[],
+): Promise<FolderFileList> {
+  const form = new FormData()
+  for (const file of files) {
+    form.append('file', file)
+  }
+  return send('POST', `${activityPath(activityId)}/folder/files`, isFolderFileList, { form })
+}
+
+export async function deleteFolderFile(activityId: string, fileId: string): Promise<void> {
+  await apiRequest<undefined>(`${activityPath(activityId)}/folder/files/${id(fileId)}`, {
+    method: 'DELETE',
+    auth: true,
+    acceptedStatuses: [204],
+    validate: isEmptyPayload,
+  })
+}
+
+export function reorderFolderFiles(
+  activityId: string,
+  body: ReorderFolderFilesRequest,
+): Promise<FolderFileList> {
+  return send('PUT', `${activityPath(activityId)}/folder/files/reorder`, isFolderFileList, {
+    json: body,
+  })
+}
+
+export function downloadFolderZip(
+  activityId: string,
+  signal?: AbortSignal,
+): Promise<DownloadedFile> {
+  return apiDownload(`${activityPath(activityId)}/folder/download-zip`, {
+    accept: 'application/zip',
+    signal,
+  })
+}
+
+// Book Chapters
+
+export function listBookChapters(
+  activityId: string,
+  signal?: AbortSignal,
+): Promise<BookChapterList> {
+  return read(`${activityPath(activityId)}/chapters`, isBookChapterList, signal)
+}
+
+export function createBookChapter(
+  activityId: string,
+  body: CreateBookChapterRequest,
+): Promise<BookChapter> {
+  return send('POST', `${activityPath(activityId)}/chapters`, isBookChapter, { json: body })
+}
+
+export function updateBookChapter(
+  activityId: string,
+  chapterId: string,
+  body: UpdateBookChapterRequest,
+): Promise<BookChapter> {
+  return send(
+    'PATCH',
+    `${activityPath(activityId)}/chapters/${id(chapterId)}`,
+    isBookChapter,
+    { json: body },
+  )
+}
+
+export async function deleteBookChapter(activityId: string, chapterId: string): Promise<void> {
+  await apiRequest<undefined>(`${activityPath(activityId)}/chapters/${id(chapterId)}`, {
+    method: 'DELETE',
+    auth: true,
+    acceptedStatuses: [204],
+    validate: isEmptyPayload,
+  })
+}
+
+export function reorderBookChapters(
+  activityId: string,
+  body: ReorderBookChaptersRequest,
+): Promise<BookChapterList> {
+  return send('PUT', `${activityPath(activityId)}/chapters/reorder`, isBookChapterList, {
+    json: body,
+  })
 }

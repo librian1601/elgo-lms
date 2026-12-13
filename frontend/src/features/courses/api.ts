@@ -7,7 +7,9 @@ import {
   isCategoryList,
   isCourse,
   isCourseDetail,
+  isCourseImageUploadResponse,
   isCourseList,
+  isCourseTagList,
   isEnrollment,
   isEnrollmentList,
   isSection,
@@ -19,8 +21,10 @@ import type {
   CategoryList,
   Course,
   CourseDetail,
+  CourseImageUploadResponse,
   CourseList,
   CourseStatus,
+  CourseTagList,
   CreateCategoryRequest,
   CreateCourseRequest,
   CreateEnrollmentRequest,
@@ -166,6 +170,32 @@ export function archiveCourse(id: string): Promise<Course> {
 
 export function deleteCourse(id: string): Promise<void> {
   return remove(coursePath(id))
+}
+
+export function uploadCourseImage(id: string, file: File): Promise<CourseImageUploadResponse> {
+  const form = new FormData()
+  form.append('file', file)
+  return apiRequest<CourseImageUploadResponse>(`${coursePath(id)}/image`, {
+    method: 'POST',
+    auth: true,
+    body: form,
+    acceptedStatuses: [201],
+    validate: isCourseImageUploadResponse,
+  })
+}
+
+export function deleteCourseImage(id: string): Promise<void> {
+  return remove(`${coursePath(id)}/image`)
+}
+
+export function listCourseTags(query: string, signal?: AbortSignal): Promise<CourseTagList> {
+  const params = new URLSearchParams({ q: query })
+  return apiRequest<CourseTagList>(`/api/v1/course-tags?${params.toString()}`, {
+    method: 'GET',
+    auth: true,
+    signal,
+    validate: isCourseTagList,
+  })
 }
 
 // Sections

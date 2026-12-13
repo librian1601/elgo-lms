@@ -41,6 +41,18 @@ export function activityKindLabel(
         return activity.resource?.resource_type === 'url' ? 'Link' : 'File'
       case 'quiz':
         return 'Quiz'
+      case 'text_media':
+        return 'Text and media area'
+      case 'folder':
+        return 'Folder'
+      case 'book':
+        return 'Book'
+      case 'forum':
+        return 'Forum'
+      case 'choice':
+        return 'Choice'
+      case 'attendance':
+        return 'Attendance'
     }
   }
   switch (activity.kind) {
@@ -52,6 +64,18 @@ export function activityKindLabel(
       return activity.resource?.resource_type === 'url' ? 'Tautan' : 'File'
     case 'quiz':
       return 'Kuis'
+    case 'text_media':
+      return 'Area teks & media'
+    case 'folder':
+      return 'Folder'
+    case 'book':
+      return 'Buku'
+    case 'forum':
+      return 'Forum'
+    case 'choice':
+      return 'Pilihan'
+    case 'attendance':
+      return 'Presensi'
   }
 }
 
@@ -59,8 +83,12 @@ export function activityRoute(activity: Pick<Activity, 'course_id' | 'id'>): str
   return `/courses/${encodeURIComponent(activity.course_id)}/activities/${encodeURIComponent(activity.id)}`
 }
 
-export function newActivityRoute(courseId: string, sectionId: string): string {
-  return `/courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(sectionId)}/activities/new`
+export function newActivityRoute(courseId: string, sectionId: string, moduleType?: string): string {
+  const base = `/courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(sectionId)}/activities/new`
+  if (moduleType === undefined || moduleType === '') {
+    return base
+  }
+  return `${base}?type=${encodeURIComponent(moduleType)}`
 }
 
 export function editActivityRoute(activity: Pick<Activity, 'course_id' | 'id'>): string {
@@ -73,6 +101,65 @@ export function submissionRoute(
   submissionId: string,
 ): string {
   return `${activityRoute(assignment)}/submissions/${encodeURIComponent(submissionId)}`
+}
+
+export function bookChapterRoute(
+  book: Pick<Activity, 'course_id' | 'id'>,
+  chapterId: string,
+): string {
+  return `${activityRoute(book)}?chapter=${encodeURIComponent(chapterId)}`
+}
+
+export function newBookChapterRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/chapters/new`
+}
+
+export function editBookChapterRoute(
+  courseId: string,
+  activityId: string,
+  chapterId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/chapters/${encodeURIComponent(chapterId)}/edit`
+}
+
+export function forumThreadRoute(
+  courseId: string,
+  activityId: string,
+  threadId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/threads/${encodeURIComponent(threadId)}`
+}
+
+export function newForumThreadRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/threads/new`
+}
+
+export function editForumThreadRoute(
+  courseId: string,
+  activityId: string,
+  threadId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/threads/${encodeURIComponent(threadId)}/edit`
+}
+
+export function newAttendanceSessionRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/attendance/sessions/new`
+}
+
+export function editAttendanceSessionRoute(
+  courseId: string,
+  activityId: string,
+  sessionId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/attendance/sessions/${encodeURIComponent(sessionId)}/edit`
+}
+
+export function takeAttendanceSessionRoute(
+  courseId: string,
+  activityId: string,
+  sessionId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/attendance/sessions/${encodeURIComponent(sessionId)}/take`
 }
 
 const NUMBER_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {

@@ -80,6 +80,58 @@ var cases = []struct {
 	{"bad span count", `<table><tr><td rowspan="x" colspan="0">d</td></tr></table>`, `<table><tr><td>d</td></tr></table>`},
 	{"noscript breakout", `<noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript>`, `   &#34;&gt; `},
 	{"unlisted block", `<div>a</div><div>b</div><h1>c</h1>`, ` a  b  c `},
+
+	// Safe inline course media images: only /api/v1/course-media/<uuid>.(png|jpg|webp).
+	{
+		"course media png with alt",
+		`<p><img src="/api/v1/course-media/11111111-2222-4333-8444-555555555555.png" alt="Diagram" onerror="alert(1)" style="width:100%"></p>`,
+		`<p><img src="/api/v1/course-media/11111111-2222-4333-8444-555555555555.png" alt="Diagram"></p>`,
+	},
+	{
+		"course media webp without alt",
+		`<img src="/api/v1/course-media/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp">`,
+		`<img src="/api/v1/course-media/aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee.webp">`,
+	},
+	{
+		"course media jpg",
+		`<img src="/api/v1/course-media/01234567-89ab-4cde-8f01-23456789abcd.jpg" alt="Photo">`,
+		`<img src="/api/v1/course-media/01234567-89ab-4cde-8f01-23456789abcd.jpg" alt="Photo">`,
+	},
+	{
+		"external image rejected",
+		`<p><img src="https://evil.test/track.png" alt="tracker"></p>`,
+		`<p> </p>`,
+	},
+	{
+		"data url image rejected",
+		`<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="inline"></p>`,
+		`<p> </p>`,
+	},
+	{
+		"javascript url image rejected",
+		`<p><img src="javascript:alert(1)" alt="xss"></p>`,
+		`<p> </p>`,
+	},
+	{
+		"svg course media rejected",
+		`<p><img src="/api/v1/course-media/11111111-2222-4333-8444-555555555555.svg" alt="vector"></p>`,
+		`<p> </p>`,
+	},
+	{
+		"traversal course media rejected",
+		`<p><img src="/api/v1/course-media/../avatars/11111111-2222-4333-8444-555555555555.png" alt="escape"></p>`,
+		`<p> </p>`,
+	},
+	{
+		"query string course media rejected",
+		`<p><img src="/api/v1/course-media/11111111-2222-4333-8444-555555555555.png?x=1" alt="q"></p>`,
+		`<p> </p>`,
+	},
+	{
+		"img without src rejected",
+		`<p><img alt="orphan"></p>`,
+		`<p> </p>`,
+	},
 }
 
 func TestHTML(t *testing.T) {
@@ -128,18 +180,19 @@ func FuzzHTML(f *testing.F) {
 
 // allowedAttrs lists, per allowed element, the attributes it may keep.
 var allowedAttrs = map[string]map[string]bool{
-	"a":  {"href": true, "rel": true, "target": true},
-	"ol": {"start": true},
-	"th": {"colspan": true, "rowspan": true},
-	"td": {"colspan": true, "rowspan": true},
+	"a":   {"href": true, "rel": true, "target": true},
+	"img": {"src": true, "alt": true},
+	"ol":  {"start": true},
+	"th":  {"colspan": true, "rowspan": true},
+	"td":  {"colspan": true, "rowspan": true},
 }
 
 var allowedElements = map[string]bool{
 	"p": true, "br": true, "hr": true, "strong": true, "b": true, "em": true, "i": true,
 	"u": true, "s": true, "strike": true, "span": true, "h2": true, "h3": true, "h4": true,
 	"ul": true, "ol": true, "li": true, "blockquote": true, "code": true, "pre": true, "a": true,
-	"table": true, "caption": true, "thead": true, "tbody": true, "tfoot": true, "tr": true,
-	"th": true, "td": true,
+	"img": true, "table": true, "caption": true, "thead": true, "tbody": true, "tfoot": true,
+	"tr": true, "th": true, "td": true,
 }
 
 // checkAllowlist parses sanitized output the way a browser tokenizes it and
@@ -159,6 +212,7 @@ func checkAllowlist(t *testing.T, out string) {
 			if !allowedElements[token.Data] {
 				t.Fatalf("element <%s> in %q", token.Data, out)
 			}
+			hasValidSrc := false
 			for _, attr := range token.Attr {
 				if !allowedAttrs[token.Data][attr.Key] {
 					t.Fatalf("attribute %s on <%s> in %q", attr.Key, token.Data, out)
@@ -166,6 +220,15 @@ func checkAllowlist(t *testing.T, out string) {
 				if attr.Key == "href" {
 					checkHref(t, attr.Val, out)
 				}
+				if token.Data == "img" && attr.Key == "src" {
+					if !courseMediaSrc.MatchString(attr.Val) {
+						t.Fatalf("img src %q outside /api/v1/course-media/ allowlist in %q", attr.Val, out)
+					}
+					hasValidSrc = true
+				}
+			}
+			if token.Data == "img" && !hasValidSrc {
+				t.Fatalf("img without valid course-media src in %q", out)
 			}
 		case html.CommentToken, html.DoctypeToken:
 			t.Fatalf("comment or doctype in %q", out)

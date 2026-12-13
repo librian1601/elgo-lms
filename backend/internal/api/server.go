@@ -13,8 +13,11 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -33,17 +36,29 @@ const (
 	maxLogoUploadBytes = theme.MaxLogoSize + maxBodyBytes
 	// maxAvatarUploadBytes does the same for user pictures.
 	maxAvatarUploadBytes = iam.MaxAvatarSize + maxBodyBytes
+	// maxCourseImageUploadBytes caps course cover image uploads tightly around 2 MiB.
+	maxCourseImageUploadBytes = course.MaxImageSize + maxBodyBytes
+	// maxCourseMediaUploadBytes caps inline course media raster uploads tightly around 2 MiB.
+	maxCourseMediaUploadBytes = activity.MaxInlineMediaSize + maxBodyBytes
+	// maxFolderUploadBytes caps multi-file folder multipart uploads tightly around MaxFolderTotalBytes.
+	maxFolderUploadBytes = activity.MaxFolderTotalBytes + maxBodyBytes
 	// maxCSVUploadBytes caps bulk CSV import multipart bodies tightly around 2 MiB.
 	maxCSVUploadBytes = iam.MaxImportSize + maxBodyBytes
 	// transferTimeout replaces the server's timeouts, which are too short for
 	// moving a file over a slow connection or running synchronous bulk imports.
 	transferTimeout = 5 * time.Minute
 
-	uploadRoute     = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
-	submissionRoute = "PUT /api/v1/assignments/{id}/submissions/me"
-	logoUploadRoute = "POST /api/v1/theme/logo"
-	logoGetRoute    = "GET /api/v1/theme/logo/{filename}"
-	downloadRoute   = "GET " + storage.DownloadPath
+	uploadRoute            = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
+	folderUploadRoute      = "POST /api/v1/activities/{id}/folder/files"
+	folderZipRoute         = "GET /api/v1/activities/{id}/folder/download-zip"
+	submissionRoute        = "PUT /api/v1/assignments/{id}/submissions/me"
+	logoUploadRoute        = "POST /api/v1/theme/logo"
+	logoGetRoute           = "GET /api/v1/theme/logo/{filename}"
+	downloadRoute          = "GET " + storage.DownloadPath
+	courseImageUploadRoute = "POST /api/v1/courses/{courseId}/image"
+	courseImageGetRoute    = "GET /api/v1/course-images/{filename}"
+	courseMediaUploadRoute = "POST /api/v1/courses/{courseId}/media"
+	courseMediaGetRoute    = "GET /api/v1/course-media/{filename}"
 
 	userAvatarRoute        = "POST /api/v1/users/{id}/avatar"
 	accountAvatarRoute     = "POST /api/v1/account/avatar"
@@ -55,7 +70,8 @@ const (
 
 // acceptsFile reports whether the route receives an uploaded file.
 func acceptsFile(route string) bool {
-	return route == uploadRoute || route == submissionRoute || route == logoUploadRoute ||
+	return route == uploadRoute || route == folderUploadRoute || route == submissionRoute ||
+		route == logoUploadRoute || route == courseImageUploadRoute || route == courseMediaUploadRoute ||
 		isAvatarUpload(route) || isCSVImportUpload(route)
 }
 
@@ -81,8 +97,13 @@ var routeAccess = map[string]iam.Access{
 	"POST /api/v1/auth/refresh": iam.AccessPublic,
 	"POST /api/v1/auth/logout":  iam.AccessPublic,
 	"GET /api/v1/categories":    iam.AccessOptional,
-	"GET /api/v1/courses":       iam.AccessOptional,
-	"GET /api/v1/courses/{id}":  iam.AccessOptional,
+	// The public home page; drafts are added for system:manage only.
+	"GET /api/v1/portal/announcements": iam.AccessOptional,
+	"GET /api/v1/portal/agenda":        iam.AccessOptional,
+	"GET /api/v1/courses":              iam.AccessOptional,
+	"GET /api/v1/courses/{id}":         iam.AccessOptional,
+	courseImageGetRoute:                iam.AccessOptional,
+	courseMediaGetRoute:                iam.AccessOptional,
 	// Authorized by the signature in the URL instead of a token.
 	downloadRoute: iam.AccessPublic,
 	// Pictures are shown by <img>, which sends no token; their names are random.
@@ -104,6 +125,9 @@ type (
 	gradebookHandler  = gradebook.Handler
 	themeHandler      = theme.Handler
 	siteHandler       = site.Handler
+	forumHandler      = forum.Handler
+	choiceHandler     = choice.Handler
+	attendanceHandler = attendance.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -118,6 +142,9 @@ type Server struct {
 	*gradebookHandler
 	*themeHandler
 	*siteHandler
+	*forumHandler
+	*choiceHandler
+	*attendanceHandler
 	downloadHandler
 }
 
@@ -128,12 +155,14 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModule *cohort.Handler,
 	courseModule *course.Handler, activityModule *activity.Handler, assignmentModule *assignment.Handler,
 	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
-	siteModule *site.Handler, downloads storage.SelfServed) *Server {
+	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
+	attendanceModule *attendance.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
 		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
 		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
-		siteHandler: siteModule, downloadHandler: downloadHandler{files: downloads},
+		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
+		attendanceHandler: attendanceModule, downloadHandler: downloadHandler{files: downloads},
 	}
 }
 
@@ -142,6 +171,13 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 // the upgrade itself, with a ticket from issueQuizAttemptTicket.
 func MountExamSocket(router chi.Router, socket http.Handler) {
 	router.Method(http.MethodGet, quiz.SocketRoute, socket)
+}
+
+// MountForumSocket registers the live WebSocket of forums. Like the exam
+// socket it stays outside the Bearer middleware and takes a ticket, from
+// issueForumTicket.
+func MountForumSocket(router chi.Router, socket http.Handler) {
+	router.Method(http.MethodGet, forum.SocketRoute, socket)
 }
 
 // Mount registers all API routes on router.
@@ -177,6 +213,12 @@ func limitBody(next http.Handler) http.Handler {
 		switch route := routeOf(r); {
 		case route == logoUploadRoute:
 			limit = maxLogoUploadBytes
+		case route == courseImageUploadRoute:
+			limit = maxCourseImageUploadBytes
+		case route == courseMediaUploadRoute:
+			limit = maxCourseMediaUploadBytes
+		case route == folderUploadRoute:
+			limit = maxFolderUploadBytes
 		case isAvatarUpload(route):
 			limit = maxAvatarUploadBytes
 		case isCSVImportUpload(route):
@@ -194,7 +236,7 @@ func limitBody(next http.Handler) http.Handler {
 func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if route := routeOf(r); acceptsFile(route) || route == downloadRoute {
+			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute {
 				controller := http.NewResponseController(w)
 				deadline := time.Now().Add(transferTimeout)
 				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))

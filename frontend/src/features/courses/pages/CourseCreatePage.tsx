@@ -1,32 +1,41 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import { ApiError } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
-import { Checkbox, Input } from '../../../components/ui/index.ts'
 import { useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
-import { CourseFields } from '../components/CourseFields.tsx'
-import type { CourseFieldValues } from '../components/CourseFields.tsx'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
+import { CourseFormBody } from '../components/CourseFields.tsx'
 import { FormPage } from '../components/FormPage.tsx'
 import { FormPageUnavailable } from '../components/FormPageUnavailable.tsx'
-import { FormSection } from '../components/FormSection.tsx'
-import { useCategoriesQuery, useCreateCourseMutation } from '../hooks/useCourseQueries.ts'
 import { useCanCreateCourse, useCreatableCategories } from '../hooks/useCoursePermissions.ts'
+import {
+  useCategoriesQuery,
+  useCreateCourseMutation,
+  useUploadCourseImageMutation,
+} from '../hooks/useCourseQueries.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
 import type { CategoryNode } from '../utils/categoryTree.ts'
-import { hasChanges } from '../utils/changes.ts'
-import { parseSeatLimit } from '../utils/parseSeatLimit.ts'
+import {
+  buildCreateCourseRequest,
+  createInitialCourseDraft,
+  isCourseDraftDirty,
+  pickDefaultCategoryId,
+  validateCourseDraft,
+} from '../utils/courseDraft.ts'
+import type { CourseDraftErrorKey, CourseFormDraft } from '../utils/courseDraft.ts'
 import { courseRoute } from '../utils/routes.ts'
 
 const FALLBACK_PATH = '/my-courses'
 
-const EMPTY_VALUES: CourseFieldValues = {
-  categoryId: '',
-  code: '',
-  title: '',
-  shortName: '',
-  summary: '',
-  visibility: 'public',
-  maxStudents: '',
+const DRAFT_ERROR_KEYS: Readonly<Record<CourseDraftErrorKey, TranslationKey>> = {
+  title_required: 'course.form.errTitleRequired',
+  short_name_required: 'course.form.errShortNameRequired',
+  code_required: 'course.form.errCodeRequired',
+  category_required: 'course.form.errCategoryRequired',
+  end_date_required: 'course.form.errEndDateRequired',
+  end_date_before_start: 'course.form.errEndDateBeforeStart',
+  max_students_invalid: 'course.form.errMaxStudentsInvalid',
 }
 
 interface CourseCreateFormProps {
@@ -35,27 +44,42 @@ interface CourseCreateFormProps {
 }
 
 function CourseCreateForm({ categories, breadcrumbs }: CourseCreateFormProps) {
-  const { t, locale } = useI18n()
+  const { t } = useI18n()
   const createCourse = useCreateCourseMutation()
-  const [values, setValues] = useState(EMPTY_VALUES)
-  const [selfEnrol, setSelfEnrol] = useState(false)
-  const [enrollmentKey, setEnrollmentKey] = useState('')
-  const isDirty = hasChanges(values, EMPTY_VALUES) || selfEnrol || enrollmentKey !== ''
+  const uploadImage = useUploadCourseImageMutation()
+
+  const [initial] = useState<CourseFormDraft>(() =>
+    createInitialCourseDraft(pickDefaultCategoryId(categories)),
+  )
+  const [draft, setDraft] = useState<CourseFormDraft>(initial)
+  // Remembers a newly created course ID if image upload fails, preventing duplicate creates on retry.
+  const createdIdRef = useRef<string | null>(null)
+
+  const change = (patch: Partial<CourseFormDraft>) =>
+    setDraft((current) => ({ ...current, ...patch }))
 
   const submit = async (): Promise<string> => {
-    const maxStudents = parseSeatLimit(values.maxStudents, locale)
-    const course = await createCourse.mutateAsync({
-      category_id: values.categoryId,
-      code: values.code,
-      title: values.title,
-      short_name: values.shortName,
-      summary: values.summary,
-      visibility: values.visibility,
-      self_enrol_enabled: selfEnrol,
-      ...(selfEnrol && enrollmentKey.trim() !== '' ? { enrollment_key: enrollmentKey } : {}),
-      ...(maxStudents !== null ? { max_students: maxStudents } : {}),
-    })
-    return courseRoute(course.id)
+    const clientErrors = validateCourseDraft(draft)
+    if (Object.keys(clientErrors).length > 0) {
+      const mapped: Record<string, string> = {}
+      for (const [field, code] of Object.entries(clientErrors)) {
+        if (code !== undefined) {
+          mapped[field] = t(DRAFT_ERROR_KEYS[code])
+        }
+      }
+      throw new ApiError(400, 'validation_failed', t('form.checkMarkedFields'), mapped)
+    }
+
+    let courseId = createdIdRef.current
+    if (courseId === null) {
+      const created = await createCourse.mutateAsync(buildCreateCourseRequest(draft))
+      courseId = created.id
+      createdIdRef.current = courseId
+    }
+    if (draft.imageFile !== null) {
+      await uploadImage.mutateAsync({ courseId, file: draft.imageFile })
+    }
+    return courseRoute(courseId)
   }
 
   return (
@@ -64,47 +88,28 @@ function CourseCreateForm({ categories, breadcrumbs }: CourseCreateFormProps) {
       description={t('course.dialog.createDesc')}
       breadcrumbs={breadcrumbs}
       fallbackPath={FALLBACK_PATH}
-      isDirty={isDirty}
-      submitLabel={t('course.dialog.createSubmit')}
+      width="wide"
+      isDirty={isCourseDraftDirty(draft, initial)}
+      submitLabel={t('course.form.saveAndDisplay')}
       pendingLabel={t('course.dialog.creating')}
       errorByStatus={{
         403: t('course.dialog.createForbidden'),
         409: t('course.dialog.codeConflict'),
       }}
+      errorByCode={{
+        course_code_taken: t('course.dialog.codeConflict'),
+        id_number_taken: t('course.form.idNumberConflict'),
+      }}
       onSubmit={submit}
     >
       {(errors) => (
-        <>
-          <FormSection title={t('course.form.identityHeading')}>
-            <CourseFields
-              values={values}
-              categories={categories}
-              errors={errors}
-              onChange={(changes) => setValues((current) => ({ ...current, ...changes }))}
-            />
-          </FormSection>
-          <FormSection title={t('course.form.enrolHeading')} divided>
-            <Checkbox
-              label={t('course.field.selfEnrol')}
-              hint={t('course.field.selfEnrolHint')}
-              checked={selfEnrol}
-              onChange={(event) => setSelfEnrol(event.target.checked)}
-            />
-            {selfEnrol && (
-              <Input
-                label={t('course.field.enrolKey')}
-                name="enrollment_key"
-                value={enrollmentKey}
-                onChange={(event) => setEnrollmentKey(event.target.value)}
-                placeholder={t('course.field.enrolKeyPlaceholder')}
-                error={errors['enrollment_key']}
-                maxLength={128}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            )}
-          </FormSection>
-        </>
+        <CourseFormBody
+          mode="create"
+          draft={draft}
+          categories={categories}
+          errors={errors}
+          onChange={change}
+        />
       )}
     </FormPage>
   )
@@ -114,7 +119,7 @@ export function CourseCreatePage() {
   const { t } = useI18n()
   const canCreate = useCanCreateCourse()
   const canManageCategories = useHasCapability('category:manage')
-  const categoriesQuery = useCategoriesQuery(canManageCategories)
+  const categoriesQuery = useCategoriesQuery(canManageCategories, true)
   const nodes = useMemo(
     () => buildCategoryTree(categoriesQuery.data?.items ?? []),
     [categoriesQuery.data],

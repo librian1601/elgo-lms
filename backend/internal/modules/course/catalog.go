@@ -52,11 +52,14 @@ func (s *Service) ListCourses(ctx context.Context, viewerID *uuid.UUID, filter C
 	if err != nil {
 		return nil, 0, fmt.Errorf("course.ListCourses: %w", err)
 	}
+	if err = s.attachTags(ctx, courses); err != nil {
+		return nil, 0, fmt.Errorf("course.ListCourses: %w", err)
+	}
 	return courses, total, nil
 }
 
 // widen adds to the query what the viewer may see beyond open courses. It is the
-// listing counterpart of mayView plus course:edit.
+// listing counterpart of mayViewCourse plus course:edit.
 func (s *Service) widen(ctx context.Context, viewerID uuid.UUID, query *CatalogQuery) error {
 	query.ViewerID = viewerID
 
@@ -69,20 +72,40 @@ func (s *Service) widen(ctx context.Context, viewerID uuid.UUID, query *CatalogQ
 		return err
 	}
 
-	var categories []uuid.UUID
-	for _, scope := range slices.Concat(edit, read) {
+	var editCategories []uuid.UUID
+	for _, scope := range edit {
 		switch scope.Type {
 		case rbac.ContextSystem:
 			query.SeeAll = true
 		case rbac.ContextCategory:
-			categories = append(categories, scope.ID)
+			editCategories = append(editCategories, scope.ID)
 		case rbac.ContextCourse:
-			query.VisibleCourseIDs = append(query.VisibleCourseIDs, scope.ID)
+			query.EditCourseIDs = append(query.EditCourseIDs, scope.ID)
 		case rbac.ContextActivity:
 		}
 	}
-	if len(categories) > 0 && !query.SeeAll {
-		query.VisibleCategoryIDs, err = s.store.ListCategorySubtrees(ctx, categories)
+	if query.SeeAll {
+		return nil
+	}
+	if len(editCategories) > 0 {
+		query.EditCategoryIDs, err = s.store.ListCategorySubtrees(ctx, editCategories)
+		if err != nil {
+			return err
+		}
+	}
+
+	var readCategories []uuid.UUID
+	for _, scope := range read {
+		switch scope.Type {
+		case rbac.ContextCategory:
+			readCategories = append(readCategories, scope.ID)
+		case rbac.ContextCourse:
+			query.ReadCourseIDs = append(query.ReadCourseIDs, scope.ID)
+		case rbac.ContextSystem, rbac.ContextActivity:
+		}
+	}
+	if len(readCategories) > 0 {
+		query.ReadCategoryIDs, err = s.store.ListCategorySubtrees(ctx, readCategories)
 	}
 	return err
 }
@@ -121,6 +144,9 @@ func (s *Service) ListMyCourses(ctx context.Context, userID uuid.UUID, limit, of
 	if err != nil {
 		return nil, 0, fmt.Errorf("course.ListMyCourses: %w", err)
 	}
+	if err = s.attachTags(ctx, courses); err != nil {
+		return nil, 0, fmt.Errorf("course.ListMyCourses: %w", err)
+	}
 	return courses, total, nil
 }
 
@@ -142,7 +168,7 @@ func (s *Service) GetCourse(ctx context.Context, viewerID *uuid.UUID, courseID u
 		if viewerID == nil {
 			return Course{}, nil, fmt.Errorf("course.GetCourse: %w", apperr.ErrNotFound)
 		}
-		allowed, viewErr := s.mayView(ctx, *viewerID, course.ID)
+		allowed, viewErr := s.mayViewCourse(ctx, *viewerID, course)
 		if viewErr != nil {
 			return Course{}, nil, fmt.Errorf("course.GetCourse: %w", viewErr)
 		}
@@ -150,6 +176,15 @@ func (s *Service) GetCourse(ctx context.Context, viewerID *uuid.UUID, courseID u
 			return Course{}, nil, fmt.Errorf("course.GetCourse: %w", apperr.ErrForbidden)
 		}
 	}
+
+	tags, err := s.store.ListCourseTags(ctx, courseID)
+	if err != nil {
+		return Course{}, nil, fmt.Errorf("course.GetCourse: %w", err)
+	}
+	if tags == nil {
+		tags = []string{}
+	}
+	course.Tags = tags
 
 	sections, err := s.store.ListSections(ctx, courseID)
 	if err != nil {
@@ -161,10 +196,14 @@ func (s *Service) GetCourse(ctx context.Context, viewerID *uuid.UUID, courseID u
 	return course, sections, nil
 }
 
-// mayView reports whether a user without course:edit may read a course that is
-// not open: through an enrolment, or a course:read grant on it or above it.
-func (s *Service) mayView(ctx context.Context, userID, courseID uuid.UUID) (bool, error) {
-	enrollment, err := s.store.GetEnrollmentByUser(ctx, courseID, userID)
+// mayViewCourse reports whether a user without course:edit may read a course
+// that is not open. Hidden courses (visible = false) are restricted strictly to
+// holders of course:edit (already checked by the caller).
+func (s *Service) mayViewCourse(ctx context.Context, userID uuid.UUID, course Course) (bool, error) {
+	if !course.Visible {
+		return false, nil
+	}
+	enrollment, err := s.store.GetEnrollmentByUser(ctx, course.ID, userID)
 	switch {
 	case err == nil && enrollment.Status != EnrollmentSuspended:
 		return true, nil
@@ -176,10 +215,10 @@ func (s *Service) mayView(ctx context.Context, userID, courseID uuid.UUID) (bool
 	if err != nil || len(scopes) == 0 {
 		return false, err
 	}
-	if slices.Contains(scopes, rbac.ContextRef{Type: rbac.ContextCourse, ID: courseID}) {
+	if slices.Contains(scopes, rbac.ContextRef{Type: rbac.ContextCourse, ID: course.ID}) {
 		return true, nil
 	}
-	ancestors, err := s.resolver.ResolveAncestors(ctx, rbac.ContextCourse, courseID)
+	ancestors, err := s.resolver.ResolveAncestors(ctx, rbac.ContextCourse, course.ID)
 	if err != nil {
 		return false, err
 	}

@@ -1,10 +1,13 @@
 package course
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -13,6 +16,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 // fakeStore keeps the module's tables in memory. Methods a test does not need
@@ -25,6 +29,7 @@ type fakeStore struct {
 
 	categories  map[uuid.UUID]Category
 	courses     map[uuid.UUID]Course
+	courseTags  map[uuid.UUID][]string
 	sections    map[uuid.UUID]Section
 	enrollments map[uuid.UUID]Enrollment
 	roles       map[string]bool    // userID + courseID + role
@@ -37,7 +42,8 @@ type fakeStore struct {
 func newFakeStore() *fakeStore {
 	return &fakeStore{
 		categories: map[uuid.UUID]Category{}, courses: map[uuid.UUID]Course{},
-		sections: map[uuid.UUID]Section{}, enrollments: map[uuid.UUID]Enrollment{},
+		courseTags: map[uuid.UUID][]string{},
+		sections:   map[uuid.UUID]Section{}, enrollments: map[uuid.UUID]Enrollment{},
 		roles: map[string]bool{}, occupied: map[uuid.UUID]bool{}, records: map[uuid.UUID]bool{},
 	}
 }
@@ -125,9 +131,107 @@ func (f *fakeStore) GetCourse(_ context.Context, id uuid.UUID) (Course, error) {
 	return get(f.courses, id)
 }
 
+func (f *fakeStore) GetCourseByImageKey(_ context.Context, key string) (Course, error) {
+	for _, c := range f.courses {
+		if c.ImageStorageKey != nil && *c.ImageStorageKey == key {
+			return c, nil
+		}
+	}
+	return Course{}, apperr.ErrNotFound
+}
+
 // LockCourse is only called inside InTx, so reading is safe.
 func (f *fakeStore) LockCourse(_ context.Context, id uuid.UUID) (Course, error) {
 	return get(f.courses, id)
+}
+
+func (f *fakeStore) CreateCourse(_ context.Context, course Course) (Course, error) {
+	for _, existing := range f.courses {
+		if strings.EqualFold(existing.Code, course.Code) {
+			return Course{}, apperr.Conflict(CodeCourseCodeTaken, "duplicate code")
+		}
+		if course.IDNumber != nil && existing.IDNumber != nil && strings.EqualFold(*existing.IDNumber, *course.IDNumber) {
+			return Course{}, apperr.Conflict(CodeIDNumberTaken, "duplicate id_number")
+		}
+	}
+	f.courses[course.ID] = course
+	return course, nil
+}
+
+func (f *fakeStore) UpdateCourse(_ context.Context, course Course) (Course, error) {
+	if _, ok := f.courses[course.ID]; !ok {
+		return Course{}, apperr.ErrNotFound
+	}
+	for id, existing := range f.courses {
+		if id == course.ID {
+			continue
+		}
+		if strings.EqualFold(existing.Code, course.Code) {
+			return Course{}, apperr.Conflict(CodeCourseCodeTaken, "duplicate code")
+		}
+		if course.IDNumber != nil && existing.IDNumber != nil && strings.EqualFold(*existing.IDNumber, *course.IDNumber) {
+			return Course{}, apperr.Conflict(CodeIDNumberTaken, "duplicate id_number")
+		}
+	}
+	f.courses[course.ID] = course
+	return course, nil
+}
+
+func (f *fakeStore) SoftDeleteCourse(_ context.Context, id uuid.UUID) error {
+	if _, ok := f.courses[id]; !ok {
+		return apperr.ErrNotFound
+	}
+	delete(f.courses, id)
+	delete(f.courseTags, id)
+	return nil
+}
+
+func (f *fakeStore) ListCourseTags(_ context.Context, courseID uuid.UUID) ([]string, error) {
+	return slices.Clone(f.courseTags[courseID]), nil
+}
+
+func (f *fakeStore) ListCourseTagsByCourseIDs(_ context.Context, courseIDs []uuid.UUID) (map[uuid.UUID][]string, error) {
+	out := make(map[uuid.UUID][]string, len(courseIDs))
+	for _, id := range courseIDs {
+		out[id] = slices.Clone(f.courseTags[id])
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ReplaceCourseTags(_ context.Context, courseID uuid.UUID, tags []string) error {
+	f.courseTags[courseID] = slices.Clone(tags)
+	return nil
+}
+
+func (f *fakeStore) SearchCourseTags(_ context.Context, pattern string, limit int32) ([]string, error) {
+	prefix := strings.TrimSuffix(strings.ToLower(pattern), "%")
+	seen := map[string]string{}
+	for cid, tags := range f.courseTags {
+		if _, alive := f.courses[cid]; !alive {
+			continue
+		}
+		for _, tag := range tags {
+			key := strings.ToLower(tag)
+			if strings.HasPrefix(key, prefix) {
+				if _, ok := seen[key]; !ok {
+					seen[key] = tag
+				}
+			}
+		}
+	}
+	keys := make([]string, 0, len(seen))
+	for k := range seen {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	out := make([]string, 0, min(len(keys), int(limit)))
+	for _, k := range keys {
+		if len(out) >= int(limit) {
+			break
+		}
+		out = append(out, seen[k])
+	}
+	return out, nil
 }
 
 func (f *fakeStore) GetCourseCategoryID(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
@@ -353,9 +457,52 @@ func (r *recorder) PublishAsync(_ context.Context, event eventbus.Event) error {
 	return nil
 }
 
+type fakeFiles struct {
+	mu      sync.Mutex
+	objects map[string][]byte
+	types   map[string]string
+}
+
+func newFakeFiles() *fakeFiles {
+	return &fakeFiles{objects: map[string][]byte{}, types: map[string]string{}}
+}
+
+func (f *fakeFiles) Put(_ context.Context, key string, r io.Reader, _ int64, contentType string) (storage.ObjectInfo, error) {
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return storage.ObjectInfo{}, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.objects[key] = raw
+	f.types[key] = contentType
+	return storage.ObjectInfo{Key: key, Size: int64(len(raw)), ContentType: contentType}, nil
+}
+
+func (f *fakeFiles) Open(_ context.Context, key string) (io.ReadCloser, storage.ObjectInfo, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	raw, ok := f.objects[key]
+	if !ok {
+		return nil, storage.ObjectInfo{}, apperr.ErrNotFound
+	}
+	return io.NopCloser(bytes.NewReader(raw)), storage.ObjectInfo{
+		Key: key, Size: int64(len(raw)), ContentType: f.types[key],
+	}, nil
+}
+
+func (f *fakeFiles) Delete(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.objects, key)
+	delete(f.types, key)
+	return nil
+}
+
 type fixture struct {
 	store      *fakeStore
 	authorizer *fakeAuthorizer
+	files      *fakeFiles
 	published  *recorder
 	service    *Service
 }
@@ -363,8 +510,9 @@ type fixture struct {
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 	f := fixture{
-		store: newFakeStore(), authorizer: &fakeAuthorizer{denied: map[uuid.UUID]bool{}}, published: &recorder{},
+		store: newFakeStore(), authorizer: &fakeAuthorizer{denied: map[uuid.UUID]bool{}},
+		files: newFakeFiles(), published: &recorder{},
 	}
-	f.service = NewService(f.store, f.authorizer, fakeDirectory{}, f.published, slog.New(slog.DiscardHandler))
+	f.service = NewService(f.store, f.authorizer, fakeDirectory{}, f.files, f.published, slog.New(slog.DiscardHandler))
 	return f
 }

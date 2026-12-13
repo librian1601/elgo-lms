@@ -17,6 +17,7 @@ export const courseKeys = {
   mine: ['courses', 'mine'] as const,
   detail: (courseId: string) => ['courses', 'detail', courseId] as const,
   enrollments: (courseId: string) => ['courses', 'enrollments', courseId] as const,
+  tags: (q: string) => ['courses', 'tags', q] as const,
 }
 
 /**
@@ -88,6 +89,18 @@ export function useCategoryMutations() {
   }
 }
 
+export function useCourseTagSuggestions(query: string) {
+  const viewer = useViewerKey()
+  const trimmed = query.trim()
+  return useQuery({
+    queryKey: [...courseKeys.tags(trimmed), viewer],
+    queryFn: ({ signal }) => api.listCourseTags(trimmed, signal),
+    enabled: viewer !== 'anonymous' && trimmed !== '',
+    staleTime: 30_000,
+    retry: false,
+  })
+}
+
 export function useCreateCourseMutation() {
   const client = useQueryClient()
   const syncCurrentUser = useSyncCurrentUser()
@@ -101,6 +114,15 @@ export function useCreateCourseMutation() {
   })
 }
 
+export function useUploadCourseImageMutation() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ courseId, file }: { readonly courseId: string; readonly file: File }) =>
+      api.uploadCourseImage(courseId, file),
+    onSuccess: () => client.invalidateQueries({ queryKey: courseKeys.courses }),
+  })
+}
+
 export function useCourseMutations(courseId: string) {
   const client = useQueryClient()
   const refresh = () => client.invalidateQueries({ queryKey: courseKeys.courses })
@@ -108,6 +130,14 @@ export function useCourseMutations(courseId: string) {
     update: useMutation({
       mutationFn: (body: Parameters<typeof api.updateCourse>[1]) =>
         api.updateCourse(courseId, body),
+      onSuccess: refresh,
+    }),
+    uploadImage: useMutation({
+      mutationFn: (file: File) => api.uploadCourseImage(courseId, file),
+      onSuccess: refresh,
+    }),
+    deleteImage: useMutation({
+      mutationFn: () => api.deleteCourseImage(courseId),
       onSuccess: refresh,
     }),
     publish: useMutation({ mutationFn: () => api.publishCourse(courseId), onSuccess: refresh }),

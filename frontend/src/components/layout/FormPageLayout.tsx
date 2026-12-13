@@ -48,6 +48,11 @@ export interface FormPageLayoutProps {
    * button that leaves, shown in place of Cancel and Save. Ignored with actions.
    */
   readonly doneLabel?: string
+  /**
+   * Optional supplementary block rendered below the main form card inside the
+   * same width container (outside `<form>`), e.g. live folder file management.
+   */
+  readonly afterCard?: ReactNode
   readonly children: ReactNode
 }
 
@@ -81,6 +86,7 @@ export function FormPageLayout({
   reference,
   actions,
   doneLabel,
+  afterCard,
   children,
 }: FormPageLayoutProps) {
   const { t } = useI18n()
@@ -215,6 +221,8 @@ export function FormPageLayout({
           )}
         </section>
       </div>
+
+      {afterCard}
 
       <UnsavedChangesDialog
         open={guard.isConfirming}

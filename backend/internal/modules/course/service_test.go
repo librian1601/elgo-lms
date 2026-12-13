@@ -269,7 +269,7 @@ func TestDeleteSectionWithStudentRecords(t *testing.T) {
 }
 
 func openForSelfEnrol(key string, maxStudents int32) Course {
-	course := Course{Status: StatusPublished, Visibility: VisibilityPublic, SelfEnrolEnabled: true}
+	course := Course{Status: StatusPublished, Visibility: VisibilityPublic, Visible: true, SelfEnrolEnabled: true}
 	if key != "" {
 		course.EnrollmentKey = &key
 	}
@@ -286,6 +286,8 @@ func TestSelfEnrolRules(t *testing.T) {
 	draft.Status = StatusDraft
 	archived := openForSelfEnrol("", 0)
 	archived.Status = StatusArchived
+	hidden := openForSelfEnrol("", 0)
+	hidden.Visible = false
 	disabled := openForSelfEnrol("", 0)
 	disabled.SelfEnrolEnabled = false
 
@@ -304,6 +306,7 @@ func TestSelfEnrolRules(t *testing.T) {
 		{"missing key", openForSelfEnrol("s3cret", 0), "", apperr.ErrValidation},
 		{"draft", draft, "", apperr.ErrForbidden},
 		{"archived", archived, "", apperr.ErrForbidden},
+		{"hidden", hidden, "", apperr.ErrForbidden},
 		{"disabled", disabled, "", apperr.ErrForbidden},
 	}
 	for _, tt := range tests {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -129,7 +130,14 @@ func translate(operation string, err error) error {
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {
-		return fmt.Errorf("course.%s: %s: %w", operation, pgErr.ConstraintName, apperr.ErrConflict)
+		switch pgErr.ConstraintName {
+		case "uq_courses_id_number_active":
+			return fmt.Errorf("course.%s: %w", operation, apperr.Conflict(CodeIDNumberTaken, "a course with that ID number already exists"))
+		case "uq_courses_code_active":
+			return fmt.Errorf("course.%s: %w", operation, apperr.Conflict(CodeCourseCodeTaken, "a course with that code already exists"))
+		default:
+			return fmt.Errorf("course.%s: %s: %w", operation, pgErr.ConstraintName, apperr.ErrConflict)
+		}
 	}
 	return fmt.Errorf("course.%s: %w", operation, err)
 }
@@ -223,14 +231,76 @@ func (s queries) ListCategorySubtrees(ctx context.Context, ids []uuid.UUID) ([]u
 
 // ---- courses ----
 
+func courseFromRow(
+	id, categoryID uuid.UUID,
+	code string,
+	idNumber *string,
+	title, shortName, summary, status, visibility string,
+	visible bool,
+	startDate, endDate *time.Time,
+	imageStorageKey *string,
+	courseFormat, hiddenSections, courseLayout, forceLanguage string,
+	announcementsCount int32,
+	showGrades, showActivityDates bool,
+	maxUploadBytes int64,
+	completionEnabled, showCompletionConditions bool,
+	groupMode string,
+	forceGroupMode, selfEnrolEnabled bool,
+	enrollmentKey *string,
+	maxStudents *int32,
+	createdBy uuid.UUID,
+	createdAt, updatedAt time.Time,
+) Course {
+	return Course{
+		ID: id, CategoryID: categoryID, Code: code, IDNumber: idNumber,
+		Title: title, ShortName: shortName, Summary: summary,
+		Status: status, Visibility: visibility, Visible: visible,
+		StartDate: startDate, EndDate: endDate, ImageStorageKey: imageStorageKey,
+		CourseFormat: courseFormat, HiddenSections: hiddenSections, CourseLayout: courseLayout,
+		ForceLanguage: forceLanguage, AnnouncementsCount: announcementsCount,
+		ShowGrades: showGrades, ShowActivityDates: showActivityDates,
+		MaxUploadBytes: maxUploadBytes, CompletionEnabled: completionEnabled,
+		ShowCompletionConditions: showCompletionConditions,
+		GroupMode:                groupMode, ForceGroupMode: forceGroupMode,
+		SelfEnrolEnabled: selfEnrolEnabled, EnrollmentKey: enrollmentKey, MaxStudents: maxStudents,
+		CreatedBy: createdBy, CreatedAt: createdAt, UpdatedAt: updatedAt,
+	}
+}
+
 func (s queries) GetCourse(ctx context.Context, id uuid.UUID) (Course, error) {
 	row, err := s.q.GetCourse(ctx, id)
-	return Course(row), translate("GetCourse", err)
+	return courseFromRow(
+		row.ID, row.CategoryID, row.Code, row.IDNumber, row.Title, row.ShortName, row.Summary,
+		row.Status, row.Visibility, row.Visible, row.StartDate, row.EndDate, row.ImageStorageKey,
+		row.CourseFormat, row.HiddenSections, row.CourseLayout, row.ForceLanguage,
+		row.AnnouncementsCount, row.ShowGrades, row.ShowActivityDates, row.MaxUploadBytes,
+		row.CompletionEnabled, row.ShowCompletionConditions, row.GroupMode, row.ForceGroupMode,
+		row.SelfEnrolEnabled, row.EnrollmentKey, row.MaxStudents, row.CreatedBy, row.CreatedAt, row.UpdatedAt,
+	), translate("GetCourse", err)
+}
+
+func (s queries) GetCourseByImageKey(ctx context.Context, key string) (Course, error) {
+	row, err := s.q.GetCourseByImageKey(ctx, key)
+	return courseFromRow(
+		row.ID, row.CategoryID, row.Code, row.IDNumber, row.Title, row.ShortName, row.Summary,
+		row.Status, row.Visibility, row.Visible, row.StartDate, row.EndDate, row.ImageStorageKey,
+		row.CourseFormat, row.HiddenSections, row.CourseLayout, row.ForceLanguage,
+		row.AnnouncementsCount, row.ShowGrades, row.ShowActivityDates, row.MaxUploadBytes,
+		row.CompletionEnabled, row.ShowCompletionConditions, row.GroupMode, row.ForceGroupMode,
+		row.SelfEnrolEnabled, row.EnrollmentKey, row.MaxStudents, row.CreatedBy, row.CreatedAt, row.UpdatedAt,
+	), translate("GetCourseByImageKey", err)
 }
 
 func (s queries) LockCourse(ctx context.Context, id uuid.UUID) (Course, error) {
 	row, err := s.q.LockCourse(ctx, id)
-	return Course(row), translate("LockCourse", err)
+	return courseFromRow(
+		row.ID, row.CategoryID, row.Code, row.IDNumber, row.Title, row.ShortName, row.Summary,
+		row.Status, row.Visibility, row.Visible, row.StartDate, row.EndDate, row.ImageStorageKey,
+		row.CourseFormat, row.HiddenSections, row.CourseLayout, row.ForceLanguage,
+		row.AnnouncementsCount, row.ShowGrades, row.ShowActivityDates, row.MaxUploadBytes,
+		row.CompletionEnabled, row.ShowCompletionConditions, row.GroupMode, row.ForceGroupMode,
+		row.SelfEnrolEnabled, row.EnrollmentKey, row.MaxStudents, row.CreatedBy, row.CreatedAt, row.UpdatedAt,
+	), translate("LockCourse", err)
 }
 
 func (s queries) GetCourseCategoryID(ctx context.Context, courseID uuid.UUID) (uuid.UUID, error) {
@@ -240,8 +310,9 @@ func (s queries) GetCourseCategoryID(ctx context.Context, courseID uuid.UUID) (u
 
 func (s queries) ListCourses(ctx context.Context, query CatalogQuery) ([]Course, int64, error) {
 	rows, err := s.q.ListCourses(ctx, sqlcdb.ListCoursesParams{
-		SeeAll: query.SeeAll, VisibleCategoryIds: query.VisibleCategoryIDs,
-		VisibleCourseIds: query.VisibleCourseIDs, ViewerID: query.ViewerID,
+		SeeAll: query.SeeAll, EditCategoryIds: query.EditCategoryIDs,
+		EditCourseIds: query.EditCourseIDs, ReadCategoryIds: query.ReadCategoryIDs,
+		ReadCourseIds: query.ReadCourseIDs, ViewerID: query.ViewerID,
 		CategoryID: query.CategoryID, Status: query.Status, SearchPattern: query.SearchPattern,
 		PageLimit: query.Page.Limit, PageOffset: query.Page.Offset,
 	})
@@ -249,8 +320,9 @@ func (s queries) ListCourses(ctx context.Context, query CatalogQuery) ([]Course,
 		return nil, 0, translate("ListCourses", err)
 	}
 	total, err := s.q.CountCourses(ctx, sqlcdb.CountCoursesParams{
-		SeeAll: query.SeeAll, VisibleCategoryIds: query.VisibleCategoryIDs,
-		VisibleCourseIds: query.VisibleCourseIDs, ViewerID: query.ViewerID,
+		SeeAll: query.SeeAll, EditCategoryIds: query.EditCategoryIDs,
+		EditCourseIds: query.EditCourseIDs, ReadCategoryIds: query.ReadCategoryIDs,
+		ReadCourseIds: query.ReadCourseIDs, ViewerID: query.ViewerID,
 		CategoryID: query.CategoryID, Status: query.Status, SearchPattern: query.SearchPattern,
 	})
 	if err != nil {
@@ -258,7 +330,14 @@ func (s queries) ListCourses(ctx context.Context, query CatalogQuery) ([]Course,
 	}
 	courses := make([]Course, len(rows))
 	for i, row := range rows {
-		courses[i] = Course(row)
+		courses[i] = courseFromRow(
+			row.ID, row.CategoryID, row.Code, row.IDNumber, row.Title, row.ShortName, row.Summary,
+			row.Status, row.Visibility, row.Visible, row.StartDate, row.EndDate, row.ImageStorageKey,
+			row.CourseFormat, row.HiddenSections, row.CourseLayout, row.ForceLanguage,
+			row.AnnouncementsCount, row.ShowGrades, row.ShowActivityDates, row.MaxUploadBytes,
+			row.CompletionEnabled, row.ShowCompletionConditions, row.GroupMode, row.ForceGroupMode,
+			row.SelfEnrolEnabled, row.EnrollmentKey, row.MaxStudents, row.CreatedBy, row.CreatedAt, row.UpdatedAt,
+		)
 	}
 	return courses, total, nil
 }
@@ -276,34 +355,125 @@ func (s queries) ListMyCourses(ctx context.Context, userID uuid.UUID, teaching [
 	}
 	courses := make([]Course, len(rows))
 	for i, row := range rows {
-		courses[i] = Course(row)
+		courses[i] = courseFromRow(
+			row.ID, row.CategoryID, row.Code, row.IDNumber, row.Title, row.ShortName, row.Summary,
+			row.Status, row.Visibility, row.Visible, row.StartDate, row.EndDate, row.ImageStorageKey,
+			row.CourseFormat, row.HiddenSections, row.CourseLayout, row.ForceLanguage,
+			row.AnnouncementsCount, row.ShowGrades, row.ShowActivityDates, row.MaxUploadBytes,
+			row.CompletionEnabled, row.ShowCompletionConditions, row.GroupMode, row.ForceGroupMode,
+			row.SelfEnrolEnabled, row.EnrollmentKey, row.MaxStudents, row.CreatedBy, row.CreatedAt, row.UpdatedAt,
+		)
 	}
 	return courses, total, nil
 }
 
 func (s queries) CreateCourse(ctx context.Context, course Course) (Course, error) {
 	row, err := s.q.CreateCourse(ctx, sqlcdb.CreateCourseParams{
-		ID: course.ID, CategoryID: course.CategoryID, Code: course.Code, Title: course.Title,
-		ShortName: course.ShortName, Summary: course.Summary, Status: course.Status,
-		Visibility: course.Visibility, SelfEnrolEnabled: course.SelfEnrolEnabled,
-		EnrollmentKey: course.EnrollmentKey, MaxStudents: course.MaxStudents, CreatedBy: course.CreatedBy,
+		ID: course.ID, CategoryID: course.CategoryID, Code: course.Code, IDNumber: course.IDNumber,
+		Title: course.Title, ShortName: course.ShortName, Summary: course.Summary,
+		Status: course.Status, Visibility: course.Visibility, Visible: course.Visible,
+		StartDate: course.StartDate, EndDate: course.EndDate, ImageStorageKey: course.ImageStorageKey,
+		CourseFormat: course.CourseFormat, HiddenSections: course.HiddenSections, CourseLayout: course.CourseLayout,
+		ForceLanguage: course.ForceLanguage, AnnouncementsCount: course.AnnouncementsCount,
+		ShowGrades: course.ShowGrades, ShowActivityDates: course.ShowActivityDates,
+		MaxUploadBytes: course.MaxUploadBytes, CompletionEnabled: course.CompletionEnabled,
+		ShowCompletionConditions: course.ShowCompletionConditions,
+		GroupMode:                course.GroupMode, ForceGroupMode: course.ForceGroupMode,
+		SelfEnrolEnabled: course.SelfEnrolEnabled, EnrollmentKey: course.EnrollmentKey,
+		MaxStudents: course.MaxStudents, CreatedBy: course.CreatedBy,
 	})
-	return Course(row), translate("CreateCourse", err)
+	return courseFromRow(
+		row.ID, row.CategoryID, row.Code, row.IDNumber, row.Title, row.ShortName, row.Summary,
+		row.Status, row.Visibility, row.Visible, row.StartDate, row.EndDate, row.ImageStorageKey,
+		row.CourseFormat, row.HiddenSections, row.CourseLayout, row.ForceLanguage,
+		row.AnnouncementsCount, row.ShowGrades, row.ShowActivityDates, row.MaxUploadBytes,
+		row.CompletionEnabled, row.ShowCompletionConditions, row.GroupMode, row.ForceGroupMode,
+		row.SelfEnrolEnabled, row.EnrollmentKey, row.MaxStudents, row.CreatedBy, row.CreatedAt, row.UpdatedAt,
+	), translate("CreateCourse", err)
 }
 
 func (s queries) UpdateCourse(ctx context.Context, course Course) (Course, error) {
 	row, err := s.q.UpdateCourse(ctx, sqlcdb.UpdateCourseParams{
-		ID: course.ID, CategoryID: course.CategoryID, Code: course.Code, Title: course.Title,
-		ShortName: course.ShortName, Summary: course.Summary, Status: course.Status,
-		Visibility: course.Visibility, SelfEnrolEnabled: course.SelfEnrolEnabled,
-		EnrollmentKey: course.EnrollmentKey, MaxStudents: course.MaxStudents,
+		ID: course.ID, CategoryID: course.CategoryID, Code: course.Code, IDNumber: course.IDNumber,
+		Title: course.Title, ShortName: course.ShortName, Summary: course.Summary,
+		Status: course.Status, Visibility: course.Visibility, Visible: course.Visible,
+		StartDate: course.StartDate, EndDate: course.EndDate, ImageStorageKey: course.ImageStorageKey,
+		CourseFormat: course.CourseFormat, HiddenSections: course.HiddenSections, CourseLayout: course.CourseLayout,
+		ForceLanguage: course.ForceLanguage, AnnouncementsCount: course.AnnouncementsCount,
+		ShowGrades: course.ShowGrades, ShowActivityDates: course.ShowActivityDates,
+		MaxUploadBytes: course.MaxUploadBytes, CompletionEnabled: course.CompletionEnabled,
+		ShowCompletionConditions: course.ShowCompletionConditions,
+		GroupMode:                course.GroupMode, ForceGroupMode: course.ForceGroupMode,
+		SelfEnrolEnabled: course.SelfEnrolEnabled, EnrollmentKey: course.EnrollmentKey,
+		MaxStudents: course.MaxStudents,
 	})
-	return Course(row), translate("UpdateCourse", err)
+	return courseFromRow(
+		row.ID, row.CategoryID, row.Code, row.IDNumber, row.Title, row.ShortName, row.Summary,
+		row.Status, row.Visibility, row.Visible, row.StartDate, row.EndDate, row.ImageStorageKey,
+		row.CourseFormat, row.HiddenSections, row.CourseLayout, row.ForceLanguage,
+		row.AnnouncementsCount, row.ShowGrades, row.ShowActivityDates, row.MaxUploadBytes,
+		row.CompletionEnabled, row.ShowCompletionConditions, row.GroupMode, row.ForceGroupMode,
+		row.SelfEnrolEnabled, row.EnrollmentKey, row.MaxStudents, row.CreatedBy, row.CreatedAt, row.UpdatedAt,
+	), translate("UpdateCourse", err)
 }
 
 func (s queries) SoftDeleteCourse(ctx context.Context, id uuid.UUID) error {
 	affected, err := s.q.SoftDeleteCourse(ctx, id)
 	return affectedOne("SoftDeleteCourse", affected, err)
+}
+
+// ---- course tags ----
+
+func (s queries) ListCourseTags(ctx context.Context, courseID uuid.UUID) ([]string, error) {
+	names, err := s.q.ListCourseTags(ctx, courseID)
+	return names, translate("ListCourseTags", err)
+}
+
+func (s queries) ListCourseTagsByCourseIDs(ctx context.Context, courseIDs []uuid.UUID) (map[uuid.UUID][]string, error) {
+	if len(courseIDs) == 0 {
+		return map[uuid.UUID][]string{}, nil
+	}
+	rows, err := s.q.ListCourseTagsByCourseIDs(ctx, courseIDs)
+	if err != nil {
+		return nil, translate("ListCourseTagsByCourseIDs", err)
+	}
+	out := make(map[uuid.UUID][]string, len(courseIDs))
+	for _, row := range rows {
+		out[row.CourseID] = append(out[row.CourseID], row.Name)
+	}
+	return out, nil
+}
+
+func (s queries) ReplaceCourseTags(ctx context.Context, courseID uuid.UUID, tags []string) error {
+	if len(tags) > maxCourseTags {
+		return fmt.Errorf("course.ReplaceCourseTags: %d tags: %w", len(tags), apperr.ErrValidation)
+	}
+	if err := s.q.DeleteCourseTags(ctx, courseID); err != nil {
+		return translate("ReplaceCourseTags", err)
+	}
+	for i, name := range tags {
+		tagID, err := uuid.NewV7()
+		if err != nil {
+			return fmt.Errorf("course.ReplaceCourseTags: %w", err)
+		}
+		ensuredID, err := s.q.EnsureCourseTag(ctx, sqlcdb.EnsureCourseTagParams{ID: tagID, Name: name})
+		if err != nil {
+			return translate("ReplaceCourseTags", err)
+		}
+		if err := s.q.AddCourseTag(ctx, sqlcdb.AddCourseTagParams{
+			CourseID: courseID, TagID: ensuredID, Position: int16(i), // #nosec G115 -- bounded by maxCourseTags
+		}); err != nil {
+			return translate("ReplaceCourseTags", err)
+		}
+	}
+	return nil
+}
+
+func (s queries) SearchCourseTags(ctx context.Context, pattern string, limit int32) ([]string, error) {
+	names, err := s.q.SearchCourseTags(ctx, sqlcdb.SearchCourseTagsParams{
+		PrefixPattern: pattern, MaxResults: limit,
+	})
+	return names, translate("SearchCourseTags", err)
 }
 
 // ---- sections ----
