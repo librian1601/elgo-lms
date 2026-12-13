@@ -1566,6 +1566,72 @@ export interface paths {
         patch: operations["updateQuestionCategory"];
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/questions/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a multi-format question bank import (dry-run)
+         * @description Requires `quiz:manage` on the course. Parses and sanitizes the uploaded question file (up to 5 MiB and 500 items) in `aiken`, `blackboard`, `gift`, `elgo_xml` (with Moodle XML compatibility), or `missing_word` format without writing anything to the database.
+         */
+        post: operations["previewQuestionImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/questions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Execute a multi-format question bank import
+         * @description Requires `quiz:manage` on the course. Statelessly re-parses, sanitizes, and validates the uploaded file, optionally creating categories declared in the file when `use_file_categories=true`, and inserts all valid questions atomically.
+         */
+        post: operations["importQuestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/questions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export course question bank in a selected format
+         * @description Requires `quiz:manage` on the course. Exports questions in `aiken` (single-answer MCQ only; non-MCQ items skipped), `gift`, `elgo_xml`, or print-ready `xhtml` (with optional answer key).
+         */
+        get: operations["exportQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/questions/move": {
         parameters: {
             query?: never;
@@ -4448,6 +4514,70 @@ export interface components {
             moved_count: number;
             /** Format: uuid */
             target_category_id: string;
+        };
+        /** @enum {string} */
+        QuestionImportFormat: "aiken" | "blackboard" | "gift" | "elgo_xml" | "missing_word";
+        /** @enum {string} */
+        QuestionExportFormat: "aiken" | "gift" | "elgo_xml" | "xhtml";
+        QuestionImportUploadRequest: {
+            /**
+             * Format: binary
+             * @description Uploaded question file (max 5 MiB, max 500 items).
+             */
+            file: string;
+            format: components["schemas"]["QuestionImportFormat"];
+            /**
+             * Format: uuid
+             * @description Optional destination category ID (defaults to course Default category).
+             */
+            category_id?: string;
+            /**
+             * @description When true, categories declared inside GIFT or ELGO/Moodle XML files are resolved or created under the chosen category.
+             * @default false
+             */
+            use_file_categories: boolean;
+        };
+        /** @enum {string} */
+        QuestionImportPreviewStatus: "valid" | "warning" | "error";
+        QuestionImportPreviewItem: {
+            item_number: number;
+            kind: string;
+            prompt_preview: string;
+            target_category: string;
+            status: components["schemas"]["QuestionImportPreviewStatus"];
+            error_code?: string;
+            messages: string[];
+        };
+        QuestionImportPreviewResponse: {
+            format: components["schemas"]["QuestionImportFormat"];
+            total_items: number;
+            valid_items: number;
+            warning_items: number;
+            error_items: number;
+            categories_to_create: string[];
+            items: components["schemas"]["QuestionImportPreviewItem"][];
+        };
+        /** @enum {string} */
+        QuestionImportExecuteStatus: "created" | "skipped" | "failed";
+        QuestionImportExecuteItem: {
+            item_number: number;
+            kind: string;
+            prompt_preview: string;
+            target_category: string;
+            status: components["schemas"]["QuestionImportExecuteStatus"];
+            /** Format: uuid */
+            question_id?: string;
+            error_code?: string;
+            messages: string[];
+        };
+        QuestionImportExecuteResponse: {
+            format: components["schemas"]["QuestionImportFormat"];
+            total_items: number;
+            created_count: number;
+            skipped_count: number;
+            failed_count: number;
+            created_categories: components["schemas"]["QuestionCategory"][];
+            items: components["schemas"]["QuestionImportExecuteItem"][];
         };
         Question: {
             /** Format: uuid */
@@ -8154,6 +8284,111 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    previewQuestionImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["QuestionImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Dry-run preview report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionImportPreviewResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    importQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["QuestionImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Import execution report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionImportExecuteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportQuestions: {
+        parameters: {
+            query?: {
+                /** @description Export format (`aiken`, `gift`, `elgo_xml`, or `xhtml`). Required at runtime. */
+                format?: components["schemas"]["QuestionExportFormat"];
+                /** @description Optional category scope within the course. */
+                category_id?: string;
+                /** @description Include descendant categories when `category_id` is set. */
+                include_subcategories?: boolean;
+                /** @description Include correct answers, rubrics, and explanations (applies to `xhtml`). */
+                include_answers?: boolean;
+            };
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exported question bank file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    "X-Export-Exported-Count"?: string;
+                    "X-Export-Skipped-Count"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain; charset=utf-8": string;
+                    "application/xml; charset=utf-8": string;
+                    "application/xhtml+xml; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

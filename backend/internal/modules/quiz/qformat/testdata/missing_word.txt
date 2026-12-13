@@ -1,0 +1,5 @@
+$CATEGORY: Geography
+
+The capital of Indonesia is {=Jakarta #Official capital ~Bandung ~Surabaya}.
+
+Water boils at {=100 =one hundred} degrees Celsius at sea level.

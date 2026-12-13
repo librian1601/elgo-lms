@@ -3560,6 +3560,184 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/questions/import/preview:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Questions
+      operationId: previewQuestionImport
+      summary: Preview a multi-format question bank import (dry-run)
+      description: >-
+        Requires `quiz:manage` on the course. Parses and sanitizes the uploaded
+        question file (up to 5 MiB and 500 items) in `aiken`, `blackboard`,
+        `gift`, `elgo_xml` (with Moodle XML compatibility), or `missing_word`
+        format without writing anything to the database.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/QuestionImportUploadRequest"
+      responses:
+        "200":
+          description: Dry-run preview report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionImportPreviewResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/questions/import:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Questions
+      operationId: importQuestions
+      summary: Execute a multi-format question bank import
+      description: >-
+        Requires `quiz:manage` on the course. Statelessly re-parses, sanitizes,
+        and validates the uploaded file, optionally creating categories declared
+        in the file when `use_file_categories=true`, and inserts all valid
+        questions atomically.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/QuestionImportUploadRequest"
+      responses:
+        "200":
+          description: Import execution report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionImportExecuteResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/questions/export:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Questions
+      operationId: exportQuestions
+      summary: Export course question bank in a selected format
+      description: >-
+        Requires `quiz:manage` on the course. Exports questions in `aiken`
+        (single-answer MCQ only; non-MCQ items skipped), `gift`, `elgo_xml`,
+        or print-ready `xhtml` (with optional answer key).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: Export format (`aiken`, `gift`, `elgo_xml`, or `xhtml`). Required at runtime.
+          schema:
+            $ref: "#/components/schemas/QuestionExportFormat"
+        - name: category_id
+          in: query
+          required: false
+          description: Optional category scope within the course.
+          schema:
+            type: string
+            format: uuid
+        - name: include_subcategories
+          in: query
+          required: false
+          description: Include descendant categories when `category_id` is set.
+          schema:
+            type: boolean
+            default: false
+        - name: include_answers
+          in: query
+          required: false
+          description: Include correct answers, rubrics, and explanations (applies to `xhtml`).
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Exported question bank file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+            X-Export-Exported-Count:
+              schema:
+                type: string
+            X-Export-Skipped-Count:
+              schema:
+                type: string
+          content:
+            text/plain; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+            application/xml; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+            application/xhtml+xml; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{courseId}/questions/move:
     parameters:
       - name: courseId
@@ -10772,6 +10950,198 @@ components:
         target_category_id:
           type: string
           format: uuid
+
+    QuestionImportFormat:
+      type: string
+      enum:
+        - aiken
+        - blackboard
+        - gift
+        - elgo_xml
+        - missing_word
+      x-enum-varnames:
+        - QuestionImportFormatAiken
+        - QuestionImportFormatBlackboard
+        - QuestionImportFormatGift
+        - QuestionImportFormatElgoXml
+        - QuestionImportFormatMissingWord
+
+    QuestionExportFormat:
+      type: string
+      enum:
+        - aiken
+        - gift
+        - elgo_xml
+        - xhtml
+      x-enum-varnames:
+        - QuestionExportFormatAiken
+        - QuestionExportFormatGift
+        - QuestionExportFormatElgoXml
+        - QuestionExportFormatXhtml
+
+    QuestionImportUploadRequest:
+      type: object
+      required:
+        - file
+        - format
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Uploaded question file (max 5 MiB, max 500 items).
+        format:
+          $ref: "#/components/schemas/QuestionImportFormat"
+        category_id:
+          type: string
+          format: uuid
+          description: Optional destination category ID (defaults to course Default category).
+        use_file_categories:
+          type: boolean
+          default: false
+          description: When true, categories declared inside GIFT or ELGO/Moodle XML files are resolved or created under the chosen category.
+
+    QuestionImportPreviewStatus:
+      type: string
+      enum:
+        - valid
+        - warning
+        - error
+      x-enum-varnames:
+        - QuestionImportPreviewValid
+        - QuestionImportPreviewWarning
+        - QuestionImportPreviewError
+
+    QuestionImportPreviewItem:
+      type: object
+      additionalProperties: false
+      required:
+        - item_number
+        - kind
+        - prompt_preview
+        - target_category
+        - status
+        - messages
+      properties:
+        item_number:
+          type: integer
+        kind:
+          type: string
+        prompt_preview:
+          type: string
+        target_category:
+          type: string
+        status:
+          $ref: "#/components/schemas/QuestionImportPreviewStatus"
+        error_code:
+          type: string
+        messages:
+          type: array
+          items:
+            type: string
+
+    QuestionImportPreviewResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - format
+        - total_items
+        - valid_items
+        - warning_items
+        - error_items
+        - categories_to_create
+        - items
+      properties:
+        format:
+          $ref: "#/components/schemas/QuestionImportFormat"
+        total_items:
+          type: integer
+        valid_items:
+          type: integer
+        warning_items:
+          type: integer
+        error_items:
+          type: integer
+        categories_to_create:
+          type: array
+          items:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionImportPreviewItem"
+
+    QuestionImportExecuteStatus:
+      type: string
+      enum:
+        - created
+        - skipped
+        - failed
+      x-enum-varnames:
+        - QuestionImportExecuteCreated
+        - QuestionImportExecuteSkipped
+        - QuestionImportExecuteFailed
+
+    QuestionImportExecuteItem:
+      type: object
+      additionalProperties: false
+      required:
+        - item_number
+        - kind
+        - prompt_preview
+        - target_category
+        - status
+        - messages
+      properties:
+        item_number:
+          type: integer
+        kind:
+          type: string
+        prompt_preview:
+          type: string
+        target_category:
+          type: string
+        status:
+          $ref: "#/components/schemas/QuestionImportExecuteStatus"
+        question_id:
+          type: string
+          format: uuid
+        error_code:
+          type: string
+        messages:
+          type: array
+          items:
+            type: string
+
+    QuestionImportExecuteResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - format
+        - total_items
+        - created_count
+        - skipped_count
+        - failed_count
+        - created_categories
+        - items
+      properties:
+        format:
+          $ref: "#/components/schemas/QuestionImportFormat"
+        total_items:
+          type: integer
+        created_count:
+          type: integer
+        skipped_count:
+          type: integer
+        failed_count:
+          type: integer
+        created_categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionCategory"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionImportExecuteItem"
 
     Question:
       type: object

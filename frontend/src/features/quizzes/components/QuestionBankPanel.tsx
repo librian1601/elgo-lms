@@ -1,4 +1,4 @@
-import { FolderInput, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Download, FolderInput, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
@@ -30,7 +30,12 @@ import {
   questionCategorySelectOptions,
   questionPromptPreview,
 } from '../utils/questionCategories.ts'
-import { editQuestionRoute, newQuestionRoute } from '../utils/routes.ts'
+import {
+  editQuestionRoute,
+  exportQuestionsRoute,
+  importQuestionsRoute,
+  newQuestionRoute,
+} from '../utils/routes.ts'
 import { QuestionCategoryTree } from './QuestionCategoryTree.tsx'
 
 const PAGE_SIZE = 20
@@ -268,14 +273,30 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
             name="quiz.bank.toolbar"
             context={{ courseId, selectedCategoryId }}
           />
+          <Link
+            to={exportQuestionsRoute(courseId, selectedCategoryId || undefined)}
+            className={buttonClassName('secondary', 'md')}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            <span>{t('quiz.bank.exportQuestions')}</span>
+          </Link>
           {canEdit && (
-            <Link
-              to={newQuestionRoute(courseId, selectedCategoryId || undefined)}
-              className={buttonClassName('primary', 'md')}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>{t('quiz.bank.addQuestion')}</span>
-            </Link>
+            <>
+              <Link
+                to={importQuestionsRoute(courseId, selectedCategoryId || undefined)}
+                className={buttonClassName('secondary', 'md')}
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                <span>{t('quiz.bank.importQuestions')}</span>
+              </Link>
+              <Link
+                to={newQuestionRoute(courseId, selectedCategoryId || undefined)}
+                className={buttonClassName('primary', 'md')}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{t('quiz.bank.addQuestion')}</span>
+              </Link>
+            </>
           )}
         </div>
       </div>
