@@ -1,4 +1,6 @@
 import { apiRequest } from '../../api/client.ts'
+import { isAsyncJobAcceptedResponse } from '../completion/guards.ts'
+import type { AsyncJobAcceptedResponse } from '../completion/types.ts'
 import {
   isAvatarUploadResponse,
   isCreateUserResponse,
@@ -258,5 +260,21 @@ export async function executeUserImportApi(
     signal,
     acceptedStatuses: [200],
     validate: isUserImportExecuteResponse,
+  })
+}
+
+export async function executeUserImportAsyncApi(
+  file: File,
+  signal?: AbortSignal,
+): Promise<AsyncJobAcceptedResponse> {
+  const form = new FormData()
+  form.append(IMPORT_CSV_FIELD, file)
+  return apiRequest<AsyncJobAcceptedResponse>('/api/v1/users/import/async', {
+    method: 'POST',
+    auth: true,
+    body: form,
+    signal,
+    acceptedStatuses: [202],
+    validate: isAsyncJobAcceptedResponse,
   })
 }

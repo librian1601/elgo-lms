@@ -148,6 +148,30 @@ func (e AuthMethod) Valid() bool {
 	}
 }
 
+// Defines values for BackgroundJobStatus.
+const (
+	BackgroundJobStatusCompleted BackgroundJobStatus = "completed"
+	BackgroundJobStatusFailed    BackgroundJobStatus = "failed"
+	BackgroundJobStatusQueued    BackgroundJobStatus = "queued"
+	BackgroundJobStatusRunning   BackgroundJobStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the BackgroundJobStatus enum.
+func (e BackgroundJobStatus) Valid() bool {
+	switch e {
+	case BackgroundJobStatusCompleted:
+		return true
+	case BackgroundJobStatusFailed:
+		return true
+	case BackgroundJobStatusQueued:
+		return true
+	case BackgroundJobStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChoiceShowResults.
 const (
 	ChoiceShowResultsAfterAnswer ChoiceShowResults = "after_answer"
@@ -184,6 +208,63 @@ func (e CohortScope) Valid() bool {
 	case CohortScopeCategory:
 		return true
 	case CohortScopeSystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CompletionRuleMode.
+const (
+	CompletionRuleModeAuto   CompletionRuleMode = "auto"
+	CompletionRuleModeManual CompletionRuleMode = "manual"
+	CompletionRuleModeNone   CompletionRuleMode = "none"
+)
+
+// Valid indicates whether the value is a known member of the CompletionRuleMode enum.
+func (e CompletionRuleMode) Valid() bool {
+	switch e {
+	case CompletionRuleModeAuto:
+		return true
+	case CompletionRuleModeManual:
+		return true
+	case CompletionRuleModeNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CompletionSource.
+const (
+	CompletionSourceAuto   CompletionSource = "auto"
+	CompletionSourceManual CompletionSource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the CompletionSource enum.
+func (e CompletionSource) Valid() bool {
+	switch e {
+	case CompletionSourceAuto:
+		return true
+	case CompletionSourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CompletionStatus.
+const (
+	CompletionStatusCompleted  CompletionStatus = "completed"
+	CompletionStatusIncomplete CompletionStatus = "incomplete"
+)
+
+// Valid indicates whether the value is a known member of the CompletionStatus enum.
+func (e CompletionStatus) Valid() bool {
+	switch e {
+	case CompletionStatusCompleted:
+		return true
+	case CompletionStatusIncomplete:
 		return true
 	default:
 		return false
@@ -940,6 +1021,24 @@ type Activity struct {
 	UpdatedAt time.Time          `json:"updated_at"`
 }
 
+// ActivityCompletionRule defines model for ActivityCompletionRule.
+type ActivityCompletionRule struct {
+	ActivityId      openapi_types.UUID         `json:"activity_id"`
+	MinGradePercent nullable.Nullable[float64] `json:"min_grade_percent,omitempty"`
+	Mode            CompletionRuleMode         `json:"mode"`
+	RequireGrade    bool                       `json:"require_grade"`
+	RequireSubmit   bool                       `json:"require_submit"`
+	RequireView     bool                       `json:"require_view"`
+}
+
+// ActivityCompletionState defines model for ActivityCompletionState.
+type ActivityCompletionState struct {
+	ActivityId  openapi_types.UUID `json:"activity_id"`
+	CompletedAt *time.Time         `json:"completed_at,omitempty"`
+	Source      CompletionSource   `json:"source"`
+	Status      CompletionStatus   `json:"status"`
+}
+
 // ActivityDetail defines model for ActivityDetail.
 type ActivityDetail struct {
 	BookChapters      *[]BookChapter     `json:"book_chapters,omitempty"`
@@ -1013,6 +1112,12 @@ type ActivityPage struct {
 	// Body Stored exactly as the author wrote it. It is NOT sanitized: clients must sanitize before rendering it, for HTML and Markdown alike.
 	Body          string        `json:"body"`
 	ContentFormat ContentFormat `json:"content_format"`
+}
+
+// ActivityPrerequisitesResponse defines model for ActivityPrerequisitesResponse.
+type ActivityPrerequisitesResponse struct {
+	ActivityId              openapi_types.UUID   `json:"activity_id"`
+	PrerequisiteActivityIds []openapi_types.UUID `json:"prerequisite_activity_ids"`
 }
 
 // ActivityResource defines model for ActivityResource.
@@ -1125,6 +1230,13 @@ type AssignmentDetail struct {
 	Summary        string         `json:"summary"`
 	Title          string         `json:"title"`
 	UpdatedAt      time.Time      `json:"updated_at"`
+}
+
+// AsyncJobAcceptedResponse defines model for AsyncJobAcceptedResponse.
+type AsyncJobAcceptedResponse struct {
+	JobId   openapi_types.UUID  `json:"job_id"`
+	JobType string              `json:"job_type"`
+	Status  BackgroundJobStatus `json:"status"`
 }
 
 // Attempt defines model for Attempt.
@@ -1338,6 +1450,42 @@ type AvatarUploadResponse struct {
 	FileSize    int64  `json:"file_size"`
 }
 
+// BackgroundJob defines model for BackgroundJob.
+type BackgroundJob struct {
+	Attempts     int                 `json:"attempts"`
+	CreatedAt    time.Time           `json:"created_at"`
+	CreatedBy    *openapi_types.UUID `json:"created_by,omitempty"`
+	ErrorMessage *string             `json:"error_message,omitempty"`
+	FinishedAt   *time.Time          `json:"finished_at,omitempty"`
+	Id           openapi_types.UUID  `json:"id"`
+	JobType      string              `json:"job_type"`
+	MaxAttempts  int                 `json:"max_attempts"`
+	Result       *map[string]any     `json:"result,omitempty"`
+	StartedAt    *time.Time          `json:"started_at,omitempty"`
+	Status       BackgroundJobStatus `json:"status"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+}
+
+// BackgroundJobCounts defines model for BackgroundJobCounts.
+type BackgroundJobCounts struct {
+	Completed int64 `json:"completed"`
+	Failed    int64 `json:"failed"`
+	Queued    int64 `json:"queued"`
+	Running   int64 `json:"running"`
+}
+
+// BackgroundJobList defines model for BackgroundJobList.
+type BackgroundJobList struct {
+	Counts BackgroundJobCounts `json:"counts"`
+	Items  []BackgroundJob     `json:"items"`
+	Limit  int                 `json:"limit"`
+	Offset int                 `json:"offset"`
+	Total  int64               `json:"total"`
+}
+
+// BackgroundJobStatus defines model for BackgroundJobStatus.
+type BackgroundJobStatus string
+
 // BookChapter defines model for BookChapter.
 type BookChapter struct {
 	ActivityId   openapi_types.UUID `json:"activity_id"`
@@ -1508,6 +1656,32 @@ type CohortMemberList struct {
 // CohortScope defines model for CohortScope.
 type CohortScope string
 
+// CompletionReportActivity defines model for CompletionReportActivity.
+type CompletionReportActivity struct {
+	Id    openapi_types.UUID `json:"id"`
+	Kind  string             `json:"kind"`
+	Mode  CompletionRuleMode `json:"mode"`
+	Title string             `json:"title"`
+}
+
+// CompletionReportStudentRow defines model for CompletionReportStudentRow.
+type CompletionReportStudentRow struct {
+	CompletedCount  int                       `json:"completed_count"`
+	Completions     []ActivityCompletionState `json:"completions"`
+	ProgressPercent float64                   `json:"progress_percent"`
+	TrackedCount    int                       `json:"tracked_count"`
+	User            Participant               `json:"user"`
+}
+
+// CompletionRuleMode defines model for CompletionRuleMode.
+type CompletionRuleMode string
+
+// CompletionSource defines model for CompletionSource.
+type CompletionSource string
+
+// CompletionStatus defines model for CompletionStatus.
+type CompletionStatus string
+
 // ContentFormat defines model for ContentFormat.
 type ContentFormat string
 
@@ -1568,6 +1742,18 @@ type Course struct {
 	Visible bool `json:"visible"`
 }
 
+// CourseActivityCompletion defines model for CourseActivityCompletion.
+type CourseActivityCompletion struct {
+	ActivityId         openapi_types.UUID     `json:"activity_id"`
+	CompletedAt        *time.Time             `json:"completed_at,omitempty"`
+	Locked             bool                   `json:"locked"`
+	PrerequisiteIds    []openapi_types.UUID   `json:"prerequisite_ids"`
+	Rule               ActivityCompletionRule `json:"rule"`
+	Source             CompletionSource       `json:"source"`
+	Status             CompletionStatus       `json:"status"`
+	UnmetPrerequisites []PrerequisiteSummary  `json:"unmet_prerequisites"`
+}
+
 // CourseCohortSync defines model for CourseCohortSync.
 type CourseCohortSync struct {
 	CohortCategoryId *openapi_types.UUID `json:"cohort_category_id,omitempty"`
@@ -1588,6 +1774,25 @@ type CourseCohortSync struct {
 // CourseCohortSyncList defines model for CourseCohortSyncList.
 type CourseCohortSyncList struct {
 	Items []CourseCohortSync `json:"items"`
+}
+
+// CourseCompletionReport defines model for CourseCompletionReport.
+type CourseCompletionReport struct {
+	Activities        []CompletionReportActivity   `json:"activities"`
+	CompletionEnabled bool                         `json:"completion_enabled"`
+	CourseId          openapi_types.UUID           `json:"course_id"`
+	Students          []CompletionReportStudentRow `json:"students"`
+}
+
+// CourseCompletionSummary defines model for CourseCompletionSummary.
+type CourseCompletionSummary struct {
+	Activities               []CourseActivityCompletion `json:"activities"`
+	CompletedCount           int                        `json:"completed_count"`
+	CompletionEnabled        bool                       `json:"completion_enabled"`
+	CourseId                 openapi_types.UUID         `json:"course_id"`
+	ProgressPercent          float64                    `json:"progress_percent"`
+	ShowCompletionConditions bool                       `json:"show_completion_conditions"`
+	TrackedCount             int                        `json:"tracked_count"`
 }
 
 // CourseDetail defines model for CourseDetail.
@@ -2510,6 +2715,13 @@ type PortalAnnouncementList struct {
 	Total  int64                `json:"total"`
 }
 
+// PrerequisiteSummary defines model for PrerequisiteSummary.
+type PrerequisiteSummary struct {
+	Id    openapi_types.UUID `json:"id"`
+	Kind  string             `json:"kind"`
+	Title string             `json:"title"`
+}
+
 // ProblemDetail defines model for ProblemDetail.
 type ProblemDetail struct {
 	// Code Stable machine-readable error code.
@@ -2918,6 +3130,20 @@ type SessionResponse struct {
 	User      User `json:"user"`
 }
 
+// SetActivityCompletionRuleRequest defines model for SetActivityCompletionRuleRequest.
+type SetActivityCompletionRuleRequest struct {
+	MinGradePercent nullable.Nullable[float64] `json:"min_grade_percent,omitempty"`
+	Mode            CompletionRuleMode         `json:"mode"`
+	RequireGrade    *bool                      `json:"require_grade,omitempty"`
+	RequireSubmit   *bool                      `json:"require_submit,omitempty"`
+	RequireView     *bool                      `json:"require_view,omitempty"`
+}
+
+// SetActivityPrerequisitesRequest defines model for SetActivityPrerequisitesRequest.
+type SetActivityPrerequisitesRequest struct {
+	PrerequisiteActivityIds []openapi_types.UUID `json:"prerequisite_activity_ids"`
+}
+
 // SetGradeEntryRequest defines model for SetGradeEntryRequest.
 type SetGradeEntryRequest struct {
 	// Feedback Replaces the feedback; omitted means none.
@@ -2925,6 +3151,11 @@ type SetGradeEntryRequest struct {
 
 	// OverrideScore From 0 to the item's `max_score`, with two decimals. Null removes the override.
 	OverrideScore nullable.Nullable[float64] `json:"override_score"`
+}
+
+// SetManualCompletionRequest defines model for SetManualCompletionRequest.
+type SetManualCompletionRequest struct {
+	Status CompletionStatus `json:"status"`
 }
 
 // SetQuizQuestionsRequest defines model for SetQuizQuestionsRequest.
@@ -3730,6 +3961,14 @@ type UploadFolderFilesMultipartBody struct {
 	File []openapi_types.File `json:"file"`
 }
 
+// ListBackgroundJobsParams defines parameters for ListBackgroundJobs.
+type ListBackgroundJobsParams struct {
+	Limit   *PageLimit           `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset  *PageOffset          `form:"offset,omitempty" json:"offset,omitempty"`
+	Status  *BackgroundJobStatus `form:"status,omitempty" json:"status,omitempty"`
+	JobType *string              `form:"job_type,omitempty" json:"job_type,omitempty"`
+}
+
 // ListSubmissionsParams defines parameters for ListSubmissions.
 type ListSubmissionsParams struct {
 	Limit  *PageLimit        `form:"limit,omitempty" json:"limit,omitempty"`
@@ -3945,6 +4184,15 @@ type ChangeAccountPasswordJSONRequestBody = ChangePasswordRequest
 
 // UpdateAccountProfileJSONRequestBody defines body for UpdateAccountProfile for application/json ContentType.
 type UpdateAccountProfileJSONRequestBody = UpdateAccountProfileRequest
+
+// SetManualActivityCompletionJSONRequestBody defines body for SetManualActivityCompletion for application/json ContentType.
+type SetManualActivityCompletionJSONRequestBody = SetManualCompletionRequest
+
+// SetActivityCompletionRuleJSONRequestBody defines body for SetActivityCompletionRule for application/json ContentType.
+type SetActivityCompletionRuleJSONRequestBody = SetActivityCompletionRuleRequest
+
+// SetActivityPrerequisitesJSONRequestBody defines body for SetActivityPrerequisites for application/json ContentType.
+type SetActivityPrerequisitesJSONRequestBody = SetActivityPrerequisitesRequest
 
 // UpdateActivityJSONRequestBody defines body for UpdateActivity for application/json ContentType.
 type UpdateActivityJSONRequestBody = UpdateActivityRequest
@@ -4165,6 +4413,9 @@ type CreateUserJSONRequestBody = CreateUserRequest
 // ImportUsersMultipartRequestBody defines body for ImportUsers for multipart/form-data ContentType.
 type ImportUsersMultipartRequestBody = UserImportUploadRequest
 
+// ImportUsersAsyncMultipartRequestBody defines body for ImportUsersAsync for multipart/form-data ContentType.
+type ImportUsersAsyncMultipartRequestBody = UserImportUploadRequest
+
 // PreviewUserImportMultipartRequestBody defines body for PreviewUserImport for multipart/form-data ContentType.
 type PreviewUserImportMultipartRequestBody = UserImportUploadRequest
 
@@ -4194,6 +4445,18 @@ type ServerInterface interface {
 	// UpdateAccountProfile Change the caller's own profile
 	// (PATCH /api/v1/account/profile)
 	UpdateAccountProfile(w http.ResponseWriter, r *http.Request)
+	// SetManualActivityCompletion Manually toggle completion state for an activity
+	// (PUT /api/v1/activities/{activityId}/completion)
+	SetManualActivityCompletion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// SetActivityCompletionRule Configure completion tracking rules for an activity
+	// (PUT /api/v1/activities/{activityId}/completion-rule)
+	SetActivityCompletionRule(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// SetActivityPrerequisites Set prerequisite activities required before accessing this activity
+	// (PUT /api/v1/activities/{activityId}/prerequisites)
+	SetActivityPrerequisites(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// RecordActivityView Record that the caller viewed an activity
+	// (POST /api/v1/activities/{activityId}/view)
+	RecordActivityView(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
 	// DeleteActivity Delete an activity
 	// (DELETE /api/v1/activities/{id})
 	DeleteActivity(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -4242,6 +4505,9 @@ type ServerInterface interface {
 	// StarActivityModule Star an activity or resource module
 	// (PUT /api/v1/activity-modules/{moduleType}/star)
 	StarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string)
+	// ListBackgroundJobs List background jobs and queue counts
+	// (GET /api/v1/admin/jobs)
+	ListBackgroundJobs(w http.ResponseWriter, r *http.Request, params ListBackgroundJobsParams)
 	// GetAssignment Get an assignment
 	// (GET /api/v1/assignments/{id})
 	GetAssignment(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -4395,6 +4661,12 @@ type ServerInterface interface {
 	// DeleteCourseCohortSync Unlink a cohort sync from a course
 	// (DELETE /api/v1/courses/{courseId}/cohort-syncs/{syncId})
 	DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, syncId openapi_types.UUID)
+	// GetCourseCompletion Get course completion progress, rules, and prerequisite lock states
+	// (GET /api/v1/courses/{courseId}/completion)
+	GetCourseCompletion(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// GetCourseCompletionReport Get course completion progress matrix for all enrolled students
+	// (GET /api/v1/courses/{courseId}/completion/report)
+	GetCourseCompletionReport(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
 	// SearchEnrollmentCandidates Search active users who can be enrolled into a course
 	// (GET /api/v1/courses/{courseId}/enrolments/candidates)
 	SearchEnrollmentCandidates(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params SearchEnrollmentCandidatesParams)
@@ -4575,6 +4847,9 @@ type ServerInterface interface {
 	// ListInterests Suggest interests
 	// (GET /api/v1/interests)
 	ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams)
+	// GetBackgroundJob Poll status and result of a background job
+	// (GET /api/v1/jobs/{jobId})
+	GetBackgroundJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
 	// ListPortalAgendaItems List portal agenda items
 	// (GET /api/v1/portal/agenda)
 	ListPortalAgendaItems(w http.ResponseWriter, r *http.Request, params ListPortalAgendaItemsParams)
@@ -4677,6 +4952,9 @@ type ServerInterface interface {
 	// ImportUsers Execute a CSV bulk user import
 	// (POST /api/v1/users/import)
 	ImportUsers(w http.ResponseWriter, r *http.Request)
+	// ImportUsersAsync Enqueue a CSV bulk user import on the Redis background worker
+	// (POST /api/v1/users/import/async)
+	ImportUsersAsync(w http.ResponseWriter, r *http.Request)
 	// PreviewUserImport Preview a CSV bulk user import (dry-run)
 	// (POST /api/v1/users/import/preview)
 	PreviewUserImport(w http.ResponseWriter, r *http.Request)
@@ -4736,6 +5014,30 @@ func (_ Unimplemented) GetAccountProfile(w http.ResponseWriter, r *http.Request)
 // UpdateAccountProfile Change the caller's own profile
 // (PATCH /api/v1/account/profile)
 func (_ Unimplemented) UpdateAccountProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetManualActivityCompletion Manually toggle completion state for an activity
+// (PUT /api/v1/activities/{activityId}/completion)
+func (_ Unimplemented) SetManualActivityCompletion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetActivityCompletionRule Configure completion tracking rules for an activity
+// (PUT /api/v1/activities/{activityId}/completion-rule)
+func (_ Unimplemented) SetActivityCompletionRule(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetActivityPrerequisites Set prerequisite activities required before accessing this activity
+// (PUT /api/v1/activities/{activityId}/prerequisites)
+func (_ Unimplemented) SetActivityPrerequisites(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordActivityView Record that the caller viewed an activity
+// (POST /api/v1/activities/{activityId}/view)
+func (_ Unimplemented) RecordActivityView(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4832,6 +5134,12 @@ func (_ Unimplemented) UnstarActivityModule(w http.ResponseWriter, r *http.Reque
 // StarActivityModule Star an activity or resource module
 // (PUT /api/v1/activity-modules/{moduleType}/star)
 func (_ Unimplemented) StarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListBackgroundJobs List background jobs and queue counts
+// (GET /api/v1/admin/jobs)
+func (_ Unimplemented) ListBackgroundJobs(w http.ResponseWriter, r *http.Request, params ListBackgroundJobsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5138,6 +5446,18 @@ func (_ Unimplemented) CreateCourseCohortSync(w http.ResponseWriter, r *http.Req
 // DeleteCourseCohortSync Unlink a cohort sync from a course
 // (DELETE /api/v1/courses/{courseId}/cohort-syncs/{syncId})
 func (_ Unimplemented) DeleteCourseCohortSync(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, syncId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCourseCompletion Get course completion progress, rules, and prerequisite lock states
+// (GET /api/v1/courses/{courseId}/completion)
+func (_ Unimplemented) GetCourseCompletion(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCourseCompletionReport Get course completion progress matrix for all enrolled students
+// (GET /api/v1/courses/{courseId}/completion/report)
+func (_ Unimplemented) GetCourseCompletionReport(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5501,6 +5821,12 @@ func (_ Unimplemented) ListInterests(w http.ResponseWriter, r *http.Request, par
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetBackgroundJob Poll status and result of a background job
+// (GET /api/v1/jobs/{jobId})
+func (_ Unimplemented) GetBackgroundJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListPortalAgendaItems List portal agenda items
 // (GET /api/v1/portal/agenda)
 func (_ Unimplemented) ListPortalAgendaItems(w http.ResponseWriter, r *http.Request, params ListPortalAgendaItemsParams) {
@@ -5705,6 +6031,12 @@ func (_ Unimplemented) ImportUsers(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ImportUsersAsync Enqueue a CSV bulk user import on the Redis background worker
+// (POST /api/v1/users/import/async)
+func (_ Unimplemented) ImportUsersAsync(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PreviewUserImport Preview a CSV bulk user import (dry-run)
 // (POST /api/v1/users/import/preview)
 func (_ Unimplemented) PreviewUserImport(w http.ResponseWriter, r *http.Request) {
@@ -5829,6 +6161,110 @@ func (siw *ServerInterfaceWrapper) UpdateAccountProfile(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAccountProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetManualActivityCompletion operation middleware
+func (siw *ServerInterfaceWrapper) SetManualActivityCompletion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetManualActivityCompletion(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetActivityCompletionRule operation middleware
+func (siw *ServerInterfaceWrapper) SetActivityCompletionRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetActivityCompletionRule(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetActivityPrerequisites operation middleware
+func (siw *ServerInterfaceWrapper) SetActivityPrerequisites(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetActivityPrerequisites(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordActivityView operation middleware
+func (siw *ServerInterfaceWrapper) RecordActivityView(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordActivityView(w, r, activityId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6260,6 +6696,78 @@ func (siw *ServerInterfaceWrapper) StarActivityModule(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StarActivityModule(w, r, moduleType)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBackgroundJobs operation middleware
+func (siw *ServerInterfaceWrapper) ListBackgroundJobs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBackgroundJobsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "job_type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "job_type", r.URL.Query(), &params.JobType, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "job_type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "job_type", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBackgroundJobs(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7875,6 +8383,58 @@ func (siw *ServerInterfaceWrapper) DeleteCourseCohortSync(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteCourseCohortSync(w, r, courseId, syncId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCourseCompletion operation middleware
+func (siw *ServerInterfaceWrapper) GetCourseCompletion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCourseCompletion(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCourseCompletionReport operation middleware
+func (siw *ServerInterfaceWrapper) GetCourseCompletionReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCourseCompletionReport(w, r, courseId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9868,6 +10428,32 @@ func (siw *ServerInterfaceWrapper) ListInterests(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetBackgroundJob operation middleware
+func (siw *ServerInterfaceWrapper) GetBackgroundJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "jobId" -------------
+	var jobId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "jobId", chi.URLParam(r, "jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBackgroundJob(w, r, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPortalAgendaItems operation middleware
 func (siw *ServerInterfaceWrapper) ListPortalAgendaItems(w http.ResponseWriter, r *http.Request) {
 
@@ -10883,6 +11469,20 @@ func (siw *ServerInterfaceWrapper) ImportUsers(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ImportUsersAsync operation middleware
+func (siw *ServerInterfaceWrapper) ImportUsersAsync(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportUsersAsync(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewUserImport operation middleware
 func (siw *ServerInterfaceWrapper) PreviewUserImport(w http.ResponseWriter, r *http.Request) {
 
@@ -11242,6 +11842,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/users/import", wrapper.ImportUsers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users/import/async", wrapper.ImportUsersAsync)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/users/import/template", wrapper.GetUserImportTemplate)
@@ -11741,6 +12344,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/portal/agenda/{id}", wrapper.UpdatePortalAgendaItem)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/jobs/{jobId}", wrapper.GetBackgroundJob)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/jobs", wrapper.ListBackgroundJobs)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/activities/{activityId}/completion-rule", wrapper.SetActivityCompletionRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/activities/{activityId}/prerequisites", wrapper.SetActivityPrerequisites)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/activities/{activityId}/completion", wrapper.SetManualActivityCompletion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/activities/{activityId}/view", wrapper.RecordActivityView)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/completion", wrapper.GetCourseCompletion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/completion/report", wrapper.GetCourseCompletionReport)
+	})
 
 	return r
 }
@@ -12175,6 +12802,437 @@ type UpdateAccountProfiledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateAccountProfiledefaultApplicationProblemPlusJSONResponse) VisitUpdateAccountProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetManualActivityCompletionRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *SetManualActivityCompletionJSONRequestBody
+}
+
+type SetManualActivityCompletionResponseObject interface {
+	VisitSetManualActivityCompletionResponse(w http.ResponseWriter) error
+}
+
+type SetManualActivityCompletion200JSONResponse ActivityCompletionState
+
+func (response SetManualActivityCompletion200JSONResponse) VisitSetManualActivityCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetManualActivityCompletion400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SetManualActivityCompletion400ApplicationProblemPlusJSONResponse) VisitSetManualActivityCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetManualActivityCompletion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetManualActivityCompletion401ApplicationProblemPlusJSONResponse) VisitSetManualActivityCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetManualActivityCompletion403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetManualActivityCompletion403ApplicationProblemPlusJSONResponse) VisitSetManualActivityCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetManualActivityCompletion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetManualActivityCompletion404ApplicationProblemPlusJSONResponse) VisitSetManualActivityCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetManualActivityCompletion409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetManualActivityCompletion409ApplicationProblemPlusJSONResponse) VisitSetManualActivityCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetManualActivityCompletiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SetManualActivityCompletiondefaultApplicationProblemPlusJSONResponse) VisitSetManualActivityCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityCompletionRuleRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *SetActivityCompletionRuleJSONRequestBody
+}
+
+type SetActivityCompletionRuleResponseObject interface {
+	VisitSetActivityCompletionRuleResponse(w http.ResponseWriter) error
+}
+
+type SetActivityCompletionRule200JSONResponse ActivityCompletionRule
+
+func (response SetActivityCompletionRule200JSONResponse) VisitSetActivityCompletionRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityCompletionRule400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SetActivityCompletionRule400ApplicationProblemPlusJSONResponse) VisitSetActivityCompletionRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityCompletionRule401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetActivityCompletionRule401ApplicationProblemPlusJSONResponse) VisitSetActivityCompletionRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityCompletionRule403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetActivityCompletionRule403ApplicationProblemPlusJSONResponse) VisitSetActivityCompletionRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityCompletionRule404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetActivityCompletionRule404ApplicationProblemPlusJSONResponse) VisitSetActivityCompletionRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityCompletionRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SetActivityCompletionRuledefaultApplicationProblemPlusJSONResponse) VisitSetActivityCompletionRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityPrerequisitesRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *SetActivityPrerequisitesJSONRequestBody
+}
+
+type SetActivityPrerequisitesResponseObject interface {
+	VisitSetActivityPrerequisitesResponse(w http.ResponseWriter) error
+}
+
+type SetActivityPrerequisites200JSONResponse ActivityPrerequisitesResponse
+
+func (response SetActivityPrerequisites200JSONResponse) VisitSetActivityPrerequisitesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityPrerequisites400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SetActivityPrerequisites400ApplicationProblemPlusJSONResponse) VisitSetActivityPrerequisitesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityPrerequisites401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetActivityPrerequisites401ApplicationProblemPlusJSONResponse) VisitSetActivityPrerequisitesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityPrerequisites403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetActivityPrerequisites403ApplicationProblemPlusJSONResponse) VisitSetActivityPrerequisitesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityPrerequisites404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetActivityPrerequisites404ApplicationProblemPlusJSONResponse) VisitSetActivityPrerequisitesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityPrerequisites409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetActivityPrerequisites409ApplicationProblemPlusJSONResponse) VisitSetActivityPrerequisitesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetActivityPrerequisitesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SetActivityPrerequisitesdefaultApplicationProblemPlusJSONResponse) VisitSetActivityPrerequisitesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordActivityViewRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type RecordActivityViewResponseObject interface {
+	VisitRecordActivityViewResponse(w http.ResponseWriter) error
+}
+
+type RecordActivityView200JSONResponse ActivityCompletionState
+
+func (response RecordActivityView200JSONResponse) VisitRecordActivityViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordActivityView401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordActivityView401ApplicationProblemPlusJSONResponse) VisitRecordActivityViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordActivityView403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RecordActivityView403ApplicationProblemPlusJSONResponse) VisitRecordActivityViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordActivityView404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordActivityView404ApplicationProblemPlusJSONResponse) VisitRecordActivityViewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordActivityViewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RecordActivityViewdefaultApplicationProblemPlusJSONResponse) VisitRecordActivityViewResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -13771,6 +14829,93 @@ type StarActivityModuledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response StarActivityModuledefaultApplicationProblemPlusJSONResponse) VisitStarActivityModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackgroundJobsRequestObject struct {
+	Params ListBackgroundJobsParams
+}
+
+type ListBackgroundJobsResponseObject interface {
+	VisitListBackgroundJobsResponse(w http.ResponseWriter) error
+}
+
+type ListBackgroundJobs200JSONResponse BackgroundJobList
+
+func (response ListBackgroundJobs200JSONResponse) VisitListBackgroundJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackgroundJobs400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListBackgroundJobs400ApplicationProblemPlusJSONResponse) VisitListBackgroundJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackgroundJobs401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListBackgroundJobs401ApplicationProblemPlusJSONResponse) VisitListBackgroundJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackgroundJobs403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListBackgroundJobs403ApplicationProblemPlusJSONResponse) VisitListBackgroundJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBackgroundJobsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListBackgroundJobsdefaultApplicationProblemPlusJSONResponse) VisitListBackgroundJobsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -19086,6 +20231,180 @@ type DeleteCourseCohortSyncdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DeleteCourseCohortSyncdefaultApplicationProblemPlusJSONResponse) VisitDeleteCourseCohortSyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletionRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type GetCourseCompletionResponseObject interface {
+	VisitGetCourseCompletionResponse(w http.ResponseWriter) error
+}
+
+type GetCourseCompletion200JSONResponse CourseCompletionSummary
+
+func (response GetCourseCompletion200JSONResponse) VisitGetCourseCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseCompletion401ApplicationProblemPlusJSONResponse) VisitGetCourseCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletion403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseCompletion403ApplicationProblemPlusJSONResponse) VisitGetCourseCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseCompletion404ApplicationProblemPlusJSONResponse) VisitGetCourseCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCourseCompletiondefaultApplicationProblemPlusJSONResponse) VisitGetCourseCompletionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletionReportRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type GetCourseCompletionReportResponseObject interface {
+	VisitGetCourseCompletionReportResponse(w http.ResponseWriter) error
+}
+
+type GetCourseCompletionReport200JSONResponse CourseCompletionReport
+
+func (response GetCourseCompletionReport200JSONResponse) VisitGetCourseCompletionReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletionReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseCompletionReport401ApplicationProblemPlusJSONResponse) VisitGetCourseCompletionReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletionReport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseCompletionReport403ApplicationProblemPlusJSONResponse) VisitGetCourseCompletionReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletionReport404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCourseCompletionReport404ApplicationProblemPlusJSONResponse) VisitGetCourseCompletionReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCourseCompletionReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCourseCompletionReportdefaultApplicationProblemPlusJSONResponse) VisitGetCourseCompletionReportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -25548,6 +26867,93 @@ func (response ListInterestsdefaultApplicationProblemPlusJSONResponse) VisitList
 	return err
 }
 
+type GetBackgroundJobRequestObject struct {
+	JobId openapi_types.UUID `json:"jobId"`
+}
+
+type GetBackgroundJobResponseObject interface {
+	VisitGetBackgroundJobResponse(w http.ResponseWriter) error
+}
+
+type GetBackgroundJob200JSONResponse BackgroundJob
+
+func (response GetBackgroundJob200JSONResponse) VisitGetBackgroundJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackgroundJob401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetBackgroundJob401ApplicationProblemPlusJSONResponse) VisitGetBackgroundJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackgroundJob403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetBackgroundJob403ApplicationProblemPlusJSONResponse) VisitGetBackgroundJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackgroundJob404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetBackgroundJob404ApplicationProblemPlusJSONResponse) VisitGetBackgroundJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBackgroundJobdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetBackgroundJobdefaultApplicationProblemPlusJSONResponse) VisitGetBackgroundJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPortalAgendaItemsRequestObject struct {
 	Params ListPortalAgendaItemsParams
 }
@@ -29020,6 +30426,93 @@ func (response ImportUsersdefaultApplicationProblemPlusJSONResponse) VisitImport
 	return err
 }
 
+type ImportUsersAsyncRequestObject struct {
+	Body *multipart.Reader
+}
+
+type ImportUsersAsyncResponseObject interface {
+	VisitImportUsersAsyncResponse(w http.ResponseWriter) error
+}
+
+type ImportUsersAsync202JSONResponse AsyncJobAcceptedResponse
+
+func (response ImportUsersAsync202JSONResponse) VisitImportUsersAsyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsersAsync400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ImportUsersAsync400ApplicationProblemPlusJSONResponse) VisitImportUsersAsyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsersAsync401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportUsersAsync401ApplicationProblemPlusJSONResponse) VisitImportUsersAsyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsersAsync403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportUsersAsync403ApplicationProblemPlusJSONResponse) VisitImportUsersAsyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportUsersAsyncdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ImportUsersAsyncdefaultApplicationProblemPlusJSONResponse) VisitImportUsersAsyncResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewUserImportRequestObject struct {
 	Body *multipart.Reader
 }
@@ -29979,6 +31472,18 @@ type StrictServerInterface interface {
 	// UpdateAccountProfile Change the caller's own profile
 	// (PATCH /api/v1/account/profile)
 	UpdateAccountProfile(ctx context.Context, request UpdateAccountProfileRequestObject) (UpdateAccountProfileResponseObject, error)
+	// SetManualActivityCompletion Manually toggle completion state for an activity
+	// (PUT /api/v1/activities/{activityId}/completion)
+	SetManualActivityCompletion(ctx context.Context, request SetManualActivityCompletionRequestObject) (SetManualActivityCompletionResponseObject, error)
+	// SetActivityCompletionRule Configure completion tracking rules for an activity
+	// (PUT /api/v1/activities/{activityId}/completion-rule)
+	SetActivityCompletionRule(ctx context.Context, request SetActivityCompletionRuleRequestObject) (SetActivityCompletionRuleResponseObject, error)
+	// SetActivityPrerequisites Set prerequisite activities required before accessing this activity
+	// (PUT /api/v1/activities/{activityId}/prerequisites)
+	SetActivityPrerequisites(ctx context.Context, request SetActivityPrerequisitesRequestObject) (SetActivityPrerequisitesResponseObject, error)
+	// RecordActivityView Record that the caller viewed an activity
+	// (POST /api/v1/activities/{activityId}/view)
+	RecordActivityView(ctx context.Context, request RecordActivityViewRequestObject) (RecordActivityViewResponseObject, error)
 	// DeleteActivity Delete an activity
 	// (DELETE /api/v1/activities/{id})
 	DeleteActivity(ctx context.Context, request DeleteActivityRequestObject) (DeleteActivityResponseObject, error)
@@ -30027,6 +31532,9 @@ type StrictServerInterface interface {
 	// StarActivityModule Star an activity or resource module
 	// (PUT /api/v1/activity-modules/{moduleType}/star)
 	StarActivityModule(ctx context.Context, request StarActivityModuleRequestObject) (StarActivityModuleResponseObject, error)
+	// ListBackgroundJobs List background jobs and queue counts
+	// (GET /api/v1/admin/jobs)
+	ListBackgroundJobs(ctx context.Context, request ListBackgroundJobsRequestObject) (ListBackgroundJobsResponseObject, error)
 	// GetAssignment Get an assignment
 	// (GET /api/v1/assignments/{id})
 	GetAssignment(ctx context.Context, request GetAssignmentRequestObject) (GetAssignmentResponseObject, error)
@@ -30180,6 +31688,12 @@ type StrictServerInterface interface {
 	// DeleteCourseCohortSync Unlink a cohort sync from a course
 	// (DELETE /api/v1/courses/{courseId}/cohort-syncs/{syncId})
 	DeleteCourseCohortSync(ctx context.Context, request DeleteCourseCohortSyncRequestObject) (DeleteCourseCohortSyncResponseObject, error)
+	// GetCourseCompletion Get course completion progress, rules, and prerequisite lock states
+	// (GET /api/v1/courses/{courseId}/completion)
+	GetCourseCompletion(ctx context.Context, request GetCourseCompletionRequestObject) (GetCourseCompletionResponseObject, error)
+	// GetCourseCompletionReport Get course completion progress matrix for all enrolled students
+	// (GET /api/v1/courses/{courseId}/completion/report)
+	GetCourseCompletionReport(ctx context.Context, request GetCourseCompletionReportRequestObject) (GetCourseCompletionReportResponseObject, error)
 	// SearchEnrollmentCandidates Search active users who can be enrolled into a course
 	// (GET /api/v1/courses/{courseId}/enrolments/candidates)
 	SearchEnrollmentCandidates(ctx context.Context, request SearchEnrollmentCandidatesRequestObject) (SearchEnrollmentCandidatesResponseObject, error)
@@ -30360,6 +31874,9 @@ type StrictServerInterface interface {
 	// ListInterests Suggest interests
 	// (GET /api/v1/interests)
 	ListInterests(ctx context.Context, request ListInterestsRequestObject) (ListInterestsResponseObject, error)
+	// GetBackgroundJob Poll status and result of a background job
+	// (GET /api/v1/jobs/{jobId})
+	GetBackgroundJob(ctx context.Context, request GetBackgroundJobRequestObject) (GetBackgroundJobResponseObject, error)
 	// ListPortalAgendaItems List portal agenda items
 	// (GET /api/v1/portal/agenda)
 	ListPortalAgendaItems(ctx context.Context, request ListPortalAgendaItemsRequestObject) (ListPortalAgendaItemsResponseObject, error)
@@ -30462,6 +31979,9 @@ type StrictServerInterface interface {
 	// ImportUsers Execute a CSV bulk user import
 	// (POST /api/v1/users/import)
 	ImportUsers(ctx context.Context, request ImportUsersRequestObject) (ImportUsersResponseObject, error)
+	// ImportUsersAsync Enqueue a CSV bulk user import on the Redis background worker
+	// (POST /api/v1/users/import/async)
+	ImportUsersAsync(ctx context.Context, request ImportUsersAsyncRequestObject) (ImportUsersAsyncResponseObject, error)
 	// PreviewUserImport Preview a CSV bulk user import (dry-run)
 	// (POST /api/v1/users/import/preview)
 	PreviewUserImport(ctx context.Context, request PreviewUserImportRequestObject) (PreviewUserImportResponseObject, error)
@@ -30667,6 +32187,131 @@ func (sh *strictHandler) UpdateAccountProfile(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAccountProfileResponseObject); ok {
 		if err := validResponse.VisitUpdateAccountProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetManualActivityCompletion operation middleware
+func (sh *strictHandler) SetManualActivityCompletion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request SetManualActivityCompletionRequestObject
+
+	request.ActivityId = activityId
+
+	var body SetManualActivityCompletionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetManualActivityCompletion(ctx, request.(SetManualActivityCompletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetManualActivityCompletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetManualActivityCompletionResponseObject); ok {
+		if err := validResponse.VisitSetManualActivityCompletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetActivityCompletionRule operation middleware
+func (sh *strictHandler) SetActivityCompletionRule(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request SetActivityCompletionRuleRequestObject
+
+	request.ActivityId = activityId
+
+	var body SetActivityCompletionRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetActivityCompletionRule(ctx, request.(SetActivityCompletionRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetActivityCompletionRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetActivityCompletionRuleResponseObject); ok {
+		if err := validResponse.VisitSetActivityCompletionRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetActivityPrerequisites operation middleware
+func (sh *strictHandler) SetActivityPrerequisites(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request SetActivityPrerequisitesRequestObject
+
+	request.ActivityId = activityId
+
+	var body SetActivityPrerequisitesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetActivityPrerequisites(ctx, request.(SetActivityPrerequisitesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetActivityPrerequisites")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetActivityPrerequisitesResponseObject); ok {
+		if err := validResponse.VisitSetActivityPrerequisitesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordActivityView operation middleware
+func (sh *strictHandler) RecordActivityView(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request RecordActivityViewRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordActivityView(ctx, request.(RecordActivityViewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordActivityView")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordActivityViewResponseObject); ok {
+		if err := validResponse.VisitRecordActivityViewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -31126,6 +32771,32 @@ func (sh *strictHandler) StarActivityModule(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StarActivityModuleResponseObject); ok {
 		if err := validResponse.VisitStarActivityModuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBackgroundJobs operation middleware
+func (sh *strictHandler) ListBackgroundJobs(w http.ResponseWriter, r *http.Request, params ListBackgroundJobsParams) {
+	var request ListBackgroundJobsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListBackgroundJobs(ctx, request.(ListBackgroundJobsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBackgroundJobs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBackgroundJobsResponseObject); ok {
+		if err := validResponse.VisitListBackgroundJobsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -32584,6 +34255,58 @@ func (sh *strictHandler) DeleteCourseCohortSync(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteCourseCohortSyncResponseObject); ok {
 		if err := validResponse.VisitDeleteCourseCohortSyncResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCourseCompletion operation middleware
+func (sh *strictHandler) GetCourseCompletion(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request GetCourseCompletionRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCourseCompletion(ctx, request.(GetCourseCompletionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCourseCompletion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCourseCompletionResponseObject); ok {
+		if err := validResponse.VisitGetCourseCompletionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCourseCompletionReport operation middleware
+func (sh *strictHandler) GetCourseCompletionReport(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request GetCourseCompletionReportRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCourseCompletionReport(ctx, request.(GetCourseCompletionReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCourseCompletionReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCourseCompletionReportResponseObject); ok {
+		if err := validResponse.VisitGetCourseCompletionReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -34405,6 +36128,32 @@ func (sh *strictHandler) ListInterests(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// GetBackgroundJob operation middleware
+func (sh *strictHandler) GetBackgroundJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	var request GetBackgroundJobRequestObject
+
+	request.JobId = jobId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBackgroundJob(ctx, request.(GetBackgroundJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBackgroundJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBackgroundJobResponseObject); ok {
+		if err := validResponse.VisitGetBackgroundJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListPortalAgendaItems operation middleware
 func (sh *strictHandler) ListPortalAgendaItems(w http.ResponseWriter, r *http.Request, params ListPortalAgendaItemsParams) {
 	var request ListPortalAgendaItemsRequestObject
@@ -35374,6 +37123,37 @@ func (sh *strictHandler) ImportUsers(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ImportUsersResponseObject); ok {
 		if err := validResponse.VisitImportUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportUsersAsync operation middleware
+func (sh *strictHandler) ImportUsersAsync(w http.ResponseWriter, r *http.Request) {
+	var request ImportUsersAsyncRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportUsersAsync(ctx, request.(ImportUsersAsyncRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportUsersAsync")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportUsersAsyncResponseObject); ok {
+		if err := validResponse.VisitImportUsersAsyncResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

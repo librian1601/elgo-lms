@@ -8,6 +8,9 @@ import { useI18n } from '../../../core/i18n/index.ts'
 import { SectionActivities } from '../../activities/components/SectionActivities.tsx'
 import { useCourseActivitiesQuery, useViewerId } from '../../activities/hooks/useActivityQueries.ts'
 import type { Activity } from '../../activities/types.ts'
+import { CourseProgressBar } from '../../completion/components/CourseProgressBar.tsx'
+import { useCourseCompletionQuery } from '../../completion/hooks/useCompletionQueries.ts'
+import type { CourseActivityCompletion } from '../../completion/types.ts'
 import { useSectionMutations } from '../hooks/useCourseQueries.ts'
 import type { Section } from '../types.ts'
 import { toFormError } from '../utils/format.ts'
@@ -23,6 +26,9 @@ export interface SectionsPanelProps {
   readonly canManageQuizzes?: boolean
   /** Shows an "enable Edit mode" empty-state hint when the viewer can edit this course. */
   readonly canEnableEditHint?: boolean
+  readonly completionEnabled?: boolean
+  readonly showCompletionConditions?: boolean
+  readonly isStaff?: boolean
 }
 
 const ActivityChooserModal = lazy(async () => {
@@ -68,8 +74,12 @@ export function SectionsPanel({
   canManageActivities,
   canManageQuizzes = canManageActivities,
   canEnableEditHint = false,
+  completionEnabled = false,
+  showCompletionConditions = false,
+  isStaff = false,
 }: SectionsPanelProps) {
   const { t, locale, formatNumber } = useI18n()
+  const viewer = useViewerId()
   const { remove, reorder } = useSectionMutations(courseId)
   const returnTo = useReturnToState()
   const [deleting, setDeleting] = useState<Section | null>(null)
@@ -78,6 +88,18 @@ export function SectionsPanel({
 
   const ordered = useMemo(() => sections.toSorted((a, b) => a.position - b.position), [sections])
   const activities = useCourseActivitiesQuery(courseId).data?.items
+  const completionQuery = useCourseCompletionQuery(
+    courseId,
+    completionEnabled && viewer !== null && activities !== undefined,
+  )
+  const completionSummary = completionQuery.data
+  const completionByActivity = useMemo(() => {
+    const map = new Map<string, CourseActivityCompletion>()
+    for (const item of completionSummary?.activities ?? []) {
+      map.set(item.activity_id, item)
+    }
+    return map
+  }, [completionSummary])
   const bySection = useMemo(() => {
     const groups = new Map<string, Activity[]>()
     for (const activity of (activities ?? []).toSorted((a, b) => a.position - b.position)) {
@@ -132,6 +154,17 @@ export function SectionsPanel({
       )}
 
       {ordered.length > 0 && <ActivitiesNotice courseId={courseId} />}
+
+      {completionEnabled &&
+        !isStaff &&
+        completionSummary !== undefined &&
+        completionSummary.tracked_count > 0 && (
+          <CourseProgressBar
+            completedCount={completionSummary.completed_count}
+            trackedCount={completionSummary.tracked_count}
+            progressPercent={completionSummary.progress_percent}
+          />
+        )}
 
       {ordered.length === 0 ? (
         <p className="rounded-md border border-border bg-surface px-6 py-8 text-sm text-text-muted shadow-card">
@@ -260,6 +293,10 @@ export function SectionsPanel({
                           sectionTitle={section.title}
                           activities={sectionActivities}
                           canManage={canManageActivities}
+                          completionEnabled={completionEnabled}
+                          showCompletionConditions={showCompletionConditions}
+                          isStaff={isStaff}
+                          completionByActivity={completionByActivity}
                           onAddActivity={
                             canManageActivities ? () => setChooserSection(section) : undefined
                           }

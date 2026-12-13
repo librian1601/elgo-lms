@@ -442,14 +442,32 @@ func (s *Service) announce(ctx context.Context, ended closed, gradedBy *uuid.UUI
 		}
 	}
 	attempt := ended.Attempt
-	if attempt.Status != StatusGraded || attempt.Score == nil || attempt.GradedAt == nil {
+	needSubmitted := ended.Reason != ""
+	needGraded := attempt.Status == StatusGraded && attempt.Score != nil && attempt.GradedAt != nil
+	if !needSubmitted && !needGraded {
 		return
 	}
 	activity, err := s.activities.Find(ctx, attempt.QuizID)
 	if err != nil {
-		// A deleted quiz feeds no gradebook.
-		s.logger.WarnContext(ctx, "grade of a quiz that is gone is not published",
+		// A deleted quiz feeds no gradebook or completion tracker.
+		s.logger.WarnContext(ctx, "event of a quiz that is gone is not published",
 			slog.String("attempt_id", attempt.ID.String()), slog.Any("error", err))
+		return
+	}
+	if needSubmitted {
+		submittedAt := s.clock()
+		if attempt.SubmittedAt != nil {
+			submittedAt = *attempt.SubmittedAt
+		}
+		s.publish(ctx, QuizSubmitted{
+			CourseID:    activity.CourseID,
+			ActivityID:  activity.ID,
+			AttemptID:   attempt.ID,
+			UserID:      attempt.UserID,
+			SubmittedAt: submittedAt,
+		})
+	}
+	if !needGraded {
 		return
 	}
 	s.publish(ctx, QuizGraded{

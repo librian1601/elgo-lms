@@ -262,3 +262,14 @@ RETURNING id, course_id, filename, storage_key, content_type, size_bytes, width,
 SELECT id, course_id, filename, storage_key, content_type, size_bytes, width, height, uploaded_by, created_at
 FROM course_media
 WHERE filename = @filename;
+
+-- name: ListReferencedActivityStorageKeys :many
+SELECT storage_key::text AS storage_key
+FROM activity_resources
+WHERE storage_key IS NOT NULL
+UNION
+SELECT storage_key::text AS storage_key
+FROM activity_folder_files
+UNION
+SELECT storage_key::text AS storage_key
+FROM course_media;

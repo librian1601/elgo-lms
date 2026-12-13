@@ -5,6 +5,7 @@ import { Button, StatusIndicator, cn } from '../../../components/ui/index.ts'
 import type { StatusTone, StatusVariant } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
+import { WorkerJobsSection } from '../../completion/components/WorkerJobsSection.tsx'
 
 interface StatusPresentation {
   readonly labelKey: TranslationKey
@@ -208,6 +209,8 @@ export function SystemHealthPage() {
           </div>
         </article>
       </div>
+
+      <WorkerJobsSection />
     </div>
   )
 }

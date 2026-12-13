@@ -18,11 +18,13 @@ import type {
   UserImportPreviewResponse,
   UserList,
 } from '../../../api/types.ts'
+import type { AsyncJobAcceptedResponse } from '../../completion/types.ts'
 import {
   assignRoleApi,
   createUserApi,
   deleteUserApi,
   executeUserImportApi,
+  executeUserImportAsyncApi,
   getAccountProfileApi,
   getUserApi,
   listInterestsApi,
@@ -185,5 +187,15 @@ export function useExecuteUserImportMutation(): UseMutationResult<
         void client.invalidateQueries({ queryKey: iamQueryKeys.users() })
       }
     },
+  })
+}
+
+export function useExecuteUserImportAsyncMutation(): UseMutationResult<
+  AsyncJobAcceptedResponse,
+  Error,
+  File
+> {
+  return useMutation<AsyncJobAcceptedResponse, Error, File>({
+    mutationFn: (file) => executeUserImportAsyncApi(file),
   })
 }

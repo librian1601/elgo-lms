@@ -1,10 +1,25 @@
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router'
+import { ApiError } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { Checkbox, Input, Textarea } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { useTeachingCourse } from '../../activities/hooks/useActivityFormAccess.ts'
-import { activityRoute } from '../../activities/utils/format.ts'
+import { useCourseActivitiesQuery } from '../../activities/hooks/useActivityQueries.ts'
+import { activityRoute, invalidField } from '../../activities/utils/format.ts'
+import { CompletionRuleFields } from '../../completion/components/CompletionRuleFields.tsx'
+import {
+  useCompletionMutations,
+  useCourseCompletionQuery,
+} from '../../completion/hooks/useCompletionQueries.ts'
+import {
+  EMPTY_COMPLETION_DRAFT,
+  draftFromCompletionItem,
+  hasCompletionDraftChanges,
+  toCompletionRuleRequest,
+  validateCompletionDraft,
+} from '../../completion/utils/completionLogic.ts'
+import type { CompletionFormDraft } from '../../completion/utils/completionLogic.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
@@ -20,30 +35,66 @@ import { editQuizRoute } from '../utils/routes.ts'
 interface Initial {
   readonly base: QuizBase
   readonly settings: QuizSettingsDraft
+  readonly completion: CompletionFormDraft
 }
 
-function initialOf(quiz: QuizDetail): Initial {
+function initialOf(quiz: QuizDetail, completion: CompletionFormDraft): Initial {
   return {
     base: { title: quiz.title, summary: quiz.summary, is_visible: quiz.is_visible },
     settings: settingsFromQuiz(quiz),
+    completion,
   }
 }
 
 interface QuizEditFormProps {
   readonly quiz: QuizDetail
+  readonly completionEnabled: boolean
   readonly initial: Initial
   readonly breadcrumbs: readonly FormPageCrumb[]
 }
 
-function QuizEditForm({ quiz, initial, breadcrumbs }: QuizEditFormProps) {
+function QuizEditForm({ quiz, completionEnabled, initial, breadcrumbs }: QuizEditFormProps) {
   const { t, locale } = useI18n()
   const { update } = useQuizMutations(quiz.id, quiz.course_id)
+  const { setRule, setPrerequisites } = useCompletionMutations(quiz.course_id)
+  const courseActivities = useCourseActivitiesQuery(quiz.course_id).data?.items ?? []
   const [base, setBase] = useState(initial.base)
   const [settings, setSettings] = useState(initial.settings)
+  const [completionDraft, setCompletionDraft] = useState(initial.completion)
   const target = activityRoute(quiz)
 
   const submit = async (): Promise<string> => {
-    await update.mutateAsync(toUpdateQuiz(base, settings, initial.base, initial.settings, locale))
+    if (completionEnabled) {
+      const compErr = validateCompletionDraft(completionDraft)
+      if (compErr === 'auto_condition_required') {
+        throw invalidField('mode', t('completion.form.errAutoConditionRequired'))
+      }
+      if (compErr === 'min_grade_range') {
+        throw invalidField('min_grade_percent', t('completion.form.errMinGradeRange'))
+      }
+    }
+
+    if (hasChanges(base, initial.base) || hasChanges(settings, initial.settings)) {
+      await update.mutateAsync(toUpdateQuiz(base, settings, initial.base, initial.settings, locale))
+    }
+
+    if (completionEnabled && hasCompletionDraftChanges(completionDraft, initial.completion)) {
+      try {
+        await setRule.mutateAsync({
+          activityId: quiz.id,
+          request: toCompletionRuleRequest(completionDraft),
+        })
+        await setPrerequisites.mutateAsync({
+          activityId: quiz.id,
+          prerequisiteActivityIds: completionDraft.prerequisiteIds,
+        })
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'prerequisite_cycle') {
+          throw invalidField('prerequisite_activity_ids', t('completion.form.errPrereqCycle'))
+        }
+        throw err
+      }
+    }
     return target
   }
 
@@ -54,7 +105,11 @@ function QuizEditForm({ quiz, initial, breadcrumbs }: QuizEditFormProps) {
       breadcrumbs={breadcrumbs}
       fallbackPath={target}
       width="wide"
-      isDirty={hasChanges(base, initial.base) || hasChanges(settings, initial.settings)}
+      isDirty={
+        hasChanges(base, initial.base) ||
+        hasChanges(settings, initial.settings) ||
+        (completionEnabled && hasCompletionDraftChanges(completionDraft, initial.completion))
+      }
       submitLabel={t('quiz.settings.save')}
       errorByStatus={{ 403: t('quiz.settings.forbidden') }}
       onSubmit={submit}
@@ -100,6 +155,18 @@ function QuizEditForm({ quiz, initial, breadcrumbs }: QuizEditFormProps) {
               errors={errors}
             />
           </FormSection>
+          {completionEnabled && (
+            <CompletionRuleFields
+              activityKind="quiz"
+              currentActivityId={quiz.id}
+              courseActivities={courseActivities}
+              value={completionDraft}
+              onChange={(changes) =>
+                setCompletionDraft((current) => ({ ...current, ...changes }))
+              }
+              errors={errors}
+            />
+          )}
         </>
       )}
     </FormPage>
@@ -108,26 +175,50 @@ function QuizEditForm({ quiz, initial, breadcrumbs }: QuizEditFormProps) {
 
 /** Loads the quiz first, so that an old cached copy is never saved back. */
 function QuizEditor({
+  courseId,
   quizId,
+  completionEnabled,
   breadcrumbs,
   fallbackPath,
 }: {
+  readonly courseId: string
   readonly quizId: string
+  readonly completionEnabled: boolean
   readonly breadcrumbs: readonly FormPageCrumb[]
   readonly fallbackPath: string
 }) {
   const { t } = useI18n()
   const query = useQuizQuery(quizId)
+  const completionQuery = useCourseCompletionQuery(courseId, completionEnabled)
   // Taken once, from a read made now. Later refetches, failed ones included,
   // leave the open form alone.
   const [initial, setInitial] = useState<Initial | null>(null)
 
-  if (initial === null && query.isFetchedAfterMount && !query.isError && query.data !== undefined) {
-    setInitial(initialOf(query.data))
+  const completionReady =
+    !completionEnabled || completionQuery.isFetchedAfterMount || completionQuery.isError
+
+  if (
+    initial === null &&
+    query.isFetchedAfterMount &&
+    !query.isError &&
+    query.data !== undefined &&
+    completionReady
+  ) {
+    const item = completionQuery.data?.activities.find((a) => a.activity_id === quizId)
+    setInitial(
+      initialOf(query.data, completionEnabled ? draftFromCompletionItem(item) : EMPTY_COMPLETION_DRAFT),
+    )
   }
 
   if (initial !== null && query.data !== undefined) {
-    return <QuizEditForm quiz={query.data} initial={initial} breadcrumbs={breadcrumbs} />
+    return (
+      <QuizEditForm
+        quiz={query.data}
+        completionEnabled={completionEnabled}
+        initial={initial}
+        breadcrumbs={breadcrumbs}
+      />
+    )
   }
 
   return (
@@ -178,6 +269,13 @@ export function QuizEditPage() {
 
   // Keyed so that the form never carries over between quizzes.
   return (
-    <QuizEditor key={quizId} quizId={quizId} breadcrumbs={breadcrumbs} fallbackPath={fallbackPath} />
+    <QuizEditor
+      key={quizId}
+      courseId={access.course.id}
+      quizId={quizId}
+      completionEnabled={access.course.completion_enabled}
+      breadcrumbs={breadcrumbs}
+      fallbackPath={fallbackPath}
+    />
   )
 }

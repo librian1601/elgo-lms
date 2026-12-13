@@ -220,3 +220,12 @@ func (s queries) ListSubmissions(ctx context.Context, assignmentID uuid.UUID, st
 	}
 	return submissions, total, nil
 }
+
+// ReferencedStorageKeys implements worker.KeyReporter for assignment submissions.
+func (s queries) ReferencedStorageKeys(ctx context.Context) ([]string, error) {
+	keys, err := s.q.ListReferencedSubmissionStorageKeys(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("assignment.ReferencedStorageKeys: %w", err)
+	}
+	return keys, nil
+}

@@ -83,6 +83,13 @@ type Config struct {
 	// key (per user and course). 0 turns a limit off.
 	RateLimitLoginPerMinute int
 	RateLimitEnrolPerMinute int
+
+	// Background worker settings (Redis Streams). WorkerEnabled can be turned
+	// off per instance in multi-pod clusters that dedicate separate worker pods.
+	WorkerEnabled         bool
+	WorkerConcurrency     int
+	OrphanCleanupGrace    time.Duration
+	OrphanCleanupInterval time.Duration
 }
 
 // Load resolves the configuration of an installed server: the process
@@ -244,6 +251,11 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 
 		RateLimitLoginPerMinute: integer("RATE_LIMIT_LOGIN_PER_MINUTE", 20),
 		RateLimitEnrolPerMinute: integer("RATE_LIMIT_ENROL_PER_MINUTE", 15),
+
+		WorkerEnabled:         r.boolean("WORKER_ENABLED", true),
+		WorkerConcurrency:     integer("WORKER_CONCURRENCY", 4),
+		OrphanCleanupGrace:    duration("ORPHAN_CLEANUP_GRACE", 24*time.Hour),
+		OrphanCleanupInterval: duration("ORPHAN_CLEANUP_INTERVAL", time.Hour),
 	}
 
 	if cfg.AppURL != "" && !isHTTPURL(cfg.AppURL) {
@@ -260,6 +272,15 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.RateLimitEnrolPerMinute < 0 {
 		invalid("RATE_LIMIT_ENROL_PER_MINUTE", "must not be negative")
+	}
+	if cfg.WorkerConcurrency < 1 {
+		invalid("WORKER_CONCURRENCY", "must be at least 1")
+	}
+	if cfg.OrphanCleanupGrace < 0 {
+		invalid("ORPHAN_CLEANUP_GRACE", "must not be negative")
+	}
+	if cfg.OrphanCleanupInterval < time.Second {
+		invalid("ORPHAN_CLEANUP_INTERVAL", "must be at least 1s")
 	}
 	if len(cfg.JWTSecret) < minJWTSecretLen {
 		invalid("JWT_SECRET", fmt.Sprintf("must be at least %d characters", minJWTSecretLen))

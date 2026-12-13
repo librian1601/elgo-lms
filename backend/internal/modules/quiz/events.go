@@ -8,6 +8,7 @@ import (
 
 // Event names published by this module.
 const (
+	EventQuizSubmitted           = "quiz.submitted"
 	EventQuizGraded              = "quiz.graded"
 	EventQuestionCategoryCreated = "quiz.question_category_created"
 	EventQuestionCategoryUpdated = "quiz.question_category_updated"
@@ -15,6 +16,19 @@ const (
 	EventQuestionsMoved          = "quiz.questions_moved"
 	EventQuestionsImported       = "quiz.questions_imported"
 )
+
+// QuizSubmitted is published after a student's attempt is closed (whether it
+// graded immediately or awaits essay grading).
+type QuizSubmitted struct {
+	CourseID    uuid.UUID
+	ActivityID  uuid.UUID
+	AttemptID   uuid.UUID
+	UserID      uuid.UUID
+	SubmittedAt time.Time
+}
+
+// EventName implements eventbus.Event.
+func (QuizSubmitted) EventName() string { return EventQuizSubmitted }
 
 // QuizGraded is published after an attempt was graded completely: at
 // submission when every answer grades itself, or when a grader has graded the

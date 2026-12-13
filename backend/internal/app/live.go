@@ -20,6 +20,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
@@ -37,6 +38,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
 
 const (
@@ -259,6 +261,18 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	// outlives every publisher, so the subscriptions are never removed.
 	gradebookService.Subscribe(bus)
 
+	completionService := completion.NewService(completion.Dependencies{
+		Store:      completion.NewRepository(pool),
+		Authorizer: checker,
+		Courses:    api.NewCompletionCourses(courseRepository),
+		Activities: api.NewCompletionActivities(activityService),
+		Roster:     api.NewCompletionRoster(courseRepository),
+		Directory:  api.NewCompletionDirectory(iamService),
+		Logger:     logger,
+	})
+	activityService.SetPrerequisiteGuard(completionService)
+	completionService.Subscribe(bus)
+
 	exams := quiz.NewLive(quizService)
 	hub.SetHooks(exams.Hooks())
 	examSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
@@ -297,6 +311,31 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		Logger:     logger,
 	})
 
+	workerEngine := worker.New(worker.NewRepository(pool), redisClient, logger, worker.Options{
+		Enabled:     cfg.WorkerEnabled,
+		Concurrency: cfg.WorkerConcurrency,
+	})
+	workerEngine.Register(worker.JobTypeIAMUserImport, iamService.HandleAsyncUserImportJob)
+	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
+	iamService.SetAsyncImport(workerEngine, api.NewRedisImportBlobStore(redisClient), cfg.JWTSecret)
+	cohortService.SetAsyncSync(workerEngine, cohort.DefaultAsyncSyncThreshold)
+	if lister, ok := files.(storage.Lister); ok {
+		cleaner := worker.NewOrphanCleaner(lister, files, []worker.KeyReporter{
+			iamRepository,
+			courseRepository,
+			activityRepository,
+			assignmentRepository,
+			themeService,
+		}, cfg.OrphanCleanupGrace, logger)
+		workerEngine.Register(worker.JobTypeStorageOrphanCleanup, cleaner.Handler())
+		if cfg.OrphanCleanupInterval > 0 {
+			workerEngine.Schedule("orphan_cleanup", "elgo:lock:orphan_cleanup", cfg.OrphanCleanupInterval, 0, func(taskCtx context.Context) error {
+				_, runErr := cleaner.Run(taskCtx)
+				return runErr
+			})
+		}
+	}
+
 	limits := api.NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute, cfg.TrustedProxies...)
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin, cfg.TrustedProxies...)
@@ -314,11 +353,26 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		forum.NewHandler(forumService),
 		choice.NewHandler(choiceService),
 		attendance.NewHandler(attendanceService),
+		completion.NewHandler(completionService),
+		worker.NewHandler(workerEngine, checker),
 		downloads,
 	), iamService, limits, logger)
 	api.MountExamSocket(router, examSocket)
 	api.MountForumSocket(router, forumSocket)
 	live.handler = router
+
+	// Start the background worker and register its graceful drain closer so
+	// in-flight jobs finish before Redis, storage, event bus, and Postgres close.
+	if startErr := workerEngine.Start(context.WithoutCancel(ctx)); startErr != nil {
+		return nil, startErr
+	}
+	live.onClose(func(closeCtx context.Context) error {
+		if stopErr := workerEngine.Stop(closeCtx); stopErr != nil {
+			return stopErr
+		}
+		logger.Info("background worker stopped")
+		return nil
+	})
 
 	// The sweeper closes the attempts of students who left before their time
 	// ran out. It stops first: a sweep that is cut short rolls back and is

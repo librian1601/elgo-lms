@@ -112,6 +112,12 @@ type Publisher interface {
 	PublishAsync(ctx context.Context, event eventbus.Event) error
 }
 
+// PrerequisiteGuard checks whether a non-managing learner has completed all
+// prerequisites for an activity before opening its content.
+type PrerequisiteGuard interface {
+	CheckAccess(ctx context.Context, userID, courseID, activityID uuid.UUID) error
+}
+
 // Service holds the activity business rules and permission checks.
 type Service struct {
 	store      Store
@@ -120,9 +126,16 @@ type Service struct {
 	courses    Courses
 	files      Files
 	publisher  Publisher
+	prereqs    PrerequisiteGuard
 	registry   *Registry
 	logger     *slog.Logger
 	now        func() time.Time
+}
+
+// SetPrerequisiteGuard registers the optional completion prerequisite guard
+// evaluated for non-managing participants inside View.
+func (s *Service) SetPrerequisiteGuard(guard PrerequisiteGuard) {
+	s.prereqs = guard
 }
 
 // NewService creates a Service using DefaultRegistry. resolver is the one the
@@ -284,7 +297,22 @@ func (s *Service) View(ctx context.Context, userID, activityID uuid.UUID) (Activ
 	if !manage && (!activity.IsVisible || !section.IsVisible) {
 		return Activity{}, false, fmt.Errorf("activity.View: hidden: %w", apperr.ErrNotFound)
 	}
+	if !manage && s.prereqs != nil {
+		if err = s.prereqs.CheckAccess(ctx, userID, activity.CourseID, activity.ID); err != nil {
+			return Activity{}, false, fmt.Errorf("activity.View: %w", err)
+		}
+	}
 	return activity, manage, nil
+}
+
+// CourseActivities returns all non-deleted activities of courseID without
+// permission filtering, for internal cross-module adapters such as completion.
+func (s *Service) CourseActivities(ctx context.Context, courseID uuid.UUID) ([]Activity, error) {
+	activities, err := s.store.ListCourseActivities(ctx, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("activity.CourseActivities: %w", err)
+	}
+	return activities, nil
 }
 
 // AnnounceCreated publishes activity.created for an activity another module

@@ -1,6 +1,7 @@
 import { accountsIdMessages } from './accounts.id.ts'
 import { activitiesIdMessages } from './activities.id.ts'
 import { cohortsIdMessages } from './cohorts.id.ts'
+import { completionIdMessages } from './completion.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
 import { installerIdMessages } from './installer.id.ts'
@@ -15,6 +16,7 @@ export const idMessages = {
   ...installerIdMessages,
   ...accountsIdMessages,
   ...cohortsIdMessages,
+  ...completionIdMessages,
   ...portalIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',

@@ -16,6 +16,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
@@ -26,6 +27,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
 
 const (
@@ -67,6 +69,7 @@ const (
 	avatarGetRoute             = "GET /api/v1/avatars/{filename}"
 	userImportPreviewRoute     = "POST /api/v1/users/import/preview"
 	userImportRoute            = "POST /api/v1/users/import"
+	userImportAsyncRoute       = "POST /api/v1/users/import/async"
 	questionImportPreviewRoute = "POST /api/v1/courses/{courseId}/questions/import/preview"
 	questionImportRoute        = "POST /api/v1/courses/{courseId}/questions/import"
 	questionExportRoute        = "GET /api/v1/courses/{courseId}/questions/export"
@@ -85,7 +88,7 @@ func isAvatarUpload(route string) bool {
 }
 
 func isCSVImportUpload(route string) bool {
-	return route == userImportPreviewRoute || route == userImportRoute
+	return route == userImportPreviewRoute || route == userImportRoute || route == userImportAsyncRoute
 }
 
 func isQuestionImportUpload(route string) bool {
@@ -137,6 +140,8 @@ type (
 	forumHandler      = forum.Handler
 	choiceHandler     = choice.Handler
 	attendanceHandler = attendance.Handler
+	completionHandler = completion.Handler
+	workerHandler     = worker.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -154,6 +159,8 @@ type Server struct {
 	*forumHandler
 	*choiceHandler
 	*attendanceHandler
+	*completionHandler
+	*workerHandler
 	downloadHandler
 }
 
@@ -165,13 +172,15 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	courseModule *course.Handler, activityModule *activity.Handler, assignmentModule *assignment.Handler,
 	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
 	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
-	attendanceModule *attendance.Handler, downloads storage.SelfServed) *Server {
+	attendanceModule *attendance.Handler, completionModule *completion.Handler,
+	workerModule *worker.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
 		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
 		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
 		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
-		attendanceHandler: attendanceModule, downloadHandler: downloadHandler{files: downloads},
+		attendanceHandler: attendanceModule, completionHandler: completionModule,
+		workerHandler: workerModule, downloadHandler: downloadHandler{files: downloads},
 	}
 }
 

@@ -511,3 +511,12 @@ func (s queries) ListCapabilityScopes(ctx context.Context, userID uuid.UUID, cap
 	}
 	return scopes, nil
 }
+
+// ReferencedStorageKeys implements worker.KeyReporter for user avatars.
+func (s queries) ReferencedStorageKeys(ctx context.Context) ([]string, error) {
+	keys, err := s.q.ListReferencedAvatarStorageKeys(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("iam.ReferencedStorageKeys: %w", err)
+	}
+	return keys, nil
+}
