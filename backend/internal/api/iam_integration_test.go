@@ -259,6 +259,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Publisher:  bus,
 		Signals:    hub,
 		Tickets:    tickets,
+		Presence:   quiz.NewRedisPresenceStore(redisClient),
 		Logger:     logger,
 	})
 	forumService := forum.NewService(forum.Dependencies{
@@ -321,6 +322,12 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 	if err != nil {
 		t.Fatalf("realtime.NewHandler: %v", err)
+	}
+	proctorSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: frontendOrigin, Namespace: "proctor", Resolver: quiz.NewProctorLive(quizService), Tokens: service, Tickets: tickets,
+	})
+	if err != nil {
+		t.Fatalf("realtime.NewHandler(proctor): %v", err)
 	}
 	if err = hub.StartTimerHeartbeat(t.Context(), time.Second, live); err != nil {
 		t.Fatalf("heartbeat: %v", err)
@@ -412,6 +419,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		files,
 	), service, limits, logger)
 	MountExamSocket(router, socket)
+	MountProctorSocket(router, proctorSocket)
 	MountForumSocket(router, forumSocket)
 	// httptest listens on a random loopback port.
 	server := httptest.NewServer(router)

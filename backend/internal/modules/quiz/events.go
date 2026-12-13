@@ -15,6 +15,7 @@ const (
 	EventQuestionCategoryDeleted = "quiz.question_category_deleted"
 	EventQuestionsMoved          = "quiz.questions_moved"
 	EventQuestionsImported       = "quiz.questions_imported"
+	EventProctorAction           = "quiz.proctor_action"
 )
 
 // QuizSubmitted is published after a student's attempt is closed (whether it
@@ -108,3 +109,19 @@ type QuestionsImported struct {
 
 // EventName implements eventbus.Event.
 func (QuestionsImported) EventName() string { return EventQuestionsImported }
+
+// ProctorActionRecorded is published after a proctor force-submit or time
+// extension commits to PostgreSQL.
+type ProctorActionRecorded struct {
+	ActionID     uuid.UUID
+	QuizID       uuid.UUID
+	AttemptID    uuid.UUID
+	ActorID      uuid.UUID
+	Action       string
+	Reason       string
+	DeltaSeconds int32
+	OccurredAt   time.Time
+}
+
+// EventName implements eventbus.Event.
+func (ProctorActionRecorded) EventName() string { return EventProctorAction }

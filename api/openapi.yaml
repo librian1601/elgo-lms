@@ -4536,6 +4536,183 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/quizzes/{quizId}/proctor:
+    parameters:
+      - name: quizId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Quiz proctoring
+      operationId: getQuizProctorSnapshot
+      summary: Snapshot live exam proctoring status for a quiz
+      description: >-
+        Requires `quiz:proctor` on the activity. Returns every attempt of the quiz
+        with live Redis-backed presence (`online`/`offline`, tab visibility,
+        disconnect count), answered progress (never answer content or keys),
+        aggregate counters, and recent proctor audit actions.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Live proctoring snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizProctorSnapshot"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{quizId}/proctor/ws-ticket:
+    parameters:
+      - name: quizId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz proctoring
+      operationId: issueQuizProctorTicket
+      summary: Get a single-use WebSocket ticket for the live proctoring room
+      description: >-
+        Requires `quiz:proctor` on the activity. Opens `/api/v1/ws/quizzes/{quizId}/proctor`
+        in a dedicated proctor room that students cannot join.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: A single-use proctor WebSocket ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeTicket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/force-submit:
+    parameters:
+      - name: quizId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz proctoring
+      operationId: proctorForceSubmitAttempt
+      summary: Force-submit one active exam attempt with audit logging
+      description: >-
+        Requires `quiz:proctor` on the activity. Atomically closes and auto-grades
+        an in-progress attempt, logs a `quiz_proctor_actions` audit record, and
+        broadcasts `exam.force_submit` to the learner's active WebSocket tabs.
+        Returns 409 (`attempt_closed`) if the attempt is no longer in progress.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProctorForceSubmitRequest"
+      responses:
+        "200":
+          description: Attempt force-submitted and audited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProctorActionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/extend-time:
+    parameters:
+      - name: quizId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz proctoring
+      operationId: proctorExtendAttemptTime
+      summary: Extend the deadline of one active exam attempt
+      description: >-
+        Requires `quiz:proctor` on the activity. Atomically extends `deadline_at`
+        by `extend_minutes` (1..120), logs a `quiz_proctor_actions` audit record,
+        and broadcasts `timer.sync` to the learner's active WebSocket tabs.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProctorExtendTimeRequest"
+      responses:
+        "200":
+          description: Attempt deadline extended and audited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProctorActionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{courseId}/gradebook:
     parameters:
       - name: courseId
@@ -13668,3 +13845,223 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CompletionReportStudentRow"
+
+    ProctorPresenceStatus:
+      type: string
+      enum:
+        - online
+        - offline
+      x-enum-varnames:
+        - ProctorPresenceOnline
+        - ProctorPresenceOffline
+
+    ProctorTabState:
+      type: string
+      enum:
+        - visible
+        - hidden
+      x-enum-varnames:
+        - ProctorTabVisible
+        - ProctorTabHidden
+
+    ProctorActionKind:
+      type: string
+      enum:
+        - force_submit
+        - extend_time
+      x-enum-varnames:
+        - ProctorActionForceSubmit
+        - ProctorActionExtendTime
+
+    ProctorForceSubmitRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+
+    ProctorExtendTimeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - extend_minutes
+      properties:
+        extend_minutes:
+          type: integer
+          minimum: 1
+          maximum: 120
+        reason:
+          type: string
+          maxLength: 500
+
+    ProctorActionRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - quiz_id
+        - attempt_id
+        - actor_id
+        - action
+        - reason
+        - delta_seconds
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        quiz_id:
+          type: string
+          format: uuid
+        attempt_id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        actor:
+          $ref: "#/components/schemas/Participant"
+        action:
+          $ref: "#/components/schemas/ProctorActionKind"
+        reason:
+          type: string
+        delta_seconds:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    ProctorActionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+        - attempt_id
+        - status
+      properties:
+        action:
+          $ref: "#/components/schemas/ProctorActionRecord"
+        attempt_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/AttemptStatus"
+        deadline_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type: string
+          format: date-time
+
+    ProctorAttemptRow:
+      type: object
+      additionalProperties: false
+      required:
+        - attempt_id
+        - user_id
+        - attempt_number
+        - status
+        - presence
+        - tab_state
+        - disconnect_count
+        - tab_hidden_count
+        - answered_count
+        - total_questions
+        - started_at
+      properties:
+        attempt_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        user:
+          $ref: "#/components/schemas/Participant"
+        attempt_number:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AttemptStatus"
+        submit_reason:
+          type: string
+        presence:
+          $ref: "#/components/schemas/ProctorPresenceStatus"
+        tab_state:
+          $ref: "#/components/schemas/ProctorTabState"
+        disconnect_count:
+          type: integer
+        tab_hidden_count:
+          type: integer
+        answered_count:
+          type: integer
+        total_questions:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+        deadline_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type: string
+          format: date-time
+        last_saved_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+
+    ProctorSummaryCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - in_progress_count
+        - online_count
+        - offline_count
+        - submitted_count
+      properties:
+        in_progress_count:
+          type: integer
+        online_count:
+          type: integer
+        offline_count:
+          type: integer
+        submitted_count:
+          type: integer
+
+    QuizProctorSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - quiz_id
+        - course_id
+        - quiz_title
+        - server_time
+        - summary
+        - attempts
+        - recent_actions
+      properties:
+        quiz_id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        quiz_title:
+          type: string
+        time_limit_seconds:
+          type: integer
+        server_time:
+          type: string
+          format: date-time
+        summary:
+          $ref: "#/components/schemas/ProctorSummaryCounts"
+        attempts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProctorAttemptRow"
+        recent_actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProctorActionRecord"

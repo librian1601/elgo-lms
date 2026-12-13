@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, Send } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Send, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
@@ -236,6 +236,30 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
       >
         <div className="min-w-0 max-w-3xl space-y-6">
           {state.lock !== null && <LockNotice reason={state.lock} />}
+          {state.timeExtended !== null && state.lock === null && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="flex items-start justify-between gap-3 border-s-2 border-accent bg-accent-soft px-4 py-3 text-sm text-accent-foreground"
+            >
+              <span className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {t('exam.timeExtendedNotice', {
+                    minutes: formatNumber(state.timeExtended.deltaMinutes),
+                  })}
+                </span>
+              </span>
+              <button
+                type="button"
+                aria-label={t('exam.timeExtendedDismissAria')}
+                onClick={() => session.dismissTimeExtended()}
+                className="shrink-0 rounded-sm p-1 text-accent-foreground/80 transition-colors hover:bg-surface/50 hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
           {state.fromCache && (
             <p role="status" className="text-sm text-text-muted">
               {t('exam.fromCacheNotice')}

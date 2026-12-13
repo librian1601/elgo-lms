@@ -111,6 +111,7 @@ type Querier interface {
 	CreateManualGradeItem(ctx context.Context, arg CreateManualGradeItemParams) (CreateManualGradeItemRow, error)
 	CreatePortalAgendaItem(ctx context.Context, arg CreatePortalAgendaItemParams) (CreatePortalAgendaItemRow, error)
 	CreatePortalAnnouncement(ctx context.Context, arg CreatePortalAnnouncementParams) (CreatePortalAnnouncementRow, error)
+	CreateProctorAction(ctx context.Context, arg CreateProctorActionParams) (QuizProctorAction, error)
 	// Queries owned by modules/quiz: questions, quizzes, quiz_questions,
 	// quiz_attempts and quiz_responses. The parent activities row belongs to
 	// modules/activity, which also answers whether a quiz was deleted.
@@ -162,6 +163,8 @@ type Querier interface {
 	// Returns the tag spelled like name in any case, creating it if needed. The
 	// no-op update locks an existing tag, so the id stays valid until commit.
 	EnsureInterestTag(ctx context.Context, arg EnsureInterestTagParams) (uuid.UUID, error)
+	// Atomically extends the deadline of an active in-progress attempt.
+	ExtendAttemptDeadline(ctx context.Context, arg ExtendAttemptDeadlineParams) (ExtendAttemptDeadlineRow, error)
 	FindSourceGradeItem(ctx context.Context, arg FindSourceGradeItemParams) (FindSourceGradeItemRow, error)
 	ForumThreadsExist(ctx context.Context, activityIds []uuid.UUID) (bool, error)
 	GetActivity(ctx context.Context, id uuid.UUID) (GetActivityRow, error)
@@ -258,9 +261,14 @@ type Querier interface {
 	ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	ListActivityAttendanceRecords(ctx context.Context, activityID uuid.UUID) ([]AttendanceRecord, error)
 	ListActivityPrerequisites(ctx context.Context, activityID uuid.UUID) ([]uuid.UUID, error)
+	// Proctoring ------------------------------------------------------------------
+	// Lists every attempt of a quiz for the live proctoring snapshot, active first.
+	ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]ListAllQuizAttemptsRow, error)
 	// Finds another active cohort sync on the same course covering each user, so
 	// removing one overlapping cohort reassigns the sync instead of unenrolling.
 	ListAlternativeCourseSyncs(ctx context.Context, arg ListAlternativeCourseSyncsParams) ([]ListAlternativeCourseSyncsRow, error)
+	// Batch progress summary per attempt for proctoring (zero N+1, never leaks answer content).
+	ListAttemptResponseStats(ctx context.Context, attemptIds []uuid.UUID) ([]ListAttemptResponseStatsRow, error)
 	ListAttendanceSessions(ctx context.Context, activityID uuid.UUID) ([]AttendanceSession, error)
 	ListBackgroundJobs(ctx context.Context, arg ListBackgroundJobsParams) ([]BackgroundJob, error)
 	ListBookChapters(ctx context.Context, activityID uuid.UUID) ([]ListBookChaptersRow, error)
@@ -333,6 +341,7 @@ type Querier interface {
 	ListPortalAgendaItems(ctx context.Context, arg ListPortalAgendaItemsParams) ([]ListPortalAgendaItemsRow, error)
 	ListPortalAnnouncements(ctx context.Context, arg ListPortalAnnouncementsParams) ([]ListPortalAnnouncementsRow, error)
 	ListPrerequisitesByActivities(ctx context.Context, activityIds []uuid.UUID) ([]ActivityPrerequisite, error)
+	ListProctorActionsByQuiz(ctx context.Context, arg ListProctorActionsByQuizParams) ([]QuizProctorAction, error)
 	ListQuestionCategoriesWithCounts(ctx context.Context, courseID uuid.UUID) ([]ListQuestionCategoriesWithCountsRow, error)
 	// Walks from start up to the root in the same course (including start); depth < 16 bounds cycles.
 	ListQuestionCategoryAncestorIDs(ctx context.Context, arg ListQuestionCategoryAncestorIDsParams) ([]uuid.UUID, error)

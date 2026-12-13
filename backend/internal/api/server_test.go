@@ -102,8 +102,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// and multi-format export.
 	// 159 before the 9 protected operations of M6C-03: async user import, 2 background
 	// job endpoints, and 6 activity completion / prerequisite endpoints.
-	if protected != 168 {
-		t.Errorf("protected routes = %d, want 168", protected)
+	// 168 before the 4 protected operations of M6C-04: proctor snapshot, proctor
+	// WS ticket, single-attempt force-submit, and extend-time.
+	if protected != 172 {
+		t.Errorf("protected routes = %d, want 172", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

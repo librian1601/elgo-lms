@@ -129,15 +129,17 @@ func (s *Service) GradeResponse(ctx context.Context, graderID, attemptID, questi
 	return view, nil
 }
 
-// ForceSubmit closes open attempts of a quiz for a grader: those named, or all
-// of them. Each is stored closed and graded before its clients are told. It
-// returns the attempts it closed.
-func (s *Service) ForceSubmit(ctx context.Context, graderID, quizID uuid.UUID, attemptIDs []uuid.UUID) ([]uuid.UUID, error) {
+// ForceSubmit closes open attempts of a quiz for a grader or proctor: those
+// named, or all of them. Each is stored closed and graded with an audit entry
+// before its clients are told. It returns the attempts it closed.
+func (s *Service) ForceSubmit(ctx context.Context, actorID, quizID uuid.UUID, attemptIDs []uuid.UUID) ([]uuid.UUID, error) {
 	if len(attemptIDs) > maxForceSubmit {
 		return nil, apperr.Invalid("attempt_ids", "at most 1000 attempts")
 	}
-	if _, err := s.privileged(ctx, graderID, quizID, CapGrade); err != nil {
-		return nil, fmt.Errorf("quiz.ForceSubmit: %w", err)
+	if _, err := s.privileged(ctx, actorID, quizID, CapProctor); err != nil {
+		if _, gradeErr := s.privileged(ctx, actorID, quizID, CapGrade); gradeErr != nil {
+			return nil, fmt.Errorf("quiz.ForceSubmit: %w", err)
+		}
 	}
 	open, err := s.store.OpenAttemptIDs(ctx, quizID, attemptIDs)
 	if err != nil {
@@ -147,12 +149,64 @@ func (s *Service) ForceSubmit(ctx context.Context, graderID, quizID uuid.UUID, a
 	// One transaction per attempt, so that the autosaves of the others go on.
 	closedIDs := make([]uuid.UUID, 0, len(open))
 	for _, attemptID := range open {
-		ended, closeErr := s.closeAttempt(ctx, attemptID, ReasonInstructor, s.clock())
-		if closeErr != nil {
-			return nil, fmt.Errorf("quiz.ForceSubmit: %w", closeErr)
+		var ended *closed
+		var recorded *ProctorAction
+		actionID, idErr := uuid.NewV7()
+		if idErr != nil {
+			return nil, fmt.Errorf("quiz.ForceSubmit: %w", idErr)
+		}
+		txErr := s.store.InTx(ctx, func(q Querier) error {
+			ended = nil
+			recorded = nil
+			attempt, lockErr := q.LockAttemptForUpdate(ctx, attemptID)
+			if lockErr != nil {
+				return lockErr
+			}
+			if attempt.Status != StatusInProgress {
+				return nil
+			}
+			now := s.clock()
+			finalized, finErr := s.finalize(ctx, q, attempt, ReasonInstructor, now)
+			if finErr != nil {
+				return finErr
+			}
+			act, actErr := q.CreateProctorAction(ctx, ProctorAction{
+				ID:           actionID,
+				QuizID:       quizID,
+				AttemptID:    attemptID,
+				ActorID:      actorID,
+				Action:       ProctorActionForceSubmit,
+				Reason:       "",
+				DeltaSeconds: 0,
+				Metadata:     []byte("{}"),
+			})
+			if actErr != nil {
+				return actErr
+			}
+			ended = &closed{Attempt: finalized, Reason: ReasonInstructor}
+			recorded = &act
+			return nil
+		})
+		if txErr != nil {
+			return nil, fmt.Errorf("quiz.ForceSubmit: %w", txErr)
 		}
 		if ended != nil {
-			closedIDs = append(closedIDs, ended.ID)
+			closedIDs = append(closedIDs, ended.Attempt.ID)
+			s.announce(ctx, *ended, nil)
+			if recorded != nil {
+				s.enrichActionActor(ctx, recorded)
+				s.publish(ctx, ProctorActionRecorded{
+					ActionID:     recorded.ID,
+					QuizID:       quizID,
+					AttemptID:    attemptID,
+					ActorID:      actorID,
+					Action:       recorded.Action,
+					Reason:       recorded.Reason,
+					DeltaSeconds: recorded.DeltaSeconds,
+					OccurredAt:   recorded.CreatedAt,
+				})
+				s.publishProctorAction(ctx, *recorded, ended.Attempt.Status, ended.Attempt.DeadlineAt, ended.Attempt.SubmittedAt)
+			}
 		}
 	}
 	return closedIDs, nil

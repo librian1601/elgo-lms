@@ -205,6 +205,22 @@ func (h *Hub) ForceSubmit(ctx context.Context, room string, attemptID uuid.UUID,
 	return h.Publish(ctx, room, msg)
 }
 
+// TimerSync publishes an updated authoritative exam deadline to room on every
+// instance (for example immediately after a proctor extends an attempt's time).
+func (h *Hub) TimerSync(ctx context.Context, room string, deadlineAt time.Time) error {
+	at := now()
+	remaining := max(deadlineAt.Sub(at), 0)
+	msg, err := NewMessage(TypeTimerSync, room, TimerSyncPayload{
+		DeadlineAt:  deadlineAt.UTC(),
+		RemainingMS: int64((remaining + time.Millisecond - 1) / time.Millisecond),
+	})
+	if err != nil {
+		return err
+	}
+	msg.ServerTime = at
+	return h.Publish(ctx, room, msg)
+}
+
 // ConnectedUsers returns the distinct users of room connected to this instance,
 // in a stable order.
 func (h *Hub) ConnectedUsers(room string) []uuid.UUID {

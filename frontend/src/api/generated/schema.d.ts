@@ -1960,6 +1960,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quizzes/{quizId}/proctor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Snapshot live exam proctoring status for a quiz
+         * @description Requires `quiz:proctor` on the activity. Returns every attempt of the quiz with live Redis-backed presence (`online`/`offline`, tab visibility, disconnect count), answered progress (never answer content or keys), aggregate counters, and recent proctor audit actions.
+         */
+        get: operations["getQuizProctorSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/proctor/ws-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a single-use WebSocket ticket for the live proctoring room
+         * @description Requires `quiz:proctor` on the activity. Opens `/api/v1/ws/quizzes/{quizId}/proctor` in a dedicated proctor room that students cannot join.
+         */
+        post: operations["issueQuizProctorTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/force-submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Force-submit one active exam attempt with audit logging
+         * @description Requires `quiz:proctor` on the activity. Atomically closes and auto-grades an in-progress attempt, logs a `quiz_proctor_actions` audit record, and broadcasts `exam.force_submit` to the learner's active WebSocket tabs. Returns 409 (`attempt_closed`) if the attempt is no longer in progress.
+         */
+        post: operations["proctorForceSubmitAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/extend-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend the deadline of one active exam attempt
+         * @description Requires `quiz:proctor` on the activity. Atomically extends `deadline_at` by `extend_minutes` (1..120), logs a `quiz_proctor_actions` audit record, and broadcasts `timer.sync` to the learner's active WebSocket tabs.
+         */
+        post: operations["proctorExtendAttemptTime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/gradebook": {
         parameters: {
             query?: never;
@@ -5739,6 +5829,90 @@ export interface components {
             activities: components["schemas"]["CompletionReportActivity"][];
             students: components["schemas"]["CompletionReportStudentRow"][];
         };
+        /** @enum {string} */
+        ProctorPresenceStatus: "online" | "offline";
+        /** @enum {string} */
+        ProctorTabState: "visible" | "hidden";
+        /** @enum {string} */
+        ProctorActionKind: "force_submit" | "extend_time";
+        ProctorForceSubmitRequest: {
+            reason?: string;
+        };
+        ProctorExtendTimeRequest: {
+            extend_minutes: number;
+            reason?: string;
+        };
+        ProctorActionRecord: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            quiz_id: string;
+            /** Format: uuid */
+            attempt_id: string;
+            /** Format: uuid */
+            actor_id: string;
+            actor?: components["schemas"]["Participant"];
+            action: components["schemas"]["ProctorActionKind"];
+            reason: string;
+            delta_seconds: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ProctorActionResponse: {
+            action: components["schemas"]["ProctorActionRecord"];
+            /** Format: uuid */
+            attempt_id: string;
+            status: components["schemas"]["AttemptStatus"];
+            /** Format: date-time */
+            deadline_at?: string;
+            /** Format: date-time */
+            submitted_at?: string;
+        };
+        ProctorAttemptRow: {
+            /** Format: uuid */
+            attempt_id: string;
+            /** Format: uuid */
+            user_id: string;
+            user?: components["schemas"]["Participant"];
+            attempt_number: number;
+            status: components["schemas"]["AttemptStatus"];
+            submit_reason?: string;
+            presence: components["schemas"]["ProctorPresenceStatus"];
+            tab_state: components["schemas"]["ProctorTabState"];
+            disconnect_count: number;
+            tab_hidden_count: number;
+            answered_count: number;
+            total_questions: number;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            deadline_at?: string;
+            /** Format: date-time */
+            submitted_at?: string;
+            /** Format: date-time */
+            last_saved_at?: string;
+            /** Format: date-time */
+            last_seen_at?: string;
+        };
+        ProctorSummaryCounts: {
+            in_progress_count: number;
+            online_count: number;
+            offline_count: number;
+            submitted_count: number;
+        };
+        QuizProctorSnapshot: {
+            /** Format: uuid */
+            quiz_id: string;
+            /** Format: uuid */
+            course_id: string;
+            quiz_title: string;
+            time_limit_seconds?: number;
+            /** Format: date-time */
+            server_time: string;
+            summary: components["schemas"]["ProctorSummaryCounts"];
+            attempts: components["schemas"]["ProctorAttemptRow"][];
+            recent_actions: components["schemas"]["ProctorActionRecord"][];
+        };
     };
     responses: {
         /** @description The request is invalid */
@@ -9299,6 +9473,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RealtimeTicket"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getQuizProctorSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live proctoring snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizProctorSnapshot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    issueQuizProctorTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A single-use proctor WebSocket ticket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealtimeTicket"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    proctorForceSubmitAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProctorForceSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Attempt force-submitted and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProctorActionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    proctorExtendAttemptTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProctorExtendTimeRequest"];
+            };
+        };
+        responses: {
+            /** @description Attempt deadline extended and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProctorActionResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

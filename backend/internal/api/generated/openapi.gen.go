@@ -685,6 +685,60 @@ func (e MultiSelectScoring) Valid() bool {
 	}
 }
 
+// Defines values for ProctorActionKind.
+const (
+	ProctorActionExtendTime  ProctorActionKind = "extend_time"
+	ProctorActionForceSubmit ProctorActionKind = "force_submit"
+)
+
+// Valid indicates whether the value is a known member of the ProctorActionKind enum.
+func (e ProctorActionKind) Valid() bool {
+	switch e {
+	case ProctorActionExtendTime:
+		return true
+	case ProctorActionForceSubmit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProctorPresenceStatus.
+const (
+	ProctorPresenceOffline ProctorPresenceStatus = "offline"
+	ProctorPresenceOnline  ProctorPresenceStatus = "online"
+)
+
+// Valid indicates whether the value is a known member of the ProctorPresenceStatus enum.
+func (e ProctorPresenceStatus) Valid() bool {
+	switch e {
+	case ProctorPresenceOffline:
+		return true
+	case ProctorPresenceOnline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProctorTabState.
+const (
+	ProctorTabHidden  ProctorTabState = "hidden"
+	ProctorTabVisible ProctorTabState = "visible"
+)
+
+// Valid indicates whether the value is a known member of the ProctorTabState enum.
+func (e ProctorTabState) Valid() bool {
+	switch e {
+	case ProctorTabHidden:
+		return true
+	case ProctorTabVisible:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuestionExportFormat.
 const (
 	QuestionExportFormatAiken   QuestionExportFormat = "aiken"
@@ -2734,6 +2788,77 @@ type ProblemDetail struct {
 	Message string             `json:"message"`
 }
 
+// ProctorActionKind defines model for ProctorActionKind.
+type ProctorActionKind string
+
+// ProctorActionRecord defines model for ProctorActionRecord.
+type ProctorActionRecord struct {
+	Action       ProctorActionKind  `json:"action"`
+	Actor        *Participant       `json:"actor,omitempty"`
+	ActorId      openapi_types.UUID `json:"actor_id"`
+	AttemptId    openapi_types.UUID `json:"attempt_id"`
+	CreatedAt    time.Time          `json:"created_at"`
+	DeltaSeconds int                `json:"delta_seconds"`
+	Id           openapi_types.UUID `json:"id"`
+	QuizId       openapi_types.UUID `json:"quiz_id"`
+	Reason       string             `json:"reason"`
+}
+
+// ProctorActionResponse defines model for ProctorActionResponse.
+type ProctorActionResponse struct {
+	Action      ProctorActionRecord `json:"action"`
+	AttemptId   openapi_types.UUID  `json:"attempt_id"`
+	DeadlineAt  *time.Time          `json:"deadline_at,omitempty"`
+	Status      AttemptStatus       `json:"status"`
+	SubmittedAt *time.Time          `json:"submitted_at,omitempty"`
+}
+
+// ProctorAttemptRow defines model for ProctorAttemptRow.
+type ProctorAttemptRow struct {
+	AnsweredCount   int                   `json:"answered_count"`
+	AttemptId       openapi_types.UUID    `json:"attempt_id"`
+	AttemptNumber   int                   `json:"attempt_number"`
+	DeadlineAt      *time.Time            `json:"deadline_at,omitempty"`
+	DisconnectCount int                   `json:"disconnect_count"`
+	LastSavedAt     *time.Time            `json:"last_saved_at,omitempty"`
+	LastSeenAt      *time.Time            `json:"last_seen_at,omitempty"`
+	Presence        ProctorPresenceStatus `json:"presence"`
+	StartedAt       time.Time             `json:"started_at"`
+	Status          AttemptStatus         `json:"status"`
+	SubmitReason    *string               `json:"submit_reason,omitempty"`
+	SubmittedAt     *time.Time            `json:"submitted_at,omitempty"`
+	TabHiddenCount  int                   `json:"tab_hidden_count"`
+	TabState        ProctorTabState       `json:"tab_state"`
+	TotalQuestions  int                   `json:"total_questions"`
+	User            *Participant          `json:"user,omitempty"`
+	UserId          openapi_types.UUID    `json:"user_id"`
+}
+
+// ProctorExtendTimeRequest defines model for ProctorExtendTimeRequest.
+type ProctorExtendTimeRequest struct {
+	ExtendMinutes int     `json:"extend_minutes"`
+	Reason        *string `json:"reason,omitempty"`
+}
+
+// ProctorForceSubmitRequest defines model for ProctorForceSubmitRequest.
+type ProctorForceSubmitRequest struct {
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ProctorPresenceStatus defines model for ProctorPresenceStatus.
+type ProctorPresenceStatus string
+
+// ProctorSummaryCounts defines model for ProctorSummaryCounts.
+type ProctorSummaryCounts struct {
+	InProgressCount int `json:"in_progress_count"`
+	OfflineCount    int `json:"offline_count"`
+	OnlineCount     int `json:"online_count"`
+	SubmittedCount  int `json:"submitted_count"`
+}
+
+// ProctorTabState defines model for ProctorTabState.
+type ProctorTabState string
+
 // ProfileFields Profile fields a request may change; each one left out stays as it is. `description` is HTML, of which only a safe subset is kept.
 type ProfileFields struct {
 	Address       *string `json:"address,omitempty"`
@@ -2995,6 +3120,18 @@ type QuizDetail struct {
 	Title            string    `json:"title"`
 	TotalPoints      float64   `json:"total_points"`
 	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+// QuizProctorSnapshot defines model for QuizProctorSnapshot.
+type QuizProctorSnapshot struct {
+	Attempts         []ProctorAttemptRow   `json:"attempts"`
+	CourseId         openapi_types.UUID    `json:"course_id"`
+	QuizId           openapi_types.UUID    `json:"quiz_id"`
+	QuizTitle        string                `json:"quiz_title"`
+	RecentActions    []ProctorActionRecord `json:"recent_actions"`
+	ServerTime       time.Time             `json:"server_time"`
+	Summary          ProctorSummaryCounts  `json:"summary"`
+	TimeLimitSeconds *int                  `json:"time_limit_seconds,omitempty"`
 }
 
 // QuizQuestion defines model for QuizQuestion.
@@ -4398,6 +4535,12 @@ type ForceSubmitQuizJSONRequestBody = ForceSubmitRequest
 // SetQuizQuestionsJSONRequestBody defines body for SetQuizQuestions for application/json ContentType.
 type SetQuizQuestionsJSONRequestBody = SetQuizQuestionsRequest
 
+// ProctorExtendAttemptTimeJSONRequestBody defines body for ProctorExtendAttemptTime for application/json ContentType.
+type ProctorExtendAttemptTimeJSONRequestBody = ProctorExtendTimeRequest
+
+// ProctorForceSubmitAttemptJSONRequestBody defines body for ProctorForceSubmitAttempt for application/json ContentType.
+type ProctorForceSubmitAttemptJSONRequestBody = ProctorForceSubmitRequest
+
 // UpdateSiteSettingsJSONRequestBody defines body for UpdateSiteSettings for application/json ContentType.
 type UpdateSiteSettingsJSONRequestBody = UpdateSiteSettingsRequest
 
@@ -4916,6 +5059,18 @@ type ServerInterface interface {
 	// SetQuizQuestions Replace the questions of a quiz
 	// (PUT /api/v1/quizzes/{id}/questions)
 	SetQuizQuestions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetQuizProctorSnapshot Snapshot live exam proctoring status for a quiz
+	// (GET /api/v1/quizzes/{quizId}/proctor)
+	GetQuizProctorSnapshot(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID)
+	// ProctorExtendAttemptTime Extend the deadline of one active exam attempt
+	// (POST /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/extend-time)
+	ProctorExtendAttemptTime(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID, attemptId openapi_types.UUID)
+	// ProctorForceSubmitAttempt Force-submit one active exam attempt with audit logging
+	// (POST /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/force-submit)
+	ProctorForceSubmitAttempt(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID, attemptId openapi_types.UUID)
+	// IssueQuizProctorTicket Get a single-use WebSocket ticket for the live proctoring room
+	// (POST /api/v1/quizzes/{quizId}/proctor/ws-ticket)
+	IssueQuizProctorTicket(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID)
 	// ListRoles List roles
 	// (GET /api/v1/roles)
 	ListRoles(w http.ResponseWriter, r *http.Request)
@@ -5956,6 +6111,30 @@ func (_ Unimplemented) ForceSubmitQuiz(w http.ResponseWriter, r *http.Request, i
 // SetQuizQuestions Replace the questions of a quiz
 // (PUT /api/v1/quizzes/{id}/questions)
 func (_ Unimplemented) SetQuizQuestions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetQuizProctorSnapshot Snapshot live exam proctoring status for a quiz
+// (GET /api/v1/quizzes/{quizId}/proctor)
+func (_ Unimplemented) GetQuizProctorSnapshot(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ProctorExtendAttemptTime Extend the deadline of one active exam attempt
+// (POST /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/extend-time)
+func (_ Unimplemented) ProctorExtendAttemptTime(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID, attemptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ProctorForceSubmitAttempt Force-submit one active exam attempt with audit logging
+// (POST /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/force-submit)
+func (_ Unimplemented) ProctorForceSubmitAttempt(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID, attemptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// IssueQuizProctorTicket Get a single-use WebSocket ticket for the live proctoring room
+// (POST /api/v1/quizzes/{quizId}/proctor/ws-ticket)
+func (_ Unimplemented) IssueQuizProctorTicket(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11132,6 +11311,128 @@ func (siw *ServerInterfaceWrapper) SetQuizQuestions(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetQuizProctorSnapshot operation middleware
+func (siw *ServerInterfaceWrapper) GetQuizProctorSnapshot(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "quizId" -------------
+	var quizId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "quizId", chi.URLParam(r, "quizId"), &quizId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "quizId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetQuizProctorSnapshot(w, r, quizId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProctorExtendAttemptTime operation middleware
+func (siw *ServerInterfaceWrapper) ProctorExtendAttemptTime(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "quizId" -------------
+	var quizId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "quizId", chi.URLParam(r, "quizId"), &quizId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "quizId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attemptId" -------------
+	var attemptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attemptId", chi.URLParam(r, "attemptId"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attemptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProctorExtendAttemptTime(w, r, quizId, attemptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProctorForceSubmitAttempt operation middleware
+func (siw *ServerInterfaceWrapper) ProctorForceSubmitAttempt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "quizId" -------------
+	var quizId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "quizId", chi.URLParam(r, "quizId"), &quizId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "quizId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attemptId" -------------
+	var attemptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attemptId", chi.URLParam(r, "attemptId"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attemptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProctorForceSubmitAttempt(w, r, quizId, attemptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueQuizProctorTicket operation middleware
+func (siw *ServerInterfaceWrapper) IssueQuizProctorTicket(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "quizId" -------------
+	var quizId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "quizId", chi.URLParam(r, "quizId"), &quizId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "quizId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueQuizProctorTicket(w, r, quizId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -12172,6 +12473,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/quiz-attempts/{attemptId}/ws-ticket", wrapper.IssueQuizAttemptTicket)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/quizzes/{quizId}/proctor", wrapper.GetQuizProctorSnapshot)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/quizzes/{quizId}/proctor/ws-ticket", wrapper.IssueQuizProctorTicket)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/force-submit", wrapper.ProctorForceSubmitAttempt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/extend-time", wrapper.ProctorExtendAttemptTime)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/gradebook", wrapper.GetCourseGradebook)
@@ -29226,6 +29539,454 @@ func (response SetQuizQuestionsdefaultApplicationProblemPlusJSONResponse) VisitS
 	return err
 }
 
+type GetQuizProctorSnapshotRequestObject struct {
+	QuizId openapi_types.UUID `json:"quizId"`
+}
+
+type GetQuizProctorSnapshotResponseObject interface {
+	VisitGetQuizProctorSnapshotResponse(w http.ResponseWriter) error
+}
+
+type GetQuizProctorSnapshot200JSONResponse QuizProctorSnapshot
+
+func (response GetQuizProctorSnapshot200JSONResponse) VisitGetQuizProctorSnapshotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizProctorSnapshot400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizProctorSnapshot400ApplicationProblemPlusJSONResponse) VisitGetQuizProctorSnapshotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizProctorSnapshot401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizProctorSnapshot401ApplicationProblemPlusJSONResponse) VisitGetQuizProctorSnapshotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizProctorSnapshot403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizProctorSnapshot403ApplicationProblemPlusJSONResponse) VisitGetQuizProctorSnapshotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizProctorSnapshot404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizProctorSnapshot404ApplicationProblemPlusJSONResponse) VisitGetQuizProctorSnapshotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizProctorSnapshotdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetQuizProctorSnapshotdefaultApplicationProblemPlusJSONResponse) VisitGetQuizProctorSnapshotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorExtendAttemptTimeRequestObject struct {
+	QuizId    openapi_types.UUID `json:"quizId"`
+	AttemptId openapi_types.UUID `json:"attemptId"`
+	Body      *ProctorExtendAttemptTimeJSONRequestBody
+}
+
+type ProctorExtendAttemptTimeResponseObject interface {
+	VisitProctorExtendAttemptTimeResponse(w http.ResponseWriter) error
+}
+
+type ProctorExtendAttemptTime200JSONResponse ProctorActionResponse
+
+func (response ProctorExtendAttemptTime200JSONResponse) VisitProctorExtendAttemptTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorExtendAttemptTime400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorExtendAttemptTime400ApplicationProblemPlusJSONResponse) VisitProctorExtendAttemptTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorExtendAttemptTime401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorExtendAttemptTime401ApplicationProblemPlusJSONResponse) VisitProctorExtendAttemptTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorExtendAttemptTime403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorExtendAttemptTime403ApplicationProblemPlusJSONResponse) VisitProctorExtendAttemptTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorExtendAttemptTime404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorExtendAttemptTime404ApplicationProblemPlusJSONResponse) VisitProctorExtendAttemptTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorExtendAttemptTime409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorExtendAttemptTime409ApplicationProblemPlusJSONResponse) VisitProctorExtendAttemptTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorExtendAttemptTimedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ProctorExtendAttemptTimedefaultApplicationProblemPlusJSONResponse) VisitProctorExtendAttemptTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorForceSubmitAttemptRequestObject struct {
+	QuizId    openapi_types.UUID `json:"quizId"`
+	AttemptId openapi_types.UUID `json:"attemptId"`
+	Body      *ProctorForceSubmitAttemptJSONRequestBody
+}
+
+type ProctorForceSubmitAttemptResponseObject interface {
+	VisitProctorForceSubmitAttemptResponse(w http.ResponseWriter) error
+}
+
+type ProctorForceSubmitAttempt200JSONResponse ProctorActionResponse
+
+func (response ProctorForceSubmitAttempt200JSONResponse) VisitProctorForceSubmitAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorForceSubmitAttempt400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorForceSubmitAttempt400ApplicationProblemPlusJSONResponse) VisitProctorForceSubmitAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorForceSubmitAttempt401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorForceSubmitAttempt401ApplicationProblemPlusJSONResponse) VisitProctorForceSubmitAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorForceSubmitAttempt403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorForceSubmitAttempt403ApplicationProblemPlusJSONResponse) VisitProctorForceSubmitAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorForceSubmitAttempt404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorForceSubmitAttempt404ApplicationProblemPlusJSONResponse) VisitProctorForceSubmitAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorForceSubmitAttempt409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ProctorForceSubmitAttempt409ApplicationProblemPlusJSONResponse) VisitProctorForceSubmitAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProctorForceSubmitAttemptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ProctorForceSubmitAttemptdefaultApplicationProblemPlusJSONResponse) VisitProctorForceSubmitAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueQuizProctorTicketRequestObject struct {
+	QuizId openapi_types.UUID `json:"quizId"`
+}
+
+type IssueQuizProctorTicketResponseObject interface {
+	VisitIssueQuizProctorTicketResponse(w http.ResponseWriter) error
+}
+
+type IssueQuizProctorTicket200JSONResponse RealtimeTicket
+
+func (response IssueQuizProctorTicket200JSONResponse) VisitIssueQuizProctorTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueQuizProctorTicket400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response IssueQuizProctorTicket400ApplicationProblemPlusJSONResponse) VisitIssueQuizProctorTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueQuizProctorTicket401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response IssueQuizProctorTicket401ApplicationProblemPlusJSONResponse) VisitIssueQuizProctorTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueQuizProctorTicket403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response IssueQuizProctorTicket403ApplicationProblemPlusJSONResponse) VisitIssueQuizProctorTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueQuizProctorTicket404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response IssueQuizProctorTicket404ApplicationProblemPlusJSONResponse) VisitIssueQuizProctorTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueQuizProctorTicketdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response IssueQuizProctorTicketdefaultApplicationProblemPlusJSONResponse) VisitIssueQuizProctorTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRolesRequestObject struct {
 }
 
@@ -31943,6 +32704,18 @@ type StrictServerInterface interface {
 	// SetQuizQuestions Replace the questions of a quiz
 	// (PUT /api/v1/quizzes/{id}/questions)
 	SetQuizQuestions(ctx context.Context, request SetQuizQuestionsRequestObject) (SetQuizQuestionsResponseObject, error)
+	// GetQuizProctorSnapshot Snapshot live exam proctoring status for a quiz
+	// (GET /api/v1/quizzes/{quizId}/proctor)
+	GetQuizProctorSnapshot(ctx context.Context, request GetQuizProctorSnapshotRequestObject) (GetQuizProctorSnapshotResponseObject, error)
+	// ProctorExtendAttemptTime Extend the deadline of one active exam attempt
+	// (POST /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/extend-time)
+	ProctorExtendAttemptTime(ctx context.Context, request ProctorExtendAttemptTimeRequestObject) (ProctorExtendAttemptTimeResponseObject, error)
+	// ProctorForceSubmitAttempt Force-submit one active exam attempt with audit logging
+	// (POST /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/force-submit)
+	ProctorForceSubmitAttempt(ctx context.Context, request ProctorForceSubmitAttemptRequestObject) (ProctorForceSubmitAttemptResponseObject, error)
+	// IssueQuizProctorTicket Get a single-use WebSocket ticket for the live proctoring room
+	// (POST /api/v1/quizzes/{quizId}/proctor/ws-ticket)
+	IssueQuizProctorTicket(ctx context.Context, request IssueQuizProctorTicketRequestObject) (IssueQuizProctorTicketResponseObject, error)
 	// ListRoles List roles
 	// (GET /api/v1/roles)
 	ListRoles(ctx context.Context, request ListRolesRequestObject) (ListRolesResponseObject, error)
@@ -36790,6 +37563,129 @@ func (sh *strictHandler) SetQuizQuestions(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetQuizQuestionsResponseObject); ok {
 		if err := validResponse.VisitSetQuizQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetQuizProctorSnapshot operation middleware
+func (sh *strictHandler) GetQuizProctorSnapshot(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID) {
+	var request GetQuizProctorSnapshotRequestObject
+
+	request.QuizId = quizId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetQuizProctorSnapshot(ctx, request.(GetQuizProctorSnapshotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetQuizProctorSnapshot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetQuizProctorSnapshotResponseObject); ok {
+		if err := validResponse.VisitGetQuizProctorSnapshotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ProctorExtendAttemptTime operation middleware
+func (sh *strictHandler) ProctorExtendAttemptTime(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID, attemptId openapi_types.UUID) {
+	var request ProctorExtendAttemptTimeRequestObject
+
+	request.QuizId = quizId
+	request.AttemptId = attemptId
+
+	var body ProctorExtendAttemptTimeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ProctorExtendAttemptTime(ctx, request.(ProctorExtendAttemptTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProctorExtendAttemptTime")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProctorExtendAttemptTimeResponseObject); ok {
+		if err := validResponse.VisitProctorExtendAttemptTimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ProctorForceSubmitAttempt operation middleware
+func (sh *strictHandler) ProctorForceSubmitAttempt(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID, attemptId openapi_types.UUID) {
+	var request ProctorForceSubmitAttemptRequestObject
+
+	request.QuizId = quizId
+	request.AttemptId = attemptId
+
+	var body ProctorForceSubmitAttemptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ProctorForceSubmitAttempt(ctx, request.(ProctorForceSubmitAttemptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProctorForceSubmitAttempt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProctorForceSubmitAttemptResponseObject); ok {
+		if err := validResponse.VisitProctorForceSubmitAttemptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssueQuizProctorTicket operation middleware
+func (sh *strictHandler) IssueQuizProctorTicket(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID) {
+	var request IssueQuizProctorTicketRequestObject
+
+	request.QuizId = quizId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.IssueQuizProctorTicket(ctx, request.(IssueQuizProctorTicketRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssueQuizProctorTicket")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssueQuizProctorTicketResponseObject); ok {
+		if err := validResponse.VisitIssueQuizProctorTicketResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

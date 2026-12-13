@@ -351,6 +351,53 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (C
 	return i, err
 }
 
+const createProctorAction = `-- name: CreateProctorAction :one
+INSERT INTO quiz_proctor_actions (
+    id, quiz_id, attempt_id, actor_id, action, reason, delta_seconds, metadata
+)
+VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8
+)
+RETURNING id, quiz_id, attempt_id, actor_id, action, reason, delta_seconds, metadata, created_at
+`
+
+type CreateProctorActionParams struct {
+	ID           uuid.UUID `json:"id"`
+	QuizID       uuid.UUID `json:"quiz_id"`
+	AttemptID    uuid.UUID `json:"attempt_id"`
+	ActorID      uuid.UUID `json:"actor_id"`
+	Action       string    `json:"action"`
+	Reason       string    `json:"reason"`
+	DeltaSeconds int32     `json:"delta_seconds"`
+	Metadata     []byte    `json:"metadata"`
+}
+
+func (q *Queries) CreateProctorAction(ctx context.Context, arg CreateProctorActionParams) (QuizProctorAction, error) {
+	row := q.db.QueryRow(ctx, createProctorAction,
+		arg.ID,
+		arg.QuizID,
+		arg.AttemptID,
+		arg.ActorID,
+		arg.Action,
+		arg.Reason,
+		arg.DeltaSeconds,
+		arg.Metadata,
+	)
+	var i QuizProctorAction
+	err := row.Scan(
+		&i.ID,
+		&i.QuizID,
+		&i.AttemptID,
+		&i.ActorID,
+		&i.Action,
+		&i.Reason,
+		&i.DeltaSeconds,
+		&i.Metadata,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const createQuestion = `-- name: CreateQuestion :one
 
 
@@ -589,6 +636,58 @@ func (q *Queries) EnsureDefaultQuestionCategory(ctx context.Context, arg EnsureD
 		arg.CreatedBy,
 	)
 	return err
+}
+
+const extendAttemptDeadline = `-- name: ExtendAttemptDeadline :one
+UPDATE quiz_attempts
+SET deadline_at = $1::timestamptz,
+    updated_at = NOW()
+WHERE id = $2 AND status = 'in_progress'
+RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+`
+
+type ExtendAttemptDeadlineParams struct {
+	DeadlineAt time.Time `json:"deadline_at"`
+	ID         uuid.UUID `json:"id"`
+}
+
+type ExtendAttemptDeadlineRow struct {
+	ID            uuid.UUID  `json:"id"`
+	QuizID        uuid.UUID  `json:"quiz_id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Status        string     `json:"status"`
+	StartedAt     time.Time  `json:"started_at"`
+	DeadlineAt    *time.Time `json:"deadline_at"`
+	SubmittedAt   *time.Time `json:"submitted_at"`
+	QuestionOrder []byte     `json:"question_order"`
+	Score         *float64   `json:"score"`
+	MaxScore      float64    `json:"max_score"`
+	GradedAt      *time.Time `json:"graded_at"`
+	SubmitReason  string     `json:"submit_reason"`
+}
+
+// Atomically extends the deadline of an active in-progress attempt.
+func (q *Queries) ExtendAttemptDeadline(ctx context.Context, arg ExtendAttemptDeadlineParams) (ExtendAttemptDeadlineRow, error) {
+	row := q.db.QueryRow(ctx, extendAttemptDeadline, arg.DeadlineAt, arg.ID)
+	var i ExtendAttemptDeadlineRow
+	err := row.Scan(
+		&i.ID,
+		&i.QuizID,
+		&i.UserID,
+		&i.AttemptNumber,
+		&i.Status,
+		&i.StartedAt,
+		&i.DeadlineAt,
+		&i.SubmittedAt,
+		&i.QuestionOrder,
+		&i.Score,
+		&i.MaxScore,
+		&i.GradedAt,
+		&i.SubmitReason,
+	)
+	return i, err
 }
 
 const getAttempt = `-- name: GetAttempt :one
@@ -1170,6 +1269,108 @@ func (q *Queries) LastAttemptNumber(ctx context.Context, arg LastAttemptNumberPa
 	return attempt_number, err
 }
 
+const listAllQuizAttempts = `-- name: ListAllQuizAttempts :many
+
+SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+FROM quiz_attempts
+WHERE quiz_id = $1
+ORDER BY (status = 'in_progress') DESC, started_at DESC, id DESC
+`
+
+type ListAllQuizAttemptsRow struct {
+	ID            uuid.UUID  `json:"id"`
+	QuizID        uuid.UUID  `json:"quiz_id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Status        string     `json:"status"`
+	StartedAt     time.Time  `json:"started_at"`
+	DeadlineAt    *time.Time `json:"deadline_at"`
+	SubmittedAt   *time.Time `json:"submitted_at"`
+	QuestionOrder []byte     `json:"question_order"`
+	Score         *float64   `json:"score"`
+	MaxScore      float64    `json:"max_score"`
+	GradedAt      *time.Time `json:"graded_at"`
+	SubmitReason  string     `json:"submit_reason"`
+}
+
+// Proctoring ------------------------------------------------------------------
+// Lists every attempt of a quiz for the live proctoring snapshot, active first.
+func (q *Queries) ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]ListAllQuizAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listAllQuizAttempts, quizID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAllQuizAttemptsRow{}
+	for rows.Next() {
+		var i ListAllQuizAttemptsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.QuizID,
+			&i.UserID,
+			&i.AttemptNumber,
+			&i.Status,
+			&i.StartedAt,
+			&i.DeadlineAt,
+			&i.SubmittedAt,
+			&i.QuestionOrder,
+			&i.Score,
+			&i.MaxScore,
+			&i.GradedAt,
+			&i.SubmitReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAttemptResponseStats = `-- name: ListAttemptResponseStats :many
+SELECT attempt_id,
+       COUNT(*) FILTER (
+           WHERE answer_payload <> '{}'::jsonb
+             AND NOT (answer_payload ? 'text' AND btrim(answer_payload->>'text') = '')
+             AND NOT (answer_payload ? 'option_ids' AND jsonb_array_length(answer_payload->'option_ids') = 0)
+       )::int AS answered_count,
+       MAX(answered_at)::timestamptz AS last_saved_at
+FROM quiz_responses
+WHERE attempt_id = ANY($1::uuid[])
+  AND seq > 0
+GROUP BY attempt_id
+`
+
+type ListAttemptResponseStatsRow struct {
+	AttemptID     uuid.UUID `json:"attempt_id"`
+	AnsweredCount int32     `json:"answered_count"`
+	LastSavedAt   time.Time `json:"last_saved_at"`
+}
+
+// Batch progress summary per attempt for proctoring (zero N+1, never leaks answer content).
+func (q *Queries) ListAttemptResponseStats(ctx context.Context, attemptIds []uuid.UUID) ([]ListAttemptResponseStatsRow, error) {
+	rows, err := q.db.Query(ctx, listAttemptResponseStats, attemptIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAttemptResponseStatsRow{}
+	for rows.Next() {
+		var i ListAttemptResponseStatsRow
+		if err := rows.Scan(&i.AttemptID, &i.AnsweredCount, &i.LastSavedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpenAttemptIDs = `-- name: ListOpenAttemptIDs :many
 SELECT id
 FROM quiz_attempts
@@ -1198,6 +1399,49 @@ func (q *Queries) ListOpenAttemptIDs(ctx context.Context, arg ListOpenAttemptIDs
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProctorActionsByQuiz = `-- name: ListProctorActionsByQuiz :many
+SELECT id, quiz_id, attempt_id, actor_id, action, reason, delta_seconds, metadata, created_at
+FROM quiz_proctor_actions
+WHERE quiz_id = $1
+ORDER BY created_at DESC, id DESC
+LIMIT $2
+`
+
+type ListProctorActionsByQuizParams struct {
+	QuizID    uuid.UUID `json:"quiz_id"`
+	PageLimit int32     `json:"page_limit"`
+}
+
+func (q *Queries) ListProctorActionsByQuiz(ctx context.Context, arg ListProctorActionsByQuizParams) ([]QuizProctorAction, error) {
+	rows, err := q.db.Query(ctx, listProctorActionsByQuiz, arg.QuizID, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []QuizProctorAction{}
+	for rows.Next() {
+		var i QuizProctorAction
+		if err := rows.Scan(
+			&i.ID,
+			&i.QuizID,
+			&i.AttemptID,
+			&i.ActorID,
+			&i.Action,
+			&i.Reason,
+			&i.DeltaSeconds,
+			&i.Metadata,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

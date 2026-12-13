@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 )
 
 // sweepStore implements what sweeping uses of a Store. Any other method panics
@@ -99,6 +100,8 @@ func (goneQuizzes) Find(context.Context, uuid.UUID) (Activity, error) {
 type quietSignals struct{}
 
 func (quietSignals) ForceSubmit(context.Context, string, uuid.UUID, string) error { return nil }
+func (quietSignals) TimerSync(context.Context, string, time.Time) error           { return nil }
+func (quietSignals) Publish(context.Context, string, realtime.Message) error      { return nil }
 
 func expiredAttempt(deadline time.Time) Attempt {
 	return Attempt{

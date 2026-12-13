@@ -53,3 +53,8 @@ export function exportQuestionsRoute(courseId: string, categoryId?: string): str
 export function attemptReviewRoute(courseId: string, quizId: string, attemptId: string): string {
   return `${courseRoute(courseId)}/quizzes/${encodeURIComponent(quizId)}/attempts/${encodeURIComponent(attemptId)}/review`
 }
+
+/** Live exam proctoring dashboard for one quiz. */
+export function proctorQuizRoute(courseId: string, quizId: string): string {
+  return `${courseRoute(courseId)}/quizzes/${encodeURIComponent(quizId)}/proctor`
+}

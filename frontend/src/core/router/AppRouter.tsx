@@ -164,6 +164,11 @@ const AttemptReviewPage = lazy(async () => {
   return { default: module.AttemptReviewPage }
 })
 
+const QuizProctoringPage = lazy(async () => {
+  const module = await import('../../features/quizzes/proctoring/QuizProctoringPage.tsx')
+  return { default: module.QuizProctoringPage }
+})
+
 const GradebookSettingsPage = lazy(async () => {
   const module = await import('../../features/gradebook/pages/GradebookSettingsPage.tsx')
   return { default: module.GradebookSettingsPage }
@@ -630,6 +635,14 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <AttemptReviewPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/quizzes/:quizId/proctor"
+            element={
+              <Suspense fallback={<WorkspaceFallback labelKey="quiz.proctor.loading" />}>
+                <QuizProctoringPage />
               </Suspense>
             }
           />
