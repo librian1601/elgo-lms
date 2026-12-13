@@ -556,6 +556,18 @@ type QuizAttempt struct {
 	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
+type QuizProctorAction struct {
+	ID           uuid.UUID `json:"id"`
+	QuizID       uuid.UUID `json:"quiz_id"`
+	AttemptID    uuid.UUID `json:"attempt_id"`
+	ActorID      uuid.UUID `json:"actor_id"`
+	Action       string    `json:"action"`
+	Reason       string    `json:"reason"`
+	DeltaSeconds int32     `json:"delta_seconds"`
+	Metadata     []byte    `json:"metadata"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
 type QuizQuestion struct {
 	ID         uuid.UUID `json:"id"`
 	QuizID     uuid.UUID `json:"quiz_id"`

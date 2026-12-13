@@ -841,3 +841,91 @@ func (s queries) GradeResponse(ctx context.Context, attemptID, questionID uuid.U
 	}
 	return responseFrom(sqlcdb.ListResponsesRow(row))
 }
+
+// ---- proctoring ----
+
+func (s queries) ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]Attempt, error) {
+	rows, err := s.q.ListAllQuizAttempts(ctx, quizID)
+	if err != nil {
+		return nil, translate("ListAllQuizAttempts", err)
+	}
+	return attemptsFrom(rows)
+}
+
+func (s queries) ListAttemptResponseStats(ctx context.Context, attemptIDs []uuid.UUID) (map[uuid.UUID]AttemptResponseStat, error) {
+	out := make(map[uuid.UUID]AttemptResponseStat, len(attemptIDs))
+	if len(attemptIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.q.ListAttemptResponseStats(ctx, attemptIDs)
+	if err != nil {
+		return nil, translate("ListAttemptResponseStats", err)
+	}
+	for _, row := range rows {
+		savedAt := row.LastSavedAt.UTC()
+		out[row.AttemptID] = AttemptResponseStat{
+			AttemptID:     row.AttemptID,
+			AnsweredCount: int(row.AnsweredCount),
+			LastSavedAt:   &savedAt,
+		}
+	}
+	return out, nil
+}
+
+func (s queries) ExtendAttemptDeadline(ctx context.Context, id uuid.UUID, deadlineAt time.Time) (Attempt, error) {
+	row, err := s.q.ExtendAttemptDeadline(ctx, sqlcdb.ExtendAttemptDeadlineParams{
+		ID:         id,
+		DeadlineAt: deadlineAt.UTC(),
+	})
+	return oneAttempt("ExtendAttemptDeadline", row, err)
+}
+
+func (s queries) CreateProctorAction(ctx context.Context, action ProctorAction) (ProctorAction, error) {
+	meta := action.Metadata
+	if len(meta) == 0 {
+		meta = []byte("{}")
+	}
+	row, err := s.q.CreateProctorAction(ctx, sqlcdb.CreateProctorActionParams{
+		ID:           action.ID,
+		QuizID:       action.QuizID,
+		AttemptID:    action.AttemptID,
+		ActorID:      action.ActorID,
+		Action:       action.Action,
+		Reason:       action.Reason,
+		DeltaSeconds: action.DeltaSeconds,
+		Metadata:     meta,
+	})
+	if err != nil {
+		return ProctorAction{}, translate("CreateProctorAction", err)
+	}
+	return proctorActionFrom(row), nil
+}
+
+func (s queries) ListProctorActionsByQuiz(ctx context.Context, quizID uuid.UUID, limit int32) ([]ProctorAction, error) {
+	rows, err := s.q.ListProctorActionsByQuiz(ctx, sqlcdb.ListProctorActionsByQuizParams{
+		QuizID:    quizID,
+		PageLimit: limit,
+	})
+	if err != nil {
+		return nil, translate("ListProctorActionsByQuiz", err)
+	}
+	out := make([]ProctorAction, len(rows))
+	for i, row := range rows {
+		out[i] = proctorActionFrom(row)
+	}
+	return out, nil
+}
+
+func proctorActionFrom(row sqlcdb.QuizProctorAction) ProctorAction {
+	return ProctorAction{
+		ID:           row.ID,
+		QuizID:       row.QuizID,
+		AttemptID:    row.AttemptID,
+		ActorID:      row.ActorID,
+		Action:       row.Action,
+		Reason:       row.Reason,
+		DeltaSeconds: row.DeltaSeconds,
+		Metadata:     row.Metadata,
+		CreatedAt:    row.CreatedAt.UTC(),
+	}
+}

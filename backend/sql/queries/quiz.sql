@@ -504,3 +504,52 @@ SET points_awarded = @points_awarded::float8,
 WHERE attempt_id = @attempt_id AND question_id = @question_id
 RETURNING id, attempt_id, question_id, seq, answer_payload, is_correct, points_awarded, feedback,
           graded_by, graded_at, answered_at, updated_at;
+
+-- Proctoring ------------------------------------------------------------------
+
+-- name: ListAllQuizAttempts :many
+-- Lists every attempt of a quiz for the live proctoring snapshot, active first.
+SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+FROM quiz_attempts
+WHERE quiz_id = @quiz_id
+ORDER BY (status = 'in_progress') DESC, started_at DESC, id DESC;
+
+-- name: ListAttemptResponseStats :many
+-- Batch progress summary per attempt for proctoring (zero N+1, never leaks answer content).
+SELECT attempt_id,
+       COUNT(*) FILTER (
+           WHERE answer_payload <> '{}'::jsonb
+             AND NOT (answer_payload ? 'text' AND btrim(answer_payload->>'text') = '')
+             AND NOT (answer_payload ? 'option_ids' AND jsonb_array_length(answer_payload->'option_ids') = 0)
+       )::int AS answered_count,
+       MAX(answered_at)::timestamptz AS last_saved_at
+FROM quiz_responses
+WHERE attempt_id = ANY(@attempt_ids::uuid[])
+  AND seq > 0
+GROUP BY attempt_id;
+
+-- name: ExtendAttemptDeadline :one
+-- Atomically extends the deadline of an active in-progress attempt.
+UPDATE quiz_attempts
+SET deadline_at = @deadline_at::timestamptz,
+    updated_at = NOW()
+WHERE id = @id AND status = 'in_progress'
+RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason;
+
+-- name: CreateProctorAction :one
+INSERT INTO quiz_proctor_actions (
+    id, quiz_id, attempt_id, actor_id, action, reason, delta_seconds, metadata
+)
+VALUES (
+    @id, @quiz_id, @attempt_id, @actor_id, @action, @reason, @delta_seconds, @metadata
+)
+RETURNING id, quiz_id, attempt_id, actor_id, action, reason, delta_seconds, metadata, created_at;
+
+-- name: ListProctorActionsByQuiz :many
+SELECT id, quiz_id, attempt_id, actor_id, action, reason, delta_seconds, metadata, created_at
+FROM quiz_proctor_actions
+WHERE quiz_id = @quiz_id
+ORDER BY created_at DESC, id DESC
+LIMIT @page_limit;

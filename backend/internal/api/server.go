@@ -191,6 +191,13 @@ func MountExamSocket(router chi.Router, socket http.Handler) {
 	router.Method(http.MethodGet, quiz.SocketRoute, socket)
 }
 
+// MountProctorSocket registers the live proctoring WebSocket of a quiz. Like
+// the exam socket it stays outside the Bearer middleware and authenticates the
+// upgrade with a single-use ticket from issueQuizProctorTicket.
+func MountProctorSocket(router chi.Router, socket http.Handler) {
+	router.Method(http.MethodGet, quiz.ProctorSocketRoute, socket)
+}
+
 // MountForumSocket registers the live WebSocket of forums. Like the exam
 // socket it stays outside the Bearer middleware and takes a ticket, from
 // issueForumTicket.

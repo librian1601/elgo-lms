@@ -216,6 +216,7 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		Publisher:  bus,
 		Signals:    hub,
 		Tickets:    tickets,
+		Presence:   quiz.NewRedisPresenceStore(redisClient),
 		Logger:     logger,
 	})
 
@@ -277,6 +278,12 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	hub.SetHooks(exams.Hooks())
 	examSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
 		AllowedOrigin: cfg.FrontendOrigin, Namespace: "quiz", Resolver: exams, Tokens: iamService, Tickets: tickets,
+	})
+	if err != nil {
+		return nil, err
+	}
+	proctorSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: cfg.FrontendOrigin, Namespace: "proctor", Resolver: quiz.NewProctorLive(quizService), Tokens: iamService, Tickets: tickets,
 	})
 	if err != nil {
 		return nil, err
@@ -358,6 +365,7 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		downloads,
 	), iamService, limits, logger)
 	api.MountExamSocket(router, examSocket)
+	api.MountProctorSocket(router, proctorSocket)
 	api.MountForumSocket(router, forumSocket)
 	live.handler = router
 

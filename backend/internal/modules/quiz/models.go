@@ -9,11 +9,12 @@ import (
 	"github.com/google/uuid"
 )
 
-// Capabilities checked by this module, seeded by migration 00002.
+// Capabilities checked by this module, seeded by migrations 00002 & 00020.
 const (
 	CapManage         = "quiz:manage"
 	CapAttempt        = "quiz:attempt"
 	CapGrade          = "quiz:grade"
+	CapProctor        = "quiz:proctor"
 	CapActivityManage = "activity:manage"
 )
 
@@ -71,6 +72,7 @@ const (
 	CodeQuizEmpty                 = "quiz_empty"
 	CodeAttemptClosed             = "attempt_closed"
 	CodeAttemptNotSubmitted       = "attempt_not_submitted"
+	CodeAttemptNoDeadline         = "attempt_no_deadline"
 	CodeQuestionCategoryNameTaken = "question_category_name_taken"
 	CodeQuestionCategoryDefault   = "question_category_default"
 	CodeQuestionCategoryNotEmpty  = "question_category_not_empty"
@@ -87,11 +89,26 @@ const (
 
 	// SocketRoute is where the live exam WebSocket is served.
 	SocketRoute = "/api/v1/ws/quiz-attempts/{attemptId}"
+	// ProctorSocketRoute is where the dedicated proctoring WebSocket is served.
+	ProctorSocketRoute = "/api/v1/ws/quizzes/{quizId}/proctor"
+
+	// Proctor action kinds and validation bounds.
+	ProctorActionForceSubmit = "force_submit"
+	ProctorActionExtendTime  = "extend_time"
+	MinExtendMinutes         = 1
+	MaxExtendMinutes         = 120
+	MaxProctorReasonLen      = 500
+	defaultProctorActionsCap = 50
 )
 
 // SocketPath is the WebSocket path of one attempt.
 func SocketPath(attemptID uuid.UUID) string {
 	return "/api/v1/ws/quiz-attempts/" + attemptID.String()
+}
+
+// ProctorSocketPath is the dedicated WebSocket path for proctoring one quiz.
+func ProctorSocketPath(quizID uuid.UUID) string {
+	return "/api/v1/ws/quizzes/" + quizID.String() + "/proctor"
 }
 
 // Activity is the part of a quiz that the activity module owns.
@@ -454,4 +471,76 @@ type Ticket struct {
 	ExpiresAt    time.Time
 	Path         string
 	Subprotocols []string
+}
+
+// AttemptResponseStat holds non-sensitive progress metrics for one attempt.
+type AttemptResponseStat struct {
+	AttemptID     uuid.UUID
+	AnsweredCount int
+	LastSavedAt   *time.Time
+}
+
+// ProctorAction is an audit entry from quiz_proctor_actions.
+type ProctorAction struct {
+	ID           uuid.UUID
+	QuizID       uuid.UUID
+	AttemptID    uuid.UUID
+	ActorID      uuid.UUID
+	Actor        *Participant
+	Action       string
+	Reason       string
+	DeltaSeconds int32
+	Metadata     []byte
+	CreatedAt    time.Time
+}
+
+// ProctorAttempt is one participant's live exam state in the proctor dashboard.
+// It strictly omits answer payloads and answer keys.
+type ProctorAttempt struct {
+	AttemptID       uuid.UUID
+	UserID          uuid.UUID
+	User            *Participant
+	AttemptNumber   int32
+	Status          string
+	SubmitReason    string
+	Presence        string
+	TabState        string
+	DisconnectCount int
+	TabHiddenCount  int
+	AnsweredCount   int
+	TotalQuestions  int
+	StartedAt       time.Time
+	DeadlineAt      *time.Time
+	SubmittedAt     *time.Time
+	LastSavedAt     *time.Time
+	LastSeenAt      *time.Time
+}
+
+// ProctorSummary holds aggregate counts for the proctoring header strip.
+type ProctorSummary struct {
+	InProgressCount int
+	OnlineCount     int
+	OfflineCount    int
+	SubmittedCount  int
+}
+
+// ProctorSnapshot is the complete REST snapshot of a quiz's live exam room.
+type ProctorSnapshot struct {
+	QuizID           uuid.UUID
+	CourseID         uuid.UUID
+	QuizTitle        string
+	TimeLimitSeconds *int32
+	ServerTime       time.Time
+	Summary          ProctorSummary
+	Attempts         []ProctorAttempt
+	RecentActions    []ProctorAction
+}
+
+// ProctorActionOutcome is returned by force-submit and extend-time endpoints.
+type ProctorActionOutcome struct {
+	Action      ProctorAction
+	AttemptID   uuid.UUID
+	Status      string
+	DeadlineAt  *time.Time
+	SubmittedAt *time.Time
 }

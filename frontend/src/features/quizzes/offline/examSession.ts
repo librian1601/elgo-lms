@@ -31,6 +31,13 @@ export type SessionPhase = 'loading' | 'active' | 'final' | 'failed'
 /** Why answering stopped before the student submitted from this tab. */
 export type LockReason = 'time_expired' | 'instructor' | 'submitted' | 'closed'
 
+/** Shown calmly when a proctor extends the learner's active deadline. */
+export interface TimeExtensionNotice {
+  readonly deltaMinutes: number
+  readonly deadlineMs: number
+  readonly at: number
+}
+
 export interface ExamState {
   readonly phase: SessionPhase
   /** The server's attempt; while active it may come from the local snapshot. */
@@ -49,6 +56,7 @@ export interface ExamState {
   readonly syncing: boolean
   /** The authoritative deadline, in server epoch milliseconds. */
   readonly deadlineMs: number | null
+  readonly timeExtended: TimeExtensionNotice | null
   readonly lock: LockReason | null
   readonly submitting: boolean
   /** True until the server answered: the screen shows the local snapshot. */
@@ -105,6 +113,7 @@ const INITIAL_STATE: ExamState = {
   rejected: 0,
   syncing: false,
   deadlineMs: null,
+  timeExtended: null,
   lock: null,
   submitting: false,
   fromCache: false,
@@ -252,6 +261,12 @@ export class ExamSession {
     const attempt = this.state.attempt
     if (this.state.phase === 'active' && attempt !== null && !this.state.fromCache) {
       void this.saveSnapshot(attempt)
+    }
+  }
+
+  dismissTimeExtended(): void {
+    if (this.state.timeExtended !== null) {
+      this.update({ timeExtended: null })
     }
   }
 
@@ -774,8 +789,33 @@ export class ExamSession {
     switch (frame.type) {
       case 'timer.sync':
         if (frame.room === undefined || frame.room === this.room) {
-          if (this.state.deadlineMs !== frame.deadlineAtMs) {
-            this.update({ deadlineMs: frame.deadlineAtMs })
+          const previousDeadline = this.state.deadlineMs
+          if (previousDeadline !== frame.deadlineAtMs) {
+            const patch: Partial<ExamState> = { deadlineMs: frame.deadlineAtMs }
+            if (previousDeadline !== null && frame.deadlineAtMs > previousDeadline + 1_000) {
+              const deltaMinutes = Math.max(
+                1,
+                Math.round((frame.deadlineAtMs - previousDeadline) / 60_000),
+              )
+              const extended: TimeExtensionNotice = {
+                deltaMinutes,
+                deadlineMs: frame.deadlineAtMs,
+                at: Date.now(),
+              }
+              const unlockExpired =
+                this.state.lock === 'time_expired' && frame.deadlineAtMs > this.clock.now()
+              if (unlockExpired) {
+                window.clearTimeout(this.closeTimer)
+                this.closeTimer = undefined
+              }
+              this.update({
+                ...patch,
+                timeExtended: extended,
+                ...(unlockExpired ? { lock: null } : {}),
+              })
+            } else {
+              this.update(patch)
+            }
           }
           this.watchDeadline()
         }
