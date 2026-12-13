@@ -4,9 +4,11 @@ import { courseKeys } from '../../courses/hooks/useCourseQueries.ts'
 import { createQuiz } from '../../quizzes/api.ts'
 import type { CreateQuizRequest } from '../../quizzes/types.ts'
 import * as api from '../api.ts'
+import { applyOptimisticModuleStar } from '../chooser/chooserLogic.ts'
 import type {
   Activity,
   ActivityList,
+  ActivityModuleList,
   CreateActivityRequest,
   CreateAssignmentRequest,
   NewFileActivity,
@@ -22,10 +24,59 @@ export const activityKeys = {
   list: (courseId: string) => [...courseKeys.courses, 'activities', courseId] as const,
   detail: (activityId: string) => ['activities', 'detail', activityId] as const,
   assignment: (assignmentId: string) => ['assignments', 'detail', assignmentId] as const,
+  modules: (viewer: string | null) => ['activities', 'modules', viewer] as const,
 }
 
 export function useViewerId(): string | null {
   return useAuthStore((state) => state.user?.id ?? null)
+}
+
+export function useActivityModulesQuery(enabled = true) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: activityKeys.modules(viewer),
+    queryFn: ({ signal }) => api.listActivityModules(signal),
+    enabled: enabled && viewer !== null,
+    staleTime: 60_000,
+    retry: false,
+  })
+}
+
+export interface ToggleModuleStarInput {
+  readonly moduleType: string
+  readonly starred: boolean
+}
+
+/**
+ * Optimistically toggles a module's starred state for the current user and
+ * rolls back automatically if the server request fails.
+ */
+export function useToggleActivityModuleStarMutation() {
+  const client = useQueryClient()
+  const viewer = useViewerId()
+  const key = activityKeys.modules(viewer)
+
+  return useMutation({
+    mutationFn: ({ moduleType, starred }: ToggleModuleStarInput) =>
+      starred ? api.starActivityModule(moduleType) : api.unstarActivityModule(moduleType),
+    onMutate: async ({ moduleType, starred }) => {
+      await client.cancelQueries({ queryKey: key })
+      const previous = client.getQueryData<ActivityModuleList>(key)
+      if (previous !== undefined) {
+        client.setQueryData<ActivityModuleList>(
+          key,
+          applyOptimisticModuleStar(previous, moduleType, starred),
+        )
+      }
+      return { previous }
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous !== undefined) {
+        client.setQueryData<ActivityModuleList>(key, context.previous)
+      }
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  })
 }
 
 export function useCourseActivitiesQuery(courseId: string) {

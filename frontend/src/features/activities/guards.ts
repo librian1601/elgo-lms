@@ -1,12 +1,36 @@
-import { isRecord } from '../../api/types.ts'
 import type {
   Activity,
   ActivityDetail,
   ActivityList,
+  ActivityModule,
+  ActivityModuleList,
   AssignmentDetail,
   Submission,
   SubmissionList,
 } from './types.ts'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function isActivityModule(value: unknown): value is ActivityModule {
+  return (
+    isRecord(value) &&
+    typeof value['type'] === 'string' &&
+    typeof value['kind'] === 'string' &&
+    (value['category'] === 'activity' || value['category'] === 'resource') &&
+    typeof value['default_order'] === 'number' &&
+    typeof value['name_key'] === 'string' &&
+    typeof value['description_key'] === 'string' &&
+    typeof value['tips_key'] === 'string' &&
+    typeof value['required_capability'] === 'string' &&
+    typeof value['starred'] === 'boolean'
+  )
+}
+
+export function isActivityModuleList(value: unknown): value is ActivityModuleList {
+  return isRecord(value) && Array.isArray(value['items']) && value['items'].every(isActivityModule)
+}
 
 export function isActivity(value: unknown): value is Activity {
   return (

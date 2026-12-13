@@ -59,8 +59,12 @@ export function activityRoute(activity: Pick<Activity, 'course_id' | 'id'>): str
   return `/courses/${encodeURIComponent(activity.course_id)}/activities/${encodeURIComponent(activity.id)}`
 }
 
-export function newActivityRoute(courseId: string, sectionId: string): string {
-  return `/courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(sectionId)}/activities/new`
+export function newActivityRoute(courseId: string, sectionId: string, moduleType?: string): string {
+  const base = `/courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(sectionId)}/activities/new`
+  if (moduleType === undefined || moduleType === '') {
+    return base
+  }
+  return `${base}?type=${encodeURIComponent(moduleType)}`
 }
 
 export function editActivityRoute(activity: Pick<Activity, 'course_id' | 'id'>): string {

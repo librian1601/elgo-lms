@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Pencil } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Suspense, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
@@ -14,12 +14,10 @@ import { useCourseIndexSidebar } from '../../courses/hooks/useCourseIndexSidebar
 import { useCanEditCourse } from '../../courses/hooks/useCoursePermissions.ts'
 import { useCourseQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { toFormError } from '../../courses/utils/format.ts'
-import { QuizView } from '../../quizzes/components/QuizView.tsx'
 import { quizKeys } from '../../quizzes/hooks/useQuizQueries.ts'
 import { editQuizRoute } from '../../quizzes/utils/routes.ts'
-import { ActivityContent } from '../components/ActivityContent.tsx'
+import { ActivityRegistryView } from '../chooser/ActivityRegistryView.tsx'
 import { ActivityKindIcon } from '../components/ActivityKindIcon.tsx'
-import { AssignmentView } from '../components/AssignmentView.tsx'
 import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
 import { useCanManageActivities } from '../hooks/useActivityPermissions.ts'
 import { activityKeys, useActivityQuery } from '../hooks/useActivityQueries.ts'
@@ -78,6 +76,14 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
     client.removeQueries({ queryKey: quizKeys.detail(activity.id) })
   }
 
+  const needsCourseContext = activity.kind === 'assignment' || activity.kind === 'quiz'
+  const bodyLoadingLabel =
+    activity.kind === 'quiz'
+      ? t('quiz.view.loading')
+      : activity.kind === 'assignment'
+        ? t('assignment.loading')
+        : t('activity.loadingDetail')
+
   return (
     <div className="space-y-6">
       <BackToCourse courseId={activity.course_id} title={course.data?.title} />
@@ -130,21 +136,21 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
         )}
       </header>
 
-      {activity.kind !== 'assignment' && activity.kind !== 'quiz' ? (
-        <ActivityContent activity={activity} />
-      ) : course.isPending ? (
+      {needsCourseContext && course.isPending ? (
         // Who may grade depends on the course, so wait rather than flash a form.
         <p aria-live="polite" className="text-sm text-text-muted">
-          {activity.kind === 'quiz' ? t('quiz.view.loading') : t('assignment.loading')}
+          {bodyLoadingLabel}
         </p>
-      ) : activity.kind === 'quiz' ? (
-        <QuizView quizId={activity.id} courseId={activity.course_id} categoryId={categoryId} />
       ) : (
-        <AssignmentView
-          assignmentId={activity.id}
-          courseId={activity.course_id}
-          categoryId={categoryId}
-        />
+        <Suspense
+          fallback={
+            <p aria-live="polite" className="text-sm text-text-muted">
+              {bodyLoadingLabel}
+            </p>
+          }
+        >
+          <ActivityRegistryView activity={activity} categoryId={categoryId} />
+        </Suspense>
       )}
 
       <ExtensionSlot

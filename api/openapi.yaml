@@ -2271,6 +2271,86 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/activity-modules:
+    get:
+      tags:
+        - Activities
+      operationId: listActivityModules
+      summary: List available activity and resource modules
+      description: >-
+        Returns the active activity and resource modules registered in the
+        Activity Registry in deterministic display order, merged with whether
+        the authenticated caller has starred each module. Unimplemented or
+        unavailable modules are never returned.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Available activity modules with per-user star state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityModuleList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activity-modules/{moduleType}/star:
+    parameters:
+      - name: moduleType
+        in: path
+        required: true
+        description: Canonical module type key registered in the Activity Registry (e.g. `assignment`, `quiz`, `file`, `page`, `url`).
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+    put:
+      tags:
+        - Activities
+      operationId: starActivityModule
+      summary: Star an activity or resource module
+      description: >-
+        Idempotently marks an available activity or resource module as starred
+        for the authenticated caller. Rejects unknown or unavailable module
+        types with 404.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Module starred
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Activities
+      operationId: unstarActivityModule
+      summary: Unstar an activity or resource module
+      description: >-
+        Idempotently removes an available activity or resource module from the
+        authenticated caller's starred list. Rejects unknown or unavailable
+        module types with 404.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Module unstarred, or was not starred
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{courseId}/activities:
     parameters:
       - name: courseId
@@ -6444,6 +6524,66 @@ components:
         role_slug:
           $ref: "#/components/schemas/CourseRole"
           description: Defaults to `student`.
+
+    ActivityModuleCategory:
+      type: string
+      enum:
+        - activity
+        - resource
+      x-enum-varnames:
+        - ActivityModuleCategoryActivity
+        - ActivityModuleCategoryResource
+
+    ActivityModule:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - kind
+        - category
+        - default_order
+        - name_key
+        - description_key
+        - tips_key
+        - required_capability
+        - starred
+      properties:
+        type:
+          type: string
+          description: Canonical Activity Chooser module key (e.g. `assignment`, `quiz`, `file`, `page`, `url`).
+        kind:
+          $ref: "#/components/schemas/ActivityKind"
+        category:
+          $ref: "#/components/schemas/ActivityModuleCategory"
+        default_order:
+          type: integer
+          description: Deterministic display order in the Activity Chooser.
+        name_key:
+          type: string
+          description: i18n copy key for the module display name.
+        description_key:
+          type: string
+          description: i18n copy key for the short module description.
+        tips_key:
+          type: string
+          description: i18n copy key for usage tips in the module info panel.
+        required_capability:
+          type: string
+          description: Capability required to create an instance of this module in a course.
+        starred:
+          type: boolean
+          description: Whether the authenticated caller has starred this module.
+
+    ActivityModuleList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityModule"
 
     ActivityKind:
       type: string

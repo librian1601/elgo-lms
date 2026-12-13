@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
@@ -20,9 +20,15 @@ export interface SectionsPanelProps {
   readonly sections: readonly Section[]
   readonly canEdit: boolean
   readonly canManageActivities: boolean
+  readonly canManageQuizzes?: boolean
   /** Shows an "enable Edit mode" empty-state hint when the viewer can edit this course. */
   readonly canEnableEditHint?: boolean
 }
+
+const ActivityChooserModal = lazy(async () => {
+  const module = await import('../../activities/chooser/ActivityChooserModal.tsx')
+  return { default: module.ActivityChooserModal }
+})
 
 const NO_ACTIVITIES: readonly Activity[] = Object.freeze([])
 
@@ -60,12 +66,14 @@ export function SectionsPanel({
   sections,
   canEdit,
   canManageActivities,
+  canManageQuizzes = canManageActivities,
   canEnableEditHint = false,
 }: SectionsPanelProps) {
   const { t, locale, formatNumber } = useI18n()
   const { remove, reorder } = useSectionMutations(courseId)
   const returnTo = useReturnToState()
   const [deleting, setDeleting] = useState<Section | null>(null)
+  const [chooserSection, setChooserSection] = useState<Section | null>(null)
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(() => new Set())
 
   const ordered = useMemo(() => sections.toSorted((a, b) => a.position - b.position), [sections])
@@ -252,6 +260,9 @@ export function SectionsPanel({
                           sectionTitle={section.title}
                           activities={sectionActivities}
                           canManage={canManageActivities}
+                          onAddActivity={
+                            canManageActivities ? () => setChooserSection(section) : undefined
+                          }
                         />
                       </div>
                     </div>
@@ -272,6 +283,20 @@ export function SectionsPanel({
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{t('course.sections.addSection')}</span>
         </Link>
+      )}
+
+      {canManageActivities && chooserSection !== null && (
+        <Suspense fallback={null}>
+          <ActivityChooserModal
+            open
+            onClose={() => setChooserSection(null)}
+            courseId={courseId}
+            sectionId={chooserSection.id}
+            sectionTitle={chooserSection.title}
+            canManageActivities={canManageActivities}
+            canManageQuizzes={canManageQuizzes}
+          />
+        </Suspense>
       )}
 
       {deleting !== null && (

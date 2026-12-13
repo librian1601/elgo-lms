@@ -13,6 +13,8 @@ import (
 const (
 	CapActivityRead   = "activity:read"
 	CapActivityManage = "activity:manage"
+	// CapQuizManage is declared on the quiz module definition in the registry.
+	CapQuizManage = "quiz:manage"
 	// CapCourseEdit marks course staff, who may read the content.
 	CapCourseEdit = "course:edit"
 )

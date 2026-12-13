@@ -1013,6 +1013,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity-modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List available activity and resource modules
+         * @description Returns the active activity and resource modules registered in the Activity Registry in deterministic display order, merged with whether the authenticated caller has starred each module. Unimplemented or unavailable modules are never returned.
+         */
+        get: operations["listActivityModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity-modules/{moduleType}/star": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical module type key registered in the Activity Registry (e.g. `assignment`, `quiz`, `file`, `page`, `url`). */
+                moduleType: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Star an activity or resource module
+         * @description Idempotently marks an available activity or resource module as starred for the authenticated caller. Rejects unknown or unavailable module types with 404.
+         */
+        put: operations["starActivityModule"];
+        post?: never;
+        /**
+         * Unstar an activity or resource module
+         * @description Idempotently removes an available activity or resource module from the authenticated caller's starred list. Rejects unknown or unavailable module types with 404.
+         */
+        delete: operations["unstarActivityModule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/activities": {
         parameters: {
             query?: never;
@@ -2703,6 +2750,29 @@ export interface components {
             cohort_id: string;
             /** @description Defaults to `student`. */
             role_slug?: components["schemas"]["CourseRole"];
+        };
+        /** @enum {string} */
+        ActivityModuleCategory: "activity" | "resource";
+        ActivityModule: {
+            /** @description Canonical Activity Chooser module key (e.g. `assignment`, `quiz`, `file`, `page`, `url`). */
+            type: string;
+            kind: components["schemas"]["ActivityKind"];
+            category: components["schemas"]["ActivityModuleCategory"];
+            /** @description Deterministic display order in the Activity Chooser. */
+            default_order: number;
+            /** @description i18n copy key for the module display name. */
+            name_key: string;
+            /** @description i18n copy key for the short module description. */
+            description_key: string;
+            /** @description i18n copy key for usage tips in the module info panel. */
+            tips_key: string;
+            /** @description Capability required to create an instance of this module in a course. */
+            required_capability: string;
+            /** @description Whether the authenticated caller has starred this module. */
+            starred: boolean;
+        };
+        ActivityModuleList: {
+            items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
         ActivityKind: "resource" | "page" | "assignment" | "quiz";
@@ -5694,6 +5764,78 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listActivityModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available activity modules with per-user star state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityModuleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    starActivityModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical module type key registered in the Activity Registry (e.g. `assignment`, `quiz`, `file`, `page`, `url`). */
+                moduleType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Module starred */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    unstarActivityModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Canonical module type key registered in the Activity Registry (e.g. `assignment`, `quiz`, `file`, `page`, `url`). */
+                moduleType: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Module unstarred, or was not starred */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };

@@ -4,6 +4,7 @@ import { API_BASE_URL, ApiError, isEmptyPayload } from '../../api/types.ts'
 import {
   isActivityDetail,
   isActivityList,
+  isActivityModuleList,
   isAssignmentDetail,
   isSubmission,
   isSubmissionList,
@@ -11,6 +12,7 @@ import {
 import type {
   ActivityDetail,
   ActivityList,
+  ActivityModuleList,
   AssignmentDetail,
   CreateActivityRequest,
   CreateAssignmentRequest,
@@ -58,6 +60,30 @@ function send<T>(
 /** Download URLs are signed and, from the local driver, relative to the API. */
 export function resolveDownloadUrl(url: string): string {
   return url.startsWith('/') ? `${API_BASE_URL}${url}` : url
+}
+
+// Activity Registry & Stars
+
+export function listActivityModules(signal?: AbortSignal): Promise<ActivityModuleList> {
+  return read('/api/v1/activity-modules', isActivityModuleList, signal)
+}
+
+export async function starActivityModule(moduleType: string): Promise<void> {
+  await apiRequest<undefined>(`/api/v1/activity-modules/${id(moduleType)}/star`, {
+    method: 'PUT',
+    auth: true,
+    acceptedStatuses: [204],
+    validate: isEmptyPayload,
+  })
+}
+
+export async function unstarActivityModule(moduleType: string): Promise<void> {
+  await apiRequest<undefined>(`/api/v1/activity-modules/${id(moduleType)}/star`, {
+    method: 'DELETE',
+    auth: true,
+    acceptedStatuses: [204],
+    validate: isEmptyPayload,
+  })
 }
 
 // Activities

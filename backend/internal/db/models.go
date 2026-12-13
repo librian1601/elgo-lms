@@ -443,3 +443,9 @@ type UserProfile struct {
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
 }
+
+type UserStarredActivityModule struct {
+	UserID     uuid.UUID `json:"user_id"`
+	ModuleType string    `json:"module_type"`
+	CreatedAt  time.Time `json:"created_at"`
+}

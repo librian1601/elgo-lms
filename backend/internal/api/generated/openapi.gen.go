@@ -43,6 +43,24 @@ func (e ActivityKind) Valid() bool {
 	}
 }
 
+// Defines values for ActivityModuleCategory.
+const (
+	ActivityModuleCategoryActivity ActivityModuleCategory = "activity"
+	ActivityModuleCategoryResource ActivityModuleCategory = "resource"
+)
+
+// Valid indicates whether the value is a known member of the ActivityModuleCategory enum.
+func (e ActivityModuleCategory) Valid() bool {
+	switch e {
+	case ActivityModuleCategoryActivity:
+		return true
+	case ActivityModuleCategoryResource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AttemptStatus.
 const (
 	AttemptAutoSubmitted AttemptStatus = "auto_submitted"
@@ -763,6 +781,41 @@ type ActivityKind string
 // ActivityList defines model for ActivityList.
 type ActivityList struct {
 	Items []Activity `json:"items"`
+}
+
+// ActivityModule defines model for ActivityModule.
+type ActivityModule struct {
+	Category ActivityModuleCategory `json:"category"`
+
+	// DefaultOrder Deterministic display order in the Activity Chooser.
+	DefaultOrder int `json:"default_order"`
+
+	// DescriptionKey i18n copy key for the short module description.
+	DescriptionKey string       `json:"description_key"`
+	Kind           ActivityKind `json:"kind"`
+
+	// NameKey i18n copy key for the module display name.
+	NameKey string `json:"name_key"`
+
+	// RequiredCapability Capability required to create an instance of this module in a course.
+	RequiredCapability string `json:"required_capability"`
+
+	// Starred Whether the authenticated caller has starred this module.
+	Starred bool `json:"starred"`
+
+	// TipsKey i18n copy key for usage tips in the module info panel.
+	TipsKey string `json:"tips_key"`
+
+	// Type Canonical Activity Chooser module key (e.g. `assignment`, `quiz`, `file`, `page`, `url`).
+	Type string `json:"type"`
+}
+
+// ActivityModuleCategory defines model for ActivityModuleCategory.
+type ActivityModuleCategory string
+
+// ActivityModuleList defines model for ActivityModuleList.
+type ActivityModuleList struct {
+	Items []ActivityModule `json:"items"`
 }
 
 // ActivityPage defines model for ActivityPage.
@@ -3139,6 +3192,15 @@ type ServerInterface interface {
 	// UpdateActivity Update an activity
 	// (PATCH /api/v1/activities/{id})
 	UpdateActivity(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListActivityModules List available activity and resource modules
+	// (GET /api/v1/activity-modules)
+	ListActivityModules(w http.ResponseWriter, r *http.Request)
+	// UnstarActivityModule Unstar an activity or resource module
+	// (DELETE /api/v1/activity-modules/{moduleType}/star)
+	UnstarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string)
+	// StarActivityModule Star an activity or resource module
+	// (PUT /api/v1/activity-modules/{moduleType}/star)
+	StarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string)
 	// GetAssignment Get an assignment
 	// (GET /api/v1/assignments/{id})
 	GetAssignment(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -3504,6 +3566,24 @@ func (_ Unimplemented) GetActivity(w http.ResponseWriter, r *http.Request, id op
 // UpdateActivity Update an activity
 // (PATCH /api/v1/activities/{id})
 func (_ Unimplemented) UpdateActivity(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListActivityModules List available activity and resource modules
+// (GET /api/v1/activity-modules)
+func (_ Unimplemented) ListActivityModules(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnstarActivityModule Unstar an activity or resource module
+// (DELETE /api/v1/activity-modules/{moduleType}/star)
+func (_ Unimplemented) UnstarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StarActivityModule Star an activity or resource module
+// (PUT /api/v1/activity-modules/{moduleType}/star)
+func (_ Unimplemented) StarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4285,6 +4365,72 @@ func (siw *ServerInterfaceWrapper) UpdateActivity(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateActivity(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListActivityModules operation middleware
+func (siw *ServerInterfaceWrapper) ListActivityModules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListActivityModules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnstarActivityModule operation middleware
+func (siw *ServerInterfaceWrapper) UnstarActivityModule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "moduleType" -------------
+	var moduleType string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "moduleType", chi.URLParam(r, "moduleType"), &moduleType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "moduleType", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnstarActivityModule(w, r, moduleType)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StarActivityModule operation middleware
+func (siw *ServerInterfaceWrapper) StarActivityModule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "moduleType" -------------
+	var moduleType string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "moduleType", chi.URLParam(r, "moduleType"), &moduleType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "moduleType", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StarActivityModule(w, r, moduleType)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7905,6 +8051,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Delete(options.BaseURL+"/api/v1/courses/{courseId}/cohort-syncs/{syncId}", wrapper.DeleteCourseCohortSync)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/activity-modules", wrapper.ListActivityModules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/activity-modules/{moduleType}/star", wrapper.UnstarActivityModule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/activity-modules/{moduleType}/star", wrapper.StarActivityModule)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/activities", wrapper.ListActivities)
 	})
 	r.Group(func(r chi.Router) {
@@ -8789,6 +8944,222 @@ type UpdateActivitydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateActivitydefaultApplicationProblemPlusJSONResponse) VisitUpdateActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListActivityModulesRequestObject struct {
+}
+
+type ListActivityModulesResponseObject interface {
+	VisitListActivityModulesResponse(w http.ResponseWriter) error
+}
+
+type ListActivityModules200JSONResponse ActivityModuleList
+
+func (response ListActivityModules200JSONResponse) VisitListActivityModulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListActivityModules401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListActivityModules401ApplicationProblemPlusJSONResponse) VisitListActivityModulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListActivityModulesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListActivityModulesdefaultApplicationProblemPlusJSONResponse) VisitListActivityModulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnstarActivityModuleRequestObject struct {
+	ModuleType string `json:"moduleType"`
+}
+
+type UnstarActivityModuleResponseObject interface {
+	VisitUnstarActivityModuleResponse(w http.ResponseWriter) error
+}
+
+type UnstarActivityModule204Response struct {
+}
+
+func (response UnstarActivityModule204Response) VisitUnstarActivityModuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnstarActivityModule400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UnstarActivityModule400ApplicationProblemPlusJSONResponse) VisitUnstarActivityModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnstarActivityModule401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UnstarActivityModule401ApplicationProblemPlusJSONResponse) VisitUnstarActivityModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnstarActivityModule404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UnstarActivityModule404ApplicationProblemPlusJSONResponse) VisitUnstarActivityModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnstarActivityModuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UnstarActivityModuledefaultApplicationProblemPlusJSONResponse) VisitUnstarActivityModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StarActivityModuleRequestObject struct {
+	ModuleType string `json:"moduleType"`
+}
+
+type StarActivityModuleResponseObject interface {
+	VisitStarActivityModuleResponse(w http.ResponseWriter) error
+}
+
+type StarActivityModule204Response struct {
+}
+
+func (response StarActivityModule204Response) VisitStarActivityModuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StarActivityModule400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response StarActivityModule400ApplicationProblemPlusJSONResponse) VisitStarActivityModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StarActivityModule401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StarActivityModule401ApplicationProblemPlusJSONResponse) VisitStarActivityModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StarActivityModule404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response StarActivityModule404ApplicationProblemPlusJSONResponse) VisitStarActivityModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StarActivityModuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response StarActivityModuledefaultApplicationProblemPlusJSONResponse) VisitStarActivityModuleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -19643,6 +20014,15 @@ type StrictServerInterface interface {
 	// UpdateActivity Update an activity
 	// (PATCH /api/v1/activities/{id})
 	UpdateActivity(ctx context.Context, request UpdateActivityRequestObject) (UpdateActivityResponseObject, error)
+	// ListActivityModules List available activity and resource modules
+	// (GET /api/v1/activity-modules)
+	ListActivityModules(ctx context.Context, request ListActivityModulesRequestObject) (ListActivityModulesResponseObject, error)
+	// UnstarActivityModule Unstar an activity or resource module
+	// (DELETE /api/v1/activity-modules/{moduleType}/star)
+	UnstarActivityModule(ctx context.Context, request UnstarActivityModuleRequestObject) (UnstarActivityModuleResponseObject, error)
+	// StarActivityModule Star an activity or resource module
+	// (PUT /api/v1/activity-modules/{moduleType}/star)
+	StarActivityModule(ctx context.Context, request StarActivityModuleRequestObject) (StarActivityModuleResponseObject, error)
 	// GetAssignment Get an assignment
 	// (GET /api/v1/assignments/{id})
 	GetAssignment(ctx context.Context, request GetAssignmentRequestObject) (GetAssignmentResponseObject, error)
@@ -20221,6 +20601,82 @@ func (sh *strictHandler) UpdateActivity(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateActivityResponseObject); ok {
 		if err := validResponse.VisitUpdateActivityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListActivityModules operation middleware
+func (sh *strictHandler) ListActivityModules(w http.ResponseWriter, r *http.Request) {
+	var request ListActivityModulesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListActivityModules(ctx, request.(ListActivityModulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListActivityModules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListActivityModulesResponseObject); ok {
+		if err := validResponse.VisitListActivityModulesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnstarActivityModule operation middleware
+func (sh *strictHandler) UnstarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string) {
+	var request UnstarActivityModuleRequestObject
+
+	request.ModuleType = moduleType
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnstarActivityModule(ctx, request.(UnstarActivityModuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnstarActivityModule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnstarActivityModuleResponseObject); ok {
+		if err := validResponse.VisitUnstarActivityModuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StarActivityModule operation middleware
+func (sh *strictHandler) StarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string) {
+	var request StarActivityModuleRequestObject
+
+	request.ModuleType = moduleType
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StarActivityModule(ctx, request.(StarActivityModuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StarActivityModule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StarActivityModuleResponseObject); ok {
+		if err := validResponse.VisitStarActivityModuleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

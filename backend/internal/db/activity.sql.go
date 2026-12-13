@@ -436,6 +436,33 @@ func (q *Queries) ListSectionActivityIDs(ctx context.Context, sectionID uuid.UUI
 	return items, nil
 }
 
+const listStarredActivityModules = `-- name: ListStarredActivityModules :many
+SELECT module_type
+FROM user_starred_activity_modules
+WHERE user_id = $1
+ORDER BY module_type
+`
+
+func (q *Queries) ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listStarredActivityModules, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var module_type string
+		if err := rows.Scan(&module_type); err != nil {
+			return nil, err
+		}
+		items = append(items, module_type)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockActivity = `-- name: LockActivity :one
 SELECT id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
 FROM activities
@@ -526,6 +553,37 @@ func (q *Queries) SoftDeleteActivity(ctx context.Context, id uuid.UUID) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const starActivityModule = `-- name: StarActivityModule :exec
+INSERT INTO user_starred_activity_modules (user_id, module_type)
+VALUES ($1, $2)
+ON CONFLICT (user_id, module_type) DO NOTHING
+`
+
+type StarActivityModuleParams struct {
+	UserID     uuid.UUID `json:"user_id"`
+	ModuleType string    `json:"module_type"`
+}
+
+func (q *Queries) StarActivityModule(ctx context.Context, arg StarActivityModuleParams) error {
+	_, err := q.db.Exec(ctx, starActivityModule, arg.UserID, arg.ModuleType)
+	return err
+}
+
+const unstarActivityModule = `-- name: UnstarActivityModule :exec
+DELETE FROM user_starred_activity_modules
+WHERE user_id = $1 AND module_type = $2
+`
+
+type UnstarActivityModuleParams struct {
+	UserID     uuid.UUID `json:"user_id"`
+	ModuleType string    `json:"module_type"`
+}
+
+func (q *Queries) UnstarActivityModule(ctx context.Context, arg UnstarActivityModuleParams) error {
+	_, err := q.db.Exec(ctx, unstarActivityModule, arg.UserID, arg.ModuleType)
+	return err
 }
 
 const updateActivity = `-- name: UpdateActivity :one

@@ -267,6 +267,7 @@ type Querier interface {
 	ListSectionActivityIDs(ctx context.Context, sectionID uuid.UUID) ([]uuid.UUID, error)
 	// Sections --------------------------------------------------------------------
 	ListSections(ctx context.Context, courseID uuid.UUID) ([]ListSectionsRow, error)
+	ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// Oldest first. An empty status lists every submission.
 	ListSubmissions(ctx context.Context, arg ListSubmissionsParams) ([]ListSubmissionsRow, error)
 	ListSyncsByCohort(ctx context.Context, cohortID uuid.UUID) ([]ListSyncsByCohortRow, error)
@@ -394,9 +395,11 @@ type Querier interface {
 	SoftDeleteCourse(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteQuestion(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
+	StarActivityModule(ctx context.Context, arg StarActivityModuleParams) error
 	// Whether any account, even a deactivated or deleted one, holds system_admin in
 	// the system context: the web installer refuses to touch such a database.
 	SystemAdminExists(ctx context.Context) (bool, error)
+	UnstarActivityModule(ctx context.Context, arg UnstarActivityModuleParams) error
 	UpdateActivity(ctx context.Context, arg UpdateActivityParams) (UpdateActivityRow, error)
 	UpdateActivityPage(ctx context.Context, arg UpdateActivityPageParams) (ActivityPage, error)
 	UpdateActivityResourceURL(ctx context.Context, arg UpdateActivityResourceURLParams) (ActivityResource, error)
