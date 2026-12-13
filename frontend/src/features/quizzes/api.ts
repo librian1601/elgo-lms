@@ -5,7 +5,10 @@ import {
   isAttempt,
   isAttemptList,
   isForceSubmitResult,
+  isMoveQuestionsResponse,
   isQuestion,
+  isQuestionCategory,
+  isQuestionCategoryList,
   isQuestionList,
   isQuizDetail,
   isRealtimeTicket,
@@ -15,12 +18,17 @@ import type {
   Attempt,
   AttemptList,
   AttemptStatus,
+  CreateQuestionCategoryRequest,
   CreateQuestionRequest,
   CreateQuizRequest,
   ForceSubmitRequest,
   ForceSubmitResult,
   GradeResponseRequest,
+  MoveQuestionsRequest,
+  MoveQuestionsResponse,
   Question,
+  QuestionCategory,
+  QuestionCategoryList,
   QuestionKind,
   QuestionList,
   QuizDetail,
@@ -28,6 +36,7 @@ import type {
   SaveResponsesRequest,
   SaveResponsesResult,
   SetQuizQuestionsRequest,
+  UpdateQuestionCategoryRequest,
   UpdateQuestionRequest,
   UpdateQuizRequest,
 } from './types.ts'
@@ -62,14 +71,84 @@ function send<T>(
   })
 }
 
-function pageQuery(params: Readonly<Record<string, string | number | undefined>>): string {
+function pageQuery(params: Readonly<Record<string, string | number | boolean | undefined>>): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') {
+    if (value !== undefined && value !== '' && value !== false) {
       query.set(key, String(value))
     }
   }
   return query.toString()
+}
+
+// Question categories
+
+export function listQuestionCategories(
+  courseId: string,
+  signal?: AbortSignal,
+): Promise<QuestionCategoryList> {
+  return read(
+    `/api/v1/courses/${id(courseId)}/question-categories`,
+    isQuestionCategoryList,
+    signal,
+  )
+}
+
+export function createQuestionCategory(
+  courseId: string,
+  body: CreateQuestionCategoryRequest,
+): Promise<QuestionCategory> {
+  return send(
+    'POST',
+    `/api/v1/courses/${id(courseId)}/question-categories`,
+    isQuestionCategory,
+    body,
+  )
+}
+
+export function updateQuestionCategory(
+  courseId: string,
+  categoryId: string,
+  body: UpdateQuestionCategoryRequest,
+): Promise<QuestionCategory> {
+  return send(
+    'PATCH',
+    `/api/v1/courses/${id(courseId)}/question-categories/${id(categoryId)}`,
+    isQuestionCategory,
+    body,
+  )
+}
+
+export async function deleteQuestionCategory(
+  courseId: string,
+  categoryId: string,
+  moveToCategoryId?: string,
+): Promise<void> {
+  const qs =
+    moveToCategoryId !== undefined && moveToCategoryId !== ''
+      ? `?${pageQuery({ move_to_category_id: moveToCategoryId })}`
+      : ''
+  await apiRequest<undefined>(
+    `/api/v1/courses/${id(courseId)}/question-categories/${id(categoryId)}${qs}`,
+    {
+      method: 'DELETE',
+      auth: true,
+      acceptedStatuses: [204],
+      validate: isEmptyPayload,
+    },
+  )
+}
+
+export function moveQuestions(
+  courseId: string,
+  body: MoveQuestionsRequest,
+): Promise<MoveQuestionsResponse> {
+  return send(
+    'POST',
+    `/api/v1/courses/${id(courseId)}/questions/move`,
+    isMoveQuestionsResponse,
+    body,
+  )
 }
 
 // Question bank
@@ -80,6 +159,8 @@ export interface ListQuestionsParams {
   readonly kind?: QuestionKind
   readonly tag?: string
   readonly search?: string
+  readonly category_id?: string
+  readonly include_subcategories?: boolean
 }
 
 export function listQuestions(

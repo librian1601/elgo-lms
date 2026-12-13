@@ -137,7 +137,13 @@ func translate(operation string, err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
 		switch pgErr.Code {
-		case uniqueViolation, deadlockDetected:
+		case uniqueViolation:
+			if pgErr.ConstraintName == "question_categories_sibling_name_unique" {
+				return fmt.Errorf("quiz.%s: %w: %w", operation,
+					apperr.Conflict(CodeQuestionCategoryNameTaken, "a question category with this name already exists here"), err)
+			}
+			return fmt.Errorf("quiz.%s: %w: %w", operation, apperr.ErrConflict, err)
+		case deadlockDetected:
 			return fmt.Errorf("quiz.%s: %w: %w", operation, apperr.ErrConflict, err)
 		case foreignKeyViolation:
 			// The quiz, attempt or user was removed while the request was running.
@@ -151,7 +157,7 @@ func translate(operation string, err error) error {
 
 func questionFrom(row sqlcdb.GetQuestionRow) (Question, error) {
 	question := Question{
-		ID: row.ID, CourseID: row.CourseID, Kind: row.Kind, Prompt: row.Prompt,
+		ID: row.ID, CourseID: row.CourseID, CategoryID: row.CategoryID, Kind: row.Kind, Prompt: row.Prompt,
 		DefaultPoints: row.DefaultPoints, Tags: row.Tags, CreatedBy: row.CreatedBy,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
@@ -166,16 +172,17 @@ func questionFrom(row sqlcdb.GetQuestionRow) (Question, error) {
 
 // questionRow is the column set every question query returns.
 type questionRow = struct {
-	ID            uuid.UUID `json:"id"`
-	CourseID      uuid.UUID `json:"course_id"`
-	Kind          string    `json:"kind"`
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	CreatedBy     uuid.UUID `json:"created_by"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 func questionsFrom[T ~questionRow](rows []T) ([]Question, error) {
@@ -260,7 +267,7 @@ func (s queries) CreateQuestion(ctx context.Context, question Question) (Questio
 		return Question{}, fmt.Errorf("quiz.CreateQuestion: %w", err)
 	}
 	row, err := s.q.CreateQuestion(ctx, sqlcdb.CreateQuestionParams{
-		ID: question.ID, CourseID: question.CourseID, Kind: question.Kind, Prompt: question.Prompt,
+		ID: question.ID, CourseID: question.CourseID, CategoryID: question.CategoryID, Kind: question.Kind, Prompt: question.Prompt,
 		Payload: payload, DefaultPoints: question.DefaultPoints, Tags: question.Tags,
 		CreatedBy: question.CreatedBy,
 	})
@@ -292,7 +299,7 @@ func (s queries) UpdateQuestion(ctx context.Context, question Question) (Questio
 		return Question{}, fmt.Errorf("quiz.UpdateQuestion: %w", err)
 	}
 	row, err := s.q.UpdateQuestion(ctx, sqlcdb.UpdateQuestionParams{
-		ID: question.ID, Prompt: question.Prompt, Payload: payload,
+		ID: question.ID, CategoryID: question.CategoryID, Prompt: question.Prompt, Payload: payload,
 		DefaultPoints: question.DefaultPoints, Tags: question.Tags,
 	})
 	if err != nil {
@@ -313,21 +320,215 @@ func (s queries) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
 }
 
 func (s queries) ListQuestions(ctx context.Context, courseID uuid.UUID, filter QuestionFilter, page Page) ([]Question, int64, error) {
+	categoryIDs := filter.CategoryIDs
+	if categoryIDs == nil {
+		categoryIDs = []uuid.UUID{}
+	}
 	rows, err := s.q.ListQuestions(ctx, sqlcdb.ListQuestionsParams{
 		CourseID: courseID, Kind: filter.Kind, Tag: filter.Tag, Search: filter.Search,
-		PageLimit: page.Limit, PageOffset: page.Offset,
+		CategoryIds: categoryIDs, PageLimit: page.Limit, PageOffset: page.Offset,
 	})
 	if err != nil {
 		return nil, 0, translate("ListQuestions", err)
 	}
 	total, err := s.q.CountQuestions(ctx, sqlcdb.CountQuestionsParams{
 		CourseID: courseID, Kind: filter.Kind, Tag: filter.Tag, Search: filter.Search,
+		CategoryIds: categoryIDs,
 	})
 	if err != nil {
 		return nil, 0, translate("ListQuestions", err)
 	}
 	questions, err := questionsFrom(rows)
 	return questions, total, err
+}
+
+func (s queries) BulkMoveQuestions(ctx context.Context, courseID uuid.UUID, questionIDs []uuid.UUID, targetCategoryID uuid.UUID) (int64, error) {
+	moved, err := s.q.BulkMoveQuestions(ctx, sqlcdb.BulkMoveQuestionsParams{
+		CourseID: courseID, QuestionIds: questionIDs, TargetCategoryID: &targetCategoryID,
+	})
+	return moved, translate("BulkMoveQuestions", err)
+}
+
+// ---- question categories ----
+
+type questionCategoryRow = struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func questionCategoryFrom[T ~questionCategoryRow](row T) QuestionCategory {
+	r := questionCategoryRow(row)
+	return QuestionCategory{
+		ID:          r.ID,
+		CourseID:    r.CourseID,
+		ParentID:    r.ParentID,
+		Name:        r.Name,
+		Description: r.Description,
+		Position:    r.Position,
+		IsDefault:   r.IsDefault,
+		CreatedBy:   r.CreatedBy,
+		CreatedAt:   r.CreatedAt,
+		UpdatedAt:   r.UpdatedAt,
+	}
+}
+
+func (s queries) LockQuestionCategoryTree(ctx context.Context, courseID uuid.UUID) error {
+	return translate("LockQuestionCategoryTree", s.q.LockQuestionCategoryTree(ctx, courseID.String()))
+}
+
+func (s queries) EnsureDefaultQuestionCategory(ctx context.Context, id, courseID uuid.UUID, name string, createdBy *uuid.UUID) error {
+	return translate("EnsureDefaultQuestionCategory", s.q.EnsureDefaultQuestionCategory(ctx, sqlcdb.EnsureDefaultQuestionCategoryParams{
+		ID: id, CourseID: courseID, Name: name, CreatedBy: createdBy,
+	}))
+}
+
+func (s queries) GetDefaultQuestionCategory(ctx context.Context, courseID uuid.UUID) (QuestionCategory, error) {
+	row, err := s.q.GetDefaultQuestionCategory(ctx, courseID)
+	if err != nil {
+		return QuestionCategory{}, translate("GetDefaultQuestionCategory", err)
+	}
+	return questionCategoryFrom(row), nil
+}
+
+func (s queries) CreateQuestionCategory(ctx context.Context, category QuestionCategory) (QuestionCategory, error) {
+	row, err := s.q.CreateQuestionCategory(ctx, sqlcdb.CreateQuestionCategoryParams{
+		ID:          category.ID,
+		CourseID:    category.CourseID,
+		ParentID:    category.ParentID,
+		Name:        category.Name,
+		Description: category.Description,
+		Position:    category.Position,
+		CreatedBy:   category.CreatedBy,
+	})
+	if err != nil {
+		return QuestionCategory{}, translate("CreateQuestionCategory", err)
+	}
+	return questionCategoryFrom(row), nil
+}
+
+func (s queries) ListQuestionCategoriesWithCounts(ctx context.Context, courseID uuid.UUID) ([]QuestionCategory, error) {
+	rows, err := s.q.ListQuestionCategoriesWithCounts(ctx, courseID)
+	if err != nil {
+		return nil, translate("ListQuestionCategoriesWithCounts", err)
+	}
+	items := make([]QuestionCategory, len(rows))
+	for i, row := range rows {
+		items[i] = QuestionCategory{
+			ID:            row.ID,
+			CourseID:      row.CourseID,
+			ParentID:      row.ParentID,
+			Name:          row.Name,
+			Description:   row.Description,
+			Position:      row.Position,
+			IsDefault:     row.IsDefault,
+			QuestionCount: row.QuestionCount,
+			CreatedBy:     row.CreatedBy,
+			CreatedAt:     row.CreatedAt,
+			UpdatedAt:     row.UpdatedAt,
+		}
+	}
+	return items, nil
+}
+
+func (s queries) GetQuestionCategory(ctx context.Context, courseID, id uuid.UUID) (QuestionCategory, error) {
+	row, err := s.q.GetQuestionCategory(ctx, sqlcdb.GetQuestionCategoryParams{ID: id, CourseID: courseID})
+	if err != nil {
+		return QuestionCategory{}, translate("GetQuestionCategory", err)
+	}
+	return questionCategoryFrom(row), nil
+}
+
+func (s queries) LockQuestionCategoryForUpdate(ctx context.Context, courseID, id uuid.UUID) (QuestionCategory, error) {
+	row, err := s.q.LockQuestionCategoryForUpdate(ctx, sqlcdb.LockQuestionCategoryForUpdateParams{ID: id, CourseID: courseID})
+	if err != nil {
+		return QuestionCategory{}, translate("LockQuestionCategoryForUpdate", err)
+	}
+	return questionCategoryFrom(row), nil
+}
+
+func (s queries) UpdateQuestionCategory(ctx context.Context, category QuestionCategory) (QuestionCategory, error) {
+	row, err := s.q.UpdateQuestionCategory(ctx, sqlcdb.UpdateQuestionCategoryParams{
+		ID:          category.ID,
+		CourseID:    category.CourseID,
+		ParentID:    category.ParentID,
+		Name:        category.Name,
+		Description: category.Description,
+		Position:    category.Position,
+	})
+	if err != nil {
+		return QuestionCategory{}, translate("UpdateQuestionCategory", err)
+	}
+	return questionCategoryFrom(row), nil
+}
+
+func (s queries) ListQuestionCategoryAncestorIDs(ctx context.Context, courseID, startID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListQuestionCategoryAncestorIDs(ctx, sqlcdb.ListQuestionCategoryAncestorIDsParams{
+		StartID: startID, CourseID: courseID,
+	})
+	return ids, translate("ListQuestionCategoryAncestorIDs", err)
+}
+
+func (s queries) GetQuestionCategorySubtreeHeight(ctx context.Context, courseID, rootID uuid.UUID) (int32, error) {
+	height, err := s.q.GetQuestionCategorySubtreeHeight(ctx, sqlcdb.GetQuestionCategorySubtreeHeightParams{
+		RootID: rootID, CourseID: courseID,
+	})
+	return height, translate("GetQuestionCategorySubtreeHeight", err)
+}
+
+func (s queries) ListQuestionCategorySubtreeIDs(ctx context.Context, courseID, rootID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListQuestionCategorySubtreeIDs(ctx, sqlcdb.ListQuestionCategorySubtreeIDsParams{
+		RootID: rootID, CourseID: courseID,
+	})
+	return ids, translate("ListQuestionCategorySubtreeIDs", err)
+}
+
+func (s queries) CountQuestionCategoryQuestions(ctx context.Context, courseID, categoryID uuid.UUID) (int64, error) {
+	count, err := s.q.CountQuestionCategoryQuestions(ctx, sqlcdb.CountQuestionCategoryQuestionsParams{
+		CourseID: courseID, CategoryID: &categoryID,
+	})
+	return count, translate("CountQuestionCategoryQuestions", err)
+}
+
+func (s queries) CountQuestionCategorySubcategories(ctx context.Context, courseID, categoryID uuid.UUID) (int64, error) {
+	count, err := s.q.CountQuestionCategorySubcategories(ctx, sqlcdb.CountQuestionCategorySubcategoriesParams{
+		CourseID: courseID, CategoryID: &categoryID,
+	})
+	return count, translate("CountQuestionCategorySubcategories", err)
+}
+
+func (s queries) ReassignQuestionCategoryQuestions(ctx context.Context, courseID, sourceCategoryID, targetCategoryID uuid.UUID) error {
+	_, err := s.q.ReassignQuestionCategoryQuestions(ctx, sqlcdb.ReassignQuestionCategoryQuestionsParams{
+		CourseID: courseID, SourceCategoryID: &sourceCategoryID, TargetCategoryID: &targetCategoryID,
+	})
+	return translate("ReassignQuestionCategoryQuestions", err)
+}
+
+func (s queries) ReparentQuestionCategoryChildren(ctx context.Context, courseID, sourceParentID, targetParentID uuid.UUID) error {
+	_, err := s.q.ReparentQuestionCategoryChildren(ctx, sqlcdb.ReparentQuestionCategoryChildrenParams{
+		CourseID: courseID, SourceParentID: &sourceParentID, TargetParentID: &targetParentID,
+	})
+	return translate("ReparentQuestionCategoryChildren", err)
+}
+
+func (s queries) SoftDeleteQuestionCategory(ctx context.Context, courseID, id uuid.UUID) error {
+	deleted, err := s.q.SoftDeleteQuestionCategory(ctx, sqlcdb.SoftDeleteQuestionCategoryParams{
+		ID: id, CourseID: courseID,
+	})
+	if err != nil {
+		return translate("SoftDeleteQuestionCategory", err)
+	}
+	if deleted == 0 {
+		return fmt.Errorf("quiz.SoftDeleteQuestionCategory: %w", apperr.ErrNotFound)
+	}
+	return nil
 }
 
 func (s queries) QuizzesUsingQuestion(ctx context.Context, questionID uuid.UUID) ([]uuid.UUID, error) {

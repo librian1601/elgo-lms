@@ -31,6 +31,24 @@ type Querier interface {
 	LockCourseQuestions(ctx context.Context, courseID uuid.UUID, ids []uuid.UUID) ([]Question, error)
 	// QuestionsByID includes deleted questions.
 	QuestionsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Question, error)
+	BulkMoveQuestions(ctx context.Context, courseID uuid.UUID, questionIDs []uuid.UUID, targetCategoryID uuid.UUID) (int64, error)
+
+	LockQuestionCategoryTree(ctx context.Context, courseID uuid.UUID) error
+	EnsureDefaultQuestionCategory(ctx context.Context, id, courseID uuid.UUID, name string, createdBy *uuid.UUID) error
+	GetDefaultQuestionCategory(ctx context.Context, courseID uuid.UUID) (QuestionCategory, error)
+	CreateQuestionCategory(ctx context.Context, category QuestionCategory) (QuestionCategory, error)
+	ListQuestionCategoriesWithCounts(ctx context.Context, courseID uuid.UUID) ([]QuestionCategory, error)
+	GetQuestionCategory(ctx context.Context, courseID, id uuid.UUID) (QuestionCategory, error)
+	LockQuestionCategoryForUpdate(ctx context.Context, courseID, id uuid.UUID) (QuestionCategory, error)
+	UpdateQuestionCategory(ctx context.Context, category QuestionCategory) (QuestionCategory, error)
+	ListQuestionCategoryAncestorIDs(ctx context.Context, courseID, startID uuid.UUID) ([]uuid.UUID, error)
+	GetQuestionCategorySubtreeHeight(ctx context.Context, courseID, rootID uuid.UUID) (int32, error)
+	ListQuestionCategorySubtreeIDs(ctx context.Context, courseID, rootID uuid.UUID) ([]uuid.UUID, error)
+	CountQuestionCategoryQuestions(ctx context.Context, courseID, categoryID uuid.UUID) (int64, error)
+	CountQuestionCategorySubcategories(ctx context.Context, courseID, categoryID uuid.UUID) (int64, error)
+	ReassignQuestionCategoryQuestions(ctx context.Context, courseID, sourceCategoryID, targetCategoryID uuid.UUID) error
+	ReparentQuestionCategoryChildren(ctx context.Context, courseID, sourceParentID, targetParentID uuid.UUID) error
+	SoftDeleteQuestionCategory(ctx context.Context, courseID, id uuid.UUID) error
 
 	CreateQuiz(ctx context.Context, settings Settings) (Settings, error)
 	GetQuiz(ctx context.Context, quizID uuid.UUID) (Settings, error)
@@ -266,10 +284,11 @@ func (s *Service) load(ctx context.Context, activity Activity) (Quiz, error) {
 
 // ---- question bank ----
 
-// CreateQuestion adds a question to the bank of a course.
+// CreateQuestion adds a question to the bank of a course. If input.CategoryID
+// is omitted, it is placed into the course's Default question category.
 func (s *Service) CreateQuestion(ctx context.Context, actorID, courseID uuid.UUID, input NewQuestion) (Question, error) {
 	question, err := normalizeQuestion(Question{
-		CourseID: courseID, Kind: input.Kind, Prompt: input.Prompt, Payload: input.Payload,
+		CourseID: courseID, CategoryID: input.CategoryID, Kind: input.Kind, Prompt: input.Prompt, Payload: input.Payload,
 		DefaultPoints: valueOr(input.DefaultPoints, DefaultPoints), Tags: input.Tags, CreatedBy: actorID,
 	})
 	if err != nil {
@@ -281,7 +300,27 @@ func (s *Service) CreateQuestion(ctx context.Context, actorID, courseID uuid.UUI
 	if question.ID, err = uuid.NewV7(); err != nil {
 		return Question{}, fmt.Errorf("quiz.CreateQuestion: %w", err)
 	}
-	created, err := s.store.CreateQuestion(ctx, question)
+
+	var created Question
+	err = s.store.InTx(ctx, func(q Querier) error {
+		if question.CategoryID != nil {
+			if _, txErr := q.GetQuestionCategory(ctx, courseID, *question.CategoryID); txErr != nil {
+				if errors.Is(txErr, apperr.ErrNotFound) {
+					return apperr.Invalid("category_id", "category does not exist in this course")
+				}
+				return txErr
+			}
+		} else {
+			def, txErr := s.ensureDefaultCategory(ctx, q, courseID, actorID)
+			if txErr != nil {
+				return txErr
+			}
+			question.CategoryID = &def.ID
+		}
+		var txErr error
+		created, txErr = q.CreateQuestion(ctx, question)
+		return txErr
+	})
 	if err != nil {
 		return Question{}, fmt.Errorf("quiz.CreateQuestion: %w", err)
 	}
@@ -318,6 +357,20 @@ func (s *Service) ListQuestions(ctx context.Context, actorID, courseID uuid.UUID
 	if err = s.manageBank(ctx, actorID, courseID); err != nil {
 		return QuestionPage{}, fmt.Errorf("quiz.ListQuestions: %w", err)
 	}
+	if filter.CategoryID != nil {
+		if filter.IncludeSubcategories {
+			ids, subErr := s.store.ListQuestionCategorySubtreeIDs(ctx, courseID, *filter.CategoryID)
+			if subErr != nil {
+				return QuestionPage{}, fmt.Errorf("quiz.ListQuestions: %w", subErr)
+			}
+			if len(ids) == 0 {
+				return QuestionPage{Items: []Question{}, Total: 0, Page: page}, nil
+			}
+			filter.CategoryIDs = ids
+		} else {
+			filter.CategoryIDs = []uuid.UUID{*filter.CategoryID}
+		}
+	}
 	questions, total, err := s.store.ListQuestions(ctx, courseID, filter, page)
 	if err != nil {
 		return QuestionPage{}, fmt.Errorf("quiz.ListQuestions: %w", err)
@@ -336,6 +389,15 @@ func (s *Service) UpdateQuestion(ctx context.Context, actorID, questionID uuid.U
 		question, txErr := q.LockQuestion(ctx, questionID)
 		if txErr != nil {
 			return txErr
+		}
+		if changes.CategoryID != nil {
+			if _, catErr := q.GetQuestionCategory(ctx, question.CourseID, *changes.CategoryID); catErr != nil {
+				if errors.Is(catErr, apperr.ErrNotFound) {
+					return apperr.Invalid("category_id", "category does not exist in this course")
+				}
+				return catErr
+			}
+			question.CategoryID = changes.CategoryID
 		}
 		apply(&question.Prompt, changes.Prompt)
 		apply(&question.Payload, changes.Payload)

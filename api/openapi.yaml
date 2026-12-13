@@ -3407,6 +3407,201 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/question-categories:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Questions
+      operationId: listQuestionCategories
+      summary: List question bank categories of a course
+      description: >-
+        Requires `quiz:manage` on the course. Automatically ensures a Default
+        root category exists and returns all live categories with direct
+        question counts.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Question categories of the course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionCategoryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Questions
+      operationId: createQuestionCategory
+      summary: Create a question bank category
+      description: Requires `quiz:manage` on the course.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateQuestionCategoryRequest"
+      responses:
+        "201":
+          description: Question category created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionCategory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/question-categories/{categoryId}:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Questions
+      operationId: updateQuestionCategory
+      summary: Update a question bank category
+      description: >-
+        Requires `quiz:manage` on the course. Enforces same-course parentage,
+        tree depth limits, and cycle prevention.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateQuestionCategoryRequest"
+      responses:
+        "200":
+          description: Question category updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionCategory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Questions
+      operationId: deleteQuestionCategory
+      summary: Delete a question bank category without deleting questions
+      description: >-
+        Requires `quiz:manage` on the course. Refuses deleting the Default
+        category. If the category still contains questions or active
+        subcategories, `move_to_category_id` is required so its questions and
+        child categories are migrated atomically before deletion.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: move_to_category_id
+          in: query
+          required: false
+          description: Target category within the same course to receive existing questions and child categories.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Question category deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/questions/move:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Questions
+      operationId: moveQuestions
+      summary: Move questions to another category in bulk
+      description: >-
+        Requires `quiz:manage` on the course. Atomically validates that every
+        question and the target category belong to the course and are active.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveQuestionsRequest"
+      responses:
+        "200":
+          description: Questions moved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoveQuestionsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{courseId}/questions:
     parameters:
       - name: courseId
@@ -3447,6 +3642,20 @@ paths:
           schema:
             type: string
             maxLength: 200
+        - name: category_id
+          in: query
+          required: false
+          description: Filter questions belonging to this category in the course.
+          schema:
+            type: string
+            format: uuid
+        - name: include_subcategories
+          in: query
+          required: false
+          description: When true alongside `category_id`, includes questions from all descendant categories.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: A page of questions
@@ -10428,9 +10637,141 @@ components:
         guidance:
           type: string
           maxLength: 20000
+          description: Optional rich-text HTML or plain text guidance shown to students on essay questions (sanitized server-side).
         rubric:
           type: string
           maxLength: 20000
+          description: Optional rich-text HTML or plain text grading rubric shown to graders on essay questions (sanitized server-side).
+        explanation:
+          type: string
+          maxLength: 20000
+          description: Optional rich-text HTML feedback/explanation shown after results are revealed (sanitized server-side).
+
+    QuestionCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - name
+        - description
+        - position
+        - is_default
+        - question_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        parent_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          description: Sanitized HTML description.
+        position:
+          type: integer
+        is_default:
+          type: boolean
+        question_count:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    QuestionCategoryList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionCategory"
+
+    CreateQuestionCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 20000
+        position:
+          type: integer
+          minimum: 0
+
+    UpdateQuestionCategoryRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: null moves the category to the top level.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 20000
+        position:
+          type: integer
+          minimum: 0
+
+    MoveQuestionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - question_ids
+        - target_category_id
+      properties:
+        question_ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        target_category_id:
+          type: string
+          format: uuid
+
+    MoveQuestionsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - moved_count
+        - target_category_id
+      properties:
+        moved_count:
+          type: integer
+          format: int64
+        target_category_id:
+          type: string
+          format: uuid
 
     Question:
       type: object
@@ -10453,11 +10794,14 @@ components:
         course_id:
           type: string
           format: uuid
+        category_id:
+          type: string
+          format: uuid
         kind:
           $ref: "#/components/schemas/QuestionKind"
         prompt:
           type: string
-          description: Untrusted markdown. Sanitize before rendering.
+          description: Sanitized HTML (or legacy plain text / markdown). Sanitize before rendering.
         payload:
           $ref: "#/components/schemas/QuestionPayload"
         default_points:
@@ -10506,6 +10850,10 @@ components:
         - prompt
         - payload
       properties:
+        category_id:
+          type: string
+          format: uuid
+          description: Target category within the course. Defaults to the course's Default category when omitted.
         kind:
           $ref: "#/components/schemas/QuestionKind"
         prompt:
@@ -10532,6 +10880,9 @@ components:
       additionalProperties: false
       description: Omitted fields are left unchanged.
       properties:
+        category_id:
+          type: string
+          format: uuid
         prompt:
           type: string
           minLength: 1

@@ -30,6 +30,7 @@ type Querier interface {
 	// skips any row that raced against a concurrent create on username or email,
 	// returning only the IDs that were actually inserted.
 	BulkCreateUsers(ctx context.Context, arg BulkCreateUsersParams) ([]uuid.UUID, error)
+	BulkMoveQuestions(ctx context.Context, arg BulkMoveQuestionsParams) (int64, error)
 	// The open attempt whose deadline passed longest ago, skipping those another
 	// worker or request holds and those in exclude_ids, which the sweeper failed to
 	// close a moment ago. The predicate matches the partial index
@@ -57,6 +58,8 @@ type Querier interface {
 	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
 	CountPortalAgendaItems(ctx context.Context, arg CountPortalAgendaItemsParams) (int64, error)
 	CountPortalAnnouncements(ctx context.Context, includeUnpublished bool) (int64, error)
+	CountQuestionCategoryQuestions(ctx context.Context, arg CountQuestionCategoryQuestionsParams) (int64, error)
+	CountQuestionCategorySubcategories(ctx context.Context, arg CountQuestionCategorySubcategoriesParams) (int64, error)
 	CountQuestions(ctx context.Context, arg CountQuestionsParams) (int64, error)
 	CountQuizAttempts(ctx context.Context, arg CountQuizAttemptsParams) (int64, error)
 	CountSubmissions(ctx context.Context, arg CountSubmissionsParams) (int64, error)
@@ -115,6 +118,7 @@ type Querier interface {
 	// (DEFERRABLE INITIALLY DEFERRED), so a missing question surfaces there.
 	// Questions -------------------------------------------------------------------
 	CreateQuestion(ctx context.Context, arg CreateQuestionParams) (CreateQuestionRow, error)
+	CreateQuestionCategory(ctx context.Context, arg CreateQuestionCategoryParams) (CreateQuestionCategoryRow, error)
 	// Quizzes ---------------------------------------------------------------------
 	CreateQuiz(ctx context.Context, arg CreateQuizParams) (CreateQuizRow, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
@@ -148,6 +152,7 @@ type Querier interface {
 	// Returns the tag spelled like name in any case, creating it if needed. The
 	// no-op update locks an existing tag, so the id stays valid until commit.
 	EnsureCourseTag(ctx context.Context, arg EnsureCourseTagParams) (uuid.UUID, error)
+	EnsureDefaultQuestionCategory(ctx context.Context, arg EnsureDefaultQuestionCategoryParams) error
 	// Returns the tag spelled like name in any case, creating it if needed. The
 	// no-op update locks an existing tag, so the id stays valid until commit.
 	EnsureInterestTag(ctx context.Context, arg EnsureInterestTagParams) (uuid.UUID, error)
@@ -177,6 +182,7 @@ type Querier interface {
 	GetCourseCategoryID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetCourseCohortSync(ctx context.Context, arg GetCourseCohortSyncParams) (GetCourseCohortSyncRow, error)
 	GetCourseMediaByFilename(ctx context.Context, filename string) (GetCourseMediaByFilenameRow, error)
+	GetDefaultQuestionCategory(ctx context.Context, courseID uuid.UUID) (GetDefaultQuestionCategoryRow, error)
 	GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error)
 	GetEnrollmentByUser(ctx context.Context, arg GetEnrollmentByUserParams) (GetEnrollmentByUserRow, error)
 	GetFolderFile(ctx context.Context, arg GetFolderFileParams) (GetFolderFileRow, error)
@@ -191,6 +197,8 @@ type Querier interface {
 	// Served by uq_quiz_attempts_active_user.
 	GetOpenAttempt(ctx context.Context, arg GetOpenAttemptParams) (GetOpenAttemptRow, error)
 	GetQuestion(ctx context.Context, id uuid.UUID) (GetQuestionRow, error)
+	GetQuestionCategory(ctx context.Context, arg GetQuestionCategoryParams) (GetQuestionCategoryRow, error)
+	GetQuestionCategorySubtreeHeight(ctx context.Context, arg GetQuestionCategorySubtreeHeightParams) (int32, error)
 	// Includes deleted questions: attempts keep the questions they were given.
 	GetQuestionsByIDs(ctx context.Context, ids []uuid.UUID) ([]GetQuestionsByIDsRow, error)
 	GetQuiz(ctx context.Context, activityID uuid.UUID) (GetQuizRow, error)
@@ -310,6 +318,10 @@ type Querier interface {
 	// upcoming_after, when set, leaves out the items that ended before it.
 	ListPortalAgendaItems(ctx context.Context, arg ListPortalAgendaItemsParams) ([]ListPortalAgendaItemsRow, error)
 	ListPortalAnnouncements(ctx context.Context, arg ListPortalAnnouncementsParams) ([]ListPortalAnnouncementsRow, error)
+	ListQuestionCategoriesWithCounts(ctx context.Context, courseID uuid.UUID) ([]ListQuestionCategoriesWithCountsRow, error)
+	// Walks from start up to the root in the same course (including start); depth < 16 bounds cycles.
+	ListQuestionCategoryAncestorIDs(ctx context.Context, arg ListQuestionCategoryAncestorIDsParams) ([]uuid.UUID, error)
+	ListQuestionCategorySubtreeIDs(ctx context.Context, arg ListQuestionCategorySubtreeIDsParams) ([]uuid.UUID, error)
 	// Newest first. Empty filters match everything. The tag filter uses @> so that
 	// idx_questions_tags_active can serve it; search is a substring of the prompt,
 	// with LIKE wildcards escaped by the caller.
@@ -392,6 +404,11 @@ type Querier interface {
 	LockPortalAnnouncement(ctx context.Context, id uuid.UUID) (LockPortalAnnouncementRow, error)
 	// Blocks quiz edits that would add the question until the caller commits.
 	LockQuestion(ctx context.Context, id uuid.UUID) (LockQuestionRow, error)
+	LockQuestionCategoryForUpdate(ctx context.Context, arg LockQuestionCategoryForUpdateParams) (LockQuestionCategoryForUpdateRow, error)
+	// Question Categories ---------------------------------------------------------
+	// Serializes structural changes (create, reparent, delete) within one course's
+	// question category tree so cycle and depth checks see a stable tree.
+	LockQuestionCategoryTree(ctx context.Context, courseID string) error
 	// Keeps the settings and the question list still while an attempt starts.
 	LockQuizForShare(ctx context.Context, activityID uuid.UUID) (LockQuizForShareRow, error)
 	LockQuizForUpdate(ctx context.Context, activityID uuid.UUID) (LockQuizForUpdateRow, error)
@@ -420,6 +437,7 @@ type Querier interface {
 	// Served by idx_quiz_attempts_quiz_status.
 	QuizzesHaveAttempts(ctx context.Context, quizIds []uuid.UUID) (bool, error)
 	ReassignCohortSyncEnrollment(ctx context.Context, arg ReassignCohortSyncEnrollmentParams) (ReassignCohortSyncEnrollmentRow, error)
+	ReassignQuestionCategoryQuestions(ctx context.Context, arg ReassignQuestionCategoryQuestionsParams) (int64, error)
 	// Recounts the live replies of a thread after one was added or removed. The
 	// caller holds the lock of the thread.
 	RefreshForumThreadStats(ctx context.Context, id uuid.UUID) error
@@ -436,6 +454,7 @@ type Querier interface {
 	ReorderFolderFiles(ctx context.Context, arg ReorderFolderFilesParams) (int64, error)
 	// One statement, so the new order appears atomically.
 	ReorderSections(ctx context.Context, arg ReorderSectionsParams) (int64, error)
+	ReparentQuestionCategoryChildren(ctx context.Context, arg ReparentQuestionCategoryChildrenParams) (int64, error)
 	// A graded submission is never overwritten.
 	ReplaceSubmission(ctx context.Context, arg ReplaceSubmissionParams) (ReplaceSubmissionRow, error)
 	// Keeps the percentages of the item's scores when its max_score changes. Call
@@ -476,6 +495,7 @@ type Querier interface {
 	SoftDeletePortalAgendaItem(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeletePortalAnnouncement(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteQuestion(ctx context.Context, id uuid.UUID) (int64, error)
+	SoftDeleteQuestionCategory(ctx context.Context, arg SoftDeleteQuestionCategoryParams) (int64, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	StarActivityModule(ctx context.Context, arg StarActivityModuleParams) error
 	// Whether any account, even a deactivated or deleted one, holds system_admin in
@@ -503,6 +523,7 @@ type Querier interface {
 	UpdatePortalAgendaItem(ctx context.Context, arg UpdatePortalAgendaItemParams) (UpdatePortalAgendaItemRow, error)
 	UpdatePortalAnnouncement(ctx context.Context, arg UpdatePortalAnnouncementParams) (UpdatePortalAnnouncementRow, error)
 	UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (UpdateQuestionRow, error)
+	UpdateQuestionCategory(ctx context.Context, arg UpdateQuestionCategoryParams) (UpdateQuestionCategoryRow, error)
 	UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQuizRow, error)
 	UpdateSection(ctx context.Context, arg UpdateSectionParams) (UpdateSectionRow, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)

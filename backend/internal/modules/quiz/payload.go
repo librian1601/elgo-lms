@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/sanitize"
 )
 
 const (
@@ -27,11 +28,11 @@ var optionID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 // payloadFields lists the fields each kind accepts. Anything else is refused, so
 // that a typo or a key of another kind cannot be stored silently.
 var payloadFields = map[string][]string{
-	KindMCQ:         {"options", "correct_option_id"},
-	KindMultiSelect: {"options", "correct_option_ids", "scoring"},
-	KindTrueFalse:   {"correct_answer"},
-	KindShortAnswer: {"accepted_answers", "case_sensitive"},
-	KindEssay:       {"guidance", "rubric"},
+	KindMCQ:         {"options", "correct_option_id", "explanation"},
+	KindMultiSelect: {"options", "correct_option_ids", "scoring", "explanation"},
+	KindTrueFalse:   {"correct_answer", "explanation"},
+	KindShortAnswer: {"accepted_answers", "case_sensitive", "explanation"},
+	KindEssay:       {"guidance", "rubric", "explanation"},
 }
 
 func validKind(kind string) bool {
@@ -50,7 +51,25 @@ func (p Payload) present() map[string]bool {
 		"case_sensitive":     p.CaseSensitive != nil,
 		"guidance":           p.Guidance != nil,
 		"rubric":             p.Rubric != nil,
+		"explanation":        p.Explanation != nil,
 	}
+}
+
+func sanitizeOptionalPayloadHTML(field string, value *string, maxLen int) (*string, error) {
+	if value == nil {
+		return nil, nil
+	}
+	if err := prose("payload."+field, *value, maxLen); err != nil {
+		return nil, err
+	}
+	cleaned := sanitize.HTML(*value)
+	if sanitize.IsBlank(cleaned) {
+		return nil, nil
+	}
+	if utf8.RuneCountInString(cleaned) > maxLen {
+		return nil, invalidPayload(field, fmt.Sprintf("must be at most %d characters", maxLen))
+	}
+	return &cleaned, nil
 }
 
 func invalidPayload(field, reason string) error {
@@ -70,21 +89,26 @@ func normalizePayload(kind string, p Payload) (Payload, error) {
 		}
 	}
 
+	explanation, err := sanitizeOptionalPayloadHTML("explanation", p.Explanation, maxGuidanceLen)
+	if err != nil {
+		return Payload{}, err
+	}
+
 	switch kind {
 	case KindMCQ:
-		options, err := normalizeOptions(p.Options)
-		if err != nil {
-			return Payload{}, err
+		options, optErr := normalizeOptions(p.Options)
+		if optErr != nil {
+			return Payload{}, optErr
 		}
 		if p.CorrectOptionID == nil || !hasOption(options, *p.CorrectOptionID) {
 			return Payload{}, invalidPayload("correct_option_id", "must be the id of one of the options")
 		}
-		return Payload{Options: options, CorrectOptionID: p.CorrectOptionID}, nil
+		return Payload{Options: options, CorrectOptionID: p.CorrectOptionID, Explanation: explanation}, nil
 
 	case KindMultiSelect:
-		options, err := normalizeOptions(p.Options)
-		if err != nil {
-			return Payload{}, err
+		options, optErr := normalizeOptions(p.Options)
+		if optErr != nil {
+			return Payload{}, optErr
 		}
 		if len(p.CorrectOptionIDs) == 0 {
 			return Payload{}, invalidPayload("correct_option_ids", "needs at least one option")
@@ -106,13 +130,13 @@ func normalizePayload(kind string, p Payload) (Payload, error) {
 		if scoring != ScoringAllOrNothing && scoring != ScoringPartial {
 			return Payload{}, invalidPayload("scoring", "must be all_or_nothing or partial")
 		}
-		return Payload{Options: options, CorrectOptionIDs: correct, Scoring: &scoring}, nil
+		return Payload{Options: options, CorrectOptionIDs: correct, Scoring: &scoring, Explanation: explanation}, nil
 
 	case KindTrueFalse:
 		if p.CorrectAnswer == nil {
 			return Payload{}, invalidPayload("correct_answer", "is required")
 		}
-		return Payload{CorrectAnswer: p.CorrectAnswer}, nil
+		return Payload{CorrectAnswer: p.CorrectAnswer, Explanation: explanation}, nil
 
 	case KindShortAnswer:
 		if len(p.AcceptedAnswers) == 0 || len(p.AcceptedAnswers) > maxAcceptedAnswers {
@@ -130,18 +154,18 @@ func normalizePayload(kind string, p Payload) (Payload, error) {
 			}
 		}
 		caseSensitive := p.CaseSensitive != nil && *p.CaseSensitive
-		return Payload{AcceptedAnswers: accepted, CaseSensitive: &caseSensitive}, nil
+		return Payload{AcceptedAnswers: accepted, CaseSensitive: &caseSensitive, Explanation: explanation}, nil
 
 	default: // KindEssay
-		for field, value := range map[string]*string{"guidance": p.Guidance, "rubric": p.Rubric} {
-			if value == nil {
-				continue
-			}
-			if err := prose("payload."+field, *value, maxGuidanceLen); err != nil {
-				return Payload{}, err
-			}
+		guidance, gErr := sanitizeOptionalPayloadHTML("guidance", p.Guidance, maxGuidanceLen)
+		if gErr != nil {
+			return Payload{}, gErr
 		}
-		return Payload{Guidance: p.Guidance, Rubric: p.Rubric}, nil
+		rubric, rErr := sanitizeOptionalPayloadHTML("rubric", p.Rubric, maxGuidanceLen)
+		if rErr != nil {
+			return Payload{}, rErr
+		}
+		return Payload{Guidance: guidance, Rubric: rubric, Explanation: explanation}, nil
 	}
 }
 
@@ -186,6 +210,7 @@ func answerKey(p Payload, withRubric bool) *Payload {
 	key := Payload{
 		CorrectOptionID: p.CorrectOptionID, CorrectOptionIDs: p.CorrectOptionIDs, Scoring: p.Scoring,
 		CorrectAnswer: p.CorrectAnswer, AcceptedAnswers: p.AcceptedAnswers, CaseSensitive: p.CaseSensitive,
+		Explanation: p.Explanation,
 	}
 	if withRubric {
 		key.Rubric = p.Rubric

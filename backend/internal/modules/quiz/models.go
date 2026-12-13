@@ -62,15 +62,18 @@ const (
 
 // Codes of the conflicts this module reports to clients.
 const (
-	CodeQuestionInUse       = "question_in_use"
-	CodeQuestionRemoved     = "question_removed"
-	CodeQuizHasAttempts     = "quiz_has_attempts"
-	CodeQuizNotOpen         = "quiz_not_open"
-	CodeQuizClosed          = "quiz_closed"
-	CodeNoAttemptsLeft      = "no_attempts_left"
-	CodeQuizEmpty           = "quiz_empty"
-	CodeAttemptClosed       = "attempt_closed"
-	CodeAttemptNotSubmitted = "attempt_not_submitted"
+	CodeQuestionInUse             = "question_in_use"
+	CodeQuestionRemoved           = "question_removed"
+	CodeQuizHasAttempts           = "quiz_has_attempts"
+	CodeQuizNotOpen               = "quiz_not_open"
+	CodeQuizClosed                = "quiz_closed"
+	CodeNoAttemptsLeft            = "no_attempts_left"
+	CodeQuizEmpty                 = "quiz_empty"
+	CodeAttemptClosed             = "attempt_closed"
+	CodeAttemptNotSubmitted       = "attempt_not_submitted"
+	CodeQuestionCategoryNameTaken = "question_category_name_taken"
+	CodeQuestionCategoryDefault   = "question_category_default"
+	CodeQuestionCategoryNotEmpty  = "question_category_not_empty"
 )
 
 const (
@@ -135,17 +138,58 @@ type Payload struct {
 	CorrectAnswer    *bool    `json:"correct_answer,omitempty"`
 	AcceptedAnswers  []string `json:"accepted_answers,omitempty"`
 	CaseSensitive    *bool    `json:"case_sensitive,omitempty"`
-	// Guidance is shown to students, Rubric to graders only.
-	Guidance *string `json:"guidance,omitempty"`
-	Rubric   *string `json:"rubric,omitempty"`
+	// Guidance is shown to students, Rubric to graders only. Explanation is
+	// shown after results are revealed. All three are sanitized HTML.
+	Guidance    *string `json:"guidance,omitempty"`
+	Rubric      *string `json:"rubric,omitempty"`
+	Explanation *string `json:"explanation,omitempty"`
+}
+
+// QuestionCategory is a node in a course's hierarchical question bank tree.
+type QuestionCategory struct {
+	ID            uuid.UUID
+	CourseID      uuid.UUID
+	ParentID      *uuid.UUID
+	Name          string
+	Description   string
+	Position      int32
+	IsDefault     bool
+	QuestionCount int64
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// NewQuestionCategory is the input of CreateQuestionCategory.
+type NewQuestionCategory struct {
+	ParentID    *uuid.UUID
+	Name        string
+	Description string
+	Position    int32
+}
+
+// QuestionCategoryChanges is the input of UpdateQuestionCategory; nil fields
+// are left unchanged.
+type QuestionCategoryChanges struct {
+	ParentID    Optional[uuid.UUID]
+	Name        *string
+	Description *string
+	Position    *int32
+}
+
+// MoveQuestionsResult reports how many questions were moved to TargetCategoryID.
+type MoveQuestionsResult struct {
+	MovedCount       int64
+	TargetCategoryID uuid.UUID
 }
 
 // Question is an entry of a course's question bank.
 type Question struct {
-	ID       uuid.UUID
-	CourseID uuid.UUID
-	Kind     string
-	// Prompt is untrusted markdown, stored as written.
+	ID         uuid.UUID
+	CourseID   uuid.UUID
+	CategoryID *uuid.UUID
+	Kind       string
+	// Prompt is sanitized HTML (or legacy plain text / markdown).
 	Prompt        string
 	Payload       Payload
 	DefaultPoints float64
@@ -157,6 +201,7 @@ type Question struct {
 
 // NewQuestion is the input of CreateQuestion.
 type NewQuestion struct {
+	CategoryID    *uuid.UUID
 	Kind          string
 	Prompt        string
 	Payload       Payload
@@ -167,6 +212,7 @@ type NewQuestion struct {
 // QuestionChanges is the input of UpdateQuestion; nil fields are left unchanged.
 // A new payload replaces the old one whole.
 type QuestionChanges struct {
+	CategoryID    *uuid.UUID
 	Prompt        *string
 	Payload       *Payload
 	DefaultPoints *float64
@@ -175,9 +221,14 @@ type QuestionChanges struct {
 
 // QuestionFilter narrows a listing of the bank; empty fields match everything.
 type QuestionFilter struct {
-	Kind   string
-	Tag    string
-	Search string
+	Kind                 string
+	Tag                  string
+	Search               string
+	CategoryID           *uuid.UUID
+	IncludeSubcategories bool
+	// CategoryIDs is resolved by the service (single category or recursive
+	// subtree) and passed to the store.
+	CategoryIDs []uuid.UUID
 }
 
 // Page is a validated slice of a listing.

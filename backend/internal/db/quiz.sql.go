@@ -48,6 +48,28 @@ func (q *Queries) AutoGradeResponses(ctx context.Context, arg AutoGradeResponses
 	return err
 }
 
+const bulkMoveQuestions = `-- name: BulkMoveQuestions :execrows
+UPDATE questions
+SET category_id = $1, updated_at = NOW()
+WHERE course_id = $2
+  AND id = ANY($3::uuid[])
+  AND deleted_at IS NULL
+`
+
+type BulkMoveQuestionsParams struct {
+	TargetCategoryID *uuid.UUID  `json:"target_category_id"`
+	CourseID         uuid.UUID   `json:"course_id"`
+	QuestionIds      []uuid.UUID `json:"question_ids"`
+}
+
+func (q *Queries) BulkMoveQuestions(ctx context.Context, arg BulkMoveQuestionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bulkMoveQuestions, arg.TargetCategoryID, arg.CourseID, arg.QuestionIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const claimExpiredAttempt = `-- name: ClaimExpiredAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
@@ -173,6 +195,42 @@ func (q *Queries) CloseAttempt(ctx context.Context, arg CloseAttemptParams) (Clo
 	return i, err
 }
 
+const countQuestionCategoryQuestions = `-- name: CountQuestionCategoryQuestions :one
+SELECT COUNT(*)::BIGINT
+FROM questions
+WHERE course_id = $1 AND category_id = $2 AND deleted_at IS NULL
+`
+
+type CountQuestionCategoryQuestionsParams struct {
+	CourseID   uuid.UUID  `json:"course_id"`
+	CategoryID *uuid.UUID `json:"category_id"`
+}
+
+func (q *Queries) CountQuestionCategoryQuestions(ctx context.Context, arg CountQuestionCategoryQuestionsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countQuestionCategoryQuestions, arg.CourseID, arg.CategoryID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countQuestionCategorySubcategories = `-- name: CountQuestionCategorySubcategories :one
+SELECT COUNT(*)::BIGINT
+FROM question_categories
+WHERE course_id = $1 AND parent_id = $2 AND deleted_at IS NULL
+`
+
+type CountQuestionCategorySubcategoriesParams struct {
+	CourseID   uuid.UUID  `json:"course_id"`
+	CategoryID *uuid.UUID `json:"category_id"`
+}
+
+func (q *Queries) CountQuestionCategorySubcategories(ctx context.Context, arg CountQuestionCategorySubcategoriesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countQuestionCategorySubcategories, arg.CourseID, arg.CategoryID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countQuestions = `-- name: CountQuestions :one
 SELECT COUNT(*)
 FROM questions
@@ -181,13 +239,15 @@ WHERE course_id = $1
   AND ($2::text = '' OR kind = $2::text)
   AND ($3::text = '' OR tags @> ARRAY[$3::text])
   AND ($4::text = '' OR prompt ILIKE '%' || $4::text || '%')
+  AND (COALESCE(cardinality($5::uuid[]), 0) = 0 OR category_id = ANY($5::uuid[]))
 `
 
 type CountQuestionsParams struct {
-	CourseID uuid.UUID `json:"course_id"`
-	Kind     string    `json:"kind"`
-	Tag      string    `json:"tag"`
-	Search   string    `json:"search"`
+	CourseID    uuid.UUID   `json:"course_id"`
+	Kind        string      `json:"kind"`
+	Tag         string      `json:"tag"`
+	Search      string      `json:"search"`
+	CategoryIds []uuid.UUID `json:"category_ids"`
 }
 
 func (q *Queries) CountQuestions(ctx context.Context, arg CountQuestionsParams) (int64, error) {
@@ -196,6 +256,7 @@ func (q *Queries) CountQuestions(ctx context.Context, arg CountQuestionsParams) 
 		arg.Kind,
 		arg.Tag,
 		arg.Search,
+		arg.CategoryIds,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -293,33 +354,35 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (C
 const createQuestion = `-- name: CreateQuestion :one
 
 
-INSERT INTO questions (id, course_id, kind, prompt, payload, default_points, tags, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7::text[], $8)
-RETURNING id, course_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
+INSERT INTO questions (id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8::text[], $9)
+RETURNING id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
 `
 
 type CreateQuestionParams struct {
-	ID            uuid.UUID `json:"id"`
-	CourseID      uuid.UUID `json:"course_id"`
-	Kind          string    `json:"kind"`
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	CreatedBy     uuid.UUID `json:"created_by"`
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
 }
 
 type CreateQuestionRow struct {
-	ID            uuid.UUID `json:"id"`
-	CourseID      uuid.UUID `json:"course_id"`
-	Kind          string    `json:"kind"`
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	CreatedBy     uuid.UUID `json:"created_by"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 // Queries owned by modules/quiz: questions, quizzes, quiz_questions,
@@ -337,6 +400,7 @@ func (q *Queries) CreateQuestion(ctx context.Context, arg CreateQuestionParams) 
 	row := q.db.QueryRow(ctx, createQuestion,
 		arg.ID,
 		arg.CourseID,
+		arg.CategoryID,
 		arg.Kind,
 		arg.Prompt,
 		arg.Payload,
@@ -348,11 +412,70 @@ func (q *Queries) CreateQuestion(ctx context.Context, arg CreateQuestionParams) 
 	err := row.Scan(
 		&i.ID,
 		&i.CourseID,
+		&i.CategoryID,
 		&i.Kind,
 		&i.Prompt,
 		&i.Payload,
 		&i.DefaultPoints,
 		&i.Tags,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createQuestionCategory = `-- name: CreateQuestionCategory :one
+INSERT INTO question_categories (
+    id, course_id, parent_id, name, description, position, is_default, created_by
+)
+VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7)
+RETURNING id, course_id, parent_id, name, description, position, is_default,
+          created_by, created_at, updated_at
+`
+
+type CreateQuestionCategoryParams struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+}
+
+type CreateQuestionCategoryRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) CreateQuestionCategory(ctx context.Context, arg CreateQuestionCategoryParams) (CreateQuestionCategoryRow, error) {
+	row := q.db.QueryRow(ctx, createQuestionCategory,
+		arg.ID,
+		arg.CourseID,
+		arg.ParentID,
+		arg.Name,
+		arg.Description,
+		arg.Position,
+		arg.CreatedBy,
+	)
+	var i CreateQuestionCategoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.ParentID,
+		&i.Name,
+		&i.Description,
+		&i.Position,
+		&i.IsDefault,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -442,6 +565,32 @@ func (q *Queries) DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) err
 	return err
 }
 
+const ensureDefaultQuestionCategory = `-- name: EnsureDefaultQuestionCategory :exec
+INSERT INTO question_categories (
+    id, course_id, parent_id, name, description, position, is_default, created_by
+)
+VALUES ($1, $2, NULL, $3, '', 0, TRUE, $4)
+ON CONFLICT (course_id) WHERE is_default = TRUE AND deleted_at IS NULL
+DO NOTHING
+`
+
+type EnsureDefaultQuestionCategoryParams struct {
+	ID        uuid.UUID  `json:"id"`
+	CourseID  uuid.UUID  `json:"course_id"`
+	Name      string     `json:"name"`
+	CreatedBy *uuid.UUID `json:"created_by"`
+}
+
+func (q *Queries) EnsureDefaultQuestionCategory(ctx context.Context, arg EnsureDefaultQuestionCategoryParams) error {
+	_, err := q.db.Exec(ctx, ensureDefaultQuestionCategory,
+		arg.ID,
+		arg.CourseID,
+		arg.Name,
+		arg.CreatedBy,
+	)
+	return err
+}
+
 const getAttempt = `-- name: GetAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
@@ -527,6 +676,44 @@ func (q *Queries) GetAttemptTimers(ctx context.Context, ids []uuid.UUID) ([]GetA
 	return items, nil
 }
 
+const getDefaultQuestionCategory = `-- name: GetDefaultQuestionCategory :one
+SELECT id, course_id, parent_id, name, description, position, is_default,
+       created_by, created_at, updated_at
+FROM question_categories
+WHERE course_id = $1 AND is_default = TRUE AND deleted_at IS NULL
+`
+
+type GetDefaultQuestionCategoryRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) GetDefaultQuestionCategory(ctx context.Context, courseID uuid.UUID) (GetDefaultQuestionCategoryRow, error) {
+	row := q.db.QueryRow(ctx, getDefaultQuestionCategory, courseID)
+	var i GetDefaultQuestionCategoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.ParentID,
+		&i.Name,
+		&i.Description,
+		&i.Position,
+		&i.IsDefault,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getOpenAttempt = `-- name: GetOpenAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
@@ -578,22 +765,23 @@ func (q *Queries) GetOpenAttempt(ctx context.Context, arg GetOpenAttemptParams) 
 }
 
 const getQuestion = `-- name: GetQuestion :one
-SELECT id, course_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
+SELECT id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
 FROM questions
 WHERE id = $1 AND deleted_at IS NULL
 `
 
 type GetQuestionRow struct {
-	ID            uuid.UUID `json:"id"`
-	CourseID      uuid.UUID `json:"course_id"`
-	Kind          string    `json:"kind"`
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	CreatedBy     uuid.UUID `json:"created_by"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) GetQuestion(ctx context.Context, id uuid.UUID) (GetQuestionRow, error) {
@@ -602,6 +790,7 @@ func (q *Queries) GetQuestion(ctx context.Context, id uuid.UUID) (GetQuestionRow
 	err := row.Scan(
 		&i.ID,
 		&i.CourseID,
+		&i.CategoryID,
 		&i.Kind,
 		&i.Prompt,
 		&i.Payload,
@@ -614,23 +803,93 @@ func (q *Queries) GetQuestion(ctx context.Context, id uuid.UUID) (GetQuestionRow
 	return i, err
 }
 
+const getQuestionCategory = `-- name: GetQuestionCategory :one
+SELECT id, course_id, parent_id, name, description, position, is_default,
+       created_by, created_at, updated_at
+FROM question_categories
+WHERE id = $1 AND course_id = $2 AND deleted_at IS NULL
+`
+
+type GetQuestionCategoryParams struct {
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+type GetQuestionCategoryRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) GetQuestionCategory(ctx context.Context, arg GetQuestionCategoryParams) (GetQuestionCategoryRow, error) {
+	row := q.db.QueryRow(ctx, getQuestionCategory, arg.ID, arg.CourseID)
+	var i GetQuestionCategoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.ParentID,
+		&i.Name,
+		&i.Description,
+		&i.Position,
+		&i.IsDefault,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getQuestionCategorySubtreeHeight = `-- name: GetQuestionCategorySubtreeHeight :one
+WITH RECURSIVE subtree AS (
+    SELECT start.id, 0 AS depth
+    FROM question_categories start
+    WHERE start.id = $1 AND start.course_id = $2 AND start.deleted_at IS NULL
+    UNION ALL
+    SELECT child.id, subtree.depth + 1
+    FROM question_categories child
+    JOIN subtree ON child.parent_id = subtree.id
+    WHERE child.course_id = $2 AND child.deleted_at IS NULL AND subtree.depth < 16
+)
+SELECT COALESCE(MAX(subtree.depth), 0)::int AS height FROM subtree
+`
+
+type GetQuestionCategorySubtreeHeightParams struct {
+	RootID   uuid.UUID `json:"root_id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+func (q *Queries) GetQuestionCategorySubtreeHeight(ctx context.Context, arg GetQuestionCategorySubtreeHeightParams) (int32, error) {
+	row := q.db.QueryRow(ctx, getQuestionCategorySubtreeHeight, arg.RootID, arg.CourseID)
+	var height int32
+	err := row.Scan(&height)
+	return height, err
+}
+
 const getQuestionsByIDs = `-- name: GetQuestionsByIDs :many
-SELECT id, course_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
+SELECT id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
 FROM questions
 WHERE id = ANY($1::uuid[])
 `
 
 type GetQuestionsByIDsRow struct {
-	ID            uuid.UUID `json:"id"`
-	CourseID      uuid.UUID `json:"course_id"`
-	Kind          string    `json:"kind"`
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	CreatedBy     uuid.UUID `json:"created_by"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 // Includes deleted questions: attempts keep the questions they were given.
@@ -646,6 +905,7 @@ func (q *Queries) GetQuestionsByIDs(ctx context.Context, ids []uuid.UUID) ([]Get
 		if err := rows.Scan(
 			&i.ID,
 			&i.CourseID,
+			&i.CategoryID,
 			&i.Kind,
 			&i.Prompt,
 			&i.Payload,
@@ -945,38 +1205,189 @@ func (q *Queries) ListOpenAttemptIDs(ctx context.Context, arg ListOpenAttemptIDs
 	return items, nil
 }
 
+const listQuestionCategoriesWithCounts = `-- name: ListQuestionCategoriesWithCounts :many
+SELECT
+    qc.id,
+    qc.course_id,
+    qc.parent_id,
+    qc.name,
+    qc.description,
+    qc.position,
+    qc.is_default,
+    qc.created_by,
+    qc.created_at,
+    qc.updated_at,
+    COUNT(q.id)::BIGINT AS question_count
+FROM question_categories AS qc
+LEFT JOIN questions AS q
+    ON q.category_id = qc.id
+   AND q.course_id = qc.course_id
+   AND q.deleted_at IS NULL
+WHERE qc.course_id = $1 AND qc.deleted_at IS NULL
+GROUP BY qc.id
+ORDER BY qc.is_default DESC, qc.position ASC, LOWER(qc.name) ASC, qc.id ASC
+`
+
+type ListQuestionCategoriesWithCountsRow struct {
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	ParentID      *uuid.UUID `json:"parent_id"`
+	Name          string     `json:"name"`
+	Description   string     `json:"description"`
+	Position      int32      `json:"position"`
+	IsDefault     bool       `json:"is_default"`
+	CreatedBy     *uuid.UUID `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	QuestionCount int64      `json:"question_count"`
+}
+
+func (q *Queries) ListQuestionCategoriesWithCounts(ctx context.Context, courseID uuid.UUID) ([]ListQuestionCategoriesWithCountsRow, error) {
+	rows, err := q.db.Query(ctx, listQuestionCategoriesWithCounts, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListQuestionCategoriesWithCountsRow{}
+	for rows.Next() {
+		var i ListQuestionCategoriesWithCountsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.ParentID,
+			&i.Name,
+			&i.Description,
+			&i.Position,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.QuestionCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQuestionCategoryAncestorIDs = `-- name: ListQuestionCategoryAncestorIDs :many
+WITH RECURSIVE ancestors AS (
+    SELECT start.id, start.parent_id, 1 AS depth
+    FROM question_categories start
+    WHERE start.id = $1 AND start.course_id = $2 AND start.deleted_at IS NULL
+    UNION ALL
+    SELECT parent.id, parent.parent_id, ancestors.depth + 1
+    FROM question_categories parent
+    JOIN ancestors ON parent.id = ancestors.parent_id
+    WHERE parent.course_id = $2 AND parent.deleted_at IS NULL AND ancestors.depth < 16
+)
+SELECT ancestors.id FROM ancestors ORDER BY ancestors.depth ASC
+`
+
+type ListQuestionCategoryAncestorIDsParams struct {
+	StartID  uuid.UUID `json:"start_id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+// Walks from start up to the root in the same course (including start); depth < 16 bounds cycles.
+func (q *Queries) ListQuestionCategoryAncestorIDs(ctx context.Context, arg ListQuestionCategoryAncestorIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listQuestionCategoryAncestorIDs, arg.StartID, arg.CourseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQuestionCategorySubtreeIDs = `-- name: ListQuestionCategorySubtreeIDs :many
+WITH RECURSIVE subtree AS (
+    SELECT start.id, 0 AS depth
+    FROM question_categories start
+    WHERE start.id = $1 AND start.course_id = $2 AND start.deleted_at IS NULL
+    UNION ALL
+    SELECT child.id, subtree.depth + 1
+    FROM question_categories child
+    JOIN subtree ON child.parent_id = subtree.id
+    WHERE child.course_id = $2 AND child.deleted_at IS NULL AND subtree.depth < 16
+)
+SELECT subtree.id FROM subtree
+`
+
+type ListQuestionCategorySubtreeIDsParams struct {
+	RootID   uuid.UUID `json:"root_id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+func (q *Queries) ListQuestionCategorySubtreeIDs(ctx context.Context, arg ListQuestionCategorySubtreeIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listQuestionCategorySubtreeIDs, arg.RootID, arg.CourseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listQuestions = `-- name: ListQuestions :many
-SELECT id, course_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
+SELECT id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
 FROM questions
 WHERE course_id = $1
   AND deleted_at IS NULL
   AND ($2::text = '' OR kind = $2::text)
   AND ($3::text = '' OR tags @> ARRAY[$3::text])
   AND ($4::text = '' OR prompt ILIKE '%' || $4::text || '%')
+  AND (COALESCE(cardinality($5::uuid[]), 0) = 0 OR category_id = ANY($5::uuid[]))
 ORDER BY created_at DESC, id DESC
-LIMIT $6 OFFSET $5
+LIMIT $7 OFFSET $6
 `
 
 type ListQuestionsParams struct {
-	CourseID   uuid.UUID `json:"course_id"`
-	Kind       string    `json:"kind"`
-	Tag        string    `json:"tag"`
-	Search     string    `json:"search"`
-	PageOffset int32     `json:"page_offset"`
-	PageLimit  int32     `json:"page_limit"`
+	CourseID    uuid.UUID   `json:"course_id"`
+	Kind        string      `json:"kind"`
+	Tag         string      `json:"tag"`
+	Search      string      `json:"search"`
+	CategoryIds []uuid.UUID `json:"category_ids"`
+	PageOffset  int32       `json:"page_offset"`
+	PageLimit   int32       `json:"page_limit"`
 }
 
 type ListQuestionsRow struct {
-	ID            uuid.UUID `json:"id"`
-	CourseID      uuid.UUID `json:"course_id"`
-	Kind          string    `json:"kind"`
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	CreatedBy     uuid.UUID `json:"created_by"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 // Newest first. Empty filters match everything. The tag filter uses @> so that
@@ -988,6 +1399,7 @@ func (q *Queries) ListQuestions(ctx context.Context, arg ListQuestionsParams) ([
 		arg.Kind,
 		arg.Tag,
 		arg.Search,
+		arg.CategoryIds,
 		arg.PageOffset,
 		arg.PageLimit,
 	)
@@ -1001,6 +1413,7 @@ func (q *Queries) ListQuestions(ctx context.Context, arg ListQuestionsParams) ([
 		if err := rows.Scan(
 			&i.ID,
 			&i.CourseID,
+			&i.CategoryID,
 			&i.Kind,
 			&i.Prompt,
 			&i.Payload,
@@ -1387,7 +1800,7 @@ func (q *Queries) LockAttemptSlot(ctx context.Context, lockName string) error {
 }
 
 const lockCourseQuestionsForShare = `-- name: LockCourseQuestionsForShare :many
-SELECT id, course_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
+SELECT id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
 FROM questions
 WHERE id = ANY($1::uuid[]) AND course_id = $2 AND deleted_at IS NULL
 ORDER BY id
@@ -1400,16 +1813,17 @@ type LockCourseQuestionsForShareParams struct {
 }
 
 type LockCourseQuestionsForShareRow struct {
-	ID            uuid.UUID `json:"id"`
-	CourseID      uuid.UUID `json:"course_id"`
-	Kind          string    `json:"kind"`
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	CreatedBy     uuid.UUID `json:"created_by"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 // The live questions of a course among ids. FOR SHARE keeps them from being
@@ -1426,6 +1840,7 @@ func (q *Queries) LockCourseQuestionsForShare(ctx context.Context, arg LockCours
 		if err := rows.Scan(
 			&i.ID,
 			&i.CourseID,
+			&i.CategoryID,
 			&i.Kind,
 			&i.Prompt,
 			&i.Payload,
@@ -1446,23 +1861,24 @@ func (q *Queries) LockCourseQuestionsForShare(ctx context.Context, arg LockCours
 }
 
 const lockQuestion = `-- name: LockQuestion :one
-SELECT id, course_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
+SELECT id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
 FROM questions
 WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE
 `
 
 type LockQuestionRow struct {
-	ID            uuid.UUID `json:"id"`
-	CourseID      uuid.UUID `json:"course_id"`
-	Kind          string    `json:"kind"`
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	CreatedBy     uuid.UUID `json:"created_by"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 // Blocks quiz edits that would add the question until the caller commits.
@@ -1472,6 +1888,7 @@ func (q *Queries) LockQuestion(ctx context.Context, id uuid.UUID) (LockQuestionR
 	err := row.Scan(
 		&i.ID,
 		&i.CourseID,
+		&i.CategoryID,
 		&i.Kind,
 		&i.Prompt,
 		&i.Payload,
@@ -1482,6 +1899,63 @@ func (q *Queries) LockQuestion(ctx context.Context, id uuid.UUID) (LockQuestionR
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const lockQuestionCategoryForUpdate = `-- name: LockQuestionCategoryForUpdate :one
+SELECT id, course_id, parent_id, name, description, position, is_default,
+       created_by, created_at, updated_at
+FROM question_categories
+WHERE id = $1 AND course_id = $2 AND deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockQuestionCategoryForUpdateParams struct {
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+type LockQuestionCategoryForUpdateRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) LockQuestionCategoryForUpdate(ctx context.Context, arg LockQuestionCategoryForUpdateParams) (LockQuestionCategoryForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, lockQuestionCategoryForUpdate, arg.ID, arg.CourseID)
+	var i LockQuestionCategoryForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.ParentID,
+		&i.Name,
+		&i.Description,
+		&i.Position,
+		&i.IsDefault,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockQuestionCategoryTree = `-- name: LockQuestionCategoryTree :exec
+
+SELECT pg_advisory_xact_lock(hashtextextended('quiz.question_category_tree:' || $1::text, 0))
+`
+
+// Question Categories ---------------------------------------------------------
+// Serializes structural changes (create, reparent, delete) within one course's
+// question category tree so cycle and depth checks see a stable tree.
+func (q *Queries) LockQuestionCategoryTree(ctx context.Context, courseID string) error {
+	_, err := q.db.Exec(ctx, lockQuestionCategoryTree, courseID)
+	return err
 }
 
 const lockQuizForShare = `-- name: LockQuizForShare :one
@@ -1593,6 +2067,46 @@ func (q *Queries) QuizzesHaveAttempts(ctx context.Context, quizIds []uuid.UUID) 
 	return exists, err
 }
 
+const reassignQuestionCategoryQuestions = `-- name: ReassignQuestionCategoryQuestions :execrows
+UPDATE questions
+SET category_id = $1, updated_at = NOW()
+WHERE course_id = $2 AND category_id = $3 AND deleted_at IS NULL
+`
+
+type ReassignQuestionCategoryQuestionsParams struct {
+	TargetCategoryID *uuid.UUID `json:"target_category_id"`
+	CourseID         uuid.UUID  `json:"course_id"`
+	SourceCategoryID *uuid.UUID `json:"source_category_id"`
+}
+
+func (q *Queries) ReassignQuestionCategoryQuestions(ctx context.Context, arg ReassignQuestionCategoryQuestionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reassignQuestionCategoryQuestions, arg.TargetCategoryID, arg.CourseID, arg.SourceCategoryID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const reparentQuestionCategoryChildren = `-- name: ReparentQuestionCategoryChildren :execrows
+UPDATE question_categories
+SET parent_id = $1, updated_at = NOW()
+WHERE course_id = $2 AND parent_id = $3 AND deleted_at IS NULL
+`
+
+type ReparentQuestionCategoryChildrenParams struct {
+	TargetParentID *uuid.UUID `json:"target_parent_id"`
+	CourseID       uuid.UUID  `json:"course_id"`
+	SourceParentID *uuid.UUID `json:"source_parent_id"`
+}
+
+func (q *Queries) ReparentQuestionCategoryChildren(ctx context.Context, arg ReparentQuestionCategoryChildrenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reparentQuestionCategoryChildren, arg.TargetParentID, arg.CourseID, arg.SourceParentID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const saveResponse = `-- name: SaveResponse :one
 
 INSERT INTO quiz_responses (id, attempt_id, question_id, seq, answer_payload)
@@ -1650,40 +2164,63 @@ func (q *Queries) SoftDeleteQuestion(ctx context.Context, id uuid.UUID) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const softDeleteQuestionCategory = `-- name: SoftDeleteQuestionCategory :execrows
+UPDATE question_categories
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND course_id = $2 AND deleted_at IS NULL
+`
+
+type SoftDeleteQuestionCategoryParams struct {
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+func (q *Queries) SoftDeleteQuestionCategory(ctx context.Context, arg SoftDeleteQuestionCategoryParams) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteQuestionCategory, arg.ID, arg.CourseID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateQuestion = `-- name: UpdateQuestion :one
 UPDATE questions
-SET prompt = $1,
-    payload = $2,
-    default_points = $3,
-    tags = $4::text[],
+SET category_id = $1,
+    prompt = $2,
+    payload = $3,
+    default_points = $4,
+    tags = $5::text[],
     updated_at = NOW()
-WHERE id = $5 AND deleted_at IS NULL
-RETURNING id, course_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
+WHERE id = $6 AND deleted_at IS NULL
+RETURNING id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
 `
 
 type UpdateQuestionParams struct {
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	ID            uuid.UUID `json:"id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	ID            uuid.UUID  `json:"id"`
 }
 
 type UpdateQuestionRow struct {
-	ID            uuid.UUID `json:"id"`
-	CourseID      uuid.UUID `json:"course_id"`
-	Kind          string    `json:"kind"`
-	Prompt        string    `json:"prompt"`
-	Payload       []byte    `json:"payload"`
-	DefaultPoints float64   `json:"default_points"`
-	Tags          []string  `json:"tags"`
-	CreatedBy     uuid.UUID `json:"created_by"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (UpdateQuestionRow, error) {
 	row := q.db.QueryRow(ctx, updateQuestion,
+		arg.CategoryID,
 		arg.Prompt,
 		arg.Payload,
 		arg.DefaultPoints,
@@ -1694,11 +2231,71 @@ func (q *Queries) UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) 
 	err := row.Scan(
 		&i.ID,
 		&i.CourseID,
+		&i.CategoryID,
 		&i.Kind,
 		&i.Prompt,
 		&i.Payload,
 		&i.DefaultPoints,
 		&i.Tags,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateQuestionCategory = `-- name: UpdateQuestionCategory :one
+UPDATE question_categories
+SET parent_id = $1,
+    name = $2,
+    description = $3,
+    position = $4,
+    updated_at = NOW()
+WHERE id = $5 AND course_id = $6 AND deleted_at IS NULL
+RETURNING id, course_id, parent_id, name, description, position, is_default,
+          created_by, created_at, updated_at
+`
+
+type UpdateQuestionCategoryParams struct {
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+}
+
+type UpdateQuestionCategoryRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) UpdateQuestionCategory(ctx context.Context, arg UpdateQuestionCategoryParams) (UpdateQuestionCategoryRow, error) {
+	row := q.db.QueryRow(ctx, updateQuestionCategory,
+		arg.ParentID,
+		arg.Name,
+		arg.Description,
+		arg.Position,
+		arg.ID,
+		arg.CourseID,
+	)
+	var i UpdateQuestionCategoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.ParentID,
+		&i.Name,
+		&i.Description,
+		&i.Position,
+		&i.IsDefault,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,

@@ -176,7 +176,7 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
                 <div className="min-w-0 space-y-1">
                   <SafeContent
                     content={entry.question.prompt}
-                    format="text"
+                    format="markdown"
                     className="line-clamp-3 text-sm"
                   />
                   <p className="text-xs text-text-muted">

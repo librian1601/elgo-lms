@@ -1,15 +1,20 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Button, Dialog, Input, Select } from '../../../components/ui/index.ts'
+import { Button, Checkbox, Dialog, Input, Select } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { formatScore } from '../../activities/utils/format.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { Pagination } from '../../courses/components/Pagination.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { isQuestionKind } from '../guards.ts'
-import { useQuestionsQuery } from '../hooks/useQuizQueries.ts'
+import { useQuestionCategoriesQuery, useQuestionsQuery } from '../hooks/useQuizQueries.ts'
 import type { Question, QuestionKind } from '../types.ts'
 import { getQuestionKindLabel } from '../utils/format.ts'
+import {
+  flattenQuestionCategories,
+  questionCategorySelectOptions,
+  questionPromptPreview,
+} from '../utils/questionCategories.ts'
 
 const PAGE_SIZE = 10
 const QUESTION_KINDS: readonly QuestionKind[] = [
@@ -38,7 +43,7 @@ export interface QuestionPickerDialogProps {
   readonly onClose: () => void
 }
 
-/** Picks questions from the course's bank, across pages and filters. */
+/** Picks questions from the course's bank, across pages, categories, and filters. */
 export function QuestionPickerDialog({
   courseId,
   included,
@@ -49,18 +54,41 @@ export function QuestionPickerDialog({
   const listId = useId()
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const [includeSubcategories, setIncludeSubcategories] = useState(true)
   const [page, setPage] = useState(1)
   const settledSearch = useSettled(search.trim())
   // Kept in the order picked, whatever page each came from.
   const [picked, setPicked] = useState<ReadonlyMap<string, Question>>(new Map())
+
+  const categoriesQuery = useQuestionCategoriesQuery(courseId)
+  const categories = useMemo(
+    () => categoriesQuery.data?.items ?? [],
+    [categoriesQuery.data?.items],
+  )
+  const categoryNodes = useMemo(() => flattenQuestionCategories(categories), [categories])
+  const categoryNameById = useMemo(
+    () => new Map(categories.map((cat) => [cat.id, cat.name])),
+    [categories],
+  )
+  const categoryOptions = useMemo(
+    () => [
+      { value: '', label: t('quiz.picker.allCategories') },
+      ...questionCategorySelectOptions(categoryNodes, { showCounts: true }),
+    ],
+    [categoryNodes, t],
+  )
+
   const query = useQuestionsQuery(courseId, {
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
     ...(isQuestionKind(kind) ? { kind } : {}),
     ...(settledSearch !== '' ? { search: settledSearch } : {}),
+    ...(categoryId !== '' ? { category_id: categoryId } : {}),
+    ...(categoryId !== '' && includeSubcategories ? { include_subcategories: true } : {}),
   })
   const items = query.data?.items ?? []
-  const filtered = kind !== '' || settledSearch !== ''
+  const filtered = kind !== '' || settledSearch !== '' || categoryId !== ''
 
   const kindOptions = [
     { value: '', label: t('quiz.bank.allKinds') },
@@ -105,30 +133,52 @@ export function QuestionPickerDialog({
       }
     >
       <div className="space-y-4">
-        <div role="search" className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-          <Input
-            aria-label={t('quiz.bank.searchAria')}
-            name="picker-search"
-            type="search"
-            placeholder={t('quiz.bank.searchPlaceholder')}
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              setPage(1)
-            }}
-            autoComplete="off"
-            maxLength={200}
-          />
-          <Select
-            aria-label={t('quiz.bank.filterKindAria')}
-            name="picker-kind"
-            value={kind}
-            options={kindOptions}
-            onChange={(event) => {
-              setKind(event.target.value)
-              setPage(1)
-            }}
-          />
+        <div role="search" className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_11rem]">
+            <Input
+              aria-label={t('quiz.bank.searchAria')}
+              name="picker-search"
+              type="search"
+              placeholder={t('quiz.bank.searchPlaceholder')}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(1)
+              }}
+              autoComplete="off"
+              maxLength={200}
+            />
+            <Select
+              aria-label={t('quiz.picker.filterCategoryAria')}
+              name="picker-category"
+              value={categoryId}
+              options={categoryOptions}
+              onChange={(event) => {
+                setCategoryId(event.target.value)
+                setPage(1)
+              }}
+            />
+            <Select
+              aria-label={t('quiz.bank.filterKindAria')}
+              name="picker-kind"
+              value={kind}
+              options={kindOptions}
+              onChange={(event) => {
+                setKind(event.target.value)
+                setPage(1)
+              }}
+            />
+          </div>
+          {categoryId !== '' && (
+            <Checkbox
+              label={t('quiz.bank.includeSubcategories')}
+              checked={includeSubcategories}
+              onChange={(event) => {
+                setIncludeSubcategories(event.target.checked)
+                setPage(1)
+              }}
+            />
+          )}
         </div>
 
         {query.isError && (
@@ -163,6 +213,14 @@ export function QuestionPickerDialog({
             {items.map((question) => {
               const already = included.has(question.id)
               const inputId = `${listId}-${question.id}`
+              const preview = questionPromptPreview(
+                question.prompt,
+                t('quiz.bank.imageOnlyPrompt'),
+              )
+              const catName =
+                question.category_id !== undefined
+                  ? categoryNameById.get(question.category_id)
+                  : undefined
               return (
                 <li key={question.id}>
                   <label
@@ -178,12 +236,15 @@ export function QuestionPickerDialog({
                       onChange={() => toggle(question)}
                     />
                     <span className="min-w-0 flex-1 space-y-1">
-                      {/* A label holds phrasing content only: the prompt as
-                          plain text, escaped like SafeContent's text format. */}
-                      <span className="line-clamp-2 text-sm wrap-anywhere whitespace-pre-wrap text-foreground">
-                        {question.prompt}
+                      <span className="line-clamp-2 text-sm wrap-anywhere text-foreground">
+                        {preview}
                       </span>
-                      <span className="flex flex-wrap gap-x-3 text-xs text-text-muted">
+                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
+                        {catName !== undefined && (
+                          <span className="rounded-sm border border-border bg-surface-muted px-1.5 py-0.5">
+                            {catName}
+                          </span>
+                        )}
                         <span>{getQuestionKindLabel(question.kind, locale)}</span>
                         <span className="font-mono tabular-nums">
                           {formatScore(question.default_points, locale)} {t('quiz.pointsUnit')}
