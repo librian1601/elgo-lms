@@ -51,6 +51,8 @@ export const quizzesIdMessages = {
   'quiz.bank.title': 'Bank Soal',
   'quiz.bank.count': '{count} soal',
   'quiz.bank.addQuestion': 'Tambah Soal',
+  'quiz.bank.importQuestions': 'Impor Soal',
+  'quiz.bank.exportQuestions': 'Ekspor Soal',
   'quiz.bank.searchAria': 'Cari teks soal',
   'quiz.bank.searchPlaceholder': 'Cari teks soal…',
   'quiz.bank.filterKindAria': 'Saring jenis soal',
@@ -470,6 +472,109 @@ export const quizzesIdMessages = {
   'exam.result.awaitingEssay': 'Nilai akhir muncul setelah pengajar menilai jawaban esai Anda.',
   'exam.result.reviewTitle': 'Pembahasan',
   'exam.result.yourAnswer': 'Jawaban Anda',
+
+  // Question Bank Multi-Format Import & Export
+  'quiz.import.title': 'Impor Bank Soal',
+  'quiz.import.desc':
+    'Unggah berkas soal dalam format Aiken, Blackboard, GIFT, ELGO/Moodle XML, atau Missing Word. Pratinjau dry-run selalu ditampilkan sebelum menyimpan ke bank soal.',
+  'quiz.import.step1Section': '1. Pilih format, kategori & berkas',
+  'quiz.import.step2Section': '2. Pratinjau hasil pembacaan',
+  'quiz.import.resultSection': 'Hasil impor',
+  'quiz.import.formatLegend': 'Format berkas',
+  'quiz.import.format.elgo_xml.label': 'ELGO XML / Moodle XML',
+  'quiz.import.format.elgo_xml.hint':
+    'Mendukung penuh seluruh 5 tipe soal, poin, tag, pembahasan, rubrik, dan kategori. Kompatibel langsung dengan ekspor Moodle XML (.xml).',
+  'quiz.import.format.gift.label': 'GIFT',
+  'quiz.import.format.gift.hint':
+    'Format teks ringkas untuk pilihan ganda, multi-pilih, benar/salah, isian singkat, esai, umpan balik, dan direktif $CATEGORY: (.gift, .txt).',
+  'quiz.import.format.aiken.label': 'Aiken',
+  'quiz.import.format.aiken.hint':
+    'Format teks sederhana khusus soal pilihan ganda tunggal (opsi A.–Z. dan baris ANSWER: X) (.txt).',
+  'quiz.import.format.blackboard.label': 'Blackboard',
+  'quiz.import.format.blackboard.hint':
+    'Mendukung teks tab-delimited (MC, MA, TF, SR, FIB, ESS), Blackboard Pool XML, serta paket ZIP Blackboard (.txt, .xml, .dat, .zip).',
+  'quiz.import.format.missing_word.label': 'Missing Word',
+  'quiz.import.format.missing_word.hint':
+    'Soal kalimat rumpang bergaya {=benar ~salah} atau {=isian1 =isian2} (.txt, .gift).',
+  'quiz.import.exampleToggle': 'Lihat contoh sintaks {format}',
+  'quiz.import.categoryLabel': 'Kategori tujuan',
+  'quiz.import.categoryHint': 'Soal yang tidak membawa kategori dari berkas akan disimpan di sini.',
+  'quiz.import.useFileCategoriesLabel': 'Gunakan kategori dari file bila tersedia',
+  'quiz.import.useFileCategoriesHint':
+    'Membaca direktif $CATEGORY: (GIFT) atau <question type="category"> (ELGO/Moodle XML) dan membuat kategori baru secara otomatis bila belum ada.',
+  'quiz.import.fileLabel': 'Berkas bank soal',
+  'quiz.import.filePrompt': 'Seret berkas ke sini atau pilih dari perangkat (maks 5 MiB, maks 500 soal).',
+  'quiz.import.fileChoose': 'Pilih berkas',
+  'quiz.import.fileHint': 'Ekstensi diterima: {accept}. Berkas HTML disanitasi otomatis di server.',
+  'quiz.import.selectedFile': 'Berkas dipilih: {name} ({size})',
+  'quiz.import.previewAction': 'Pratinjau impor',
+  'quiz.import.previewing': 'Memeriksa berkas…',
+  'quiz.import.executeAction': 'Impor {count} soal valid',
+  'quiz.import.executeDisabled': 'Tidak ada soal valid untuk diimpor',
+  'quiz.import.executing': 'Menyimpan soal…',
+  'quiz.import.chooseAnother': 'Pilih berkas lain',
+  'quiz.import.backToBank': 'Kembali ke Bank Soal',
+  'quiz.import.metricTotal': 'Total dibaca',
+  'quiz.import.metricValid': 'Valid',
+  'quiz.import.metricWarning': 'Peringatan',
+  'quiz.import.metricError': 'Error / dilewati',
+  'quiz.import.metricCreated': 'Berhasil dibuat',
+  'quiz.import.metricSkipped': 'Dilewati',
+  'quiz.import.metricFailed': 'Gagal',
+  'quiz.import.metricCategories': 'Kategori baru',
+  'quiz.import.categoriesToCreateTitle': 'Kategori baru yang akan dibuat otomatis:',
+  'quiz.import.colNumber': '#',
+  'quiz.import.colType': 'Tipe',
+  'quiz.import.colPrompt': 'Cuplikan pertanyaan',
+  'quiz.import.colCategory': 'Kategori tujuan',
+  'quiz.import.colStatus': 'Status',
+  'quiz.import.colNotes': 'Catatan',
+  'quiz.import.status.valid': 'Valid',
+  'quiz.import.status.warning': 'Peringatan',
+  'quiz.import.status.error': 'Error',
+  'quiz.import.status.created': 'Dibuat',
+  'quiz.import.status.skipped': 'Dilewati',
+  'quiz.import.status.failed': 'Gagal',
+  'quiz.import.errEmptyFile': 'Berkas kosong. Pilih berkas soal yang berisi minimal satu soal.',
+  'quiz.import.errTooLarge': 'Ukuran berkas melebihi batas 5 MiB.',
+  'quiz.import.errInvalidExtension': 'Ekstensi berkas tidak cocok untuk format yang dipilih ({accept}).',
+  'quiz.import.errUnsafeXml':
+    'Berkas XML ditolak demi keamanan (deklarasi DOCTYPE/ENTITY atau struktur XML berbahaya terdeteksi).',
+  'quiz.import.errUnsafeZip':
+    'Paket ZIP ditolak demi keamanan (path traversal, symlink, atau rasio kompresi tidak aman).',
+  'quiz.import.errTooManyItems': 'Jumlah soal melebihi batas impor sinkron 500 soal per berkas.',
+  'quiz.import.errForbidden': 'Anda tidak berwenang mengimpor soal ke kelas ini.',
+  'quiz.import.resultSuccessBanner': '{count} soal berhasil ditambahkan ke Bank Soal kelas ini.',
+
+  'quiz.export.title': 'Ekspor Bank Soal',
+  'quiz.export.desc':
+    'Unduh soal dari bank soal kelas ini untuk arsip, pencetakan lembar soal, atau migrasi antar-kelas.',
+  'quiz.export.sectionFormat': 'Format & cakupan ekspor',
+  'quiz.export.formatLegend': 'Format berkas keluaran',
+  'quiz.export.format.elgo_xml.label': 'ELGO XML (.xml)',
+  'quiz.export.format.elgo_xml.hint':
+    'Format native penuh tanpa kehilangan data (seluruh 5 tipe, kategori, poin, tag, rubrik, dan pembahasan). Ideal untuk cadangan & migrasi.',
+  'quiz.export.format.gift.label': 'GIFT (.gift.txt)',
+  'quiz.export.format.gift.hint':
+    'Format teks standar untuk seluruh 5 tipe soal lengkap dengan direktif $CATEGORY:.',
+  'quiz.export.format.aiken.label': 'Aiken (.txt)',
+  'quiz.export.format.aiken.hint':
+    'Format teks ringkas khusus soal pilihan ganda tunggal (MCQ).',
+  'quiz.export.format.xhtml.label': 'XHTML Siap Cetak (.xhtml)',
+  'quiz.export.format.xhtml.hint':
+    'Dokumen bersih siap cetak atau arsip dengan pilihan menyembunyikan atau menampilkan kunci jawaban.',
+  'quiz.export.categoryLabel': 'Cakupan kategori',
+  'quiz.export.allCategories': 'Semua kategori di kelas ini',
+  'quiz.export.includeSubcategories': 'Sertakan seluruh subkategori di bawahnya',
+  'quiz.export.includeAnswersLabel': 'Sertakan kunci jawaban, rubrik & pembahasan',
+  'quiz.export.includeAnswersHint':
+    'Nonaktifkan untuk mencetak lembar soal siswa tanpa kunci jawaban; aktifkan untuk lembar kunci jawaban pengajar.',
+  'quiz.export.aikenNote':
+    'Catatan format Aiken: hanya soal pilihan ganda tunggal (MCQ) yang akan diekspor. Tipe soal lain (multi-pilih, benar/salah, isian singkat, esai) akan dilewati secara otomatis.',
+  'quiz.export.downloadAction': 'Unduh berkas',
+  'quiz.export.downloading': 'Menyiapkan berkas…',
+  'quiz.export.downloadedNotice': 'Berkas "{filename}" berhasil diunduh.',
+  'quiz.export.forbidden': 'Anda tidak berwenang mengekspor bank soal kelas ini.',
 } as const
 
 export type QuizzesTranslationKey = keyof typeof quizzesIdMessages

@@ -33,6 +33,22 @@ export function editQuestionCategoryRoute(courseId: string, categoryId: string):
   return `${courseRoute(courseId)}/question-categories/${encodeURIComponent(categoryId)}/edit`
 }
 
+export function importQuestionsRoute(courseId: string, categoryId?: string): string {
+  const base = `${courseRoute(courseId)}/questions/import`
+  if (categoryId !== undefined && categoryId !== '') {
+    return `${base}?category_id=${encodeURIComponent(categoryId)}`
+  }
+  return base
+}
+
+export function exportQuestionsRoute(courseId: string, categoryId?: string): string {
+  const base = `${courseRoute(courseId)}/questions/export`
+  if (categoryId !== undefined && categoryId !== '') {
+    return `${base}?category_id=${encodeURIComponent(categoryId)}`
+  }
+  return base
+}
+
 /** A grader's reading of one attempt; the exam runner sits one level up. */
 export function attemptReviewRoute(courseId: string, quizId: string, attemptId: string): string {
   return `${courseRoute(courseId)}/quizzes/${encodeURIComponent(quizId)}/attempts/${encodeURIComponent(attemptId)}/review`

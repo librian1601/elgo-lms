@@ -44,6 +44,8 @@ const (
 	maxFolderUploadBytes = activity.MaxFolderTotalBytes + maxBodyBytes
 	// maxCSVUploadBytes caps bulk CSV import multipart bodies tightly around 2 MiB.
 	maxCSVUploadBytes = iam.MaxImportSize + maxBodyBytes
+	// maxQuestionImportUploadBytes caps question bank import multipart bodies tightly around 5 MiB.
+	maxQuestionImportUploadBytes = quiz.MaxImportSize + maxBodyBytes
 	// transferTimeout replaces the server's timeouts, which are too short for
 	// moving a file over a slow connection or running synchronous bulk imports.
 	transferTimeout = 5 * time.Minute
@@ -60,19 +62,22 @@ const (
 	courseMediaUploadRoute = "POST /api/v1/courses/{courseId}/media"
 	courseMediaGetRoute    = "GET /api/v1/course-media/{filename}"
 
-	userAvatarRoute        = "POST /api/v1/users/{id}/avatar"
-	accountAvatarRoute     = "POST /api/v1/account/avatar"
-	avatarGetRoute         = "GET /api/v1/avatars/{filename}"
-	userImportPreviewRoute = "POST /api/v1/users/import/preview"
-	userImportRoute        = "POST /api/v1/users/import"
-	meRoute                = "GET /api/v1/auth/me"
+	userAvatarRoute            = "POST /api/v1/users/{id}/avatar"
+	accountAvatarRoute         = "POST /api/v1/account/avatar"
+	avatarGetRoute             = "GET /api/v1/avatars/{filename}"
+	userImportPreviewRoute     = "POST /api/v1/users/import/preview"
+	userImportRoute            = "POST /api/v1/users/import"
+	questionImportPreviewRoute = "POST /api/v1/courses/{courseId}/questions/import/preview"
+	questionImportRoute        = "POST /api/v1/courses/{courseId}/questions/import"
+	questionExportRoute        = "GET /api/v1/courses/{courseId}/questions/export"
+	meRoute                    = "GET /api/v1/auth/me"
 )
 
 // acceptsFile reports whether the route receives an uploaded file.
 func acceptsFile(route string) bool {
 	return route == uploadRoute || route == folderUploadRoute || route == submissionRoute ||
 		route == logoUploadRoute || route == courseImageUploadRoute || route == courseMediaUploadRoute ||
-		isAvatarUpload(route) || isCSVImportUpload(route)
+		isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
 }
 
 func isAvatarUpload(route string) bool {
@@ -81,6 +86,10 @@ func isAvatarUpload(route string) bool {
 
 func isCSVImportUpload(route string) bool {
 	return route == userImportPreviewRoute || route == userImportRoute
+}
+
+func isQuestionImportUpload(route string) bool {
+	return route == questionImportPreviewRoute || route == questionImportRoute
 }
 
 // routeAccess lists the operations of api/openapi.yaml that anonymous callers may
@@ -223,6 +232,8 @@ func limitBody(next http.Handler) http.Handler {
 			limit = maxAvatarUploadBytes
 		case isCSVImportUpload(route):
 			limit = maxCSVUploadBytes
+		case isQuestionImportUpload(route):
+			limit = maxQuestionImportUploadBytes
 		case acceptsFile(route):
 			limit = maxUploadBytes
 		}
@@ -236,7 +247,7 @@ func limitBody(next http.Handler) http.Handler {
 func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute {
+			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute || route == questionExportRoute {
 				controller := http.NewResponseController(w)
 				deadline := time.Now().Add(transferTimeout)
 				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))

@@ -149,6 +149,16 @@ const QuestionCategoryFormPage = lazy(async () => {
   return { default: module.QuestionCategoryFormPage }
 })
 
+const QuestionImportPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/QuestionImportPage.tsx')
+  return { default: module.QuestionImportPage }
+})
+
+const QuestionExportPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/QuestionExportPage.tsx')
+  return { default: module.QuestionExportPage }
+})
+
 const AttemptReviewPage = lazy(async () => {
   const module = await import('../../features/quizzes/pages/AttemptReviewPage.tsx')
   return { default: module.AttemptReviewPage }
@@ -579,6 +589,22 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <QuestionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/questions/import"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionImportPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/questions/export"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionExportPage />
               </Suspense>
             }
           />

@@ -13,6 +13,7 @@ const (
 	EventQuestionCategoryUpdated = "quiz.question_category_updated"
 	EventQuestionCategoryDeleted = "quiz.question_category_deleted"
 	EventQuestionsMoved          = "quiz.questions_moved"
+	EventQuestionsImported       = "quiz.questions_imported"
 )
 
 // QuizGraded is published after an attempt was graded completely: at
@@ -81,3 +82,15 @@ type QuestionsMoved struct {
 
 // EventName implements eventbus.Event.
 func (QuestionsMoved) EventName() string { return EventQuestionsMoved }
+
+// QuestionsImported is published after a multi-format question bank import commits.
+type QuestionsImported struct {
+	CourseID          uuid.UUID
+	Format            string
+	CreatedCount      int
+	CreatedCategories int
+	ActorID           uuid.UUID
+}
+
+// EventName implements eventbus.Event.
+func (QuestionsImported) EventName() string { return EventQuestionsImported }

@@ -95,8 +95,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// 13 attendance operations.
 	// 151 before the 5 protected operations of M6C-01: 4 question-category operations
 	// and bulk move questions.
-	if protected != 156 {
-		t.Errorf("protected routes = %d, want 156", protected)
+	// 156 before the 3 protected operations of M6C-02: import preview, import execute,
+	// and multi-format export.
+	if protected != 159 {
+		t.Errorf("protected routes = %d, want 159", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

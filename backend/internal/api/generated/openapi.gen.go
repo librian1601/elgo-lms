@@ -604,6 +604,99 @@ func (e MultiSelectScoring) Valid() bool {
 	}
 }
 
+// Defines values for QuestionExportFormat.
+const (
+	QuestionExportFormatAiken   QuestionExportFormat = "aiken"
+	QuestionExportFormatElgoXml QuestionExportFormat = "elgo_xml"
+	QuestionExportFormatGift    QuestionExportFormat = "gift"
+	QuestionExportFormatXhtml   QuestionExportFormat = "xhtml"
+)
+
+// Valid indicates whether the value is a known member of the QuestionExportFormat enum.
+func (e QuestionExportFormat) Valid() bool {
+	switch e {
+	case QuestionExportFormatAiken:
+		return true
+	case QuestionExportFormatElgoXml:
+		return true
+	case QuestionExportFormatGift:
+		return true
+	case QuestionExportFormatXhtml:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuestionImportExecuteStatus.
+const (
+	QuestionImportExecuteCreated QuestionImportExecuteStatus = "created"
+	QuestionImportExecuteFailed  QuestionImportExecuteStatus = "failed"
+	QuestionImportExecuteSkipped QuestionImportExecuteStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the QuestionImportExecuteStatus enum.
+func (e QuestionImportExecuteStatus) Valid() bool {
+	switch e {
+	case QuestionImportExecuteCreated:
+		return true
+	case QuestionImportExecuteFailed:
+		return true
+	case QuestionImportExecuteSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuestionImportFormat.
+const (
+	QuestionImportFormatAiken       QuestionImportFormat = "aiken"
+	QuestionImportFormatBlackboard  QuestionImportFormat = "blackboard"
+	QuestionImportFormatElgoXml     QuestionImportFormat = "elgo_xml"
+	QuestionImportFormatGift        QuestionImportFormat = "gift"
+	QuestionImportFormatMissingWord QuestionImportFormat = "missing_word"
+)
+
+// Valid indicates whether the value is a known member of the QuestionImportFormat enum.
+func (e QuestionImportFormat) Valid() bool {
+	switch e {
+	case QuestionImportFormatAiken:
+		return true
+	case QuestionImportFormatBlackboard:
+		return true
+	case QuestionImportFormatElgoXml:
+		return true
+	case QuestionImportFormatGift:
+		return true
+	case QuestionImportFormatMissingWord:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuestionImportPreviewStatus.
+const (
+	QuestionImportPreviewError   QuestionImportPreviewStatus = "error"
+	QuestionImportPreviewValid   QuestionImportPreviewStatus = "valid"
+	QuestionImportPreviewWarning QuestionImportPreviewStatus = "warning"
+)
+
+// Valid indicates whether the value is a known member of the QuestionImportPreviewStatus enum.
+func (e QuestionImportPreviewStatus) Valid() bool {
+	switch e {
+	case QuestionImportPreviewError:
+		return true
+	case QuestionImportPreviewValid:
+		return true
+	case QuestionImportPreviewWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuestionKind.
 const (
 	QuestionKindEssay       QuestionKind = "essay"
@@ -2506,6 +2599,76 @@ type QuestionCategoryList struct {
 	Items []QuestionCategory `json:"items"`
 }
 
+// QuestionExportFormat defines model for QuestionExportFormat.
+type QuestionExportFormat string
+
+// QuestionImportExecuteItem defines model for QuestionImportExecuteItem.
+type QuestionImportExecuteItem struct {
+	ErrorCode      *string                     `json:"error_code,omitempty"`
+	ItemNumber     int                         `json:"item_number"`
+	Kind           string                      `json:"kind"`
+	Messages       []string                    `json:"messages"`
+	PromptPreview  string                      `json:"prompt_preview"`
+	QuestionId     *openapi_types.UUID         `json:"question_id,omitempty"`
+	Status         QuestionImportExecuteStatus `json:"status"`
+	TargetCategory string                      `json:"target_category"`
+}
+
+// QuestionImportExecuteResponse defines model for QuestionImportExecuteResponse.
+type QuestionImportExecuteResponse struct {
+	CreatedCategories []QuestionCategory          `json:"created_categories"`
+	CreatedCount      int                         `json:"created_count"`
+	FailedCount       int                         `json:"failed_count"`
+	Format            QuestionImportFormat        `json:"format"`
+	Items             []QuestionImportExecuteItem `json:"items"`
+	SkippedCount      int                         `json:"skipped_count"`
+	TotalItems        int                         `json:"total_items"`
+}
+
+// QuestionImportExecuteStatus defines model for QuestionImportExecuteStatus.
+type QuestionImportExecuteStatus string
+
+// QuestionImportFormat defines model for QuestionImportFormat.
+type QuestionImportFormat string
+
+// QuestionImportPreviewItem defines model for QuestionImportPreviewItem.
+type QuestionImportPreviewItem struct {
+	ErrorCode      *string                     `json:"error_code,omitempty"`
+	ItemNumber     int                         `json:"item_number"`
+	Kind           string                      `json:"kind"`
+	Messages       []string                    `json:"messages"`
+	PromptPreview  string                      `json:"prompt_preview"`
+	Status         QuestionImportPreviewStatus `json:"status"`
+	TargetCategory string                      `json:"target_category"`
+}
+
+// QuestionImportPreviewResponse defines model for QuestionImportPreviewResponse.
+type QuestionImportPreviewResponse struct {
+	CategoriesToCreate []string                    `json:"categories_to_create"`
+	ErrorItems         int                         `json:"error_items"`
+	Format             QuestionImportFormat        `json:"format"`
+	Items              []QuestionImportPreviewItem `json:"items"`
+	TotalItems         int                         `json:"total_items"`
+	ValidItems         int                         `json:"valid_items"`
+	WarningItems       int                         `json:"warning_items"`
+}
+
+// QuestionImportPreviewStatus defines model for QuestionImportPreviewStatus.
+type QuestionImportPreviewStatus string
+
+// QuestionImportUploadRequest defines model for QuestionImportUploadRequest.
+type QuestionImportUploadRequest struct {
+	// CategoryId Optional destination category ID (defaults to course Default category).
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+
+	// File Uploaded question file (max 5 MiB, max 500 items).
+	File   openapi_types.File   `json:"file"`
+	Format QuestionImportFormat `json:"format"`
+
+	// UseFileCategories When true, categories declared inside GIFT or ELGO/Moodle XML files are resolved or created under the chosen category.
+	UseFileCategories *bool `json:"use_file_categories,omitempty"`
+}
+
 // QuestionKind defines model for QuestionKind.
 type QuestionKind string
 
@@ -3681,6 +3844,21 @@ type ListQuestionsParams struct {
 	IncludeSubcategories *bool `form:"include_subcategories,omitempty" json:"include_subcategories,omitempty"`
 }
 
+// ExportQuestionsParams defines parameters for ExportQuestions.
+type ExportQuestionsParams struct {
+	// Format Export format (`aiken`, `gift`, `elgo_xml`, or `xhtml`). Required at runtime.
+	Format *QuestionExportFormat `form:"format,omitempty" json:"format,omitempty"`
+
+	// CategoryId Optional category scope within the course.
+	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// IncludeSubcategories Include descendant categories when `category_id` is set.
+	IncludeSubcategories *bool `form:"include_subcategories,omitempty" json:"include_subcategories,omitempty"`
+
+	// IncludeAnswers Include correct answers, rubrics, and explanations (applies to `xhtml`).
+	IncludeAnswers *bool `form:"include_answers,omitempty" json:"include_answers,omitempty"`
+}
+
 // ListEnrollmentsParams defines parameters for ListEnrollments.
 type ListEnrollmentsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -3863,6 +4041,12 @@ type UpdateQuestionCategoryJSONRequestBody = UpdateQuestionCategoryRequest
 
 // CreateQuestionJSONRequestBody defines body for CreateQuestion for application/json ContentType.
 type CreateQuestionJSONRequestBody = CreateQuestionRequest
+
+// ImportQuestionsMultipartRequestBody defines body for ImportQuestions for multipart/form-data ContentType.
+type ImportQuestionsMultipartRequestBody = QuestionImportUploadRequest
+
+// PreviewQuestionImportMultipartRequestBody defines body for PreviewQuestionImport for multipart/form-data ContentType.
+type PreviewQuestionImportMultipartRequestBody = QuestionImportUploadRequest
 
 // MoveQuestionsJSONRequestBody defines body for MoveQuestions for application/json ContentType.
 type MoveQuestionsJSONRequestBody = MoveQuestionsRequest
@@ -4256,6 +4440,15 @@ type ServerInterface interface {
 	// CreateQuestion Add a question to the bank
 	// (POST /api/v1/courses/{courseId}/questions)
 	CreateQuestion(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// ExportQuestions Export course question bank in a selected format
+	// (GET /api/v1/courses/{courseId}/questions/export)
+	ExportQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ExportQuestionsParams)
+	// ImportQuestions Execute a multi-format question bank import
+	// (POST /api/v1/courses/{courseId}/questions/import)
+	ImportQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// PreviewQuestionImport Preview a multi-format question bank import (dry-run)
+	// (POST /api/v1/courses/{courseId}/questions/import/preview)
+	PreviewQuestionImport(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
 	// MoveQuestions Move questions to another category in bulk
 	// (POST /api/v1/courses/{courseId}/questions/move)
 	MoveQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
@@ -5035,6 +5228,24 @@ func (_ Unimplemented) ListQuestions(w http.ResponseWriter, r *http.Request, cou
 // CreateQuestion Add a question to the bank
 // (POST /api/v1/courses/{courseId}/questions)
 func (_ Unimplemented) CreateQuestion(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportQuestions Export course question bank in a selected format
+// (GET /api/v1/courses/{courseId}/questions/export)
+func (_ Unimplemented) ExportQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ExportQuestionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportQuestions Execute a multi-format question bank import
+// (POST /api/v1/courses/{courseId}/questions/import)
+func (_ Unimplemented) ImportQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewQuestionImport Preview a multi-format question bank import (dry-run)
+// (POST /api/v1/courses/{courseId}/questions/import/preview)
+func (_ Unimplemented) PreviewQuestionImport(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -8233,6 +8444,139 @@ func (siw *ServerInterfaceWrapper) CreateQuestion(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ExportQuestions operation middleware
+func (siw *ServerInterfaceWrapper) ExportQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportQuestionsParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_subcategories" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_subcategories", r.URL.Query(), &params.IncludeSubcategories, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_subcategories"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_subcategories", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_answers" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_answers", r.URL.Query(), &params.IncludeAnswers, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_answers"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_answers", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportQuestions(w, r, courseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportQuestions operation middleware
+func (siw *ServerInterfaceWrapper) ImportQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportQuestions(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewQuestionImport operation middleware
+func (siw *ServerInterfaceWrapper) PreviewQuestionImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewQuestionImport(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MoveQuestions operation middleware
 func (siw *ServerInterfaceWrapper) MoveQuestions(w http.ResponseWriter, r *http.Request) {
 
@@ -11162,6 +11506,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/courses/{courseId}/question-categories/{categoryId}", wrapper.UpdateQuestionCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/questions/import/preview", wrapper.PreviewQuestionImport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/questions/import", wrapper.ImportQuestions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/questions/export", wrapper.ExportQuestions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/questions/move", wrapper.MoveQuestions)
@@ -20328,6 +20681,510 @@ func (response CreateQuestiondefaultApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
+type ExportQuestionsRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Params   ExportQuestionsParams
+}
+
+type ExportQuestionsResponseObject interface {
+	VisitExportQuestionsResponse(w http.ResponseWriter) error
+}
+
+type ExportQuestions200ResponseHeaders struct {
+	CacheControl         *string
+	ContentDisposition   *string
+	XContentTypeOptions  *string
+	XExportExportedCount *string
+	XExportSkippedCount  *string
+}
+
+type ExportQuestions200ApplicationxhtmlXmlCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportQuestions200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportQuestions200ApplicationxhtmlXmlCharsetUtf8Response) VisitExportQuestionsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/xhtml+xml; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	if response.Headers.XExportExportedCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Export-Exported-Count", *response.Headers.XExportExportedCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Export-Exported-Count: %w", err)
+			}
+			w.Header().Set("X-Export-Exported-Count", v)
+		}
+	}
+	if response.Headers.XExportSkippedCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Export-Skipped-Count", *response.Headers.XExportSkippedCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Export-Skipped-Count: %w", err)
+			}
+			w.Header().Set("X-Export-Skipped-Count", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportQuestions200ApplicationxmlCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportQuestions200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportQuestions200ApplicationxmlCharsetUtf8Response) VisitExportQuestionsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	if response.Headers.XExportExportedCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Export-Exported-Count", *response.Headers.XExportExportedCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Export-Exported-Count: %w", err)
+			}
+			w.Header().Set("X-Export-Exported-Count", v)
+		}
+	}
+	if response.Headers.XExportSkippedCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Export-Skipped-Count", *response.Headers.XExportSkippedCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Export-Skipped-Count: %w", err)
+			}
+			w.Header().Set("X-Export-Skipped-Count", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportQuestions200TextplainCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportQuestions200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportQuestions200TextplainCharsetUtf8Response) VisitExportQuestionsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	if response.Headers.XExportExportedCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Export-Exported-Count", *response.Headers.XExportExportedCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Export-Exported-Count: %w", err)
+			}
+			w.Header().Set("X-Export-Exported-Count", v)
+		}
+	}
+	if response.Headers.XExportSkippedCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Export-Skipped-Count", *response.Headers.XExportSkippedCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Export-Skipped-Count: %w", err)
+			}
+			w.Header().Set("X-Export-Skipped-Count", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportQuestions400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportQuestions400ApplicationProblemPlusJSONResponse) VisitExportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportQuestions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportQuestions401ApplicationProblemPlusJSONResponse) VisitExportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportQuestions403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportQuestions403ApplicationProblemPlusJSONResponse) VisitExportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportQuestions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportQuestions404ApplicationProblemPlusJSONResponse) VisitExportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportQuestionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ExportQuestionsdefaultApplicationProblemPlusJSONResponse) VisitExportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportQuestionsRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *multipart.Reader
+}
+
+type ImportQuestionsResponseObject interface {
+	VisitImportQuestionsResponse(w http.ResponseWriter) error
+}
+
+type ImportQuestions200JSONResponse QuestionImportExecuteResponse
+
+func (response ImportQuestions200JSONResponse) VisitImportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportQuestions400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ImportQuestions400ApplicationProblemPlusJSONResponse) VisitImportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportQuestions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportQuestions401ApplicationProblemPlusJSONResponse) VisitImportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportQuestions403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportQuestions403ApplicationProblemPlusJSONResponse) VisitImportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportQuestions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ImportQuestions404ApplicationProblemPlusJSONResponse) VisitImportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportQuestionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ImportQuestionsdefaultApplicationProblemPlusJSONResponse) VisitImportQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewQuestionImportRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *multipart.Reader
+}
+
+type PreviewQuestionImportResponseObject interface {
+	VisitPreviewQuestionImportResponse(w http.ResponseWriter) error
+}
+
+type PreviewQuestionImport200JSONResponse QuestionImportPreviewResponse
+
+func (response PreviewQuestionImport200JSONResponse) VisitPreviewQuestionImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewQuestionImport400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewQuestionImport400ApplicationProblemPlusJSONResponse) VisitPreviewQuestionImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewQuestionImport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewQuestionImport401ApplicationProblemPlusJSONResponse) VisitPreviewQuestionImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewQuestionImport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewQuestionImport403ApplicationProblemPlusJSONResponse) VisitPreviewQuestionImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewQuestionImport404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewQuestionImport404ApplicationProblemPlusJSONResponse) VisitPreviewQuestionImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewQuestionImportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response PreviewQuestionImportdefaultApplicationProblemPlusJSONResponse) VisitPreviewQuestionImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MoveQuestionsRequestObject struct {
 	CourseId openapi_types.UUID `json:"courseId"`
 	Body     *MoveQuestionsJSONRequestBody
@@ -29368,6 +30225,15 @@ type StrictServerInterface interface {
 	// CreateQuestion Add a question to the bank
 	// (POST /api/v1/courses/{courseId}/questions)
 	CreateQuestion(ctx context.Context, request CreateQuestionRequestObject) (CreateQuestionResponseObject, error)
+	// ExportQuestions Export course question bank in a selected format
+	// (GET /api/v1/courses/{courseId}/questions/export)
+	ExportQuestions(ctx context.Context, request ExportQuestionsRequestObject) (ExportQuestionsResponseObject, error)
+	// ImportQuestions Execute a multi-format question bank import
+	// (POST /api/v1/courses/{courseId}/questions/import)
+	ImportQuestions(ctx context.Context, request ImportQuestionsRequestObject) (ImportQuestionsResponseObject, error)
+	// PreviewQuestionImport Preview a multi-format question bank import (dry-run)
+	// (POST /api/v1/courses/{courseId}/questions/import/preview)
+	PreviewQuestionImport(ctx context.Context, request PreviewQuestionImportRequestObject) (PreviewQuestionImportResponseObject, error)
 	// MoveQuestions Move questions to another category in bulk
 	// (POST /api/v1/courses/{courseId}/questions/move)
 	MoveQuestions(ctx context.Context, request MoveQuestionsRequestObject) (MoveQuestionsResponseObject, error)
@@ -32162,6 +33028,99 @@ func (sh *strictHandler) CreateQuestion(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateQuestionResponseObject); ok {
 		if err := validResponse.VisitCreateQuestionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportQuestions operation middleware
+func (sh *strictHandler) ExportQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ExportQuestionsParams) {
+	var request ExportQuestionsRequestObject
+
+	request.CourseId = courseId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportQuestions(ctx, request.(ExportQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportQuestionsResponseObject); ok {
+		if err := validResponse.VisitExportQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportQuestions operation middleware
+func (sh *strictHandler) ImportQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request ImportQuestionsRequestObject
+
+	request.CourseId = courseId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportQuestions(ctx, request.(ImportQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportQuestionsResponseObject); ok {
+		if err := validResponse.VisitImportQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewQuestionImport operation middleware
+func (sh *strictHandler) PreviewQuestionImport(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request PreviewQuestionImportRequestObject
+
+	request.CourseId = courseId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewQuestionImport(ctx, request.(PreviewQuestionImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewQuestionImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewQuestionImportResponseObject); ok {
+		if err := validResponse.VisitPreviewQuestionImportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

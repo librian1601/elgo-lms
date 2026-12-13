@@ -1,0 +1,26 @@
+// GIFT golden fixture covering all 5 question types, escapes, and unsupported types
+$CATEGORY: $course$/top/Science/Physics
+
+::MCQ HTML::[html]<p>Compute <strong>2 \= x</strong> when x \: 2?</p> {
+  =Two #Correct explanation!
+  ~Three
+  ~Four
+  ####General explanation for MCQ
+}
+
+::Multi Select::Select all prime numbers {
+  ~%50%2
+  ~%50%3
+  ~%-50%4
+  ~%-50%6
+}
+
+::True False::The Earth orbits the Sun. {TRUE #Well done!}
+
+::Short Answer::Name the chemical symbol for water {=H2O =h2o}
+
+::Essay Question::Explain Newton's second law. {}
+
+::Unsupported Numerical::What is pi? {#3.14:0.01}
+
+::Unsupported Matching::Match capitals {=France -> Paris =Japan -> Tokyo}

@@ -1,7 +1,11 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { activityKeys, useViewerId } from '../../activities/hooks/useActivityQueries.ts'
 import * as api from '../api.ts'
-import type { ListAttemptsParams, ListQuestionsParams } from '../api.ts'
+import type {
+  ListAttemptsParams,
+  ListQuestionsParams,
+  QuestionImportUploadParams,
+} from '../api.ts'
 import type {
   CreateQuestionCategoryRequest,
   CreateQuestionRequest,
@@ -123,6 +127,25 @@ export function useQuestionMutations(courseId: string) {
       onSuccess: refresh,
     }),
   }
+}
+
+export function usePreviewQuestionImportMutation(courseId: string) {
+  return useMutation({
+    mutationFn: (params: QuestionImportUploadParams) =>
+      api.previewQuestionImport(courseId, params),
+  })
+}
+
+export function useImportQuestionsMutation(courseId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (params: QuestionImportUploadParams) => api.importQuestions(courseId, params),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: quizKeys.questions(courseId) }),
+        client.invalidateQueries({ queryKey: quizKeys.categories(courseId) }),
+      ]),
+  })
 }
 
 // Quizzes

@@ -1,0 +1,7 @@
+MC	What is 2 + 2?	3	incorrect	4	correct	5	incorrect
+MA	Select prime numbers	2	correct	3	correct	4	incorrect	5	correct
+TF	Go is a statically typed language.	true
+FIB	Capital of Japan?	Tokyo	tokyo
+SR	Explain the water cycle briefly.
+ESS	Discuss climate adaptation strategies.	Mention mitigation and resilience.
+MAT	Match country to capital	Indonesia	Jakarta	Japan	Tokyo
