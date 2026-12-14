@@ -79,14 +79,16 @@ type Publisher interface {
 
 // Service implements cohort CRUD, membership management, and course cohort sync.
 type Service struct {
-	store      Store
-	authorizer Authorizer
-	directory  Directory
-	categories Categories
-	courses    Courses
-	publisher  Publisher
-	logger     *slog.Logger
-	now        func() time.Time
+	store          Store
+	authorizer     Authorizer
+	directory      Directory
+	categories     Categories
+	courses        Courses
+	publisher      Publisher
+	syncEnqueuer   SyncEnqueuer
+	asyncThreshold int
+	logger         *slog.Logger
+	now            func() time.Time
 }
 
 // NewService creates a Service.

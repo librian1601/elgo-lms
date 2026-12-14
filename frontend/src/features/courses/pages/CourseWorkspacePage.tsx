@@ -53,6 +53,12 @@ const GradebookPanel = lazy(async () => {
   return { default: module.GradebookPanel }
 })
 
+// Loaded on demand: only course staff with activity:manage open the completion matrix.
+const CompletionReportPanel = lazy(async () => {
+  const module = await import('../../completion/components/CompletionReportPanel.tsx')
+  return { default: module.CompletionReportPanel }
+})
+
 function BackToCatalog() {
   const { t } = useI18n()
   return (
@@ -146,6 +152,9 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
     { id: 'sections', label: t('course.tabSections') },
     ...(canManageQuizzes ? [{ id: 'questions', label: t('course.tabQuestions') }] : []),
     ...(canViewGrades ? [{ id: 'grades', label: t('course.tabGrades') }] : []),
+    ...(canManageActivities && course.completion_enabled
+      ? [{ id: 'progress', label: t('course.tabProgress') }]
+      : []),
     ...(canManage ? [{ id: 'participants', label: t('course.tabParticipants') }] : []),
   ]
   const activeTab = params.get('tab') ?? 'sections'
@@ -263,6 +272,9 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
             canManageActivities={canManageActivities && effectiveEditMode}
             canManageQuizzes={canManageQuizzes && effectiveEditMode}
             canEnableEditHint={canManage && canEditHere && !effectiveEditMode}
+            completionEnabled={course.completion_enabled}
+            showCompletionConditions={course.show_completion_conditions}
+            isStaff={canManage || canManageActivities}
           />
         ) : activeTab === 'questions' && canManageQuizzes ? (
           <Suspense
@@ -280,6 +292,12 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
               canViewAll={canViewAllGrades}
               canEdit={canEditGrades}
             />
+          </Suspense>
+        ) : activeTab === 'progress' && canManageActivities ? (
+          <Suspense
+            fallback={<p className="text-sm text-text-muted">{t('course.loadingProgress')}</p>}
+          >
+            <CompletionReportPanel courseId={course.id} />
           </Suspense>
         ) : activeTab === 'participants' && canManage ? (
           <ParticipantsPanel

@@ -49,6 +49,13 @@ func (h *Handler) VerifySetupToken(context.Context, installapi.VerifySetupTokenR
 	return installapi.VerifySetupToken200JSONResponse{Valid: true}, nil
 }
 
+// GetInstallHostProfile implements installapi.StrictServerInterface. The token
+// was verified by requireToken and Cache-Control: no-store was set by
+// noStoreHeaders before the request reached the handler.
+func (h *Handler) GetInstallHostProfile(context.Context, installapi.GetInstallHostProfileRequestObject) (installapi.GetInstallHostProfileResponseObject, error) {
+	return installapi.GetInstallHostProfile200JSONResponse(h.service.HostProfile()), nil
+}
+
 // TestInstallConnections implements installapi.StrictServerInterface.
 func (h *Handler) TestInstallConnections(ctx context.Context, request installapi.TestInstallConnectionsRequestObject) (installapi.TestInstallConnectionsResponseObject, error) {
 	if request.Body == nil {
@@ -63,13 +70,18 @@ func (h *Handler) CompleteInstall(ctx context.Context, request installapi.Comple
 	if err != nil {
 		return nil, err
 	}
-	admin, err := h.service.Complete(ctx, payload, logo)
+	result, err := h.service.Complete(ctx, payload, logo)
 	if err != nil {
 		return nil, err
 	}
 	return installapi.CompleteInstall200JSONResponse{
 		Installed: true,
-		Admin:     installapi.InstallAdminAccount{Id: admin.ID, Email: admin.Email, Username: admin.Username},
+		Admin: installapi.InstallAdminAccount{
+			Id:       result.Admin.ID,
+			Email:    result.Admin.Email,
+			Username: result.Admin.Username,
+		},
+		DeploymentArtifacts: result.DeploymentArtifacts,
 	}, nil
 }
 

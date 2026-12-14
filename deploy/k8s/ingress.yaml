@@ -1,0 +1,33 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: elgo-lms
+  namespace: elgo-lms
+  labels:
+    app.kubernetes.io/name: elgo-lms
+  annotations:
+    # Align with backend 25 MiB per-file upload cap + multipart overhead.
+    nginx.ingress.kubernetes.io/proxy-body-size: "30m"
+    # Keep live exam, forum, and proctoring WebSockets open without premature idle disconnects.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/websocket-services: "elgo-lms"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts:
+        - lms.example.edu
+      secretName: elgo-lms-tls
+  rules:
+    - host: lms.example.edu
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: elgo-lms
+                port:
+                  name: http

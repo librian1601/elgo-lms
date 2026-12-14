@@ -29,3 +29,15 @@ func TestHandleCLIVersion(t *testing.T) {
 		t.Errorf("handleCLI(nil) = (%d, %v), want (0, false)", code, handled)
 	}
 }
+
+func TestHandleCLIMigrateUsage(t *testing.T) {
+	t.Parallel()
+
+	for _, args := range [][]string{{"migrate"}, {"migrate", "down"}, {"migrate", "up", "extra"}} {
+		var out, errOut bytes.Buffer
+		code, handled := handleCLI(args, &out, &errOut)
+		if !handled || code != 2 || !strings.Contains(errOut.String(), "usage: elgo-lms migrate <up|status>") {
+			t.Errorf("handleCLI(%v) = (%d, %v, stderr=%q), want (2, true, usage)", args, code, handled, errOut.String())
+		}
+	}
+}

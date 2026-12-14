@@ -1,6 +1,7 @@
 import { accountsIdMessages } from './accounts.id.ts'
 import { activitiesIdMessages } from './activities.id.ts'
 import { cohortsIdMessages } from './cohorts.id.ts'
+import { completionIdMessages } from './completion.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
 import { installerIdMessages } from './installer.id.ts'
@@ -15,6 +16,7 @@ export const idMessages = {
   ...installerIdMessages,
   ...accountsIdMessages,
   ...cohortsIdMessages,
+  ...completionIdMessages,
   ...portalIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
@@ -560,6 +562,65 @@ export const idMessages = {
   'admin.system.lastChecked': 'Pemeriksaan terakhir',
   'admin.system.errorBody':
     'Gagal menghubungi endpoint kesehatan server. Pastikan layanan backend berjalan lalu coba muat ulang.',
+
+  // Live Cluster Topology & HA Readiness (M6C-05)
+  'admin.system.cluster.title': 'Topologi Klaster Aktif',
+  'admin.system.cluster.subtitle':
+    'Daftar node atau pod aktif yang terbaca secara read-only dari heartbeat Redis beserta beban WebSocket langsung.',
+  'admin.system.cluster.runtimeLabel': 'Lingkungan eksekusi',
+  'admin.system.cluster.runtimeKubernetes': 'Kubernetes',
+  'admin.system.cluster.runtimeContainer': 'Container',
+  'admin.system.cluster.runtimeBareMetal': 'Bare Metal',
+  'admin.system.cluster.nodesCount': '{count} node aktif',
+  'admin.system.cluster.autoRefreshLabel': 'Segarkan otomatis (10 dtk)',
+  'admin.system.cluster.colNode': 'Node / Pod',
+  'admin.system.cluster.colVersionUptime': 'Versi & Uptime',
+  'admin.system.cluster.colStatus': 'Status',
+  'admin.system.cluster.colWebSockets': 'Koneksi WebSocket',
+  'admin.system.cluster.colHeartbeat': 'Heartbeat Terakhir',
+  'admin.system.cluster.currentNode': 'Node ini',
+  'admin.system.cluster.statusReady': 'Siap',
+  'admin.system.cluster.statusDraining': 'Draining',
+  'admin.system.cluster.wsBreakdown': 'Ujian {quiz} · Forum {forum} · Pengawas {proctor}',
+  'admin.system.cluster.wsTotal': '{total} aktif',
+  'admin.system.cluster.emptyNodes': 'Belum ada heartbeat node yang tercatat di Redis.',
+  'admin.system.cluster.loadError':
+    'Gagal memuat status klaster. Pastikan akun Anda memiliki izin administrasi sistem.',
+
+  'admin.system.ha.title': 'Daftar Periksa Kesiapan HA',
+  'admin.system.ha.subtitle':
+    'Audit otomatis kesiapan konfigurasi untuk skala multi-node, load balancer, dan Kubernetes.',
+  'admin.system.ha.summary': '{pass} lulus · {warn} peringatan · {fail} gagal',
+  'admin.system.ha.statusPass': 'Siap',
+  'admin.system.ha.statusWarn': 'Perhatian',
+  'admin.system.ha.statusFail': 'Bermasalah',
+  'admin.system.ha.check.storage_driver.label': 'Driver Penyimpanan Berkas',
+  'admin.system.ha.check.storage_driver.pass':
+    'Penyimpanan objek S3-compatible aktif dan berbagi berkas secara konsisten lintas replika.',
+  'admin.system.ha.check.storage_driver.warn':
+    'Penyimpanan disk lokal tidak tersinkronisasi antar-pod. Pindahkan ke penyimpanan objek S3-compatible sebelum menjalankan lebih dari satu replika.',
+  'admin.system.ha.check.trusted_proxies.label': 'Trusted Proxies (Load Balancer)',
+  'admin.system.ha.check.trusted_proxies.pass':
+    'TRUSTED_PROXIES telah dikonfigurasi sehingga rate limiter dan log akses mencatat alamat IP asli klien di balik load balancer.',
+  'admin.system.ha.check.trusted_proxies.warn':
+    'TRUSTED_PROXIES masih kosong. Di belakang Nginx, HAProxy, atau Kubernetes Ingress, daftarkan CIDR proxy agar rate limit tidak mengelompokkan semua pengguna pada satu IP.',
+  'admin.system.ha.check.redis_pubsub.label': 'Redis Pub/Sub Multi-Node',
+  'admin.system.ha.check.redis_pubsub.pass':
+    'Broker Redis Pub/Sub terhubung aktif untuk menyinkronkan WebSocket ujian, forum, dan pengawasan lintas node.',
+  'admin.system.ha.check.redis_pubsub.fail':
+    'Broker Redis Pub/Sub tidak terhubung; sinyal WebSocket tidak dapat tersebar antar-node.',
+  'admin.system.ha.check.background_worker.label': 'Antrean Worker Redis Streams',
+  'admin.system.ha.check.background_worker.pass':
+    'Consumer group Redis Streams dan penjadwal distributed lock aktif memproses pekerjaan latar belakang.',
+  'admin.system.ha.check.background_worker.warn':
+    'Worker nonaktif pada node ini (mode web saja). Pastikan minimal satu pod worker khusus berjalan pada klaster.',
+  'admin.system.ha.check.background_worker.fail':
+    'Worker tidak dapat menjangkau Redis Streams.',
+  'admin.system.ha.check.config_source.label': 'Sumber Konfigurasi Runtime',
+  'admin.system.ha.check.config_source.pass':
+    'Berjalan 100% dari variabel lingkungan (ramah ConfigMap/Secret dan root filesystem read-only).',
+  'admin.system.ha.check.config_source.warn':
+    'Memuat konfigurasi dari berkas lokal elgo.yaml. Untuk klaster Kubernetes multi-pod, gunakan variabel lingkungan melalui ConfigMap dan Secret.',
 } as const
 
 export type TranslationKey = keyof typeof idMessages

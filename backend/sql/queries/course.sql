@@ -539,3 +539,8 @@ WHERE id = @id
   AND enrol_method = 'cohort_sync'
 RETURNING id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_id, enrolled_by,
           created_at, updated_at;
+
+-- name: ListReferencedCourseImageStorageKeys :many
+SELECT image_storage_key::text AS storage_key
+FROM courses
+WHERE image_storage_key IS NOT NULL;

@@ -158,6 +158,32 @@ func TestInstallerIntegration(t *testing.T) {
 		t.Error("the right token is not valid")
 	}
 
+	// 2b. Host profile requires X-Setup-Token and sets Cache-Control: no-store.
+	unauthHost := c.do(http.MethodGet, "/api/v1/install/host-profile", nil, "", nil)
+	unauthHost.expect(http.StatusUnauthorized)
+	if code := unauthHost.problemCode(); code != "invalid_setup_token" {
+		t.Errorf("unauth host-profile code = %q, want invalid_setup_token", code)
+	}
+	var hostProfile struct {
+		CPUCores      int    `json:"cpu_cores"`
+		MemoryBytes   int64  `json:"memory_bytes"`
+		DiskFreeBytes int64  `json:"disk_free_bytes"`
+		Runtime       string `json:"runtime"`
+		OS            string `json:"os"`
+		Arch          string `json:"arch"`
+	}
+	hostReply := c.do(http.MethodGet, "/api/v1/install/host-profile", nil, "", tokenHeader(testSetupToken)).
+		expect(http.StatusOK)
+	if cc := hostReply.header.Get("Cache-Control"); cc != "no-store" {
+		t.Errorf("host-profile Cache-Control = %q, want no-store", cc)
+	}
+	hostReply.decode(&hostProfile)
+	if hostProfile.CPUCores < 1 || hostProfile.MemoryBytes < 0 || hostProfile.DiskFreeBytes < 0 ||
+		!slices.Contains([]string{"kubernetes", "container", "bare_metal"}, hostProfile.Runtime) ||
+		hostProfile.OS == "" || hostProfile.Arch == "" {
+		t.Errorf("host-profile = %+v, want valid host snapshot", hostProfile)
+	}
+
 	// 3. The connections.
 	connections := map[string]any{
 		"database": database,
@@ -252,6 +278,8 @@ func TestInstallerIntegration(t *testing.T) {
 		}
 	}
 	c.do(http.MethodPost, "/api/v1/install/complete", form, contentType, tokenHeader(testSetupToken)).
+		expect(http.StatusNotFound)
+	c.do(http.MethodGet, "/api/v1/install/host-profile", nil, "", tokenHeader(testSetupToken)).
 		expect(http.StatusNotFound)
 
 	var site struct {
@@ -495,6 +523,7 @@ type reply struct {
 	t      *testing.T
 	label  string
 	status int
+	header http.Header
 	body   []byte
 }
 
@@ -525,7 +554,7 @@ func (c client) do(method, path string, body []byte, contentType string, header 
 	if err != nil {
 		c.t.Fatalf("%s %s: read body: %v", method, path, err)
 	}
-	return reply{t: c.t, label: method + " " + path, status: res.StatusCode, body: raw}
+	return reply{t: c.t, label: method + " " + path, status: res.StatusCode, header: res.Header.Clone(), body: raw}
 }
 
 func (r reply) expect(status int) reply {

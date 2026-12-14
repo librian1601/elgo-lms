@@ -52,6 +52,28 @@ type ActivityChoice struct {
 	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
+type ActivityCompletion struct {
+	ActivityID  uuid.UUID  `json:"activity_id"`
+	UserID      uuid.UUID  `json:"user_id"`
+	Status      string     `json:"status"`
+	Source      string     `json:"source"`
+	CompletedAt *time.Time `json:"completed_at"`
+	Metadata    []byte     `json:"metadata"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+type ActivityCompletionRule struct {
+	ActivityID      uuid.UUID `json:"activity_id"`
+	Mode            string    `json:"mode"`
+	RequireView     bool      `json:"require_view"`
+	RequireSubmit   bool      `json:"require_submit"`
+	RequireGrade    bool      `json:"require_grade"`
+	MinGradePercent *float64  `json:"min_grade_percent"`
+	Metadata        []byte    `json:"metadata"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
 type ActivityFolderFile struct {
 	ID               uuid.UUID `json:"id"`
 	ActivityID       uuid.UUID `json:"activity_id"`
@@ -78,6 +100,12 @@ type ActivityPage struct {
 	ContentFormat string    `json:"content_format"`
 	Body          string    `json:"body"`
 	UpdatedAt     time.Time `json:"updated_at"`
+}
+
+type ActivityPrerequisite struct {
+	ActivityID             uuid.UUID `json:"activity_id"`
+	PrerequisiteActivityID uuid.UUID `json:"prerequisite_activity_id"`
+	CreatedAt              time.Time `json:"created_at"`
 }
 
 type ActivityResource struct {
@@ -155,6 +183,23 @@ type AttendanceSession struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
 	DeletedAt     *time.Time `json:"deleted_at"`
+}
+
+type BackgroundJob struct {
+	ID           uuid.UUID  `json:"id"`
+	JobType      string     `json:"job_type"`
+	Status       string     `json:"status"`
+	Payload      []byte     `json:"payload"`
+	Result       []byte     `json:"result"`
+	ErrorMessage *string    `json:"error_message"`
+	Attempts     int32      `json:"attempts"`
+	MaxAttempts  int32      `json:"max_attempts"`
+	CreatedBy    *uuid.UUID `json:"created_by"`
+	StartedAt    *time.Time `json:"started_at"`
+	FinishedAt   *time.Time `json:"finished_at"`
+	Metadata     []byte     `json:"metadata"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
 type Capability struct {
@@ -460,6 +505,22 @@ type Question struct {
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
 	DeletedAt     *time.Time `json:"deleted_at"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+}
+
+type QuestionCategory struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	Metadata    []byte     `json:"metadata"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
 }
 
 type Quiz struct {
@@ -493,6 +554,18 @@ type QuizAttempt struct {
 	Metadata      []byte     `json:"metadata"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+type QuizProctorAction struct {
+	ID           uuid.UUID `json:"id"`
+	QuizID       uuid.UUID `json:"quiz_id"`
+	AttemptID    uuid.UUID `json:"attempt_id"`
+	ActorID      uuid.UUID `json:"actor_id"`
+	Action       string    `json:"action"`
+	Reason       string    `json:"reason"`
+	DeltaSeconds int32     `json:"delta_seconds"`
+	Metadata     []byte    `json:"metadata"`
+	CreatedAt    time.Time `json:"created_at"`
 }
 
 type QuizQuestion struct {

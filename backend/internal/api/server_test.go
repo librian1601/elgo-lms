@@ -17,6 +17,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
@@ -26,6 +27,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
 
 // rejectAll accepts no token, so no request can reach a protected handler.
@@ -49,7 +51,8 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		cohort.NewHandler(nil), course.NewHandler(nil),
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
 		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), forum.NewHandler(nil),
-		choice.NewHandler(nil), attendance.NewHandler(nil), nil),
+		choice.NewHandler(nil), attendance.NewHandler(nil), completion.NewHandler(nil),
+		worker.NewHandler(nil, nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
 	registered := map[string]bool{}
@@ -93,8 +96,17 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// the 6 portal writes (both portal listings are optional).
 	// 133 before the 18 protected operations of M6B-04 Slice 2: 5 choice operations and
 	// 13 attendance operations.
-	if protected != 151 {
-		t.Errorf("protected routes = %d, want 151", protected)
+	// 151 before the 5 protected operations of M6C-01: 4 question-category operations
+	// and bulk move questions.
+	// 156 before the 3 protected operations of M6C-02: import preview, import execute,
+	// and multi-format export.
+	// 159 before the 9 protected operations of M6C-03: async user import, 2 background
+	// job endpoints, and 6 activity completion / prerequisite endpoints.
+	// 168 before the 4 protected operations of M6C-04: proctor snapshot, proctor
+	// WS ticket, single-attempt force-submit, and extend-time.
+	// 172 before the 1 protected operation of M6C-05: admin live cluster status.
+	if protected != 173 {
+		t.Errorf("protected routes = %d, want 173", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

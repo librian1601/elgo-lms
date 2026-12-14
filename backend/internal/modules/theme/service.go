@@ -303,6 +303,23 @@ func (s *Service) OpenLogo(ctx context.Context, filename string) (LogoReader, er
 	}, nil
 }
 
+// ReferencedStorageKeys reports the storage key of the currently active theme
+// logo, if any. Used by the orphan storage file cleanup job.
+func (s *Service) ReferencedStorageKeys(ctx context.Context) ([]string, error) {
+	record, err := s.store.GetSetting(ctx, SettingKeyActiveTheme)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("theme.ReferencedStorageKeys: %w", err)
+	}
+	key := extractStoredLogoKey(record.Metadata)
+	if key == "" {
+		return nil, nil
+	}
+	return []string{key}, nil
+}
+
 // encodeConfig turns a validated theme into the payload and metadata of its
 // institution_settings row.
 func encodeConfig(validated Config) (payload, metadata []byte, err error) {

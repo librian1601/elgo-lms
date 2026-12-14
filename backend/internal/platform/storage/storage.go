@@ -54,11 +54,30 @@ type Store interface {
 	SignDownloadURL(key string, filename string, ttl time.Duration) (string, error)
 }
 
+// ListedObject describes one object key returned during a storage scan.
+type ListedObject struct {
+	Key        string
+	Size       int64
+	ModifiedAt time.Time
+}
+
+// Lister is implemented by stores that support enumerating stored object keys
+// for background maintenance such as orphan cleanup.
+type Lister interface {
+	ListObjects(ctx context.Context) ([]ListedObject, error)
+}
+
 // SelfServed is a Store whose signed URLs point back at this server, which then
 // has to verify them. Object stores that serve their own URLs do not need it.
 type SelfServed interface {
 	Store
 	VerifyDownloadURL(key, filename string, expires int64, signature string) bool
+}
+
+// HealthChecker is implemented by storage drivers that support lightweight
+// readiness verification (without writing probe objects on every scrape).
+type HealthChecker interface {
+	HealthCheck(ctx context.Context) error
 }
 
 // Options selects and configures a driver.

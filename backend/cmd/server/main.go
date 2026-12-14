@@ -18,7 +18,9 @@ import (
 	"time"
 
 	"github.com/librian1601/elgo-lms/backend/internal/app"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
 )
 
@@ -61,6 +63,10 @@ func versionLine() string {
 }
 
 func handleCLI(args []string, stdout, stderr io.Writer) (exitCode int, handled bool) {
+	if len(args) > 0 && args[0] == "migrate" {
+		return handleMigrateCLI(args[1:], stdout, stderr), true
+	}
+
 	flags := flag.NewFlagSet("elgo-lms", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	showVersion := flags.Bool("version", false, "print build version and exit")
@@ -77,6 +83,81 @@ func handleCLI(args []string, stdout, stderr io.Writer) (exitCode int, handled b
 		return 0, true
 	}
 	return 0, false
+}
+
+func writef(w io.Writer, format string, args ...any) error {
+	_, err := fmt.Fprintf(w, format, args...)
+	return err
+}
+
+func handleMigrateCLI(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 || (args[0] != "up" && args[0] != "status") {
+		if err := writef(stderr, "usage: elgo-lms migrate <up|status>\n"); err != nil {
+			return 1
+		}
+		return 2
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	env, err := config.ReadEnvironment(config.Source{EnvFiles: []string{".env", "../.env"}})
+	if err != nil {
+		if wErr := writef(stderr, "migrate: read config: %v\n", err); wErr != nil {
+			return 1
+		}
+		return 1
+	}
+	databaseURL, ok := env.EnvDatabaseURL()
+	if !ok {
+		cfg, cfgErr := env.Config()
+		if cfgErr != nil || cfg.DatabaseURL == "" {
+			if wErr := writef(stderr, "migrate: DATABASE_URL is required\n"); wErr != nil {
+				return 1
+			}
+			return 1
+		}
+		databaseURL = cfg.DatabaseURL
+	}
+
+	pool, err := db.Open(ctx, databaseURL)
+	if err != nil {
+		if wErr := writef(stderr, "migrate: connect database: %v\n", err); wErr != nil {
+			return 1
+		}
+		return 1
+	}
+	defer pool.Close()
+
+	switch args[0] {
+	case "up":
+		applied, migErr := installer.MigrateUp(ctx, pool, slog.New(slog.NewTextHandler(stderr, nil)))
+		if migErr != nil {
+			if wErr := writef(stderr, "migrate up: %v\n", migErr); wErr != nil {
+				return 1
+			}
+			return 1
+		}
+		if err = writef(stdout, "migrations applied: %d\n", applied); err != nil {
+			return 1
+		}
+		return 0
+	case "status":
+		entries, stErr := installer.MigrationStatus(ctx, pool)
+		if stErr != nil {
+			if wErr := writef(stderr, "migrate status: %v\n", stErr); wErr != nil {
+				return 1
+			}
+			return 1
+		}
+		for _, entry := range entries {
+			if err = writef(stdout, "%05d\t%s\t%s\n", entry.Version, entry.State, entry.Source); err != nil {
+				return 1
+			}
+		}
+		return 0
+	default:
+		return 2
+	}
 }
 
 // run serves until ctx is cancelled, then shuts down: the HTTP server first,
@@ -96,7 +177,9 @@ func run(ctx context.Context) error {
 	slog.SetDefault(logger)
 	redis.SetLogger(logger)
 
-	application, err := app.Boot(ctx, app.Options{Env: env, Server: srv, Logger: logger})
+	application, err := app.Boot(ctx, app.Options{
+		Env: env, Server: srv, Logger: logger, Version: version, Commit: commit,
+	})
 	if err != nil {
 		return err
 	}
@@ -123,10 +206,10 @@ func run(ctx context.Context) error {
 		slog.String("mode", string(application.Mode())),
 	)
 
-	return serve(ctx, logger, server, listener, application)
+	return serve(ctx, logger, server, listener, application, srv.DrainDelay)
 }
 
-func serve(ctx context.Context, logger *slog.Logger, server *http.Server, listener net.Listener, application *app.App) error {
+func serve(ctx context.Context, logger *slog.Logger, server *http.Server, listener net.Listener, application *app.App, drainDelay time.Duration) error {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
 
@@ -136,6 +219,13 @@ func serve(ctx context.Context, logger *slog.Logger, server *http.Server, listen
 		result = fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 		logger.Info("shutting down")
+		drainCtx, cancelDrain := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		application.StartDraining(drainCtx)
+		cancelDrain()
+		if drainDelay > 0 {
+			logger.Info("waiting for load balancer drain", slog.Duration("drain_delay", drainDelay))
+			time.Sleep(drainDelay)
+		}
 	}
 
 	// ctx is already cancelled here, so shutdown needs its own deadline.

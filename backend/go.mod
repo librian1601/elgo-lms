@@ -24,6 +24,7 @@ require (
 	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.63.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
@@ -46,6 +47,5 @@ require (
 	go.uber.org/atomic v1.12.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )

@@ -3,7 +3,18 @@ import type { StatusTone } from '../../components/ui/index.ts'
 import type { TranslationKey, TranslationParams } from '../../core/i18n/index.ts'
 import { CURATED_THEME_PRESETS } from '../theme/data/themePresets.ts'
 import type { CuratedThemePreset } from '../theme/data/themePresets.ts'
+import {
+  DEFAULT_CLUSTER_DRAIN_SECONDS,
+  DEFAULT_K8S_NAMESPACE,
+  isClusterProfile,
+  isValidDns1123Label,
+  isValidTrustedProxyToken,
+  MAX_DRAIN_DELAY_SECONDS,
+  MAX_TRUSTED_PROXIES,
+  parseTrustedProxiesInput,
+} from './deploymentProfile.ts'
 import type {
+  DeploymentProfile,
   InstallCheckStatus,
   InstallCompletePayload,
   InstallConnectionsRequest,
@@ -160,9 +171,17 @@ export interface AdminDraft {
   readonly confirmPassword: string
 }
 
+export interface DeploymentDraft {
+  readonly profile: DeploymentProfile
+  readonly trustedProxies: string
+  readonly drainDelaySeconds: string
+  readonly kubernetesNamespace: string
+}
+
 export interface InstallerDraft {
   readonly locale: SiteLocale
   readonly token: string
+  readonly deployment: DeploymentDraft
   readonly database: DatabaseDraft
   readonly redis: RedisDraft
   readonly storage: StorageDraft
@@ -186,6 +205,12 @@ export function createInitialDraft(status: InstallStatus, preferredLocale: SiteL
   return {
     locale,
     token: '',
+    deployment: {
+      profile: 'standalone',
+      trustedProxies: '',
+      drainDelaySeconds: '0',
+      kubernetesNamespace: DEFAULT_K8S_NAMESPACE,
+    },
     database: {
       useEnv: status.env_hints.has_database_url,
       host: '127.0.0.1',
@@ -357,10 +382,43 @@ export function isStrongAdminPassword(password: string): boolean {
 }
 
 export function validateConnectionsDraft(
-  draft: Pick<InstallerDraft, 'database' | 'redis' | 'storage'>,
+  draft: Pick<InstallerDraft, 'deployment' | 'database' | 'redis' | 'storage'>,
   t: TranslateFn,
 ): Record<string, string> {
   const errors: Record<string, string> = {}
+  const clusterMode = isClusterProfile(draft.deployment.profile)
+
+  // Deployment networking & graceful drain validation
+  const proxyTokens = parseTrustedProxiesInput(draft.deployment.trustedProxies)
+  if (clusterMode && proxyTokens.length === 0) {
+    errors['trusted_proxies'] = t('install.validation.trustedProxiesRequired')
+  } else if (proxyTokens.length > MAX_TRUSTED_PROXIES) {
+    errors['trusted_proxies'] = t('install.validation.trustedProxiesTooMany')
+  } else {
+    const firstBad = proxyTokens.find((token) => !isValidTrustedProxyToken(token))
+    if (firstBad !== undefined) {
+      errors['trusted_proxies'] = t('install.validation.trustedProxiesInvalid', { value: firstBad })
+    }
+  }
+
+  const drainRaw = draft.deployment.drainDelaySeconds.trim()
+  if (drainRaw.length > 0) {
+    const drainSeconds = parseNonNegativeInteger(drainRaw)
+    if (drainSeconds === null || drainSeconds < 0 || drainSeconds > MAX_DRAIN_DELAY_SECONDS) {
+      errors['drain_delay_seconds'] = t('install.validation.drainDelay')
+    }
+  }
+
+  if (draft.deployment.profile === 'kubernetes') {
+    const ns = draft.deployment.kubernetesNamespace.trim()
+    if (ns.length > 0 && !isValidDns1123Label(ns)) {
+      errors['kubernetes_namespace'] = t('install.validation.k8sNamespace')
+    }
+  }
+
+  if (clusterMode && draft.storage.driver !== 's3') {
+    errors['storage.driver'] = t('install.check.s3RequiredForCluster')
+  }
 
   if (!draft.database.useEnv) {
     const host = stripHostBrackets(draft.database.host)
@@ -604,9 +662,10 @@ export function buildStorageSettings(draft: StorageDraft): InstallStorageSetting
 }
 
 export function buildConnectionsRequest(
-  draft: Pick<InstallerDraft, 'database' | 'redis' | 'storage'>,
+  draft: Pick<InstallerDraft, 'deployment' | 'database' | 'redis' | 'storage'>,
 ): InstallConnectionsRequest {
   return {
+    deployment_profile: draft.deployment.profile,
     database: buildDatabaseSettings(draft.database),
     redis: buildRedisSettings(draft.redis),
     storage: buildStorageSettings(draft.storage),
@@ -615,8 +674,18 @@ export function buildConnectionsRequest(
 
 export function buildCompletePayload(draft: InstallerDraft): InstallCompletePayload {
   const appUrl = draft.institution.appUrl.trim()
+  const proxies = parseTrustedProxiesInput(draft.deployment.trustedProxies)
+  const parsedDrain = parseNonNegativeInteger(draft.deployment.drainDelaySeconds)
+  const drainDelaySeconds =
+    parsedDrain ?? (isClusterProfile(draft.deployment.profile) ? DEFAULT_CLUSTER_DRAIN_SECONDS : 0)
+  const k8sNamespace = draft.deployment.kubernetesNamespace.trim() || DEFAULT_K8S_NAMESPACE
+
   return {
     locale: draft.locale,
+    deployment_profile: draft.deployment.profile,
+    ...(proxies.length > 0 ? { trusted_proxies: proxies } : {}),
+    drain_delay_seconds: drainDelaySeconds,
+    ...(draft.deployment.profile === 'kubernetes' ? { kubernetes_namespace: k8sNamespace } : {}),
     database: buildDatabaseSettings(draft.database),
     redis: buildRedisSettings(draft.redis),
     storage: buildStorageSettings(draft.storage),
@@ -646,6 +715,7 @@ const CHECK_ERROR_KEYS: Readonly<Record<string, TranslationKey>> = {
   not_writable: 'install.check.notWritable',
   env_missing: 'install.check.envMissing',
   invalid_settings: 'install.check.invalidSettings',
+  s3_required_for_cluster: 'install.check.s3RequiredForCluster',
   unsupported_driver: 'install.check.unsupportedDriver',
   failed: 'install.check.failed',
 }
@@ -742,6 +812,10 @@ export function stepForErrorField(field: string): InstallerStepId | null {
     return 'welcome'
   }
   if (
+    field === 'deployment_profile' ||
+    field === 'trusted_proxies' ||
+    field === 'drain_delay_seconds' ||
+    field === 'kubernetes_namespace' ||
     field === 'database' ||
     field === 'redis' ||
     field === 'storage' ||
@@ -762,6 +836,10 @@ export function stepForErrorField(field: string): InstallerStepId | null {
 
 const ERROR_FIELD_LABEL_KEYS: Readonly<Record<string, TranslationKey>> = {
   locale: 'install.review.language',
+  deployment_profile: 'install.review.deploymentProfile',
+  trusted_proxies: 'install.review.trustedProxies',
+  drain_delay_seconds: 'install.review.drainDelay',
+  kubernetes_namespace: 'install.review.k8sNamespace',
   database: 'install.db.title',
   'database.use_env': 'install.db.title',
   'database.host': 'install.db.host',

@@ -74,12 +74,13 @@ func (e *ConflictError) Error() string {
 func (e *ConflictError) Unwrap() error { return ErrConflict }
 
 // DeniedError is an ErrUnauthorized or ErrForbidden that tells clients why,
-// such as a suspended account. Code and Message are shown to them, so they must
-// not contain internal details.
+// such as a suspended account or unmet activity prerequisites. Code, Message,
+// and optional Details are shown to them, so they must not contain internal details.
 type DeniedError struct {
 	Err     error
 	Code    string
 	Message string
+	Details map[string]string
 }
 
 // Unauthorized returns an ErrUnauthorized with a code for clients.
@@ -90,6 +91,12 @@ func Unauthorized(code, message string) error {
 // Forbidden returns an ErrForbidden with a code for clients.
 func Forbidden(code, message string) error {
 	return &DeniedError{Err: ErrForbidden, Code: code, Message: message}
+}
+
+// ForbiddenWithDetails returns an ErrForbidden with a code, message, and
+// client-safe detail fields.
+func ForbiddenWithDetails(code, message string, details map[string]string) error {
+	return &DeniedError{Err: ErrForbidden, Code: code, Message: message, Details: details}
 }
 
 func (e *DeniedError) Error() string {

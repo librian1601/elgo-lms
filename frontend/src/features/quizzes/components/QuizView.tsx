@@ -1,4 +1,6 @@
-import { cn, StatusIndicator } from '../../../components/ui/index.ts'
+import { Radio } from 'lucide-react'
+import { Link } from 'react-router'
+import { buttonClassName, cn, StatusIndicator } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { useEditMode } from '../../../core/editmode/index.ts'
@@ -6,6 +8,7 @@ import { useI18n } from '../../../core/i18n/index.ts'
 import {
   useCanGradeQuizzes,
   useCanManageQuizzes,
+  useCanProctorQuizzes,
   useIsStudentOf,
 } from '../../activities/hooks/useActivityPermissions.ts'
 import { useNow } from '../../activities/hooks/useNow.ts'
@@ -15,6 +18,7 @@ import { toFormError } from '../../courses/utils/format.ts'
 import { useQuizQuery } from '../hooks/useQuizQueries.ts'
 import type { QuizDetail } from '../types.ts'
 import { formatDuration, getResultsModeLabel } from '../utils/format.ts'
+import { proctorQuizRoute } from '../utils/routes.ts'
 import { QuizAttemptsPanel } from './QuizAttemptsPanel.tsx'
 import { QuizQuestionsEditor } from './QuizQuestionsEditor.tsx'
 import { QuizTakerPanel } from './QuizTakerPanel.tsx'
@@ -108,6 +112,7 @@ export function QuizView({ quizId, courseId, categoryId }: QuizViewProps) {
   const query = useQuizQuery(quizId)
   const canManage = useCanManageQuizzes(courseId, categoryId)
   const canGrade = useCanGradeQuizzes(courseId, categoryId)
+  const canProctor = useCanProctorQuizzes(courseId, categoryId)
   const isStudent = useIsStudentOf(courseId)
   const { effectiveEditMode } = useEditMode()
   const now = useNow()
@@ -141,7 +146,18 @@ export function QuizView({ quizId, courseId, categoryId }: QuizViewProps) {
   return (
     <div className="space-y-8">
       <div className="space-y-3">
-        <StatusIndicator label={status.label} tone={status.tone} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <StatusIndicator label={status.label} tone={status.tone} />
+          {canProctor && (
+            <Link
+              to={proctorQuizRoute(courseId, quiz.id)}
+              className={buttonClassName('secondary', 'sm')}
+            >
+              <Radio className="h-4 w-4" aria-hidden="true" />
+              <span>{t('quiz.view.liveProctoring')}</span>
+            </Link>
+          )}
+        </div>
         <QuizFacts quiz={quiz} />
       </div>
 

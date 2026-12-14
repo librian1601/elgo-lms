@@ -15,6 +15,48 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ClusterRuntime.
+const (
+	ClusterRuntimeBareMetal  ClusterRuntime = "bare_metal"
+	ClusterRuntimeContainer  ClusterRuntime = "container"
+	ClusterRuntimeKubernetes ClusterRuntime = "kubernetes"
+)
+
+// Valid indicates whether the value is a known member of the ClusterRuntime enum.
+func (e ClusterRuntime) Valid() bool {
+	switch e {
+	case ClusterRuntimeBareMetal:
+		return true
+	case ClusterRuntimeContainer:
+		return true
+	case ClusterRuntimeKubernetes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeploymentProfile.
+const (
+	DeploymentProfileKubernetes   DeploymentProfile = "kubernetes"
+	DeploymentProfileLoadBalancer DeploymentProfile = "load_balancer"
+	DeploymentProfileStandalone   DeploymentProfile = "standalone"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentProfile enum.
+func (e DeploymentProfile) Valid() bool {
+	switch e {
+	case DeploymentProfileKubernetes:
+		return true
+	case DeploymentProfileLoadBalancer:
+		return true
+	case DeploymentProfileStandalone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstallCheckStatus.
 const (
 	Error   InstallCheckStatus = "error"
@@ -126,6 +168,12 @@ func (e SiteLocale) Valid() bool {
 	}
 }
 
+// ClusterRuntime Detected execution environment of the serving node.
+type ClusterRuntime string
+
+// DeploymentProfile Target deployment topology selected during installation. `load_balancer` and `kubernetes` require shared S3-compatible object storage and at least one trusted reverse-proxy CIDR/IP.
+type DeploymentProfile string
+
 // InstallAdmin defines model for InstallAdmin.
 type InstallAdmin struct {
 	Email    openapi_types.Email `json:"email"`
@@ -142,9 +190,23 @@ type InstallAdminAccount struct {
 	Username string             `json:"username"`
 }
 
+// InstallArtifact defines model for InstallArtifact.
+type InstallArtifact struct {
+	ContainsSecrets bool `json:"contains_secrets"`
+
+	// Content Structured YAML configuration artifact returned once upon installation completion.
+	Content string `json:"content"`
+
+	// Filename Example: configmap.yaml
+	Filename string `json:"filename"`
+
+	// MediaType Example: application/yaml
+	MediaType string `json:"media_type"`
+}
+
 // InstallCheck defines model for InstallCheck.
 type InstallCheck struct {
-	// Code Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `bucket_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
+	// Code Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `s3_required_for_cluster`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `bucket_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
 	//
 	// Example: ok
 	Code string `json:"code"`
@@ -164,8 +226,17 @@ type InstallCompletePayload struct {
 	Admin InstallAdmin `json:"admin"`
 
 	// Database PostgreSQL connection. With `use_env` the server uses its DATABASE_URL and ignores the other fields; otherwise `host`, `database` and `user` are required.
-	Database    InstallDatabaseSettings `json:"database"`
-	Institution InstallInstitution      `json:"institution"`
+	Database InstallDatabaseSettings `json:"database"`
+
+	// DeploymentProfile Target deployment topology selected during installation. `load_balancer` and `kubernetes` require shared S3-compatible object storage and at least one trusted reverse-proxy CIDR/IP.
+	DeploymentProfile *DeploymentProfile `json:"deployment_profile,omitempty"`
+
+	// DrainDelaySeconds Seconds to pause after flipping `/readyz` to 503 on SIGTERM so load balancers drain traffic cleanly. Defaults to 0 for standalone and 5 for cluster profiles.
+	DrainDelaySeconds *int               `json:"drain_delay_seconds,omitempty"`
+	Institution       InstallInstitution `json:"institution"`
+
+	// KubernetesNamespace Target Kubernetes namespace (DNS-1123 label) used in generated ConfigMap and Secret manifests when `deployment_profile` is `kubernetes`. Defaults to `elgo-lms`.
+	KubernetesNamespace *string `json:"kubernetes_namespace,omitempty"`
 
 	// Locale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
 	Locale SiteLocale `json:"locale"`
@@ -173,6 +244,9 @@ type InstallCompletePayload struct {
 	// Redis Redis connection. With `use_env` the server uses its REDIS_URL (or REDIS_ADDR, REDIS_PASSWORD and REDIS_DB) and ignores the other fields; otherwise `addr` is required.
 	Redis   InstallRedisSettings   `json:"redis"`
 	Storage InstallStorageSettings `json:"storage"`
+
+	// TrustedProxies IP addresses or CIDR prefixes of trusted reverse proxies / load balancers. Required (at least one entry) for `load_balancer` and `kubernetes` profiles.
+	TrustedProxies *[]string `json:"trusted_proxies,omitempty"`
 }
 
 // InstallCompleteRequest defines model for InstallCompleteRequest.
@@ -184,8 +258,9 @@ type InstallCompleteRequest struct {
 
 // InstallCompleteResponse defines model for InstallCompleteResponse.
 type InstallCompleteResponse struct {
-	Admin     InstallAdminAccount `json:"admin"`
-	Installed bool                `json:"installed"`
+	Admin               InstallAdminAccount         `json:"admin"`
+	DeploymentArtifacts *InstallDeploymentArtifacts `json:"deployment_artifacts,omitempty"`
+	Installed           bool                        `json:"installed"`
 }
 
 // InstallConnectionsReport defines model for InstallConnectionsReport.
@@ -202,6 +277,9 @@ type InstallConnectionsReport struct {
 type InstallConnectionsRequest struct {
 	// Database PostgreSQL connection. With `use_env` the server uses its DATABASE_URL and ignores the other fields; otherwise `host`, `database` and `user` are required.
 	Database InstallDatabaseSettings `json:"database"`
+
+	// DeploymentProfile Target deployment topology selected during installation. `load_balancer` and `kubernetes` require shared S3-compatible object storage and at least one trusted reverse-proxy CIDR/IP.
+	DeploymentProfile *DeploymentProfile `json:"deployment_profile,omitempty"`
 
 	// Redis Redis connection. With `use_env` the server uses its REDIS_URL (or REDIS_ADDR, REDIS_PASSWORD and REDIS_DB) and ignores the other fields; otherwise `addr` is required.
 	Redis   InstallRedisSettings   `json:"redis"`
@@ -244,6 +322,16 @@ type InstallDatabaseSettings struct {
 	User *string `json:"user,omitempty"`
 }
 
+// InstallDeploymentArtifacts defines model for InstallDeploymentArtifacts.
+type InstallDeploymentArtifacts struct {
+	// ConfigWritten Whether `elgo.yaml` was persisted on this instance's local filesystem.
+	ConfigWritten bool              `json:"config_written"`
+	Files         []InstallArtifact `json:"files"`
+
+	// Profile Target deployment topology selected during installation. `load_balancer` and `kubernetes` require shared S3-compatible object storage and at least one trusted reverse-proxy CIDR/IP.
+	Profile DeploymentProfile `json:"profile"`
+}
+
 // InstallEnvHints Whether the environment of the server already sets a connection. Only the presence is reported, never a value.
 type InstallEnvHints struct {
 	// HasDatabaseUrl DATABASE_URL is set.
@@ -251,6 +339,27 @@ type InstallEnvHints struct {
 
 	// HasRedisUrl REDIS_URL or REDIS_ADDR is set.
 	HasRedisUrl bool `json:"has_redis_url"`
+}
+
+// InstallHostProfile Read-only hardware and runtime snapshot of the host running Setup Mode, used to estimate single-node exam capacity and guide deployment profile selection.
+type InstallHostProfile struct {
+	// Arch Target CPU architecture (`runtime.GOARCH`).
+	Arch string `json:"arch"`
+
+	// CpuCores Effective CPU cores available to this process (cgroup-aware in Linux containers).
+	CpuCores int `json:"cpu_cores"`
+
+	// DiskFreeBytes Available free disk space in bytes on the working/upload filesystem, or 0 if undetectable.
+	DiskFreeBytes int64 `json:"disk_free_bytes"`
+
+	// MemoryBytes Total physical or container-limited memory in bytes, or 0 if undetectable.
+	MemoryBytes int64 `json:"memory_bytes"`
+
+	// Os Target operating system (`runtime.GOOS`).
+	Os string `json:"os"`
+
+	// Runtime Detected execution environment of the serving node.
+	Runtime ClusterRuntime `json:"runtime"`
 }
 
 // InstallInstitution defines model for InstallInstitution.
@@ -385,6 +494,9 @@ type ServerInterface interface {
 	// CompleteInstall Install the application
 	// (POST /api/v1/install/complete)
 	CompleteInstall(w http.ResponseWriter, r *http.Request)
+	// GetInstallHostProfile Inspect current server resources and runtime
+	// (GET /api/v1/install/host-profile)
+	GetInstallHostProfile(w http.ResponseWriter, r *http.Request)
 	// GetInstallStatus Report whether the installation is still pending
 	// (GET /api/v1/install/status)
 	GetInstallStatus(w http.ResponseWriter, r *http.Request)
@@ -402,6 +514,12 @@ type Unimplemented struct{}
 // CompleteInstall Install the application
 // (POST /api/v1/install/complete)
 func (_ Unimplemented) CompleteInstall(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetInstallHostProfile Inspect current server resources and runtime
+// (GET /api/v1/install/host-profile)
+func (_ Unimplemented) GetInstallHostProfile(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -437,6 +555,20 @@ func (siw *ServerInterfaceWrapper) CompleteInstall(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CompleteInstall(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInstallHostProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetInstallHostProfile(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstallHostProfile(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -609,6 +741,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/install/verify-token", wrapper.VerifySetupToken)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/install/host-profile", wrapper.GetInstallHostProfile)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/install/test-connections", wrapper.TestInstallConnections)
 	})
 	r.Group(func(r chi.Router) {
@@ -746,6 +881,93 @@ type CompleteInstalldefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CompleteInstalldefaultApplicationProblemPlusJSONResponse) VisitCompleteInstallResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstallHostProfileRequestObject struct {
+}
+
+type GetInstallHostProfileResponseObject interface {
+	VisitGetInstallHostProfileResponse(w http.ResponseWriter) error
+}
+
+type GetInstallHostProfile200JSONResponse InstallHostProfile
+
+func (response GetInstallHostProfile200JSONResponse) VisitGetInstallHostProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstallHostProfile401ApplicationProblemPlusJSONResponse struct {
+	InvalidSetupTokenApplicationProblemPlusJSONResponse
+}
+
+func (response GetInstallHostProfile401ApplicationProblemPlusJSONResponse) VisitGetInstallHostProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidSetupTokenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstallHostProfile404Response struct {
+}
+
+func (response GetInstallHostProfile404Response) VisitGetInstallHostProfileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type GetInstallHostProfile429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetInstallHostProfile429ApplicationProblemPlusJSONResponse) VisitGetInstallHostProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstallHostProfiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetInstallHostProfiledefaultApplicationProblemPlusJSONResponse) VisitGetInstallHostProfileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -966,6 +1188,9 @@ type StrictServerInterface interface {
 	// CompleteInstall Install the application
 	// (POST /api/v1/install/complete)
 	CompleteInstall(ctx context.Context, request CompleteInstallRequestObject) (CompleteInstallResponseObject, error)
+	// GetInstallHostProfile Inspect current server resources and runtime
+	// (GET /api/v1/install/host-profile)
+	GetInstallHostProfile(ctx context.Context, request GetInstallHostProfileRequestObject) (GetInstallHostProfileResponseObject, error)
 	// GetInstallStatus Report whether the installation is still pending
 	// (GET /api/v1/install/status)
 	GetInstallStatus(ctx context.Context, request GetInstallStatusRequestObject) (GetInstallStatusResponseObject, error)
@@ -1043,6 +1268,30 @@ func (sh *strictHandler) CompleteInstall(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CompleteInstallResponseObject); ok {
 		if err := validResponse.VisitCompleteInstallResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInstallHostProfile operation middleware
+func (sh *strictHandler) GetInstallHostProfile(w http.ResponseWriter, r *http.Request) {
+	var request GetInstallHostProfileRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInstallHostProfile(ctx, request.(GetInstallHostProfileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInstallHostProfile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInstallHostProfileResponseObject); ok {
+		if err := validResponse.VisitGetInstallHostProfileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

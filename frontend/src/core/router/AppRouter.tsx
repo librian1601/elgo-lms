@@ -144,9 +144,29 @@ const QuestionFormPage = lazy(async () => {
   return { default: module.QuestionFormPage }
 })
 
+const QuestionCategoryFormPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/QuestionCategoryFormPage.tsx')
+  return { default: module.QuestionCategoryFormPage }
+})
+
+const QuestionImportPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/QuestionImportPage.tsx')
+  return { default: module.QuestionImportPage }
+})
+
+const QuestionExportPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/QuestionExportPage.tsx')
+  return { default: module.QuestionExportPage }
+})
+
 const AttemptReviewPage = lazy(async () => {
   const module = await import('../../features/quizzes/pages/AttemptReviewPage.tsx')
   return { default: module.AttemptReviewPage }
+})
+
+const QuizProctoringPage = lazy(async () => {
+  const module = await import('../../features/quizzes/proctoring/QuizProctoringPage.tsx')
+  return { default: module.QuizProctoringPage }
 })
 
 const GradebookSettingsPage = lazy(async () => {
@@ -577,12 +597,52 @@ const router = createBrowserRouter(
               </Suspense>
             }
           />
+          <Route
+            path="/courses/:courseId/questions/import"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionImportPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/questions/export"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionExportPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/question-categories/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionCategoryFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/question-categories/:categoryId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <QuestionCategoryFormPage />
+              </Suspense>
+            }
+          />
           {/* Inside the shell, unlike the exam runner one level up */}
           <Route
             path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId/review"
             element={
               <Suspense fallback={<FormFallback />}>
                 <AttemptReviewPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/quizzes/:quizId/proctor"
+            element={
+              <Suspense fallback={<WorkspaceFallback labelKey="quiz.proctor.loading" />}>
+                <QuizProctoringPage />
               </Suspense>
             }
           />

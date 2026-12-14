@@ -464,3 +464,13 @@ func (s queries) GetCourseMediaByFilename(ctx context.Context, filename string) 
 	row, err := s.q.GetCourseMediaByFilename(ctx, filename)
 	return CourseMedia(row), translate("GetCourseMediaByFilename", err)
 }
+
+// ReferencedStorageKeys implements worker.KeyReporter for file resources,
+// folder files, and inline course media.
+func (s queries) ReferencedStorageKeys(ctx context.Context) ([]string, error) {
+	keys, err := s.q.ListReferencedActivityStorageKeys(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("activity.ReferencedStorageKeys: %w", err)
+	}
+	return keys, nil
+}

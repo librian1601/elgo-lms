@@ -1,0 +1,52 @@
+# Run once before rolling out a new image version so concurrent application
+# replicas never race SQL schema migrations:
+#   kubectl apply -f deploy/k8s/migration-job.yaml
+#   kubectl -n elgo-lms wait --for=condition=complete job/elgo-lms-migrate --timeout=180s
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: elgo-lms-migrate
+  namespace: elgo-lms
+  labels:
+    app.kubernetes.io/name: elgo-lms
+    app.kubernetes.io/component: migration
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: elgo-lms
+        app.kubernetes.io/component: migration
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ghcr.io/librian1601/elgo-lms:v1.6.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - migrate
+            - up
+          envFrom:
+            - secretRef:
+                name: elgo-lms-secrets
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

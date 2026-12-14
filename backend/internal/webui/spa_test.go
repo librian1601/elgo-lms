@@ -173,6 +173,7 @@ func TestWrapKeepsAPIPaths(t *testing.T) {
 	for _, target := range []string{
 		"/api/v1/install/status", "/api/v1/install/complete", "/api", "/api/", "/api/v2/anything",
 		"/ws", "/ws/quiz-attempts/1", "/install/../api/v1/install/status",
+		"/healthz", "/readyz", "/metrics",
 	} {
 		rec := serve(t, h, http.MethodGet, target, nil)
 		if rec.Code != http.StatusNotFound {

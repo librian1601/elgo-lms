@@ -87,6 +87,33 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
 
+  /api/v1/admin/cluster:
+    get:
+      tags:
+        - System
+      operationId: getClusterStatus
+      summary: Live cluster topology and HA readiness
+      description: >-
+        Returns read-only multi-node cluster visibility from Redis node
+        heartbeats (`elgo:cluster:nodes:<node_id>`), automatic runtime
+        detection (`kubernetes`, `container`, `bare_metal`), and an automated
+        high-availability readiness checklist. Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Cluster topology and HA readiness audit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClusterStatusResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/auth/login:
     post:
       tags:
@@ -363,6 +390,41 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UserImportExecuteResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/import/async:
+    post:
+      tags:
+        - Users
+      operationId: importUsersAsync
+      summary: Enqueue a CSV bulk user import on the Redis background worker
+      description: >-
+        Requires `user:manage`. Encrypts the uploaded CSV ephemerally in Redis
+        (never persisting plaintext passwords in `background_jobs.payload`) and
+        enqueues a durable background job, returning `202 Accepted` with the
+        `job_id` for polling via `GET /api/v1/jobs/{jobId}`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UserImportUploadRequest"
+      responses:
+        "202":
+          description: Bulk import queued for asynchronous execution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AsyncJobAcceptedResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -3407,6 +3469,379 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/question-categories:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Questions
+      operationId: listQuestionCategories
+      summary: List question bank categories of a course
+      description: >-
+        Requires `quiz:manage` on the course. Automatically ensures a Default
+        root category exists and returns all live categories with direct
+        question counts.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Question categories of the course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionCategoryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Questions
+      operationId: createQuestionCategory
+      summary: Create a question bank category
+      description: Requires `quiz:manage` on the course.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateQuestionCategoryRequest"
+      responses:
+        "201":
+          description: Question category created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionCategory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/question-categories/{categoryId}:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Questions
+      operationId: updateQuestionCategory
+      summary: Update a question bank category
+      description: >-
+        Requires `quiz:manage` on the course. Enforces same-course parentage,
+        tree depth limits, and cycle prevention.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateQuestionCategoryRequest"
+      responses:
+        "200":
+          description: Question category updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionCategory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Questions
+      operationId: deleteQuestionCategory
+      summary: Delete a question bank category without deleting questions
+      description: >-
+        Requires `quiz:manage` on the course. Refuses deleting the Default
+        category. If the category still contains questions or active
+        subcategories, `move_to_category_id` is required so its questions and
+        child categories are migrated atomically before deletion.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: move_to_category_id
+          in: query
+          required: false
+          description: Target category within the same course to receive existing questions and child categories.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Question category deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/questions/import/preview:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Questions
+      operationId: previewQuestionImport
+      summary: Preview a multi-format question bank import (dry-run)
+      description: >-
+        Requires `quiz:manage` on the course. Parses and sanitizes the uploaded
+        question file (up to 5 MiB and 500 items) in `aiken`, `blackboard`,
+        `gift`, `elgo_xml` (with Moodle XML compatibility), or `missing_word`
+        format without writing anything to the database.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/QuestionImportUploadRequest"
+      responses:
+        "200":
+          description: Dry-run preview report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionImportPreviewResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/questions/import:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Questions
+      operationId: importQuestions
+      summary: Execute a multi-format question bank import
+      description: >-
+        Requires `quiz:manage` on the course. Statelessly re-parses, sanitizes,
+        and validates the uploaded file, optionally creating categories declared
+        in the file when `use_file_categories=true`, and inserts all valid
+        questions atomically.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/QuestionImportUploadRequest"
+      responses:
+        "200":
+          description: Import execution report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionImportExecuteResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/questions/export:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Questions
+      operationId: exportQuestions
+      summary: Export course question bank in a selected format
+      description: >-
+        Requires `quiz:manage` on the course. Exports questions in `aiken`
+        (single-answer MCQ only; non-MCQ items skipped), `gift`, `elgo_xml`,
+        or print-ready `xhtml` (with optional answer key).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: Export format (`aiken`, `gift`, `elgo_xml`, or `xhtml`). Required at runtime.
+          schema:
+            $ref: "#/components/schemas/QuestionExportFormat"
+        - name: category_id
+          in: query
+          required: false
+          description: Optional category scope within the course.
+          schema:
+            type: string
+            format: uuid
+        - name: include_subcategories
+          in: query
+          required: false
+          description: Include descendant categories when `category_id` is set.
+          schema:
+            type: boolean
+            default: false
+        - name: include_answers
+          in: query
+          required: false
+          description: Include correct answers, rubrics, and explanations (applies to `xhtml`).
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Exported question bank file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+            X-Export-Exported-Count:
+              schema:
+                type: string
+            X-Export-Skipped-Count:
+              schema:
+                type: string
+          content:
+            text/plain; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+            application/xml; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+            application/xhtml+xml; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/questions/move:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Questions
+      operationId: moveQuestions
+      summary: Move questions to another category in bulk
+      description: >-
+        Requires `quiz:manage` on the course. Atomically validates that every
+        question and the target category belong to the course and are active.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveQuestionsRequest"
+      responses:
+        "200":
+          description: Questions moved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MoveQuestionsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{courseId}/questions:
     parameters:
       - name: courseId
@@ -3447,6 +3882,20 @@ paths:
           schema:
             type: string
             maxLength: 200
+        - name: category_id
+          in: query
+          required: false
+          description: Filter questions belonging to this category in the course.
+          schema:
+            type: string
+            format: uuid
+        - name: include_subcategories
+          in: query
+          required: false
+          description: When true alongside `category_id`, includes questions from all descendant categories.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: A page of questions
@@ -4101,6 +4550,183 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RealtimeTicket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{quizId}/proctor:
+    parameters:
+      - name: quizId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Quiz proctoring
+      operationId: getQuizProctorSnapshot
+      summary: Snapshot live exam proctoring status for a quiz
+      description: >-
+        Requires `quiz:proctor` on the activity. Returns every attempt of the quiz
+        with live Redis-backed presence (`online`/`offline`, tab visibility,
+        disconnect count), answered progress (never answer content or keys),
+        aggregate counters, and recent proctor audit actions.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Live proctoring snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizProctorSnapshot"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{quizId}/proctor/ws-ticket:
+    parameters:
+      - name: quizId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz proctoring
+      operationId: issueQuizProctorTicket
+      summary: Get a single-use WebSocket ticket for the live proctoring room
+      description: >-
+        Requires `quiz:proctor` on the activity. Opens `/api/v1/ws/quizzes/{quizId}/proctor`
+        in a dedicated proctor room that students cannot join.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: A single-use proctor WebSocket ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeTicket"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/force-submit:
+    parameters:
+      - name: quizId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz proctoring
+      operationId: proctorForceSubmitAttempt
+      summary: Force-submit one active exam attempt with audit logging
+      description: >-
+        Requires `quiz:proctor` on the activity. Atomically closes and auto-grades
+        an in-progress attempt, logs a `quiz_proctor_actions` audit record, and
+        broadcasts `exam.force_submit` to the learner's active WebSocket tabs.
+        Returns 409 (`attempt_closed`) if the attempt is no longer in progress.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProctorForceSubmitRequest"
+      responses:
+        "200":
+          description: Attempt force-submitted and audited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProctorActionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/extend-time:
+    parameters:
+      - name: quizId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz proctoring
+      operationId: proctorExtendAttemptTime
+      summary: Extend the deadline of one active exam attempt
+      description: >-
+        Requires `quiz:proctor` on the activity. Atomically extends `deadline_at`
+        by `extend_minutes` (1..120), logs a `quiz_proctor_actions` audit record,
+        and broadcasts `timer.sync` to the learner's active WebSocket tabs.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProctorExtendTimeRequest"
+      responses:
+        "200":
+          description: Attempt deadline extended and audited
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProctorActionResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -4863,6 +5489,38 @@ paths:
                 $ref: "#/components/schemas/SetupTokenVerification"
         "401":
           $ref: "#/components/responses/InvalidSetupToken"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/install/host-profile:
+    get:
+      tags:
+        - Installer
+      operationId: getInstallHostProfile
+      summary: Inspect current server resources and runtime
+      description: >-
+        Returns a read-only hardware and execution environment snapshot of the
+        host running Setup Mode (CPU cores, total memory, free disk space on the
+        working filesystem, detected runtime, OS, and architecture) so the
+        installer can recommend an appropriate deployment profile. Requires a
+        valid `X-Setup-Token`, never executes external shell commands, responds
+        with `Cache-Control: no-store`, and returns 404 after installation
+        switches the server to Live Mode.
+      security:
+        - setupToken: []
+      responses:
+        "200":
+          description: Current host resource and runtime snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstallHostProfile"
+        "401":
+          $ref: "#/components/responses/InvalidSetupToken"
+        "404":
+          description: The server is installed (Live Mode), so the installer is gone
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -6341,6 +6999,309 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/jobs/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Jobs
+      operationId: getBackgroundJob
+      summary: Poll status and result of a background job
+      description: >-
+        Readable only by the user who created the job (`created_by`) or a user
+        holding `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Background job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackgroundJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/jobs:
+    get:
+      tags:
+        - Jobs
+      operationId: listBackgroundJobs
+      summary: List background jobs and queue counts
+      description: Requires `system:manage`. Returns paginated jobs and aggregate status counts.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/BackgroundJobStatus"
+        - name: job_type
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Paginated background jobs and status summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackgroundJobList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{activityId}/completion-rule:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Completion
+      operationId: setActivityCompletionRule
+      summary: Configure completion tracking rules for an activity
+      description: Requires `activity:manage` on the activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetActivityCompletionRuleRequest"
+      responses:
+        "200":
+          description: Updated completion rule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityCompletionRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{activityId}/prerequisites:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Completion
+      operationId: setActivityPrerequisites
+      summary: Set prerequisite activities required before accessing this activity
+      description: >-
+        Requires `activity:manage` on the activity. Rejects cross-course
+        references and direct or transitive dependency cycles (`409 prerequisite_cycle`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetActivityPrerequisitesRequest"
+      responses:
+        "200":
+          description: Updated prerequisite list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityPrerequisitesResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{activityId}/completion:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Completion
+      operationId: setManualActivityCompletion
+      summary: Manually toggle completion state for an activity
+      description: >-
+        Allowed for enrolled participants when the course enables completion
+        tracking, the activity rule mode is `manual`, and prerequisites are met.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetManualCompletionRequest"
+      responses:
+        "200":
+          description: Updated activity completion state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityCompletionState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/activities/{activityId}/view:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Completion
+      operationId: recordActivityView
+      summary: Record that the caller viewed an activity
+      description: >-
+        Enforces activity visibility and prerequisites (`403 prerequisite_not_met`).
+        When completion tracking is enabled and the rule is `auto` with
+        `require_view`, updates the caller's completion state idempotently.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current activity completion state for the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActivityCompletionState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/completion:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Completion
+      operationId: getCourseCompletion
+      summary: Get course completion progress, rules, and prerequisite lock states
+      description: >-
+        Available to course participants and instructors. Returns each visible
+        activity's completion rule, caller status, prerequisites, lock status,
+        unmet prerequisites, and overall progress percentage.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Course completion summary for the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseCompletionSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/completion/report:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Completion
+      operationId: getCourseCompletionReport
+      summary: Get course completion progress matrix for all enrolled students
+      description: Requires `activity:manage` on the course. Respects user `email_visibility`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Completion progress matrix
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseCompletionReport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -6519,6 +7480,135 @@ components:
           format: date-time
           description: Server UTC timestamp in RFC 3339 format.
           example: "2026-12-06T15:00:00Z"
+
+    ClusterRuntime:
+      type: string
+      enum:
+        - kubernetes
+        - container
+        - bare_metal
+      description: Detected execution environment of the serving node.
+
+    ClusterNodeStatus:
+      type: string
+      enum:
+        - ready
+        - draining
+      description: Operational traffic readiness state of a cluster node.
+
+    ClusterCheckStatus:
+      type: string
+      enum:
+        - pass
+        - warn
+        - fail
+      description: Outcome of an automated HA readiness check.
+
+    ClusterWebSocketCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - total
+        - quiz
+        - forum
+        - proctor
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        quiz:
+          type: integer
+          minimum: 0
+        forum:
+          type: integer
+          minimum: 0
+        proctor:
+          type: integer
+          minimum: 0
+
+    ClusterNode:
+      type: object
+      additionalProperties: false
+      required:
+        - node_id
+        - version
+        - started_at
+        - uptime_seconds
+        - status
+        - ws_connections
+        - last_seen_at
+      properties:
+        node_id:
+          type: string
+        pod_name:
+          type: string
+        pod_namespace:
+          type: string
+        version:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        uptime_seconds:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          $ref: "#/components/schemas/ClusterNodeStatus"
+        ws_connections:
+          $ref: "#/components/schemas/ClusterWebSocketCounts"
+        last_seen_at:
+          type: string
+          format: date-time
+
+    ClusterHACheck:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - status
+        - detail
+      properties:
+        key:
+          type: string
+          enum:
+            - storage_driver
+            - trusted_proxies
+            - redis_pubsub
+            - background_worker
+            - config_source
+        status:
+          $ref: "#/components/schemas/ClusterCheckStatus"
+        detail:
+          type: string
+        value:
+          type: string
+
+    ClusterStatusResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - serving_node_id
+        - runtime
+        - checked_at
+        - nodes
+        - ha_checks
+      properties:
+        serving_node_id:
+          type: string
+        runtime:
+          $ref: "#/components/schemas/ClusterRuntime"
+        checked_at:
+          type: string
+          format: date-time
+        nodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClusterNode"
+        ha_checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClusterHACheck"
 
     ProblemDetail:
       type: object
@@ -10428,9 +11518,333 @@ components:
         guidance:
           type: string
           maxLength: 20000
+          description: Optional rich-text HTML or plain text guidance shown to students on essay questions (sanitized server-side).
         rubric:
           type: string
           maxLength: 20000
+          description: Optional rich-text HTML or plain text grading rubric shown to graders on essay questions (sanitized server-side).
+        explanation:
+          type: string
+          maxLength: 20000
+          description: Optional rich-text HTML feedback/explanation shown after results are revealed (sanitized server-side).
+
+    QuestionCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - name
+        - description
+        - position
+        - is_default
+        - question_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        parent_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          description: Sanitized HTML description.
+        position:
+          type: integer
+        is_default:
+          type: boolean
+        question_count:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    QuestionCategoryList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionCategory"
+
+    CreateQuestionCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 20000
+        position:
+          type: integer
+          minimum: 0
+
+    UpdateQuestionCategoryRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: null moves the category to the top level.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 20000
+        position:
+          type: integer
+          minimum: 0
+
+    MoveQuestionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - question_ids
+        - target_category_id
+      properties:
+        question_ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        target_category_id:
+          type: string
+          format: uuid
+
+    MoveQuestionsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - moved_count
+        - target_category_id
+      properties:
+        moved_count:
+          type: integer
+          format: int64
+        target_category_id:
+          type: string
+          format: uuid
+
+    QuestionImportFormat:
+      type: string
+      enum:
+        - aiken
+        - blackboard
+        - gift
+        - elgo_xml
+        - missing_word
+      x-enum-varnames:
+        - QuestionImportFormatAiken
+        - QuestionImportFormatBlackboard
+        - QuestionImportFormatGift
+        - QuestionImportFormatElgoXml
+        - QuestionImportFormatMissingWord
+
+    QuestionExportFormat:
+      type: string
+      enum:
+        - aiken
+        - gift
+        - elgo_xml
+        - xhtml
+      x-enum-varnames:
+        - QuestionExportFormatAiken
+        - QuestionExportFormatGift
+        - QuestionExportFormatElgoXml
+        - QuestionExportFormatXhtml
+
+    QuestionImportUploadRequest:
+      type: object
+      required:
+        - file
+        - format
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Uploaded question file (max 5 MiB, max 500 items).
+        format:
+          $ref: "#/components/schemas/QuestionImportFormat"
+        category_id:
+          type: string
+          format: uuid
+          description: Optional destination category ID (defaults to course Default category).
+        use_file_categories:
+          type: boolean
+          default: false
+          description: When true, categories declared inside GIFT or ELGO/Moodle XML files are resolved or created under the chosen category.
+
+    QuestionImportPreviewStatus:
+      type: string
+      enum:
+        - valid
+        - warning
+        - error
+      x-enum-varnames:
+        - QuestionImportPreviewValid
+        - QuestionImportPreviewWarning
+        - QuestionImportPreviewError
+
+    QuestionImportPreviewItem:
+      type: object
+      additionalProperties: false
+      required:
+        - item_number
+        - kind
+        - prompt_preview
+        - target_category
+        - status
+        - messages
+      properties:
+        item_number:
+          type: integer
+        kind:
+          type: string
+        prompt_preview:
+          type: string
+        target_category:
+          type: string
+        status:
+          $ref: "#/components/schemas/QuestionImportPreviewStatus"
+        error_code:
+          type: string
+        messages:
+          type: array
+          items:
+            type: string
+
+    QuestionImportPreviewResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - format
+        - total_items
+        - valid_items
+        - warning_items
+        - error_items
+        - categories_to_create
+        - items
+      properties:
+        format:
+          $ref: "#/components/schemas/QuestionImportFormat"
+        total_items:
+          type: integer
+        valid_items:
+          type: integer
+        warning_items:
+          type: integer
+        error_items:
+          type: integer
+        categories_to_create:
+          type: array
+          items:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionImportPreviewItem"
+
+    QuestionImportExecuteStatus:
+      type: string
+      enum:
+        - created
+        - skipped
+        - failed
+      x-enum-varnames:
+        - QuestionImportExecuteCreated
+        - QuestionImportExecuteSkipped
+        - QuestionImportExecuteFailed
+
+    QuestionImportExecuteItem:
+      type: object
+      additionalProperties: false
+      required:
+        - item_number
+        - kind
+        - prompt_preview
+        - target_category
+        - status
+        - messages
+      properties:
+        item_number:
+          type: integer
+        kind:
+          type: string
+        prompt_preview:
+          type: string
+        target_category:
+          type: string
+        status:
+          $ref: "#/components/schemas/QuestionImportExecuteStatus"
+        question_id:
+          type: string
+          format: uuid
+        error_code:
+          type: string
+        messages:
+          type: array
+          items:
+            type: string
+
+    QuestionImportExecuteResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - format
+        - total_items
+        - created_count
+        - skipped_count
+        - failed_count
+        - created_categories
+        - items
+      properties:
+        format:
+          $ref: "#/components/schemas/QuestionImportFormat"
+        total_items:
+          type: integer
+        created_count:
+          type: integer
+        skipped_count:
+          type: integer
+        failed_count:
+          type: integer
+        created_categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionCategory"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionImportExecuteItem"
 
     Question:
       type: object
@@ -10453,11 +11867,14 @@ components:
         course_id:
           type: string
           format: uuid
+        category_id:
+          type: string
+          format: uuid
         kind:
           $ref: "#/components/schemas/QuestionKind"
         prompt:
           type: string
-          description: Untrusted markdown. Sanitize before rendering.
+          description: Sanitized HTML (or legacy plain text / markdown). Sanitize before rendering.
         payload:
           $ref: "#/components/schemas/QuestionPayload"
         default_points:
@@ -10506,6 +11923,10 @@ components:
         - prompt
         - payload
       properties:
+        category_id:
+          type: string
+          format: uuid
+          description: Target category within the course. Defaults to the course's Default category when omitted.
         kind:
           $ref: "#/components/schemas/QuestionKind"
         prompt:
@@ -10532,6 +11953,9 @@ components:
       additionalProperties: false
       description: Omitted fields are left unchanged.
       properties:
+        category_id:
+          type: string
+          format: uuid
         prompt:
           type: string
           minLength: 1
@@ -11849,6 +13273,44 @@ components:
         valid:
           type: boolean
 
+    InstallHostProfile:
+      type: object
+      additionalProperties: false
+      description: >-
+        Read-only hardware and runtime snapshot of the host running Setup Mode,
+        used to estimate single-node exam capacity and guide deployment profile
+        selection.
+      required:
+        - cpu_cores
+        - memory_bytes
+        - disk_free_bytes
+        - runtime
+        - os
+        - arch
+      properties:
+        cpu_cores:
+          type: integer
+          minimum: 1
+          description: Effective CPU cores available to this process (cgroup-aware in Linux containers).
+        memory_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Total physical or container-limited memory in bytes, or 0 if undetectable.
+        disk_free_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Available free disk space in bytes on the working/upload filesystem, or 0 if undetectable.
+        runtime:
+          $ref: "#/components/schemas/ClusterRuntime"
+        os:
+          type: string
+          description: Target operating system (`runtime.GOOS`).
+        arch:
+          type: string
+          description: Target CPU architecture (`runtime.GOARCH`).
+
     InstallSslMode:
       type: string
       enum:
@@ -11997,6 +13459,18 @@ components:
           $ref: "#/components/schemas/InstallS3Settings"
           description: Required when `driver` is `s3`.
 
+    DeploymentProfile:
+      type: string
+      enum:
+        - standalone
+        - load_balancer
+        - kubernetes
+      default: standalone
+      description: >-
+        Target deployment topology selected during installation. `load_balancer`
+        and `kubernetes` require shared S3-compatible object storage and at
+        least one trusted reverse-proxy CIDR/IP.
+
     InstallConnectionsRequest:
       type: object
       additionalProperties: false
@@ -12005,6 +13479,8 @@ components:
         - redis
         - storage
       properties:
+        deployment_profile:
+          $ref: "#/components/schemas/DeploymentProfile"
         database:
           $ref: "#/components/schemas/InstallDatabaseSettings"
         redis:
@@ -12036,10 +13512,10 @@ components:
           type: string
           description: >-
             Machine-readable result for localized messages: `ok`,
-            `env_missing`, `invalid_settings`, `unreachable`, `timeout`,
-            `auth_failed`, `database_missing`, `bucket_missing`,
-            `unsupported_version`, `already_installed`, `not_writable`,
-            `unsupported_driver` or `failed`.
+            `env_missing`, `invalid_settings`, `s3_required_for_cluster`,
+            `unreachable`, `timeout`, `auth_failed`, `database_missing`,
+            `bucket_missing`, `unsupported_version`, `already_installed`,
+            `not_writable`, `unsupported_driver` or `failed`.
           example: ok
         message:
           type: string
@@ -12156,6 +13632,32 @@ components:
       properties:
         locale:
           $ref: "#/components/schemas/SiteLocale"
+        deployment_profile:
+          $ref: "#/components/schemas/DeploymentProfile"
+        trusted_proxies:
+          type: array
+          maxItems: 64
+          description: >-
+            IP addresses or CIDR prefixes of trusted reverse proxies / load
+            balancers. Required (at least one entry) for `load_balancer` and
+            `kubernetes` profiles.
+          items:
+            type: string
+        drain_delay_seconds:
+          type: integer
+          minimum: 0
+          maximum: 60
+          description: >-
+            Seconds to pause after flipping `/readyz` to 503 on SIGTERM so
+            load balancers drain traffic cleanly. Defaults to 0 for standalone
+            and 5 for cluster profiles.
+        kubernetes_namespace:
+          type: string
+          maxLength: 63
+          description: >-
+            Target Kubernetes namespace (DNS-1123 label) used in generated
+            ConfigMap and Secret manifests when `deployment_profile` is
+            `kubernetes`. Defaults to `elgo-lms`.
         database:
           $ref: "#/components/schemas/InstallDatabaseSettings"
         redis:
@@ -12179,6 +13681,45 @@ components:
           format: binary
           description: Optional PNG, JPEG or WebP institution logo, at most 2 MiB.
 
+    InstallArtifact:
+      type: object
+      additionalProperties: false
+      required:
+        - filename
+        - media_type
+        - contains_secrets
+        - content
+      properties:
+        filename:
+          type: string
+          example: configmap.yaml
+        media_type:
+          type: string
+          example: application/yaml
+        contains_secrets:
+          type: boolean
+        content:
+          type: string
+          description: Structured YAML configuration artifact returned once upon installation completion.
+
+    InstallDeploymentArtifacts:
+      type: object
+      additionalProperties: false
+      required:
+        - profile
+        - config_written
+        - files
+      properties:
+        profile:
+          $ref: "#/components/schemas/DeploymentProfile"
+        config_written:
+          type: boolean
+          description: Whether `elgo.yaml` was persisted on this instance's local filesystem.
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/InstallArtifact"
+
     InstallCompleteResponse:
       type: object
       additionalProperties: false
@@ -12190,6 +13731,8 @@ components:
           type: boolean
         admin:
           $ref: "#/components/schemas/InstallAdminAccount"
+        deployment_artifacts:
+          $ref: "#/components/schemas/InstallDeploymentArtifacts"
 
     InstallAdminAccount:
       type: object
@@ -12206,3 +13749,626 @@ components:
           type: string
         username:
           type: string
+
+    BackgroundJobStatus:
+      type: string
+      enum:
+        - queued
+        - running
+        - completed
+        - failed
+      x-enum-varnames:
+        - BackgroundJobStatusQueued
+        - BackgroundJobStatusRunning
+        - BackgroundJobStatusCompleted
+        - BackgroundJobStatusFailed
+
+    AsyncJobAcceptedResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - job_id
+        - job_type
+        - status
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        job_type:
+          type: string
+        status:
+          $ref: "#/components/schemas/BackgroundJobStatus"
+
+    BackgroundJob:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - job_type
+        - status
+        - attempts
+        - max_attempts
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        job_type:
+          type: string
+        status:
+          $ref: "#/components/schemas/BackgroundJobStatus"
+        result:
+          type: object
+          additionalProperties: true
+        error_message:
+          type: string
+        attempts:
+          type: integer
+        max_attempts:
+          type: integer
+        created_by:
+          type: string
+          format: uuid
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    BackgroundJobCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - queued
+        - running
+        - completed
+        - failed
+      properties:
+        queued:
+          type: integer
+          format: int64
+        running:
+          type: integer
+          format: int64
+        completed:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+
+    BackgroundJobList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - counts
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BackgroundJob"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+        counts:
+          $ref: "#/components/schemas/BackgroundJobCounts"
+
+    CompletionRuleMode:
+      type: string
+      enum:
+        - none
+        - manual
+        - auto
+      x-enum-varnames:
+        - CompletionRuleModeNone
+        - CompletionRuleModeManual
+        - CompletionRuleModeAuto
+
+    CompletionStatus:
+      type: string
+      enum:
+        - incomplete
+        - completed
+      x-enum-varnames:
+        - CompletionStatusIncomplete
+        - CompletionStatusCompleted
+
+    CompletionSource:
+      type: string
+      enum:
+        - manual
+        - auto
+      x-enum-varnames:
+        - CompletionSourceManual
+        - CompletionSourceAuto
+
+    ActivityCompletionRule:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - mode
+        - require_view
+        - require_submit
+        - require_grade
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        mode:
+          $ref: "#/components/schemas/CompletionRuleMode"
+        require_view:
+          type: boolean
+        require_submit:
+          type: boolean
+        require_grade:
+          type: boolean
+        min_grade_percent:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          maximum: 100
+
+    SetActivityCompletionRuleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - mode
+      properties:
+        mode:
+          $ref: "#/components/schemas/CompletionRuleMode"
+        require_view:
+          type: boolean
+        require_submit:
+          type: boolean
+        require_grade:
+          type: boolean
+        min_grade_percent:
+          type: number
+          format: double
+          nullable: true
+          minimum: 0
+          maximum: 100
+
+    SetActivityPrerequisitesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - prerequisite_activity_ids
+      properties:
+        prerequisite_activity_ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+
+    ActivityPrerequisitesResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - prerequisite_activity_ids
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        prerequisite_activity_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    SetManualCompletionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          $ref: "#/components/schemas/CompletionStatus"
+
+    ActivityCompletionState:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - status
+        - source
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/CompletionStatus"
+        source:
+          $ref: "#/components/schemas/CompletionSource"
+        completed_at:
+          type: string
+          format: date-time
+
+    PrerequisiteSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - kind
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        kind:
+          type: string
+
+    CourseActivityCompletion:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - rule
+        - status
+        - source
+        - locked
+        - prerequisite_ids
+        - unmet_prerequisites
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        rule:
+          $ref: "#/components/schemas/ActivityCompletionRule"
+        status:
+          $ref: "#/components/schemas/CompletionStatus"
+        source:
+          $ref: "#/components/schemas/CompletionSource"
+        completed_at:
+          type: string
+          format: date-time
+        locked:
+          type: boolean
+        prerequisite_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unmet_prerequisites:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrerequisiteSummary"
+
+    CourseCompletionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - course_id
+        - completion_enabled
+        - show_completion_conditions
+        - tracked_count
+        - completed_count
+        - progress_percent
+        - activities
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        completion_enabled:
+          type: boolean
+        show_completion_conditions:
+          type: boolean
+        tracked_count:
+          type: integer
+        completed_count:
+          type: integer
+        progress_percent:
+          type: number
+          format: double
+        activities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourseActivityCompletion"
+
+    CompletionReportActivity:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - kind
+        - mode
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        kind:
+          type: string
+        mode:
+          $ref: "#/components/schemas/CompletionRuleMode"
+
+    CompletionReportStudentRow:
+      type: object
+      additionalProperties: false
+      required:
+        - user
+        - completed_count
+        - tracked_count
+        - progress_percent
+        - completions
+      properties:
+        user:
+          $ref: "#/components/schemas/Participant"
+        completed_count:
+          type: integer
+        tracked_count:
+          type: integer
+        progress_percent:
+          type: number
+          format: double
+        completions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityCompletionState"
+
+    CourseCompletionReport:
+      type: object
+      additionalProperties: false
+      required:
+        - course_id
+        - completion_enabled
+        - activities
+        - students
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        completion_enabled:
+          type: boolean
+        activities:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompletionReportActivity"
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompletionReportStudentRow"
+
+    ProctorPresenceStatus:
+      type: string
+      enum:
+        - online
+        - offline
+      x-enum-varnames:
+        - ProctorPresenceOnline
+        - ProctorPresenceOffline
+
+    ProctorTabState:
+      type: string
+      enum:
+        - visible
+        - hidden
+      x-enum-varnames:
+        - ProctorTabVisible
+        - ProctorTabHidden
+
+    ProctorActionKind:
+      type: string
+      enum:
+        - force_submit
+        - extend_time
+      x-enum-varnames:
+        - ProctorActionForceSubmit
+        - ProctorActionExtendTime
+
+    ProctorForceSubmitRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+
+    ProctorExtendTimeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - extend_minutes
+      properties:
+        extend_minutes:
+          type: integer
+          minimum: 1
+          maximum: 120
+        reason:
+          type: string
+          maxLength: 500
+
+    ProctorActionRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - quiz_id
+        - attempt_id
+        - actor_id
+        - action
+        - reason
+        - delta_seconds
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        quiz_id:
+          type: string
+          format: uuid
+        attempt_id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+        actor:
+          $ref: "#/components/schemas/Participant"
+        action:
+          $ref: "#/components/schemas/ProctorActionKind"
+        reason:
+          type: string
+        delta_seconds:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    ProctorActionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - action
+        - attempt_id
+        - status
+      properties:
+        action:
+          $ref: "#/components/schemas/ProctorActionRecord"
+        attempt_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/AttemptStatus"
+        deadline_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type: string
+          format: date-time
+
+    ProctorAttemptRow:
+      type: object
+      additionalProperties: false
+      required:
+        - attempt_id
+        - user_id
+        - attempt_number
+        - status
+        - presence
+        - tab_state
+        - disconnect_count
+        - tab_hidden_count
+        - answered_count
+        - total_questions
+        - started_at
+      properties:
+        attempt_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        user:
+          $ref: "#/components/schemas/Participant"
+        attempt_number:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AttemptStatus"
+        submit_reason:
+          type: string
+        presence:
+          $ref: "#/components/schemas/ProctorPresenceStatus"
+        tab_state:
+          $ref: "#/components/schemas/ProctorTabState"
+        disconnect_count:
+          type: integer
+        tab_hidden_count:
+          type: integer
+        answered_count:
+          type: integer
+        total_questions:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+        deadline_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type: string
+          format: date-time
+        last_saved_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+
+    ProctorSummaryCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - in_progress_count
+        - online_count
+        - offline_count
+        - submitted_count
+      properties:
+        in_progress_count:
+          type: integer
+        online_count:
+          type: integer
+        offline_count:
+          type: integer
+        submitted_count:
+          type: integer
+
+    QuizProctorSnapshot:
+      type: object
+      additionalProperties: false
+      required:
+        - quiz_id
+        - course_id
+        - quiz_title
+        - server_time
+        - summary
+        - attempts
+        - recent_actions
+      properties:
+        quiz_id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        quiz_title:
+          type: string
+        time_limit_seconds:
+          type: integer
+        server_time:
+          type: string
+          format: date-time
+        summary:
+          $ref: "#/components/schemas/ProctorSummaryCounts"
+        attempts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProctorAttemptRow"
+        recent_actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProctorActionRecord"

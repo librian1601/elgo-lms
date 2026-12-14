@@ -6,8 +6,30 @@ import (
 	"github.com/google/uuid"
 )
 
-// EventQuizGraded is the name of the event published by this module.
-const EventQuizGraded = "quiz.graded"
+// Event names published by this module.
+const (
+	EventQuizSubmitted           = "quiz.submitted"
+	EventQuizGraded              = "quiz.graded"
+	EventQuestionCategoryCreated = "quiz.question_category_created"
+	EventQuestionCategoryUpdated = "quiz.question_category_updated"
+	EventQuestionCategoryDeleted = "quiz.question_category_deleted"
+	EventQuestionsMoved          = "quiz.questions_moved"
+	EventQuestionsImported       = "quiz.questions_imported"
+	EventProctorAction           = "quiz.proctor_action"
+)
+
+// QuizSubmitted is published after a student's attempt is closed (whether it
+// graded immediately or awaits essay grading).
+type QuizSubmitted struct {
+	CourseID    uuid.UUID
+	ActivityID  uuid.UUID
+	AttemptID   uuid.UUID
+	UserID      uuid.UUID
+	SubmittedAt time.Time
+}
+
+// EventName implements eventbus.Event.
+func (QuizSubmitted) EventName() string { return EventQuizSubmitted }
 
 // QuizGraded is published after an attempt was graded completely: at
 // submission when every answer grades itself, or when a grader has graded the
@@ -31,3 +53,75 @@ type QuizGraded struct {
 
 // EventName implements eventbus.Event.
 func (QuizGraded) EventName() string { return EventQuizGraded }
+
+// QuestionCategoryCreated is published after a question bank category is created.
+type QuestionCategoryCreated struct {
+	CourseID   uuid.UUID
+	CategoryID uuid.UUID
+	ParentID   *uuid.UUID
+	ActorID    uuid.UUID
+}
+
+// EventName implements eventbus.Event.
+func (QuestionCategoryCreated) EventName() string { return EventQuestionCategoryCreated }
+
+// QuestionCategoryUpdated is published after a question bank category is updated.
+type QuestionCategoryUpdated struct {
+	CourseID   uuid.UUID
+	CategoryID uuid.UUID
+	ParentID   *uuid.UUID
+	ActorID    uuid.UUID
+}
+
+// EventName implements eventbus.Event.
+func (QuestionCategoryUpdated) EventName() string { return EventQuestionCategoryUpdated }
+
+// QuestionCategoryDeleted is published after a question bank category is deleted.
+type QuestionCategoryDeleted struct {
+	CourseID         uuid.UUID
+	CategoryID       uuid.UUID
+	MoveToCategoryID *uuid.UUID
+	ActorID          uuid.UUID
+}
+
+// EventName implements eventbus.Event.
+func (QuestionCategoryDeleted) EventName() string { return EventQuestionCategoryDeleted }
+
+// QuestionsMoved is published after questions are bulk-moved to another category.
+type QuestionsMoved struct {
+	CourseID         uuid.UUID
+	TargetCategoryID uuid.UUID
+	MovedCount       int64
+	ActorID          uuid.UUID
+}
+
+// EventName implements eventbus.Event.
+func (QuestionsMoved) EventName() string { return EventQuestionsMoved }
+
+// QuestionsImported is published after a multi-format question bank import commits.
+type QuestionsImported struct {
+	CourseID          uuid.UUID
+	Format            string
+	CreatedCount      int
+	CreatedCategories int
+	ActorID           uuid.UUID
+}
+
+// EventName implements eventbus.Event.
+func (QuestionsImported) EventName() string { return EventQuestionsImported }
+
+// ProctorActionRecorded is published after a proctor force-submit or time
+// extension commits to PostgreSQL.
+type ProctorActionRecorded struct {
+	ActionID     uuid.UUID
+	QuizID       uuid.UUID
+	AttemptID    uuid.UUID
+	ActorID      uuid.UUID
+	Action       string
+	Reason       string
+	DeltaSeconds int32
+	OccurredAt   time.Time
+}
+
+// EventName implements eventbus.Event.
+func (ProctorActionRecorded) EventName() string { return EventProctorAction }

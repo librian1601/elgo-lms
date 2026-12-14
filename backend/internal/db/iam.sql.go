@@ -757,6 +757,32 @@ func (q *Queries) ListExistingUsernames(ctx context.Context, usernames []string)
 	return items, nil
 }
 
+const listReferencedAvatarStorageKeys = `-- name: ListReferencedAvatarStorageKeys :many
+SELECT avatar_storage_key::text AS storage_key
+FROM users
+WHERE avatar_storage_key IS NOT NULL
+`
+
+func (q *Queries) ListReferencedAvatarStorageKeys(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listReferencedAvatarStorageKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRoles = `-- name: ListRoles :many
 SELECT id, slug, name, description, is_system
 FROM roles

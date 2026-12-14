@@ -1,6 +1,7 @@
 import { accountsEnMessages } from './accounts.en.ts'
 import { activitiesEnMessages } from './activities.en.ts'
 import { cohortsEnMessages } from './cohorts.en.ts'
+import { completionEnMessages } from './completion.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
 import { installerEnMessages } from './installer.en.ts'
@@ -16,6 +17,7 @@ export const enMessages: TranslationDictionary = {
   ...installerEnMessages,
   ...accountsEnMessages,
   ...cohortsEnMessages,
+  ...completionEnMessages,
   ...portalEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
@@ -561,4 +563,63 @@ export const enMessages: TranslationDictionary = {
   'admin.system.lastChecked': 'Last checked',
   'admin.system.errorBody':
     'Could not reach the backend health endpoint. Verify the API server is running and refresh.',
+
+  // Live Cluster Topology & HA Readiness (M6C-05)
+  'admin.system.cluster.title': 'Live Cluster Topology',
+  'admin.system.cluster.subtitle':
+    'Read-only view of active nodes and pods discovered from Redis heartbeats, with live WebSocket load.',
+  'admin.system.cluster.runtimeLabel': 'Detected runtime',
+  'admin.system.cluster.runtimeKubernetes': 'Kubernetes',
+  'admin.system.cluster.runtimeContainer': 'Container',
+  'admin.system.cluster.runtimeBareMetal': 'Bare Metal',
+  'admin.system.cluster.nodesCount': '{count} active node(s)',
+  'admin.system.cluster.autoRefreshLabel': 'Auto-refresh (10s)',
+  'admin.system.cluster.colNode': 'Node / Pod',
+  'admin.system.cluster.colVersionUptime': 'Version & Uptime',
+  'admin.system.cluster.colStatus': 'Status',
+  'admin.system.cluster.colWebSockets': 'WebSocket Connections',
+  'admin.system.cluster.colHeartbeat': 'Last Heartbeat',
+  'admin.system.cluster.currentNode': 'Current node',
+  'admin.system.cluster.statusReady': 'Ready',
+  'admin.system.cluster.statusDraining': 'Draining',
+  'admin.system.cluster.wsBreakdown': 'Exam {quiz} · Forum {forum} · Proctor {proctor}',
+  'admin.system.cluster.wsTotal': '{total} active',
+  'admin.system.cluster.emptyNodes': 'No node heartbeats found in Redis yet.',
+  'admin.system.cluster.loadError':
+    'Could not load live cluster status. Ensure your account holds system administration privileges.',
+
+  'admin.system.ha.title': 'HA Readiness Checklist',
+  'admin.system.ha.subtitle':
+    'Automated configuration audit for multi-node scaling, load balancers, and Kubernetes clusters.',
+  'admin.system.ha.summary': '{pass} passed · {warn} warnings · {fail} failed',
+  'admin.system.ha.statusPass': 'Ready',
+  'admin.system.ha.statusWarn': 'Attention',
+  'admin.system.ha.statusFail': 'Failing',
+  'admin.system.ha.check.storage_driver.label': 'File Storage Driver',
+  'admin.system.ha.check.storage_driver.pass':
+    'Shared S3-compatible object storage is active across all replicas.',
+  'admin.system.ha.check.storage_driver.warn':
+    'Local disk storage does not replicate uploads across pods. Switch to S3-compatible object storage before scaling to multiple replicas.',
+  'admin.system.ha.check.trusted_proxies.label': 'Trusted Proxies (Load Balancer)',
+  'admin.system.ha.check.trusted_proxies.pass':
+    'TRUSTED_PROXIES is configured so rate limiters and access logs record real client IPs behind the load balancer.',
+  'admin.system.ha.check.trusted_proxies.warn':
+    'TRUSTED_PROXIES is empty. Behind Nginx, HAProxy, or Kubernetes Ingress, configure proxy CIDRs so rate limiting does not bucket all users together.',
+  'admin.system.ha.check.redis_pubsub.label': 'Multi-Node Redis Pub/Sub',
+  'admin.system.ha.check.redis_pubsub.pass':
+    'Redis Pub/Sub broker is subscribed for cross-node exam, forum, and proctoring WebSockets.',
+  'admin.system.ha.check.redis_pubsub.fail':
+    'Redis Pub/Sub broker is disconnected; realtime events cannot propagate across nodes.',
+  'admin.system.ha.check.background_worker.label': 'Redis Streams Background Worker',
+  'admin.system.ha.check.background_worker.pass':
+    'Redis Streams consumer group and distributed lock scheduler are actively processing jobs.',
+  'admin.system.ha.check.background_worker.warn':
+    'Background worker is disabled on this node (web-only mode). Ensure at least one dedicated worker pod runs in the cluster.',
+  'admin.system.ha.check.background_worker.fail':
+    'Background worker cannot reach Redis Streams.',
+  'admin.system.ha.check.config_source.label': 'Runtime Configuration Source',
+  'admin.system.ha.check.config_source.pass':
+    'Booted purely from environment variables (ConfigMap / Secret and read-only root filesystem friendly).',
+  'admin.system.ha.check.config_source.warn':
+    'Loaded from local elgo.yaml. For multi-pod Kubernetes clusters, prefer environment variables via ConfigMap and Secret.',
 }
