@@ -1,0 +1,125 @@
+package completion
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"github.com/google/uuid"
+
+	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+)
+
+// Bus is the subscription surface of *eventbus.Bus.
+type Bus interface {
+	Subscribe(name string, handler eventbus.Handler) (unsubscribe func())
+}
+
+// Subscribe wires post-commit domain events from assignment, quiz, choice, and
+// forum into automatic completion evaluation.
+func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
+	removers := []func(){
+		bus.Subscribe(assignment.EventAssignmentSubmitted, s.onAssignmentSubmitted),
+		bus.Subscribe(assignment.EventAssignmentGraded, s.onAssignmentGraded),
+		bus.Subscribe(quiz.EventQuizSubmitted, s.onQuizSubmitted),
+		bus.Subscribe(quiz.EventQuizGraded, s.onQuizGraded),
+		bus.Subscribe(choice.EventResponseSubmitted, s.onChoiceResponded),
+		bus.Subscribe(forum.EventThreadCreated, s.onForumThreadCreated),
+		bus.Subscribe(forum.EventPostCreated, s.onForumPostCreated),
+	}
+	return func() {
+		for _, remove := range removers {
+			remove()
+		}
+	}
+}
+
+func unexpectedEvent(event eventbus.Event) error {
+	return fmt.Errorf("completion: unexpected payload %T for %s", event, event.EventName())
+}
+
+func (s *Service) onAssignmentSubmitted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(assignment.AssignmentSubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onAssignmentGraded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(assignment.AssignmentGraded)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		applyGradeSignal(sig, ev.Score, ev.MaxScore)
+	})
+}
+
+func (s *Service) onQuizSubmitted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(quiz.QuizSubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onQuizGraded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(quiz.QuizGraded)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		applyGradeSignal(sig, ev.Score, ev.MaxScore)
+	})
+}
+
+func (s *Service) onChoiceResponded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(choice.ResponseSubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onForumThreadCreated(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(forum.ThreadCreated)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.recordForumActivity(ctx, ev.ForumID, ev.ActorID)
+}
+
+func (s *Service) onForumPostCreated(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(forum.PostCreated)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.recordForumActivity(ctx, ev.ForumID, ev.ActorID)
+}
+
+func (s *Service) recordForumActivity(ctx context.Context, forumID, actorID uuid.UUID) error {
+	act, err := s.activities.Find(ctx, forumID)
+	if errors.Is(err, apperr.ErrNotFound) {
+		s.logger.DebugContext(ctx, "forum activity gone before completion signal", slog.String("forum_id", forumID.String()))
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("completion.recordForumActivity: %w", err)
+	}
+	return s.RecordSignal(ctx, act.CourseID, act.ID, actorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}

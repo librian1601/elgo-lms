@@ -1,10 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
+import { ApiError } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { RadioGroup } from '../../../components/ui/index.ts'
 import type { RadioOption } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { CompletionRuleFields } from '../../completion/components/CompletionRuleFields.tsx'
+import { useCompletionMutations } from '../../completion/hooks/useCompletionQueries.ts'
+import {
+  EMPTY_COMPLETION_DRAFT,
+  hasCompletionDraftChanges,
+  toCompletionRuleRequest,
+  validateCompletionDraft,
+} from '../../completion/utils/completionLogic.ts'
+import type { CompletionFormDraft } from '../../completion/utils/completionLogic.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import type { Section } from '../../courses/types.ts'
@@ -15,7 +25,11 @@ import { FRONTEND_MODULE_REGISTRY, isActivityModuleKey } from '../chooser/choose
 import type { ActivityModuleKey } from '../chooser/chooserLogic.ts'
 import { ActivityFields } from '../components/ActivityFields.tsx'
 import { useActivityManagedCourse } from '../hooks/useActivityFormAccess.ts'
-import { activityKeys, useActivityMutations } from '../hooks/useActivityQueries.ts'
+import {
+  activityKeys,
+  useActivityMutations,
+  useCourseActivitiesQuery,
+} from '../hooks/useActivityQueries.ts'
 import { EMPTY_DRAFT, toNewActivity } from '../utils/draft.ts'
 import type { ActivityDraft, DraftType } from '../utils/draft.ts'
 import {
@@ -28,6 +42,7 @@ import { activityRoute, formatBytes, invalidField } from '../utils/format.ts'
 interface ActivityCreateFormProps {
   readonly courseId: string
   readonly courseMaxUploadBytes: number
+  readonly completionEnabled: boolean
   readonly section: Section
   readonly initialType: ActivityModuleKey | null
   readonly title: string
@@ -37,6 +52,7 @@ interface ActivityCreateFormProps {
 function ActivityCreateForm({
   courseId,
   courseMaxUploadBytes,
+  completionEnabled,
   section,
   initialType,
   title,
@@ -45,14 +61,20 @@ function ActivityCreateForm({
   const { t, locale } = useI18n()
   const queryClient = useQueryClient()
   const { create } = useActivityMutations(courseId)
-  const createdFolderIdRef = useRef<string | null>(null)
+  const { setRule, setPrerequisites } = useCompletionMutations(courseId)
+  const courseActivities = useCourseActivitiesQuery(courseId).data?.items ?? []
+  const createdActivityIdRef = useRef<string | null>(null)
   const initialDraft = useMemo<ActivityDraft>(
     () => ({ ...EMPTY_DRAFT, type: initialType ?? EMPTY_DRAFT.type }),
     [initialType],
   )
   const [draft, setDraft] = useState<ActivityDraft>(initialDraft)
+  const [completionDraft, setCompletionDraft] =
+    useState<CompletionFormDraft>(EMPTY_COMPLETION_DRAFT)
   const change = (changes: Partial<ActivityDraft>) =>
     setDraft((current) => ({ ...current, ...changes }))
+  const changeCompletion = (changes: Partial<CompletionFormDraft>) =>
+    setCompletionDraft((current) => ({ ...current, ...changes }))
 
   const typeOptions: readonly RadioOption<DraftType>[] = [
     {
@@ -127,6 +149,16 @@ function ActivityCreateForm({
   }
 
   const submit = async (): Promise<string> => {
+    if (completionEnabled) {
+      const compErr = validateCompletionDraft(completionDraft)
+      if (compErr === 'auto_condition_required') {
+        throw invalidField('mode', t('completion.form.errAutoConditionRequired'))
+      }
+      if (compErr === 'min_grade_range') {
+        throw invalidField('min_grade_percent', t('completion.form.errMinGradeRange'))
+      }
+    }
+
     if (draft.type === 'folder' && draft.folderFiles.length > 0) {
       const perFileLimit = effectiveFolderPerFileLimit(courseMaxUploadBytes)
       const problem = validateFolderUploadBatch(draft.folderFiles, {
@@ -154,15 +186,13 @@ function ActivityCreateForm({
       }
     }
 
-    let id = draft.type === 'folder' ? createdFolderIdRef.current : null
+    let id = createdActivityIdRef.current
     if (id === null) {
       id = await create.mutateAsync({
         sectionId: section.id,
         input: toNewActivity(draft, locale, courseMaxUploadBytes),
       })
-      if (draft.type === 'folder') {
-        createdFolderIdRef.current = id
-      }
+      createdActivityIdRef.current = id
     }
 
     if (draft.type === 'folder' && draft.folderFiles.length > 0) {
@@ -174,6 +204,28 @@ function ActivityCreateForm({
         queryClient.invalidateQueries({ queryKey: activityKeys.folderFiles(id) }),
         queryClient.invalidateQueries({ queryKey: activityKeys.detail(id) }),
       ])
+    }
+
+    if (completionEnabled && hasCompletionDraftChanges(completionDraft, EMPTY_COMPLETION_DRAFT)) {
+      try {
+        if (completionDraft.mode !== 'none') {
+          await setRule.mutateAsync({
+            activityId: id,
+            request: toCompletionRuleRequest(completionDraft),
+          })
+        }
+        if (completionDraft.prerequisiteIds.length > 0) {
+          await setPrerequisites.mutateAsync({
+            activityId: id,
+            prerequisiteActivityIds: completionDraft.prerequisiteIds,
+          })
+        }
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'prerequisite_cycle') {
+          throw invalidField('prerequisite_activity_ids', t('completion.form.errPrereqCycle'))
+        }
+        throw err
+      }
     }
 
     // Text and media areas live inline inside the course section; return straight
@@ -194,7 +246,10 @@ function ActivityCreateForm({
       breadcrumbs={breadcrumbs}
       fallbackPath={courseRoute(courseId)}
       width="wide"
-      isDirty={hasChanges(draft, initialDraft)}
+      isDirty={
+        hasChanges(draft, initialDraft) ||
+        (completionEnabled && hasCompletionDraftChanges(completionDraft, EMPTY_COMPLETION_DRAFT))
+      }
       submitLabel={submitLabels[draft.type]}
       pendingLabel={isUploading ? t('activity.create.uploading') : t('common.saving')}
       errorByStatus={{ 403: t('activity.create.forbidden') }}
@@ -221,6 +276,15 @@ function ActivityCreateForm({
               courseId={courseId}
               courseMaxUploadBytes={courseMaxUploadBytes}
             />
+            {completionEnabled && (
+              <CompletionRuleFields
+                activityKind={draft.type}
+                courseActivities={courseActivities}
+                value={completionDraft}
+                onChange={changeCompletion}
+                errors={errors}
+              />
+            )}
           </div>
         </>
       )}
@@ -287,6 +351,7 @@ export function ActivityCreatePage() {
       key={`${course.id}:${section.id}:${initialType ?? 'any'}`}
       courseId={course.id}
       courseMaxUploadBytes={course.max_upload_bytes}
+      completionEnabled={course.completion_enabled}
       section={section}
       initialType={initialType}
       title={title}

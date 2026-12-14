@@ -146,6 +146,19 @@ export function AttemptResultView({ attempt, quiz, title, lock, backTo }: Attemp
                         </dd>
                       </>
                     )}
+                    {question.answer_key?.explanation !== undefined &&
+                      question.answer_key.explanation.trim() !== '' && (
+                        <>
+                          <dt className="text-text-muted">{t('quiz.review.explanation')}</dt>
+                          <dd className="min-w-0">
+                            <SafeContent
+                              content={question.answer_key.explanation}
+                              format="markdown"
+                              className="text-sm"
+                            />
+                          </dd>
+                        </>
+                      )}
                     {response?.feedback !== undefined && response.feedback.trim() !== '' && (
                       <>
                         <dt className="text-text-muted">{t('gradebook.student.feedback')}</dt>

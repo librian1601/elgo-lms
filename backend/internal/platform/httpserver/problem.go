@@ -76,11 +76,11 @@ func ProblemFor(err error) Problem {
 	}
 }
 
-// denied takes the code and message of an apperr.DeniedError, if err is one.
+// denied takes the code, message, and details of an apperr.DeniedError, if err is one.
 func denied(err error, problem Problem) Problem {
 	var coded *apperr.DeniedError
 	if errors.As(err, &coded) {
-		problem.Code, problem.Message = coded.Code, coded.Message
+		problem.Code, problem.Message, problem.Details = coded.Code, coded.Message, coded.Details
 	}
 	return problem
 }

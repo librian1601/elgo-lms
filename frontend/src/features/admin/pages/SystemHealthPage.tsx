@@ -1,10 +1,15 @@
 import { Cpu, Database, RefreshCw, Server } from 'lucide-react'
+import { useState } from 'react'
 import { useHealthQuery } from '../../../api/client.ts'
 import type { DependencyStatus, HealthStatus } from '../../../api/client.ts'
 import { Button, StatusIndicator, cn } from '../../../components/ui/index.ts'
 import type { StatusTone, StatusVariant } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
+import { WorkerJobsSection } from '../../completion/components/WorkerJobsSection.tsx'
+import { ClusterTopologySection } from '../cluster/ClusterTopologySection.tsx'
+import { HAReadinessSection } from '../cluster/HAReadinessSection.tsx'
+import { useClusterStatusQuery } from '../cluster/useClusterStatusQuery.ts'
 
 interface StatusPresentation {
   readonly labelKey: TranslationKey
@@ -28,10 +33,13 @@ const DEPENDENCY_STATUS: Readonly<Record<DependencyStatus, StatusPresentation>> 
 
 export function SystemHealthPage() {
   const { t, formatDate } = useI18n()
+  const [autoRefreshCluster, setAutoRefreshCluster] = useState(true)
   const healthQuery = useHealthQuery()
+  const clusterQuery = useClusterStatusQuery(autoRefreshCluster)
   const health = healthQuery.data
 
   const apiUp = !healthQuery.isPending && !healthQuery.isError && health !== undefined
+  const refreshing = healthQuery.isFetching || clusterQuery.isFetching
 
   return (
     <div className="space-y-6">
@@ -45,19 +53,20 @@ export function SystemHealthPage() {
 
         <Button
           variant="secondary"
-          disabled={healthQuery.isFetching}
+          disabled={refreshing}
           onClick={() => {
             void healthQuery.refetch()
+            void clusterQuery.refetch()
           }}
         >
           <RefreshCw
             className={cn(
               'h-4 w-4',
-              healthQuery.isFetching && 'animate-spin motion-reduce:animate-none',
+              refreshing && 'animate-spin motion-reduce:animate-none',
             )}
             aria-hidden="true"
           />
-          <span>{healthQuery.isFetching ? t('common.refreshing') : t('common.refresh')}</span>
+          <span>{refreshing ? t('common.refreshing') : t('common.refresh')}</span>
         </Button>
       </header>
 
@@ -208,6 +217,24 @@ export function SystemHealthPage() {
           </div>
         </article>
       </div>
+
+      <ClusterTopologySection
+        data={clusterQuery.data}
+        isPending={clusterQuery.isPending}
+        isFetching={clusterQuery.isFetching}
+        isError={clusterQuery.isError}
+        autoRefresh={autoRefreshCluster}
+        onToggleAutoRefresh={setAutoRefreshCluster}
+        onRefresh={() => void clusterQuery.refetch()}
+      />
+
+      <HAReadinessSection
+        checks={clusterQuery.data?.ha_checks}
+        isPending={clusterQuery.isPending}
+        isError={clusterQuery.isError}
+      />
+
+      <WorkerJobsSection />
     </div>
   )
 }

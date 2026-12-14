@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -23,10 +25,18 @@ const attemptRoomPrefix = "attempt:"
 // CodeInvalidAnswer is the realtime error code of a rejected autosave.
 const CodeInvalidAnswer = "invalid_answer"
 
+type trackedExamConn struct {
+	AttemptID uuid.UUID
+	QuizID    uuid.UUID
+	UserID    uuid.UUID
+}
+
 // Live connects the quiz module to the realtime hub: it chooses the rooms of
-// the exam WebSocket, reports the exam timers and stores autosaved answers.
+// the exam WebSocket, reports the exam timers, stores autosaved answers, and
+// updates multi-node Redis presence for live proctoring.
 type Live struct {
 	service *Service
+	conns   *sync.Map
 }
 
 var (
@@ -36,17 +46,22 @@ var (
 
 // NewLive creates a Live.
 func NewLive(service *Service) Live {
-	return Live{service: service}
+	return Live{service: service, conns: &sync.Map{}}
 }
 
 // Hooks returns the callbacks to install with realtime.Hub.SetHooks.
 func (l Live) Hooks() realtime.Hooks {
-	return realtime.Hooks{OnAutosave: l.autosave}
+	return realtime.Hooks{
+		OnConnect:    l.onConnect,
+		OnDisconnect: l.onDisconnect,
+		OnMessage:    l.onMessage,
+		OnAutosave:   l.autosave,
+	}
 }
 
 // ResolveRooms implements realtime.RoomResolver for SocketRoute: the owner of
 // an attempt in progress, or a grader of its quiz, follows the attempt and the
-// quiz.
+// quiz. Students never join ProctorRoom.
 func (l Live) ResolveRooms(ctx context.Context, userID uuid.UUID, r *http.Request) ([]string, error) {
 	attemptID, err := uuid.Parse(chi.URLParam(r, "attemptId"))
 	if err != nil {
@@ -64,6 +79,122 @@ func (l Live) ResolveRooms(ctx context.Context, userID uuid.UUID, r *http.Reques
 		return nil, fmt.Errorf("quiz.ResolveRooms: %w", err)
 	}
 	return []string{realtime.AttemptRoom(attempt.ID), realtime.QuizRoom(attempt.QuizID)}, nil
+}
+
+// ProctorLive connects the dedicated proctoring WebSocket endpoint
+// (/api/v1/ws/quizzes/{quizId}/proctor) to ProctorRoom(quizID).
+type ProctorLive struct {
+	service *Service
+}
+
+var _ realtime.RoomResolver = ProctorLive{}
+
+// NewProctorLive creates a ProctorLive RoomResolver.
+func NewProctorLive(service *Service) ProctorLive {
+	return ProctorLive{service: service}
+}
+
+// ResolveRooms implements realtime.RoomResolver for ProctorSocketRoute.
+// Only holders of quiz:proctor may join ProctorRoom; students are refused 403.
+func (p ProctorLive) ResolveRooms(ctx context.Context, userID uuid.UUID, r *http.Request) ([]string, error) {
+	quizID, err := uuid.Parse(chi.URLParam(r, "quizId"))
+	if err != nil {
+		return nil, fmt.Errorf("quiz.ProctorLive.ResolveRooms: %w", apperr.ErrNotFound)
+	}
+	if _, err = p.service.privileged(ctx, userID, quizID, CapProctor); err != nil {
+		return nil, fmt.Errorf("quiz.ProctorLive.ResolveRooms: %w", err)
+	}
+	return []string{realtime.ProctorRoom(quizID)}, nil
+}
+
+func (l Live) onConnect(ctx context.Context, conn realtime.ConnInfo) {
+	attemptID, ok := firstAttemptRoom(conn.Rooms)
+	if !ok {
+		return
+	}
+	attempt, err := l.service.store.GetAttempt(ctx, attemptID)
+	if err != nil || attempt.UserID != conn.UserID {
+		// Only track learner connections as exam presence (not staff viewing an attempt).
+		return
+	}
+	tracked := trackedExamConn{AttemptID: attempt.ID, QuizID: attempt.QuizID, UserID: attempt.UserID}
+	if l.conns != nil {
+		l.conns.Store(conn.ID, tracked)
+	}
+	if l.service.presence == nil {
+		return
+	}
+	snap, err := l.service.presence.MarkConnected(ctx, tracked.AttemptID, conn.ID, l.service.clock())
+	if err != nil {
+		l.service.logger.WarnContext(ctx, "mark exam presence connected",
+			slog.String("attempt_id", tracked.AttemptID.String()), slog.Any("error", err))
+		return
+	}
+	l.service.publishProctorPresence(ctx, tracked.QuizID, tracked.AttemptID, tracked.UserID, snap)
+}
+
+func (l Live) onDisconnect(ctx context.Context, conn realtime.ConnInfo) {
+	if l.conns == nil {
+		return
+	}
+	raw, loaded := l.conns.LoadAndDelete(conn.ID)
+	if !loaded {
+		return
+	}
+	tracked, ok := raw.(trackedExamConn)
+	if !ok || l.service.presence == nil {
+		return
+	}
+	snap, err := l.service.presence.MarkDisconnected(ctx, tracked.AttemptID, conn.ID, l.service.clock())
+	if err != nil {
+		l.service.logger.WarnContext(ctx, "mark exam presence disconnected",
+			slog.String("attempt_id", tracked.AttemptID.String()), slog.Any("error", err))
+		return
+	}
+	l.service.publishProctorPresence(ctx, tracked.QuizID, tracked.AttemptID, tracked.UserID, snap)
+}
+
+func (l Live) onMessage(ctx context.Context, conn realtime.ConnInfo, msg realtime.Message) {
+	if l.conns == nil || l.service.presence == nil {
+		return
+	}
+	raw, ok := l.conns.Load(conn.ID)
+	if !ok {
+		return
+	}
+	tracked, ok := raw.(trackedExamConn)
+	if !ok {
+		return
+	}
+	now := l.service.clock()
+	switch msg.Type {
+	case realtime.TypePing, realtime.TypeAutosave:
+		if _, err := l.service.presence.Touch(ctx, tracked.AttemptID, conn.ID, now); err != nil {
+			l.service.logger.DebugContext(ctx, "touch exam presence",
+				slog.String("attempt_id", tracked.AttemptID.String()), slog.Any("error", err))
+		}
+	case realtime.TypePresence:
+		var payload realtime.PresencePayload
+		if json.Unmarshal(msg.Payload, &payload) != nil {
+			return
+		}
+		snap, err := l.service.presence.SetTabState(ctx, tracked.AttemptID, conn.ID, payload.Event, now)
+		if err != nil {
+			l.service.logger.WarnContext(ctx, "update exam tab presence",
+				slog.String("attempt_id", tracked.AttemptID.String()), slog.Any("error", err))
+			return
+		}
+		l.service.publishProctorPresence(ctx, tracked.QuizID, tracked.AttemptID, tracked.UserID, snap)
+	}
+}
+
+func firstAttemptRoom(rooms []string) (uuid.UUID, bool) {
+	for _, room := range rooms {
+		if id, ok := attemptOfRoom(room); ok {
+			return id, true
+		}
+	}
+	return uuid.Nil, false
 }
 
 // Deadlines implements realtime.DeadlineSource for attempt rooms. A closed
@@ -137,11 +268,7 @@ type autosavePayload struct {
 func (l Live) autosave(ctx context.Context, conn realtime.ConnInfo, msg realtime.Message) (realtime.AutosaveAckPayload, error) {
 	attemptID, ok := attemptOfRoom(msg.Room)
 	if msg.Room == "" {
-		for _, room := range conn.Rooms {
-			if attemptID, ok = attemptOfRoom(room); ok {
-				break
-			}
-		}
+		attemptID, ok = firstAttemptRoom(conn.Rooms)
 	}
 	if !ok {
 		return realtime.AutosaveAckPayload{}, &realtime.ClientError{

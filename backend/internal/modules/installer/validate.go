@@ -33,17 +33,23 @@ const (
 	maxRedisDB          = 255
 	minAdminPasswordLen = 10
 	maxAdminPasswordLen = 128
+	maxTrustedProxies   = 64
+	maxDrainDelaySec    = 60
+	defaultClusterDrain = 5
+	defaultK8sNamespace = "elgo-lms"
 
-	codeEnvMissing      = "env_missing"
-	codeInvalidSettings = "invalid_settings"
+	codeEnvMissing           = "env_missing"
+	codeInvalidSettings      = "invalid_settings"
+	codeS3RequiredForCluster = "s3_required_for_cluster"
 )
 
 // hostPattern accepts host names and IPv4 or IPv6 addresses, nothing that could
 // change the meaning of the connection URL.
 var (
-	hostPattern   = regexp.MustCompile(`^[A-Za-z0-9._:-]+$`)
-	bucketPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
-	regionPattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+	hostPattern      = regexp.MustCompile(`^[A-Za-z0-9._:-]+$`)
+	bucketPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+	regionPattern    = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+	dns1123LabelExpr = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$`)
 )
 
 // invalidSettings are the problems of the settings of one component.
@@ -87,16 +93,110 @@ type storageTarget struct {
 
 // installPlan is a validated installation request.
 type installPlan struct {
-	locale          string
-	database        databaseTarget
-	redis           redisTarget
-	storage         storageTarget
-	institutionName string
-	presetID        string
-	appURL          string
-	appOrigin       string
-	admin           AdminSeed
-	logo            []byte
+	locale              string
+	deploymentProfile   string
+	trustedProxies      []string
+	drainDelaySeconds   int
+	kubernetesNamespace string
+	database            databaseTarget
+	redis               redisTarget
+	storage             storageTarget
+	institutionName     string
+	presetID            string
+	appURL              string
+	appOrigin           string
+	admin               AdminSeed
+	logo                []byte
+}
+
+func isClusterProfile(profile string) bool {
+	return profile == config.ProfileLoadBalancer || profile == config.ProfileKubernetes
+}
+
+func resolveDeploymentProfile(in *installapi.DeploymentProfile) (string, *invalidSettings) {
+	if in == nil || strings.TrimSpace(string(*in)) == "" {
+		return config.ProfileStandalone, nil
+	}
+	profile := strings.TrimSpace(string(*in))
+	switch profile {
+	case config.ProfileStandalone, config.ProfileLoadBalancer, config.ProfileKubernetes:
+		return profile, nil
+	default:
+		return "", invalid(codeInvalidSettings, "deployment_profile", "must be standalone, load_balancer or kubernetes")
+	}
+}
+
+func resolveTrustedProxies(in *[]string, required bool) ([]string, *invalidSettings) {
+	var rawEntries []string
+	if in != nil {
+		for _, item := range *in {
+			trimmed := strings.TrimSpace(item)
+			if trimmed != "" {
+				rawEntries = append(rawEntries, trimmed)
+			}
+		}
+	}
+	if len(rawEntries) == 0 {
+		if required {
+			return nil, invalid(codeInvalidSettings, "trusted_proxies", "at least one trusted proxy IP or CIDR is required for cluster deployments")
+		}
+		return nil, nil
+	}
+	if len(rawEntries) > maxTrustedProxies {
+		return nil, invalid(codeInvalidSettings, "trusted_proxies", "must contain at most 64 IP/CIDR entries")
+	}
+	prefixes, err := config.ParseTrustedProxies(strings.Join(rawEntries, ","))
+	if err != nil {
+		return nil, invalid(codeInvalidSettings, "trusted_proxies", err.Error())
+	}
+	normalized := make([]string, 0, len(prefixes))
+	seen := make(map[string]struct{}, len(prefixes))
+	for _, p := range prefixes {
+		s := p.String()
+		if _, dup := seen[s]; !dup {
+			seen[s] = struct{}{}
+			normalized = append(normalized, s)
+		}
+	}
+	return normalized, nil
+}
+
+func resolveDrainDelaySeconds(in *int, profile string) (int, *invalidSettings) {
+	if in == nil {
+		if isClusterProfile(profile) {
+			return defaultClusterDrain, nil
+		}
+		return 0, nil
+	}
+	if *in < 0 || *in > maxDrainDelaySec {
+		return 0, invalid(codeInvalidSettings, "drain_delay_seconds", "must be between 0 and 60")
+	}
+	return *in, nil
+}
+
+func resolveKubernetesNamespace(in *string, profile string) (string, *invalidSettings) {
+	raw := strings.TrimSpace(deref(in))
+	if profile != config.ProfileKubernetes {
+		return "", nil
+	}
+	if raw == "" {
+		return defaultK8sNamespace, nil
+	}
+	if !dns1123LabelExpr.MatchString(raw) {
+		return "", invalid(codeInvalidSettings, "kubernetes_namespace", "must be a valid DNS-1123 label (lowercase letters, digits, hyphens, 1-63 chars)")
+	}
+	return raw, nil
+}
+
+func resolveStorageForProfile(in installapi.InstallStorageSettings, profile string) (storageTarget, *invalidSettings) {
+	if isClusterProfile(profile) && in.Driver != installapi.S3 {
+		return storageTarget{}, invalid(
+			codeS3RequiredForCluster,
+			"driver",
+			codeS3RequiredForCluster+": shared S3-compatible object storage is required for "+profile+" deployments",
+		)
+	}
+	return resolveStorage(in)
 }
 
 // plan validates the whole request before anything is touched, reporting every
@@ -108,7 +208,11 @@ func (s *Service) plan(p installapi.InstallCompletePayload, logo []byte) (instal
 			return
 		}
 		for key, reason := range v.fields {
-			fields[prefix+"."+key] = reason
+			if prefix == "" {
+				fields[key] = reason
+			} else {
+				fields[prefix+"."+key] = reason
+			}
 		}
 	}
 
@@ -118,11 +222,21 @@ func (s *Service) plan(p installapi.InstallCompletePayload, logo []byte) (instal
 	}
 
 	var v *invalidSettings
+	plan.deploymentProfile, v = resolveDeploymentProfile(p.DeploymentProfile)
+	merge("", v)
+	clusterRequired := isClusterProfile(plan.deploymentProfile)
+	plan.trustedProxies, v = resolveTrustedProxies(p.TrustedProxies, clusterRequired)
+	merge("", v)
+	plan.drainDelaySeconds, v = resolveDrainDelaySeconds(p.DrainDelaySeconds, plan.deploymentProfile)
+	merge("", v)
+	plan.kubernetesNamespace, v = resolveKubernetesNamespace(p.KubernetesNamespace, plan.deploymentProfile)
+	merge("", v)
+
 	plan.database, v = s.resolveDatabase(p.Database)
 	merge("database", v)
 	plan.redis, v = s.resolveRedis(p.Redis)
 	merge("redis", v)
-	plan.storage, v = resolveStorage(p.Storage)
+	plan.storage, v = resolveStorageForProfile(p.Storage, plan.deploymentProfile)
 	merge("storage", v)
 
 	plan.institutionName = strings.TrimSpace(p.Institution.Name)

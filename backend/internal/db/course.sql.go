@@ -1681,6 +1681,32 @@ func (q *Queries) ListMyCourses(ctx context.Context, arg ListMyCoursesParams) ([
 	return items, nil
 }
 
+const listReferencedCourseImageStorageKeys = `-- name: ListReferencedCourseImageStorageKeys :many
+SELECT image_storage_key::text AS storage_key
+FROM courses
+WHERE image_storage_key IS NOT NULL
+`
+
+func (q *Queries) ListReferencedCourseImageStorageKeys(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listReferencedCourseImageStorageKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSections = `-- name: ListSections :many
 
 SELECT s.id, s.course_id, s.title, s.summary, s.position, s.is_visible, s.created_at, s.updated_at

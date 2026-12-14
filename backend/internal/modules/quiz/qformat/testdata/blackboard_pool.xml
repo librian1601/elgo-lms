@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<questestinterop>
+  <assessment title="Physics Pool">
+    <section>
+      <item title="Gravity">
+        <itemmetadata>
+          <bbmd_questiontype>Multiple Choice</bbmd_questiontype>
+          <qmd_absolutescore_max>2.5</qmd_absolutescore_max>
+        </itemmetadata>
+        <presentation>
+          <flow>
+            <flow>
+              <material><mat_extension><mat_formattedtext>&lt;p&gt;Approximate acceleration due to gravity on Earth?&lt;/p&gt;</mat_formattedtext></mat_extension></material>
+            </flow>
+            <flow>
+              <response_lid rcardinality="Single">
+                <render_choice>
+                  <flow_label>
+                    <response_label ident="r1"><flow_mat><material><mattext>9.8 m/s^2</mattext></material></flow_mat></response_label>
+                    <response_label ident="r2"><flow_mat><material><mattext>3.14 m/s^2</mattext></material></flow_mat></response_label>
+                  </flow_label>
+                </render_choice>
+              </response_lid>
+            </flow>
+          </flow>
+        </presentation>
+        <resprocessing>
+          <respcondition title="correct">
+            <conditionvar><varequal>r1</varequal></conditionvar>
+            <setvar>100</setvar>
+          </respcondition>
+        </resprocessing>
+        <itemfeedback ident="correct">
+          <flow_mat><material><mattext>Standard gravity is ~9.8 m/s^2.</mattext></material></flow_mat>
+        </itemfeedback>
+      </item>
+      <item title="Speed of Light">
+        <itemmetadata>
+          <bbmd_questiontype>True/False</bbmd_questiontype>
+        </itemmetadata>
+        <presentation>
+          <material><mattext>Light travels faster than sound.</mattext></material>
+        </presentation>
+        <resprocessing>
+          <respcondition title="correct">
+            <conditionvar><varequal>true</varequal></conditionvar>
+          </respcondition>
+        </resprocessing>
+      </item>
+    </section>
+  </assessment>
+</questestinterop>

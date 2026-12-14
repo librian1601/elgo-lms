@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/cluster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live cluster topology and HA readiness
+         * @description Returns read-only multi-node cluster visibility from Redis node heartbeats (`elgo:cluster:nodes:<node_id>`), automatic runtime detection (`kubernetes`, `container`, `bare_metal`), and an automated high-availability readiness checklist. Requires `system:manage`.
+         */
+        get: operations["getClusterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -162,6 +182,26 @@ export interface paths {
          * @description Requires `user:manage`. Re-validates the uploaded UTF-8 CSV file on the server (up to 2 MiB and 1,000 data rows) and creates all valid rows in batches. Rows whose `password` column is blank receive a strong random password with `force_password_change` enabled; each generated password is returned once in the response and inside `report_csv`, and is never stored in plain text or logged. When the optional `cohort` column is populated, created users are added to the matching active cohort (by `id_number`, case-insensitive) and automatically synced into courses linked to that cohort. Duplicate accounts are reported as `skipped`; invalid or forbidden rows are reported as `failed` and never silently downgraded. `report_csv` is a formula-injection-safe UTF-8 CSV (with BOM) ready for download.
          */
         post: operations["importUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/import/async": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enqueue a CSV bulk user import on the Redis background worker
+         * @description Requires `user:manage`. Encrypts the uploaded CSV ephemerally in Redis (never persisting plaintext passwords in `background_jobs.payload`) and enqueues a durable background job, returning `202 Accepted` with the `job_id` for polling via `GET /api/v1/jobs/{jobId}`.
+         */
+        post: operations["importUsersAsync"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1513,6 +1553,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/question-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List question bank categories of a course
+         * @description Requires `quiz:manage` on the course. Automatically ensures a Default root category exists and returns all live categories with direct question counts.
+         */
+        get: operations["listQuestionCategories"];
+        put?: never;
+        /**
+         * Create a question bank category
+         * @description Requires `quiz:manage` on the course.
+         */
+        post: operations["createQuestionCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/question-categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a question bank category without deleting questions
+         * @description Requires `quiz:manage` on the course. Refuses deleting the Default category. If the category still contains questions or active subcategories, `move_to_category_id` is required so its questions and child categories are migrated atomically before deletion.
+         */
+        delete: operations["deleteQuestionCategory"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a question bank category
+         * @description Requires `quiz:manage` on the course. Enforces same-course parentage, tree depth limits, and cycle prevention.
+         */
+        patch: operations["updateQuestionCategory"];
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/questions/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a multi-format question bank import (dry-run)
+         * @description Requires `quiz:manage` on the course. Parses and sanitizes the uploaded question file (up to 5 MiB and 500 items) in `aiken`, `blackboard`, `gift`, `elgo_xml` (with Moodle XML compatibility), or `missing_word` format without writing anything to the database.
+         */
+        post: operations["previewQuestionImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/questions/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Execute a multi-format question bank import
+         * @description Requires `quiz:manage` on the course. Statelessly re-parses, sanitizes, and validates the uploaded file, optionally creating categories declared in the file when `use_file_categories=true`, and inserts all valid questions atomically.
+         */
+        post: operations["importQuestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/questions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export course question bank in a selected format
+         * @description Requires `quiz:manage` on the course. Exports questions in `aiken` (single-answer MCQ only; non-MCQ items skipped), `gift`, `elgo_xml`, or print-ready `xhtml` (with optional answer key).
+         */
+        get: operations["exportQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/questions/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move questions to another category in bulk
+         * @description Requires `quiz:manage` on the course. Atomically validates that every question and the target category belong to the course and are active.
+         */
+        post: operations["moveQuestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/questions": {
         parameters: {
             query?: never;
@@ -1793,6 +1974,96 @@ export interface paths {
          * @description For the owner of an open attempt and holders of `quiz:grade` on the quiz. The ticket opens the WebSocket at `path` once, within 30 seconds, from the frontend origin. Offer `subprotocols` as given, for example `new WebSocket(origin + path, subprotocols)`; fetch a new ticket before every reconnect. The socket joins the rooms of the attempt and of the quiz, sends `timer.sync` when it opens and then periodically, and `exam.force_submit` once the attempt is closed or its time is up. Its `autosave` messages carry `{question_id, seq, answer_payload}` and are answered with `autosave.ack`. 409 with code `attempt_closed` if the attempt is not open.
          */
         post: operations["issueQuizAttemptTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/proctor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Snapshot live exam proctoring status for a quiz
+         * @description Requires `quiz:proctor` on the activity. Returns every attempt of the quiz with live Redis-backed presence (`online`/`offline`, tab visibility, disconnect count), answered progress (never answer content or keys), aggregate counters, and recent proctor audit actions.
+         */
+        get: operations["getQuizProctorSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/proctor/ws-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a single-use WebSocket ticket for the live proctoring room
+         * @description Requires `quiz:proctor` on the activity. Opens `/api/v1/ws/quizzes/{quizId}/proctor` in a dedicated proctor room that students cannot join.
+         */
+        post: operations["issueQuizProctorTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/force-submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Force-submit one active exam attempt with audit logging
+         * @description Requires `quiz:proctor` on the activity. Atomically closes and auto-grades an in-progress attempt, logs a `quiz_proctor_actions` audit record, and broadcasts `exam.force_submit` to the learner's active WebSocket tabs. Returns 409 (`attempt_closed`) if the attempt is no longer in progress.
+         */
+        post: operations["proctorForceSubmitAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/proctor/attempts/{attemptId}/extend-time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extend the deadline of one active exam attempt
+         * @description Requires `quiz:proctor` on the activity. Atomically extends `deadline_at` by `extend_minutes` (1..120), logs a `quiz_proctor_actions` audit record, and broadcasts `timer.sync` to the learner's active WebSocket tabs.
+         */
+        post: operations["proctorExtendAttemptTime"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2132,6 +2403,26 @@ export interface paths {
          * @description Checks the `X-Setup-Token` header against the token printed in the server log at startup. Every failed attempt counts towards the limit of the client address.
          */
         post: operations["verifySetupToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/install/host-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Inspect current server resources and runtime
+         * @description Returns a read-only hardware and execution environment snapshot of the host running Setup Mode (CPU cores, total memory, free disk space on the working filesystem, detected runtime, OS, and architecture) so the installer can recommend an appropriate deployment profile. Requires a valid `X-Setup-Token`, never executes external shell commands, responds with `Cache-Control: no-store`, and returns 404 after installation switches the server to Live Mode.
+         */
+        get: operations["getInstallHostProfile"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2747,6 +3038,180 @@ export interface paths {
         patch: operations["updatePortalAgendaItem"];
         trace?: never;
     };
+    "/api/v1/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Poll status and result of a background job
+         * @description Readable only by the user who created the job (`created_by`) or a user holding `system:manage`.
+         */
+        get: operations["getBackgroundJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List background jobs and queue counts
+         * @description Requires `system:manage`. Returns paginated jobs and aggregate status counts.
+         */
+        get: operations["listBackgroundJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activityId}/completion-rule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Configure completion tracking rules for an activity
+         * @description Requires `activity:manage` on the activity.
+         */
+        put: operations["setActivityCompletionRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activityId}/prerequisites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set prerequisite activities required before accessing this activity
+         * @description Requires `activity:manage` on the activity. Rejects cross-course references and direct or transitive dependency cycles (`409 prerequisite_cycle`).
+         */
+        put: operations["setActivityPrerequisites"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activityId}/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Manually toggle completion state for an activity
+         * @description Allowed for enrolled participants when the course enables completion tracking, the activity rule mode is `manual`, and prerequisites are met.
+         */
+        put: operations["setManualActivityCompletion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activities/{activityId}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that the caller viewed an activity
+         * @description Enforces activity visibility and prerequisites (`403 prerequisite_not_met`). When completion tracking is enabled and the rule is `auto` with `require_view`, updates the caller's completion state idempotently.
+         */
+        post: operations["recordActivityView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/completion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get course completion progress, rules, and prerequisite lock states
+         * @description Available to course participants and instructors. Returns each visible activity's completion rule, caller status, prerequisites, lock status, unmet prerequisites, and overall progress percentage.
+         */
+        get: operations["getCourseCompletion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/completion/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get course completion progress matrix for all enrolled students
+         * @description Requires `activity:manage` on the course. Respects user `email_visibility`.
+         */
+        get: operations["getCourseCompletionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2771,6 +3236,56 @@ export interface components {
              * @example 2026-12-06T15:00:00Z
              */
             timestamp: string;
+        };
+        /**
+         * @description Detected execution environment of the serving node.
+         * @enum {string}
+         */
+        ClusterRuntime: "kubernetes" | "container" | "bare_metal";
+        /**
+         * @description Operational traffic readiness state of a cluster node.
+         * @enum {string}
+         */
+        ClusterNodeStatus: "ready" | "draining";
+        /**
+         * @description Outcome of an automated HA readiness check.
+         * @enum {string}
+         */
+        ClusterCheckStatus: "pass" | "warn" | "fail";
+        ClusterWebSocketCounts: {
+            total: number;
+            quiz: number;
+            forum: number;
+            proctor: number;
+        };
+        ClusterNode: {
+            node_id: string;
+            pod_name?: string;
+            pod_namespace?: string;
+            version: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: int64 */
+            uptime_seconds: number;
+            status: components["schemas"]["ClusterNodeStatus"];
+            ws_connections: components["schemas"]["ClusterWebSocketCounts"];
+            /** Format: date-time */
+            last_seen_at: string;
+        };
+        ClusterHACheck: {
+            /** @enum {string} */
+            key: "storage_driver" | "trusted_proxies" | "redis_pubsub" | "background_worker" | "config_source";
+            status: components["schemas"]["ClusterCheckStatus"];
+            detail: string;
+            value?: string;
+        };
+        ClusterStatusResponse: {
+            serving_node_id: string;
+            runtime: components["schemas"]["ClusterRuntime"];
+            /** Format: date-time */
+            checked_at: string;
+            nodes: components["schemas"]["ClusterNode"][];
+            ha_checks: components["schemas"]["ClusterHACheck"][];
         };
         ProblemDetail: {
             /**
@@ -4316,16 +4831,137 @@ export interface components {
             correct_answer?: boolean;
             accepted_answers?: string[];
             case_sensitive?: boolean;
+            /** @description Optional rich-text HTML or plain text guidance shown to students on essay questions (sanitized server-side). */
             guidance?: string;
+            /** @description Optional rich-text HTML or plain text grading rubric shown to graders on essay questions (sanitized server-side). */
             rubric?: string;
+            /** @description Optional rich-text HTML feedback/explanation shown after results are revealed (sanitized server-side). */
+            explanation?: string;
+        };
+        QuestionCategory: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            /** Format: uuid */
+            parent_id?: string;
+            name: string;
+            /** @description Sanitized HTML description. */
+            description: string;
+            position: number;
+            is_default: boolean;
+            /** Format: int64 */
+            question_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        QuestionCategoryList: {
+            items: components["schemas"]["QuestionCategory"][];
+        };
+        CreateQuestionCategoryRequest: {
+            /** Format: uuid */
+            parent_id?: string;
+            name: string;
+            description?: string;
+            position?: number;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateQuestionCategoryRequest: {
+            /**
+             * Format: uuid
+             * @description null moves the category to the top level.
+             */
+            parent_id?: string | null;
+            name?: string;
+            description?: string;
+            position?: number;
+        };
+        MoveQuestionsRequest: {
+            question_ids: string[];
+            /** Format: uuid */
+            target_category_id: string;
+        };
+        MoveQuestionsResponse: {
+            /** Format: int64 */
+            moved_count: number;
+            /** Format: uuid */
+            target_category_id: string;
+        };
+        /** @enum {string} */
+        QuestionImportFormat: "aiken" | "blackboard" | "gift" | "elgo_xml" | "missing_word";
+        /** @enum {string} */
+        QuestionExportFormat: "aiken" | "gift" | "elgo_xml" | "xhtml";
+        QuestionImportUploadRequest: {
+            /**
+             * Format: binary
+             * @description Uploaded question file (max 5 MiB, max 500 items).
+             */
+            file: string;
+            format: components["schemas"]["QuestionImportFormat"];
+            /**
+             * Format: uuid
+             * @description Optional destination category ID (defaults to course Default category).
+             */
+            category_id?: string;
+            /**
+             * @description When true, categories declared inside GIFT or ELGO/Moodle XML files are resolved or created under the chosen category.
+             * @default false
+             */
+            use_file_categories: boolean;
+        };
+        /** @enum {string} */
+        QuestionImportPreviewStatus: "valid" | "warning" | "error";
+        QuestionImportPreviewItem: {
+            item_number: number;
+            kind: string;
+            prompt_preview: string;
+            target_category: string;
+            status: components["schemas"]["QuestionImportPreviewStatus"];
+            error_code?: string;
+            messages: string[];
+        };
+        QuestionImportPreviewResponse: {
+            format: components["schemas"]["QuestionImportFormat"];
+            total_items: number;
+            valid_items: number;
+            warning_items: number;
+            error_items: number;
+            categories_to_create: string[];
+            items: components["schemas"]["QuestionImportPreviewItem"][];
+        };
+        /** @enum {string} */
+        QuestionImportExecuteStatus: "created" | "skipped" | "failed";
+        QuestionImportExecuteItem: {
+            item_number: number;
+            kind: string;
+            prompt_preview: string;
+            target_category: string;
+            status: components["schemas"]["QuestionImportExecuteStatus"];
+            /** Format: uuid */
+            question_id?: string;
+            error_code?: string;
+            messages: string[];
+        };
+        QuestionImportExecuteResponse: {
+            format: components["schemas"]["QuestionImportFormat"];
+            total_items: number;
+            created_count: number;
+            skipped_count: number;
+            failed_count: number;
+            created_categories: components["schemas"]["QuestionCategory"][];
+            items: components["schemas"]["QuestionImportExecuteItem"][];
         };
         Question: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             course_id: string;
+            /** Format: uuid */
+            category_id?: string;
             kind: components["schemas"]["QuestionKind"];
-            /** @description Untrusted markdown. Sanitize before rendering. */
+            /** @description Sanitized HTML (or legacy plain text / markdown). Sanitize before rendering. */
             prompt: string;
             payload: components["schemas"]["QuestionPayload"];
             /** Format: double */
@@ -4346,6 +4982,11 @@ export interface components {
             offset: number;
         };
         CreateQuestionRequest: {
+            /**
+             * Format: uuid
+             * @description Target category within the course. Defaults to the course's Default category when omitted.
+             */
+            category_id?: string;
             kind: components["schemas"]["QuestionKind"];
             prompt: string;
             payload: components["schemas"]["QuestionPayload"];
@@ -4359,6 +5000,8 @@ export interface components {
         };
         /** @description Omitted fields are left unchanged. */
         UpdateQuestionRequest: {
+            /** Format: uuid */
+            category_id?: string;
             prompt?: string;
             payload?: components["schemas"]["QuestionPayload"];
             /** Format: double */
@@ -4976,6 +5619,26 @@ export interface components {
         SetupTokenVerification: {
             valid: boolean;
         };
+        /** @description Read-only hardware and runtime snapshot of the host running Setup Mode, used to estimate single-node exam capacity and guide deployment profile selection. */
+        InstallHostProfile: {
+            /** @description Effective CPU cores available to this process (cgroup-aware in Linux containers). */
+            cpu_cores: number;
+            /**
+             * Format: int64
+             * @description Total physical or container-limited memory in bytes, or 0 if undetectable.
+             */
+            memory_bytes: number;
+            /**
+             * Format: int64
+             * @description Available free disk space in bytes on the working/upload filesystem, or 0 if undetectable.
+             */
+            disk_free_bytes: number;
+            runtime: components["schemas"]["ClusterRuntime"];
+            /** @description Target operating system (`runtime.GOOS`). */
+            os: string;
+            /** @description Target CPU architecture (`runtime.GOARCH`). */
+            arch: string;
+        };
         /**
          * @description libpq `sslmode` of the PostgreSQL connection.
          * @enum {string}
@@ -5047,7 +5710,14 @@ export interface components {
             /** @description Required when `driver` is `s3`. */
             s3?: components["schemas"]["InstallS3Settings"];
         };
+        /**
+         * @description Target deployment topology selected during installation. `load_balancer` and `kubernetes` require shared S3-compatible object storage and at least one trusted reverse-proxy CIDR/IP.
+         * @default standalone
+         * @enum {string}
+         */
+        DeploymentProfile: "standalone" | "load_balancer" | "kubernetes";
         InstallConnectionsRequest: {
+            deployment_profile?: components["schemas"]["DeploymentProfile"];
             database: components["schemas"]["InstallDatabaseSettings"];
             redis: components["schemas"]["InstallRedisSettings"];
             storage: components["schemas"]["InstallStorageSettings"];
@@ -5060,7 +5730,7 @@ export interface components {
         InstallCheck: {
             status: components["schemas"]["InstallCheckStatus"];
             /**
-             * @description Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `bucket_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
+             * @description Machine-readable result for localized messages: `ok`, `env_missing`, `invalid_settings`, `s3_required_for_cluster`, `unreachable`, `timeout`, `auth_failed`, `database_missing`, `bucket_missing`, `unsupported_version`, `already_installed`, `not_writable`, `unsupported_driver` or `failed`.
              * @example ok
              */
             code: string;
@@ -5110,6 +5780,13 @@ export interface components {
         };
         InstallCompletePayload: {
             locale: components["schemas"]["SiteLocale"];
+            deployment_profile?: components["schemas"]["DeploymentProfile"];
+            /** @description IP addresses or CIDR prefixes of trusted reverse proxies / load balancers. Required (at least one entry) for `load_balancer` and `kubernetes` profiles. */
+            trusted_proxies?: string[];
+            /** @description Seconds to pause after flipping `/readyz` to 503 on SIGTERM so load balancers drain traffic cleanly. Defaults to 0 for standalone and 5 for cluster profiles. */
+            drain_delay_seconds?: number;
+            /** @description Target Kubernetes namespace (DNS-1123 label) used in generated ConfigMap and Secret manifests when `deployment_profile` is `kubernetes`. Defaults to `elgo-lms`. */
+            kubernetes_namespace?: string;
             database: components["schemas"]["InstallDatabaseSettings"];
             redis: components["schemas"]["InstallRedisSettings"];
             storage: components["schemas"]["InstallStorageSettings"];
@@ -5124,15 +5801,257 @@ export interface components {
              */
             logo?: string;
         };
+        InstallArtifact: {
+            /** @example configmap.yaml */
+            filename: string;
+            /** @example application/yaml */
+            media_type: string;
+            contains_secrets: boolean;
+            /** @description Structured YAML configuration artifact returned once upon installation completion. */
+            content: string;
+        };
+        InstallDeploymentArtifacts: {
+            profile: components["schemas"]["DeploymentProfile"];
+            /** @description Whether `elgo.yaml` was persisted on this instance's local filesystem. */
+            config_written: boolean;
+            files: components["schemas"]["InstallArtifact"][];
+        };
         InstallCompleteResponse: {
             installed: boolean;
             admin: components["schemas"]["InstallAdminAccount"];
+            deployment_artifacts?: components["schemas"]["InstallDeploymentArtifacts"];
         };
         InstallAdminAccount: {
             /** Format: uuid */
             id: string;
             email: string;
             username: string;
+        };
+        /** @enum {string} */
+        BackgroundJobStatus: "queued" | "running" | "completed" | "failed";
+        AsyncJobAcceptedResponse: {
+            /** Format: uuid */
+            job_id: string;
+            job_type: string;
+            status: components["schemas"]["BackgroundJobStatus"];
+        };
+        BackgroundJob: {
+            /** Format: uuid */
+            id: string;
+            job_type: string;
+            status: components["schemas"]["BackgroundJobStatus"];
+            result?: {
+                [key: string]: unknown;
+            };
+            error_message?: string;
+            attempts: number;
+            max_attempts: number;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        BackgroundJobCounts: {
+            /** Format: int64 */
+            queued: number;
+            /** Format: int64 */
+            running: number;
+            /** Format: int64 */
+            completed: number;
+            /** Format: int64 */
+            failed: number;
+        };
+        BackgroundJobList: {
+            items: components["schemas"]["BackgroundJob"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+            counts: components["schemas"]["BackgroundJobCounts"];
+        };
+        /** @enum {string} */
+        CompletionRuleMode: "none" | "manual" | "auto";
+        /** @enum {string} */
+        CompletionStatus: "incomplete" | "completed";
+        /** @enum {string} */
+        CompletionSource: "manual" | "auto";
+        ActivityCompletionRule: {
+            /** Format: uuid */
+            activity_id: string;
+            mode: components["schemas"]["CompletionRuleMode"];
+            require_view: boolean;
+            require_submit: boolean;
+            require_grade: boolean;
+            /** Format: double */
+            min_grade_percent?: number | null;
+        };
+        SetActivityCompletionRuleRequest: {
+            mode: components["schemas"]["CompletionRuleMode"];
+            require_view?: boolean;
+            require_submit?: boolean;
+            require_grade?: boolean;
+            /** Format: double */
+            min_grade_percent?: number | null;
+        };
+        SetActivityPrerequisitesRequest: {
+            prerequisite_activity_ids: string[];
+        };
+        ActivityPrerequisitesResponse: {
+            /** Format: uuid */
+            activity_id: string;
+            prerequisite_activity_ids: string[];
+        };
+        SetManualCompletionRequest: {
+            status: components["schemas"]["CompletionStatus"];
+        };
+        ActivityCompletionState: {
+            /** Format: uuid */
+            activity_id: string;
+            status: components["schemas"]["CompletionStatus"];
+            source: components["schemas"]["CompletionSource"];
+            /** Format: date-time */
+            completed_at?: string;
+        };
+        PrerequisiteSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: string;
+        };
+        CourseActivityCompletion: {
+            /** Format: uuid */
+            activity_id: string;
+            rule: components["schemas"]["ActivityCompletionRule"];
+            status: components["schemas"]["CompletionStatus"];
+            source: components["schemas"]["CompletionSource"];
+            /** Format: date-time */
+            completed_at?: string;
+            locked: boolean;
+            prerequisite_ids: string[];
+            unmet_prerequisites: components["schemas"]["PrerequisiteSummary"][];
+        };
+        CourseCompletionSummary: {
+            /** Format: uuid */
+            course_id: string;
+            completion_enabled: boolean;
+            show_completion_conditions: boolean;
+            tracked_count: number;
+            completed_count: number;
+            /** Format: double */
+            progress_percent: number;
+            activities: components["schemas"]["CourseActivityCompletion"][];
+        };
+        CompletionReportActivity: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            kind: string;
+            mode: components["schemas"]["CompletionRuleMode"];
+        };
+        CompletionReportStudentRow: {
+            user: components["schemas"]["Participant"];
+            completed_count: number;
+            tracked_count: number;
+            /** Format: double */
+            progress_percent: number;
+            completions: components["schemas"]["ActivityCompletionState"][];
+        };
+        CourseCompletionReport: {
+            /** Format: uuid */
+            course_id: string;
+            completion_enabled: boolean;
+            activities: components["schemas"]["CompletionReportActivity"][];
+            students: components["schemas"]["CompletionReportStudentRow"][];
+        };
+        /** @enum {string} */
+        ProctorPresenceStatus: "online" | "offline";
+        /** @enum {string} */
+        ProctorTabState: "visible" | "hidden";
+        /** @enum {string} */
+        ProctorActionKind: "force_submit" | "extend_time";
+        ProctorForceSubmitRequest: {
+            reason?: string;
+        };
+        ProctorExtendTimeRequest: {
+            extend_minutes: number;
+            reason?: string;
+        };
+        ProctorActionRecord: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            quiz_id: string;
+            /** Format: uuid */
+            attempt_id: string;
+            /** Format: uuid */
+            actor_id: string;
+            actor?: components["schemas"]["Participant"];
+            action: components["schemas"]["ProctorActionKind"];
+            reason: string;
+            delta_seconds: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ProctorActionResponse: {
+            action: components["schemas"]["ProctorActionRecord"];
+            /** Format: uuid */
+            attempt_id: string;
+            status: components["schemas"]["AttemptStatus"];
+            /** Format: date-time */
+            deadline_at?: string;
+            /** Format: date-time */
+            submitted_at?: string;
+        };
+        ProctorAttemptRow: {
+            /** Format: uuid */
+            attempt_id: string;
+            /** Format: uuid */
+            user_id: string;
+            user?: components["schemas"]["Participant"];
+            attempt_number: number;
+            status: components["schemas"]["AttemptStatus"];
+            submit_reason?: string;
+            presence: components["schemas"]["ProctorPresenceStatus"];
+            tab_state: components["schemas"]["ProctorTabState"];
+            disconnect_count: number;
+            tab_hidden_count: number;
+            answered_count: number;
+            total_questions: number;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            deadline_at?: string;
+            /** Format: date-time */
+            submitted_at?: string;
+            /** Format: date-time */
+            last_saved_at?: string;
+            /** Format: date-time */
+            last_seen_at?: string;
+        };
+        ProctorSummaryCounts: {
+            in_progress_count: number;
+            online_count: number;
+            offline_count: number;
+            submitted_count: number;
+        };
+        QuizProctorSnapshot: {
+            /** Format: uuid */
+            quiz_id: string;
+            /** Format: uuid */
+            course_id: string;
+            quiz_title: string;
+            time_limit_seconds?: number;
+            /** Format: date-time */
+            server_time: string;
+            summary: components["schemas"]["ProctorSummaryCounts"];
+            attempts: components["schemas"]["ProctorAttemptRow"][];
+            recent_actions: components["schemas"]["ProctorActionRecord"][];
         };
     };
     responses: {
@@ -5256,6 +6175,29 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
+        };
+    };
+    getClusterStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cluster topology and HA readiness audit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterStatusResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
         };
     };
     login: {
@@ -5471,6 +6413,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserImportExecuteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    importUsersAsync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UserImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Bulk import queued for asynchronous execution */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AsyncJobAcceptedResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -7897,6 +8867,263 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    listQuestionCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Question categories of the course */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionCategoryList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createQuestionCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuestionCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Question category created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteQuestionCategory: {
+        parameters: {
+            query?: {
+                /** @description Target category within the same course to receive existing questions and child categories. */
+                move_to_category_id?: string;
+            };
+            header?: never;
+            path: {
+                courseId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Question category deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateQuestionCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQuestionCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Question category updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionCategory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    previewQuestionImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["QuestionImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Dry-run preview report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionImportPreviewResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    importQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["QuestionImportUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Import execution report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionImportExecuteResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportQuestions: {
+        parameters: {
+            query?: {
+                /** @description Export format (`aiken`, `gift`, `elgo_xml`, or `xhtml`). Required at runtime. */
+                format?: components["schemas"]["QuestionExportFormat"];
+                /** @description Optional category scope within the course. */
+                category_id?: string;
+                /** @description Include descendant categories when `category_id` is set. */
+                include_subcategories?: boolean;
+                /** @description Include correct answers, rubrics, and explanations (applies to `xhtml`). */
+                include_answers?: boolean;
+            };
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exported question bank file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    "X-Export-Exported-Count"?: string;
+                    "X-Export-Skipped-Count"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain; charset=utf-8": string;
+                    "application/xml; charset=utf-8": string;
+                    "application/xhtml+xml; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    moveQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveQuestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Questions moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveQuestionsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     listQuestions: {
         parameters: {
             query?: {
@@ -7907,6 +9134,10 @@ export interface operations {
                 tag?: string;
                 /** @description Case-insensitive substring of the prompt. */
                 search?: string;
+                /** @description Filter questions belonging to this category in the course. */
+                category_id?: string;
+                /** @description When true alongside `category_id`, includes questions from all descendant categories. */
+                include_subcategories?: boolean;
             };
             header?: never;
             path: {
@@ -8405,6 +9636,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RealtimeTicket"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getQuizProctorSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live proctoring snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizProctorSnapshot"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    issueQuizProctorTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A single-use proctor WebSocket ticket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealtimeTicket"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    proctorForceSubmitAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProctorForceSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description Attempt force-submitted and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProctorActionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    proctorExtendAttemptTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quizId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProctorExtendTimeRequest"];
+            };
+        };
+        responses: {
+            /** @description Attempt deadline extended and audited */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProctorActionResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -8988,6 +10339,36 @@ export interface operations {
                 };
             };
             401: components["responses"]["InvalidSetupToken"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getInstallHostProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current host resource and runtime snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallHostProfile"];
+                };
+            };
+            401: components["responses"]["InvalidSetupToken"];
+            /** @description The server is installed (Live Mode), so the installer is gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
@@ -10196,6 +11577,234 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getBackgroundJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Background job status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listBackgroundJobs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+                status?: components["schemas"]["BackgroundJobStatus"];
+                job_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated background jobs and status summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundJobList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setActivityCompletionRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetActivityCompletionRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated completion rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityCompletionRule"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setActivityPrerequisites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetActivityPrerequisitesRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated prerequisite list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPrerequisitesResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setManualActivityCompletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetManualCompletionRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated activity completion state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityCompletionState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    recordActivityView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current activity completion state for the caller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityCompletionState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCourseCompletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Course completion summary for the caller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseCompletionSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCourseCompletionReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completion progress matrix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseCompletionReport"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

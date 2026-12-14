@@ -1,7 +1,21 @@
 import { lazy, Suspense, useState } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router'
+import { ApiError } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { CompletionRuleFields } from '../../completion/components/CompletionRuleFields.tsx'
+import {
+  useCompletionMutations,
+  useCourseCompletionQuery,
+} from '../../completion/hooks/useCompletionQueries.ts'
+import {
+  EMPTY_COMPLETION_DRAFT,
+  draftFromCompletionItem,
+  hasCompletionDraftChanges,
+  toCompletionRuleRequest,
+  validateCompletionDraft,
+} from '../../completion/utils/completionLogic.ts'
+import type { CompletionFormDraft } from '../../completion/utils/completionLogic.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { hasChanges } from '../../courses/utils/changes.ts'
@@ -14,6 +28,7 @@ import {
   useActivityMutations,
   useActivityQuery,
   useAssignmentQuery,
+  useCourseActivitiesQuery,
 } from '../hooks/useActivityQueries.ts'
 import type { Activity, FolderFile } from '../types.ts'
 import {
@@ -25,7 +40,7 @@ import {
 } from '../utils/draft.ts'
 import type { ActivityDraft } from '../utils/draft.ts'
 import { editQuizRoute } from '../../quizzes/utils/routes.ts'
-import { activityRoute, editActivityRoute } from '../utils/format.ts'
+import { activityRoute, editActivityRoute, invalidField } from '../utils/format.ts'
 
 const LazyFolderView = lazy(async () => {
   const module = await import('../components/FolderView.tsx')
@@ -35,6 +50,7 @@ const LazyFolderView = lazy(async () => {
 interface ActivityEditorProps {
   readonly activity: Activity
   readonly courseMaxUploadBytes: number
+  readonly completionEnabled: boolean
   readonly breadcrumbs: readonly FormPageCrumb[]
 }
 
@@ -57,19 +73,56 @@ function editTitleKey(activity: Pick<Activity, 'kind'>) {
 function ActivityEditForm({
   activity,
   courseMaxUploadBytes,
+  completionEnabled,
   initial,
+  initialCompletion,
   initialFolderFiles,
   breadcrumbs,
 }: ActivityEditorProps & {
   readonly initial: ActivityDraft
+  readonly initialCompletion: CompletionFormDraft
   readonly initialFolderFiles?: readonly FolderFile[]
 }) {
   const { t, locale } = useI18n()
   const { update } = useActivityMutations(activity.course_id)
+  const { setRule, setPrerequisites } = useCompletionMutations(activity.course_id)
+  const courseActivities = useCourseActivitiesQuery(activity.course_id).data?.items ?? []
   const [draft, setDraft] = useState(initial)
+  const [completionDraft, setCompletionDraft] = useState<CompletionFormDraft>(initialCompletion)
 
   const submit = async (): Promise<string> => {
-    await update.mutateAsync(toActivityChange(activity.id, draft, initial, locale))
+    if (completionEnabled) {
+      const compErr = validateCompletionDraft(completionDraft)
+      if (compErr === 'auto_condition_required') {
+        throw invalidField('mode', t('completion.form.errAutoConditionRequired'))
+      }
+      if (compErr === 'min_grade_range') {
+        throw invalidField('min_grade_percent', t('completion.form.errMinGradeRange'))
+      }
+    }
+
+    if (hasChanges(draft, initial)) {
+      await update.mutateAsync(toActivityChange(activity.id, draft, initial, locale))
+    }
+
+    if (completionEnabled && hasCompletionDraftChanges(completionDraft, initialCompletion)) {
+      try {
+        await setRule.mutateAsync({
+          activityId: activity.id,
+          request: toCompletionRuleRequest(completionDraft),
+        })
+        await setPrerequisites.mutateAsync({
+          activityId: activity.id,
+          prerequisiteActivityIds: completionDraft.prerequisiteIds,
+        })
+      } catch (err) {
+        if (err instanceof ApiError && err.code === 'prerequisite_cycle') {
+          throw invalidField('prerequisite_activity_ids', t('completion.form.errPrereqCycle'))
+        }
+        throw err
+      }
+    }
+
     if (activity.kind === 'text_media') {
       return courseRoute(activity.course_id)
     }
@@ -107,28 +160,50 @@ function ActivityEditForm({
         activity.kind === 'text_media' ? courseRoute(activity.course_id) : activityRoute(activity)
       }
       width="wide"
-      isDirty={hasChanges(draft, initial)}
+      isDirty={
+        hasChanges(draft, initial) ||
+        (completionEnabled && hasCompletionDraftChanges(completionDraft, initialCompletion))
+      }
       submitLabel={t('common.saveChanges')}
       errorByStatus={{ 403: t('activity.edit.forbidden') }}
       onSubmit={submit}
       afterCard={afterCard}
     >
       {(errors) => (
-        <ActivityFields
-          draft={draft}
-          onChange={(changes) => setDraft((current) => ({ ...current, ...changes }))}
-          errors={errors}
-          editing
-          courseId={activity.course_id}
-          courseMaxUploadBytes={courseMaxUploadBytes}
-        />
+        <>
+          <ActivityFields
+            draft={draft}
+            onChange={(changes) => setDraft((current) => ({ ...current, ...changes }))}
+            errors={errors}
+            editing
+            courseId={activity.course_id}
+            courseMaxUploadBytes={courseMaxUploadBytes}
+          />
+          {completionEnabled && (
+            <CompletionRuleFields
+              activityKind={activity.kind}
+              currentActivityId={activity.id}
+              courseActivities={courseActivities}
+              value={completionDraft}
+              onChange={(changes) =>
+                setCompletionDraft((current) => ({ ...current, ...changes }))
+              }
+              errors={errors}
+            />
+          )}
+        </>
       )}
     </FormPage>
   )
 }
 
 /** Loads the current content first: a listing carries neither body nor settings. */
-function ActivityEditor({ activity, courseMaxUploadBytes, breadcrumbs }: ActivityEditorProps) {
+function ActivityEditor({
+  activity,
+  courseMaxUploadBytes,
+  completionEnabled,
+  breadcrumbs,
+}: ActivityEditorProps) {
   const { t } = useI18n()
   const isAssignment = activity.kind === 'assignment'
   const isForum = activity.kind === 'forum'
@@ -137,29 +212,41 @@ function ActivityEditor({ activity, courseMaxUploadBytes, breadcrumbs }: Activit
   const assignment = useAssignmentQuery(activity.id, isAssignment)
   const forum = useForumQuery(activity.id, isForum)
   const choice = useChoiceQuery(activity.id, isChoice)
+  const completionQuery = useCourseCompletionQuery(activity.course_id, completionEnabled)
   const query = isAssignment ? assignment : isForum ? forum : isChoice ? choice : detail
   // Taken once, from a read made now, so that an old cached copy is never saved
   // back. Later refetches, failed ones included, leave the open form alone.
   const [initial, setInitial] = useState<ActivityDraft | null>(null)
+  const [initialCompletion, setInitialCompletion] = useState<CompletionFormDraft | null>(null)
 
-  if (initial === null && query.isFetchedAfterMount && !query.isError) {
+  const completionReady = !completionEnabled || completionQuery.isFetchedAfterMount || completionQuery.isError
+
+  if (initial === null && query.isFetchedAfterMount && !query.isError && completionReady) {
+    let nextDraft: ActivityDraft | null = null
     if (isAssignment && assignment.data !== undefined) {
-      setInitial(draftFromAssignment(assignment.data))
+      nextDraft = draftFromAssignment(assignment.data)
     } else if (isForum && forum.data !== undefined) {
-      setInitial(draftFromForum(forum.data))
+      nextDraft = draftFromForum(forum.data)
     } else if (isChoice && choice.data !== undefined) {
-      setInitial(draftFromChoice(choice.data))
+      nextDraft = draftFromChoice(choice.data)
     } else if (!isAssignment && !isForum && !isChoice && detail.data !== undefined) {
-      setInitial(draftFromActivity(detail.data))
+      nextDraft = draftFromActivity(detail.data)
+    }
+    if (nextDraft !== null) {
+      setInitial(nextDraft)
+      const item = completionQuery.data?.activities.find((a) => a.activity_id === activity.id)
+      setInitialCompletion(completionEnabled ? draftFromCompletionItem(item) : EMPTY_COMPLETION_DRAFT)
     }
   }
 
-  if (initial !== null) {
+  if (initial !== null && initialCompletion !== null) {
     return (
       <ActivityEditForm
         activity={activity}
         courseMaxUploadBytes={courseMaxUploadBytes}
+        completionEnabled={completionEnabled}
         initial={initial}
+        initialCompletion={initialCompletion}
         initialFolderFiles={detail.data?.folder_files}
         breadcrumbs={breadcrumbs}
       />
@@ -240,6 +327,7 @@ export function ActivityEditPage() {
       key={activity.id}
       activity={activity}
       courseMaxUploadBytes={access.course.max_upload_bytes}
+      completionEnabled={access.course.completion_enabled}
       breadcrumbs={breadcrumbs}
     />
   )

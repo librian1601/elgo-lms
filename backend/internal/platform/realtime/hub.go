@@ -117,10 +117,11 @@ type Hub struct {
 	ready     chan struct{}
 	readyOnce sync.Once
 
-	mu      sync.RWMutex
-	hooks   Hooks
-	clients map[*client]struct{}
-	rooms   map[string]map[*client]struct{}
+	mu          sync.RWMutex
+	hooks       Hooks
+	clients     map[*client]struct{}
+	byNamespace map[string]int
+	rooms       map[string]map[*client]struct{}
 	// users counts connections and upgrades in progress per (user, namespace).
 	users   map[userQuotaKey]int
 	timers  map[*heartbeat]struct{}
@@ -146,6 +147,7 @@ func NewHub(broker Broker, logger *slog.Logger, opts Options) *Hub {
 		cancelAbort: cancelAbort,
 		ready:       make(chan struct{}),
 		clients:     make(map[*client]struct{}),
+		byNamespace: make(map[string]int),
 		rooms:       make(map[string]map[*client]struct{}),
 		users:       make(map[userQuotaKey]int),
 		timers:      make(map[*heartbeat]struct{}),
@@ -172,6 +174,38 @@ func (h *Hub) SetHooks(hooks Hooks) {
 
 // Ready is closed once the first broker subscription is established.
 func (h *Hub) Ready() <-chan struct{} { return h.ready }
+
+// BrokerReady reports whether the hub has completed its initial broker
+// subscription (non-blocking).
+func (h *Hub) BrokerReady() bool {
+	select {
+	case <-h.ready:
+		return true
+	default:
+		return false
+	}
+}
+
+// ConnectionStats snapshots active WebSocket connections on this instance,
+// broken down by channel namespace.
+type ConnectionStats struct {
+	Total   int
+	Quiz    int
+	Forum   int
+	Proctor int
+}
+
+// ConnectionStats returns the live WebSocket counts on this instance in O(1).
+func (h *Hub) ConnectionStats() ConnectionStats {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return ConnectionStats{
+		Total:   len(h.clients),
+		Quiz:    h.byNamespace["quiz"],
+		Forum:   h.byNamespace["forum"],
+		Proctor: h.byNamespace["proctor"],
+	}
+}
 
 // Publish sends msg to the connections of room on every instance. A nil error
 // means the broker accepted it, not that anybody received it.
@@ -202,6 +236,22 @@ func (h *Hub) ForceSubmit(ctx context.Context, room string, attemptID uuid.UUID,
 	if err != nil {
 		return err
 	}
+	return h.Publish(ctx, room, msg)
+}
+
+// TimerSync publishes an updated authoritative exam deadline to room on every
+// instance (for example immediately after a proctor extends an attempt's time).
+func (h *Hub) TimerSync(ctx context.Context, room string, deadlineAt time.Time) error {
+	at := now()
+	remaining := max(deadlineAt.Sub(at), 0)
+	msg, err := NewMessage(TypeTimerSync, room, TimerSyncPayload{
+		DeadlineAt:  deadlineAt.UTC(),
+		RemainingMS: int64((remaining + time.Millisecond - 1) / time.Millisecond),
+	})
+	if err != nil {
+		return err
+	}
+	msg.ServerTime = at
 	return h.Publish(ctx, room, msg)
 }
 
@@ -323,6 +373,7 @@ func (h *Hub) register(c *client) bool {
 		return false
 	}
 	h.clients[c] = struct{}{}
+	h.byNamespace[c.namespace]++
 	for _, room := range c.info.Rooms {
 		if h.rooms[room] == nil {
 			h.rooms[room] = make(map[*client]struct{})
@@ -338,7 +389,13 @@ func (h *Hub) register(c *client) bool {
 func (h *Hub) unregister(c *client) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	delete(h.clients, c)
+	if _, ok := h.clients[c]; ok {
+		delete(h.clients, c)
+		h.byNamespace[c.namespace]--
+		if h.byNamespace[c.namespace] <= 0 {
+			delete(h.byNamespace, c.namespace)
+		}
+	}
 	for _, room := range c.info.Rooms {
 		delete(h.rooms[room], c)
 		if len(h.rooms[room]) == 0 {

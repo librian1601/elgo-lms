@@ -379,6 +379,32 @@ func (q *Queries) GradeSubmission(ctx context.Context, arg GradeSubmissionParams
 	return i, err
 }
 
+const listReferencedSubmissionStorageKeys = `-- name: ListReferencedSubmissionStorageKeys :many
+SELECT storage_key::text AS storage_key
+FROM assignment_submissions
+WHERE storage_key IS NOT NULL
+`
+
+func (q *Queries) ListReferencedSubmissionStorageKeys(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listReferencedSubmissionStorageKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSubmissions = `-- name: ListSubmissions :many
 SELECT id, assignment_id, user_id, status, text_content, storage_key, file_name, mime_type, file_size,
        submitted_at, is_late, score, feedback, graded_by, graded_at, created_at, updated_at

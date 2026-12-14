@@ -8,7 +8,18 @@ import type {
   AttemptStatus,
   AttemptSummary,
   ForceSubmitResult,
+  MoveQuestionsResponse,
   Question,
+  QuestionCategory,
+  QuestionCategoryList,
+  QuestionExportFormat,
+  QuestionImportExecuteItem,
+  QuestionImportExecuteResponse,
+  QuestionImportExecuteStatus,
+  QuestionImportFormat,
+  QuestionImportPreviewItem,
+  QuestionImportPreviewResponse,
+  QuestionImportPreviewStatus,
   QuestionKind,
   QuestionList,
   QuestionOption,
@@ -41,6 +52,41 @@ const RESULTS_MODES: ReadonlySet<string> = new Set<ShowResultsMode>([
   'after_close',
   'never',
 ])
+
+const IMPORT_FORMATS: ReadonlySet<string> = new Set<QuestionImportFormat>([
+  'aiken',
+  'blackboard',
+  'gift',
+  'elgo_xml',
+  'missing_word',
+])
+
+const EXPORT_FORMATS: ReadonlySet<string> = new Set<QuestionExportFormat>([
+  'aiken',
+  'gift',
+  'elgo_xml',
+  'xhtml',
+])
+
+const IMPORT_PREVIEW_STATUSES: ReadonlySet<string> = new Set<QuestionImportPreviewStatus>([
+  'valid',
+  'warning',
+  'error',
+])
+
+const IMPORT_EXECUTE_STATUSES: ReadonlySet<string> = new Set<QuestionImportExecuteStatus>([
+  'created',
+  'skipped',
+  'failed',
+])
+
+export function isQuestionImportFormat(value: unknown): value is QuestionImportFormat {
+  return typeof value === 'string' && IMPORT_FORMATS.has(value)
+}
+
+export function isQuestionExportFormat(value: unknown): value is QuestionExportFormat {
+  return typeof value === 'string' && EXPORT_FORMATS.has(value)
+}
 
 export function isQuestionKind(value: unknown): value is QuestionKind {
   return typeof value === 'string' && QUESTION_KINDS.has(value)
@@ -94,7 +140,102 @@ function isQuestionPayload(value: unknown): boolean {
     optional(value['accepted_answers'], isStringArray) &&
     optional(value['case_sensitive'], isBoolean) &&
     optional(value['guidance'], isString) &&
-    optional(value['rubric'], isString)
+    optional(value['rubric'], isString) &&
+    optional(value['explanation'], isString)
+  )
+}
+
+export function isQuestionCategory(value: unknown): value is QuestionCategory {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['course_id'] === 'string' &&
+    optional(value['parent_id'], isString) &&
+    typeof value['name'] === 'string' &&
+    typeof value['description'] === 'string' &&
+    typeof value['position'] === 'number' &&
+    typeof value['is_default'] === 'boolean' &&
+    typeof value['question_count'] === 'number' &&
+    typeof value['created_at'] === 'string' &&
+    typeof value['updated_at'] === 'string'
+  )
+}
+
+export function isQuestionCategoryList(value: unknown): value is QuestionCategoryList {
+  return (
+    isRecord(value) &&
+    Array.isArray(value['items']) &&
+    value['items'].every(isQuestionCategory)
+  )
+}
+
+export function isMoveQuestionsResponse(value: unknown): value is MoveQuestionsResponse {
+  return (
+    isRecord(value) &&
+    typeof value['moved_count'] === 'number' &&
+    typeof value['target_category_id'] === 'string'
+  )
+}
+
+function isQuestionImportPreviewItem(value: unknown): value is QuestionImportPreviewItem {
+  return (
+    isRecord(value) &&
+    typeof value['item_number'] === 'number' &&
+    typeof value['kind'] === 'string' &&
+    typeof value['prompt_preview'] === 'string' &&
+    typeof value['target_category'] === 'string' &&
+    typeof value['status'] === 'string' &&
+    IMPORT_PREVIEW_STATUSES.has(value['status']) &&
+    optional(value['error_code'], isString) &&
+    isStringArray(value['messages'])
+  )
+}
+
+export function isQuestionImportPreviewResponse(
+  value: unknown,
+): value is QuestionImportPreviewResponse {
+  return (
+    isRecord(value) &&
+    isQuestionImportFormat(value['format']) &&
+    typeof value['total_items'] === 'number' &&
+    typeof value['valid_items'] === 'number' &&
+    typeof value['warning_items'] === 'number' &&
+    typeof value['error_items'] === 'number' &&
+    isStringArray(value['categories_to_create']) &&
+    Array.isArray(value['items']) &&
+    value['items'].every(isQuestionImportPreviewItem)
+  )
+}
+
+function isQuestionImportExecuteItem(value: unknown): value is QuestionImportExecuteItem {
+  return (
+    isRecord(value) &&
+    typeof value['item_number'] === 'number' &&
+    typeof value['kind'] === 'string' &&
+    typeof value['prompt_preview'] === 'string' &&
+    typeof value['target_category'] === 'string' &&
+    typeof value['status'] === 'string' &&
+    IMPORT_EXECUTE_STATUSES.has(value['status']) &&
+    optional(value['question_id'], isString) &&
+    optional(value['error_code'], isString) &&
+    isStringArray(value['messages'])
+  )
+}
+
+export function isQuestionImportExecuteResponse(
+  value: unknown,
+): value is QuestionImportExecuteResponse {
+  return (
+    isRecord(value) &&
+    isQuestionImportFormat(value['format']) &&
+    typeof value['total_items'] === 'number' &&
+    typeof value['created_count'] === 'number' &&
+    typeof value['skipped_count'] === 'number' &&
+    typeof value['failed_count'] === 'number' &&
+    Array.isArray(value['created_categories']) &&
+    value['created_categories'].every(isQuestionCategory) &&
+    Array.isArray(value['items']) &&
+    value['items'].every(isQuestionImportExecuteItem)
   )
 }
 
@@ -103,6 +244,7 @@ export function isQuestion(value: unknown): value is Question {
     isRecord(value) &&
     typeof value['id'] === 'string' &&
     typeof value['course_id'] === 'string' &&
+    optional(value['category_id'], isString) &&
     isQuestionKind(value['kind']) &&
     typeof value['prompt'] === 'string' &&
     isQuestionPayload(value['payload']) &&

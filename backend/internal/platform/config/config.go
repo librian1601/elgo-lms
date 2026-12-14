@@ -21,6 +21,11 @@ const (
 	EnvDevelopment = "development"
 	EnvTest        = "test"
 	EnvProduction  = "production"
+
+	// Supported DEPLOYMENT_PROFILE values.
+	ProfileStandalone   = "standalone"
+	ProfileLoadBalancer = "load_balancer"
+	ProfileKubernetes   = "kubernetes"
 )
 
 const (
@@ -41,6 +46,14 @@ type Server struct {
 	// SetupToken is ELGO_SETUP_TOKEN, read from the environment only. Empty
 	// means a random token is generated at startup.
 	SetupToken string
+	// DrainDelay pauses after marking /readyz 503 on SIGTERM/SIGINT so load
+	// balancers and Kubernetes Endpoints stop sending new traffic before HTTP
+	// shutdown begins.
+	DrainDelay time.Duration
+	// MetricsEnabled enables the Prometheus text exposition endpoint /metrics.
+	MetricsEnabled bool
+	// MetricsToken, when non-empty, requires `Authorization: Bearer <token>` on /metrics.
+	MetricsToken string
 }
 
 // Config holds the runtime settings of the server.
@@ -50,9 +63,26 @@ type Config struct {
 	FrontendOrigin string
 	// AppURL is the public address of the portal, when known.
 	AppURL string
+	// DeploymentProfile records the chosen topology ("standalone",
+	// "load_balancer", or "kubernetes"). Defaults to "standalone".
+	DeploymentProfile string
 	// TrustedProxies lists the IP addresses or CIDRs whose forwarding headers
 	// are trusted. Empty means always use the direct peer address.
 	TrustedProxies []netip.Prefix
+	// AutoMigrate optionally applies embedded SQL migrations on Live Mode boot.
+	// Keep false in Kubernetes multi-replica deployments and run `elgo-lms migrate up`
+	// in an InitContainer or Migration Job instead.
+	AutoMigrate bool
+	// DrainDelay pauses after switching /readyz to 503 before HTTP shutdown.
+	DrainDelay time.Duration
+	// MetricsEnabled turns on GET /metrics in Prometheus text format.
+	MetricsEnabled bool
+	// MetricsToken optionally guards GET /metrics with a static Bearer token.
+	MetricsToken string
+	// Cluster node identity metadata (Downward API in Kubernetes).
+	NodeID       string
+	PodName      string
+	PodNamespace string
 
 	DatabaseURL     string
 	TestDatabaseURL string
@@ -83,6 +113,13 @@ type Config struct {
 	// key (per user and course). 0 turns a limit off.
 	RateLimitLoginPerMinute int
 	RateLimitEnrolPerMinute int
+
+	// Background worker settings (Redis Streams). WorkerEnabled can be turned
+	// off per instance in multi-pod clusters that dedicate separate worker pods.
+	WorkerEnabled         bool
+	WorkerConcurrency     int
+	OrphanCleanupGrace    time.Duration
+	OrphanCleanupInterval time.Duration
 }
 
 // Load resolves the configuration of an installed server: the process
@@ -132,6 +169,19 @@ func (r *reader) duration(key string, fallback time.Duration) time.Duration {
 	return d
 }
 
+func (r *reader) nonNegativeDuration(key string, fallback time.Duration) time.Duration {
+	raw, ok := r.lookup(key)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return fallback
+	}
+	d, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil || d < 0 {
+		r.invalid(key, "must be a non-negative duration such as 0s or 5s")
+		return fallback
+	}
+	return d
+}
+
 func (r *reader) boolean(key string, fallback bool) bool {
 	raw, ok := r.lookup(key)
 	if !ok || strings.TrimSpace(raw) == "" {
@@ -158,6 +208,9 @@ func (r *reader) server() Server {
 		AppEnv:         r.str("APP_ENV", EnvDevelopment),
 		AppPort:        r.integer("APP_PORT", 8080),
 		FrontendOrigin: r.str("FRONTEND_ORIGIN", "http://localhost:5173"),
+		DrainDelay:     r.nonNegativeDuration("DRAIN_DELAY", r.nonNegativeDuration("GRACEFUL_SHUTDOWN_WAIT", 0)),
+		MetricsEnabled: r.boolean("METRICS_ENABLED", false),
+		MetricsToken:   strings.TrimSpace(r.str("METRICS_TOKEN", "")),
 	}
 	switch srv.AppEnv {
 	case EnvDevelopment, EnvTest, EnvProduction:
@@ -217,19 +270,27 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 	srv := r.server()
 	redis := r.redis()
 	cfg := Config{
-		AppEnv:          srv.AppEnv,
-		AppPort:         srv.AppPort,
-		FrontendOrigin:  srv.FrontendOrigin,
-		AppURL:          str("APP_URL", ""),
-		TrustedProxies:  srv.TrustedProxies,
-		DatabaseURL:     str("DATABASE_URL", ""),
-		TestDatabaseURL: str("TEST_DATABASE_URL", ""),
-		RedisAddr:       redis.Addr,
-		RedisPassword:   redis.Password,
-		RedisDB:         redis.DB,
-		JWTSecret:       str("JWT_SECRET", ""),
-		JWTAccessTTL:    duration("JWT_ACCESS_TTL", 15*time.Minute),
-		JWTRefreshTTL:   duration("JWT_REFRESH_TTL", 168*time.Hour),
+		AppEnv:            srv.AppEnv,
+		AppPort:           srv.AppPort,
+		FrontendOrigin:    srv.FrontendOrigin,
+		AppURL:            str("APP_URL", ""),
+		DeploymentProfile: strings.TrimSpace(str("DEPLOYMENT_PROFILE", ProfileStandalone)),
+		TrustedProxies:    srv.TrustedProxies,
+		AutoMigrate:       r.boolean("AUTO_MIGRATE", false),
+		DrainDelay:        srv.DrainDelay,
+		MetricsEnabled:    srv.MetricsEnabled,
+		MetricsToken:      srv.MetricsToken,
+		NodeID:            strings.TrimSpace(str("NODE_ID", "")),
+		PodName:           strings.TrimSpace(str("POD_NAME", "")),
+		PodNamespace:      strings.TrimSpace(str("POD_NAMESPACE", "")),
+		DatabaseURL:       str("DATABASE_URL", ""),
+		TestDatabaseURL:   str("TEST_DATABASE_URL", ""),
+		RedisAddr:         redis.Addr,
+		RedisPassword:     redis.Password,
+		RedisDB:           redis.DB,
+		JWTSecret:         str("JWT_SECRET", ""),
+		JWTAccessTTL:      duration("JWT_ACCESS_TTL", 15*time.Minute),
+		JWTRefreshTTL:     duration("JWT_REFRESH_TTL", 168*time.Hour),
 
 		StorageDriver:            str("STORAGE_DRIVER", storage.DriverLocal),
 		StorageLocalDir:          str("STORAGE_LOCAL_DIR", "./data/uploads"),
@@ -244,10 +305,20 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 
 		RateLimitLoginPerMinute: integer("RATE_LIMIT_LOGIN_PER_MINUTE", 20),
 		RateLimitEnrolPerMinute: integer("RATE_LIMIT_ENROL_PER_MINUTE", 15),
+
+		WorkerEnabled:         r.boolean("WORKER_ENABLED", true),
+		WorkerConcurrency:     integer("WORKER_CONCURRENCY", 4),
+		OrphanCleanupGrace:    duration("ORPHAN_CLEANUP_GRACE", 24*time.Hour),
+		OrphanCleanupInterval: duration("ORPHAN_CLEANUP_INTERVAL", time.Hour),
 	}
 
 	if cfg.AppURL != "" && !isHTTPURL(cfg.AppURL) {
 		invalid("APP_URL", "must be an http or https address")
+	}
+	switch cfg.DeploymentProfile {
+	case ProfileStandalone, ProfileLoadBalancer, ProfileKubernetes:
+	default:
+		invalid("DEPLOYMENT_PROFILE", "must be standalone, load_balancer or kubernetes")
 	}
 	if cfg.DatabaseURL == "" {
 		invalid("DATABASE_URL", "is required")
@@ -260,6 +331,15 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 	}
 	if cfg.RateLimitEnrolPerMinute < 0 {
 		invalid("RATE_LIMIT_ENROL_PER_MINUTE", "must not be negative")
+	}
+	if cfg.WorkerConcurrency < 1 {
+		invalid("WORKER_CONCURRENCY", "must be at least 1")
+	}
+	if cfg.OrphanCleanupGrace < 0 {
+		invalid("ORPHAN_CLEANUP_GRACE", "must not be negative")
+	}
+	if cfg.OrphanCleanupInterval < time.Second {
+		invalid("ORPHAN_CLEANUP_INTERVAL", "must be at least 1s")
 	}
 	if len(cfg.JWTSecret) < minJWTSecretLen {
 		invalid("JWT_SECRET", fmt.Sprintf("must be at least %d characters", minJWTSecretLen))

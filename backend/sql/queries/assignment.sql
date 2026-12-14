@@ -150,3 +150,8 @@ WHERE assignment_id = @assignment_id
 SELECT EXISTS (
     SELECT 1 FROM assignment_submissions WHERE assignment_id = ANY(@assignment_ids::uuid[])
 );
+
+-- name: ListReferencedSubmissionStorageKeys :many
+SELECT storage_key::text AS storage_key
+FROM assignment_submissions
+WHERE storage_key IS NOT NULL;

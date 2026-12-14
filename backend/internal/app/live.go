@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -20,10 +21,12 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -37,6 +40,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
 
 const (
@@ -47,21 +51,58 @@ const (
 	timerSyncInterval = 10 * time.Second
 )
 
+// LiveOptions passes runtime metadata and shared operational hooks into BuildLiveWithOptions.
+type LiveOptions struct {
+	Version           string
+	Commit            string
+	HasConfigFile     bool
+	Probes            *system.Probes
+	Metrics           *system.Metrics
+	ClusterKeyPrefix  string
+	HeartbeatInterval time.Duration
+	HeartbeatTTL      time.Duration
+}
+
 // Live is the application of Live Mode: every module, the WebSocket hub, the
-// quiz sweeper and their connections.
+// quiz sweeper, the Redis cluster heartbeat, and their connections.
 type Live struct {
 	handler http.Handler
 	logger  *slog.Logger
+	cluster *system.Cluster
+	probes  *system.Probes
 
 	closeOnce sync.Once
 	closeErr  error
-	// closers run in reverse order: the sweeper, the hub, the event bus, the
-	// storage, Redis, then PostgreSQL, so nothing outlives what it depends on.
+	// closers run in reverse order: the sweeper, worker, cluster heartbeat,
+	// the hub, the event bus, storage, Redis, then PostgreSQL, so nothing
+	// outlives what it depends on.
 	closers []func(context.Context) error
 }
 
 // Handler serves the API of Live Mode.
 func (l *Live) Handler() http.Handler { return l.handler }
+
+// NodeID returns this live instance's cluster node identifier.
+func (l *Live) NodeID() string {
+	if l.cluster == nil {
+		return ""
+	}
+	return l.cluster.NodeID()
+}
+
+// Cluster returns the live cluster heartbeat coordinator.
+func (l *Live) Cluster() *system.Cluster { return l.cluster }
+
+// StartDraining marks this instance as draining in both readiness probes and
+// the Redis cluster heartbeat so load balancers stop routing new traffic here.
+func (l *Live) StartDraining(ctx context.Context) {
+	if l.probes != nil {
+		l.probes.MarkDraining()
+	}
+	if l.cluster != nil {
+		l.cluster.MarkDraining(ctx)
+	}
+}
 
 // Close stops the application. Stop the HTTP server first, so that no request
 // still uses it. Calling Close again returns the first result.
@@ -80,11 +121,16 @@ func (l *Live) onClose(closeFn func(context.Context) error) {
 	l.closers = append(l.closers, closeFn)
 }
 
-// BuildLive wires the application on cfg. Background work started here ends
-// with Close, never with ctx, so that shutdown stays ordered. On error,
-// everything already started is closed again.
-func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *Live, err error) {
-	live := &Live{logger: logger}
+// BuildLive wires the application on cfg with default LiveOptions.
+func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Live, error) {
+	return BuildLiveWithOptions(ctx, cfg, logger, LiveOptions{})
+}
+
+// BuildLiveWithOptions wires the application on cfg and opts. Background work
+// started here ends with Close, never with ctx, so that shutdown stays ordered.
+// On error, everything already started is closed again.
+func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.Logger, opts LiveOptions) (_ *Live, err error) {
+	live := &Live{logger: logger, probes: opts.Probes}
 	defer func() {
 		if err != nil {
 			err = errors.Join(err, live.Close(context.WithoutCancel(ctx)))
@@ -100,6 +146,11 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		logger.Info("postgres pool closed")
 		return nil
 	})
+	if cfg.AutoMigrate {
+		if migErr := installer.Migrate(ctx, pool, logger); migErr != nil {
+			return nil, fmt.Errorf("auto-migrate: %w", migErr)
+		}
+	}
 
 	redisClient := redis.New(redis.Options{Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DB: cfg.RedisDB})
 	live.onClose(func(context.Context) error {
@@ -214,6 +265,7 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		Publisher:  bus,
 		Signals:    hub,
 		Tickets:    tickets,
+		Presence:   quiz.NewRedisPresenceStore(redisClient),
 		Logger:     logger,
 	})
 
@@ -259,10 +311,28 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 	// outlives every publisher, so the subscriptions are never removed.
 	gradebookService.Subscribe(bus)
 
+	completionService := completion.NewService(completion.Dependencies{
+		Store:      completion.NewRepository(pool),
+		Authorizer: checker,
+		Courses:    api.NewCompletionCourses(courseRepository),
+		Activities: api.NewCompletionActivities(activityService),
+		Roster:     api.NewCompletionRoster(courseRepository),
+		Directory:  api.NewCompletionDirectory(iamService),
+		Logger:     logger,
+	})
+	activityService.SetPrerequisiteGuard(completionService)
+	completionService.Subscribe(bus)
+
 	exams := quiz.NewLive(quizService)
 	hub.SetHooks(exams.Hooks())
 	examSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
 		AllowedOrigin: cfg.FrontendOrigin, Namespace: "quiz", Resolver: exams, Tokens: iamService, Tickets: tickets,
+	})
+	if err != nil {
+		return nil, err
+	}
+	proctorSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: cfg.FrontendOrigin, Namespace: "proctor", Resolver: quiz.NewProctorLive(quizService), Tokens: iamService, Tickets: tickets,
 	})
 	if err != nil {
 		return nil, err
@@ -297,11 +367,78 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		Logger:     logger,
 	})
 
+	workerEngine := worker.New(worker.NewRepository(pool), redisClient, logger, worker.Options{
+		Enabled:     cfg.WorkerEnabled,
+		Concurrency: cfg.WorkerConcurrency,
+	})
+	workerEngine.Register(worker.JobTypeIAMUserImport, iamService.HandleAsyncUserImportJob)
+	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
+	iamService.SetAsyncImport(workerEngine, api.NewRedisImportBlobStore(redisClient), cfg.JWTSecret)
+	cohortService.SetAsyncSync(workerEngine, cohort.DefaultAsyncSyncThreshold)
+	if lister, ok := files.(storage.Lister); ok {
+		cleaner := worker.NewOrphanCleaner(lister, files, []worker.KeyReporter{
+			iamRepository,
+			courseRepository,
+			activityRepository,
+			assignmentRepository,
+			themeService,
+		}, cfg.OrphanCleanupGrace, logger)
+		workerEngine.Register(worker.JobTypeStorageOrphanCleanup, cleaner.Handler())
+		if cfg.OrphanCleanupInterval > 0 {
+			workerEngine.Schedule("orphan_cleanup", "elgo:lock:orphan_cleanup", cfg.OrphanCleanupInterval, 0, func(taskCtx context.Context) error {
+				_, runErr := cleaner.Run(taskCtx)
+				return runErr
+			})
+		}
+	}
+
 	limits := api.NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute, cfg.TrustedProxies...)
+	cluster := system.NewCluster(system.ClusterOptions{
+		Redis:             redisClient,
+		KeyPrefix:         opts.ClusterKeyPrefix,
+		HeartbeatInterval: opts.HeartbeatInterval,
+		HeartbeatTTL:      opts.HeartbeatTTL,
+		NodeID:            cfg.NodeID,
+		PodName:           cfg.PodName,
+		PodNamespace:      cfg.PodNamespace,
+		Version:           opts.Version,
+		StorageDriver:     cfg.StorageDriver,
+		TrustedProxyCount: len(cfg.TrustedProxies),
+		HasConfigFile:     opts.HasConfigFile,
+		WSStats:           hub.ConnectionStats,
+		BrokerReady:       hub.BrokerReady,
+		WorkerStatus:      func() (bool, bool) { return workerEngine.Enabled(), workerEngine.Running() },
+		Logger:            logger,
+	})
+	live.cluster = cluster
+	cluster.Start(context.WithoutCancel(ctx))
+	live.onClose(func(closeCtx context.Context) error {
+		if closeErr := cluster.Close(closeCtx); closeErr != nil {
+			return closeErr
+		}
+		logger.Info("cluster heartbeat stopped")
+		return nil
+	})
+
+	var storageHealth storage.HealthChecker
+	if hc, ok := files.(storage.HealthChecker); ok {
+		storageHealth = hc
+	}
+	if opts.Probes != nil {
+		opts.Probes.SetLive(cluster.NodeID(), sqlcdb.New(pool), redisClient, storageHealth)
+	}
+	if opts.Metrics != nil {
+		opts.Metrics.BindLive(
+			func() bool { return opts.Probes == nil || !opts.Probes.IsDraining() },
+			hub.ConnectionStats,
+			func() (bool, bool) { return workerEngine.Enabled(), workerEngine.Running() },
+		)
+	}
+
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin, cfg.TrustedProxies...)
 	api.Mount(router, api.NewServer(
-		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
+		system.NewHandler(sqlcdb.New(pool), redisClient, logger).WithCluster(checker, cluster),
 		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
 		cohort.NewHandler(cohortService),
 		course.NewHandler(courseService),
@@ -314,11 +451,27 @@ func BuildLive(ctx context.Context, cfg config.Config, logger *slog.Logger) (_ *
 		forum.NewHandler(forumService),
 		choice.NewHandler(choiceService),
 		attendance.NewHandler(attendanceService),
+		completion.NewHandler(completionService),
+		worker.NewHandler(workerEngine, checker),
 		downloads,
 	), iamService, limits, logger)
 	api.MountExamSocket(router, examSocket)
+	api.MountProctorSocket(router, proctorSocket)
 	api.MountForumSocket(router, forumSocket)
 	live.handler = router
+
+	// Start the background worker and register its graceful drain closer so
+	// in-flight jobs finish before Redis, storage, event bus, and Postgres close.
+	if startErr := workerEngine.Start(context.WithoutCancel(ctx)); startErr != nil {
+		return nil, startErr
+	}
+	live.onClose(func(closeCtx context.Context) error {
+		if stopErr := workerEngine.Stop(closeCtx); stopErr != nil {
+			return stopErr
+		}
+		logger.Info("background worker stopped")
+		return nil
+	})
 
 	// The sweeper closes the attempts of students who left before their time
 	// ran out. It stops first: a sweep that is cut short rolls back and is

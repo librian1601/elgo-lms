@@ -1,11 +1,16 @@
-import { apiRequest } from '../../api/client.ts'
-import type { ApiRequestOptions } from '../../api/client.ts'
+import { apiDownload, apiRequest } from '../../api/client.ts'
+import type { ApiRequestOptions, DownloadedFile } from '../../api/client.ts'
 import { isEmptyPayload } from '../../api/types.ts'
 import {
   isAttempt,
   isAttemptList,
   isForceSubmitResult,
+  isMoveQuestionsResponse,
   isQuestion,
+  isQuestionCategory,
+  isQuestionCategoryList,
+  isQuestionImportExecuteResponse,
+  isQuestionImportPreviewResponse,
   isQuestionList,
   isQuizDetail,
   isRealtimeTicket,
@@ -15,12 +20,21 @@ import type {
   Attempt,
   AttemptList,
   AttemptStatus,
+  CreateQuestionCategoryRequest,
   CreateQuestionRequest,
   CreateQuizRequest,
   ForceSubmitRequest,
   ForceSubmitResult,
   GradeResponseRequest,
+  MoveQuestionsRequest,
+  MoveQuestionsResponse,
   Question,
+  QuestionCategory,
+  QuestionCategoryList,
+  QuestionExportFormat,
+  QuestionImportExecuteResponse,
+  QuestionImportFormat,
+  QuestionImportPreviewResponse,
   QuestionKind,
   QuestionList,
   QuizDetail,
@@ -28,6 +42,7 @@ import type {
   SaveResponsesRequest,
   SaveResponsesResult,
   SetQuizQuestionsRequest,
+  UpdateQuestionCategoryRequest,
   UpdateQuestionRequest,
   UpdateQuizRequest,
 } from './types.ts'
@@ -62,14 +77,166 @@ function send<T>(
   })
 }
 
-function pageQuery(params: Readonly<Record<string, string | number | undefined>>): string {
+function pageQuery(params: Readonly<Record<string, string | number | boolean | undefined>>): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== '') {
+    if (value !== undefined && value !== '' && value !== false) {
       query.set(key, String(value))
     }
   }
   return query.toString()
+}
+
+// Question categories
+
+export function listQuestionCategories(
+  courseId: string,
+  signal?: AbortSignal,
+): Promise<QuestionCategoryList> {
+  return read(
+    `/api/v1/courses/${id(courseId)}/question-categories`,
+    isQuestionCategoryList,
+    signal,
+  )
+}
+
+export function createQuestionCategory(
+  courseId: string,
+  body: CreateQuestionCategoryRequest,
+): Promise<QuestionCategory> {
+  return send(
+    'POST',
+    `/api/v1/courses/${id(courseId)}/question-categories`,
+    isQuestionCategory,
+    body,
+  )
+}
+
+export function updateQuestionCategory(
+  courseId: string,
+  categoryId: string,
+  body: UpdateQuestionCategoryRequest,
+): Promise<QuestionCategory> {
+  return send(
+    'PATCH',
+    `/api/v1/courses/${id(courseId)}/question-categories/${id(categoryId)}`,
+    isQuestionCategory,
+    body,
+  )
+}
+
+export async function deleteQuestionCategory(
+  courseId: string,
+  categoryId: string,
+  moveToCategoryId?: string,
+): Promise<void> {
+  const qs =
+    moveToCategoryId !== undefined && moveToCategoryId !== ''
+      ? `?${pageQuery({ move_to_category_id: moveToCategoryId })}`
+      : ''
+  await apiRequest<undefined>(
+    `/api/v1/courses/${id(courseId)}/question-categories/${id(categoryId)}${qs}`,
+    {
+      method: 'DELETE',
+      auth: true,
+      acceptedStatuses: [204],
+      validate: isEmptyPayload,
+    },
+  )
+}
+
+export function moveQuestions(
+  courseId: string,
+  body: MoveQuestionsRequest,
+): Promise<MoveQuestionsResponse> {
+  return send(
+    'POST',
+    `/api/v1/courses/${id(courseId)}/questions/move`,
+    isMoveQuestionsResponse,
+    body,
+  )
+}
+
+export interface QuestionImportUploadParams {
+  readonly file: File
+  readonly format: QuestionImportFormat
+  readonly categoryId?: string
+  readonly useFileCategories?: boolean
+}
+
+function buildQuestionImportForm(params: QuestionImportUploadParams): FormData {
+  const form = new FormData()
+  form.append('file', params.file)
+  form.append('format', params.format)
+  if (params.categoryId !== undefined && params.categoryId !== '') {
+    form.append('category_id', params.categoryId)
+  }
+  if (params.useFileCategories === true) {
+    form.append('use_file_categories', 'true')
+  }
+  return form
+}
+
+export function previewQuestionImport(
+  courseId: string,
+  params: QuestionImportUploadParams,
+  signal?: AbortSignal,
+): Promise<QuestionImportPreviewResponse> {
+  return apiRequest<QuestionImportPreviewResponse>(
+    `/api/v1/courses/${id(courseId)}/questions/import/preview`,
+    {
+      method: 'POST',
+      auth: true,
+      body: buildQuestionImportForm(params),
+      signal,
+      acceptedStatuses: [200],
+      validate: isQuestionImportPreviewResponse,
+    },
+  )
+}
+
+export function importQuestions(
+  courseId: string,
+  params: QuestionImportUploadParams,
+  signal?: AbortSignal,
+): Promise<QuestionImportExecuteResponse> {
+  return apiRequest<QuestionImportExecuteResponse>(
+    `/api/v1/courses/${id(courseId)}/questions/import`,
+    {
+      method: 'POST',
+      auth: true,
+      body: buildQuestionImportForm(params),
+      signal,
+      acceptedStatuses: [200],
+      validate: isQuestionImportExecuteResponse,
+    },
+  )
+}
+
+export interface ExportQuestionsParams {
+  readonly format: QuestionExportFormat
+  readonly category_id?: string
+  readonly include_subcategories?: boolean
+  readonly include_answers?: boolean
+}
+
+const EXPORT_ACCEPT: Readonly<Record<QuestionExportFormat, string>> = {
+  aiken: 'text/plain',
+  gift: 'text/plain',
+  elgo_xml: 'application/xml',
+  xhtml: 'application/xhtml+xml',
+}
+
+export function exportQuestions(
+  courseId: string,
+  params: ExportQuestionsParams,
+  signal?: AbortSignal,
+): Promise<DownloadedFile> {
+  const qs = pageQuery({ ...params })
+  return apiDownload(`/api/v1/courses/${id(courseId)}/questions/export?${qs}`, {
+    accept: EXPORT_ACCEPT[params.format],
+    signal,
+  })
 }
 
 // Question bank
@@ -80,6 +247,8 @@ export interface ListQuestionsParams {
   readonly kind?: QuestionKind
   readonly tag?: string
   readonly search?: string
+  readonly category_id?: string
+  readonly include_subcategories?: boolean
 }
 
 export function listQuestions(

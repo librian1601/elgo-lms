@@ -66,9 +66,12 @@ func Wrap(api, ui http.Handler) http.Handler {
 	})
 }
 
-// isAPIPath reports whether p belongs to the API, whose unknown routes must
-// stay JSON 404s and never become index.html.
+// isAPIPath reports whether p belongs to the API or operational probes, whose
+// routes must reach the Go backend and never become index.html.
 func isAPIPath(p string) bool {
+	if p == "/healthz" || p == "/readyz" || p == "/metrics" {
+		return true
+	}
 	for _, prefix := range []string{"/api", "/ws"} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true

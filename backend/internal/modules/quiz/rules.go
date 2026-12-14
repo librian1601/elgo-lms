@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/sanitize"
 )
 
 const (
@@ -109,16 +110,23 @@ func normalizeSettings(settings Settings) (Settings, error) {
 }
 
 // normalizeQuestion checks everything about a question but who writes it.
+// Rich-text HTML in the prompt is sanitized with platform/sanitize.HTML while
+// preserving plain-text and legacy markdown prompts.
 func normalizeQuestion(question Question) (Question, error) {
 	if !validKind(question.Kind) {
 		return Question{}, apperr.Invalid("kind", "must be mcq, multi_select, true_false, short_answer or essay")
 	}
-	if strings.TrimSpace(question.Prompt) == "" {
-		return Question{}, apperr.Invalid("prompt", "is required")
-	}
 	if err := prose("prompt", question.Prompt, maxPromptLen); err != nil {
 		return Question{}, err
 	}
+	cleanedPrompt := sanitize.HTML(question.Prompt)
+	if sanitize.IsBlank(cleanedPrompt) {
+		return Question{}, apperr.Invalid("prompt", "is required")
+	}
+	if utf8.RuneCountInString(cleanedPrompt) > maxPromptLen {
+		return Question{}, apperr.Invalid("prompt", fmt.Sprintf("must be at most %d characters", maxPromptLen))
+	}
+	question.Prompt = cleanedPrompt
 	if err := checkPoints("default_points", question.DefaultPoints); err != nil {
 		return Question{}, err
 	}

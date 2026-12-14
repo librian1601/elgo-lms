@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: elgo-lms-config
+  namespace: elgo-lms
+  labels:
+    app.kubernetes.io/name: elgo-lms
+data:
+  APP_ENV: "production"
+  APP_PORT: "8080"
+  APP_URL: "https://lms.example.edu"
+  FRONTEND_ORIGIN: "https://lms.example.edu"
+  # Replace with your Kubernetes ingress controller / cluster pod CIDR ranges.
+  TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+  # Run migrations exclusively via migration-job.yaml before rollout.
+  AUTO_MIGRATE: "false"
+
+  # Pause briefly after /readyz flips to 503 so Kubernetes Endpoints stop routing traffic.
+  DRAIN_DELAY: "5s"
+
+  # Multi-pod clusters MUST use shared S3-compatible storage (AWS S3, Cloudflare R2, MinIO).
+  STORAGE_DRIVER: "s3"
+  S3_ENDPOINT: "https://s3.internal.example.edu"
+  S3_REGION: "us-east-1"
+  S3_BUCKET: "elgo-lms-uploads"
+  S3_PREFIX: "production"
+  S3_FORCE_PATH_STYLE: "true"
+
+  # Background Redis Streams worker (set WORKER_ENABLED=false on web-only pools if desired).
+  WORKER_ENABLED: "true"
+  WORKER_CONCURRENCY: "4"
+  ORPHAN_CLEANUP_GRACE: "24h"
+  ORPHAN_CLEANUP_INTERVAL: "1h"
+
+  # Optional Prometheus scrape endpoint (/metrics). Protect with METRICS_TOKEN in Secret.
+  METRICS_ENABLED: "true"
+
+  RATE_LIMIT_LOGIN_PER_MINUTE: "20"
+  RATE_LIMIT_ENROL_PER_MINUTE: "15"
+  JWT_ACCESS_TTL: "15m"
+  JWT_REFRESH_TTL: "168h"

@@ -154,7 +154,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer context.AfterFunc(h.hub.abort, cancel)() //nolint:contextcheck // the hub owns the connection
 
 	logger := h.logger.With(slog.String("request_id", middleware.GetReqID(ctx)))
-	newClient(h.hub, conn, ConnInfo{ID: id, UserID: userID, Rooms: rooms}, logger).serve(connCtx)
+	newClient(h.hub, conn, ConnInfo{ID: id, UserID: userID, Rooms: rooms}, h.cfg.Namespace, logger).serve(connCtx)
 }
 
 // authenticate accepts a Bearer header, or a ticket from a browser.

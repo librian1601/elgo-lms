@@ -866,6 +866,38 @@ func (q *Queries) ListFolderFiles(ctx context.Context, activityID uuid.UUID) ([]
 	return items, nil
 }
 
+const listReferencedActivityStorageKeys = `-- name: ListReferencedActivityStorageKeys :many
+SELECT storage_key::text AS storage_key
+FROM activity_resources
+WHERE storage_key IS NOT NULL
+UNION
+SELECT storage_key::text AS storage_key
+FROM activity_folder_files
+UNION
+SELECT storage_key::text AS storage_key
+FROM course_media
+`
+
+func (q *Queries) ListReferencedActivityStorageKeys(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listReferencedActivityStorageKeys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var storage_key string
+		if err := rows.Scan(&storage_key); err != nil {
+			return nil, err
+		}
+		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSectionActivities = `-- name: ListSectionActivities :many
 SELECT id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
 FROM activities

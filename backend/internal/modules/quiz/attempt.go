@@ -114,6 +114,9 @@ func (s *Service) StartAttempt(ctx context.Context, userID, quizID uuid.UUID) (v
 	if err != nil {
 		return AttemptView{}, false, fmt.Errorf("quiz.StartAttempt: %w", err)
 	}
+	if started {
+		s.publishProctorProgress(ctx, attempt)
+	}
 
 	view, err = s.view(ctx, found, attempt, false)
 	if err != nil {
@@ -280,6 +283,8 @@ func (s *Service) SaveResponses(ctx context.Context, userID, attemptID uuid.UUID
 	}
 
 	saved := make([]Saved, len(inputs))
+	var savedAttempt Attempt
+	anyApplied := false
 	err := s.store.InTx(ctx, func(q Querier) error {
 		attempt, txErr := q.LockAttemptForShare(ctx, attemptID)
 		if txErr != nil {
@@ -291,6 +296,7 @@ func (s *Service) SaveResponses(ctx context.Context, userID, attemptID uuid.UUID
 		if !isOpen(attempt, s.clock()) {
 			return apperr.Conflict(CodeAttemptClosed, "the attempt is closed")
 		}
+		savedAttempt = attempt
 		questions, txErr := q.QuestionsByID(ctx, ids)
 		if txErr != nil {
 			return txErr
@@ -306,11 +312,17 @@ func (s *Service) SaveResponses(ctx context.Context, userID, attemptID uuid.UUID
 			if saved[i], txErr = q.SaveResponse(ctx, attemptID, input); txErr != nil {
 				return txErr
 			}
+			if saved[i].Applied {
+				anyApplied = true
+			}
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("quiz.SaveResponses: %w", err)
+	}
+	if anyApplied {
+		s.publishProctorProgress(ctx, savedAttempt)
 	}
 	return saved, nil
 }
@@ -440,16 +452,35 @@ func (s *Service) announce(ctx context.Context, ended closed, gradedBy *uuid.UUI
 			s.logger.WarnContext(ctx, "announce closed attempt",
 				slog.String("attempt_id", ended.Attempt.ID.String()), slog.Any("error", err))
 		}
+		s.publishProctorSubmitted(ctx, ended.Attempt)
 	}
 	attempt := ended.Attempt
-	if attempt.Status != StatusGraded || attempt.Score == nil || attempt.GradedAt == nil {
+	needSubmitted := ended.Reason != ""
+	needGraded := attempt.Status == StatusGraded && attempt.Score != nil && attempt.GradedAt != nil
+	if !needSubmitted && !needGraded {
 		return
 	}
 	activity, err := s.activities.Find(ctx, attempt.QuizID)
 	if err != nil {
-		// A deleted quiz feeds no gradebook.
-		s.logger.WarnContext(ctx, "grade of a quiz that is gone is not published",
+		// A deleted quiz feeds no gradebook or completion tracker.
+		s.logger.WarnContext(ctx, "event of a quiz that is gone is not published",
 			slog.String("attempt_id", attempt.ID.String()), slog.Any("error", err))
+		return
+	}
+	if needSubmitted {
+		submittedAt := s.clock()
+		if attempt.SubmittedAt != nil {
+			submittedAt = *attempt.SubmittedAt
+		}
+		s.publish(ctx, QuizSubmitted{
+			CourseID:    activity.CourseID,
+			ActivityID:  activity.ID,
+			AttemptID:   attempt.ID,
+			UserID:      attempt.UserID,
+			SubmittedAt: submittedAt,
+		})
+	}
+	if !needGraded {
 		return
 	}
 	s.publish(ctx, QuizGraded{

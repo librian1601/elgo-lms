@@ -57,12 +57,16 @@ type MessageType string
 
 // Server to client.
 const (
-	TypeConnected   MessageType = "connected"
-	TypePong        MessageType = "pong"
-	TypeTimerSync   MessageType = "timer.sync"
-	TypeForceSubmit MessageType = "exam.force_submit"
-	TypeAutosaveAck MessageType = "autosave.ack"
-	TypeError       MessageType = "error"
+	TypeConnected        MessageType = "connected"
+	TypePong             MessageType = "pong"
+	TypeTimerSync        MessageType = "timer.sync"
+	TypeForceSubmit      MessageType = "exam.force_submit"
+	TypeAutosaveAck      MessageType = "autosave.ack"
+	TypeProctorPresence  MessageType = "proctor.presence"
+	TypeProctorProgress  MessageType = "proctor.progress"
+	TypeProctorSubmitted MessageType = "proctor.submitted"
+	TypeProctorAction    MessageType = "proctor.action"
+	TypeError            MessageType = "error"
 )
 
 // Client to server.
@@ -173,6 +177,10 @@ func AttemptRoom(attemptID uuid.UUID) string { return "attempt:" + attemptID.Str
 
 // ForumRoom is the room of everybody reading a forum.
 func ForumRoom(forumID uuid.UUID) string { return "forum:" + forumID.String() }
+
+// ProctorRoom is the dedicated room of proctors monitoring a quiz. Students are
+// never permitted to join this room.
+func ProctorRoom(quizID uuid.UUID) string { return "proctor:" + quizID.String() }
 
 // ValidRoom reports whether room is a usable room name. The restricted alphabet
 // keeps names safe inside Redis channel names and log lines.

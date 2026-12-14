@@ -152,10 +152,19 @@ Look for the `Setup token:` line in the `elgo-lms is not installed yet` banner.
 
 1. Open `https://lms.example.edu/install` in your browser.
 2. **Step 1 — Language & Token:** Select the portal language (`Bahasa Indonesia` or `English`), enter the Setup Token, and click **Verify & continue**.
-3. **Step 2 — Database, Redis & Storage:** Enter your PostgreSQL credentials (`elgo` / `elgo_lms`), Redis address (`127.0.0.1:6379`), and choose either **Local disk** (`./data/uploads` -> `/var/lib/elgo-lms/data/uploads`) or **S3 / S3-compatible**. Click **Test connections** and confirm all three components report OK.
+3. **Step 2 — Deployment Profile, Database, Redis & Storage:**
+   - Choose a **Deployment Profile**:
+     - **Standalone (Single Server)** *(default)* — for a single VPS/host. Supports either **Local disk** (`./data/uploads` -> `/var/lib/elgo-lms/data/uploads`) or **S3 / S3-compatible** storage, with optional reverse-proxy **Trusted Proxies** and **Drain Delay** settings.
+     - **Load Balancer (Multi-Node)** — for two or more Linux servers behind Nginx or HAProxy. Enforces **S3-compatible object storage** and at least one **Trusted Proxies** IP/CIDR (default `Drain Delay: 5s`).
+     - **Kubernetes (Multi-Pod)** — for multi-pod Kubernetes clusters. Enforces **S3-compatible object storage** and **Trusted Proxies** IP/CIDR, configures the target **Kubernetes Namespace** (default `elgo-lms`) and **Drain Delay** (default `5s`), and sets `AUTO_MIGRATE="false"` for application pods.
+   - Enter your PostgreSQL credentials (`elgo` / `elgo_lms`), Redis address (`127.0.0.1:6379`), and storage details. Click **Test connections** and confirm all three components report OK.
 4. **Step 3 — Institution & Theme:** Enter your institution name, verify the public portal URL (`https://lms.example.edu`), optionally upload a PNG/JPEG/WebP logo (max 2 MiB), and pick a starting theme preset.
 5. **Step 4 — Administrator:** Create the first System Administrator (its username is automatically `admin`).
-6. **Step 5 — Review & Install:** Click **Install elgo-lms**. The backend applies embedded migrations, seeds the admin account and theme, writes `/var/lib/elgo-lms/elgo.yaml` (mode `0600`) with freshly generated cryptographic secrets, and switches immediately to **Live Mode** without requiring a restart.
+6. **Step 5 — Review & Install:** Click **Install elgo-lms**. The backend applies embedded migrations, seeds the admin account and theme, generates fresh 256-bit `jwt.secret` and `storage.signing_secret` keys, writes `/var/lib/elgo-lms/elgo.yaml` (mode `0600`, best-effort on read-only Kubernetes root filesystems), and switches immediately to **Live Mode** without requiring a restart.
+7. **Save One-Time Cluster Artifacts (`Load Balancer` and `Kubernetes` profiles only):**
+   - For **Load Balancer**, copy or download the generated `elgo.yaml` and distribute it (mode `0600`) to Node 2..N so every replica shares identical cryptographic secrets, database/Redis endpoints, S3 settings, and `trusted_proxies`.
+   - For **Kubernetes**, copy or download `configmap.yaml` and `secret.yaml`, apply them to your cluster (`kubectl apply -f configmap.yaml -f secret.yaml`), and roll out [`deploy/k8s/`](../deploy/k8s/).
+   - **Security note:** One-time cluster artifacts are delivered with `Cache-Control: no-store`, kept strictly in browser memory for the completion screen only, and never written to browser storage or server logs. Never commit `elgo.yaml` or `secret.yaml` to Git.
 
 Verify health after installation:
 
@@ -325,12 +334,14 @@ Back up these three assets regularly (store encrypted copies off-server):
    tar -xzf "elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
    ```
 
-4. If the release notes include new database migrations, apply them before restarting the service using `goose` (the Web Installer applies embedded migrations automatically on fresh installs; existing Live Mode upgrades apply new SQL migrations via `goose`):
+4. Apply any new embedded SQL migrations before restarting the service using the built-in migration subcommand (under a PostgreSQL session lock):
 
    ```bash
-   # From a checkout of the matching release tag:
-   goose -dir backend/sql/migrations postgres "$DATABASE_URL" up
+   ./elgo-lms_${VERSION}_linux_${ARCH}/elgo-lms migrate up
+   ./elgo-lms_${VERSION}_linux_${ARCH}/elgo-lms migrate status
    ```
+
+   *(Alternatively, from a source checkout of the matching tag, you can run `goose -dir backend/sql/migrations postgres "$DATABASE_URL" up`.)*
 
 5. Atomically replace the binary and restart the service:
 
@@ -347,3 +358,89 @@ Back up these three assets regularly (store encrypted copies off-server):
    sudo journalctl -u elgo-lms -n 30 --no-pager
    curl -fsS https://lms.example.edu/api/v1/health
    ```
+
+---
+
+## 9. Multi-Node Load Balancing (Nginx & HAProxy)
+
+When scaling horizontally across multiple application servers (for example during campus-wide exams), every node shares the same **PostgreSQL 16+**, **Redis 7+**, and **S3-compatible object storage** (`STORAGE_DRIVER=s3`).
+
+```text
+Internet (HTTPS :443)
+   │
+   ▼
+[Load Balancer: Nginx / HAProxy]
+   ├── Active/Passive readiness probes → GET /readyz (200 ready | 503 draining)
+   ├── WebSocket upgrade (/api/v1/ws/*) → 3600s tunnel/read timeout, buffering off
+   ▼
+[elgo-lms Node 1]   [elgo-lms Node 2]   [elgo-lms Node N]
+   │                       │                       │
+   └───────────────────────┼───────────────────────┘
+                           ▼
+   [Shared PostgreSQL 16+] + [Shared Redis 7+] + [Shared S3 Object Storage]
+```
+
+### Bootstrap Workflow via Web Installer
+1. Run the Web Installer (`/install`) on **Node 1** and select the **Load Balancer (Multi-Node)** profile in Step 2.
+2. Provide your shared PostgreSQL, Redis, S3-compatible storage, and load balancer **Trusted Proxies** CIDRs, then complete installation.
+3. Download the one-time `elgo.yaml` from the completion screen and copy it to `/var/lib/elgo-lms/elgo.yaml` on every additional node with strict permissions (`sudo install -o elgo -g elgo -m 0600 elgo.yaml /var/lib/elgo-lms/elgo.yaml`) before starting `elgo-lms` on those nodes. Every replica will then share identical `jwt.secret` and `storage.signing_secret` keys and boot straight into Live Mode.
+
+### Mandatory Multi-Node Checklist
+1. **Shared Object Storage (`STORAGE_DRIVER=s3`):** Local disk uploads (`STORAGE_DRIVER=local`) exist only on the node that received the upload. Configure AWS S3, Cloudflare R2, or MinIO before adding a second replica.
+2. **Trusted Proxies (`TRUSTED_PROXIES`):** List your load balancer's private IP/CIDR on every node so rate limiters and structured access logs inspect real client IPs from `X-Forwarded-For`.
+3. **Zero-Downtime Rolling Restarts (`DRAIN_DELAY`):** Set `DRAIN_DELAY=5s` (or longer than your load balancer's readiness probe failure window). When a node receives `SIGTERM`, `/readyz` immediately flips to `503 Service Unavailable` and its Redis cluster heartbeat updates to `draining`, allowing the load balancer to drain traffic cleanly before HTTP shutdown.
+4. **Block Public `/metrics`:** Keep Prometheus scraping strictly on private networks (or set `METRICS_TOKEN`). Both example configs explicitly return `404` for external `/metrics` requests.
+
+### Reference Templates
+- **Nginx Upstream:** [`deploy/loadbalancer/nginx-upstream.conf`](../deploy/loadbalancer/nginx-upstream.conf) — `least_conn` upstream pool, `/api/v1/ws/` WebSocket upgrades (`3600s`), `X-Forwarded-For`/`X-Forwarded-Proto`, and passive failover on `502`/`503`.
+- **HAProxy:** [`deploy/loadbalancer/haproxy.cfg`](../deploy/loadbalancer/haproxy.cfg) — active HTTP health checks polling `GET /readyz` (`expect status 200`), automatic draining removal, and separate `timeout tunnel 3600s` backend for `/api/v1/ws/`.
+
+---
+
+## 10. Kubernetes Production Deployment
+
+`elgo-lms` ships a multi-stage non-root [`Dockerfile`](../Dockerfile) (embedding the compiled React SPA via `-tags embed_ui`) and production-ready manifests under [`deploy/k8s/`](../deploy/k8s/).
+
+### Cloud-Native Runtime Capabilities
+- **Environment-Only Live Mode:** Providing `DATABASE_URL`, `REDIS_URL` (or `REDIS_ADDR`), and `JWT_SECRET` via `ConfigMap`/`Secret` boots straight into Live Mode without needing or writing `elgo.yaml` (`readOnlyRootFilesystem: true`).
+- **Dedicated Migration CLI (`AUTO_MIGRATE=false`):** Never let concurrently starting pods race schema migrations. Keep `AUTO_MIGRATE=false` in the `Deployment` and run `elgo-lms migrate up` once per release using [`deploy/k8s/migration-job.yaml`](../deploy/k8s/migration-job.yaml) (guarded by a PostgreSQL session lock).
+- **Liveness vs. Readiness Probes:**
+  - `GET /healthz` — lightweight liveness probe with **no** database or Redis pings (prevents cascading pod restarts during transient DB failovers).
+  - `GET /readyz` — verifies PostgreSQL, Redis, and Storage connectivity, and immediately returns `503` once graceful draining begins.
+- **Read-Only Cluster Visibility (`/admin/system`):** Each pod refreshes a lightweight Redis heartbeat (`elgo:cluster:nodes:<node_id>`, 30s TTL) populated from the Kubernetes Downward API (`POD_NAME`, `POD_NAMESPACE`). Administrators open **Site Administration → System Health (`/admin/system`)** to inspect live pod topology, per-namespace WebSocket counts (`quiz`, `forum`, `proctor`), and the automated **HA Readiness Checklist**—without granting the app `kubectl` or Kubernetes API credentials.
+
+### Rollout Sequence
+
+You can either customize [`deploy/k8s/configmap.example.yaml`](../deploy/k8s/configmap.example.yaml) and [`deploy/k8s/secret.example.yaml`](../deploy/k8s/secret.example.yaml) by hand, **or** run a temporary Setup Mode instance and select the **Kubernetes (Multi-Pod)** profile in the Web Installer (`/install`) to test connections, initialize PostgreSQL, and download ready-to-apply `configmap.yaml` and `secret.yaml` manifests (with `AUTO_MIGRATE="false"`, `TRUSTED_PROXIES`, `DRAIN_DELAY`, and fresh 256-bit `JWT_SECRET` + `STORAGE_SIGNING_SECRET` already populated). Keep `secret.yaml` out of Git—apply it directly or migrate its values into your cluster's secret manager.
+
+```bash
+# 1. Build and push the release image (or pull a tagged release image)
+docker build \
+  --build-arg VERSION=v1.6.0 \
+  --build-arg COMMIT="$(git rev-parse --short HEAD)" \
+  --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  -t ghcr.io/librian1601/elgo-lms:v1.6.0 .
+
+# 2. Create namespace, ConfigMap, and Secret (customize from *.example.yaml first)
+kubectl apply -f deploy/k8s/namespace.yaml
+kubectl apply -f deploy/k8s/configmap.yaml
+kubectl apply -f deploy/k8s/secret.yaml
+
+# 3. Run database migrations once before rolling out application pods
+kubectl delete job -n elgo-lms elgo-lms-migrate --ignore-not-found
+kubectl apply -f deploy/k8s/migration-job.yaml
+kubectl -n elgo-lms wait --for=condition=complete job/elgo-lms-migrate --timeout=180s
+
+# 4. Deploy application replicas, Service, WebSocket-enabled Ingress, and HPA
+kubectl apply -f deploy/k8s/deployment.yaml
+kubectl apply -f deploy/k8s/service.yaml
+kubectl apply -f deploy/k8s/ingress.yaml
+kubectl apply -f deploy/k8s/hpa.yaml
+
+# 5. Verify zero-downtime rollout and live cluster readiness
+kubectl -n elgo-lms rollout status deployment/elgo-lms
+kubectl -n elgo-lms get pods,hpa,ingress
+```
+
+### Optional Prometheus Metrics
+Set `METRICS_ENABLED=true` and configure `METRICS_TOKEN` in your `Secret` to expose `GET /metrics` in Prometheus text format (`0.0.4`), exporting Go runtime metrics, HTTP request counters/latency, active WebSocket connections per namespace (`quiz`, `forum`, `proctor`), worker status, and node readiness (`elgo_node_ready`).

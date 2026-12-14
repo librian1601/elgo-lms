@@ -31,6 +31,7 @@ export type TeachingCapability =
   | 'assignment:grade'
   | 'quiz:manage'
   | 'quiz:grade'
+  | 'quiz:proctor'
   | 'gradebook:view_all'
   | 'gradebook:edit'
 
@@ -71,6 +72,10 @@ export function useCanManageQuizzes(courseId: string, categoryId: string | undef
 
 export function useCanGradeQuizzes(courseId: string, categoryId: string | undefined): boolean {
   return useTeachingCapability('quiz:grade', courseId, categoryId)
+}
+
+export function useCanProctorQuizzes(courseId: string, categoryId: string | undefined): boolean {
+  return useTeachingCapability('quiz:proctor', courseId, categoryId)
 }
 
 export function useCanViewAllGrades(courseId: string, categoryId: string | undefined): boolean {

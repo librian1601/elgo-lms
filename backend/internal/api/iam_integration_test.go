@@ -39,6 +39,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
@@ -55,6 +56,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
 
 const (
@@ -81,9 +83,12 @@ type integration struct {
 	server  *httptest.Server
 	bus     *eventbus.Bus
 	// uploads is the temporary directory of the file store.
-	uploads    string
-	activities *activity.Repository
-	quizzes    *quiz.Service
+	uploads     string
+	activities  *activity.Repository
+	quizzes     *quiz.Service
+	cohorts     *cohort.Service
+	completions *completion.Service
+	worker      *worker.Engine
 	// hub serves the live exam WebSocket, through Redis like in production.
 	hub    *realtime.Hub
 	limits RateLimits
@@ -254,6 +259,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Publisher:  bus,
 		Signals:    hub,
 		Tickets:    tickets,
+		Presence:   quiz.NewRedisPresenceStore(redisClient),
 		Logger:     logger,
 	})
 	forumService := forum.NewService(forum.Dependencies{
@@ -298,6 +304,17 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:     logger,
 	})
 	t.Cleanup(gradebookService.Subscribe(bus))
+	completionService := completion.NewService(completion.Dependencies{
+		Store:      completion.NewRepository(pool),
+		Authorizer: checker,
+		Courses:    NewCompletionCourses(courseRepo),
+		Activities: NewCompletionActivities(activityService),
+		Roster:     NewCompletionRoster(courseRepo),
+		Directory:  NewCompletionDirectory(service),
+		Logger:     logger,
+	})
+	activityService.SetPrerequisiteGuard(completionService)
+	t.Cleanup(completionService.Subscribe(bus))
 	live := quiz.NewLive(quizService)
 	hub.SetHooks(live.Hooks())
 	socket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
@@ -305,6 +322,12 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 	if err != nil {
 		t.Fatalf("realtime.NewHandler: %v", err)
+	}
+	proctorSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: frontendOrigin, Namespace: "proctor", Resolver: quiz.NewProctorLive(quizService), Tokens: service, Tickets: tickets,
+	})
+	if err != nil {
+		t.Fatalf("realtime.NewHandler(proctor): %v", err)
 	}
 	if err = hub.StartTimerHeartbeat(t.Context(), time.Second, live); err != nil {
 		t.Fatalf("heartbeat: %v", err)
@@ -341,11 +364,73 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	t.Cleanup(cohortService.Subscribe(bus))
 	service.SetCohorts(NewIAMCohorts(cohortService))
 
+	streamSuffix := uuid.NewString()
+	streamKey := "elgo:test:jobs:stream:" + streamSuffix
+	dlqKey := "elgo:test:jobs:dlq:" + streamSuffix
+	workerEngine := worker.New(worker.NewRepository(pool), redisClient, logger, worker.Options{
+		StreamKey:     streamKey,
+		DLQStreamKey:  dlqKey,
+		GroupName:     "elgo:test:workers:" + streamSuffix,
+		Concurrency:   2,
+		BaseBackoff:   25 * time.Millisecond,
+		MaxBackoff:    100 * time.Millisecond,
+		ReadBlock:     50 * time.Millisecond,
+		ClaimIdle:     time.Second,
+		ClaimInterval: 500 * time.Millisecond,
+		Enabled:       true,
+	})
+	workerEngine.Register(worker.JobTypeIAMUserImport, service.HandleAsyncUserImportJob)
+	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
+	service.SetAsyncImport(workerEngine, NewRedisImportBlobStore(redisClient), integrationSecret)
+	cohortService.SetAsyncSync(workerEngine, cohort.DefaultAsyncSyncThreshold)
+	if startErr := workerEngine.Start(t.Context()); startErr != nil {
+		t.Fatalf("worker.Start: %v", startErr)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+		if stopErr := workerEngine.Stop(ctx); stopErr != nil {
+			t.Errorf("stop worker: %v", stopErr)
+		}
+		if delErr := redisClient.Del(ctx, streamKey, dlqKey).Err(); delErr != nil {
+			t.Errorf("cleanup worker streams: %v", delErr)
+		}
+	})
+
+	clusterKeyPrefix := "elgo:test:cluster:" + uuid.NewString() + ":nodes:"
+	cluster := system.NewCluster(system.ClusterOptions{
+		Redis:             redisClient,
+		KeyPrefix:         clusterKeyPrefix,
+		HeartbeatInterval: 250 * time.Millisecond,
+		HeartbeatTTL:      5 * time.Second,
+		Version:           "test",
+		StorageDriver:     storage.DriverLocal,
+		TrustedProxyCount: 0,
+		HasConfigFile:     false,
+		WSStats:           hub.ConnectionStats,
+		BrokerReady:       hub.BrokerReady,
+		WorkerStatus:      func() (bool, bool) { return workerEngine.Enabled(), workerEngine.Running() },
+		Logger:            logger,
+	})
+	cluster.Start(t.Context())
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+		if closeErr := cluster.Close(ctx); closeErr != nil {
+			t.Errorf("close cluster heartbeat: %v", closeErr)
+		}
+	})
+
+	probes := system.NewProbes("live", cluster.NodeID(), logger)
+	probes.SetLive(cluster.NodeID(), sqlcdb.New(pool), redisClient, files)
+
 	limits := NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		integrationLoginsPerMinute, integrationEnrolmentsPerMinute)
 	router := httpserver.NewRouter(logger, frontendOrigin)
+	router.Get(system.HealthzPath, probes.ServeHealthz)
+	router.Get(system.ReadyzPath, probes.ServeReadyz)
 	Mount(router, NewServer(
-		system.NewHandler(sqlcdb.New(pool), redisClient, logger),
+		system.NewHandler(sqlcdb.New(pool), redisClient, logger).WithCluster(checker, cluster),
 		iam.NewHandler(service, false),
 		cohort.NewHandler(cohortService),
 		course.NewHandler(courseService),
@@ -358,9 +443,12 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		forum.NewHandler(forumService),
 		choice.NewHandler(choiceService),
 		attendance.NewHandler(attendanceService),
+		completion.NewHandler(completionService),
+		worker.NewHandler(workerEngine, checker),
 		files,
 	), service, limits, logger)
 	MountExamSocket(router, socket)
+	MountProctorSocket(router, proctorSocket)
 	MountForumSocket(router, forumSocket)
 	// httptest listens on a random loopback port.
 	server := httptest.NewServer(router)
@@ -382,7 +470,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	it := &integration{
 		activities: activityRepo,
 		pool:       pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server, bus: bus,
-		uploads: uploads, quizzes: quizService, hub: hub, limits: limits,
+		uploads: uploads, quizzes: quizService, cohorts: cohortService, completions: completionService, worker: workerEngine,
+		hub: hub, limits: limits,
 	}
 	// Runs before Redis is closed.
 	t.Cleanup(func() { it.removeLoginCounters(t) })

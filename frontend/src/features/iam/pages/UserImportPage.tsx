@@ -22,6 +22,7 @@ import { useFormPageNavigation } from '../../../components/layout/formPageNaviga
 import { useUnsavedChangesGuard } from '../../../components/layout/useUnsavedChangesGuard.ts'
 import {
   Button,
+  Checkbox,
   buttonClassName,
   cn,
   Dialog,
@@ -33,9 +34,11 @@ import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
 import { cohortKeys } from '../../cohorts/hooks/useCohortQueries.ts'
+import { useBackgroundJobQuery } from '../../completion/hooks/useCompletionQueries.ts'
 import { ImportPreviewTable, ImportResultsTable } from '../components/ImportRowsTable.tsx'
 import {
   iamQueryKeys,
+  useExecuteUserImportAsyncMutation,
   useExecuteUserImportMutation,
   usePreviewUserImportMutation,
 } from '../hooks/useIamQueries.ts'
@@ -132,14 +135,30 @@ export function UserImportPage() {
 
   const previewMutation = usePreviewUserImportMutation()
   const executeMutation = useExecuteUserImportMutation()
+  const executeAsyncMutation = useExecuteUserImportAsyncMutation()
   const resetExecute = executeMutation.reset
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [preview, setPreview] = useState<UserImportPreviewResponse | null>(null)
   const [result, setResult] = useState<UserImportExecuteResponse | null>(null)
+  const [runInBackground, setRunInBackground] = useState(false)
+  const [asyncJobId, setAsyncJobId] = useState<string | null>(null)
   const [credentialsDownloaded, setCredentialsDownloaded] = useState(false)
   const [confirmingReset, setConfirmingReset] = useState(false)
+
+  const asyncJobQuery = useBackgroundJobQuery(asyncJobId)
+  const asyncJob = asyncJobQuery.data
+  const asyncJobInFlight =
+    asyncJobId !== null &&
+    (asyncJob === undefined || asyncJob.status === 'queued' || asyncJob.status === 'running')
+
+  useEffect(() => {
+    if (asyncJob?.status === 'completed') {
+      void queryClient.invalidateQueries({ queryKey: iamQueryKeys.users() })
+      void queryClient.invalidateQueries({ queryKey: cohortKeys.all })
+    }
+  }, [asyncJob?.status, queryClient])
 
   // Drop one-time generated passwords from React Query mutation state on unmount.
   useEffect(() => {
@@ -163,7 +182,8 @@ export function UserImportPage() {
 
   const hasUndownloadedCredentials =
     result !== null && generatedResultCount > 0 && !credentialsDownloaded
-  const isImporting = executeMutation.isPending
+  const isImporting =
+    executeMutation.isPending || executeAsyncMutation.isPending || asyncJobInFlight
   const shouldBlockNavigation = isImporting || hasUndownloadedCredentials
 
   const guard = useUnsavedChangesGuard(shouldBlockNavigation)
@@ -222,6 +242,18 @@ export function UserImportPage() {
       return
     }
     setFileError(null)
+    if (runInBackground) {
+      setAsyncJobId(null)
+      executeAsyncMutation.mutate(selectedFile, {
+        onSuccess: (accepted) => {
+          setAsyncJobId(accepted.job_id)
+        },
+        onError: (err) => {
+          setFileError(resolveServerError(err, t))
+        },
+      })
+      return
+    }
     executeMutation.mutate(selectedFile, {
       onSuccess: (data) => {
         setResult(data)
@@ -256,10 +288,12 @@ export function UserImportPage() {
     setFileError(null)
     setPreview(null)
     setResult(null)
+    setAsyncJobId(null)
     setCredentialsDownloaded(false)
     setConfirmingReset(false)
     previewMutation.reset()
     executeMutation.reset()
+    executeAsyncMutation.reset()
   }
 
   const handleRequestReset = (): void => {
@@ -552,8 +586,93 @@ export function UserImportPage() {
                     </p>
                   )}
 
+                  {preview.valid_rows > 0 && asyncJobId === null && (
+                    <div className="rounded-sm border border-border bg-surface-muted/40 px-4 py-3">
+                      <Checkbox
+                        label={t('users.import.asyncToggleLabel')}
+                        hint={t('users.import.asyncToggleHint')}
+                        checked={runInBackground}
+                        disabled={isImporting}
+                        onChange={(event) => setRunInBackground(event.target.checked)}
+                      />
+                    </div>
+                  )}
+
+                  {asyncJobId !== null && (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className={cn(
+                        'space-y-2 rounded-sm border px-4 py-3.5 text-sm',
+                        asyncJob?.status === 'completed'
+                          ? 'border-success bg-success-soft text-success-foreground'
+                          : asyncJob?.status === 'failed'
+                            ? 'border-danger bg-danger-soft text-danger-foreground'
+                            : 'border-primary/30 bg-surface-muted text-foreground',
+                      )}
+                    >
+                      <div className="flex items-center gap-2 font-medium">
+                        {asyncJobInFlight && (
+                          <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+                        )}
+                        {asyncJob?.status === 'completed' && (
+                          <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
+                        )}
+                        {asyncJob?.status === 'failed' && (
+                          <AlertTriangle className="h-4 w-4 text-danger" aria-hidden="true" />
+                        )}
+                        <span>
+                          {asyncJob?.status === 'completed'
+                            ? t('users.import.asyncCompletedTitle')
+                            : asyncJob?.status === 'failed'
+                              ? t('users.import.asyncFailedTitle')
+                              : t('users.import.asyncPolling', {
+                                  status:
+                                    asyncJob?.status === 'running'
+                                      ? t('jobs.statusRunning')
+                                      : t('jobs.statusQueued'),
+                                })}
+                        </span>
+                      </div>
+                      {asyncJob?.status === 'completed' && asyncJob.result !== undefined && (
+                        <p className="text-xs">
+                          {t('users.import.asyncCompletedDesc', {
+                            total: formatNumber(
+                              typeof asyncJob.result['total_rows'] === 'number'
+                                ? asyncJob.result['total_rows']
+                                : preview.total_rows,
+                            ),
+                            created: formatNumber(
+                              typeof asyncJob.result['created_rows'] === 'number'
+                                ? asyncJob.result['created_rows']
+                                : 0,
+                            ),
+                            skipped: formatNumber(
+                              typeof asyncJob.result['skipped_rows'] === 'number'
+                                ? asyncJob.result['skipped_rows']
+                                : 0,
+                            ),
+                            failed: formatNumber(
+                              typeof asyncJob.result['failed_rows'] === 'number'
+                                ? asyncJob.result['failed_rows']
+                                : 0,
+                            ),
+                          })}
+                        </p>
+                      )}
+                      {asyncJob?.status === 'failed' &&
+                        asyncJob.error_message !== undefined &&
+                        asyncJob.error_message !== null && (
+                          <p className="text-xs">{asyncJob.error_message}</p>
+                        )}
+                      <p className="font-mono text-xs opacity-80">
+                        {t('users.import.asyncJobId', { id: asyncJobId })}
+                      </p>
+                    </div>
+                  )}
+
                   {/* Executing progress banner */}
-                  {isImporting && (
+                  {isImporting && asyncJobId === null && (
                     <div
                       role="status"
                       aria-live="polite"
@@ -585,28 +704,54 @@ export function UserImportPage() {
 
             {/* Stage 1 footer actions */}
             <div className="flex flex-col-reverse gap-2 border-t border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-end sm:px-7">
-              <Button disabled={isImporting} onClick={handleBackToUsers} className="w-full sm:w-auto">
-                {t('common.cancel')}
-              </Button>
-              {preview !== null && (
-                <Button
-                  variant="primary"
-                  loading={isImporting}
-                  disabled={preview.valid_rows === 0 || isImporting}
-                  onClick={handleExecuteImport}
-                  className="w-full sm:w-auto"
-                >
-                  {!isImporting && <Upload className="h-4 w-4" aria-hidden="true" />}
-                  <span>
-                    {isImporting
-                      ? t('users.import.executing', { count: formatNumber(preview.valid_rows) })
-                      : preview.valid_rows === 1
-                        ? t('users.import.executeOne')
-                        : t('users.import.executeMany', {
-                            count: formatNumber(preview.valid_rows),
-                          })}
-                  </span>
-                </Button>
+              {asyncJob?.status === 'completed' ? (
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={resetWorkflow}
+                    className="w-full sm:w-auto"
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    <span>{t('users.import.importAnother')}</span>
+                  </Button>
+                  <Button
+                    variant="primary"
+                    onClick={handleBackToUsers}
+                    className="w-full sm:w-auto"
+                  >
+                    <span>{t('users.import.backToUsers')}</span>
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    disabled={isImporting}
+                    onClick={handleBackToUsers}
+                    className="w-full sm:w-auto"
+                  >
+                    {t('common.cancel')}
+                  </Button>
+                  {preview !== null && (
+                    <Button
+                      variant="primary"
+                      loading={isImporting}
+                      disabled={preview.valid_rows === 0 || isImporting}
+                      onClick={handleExecuteImport}
+                      className="w-full sm:w-auto"
+                    >
+                      {!isImporting && <Upload className="h-4 w-4" aria-hidden="true" />}
+                      <span>
+                        {isImporting
+                          ? t('users.import.executing', { count: formatNumber(preview.valid_rows) })
+                          : preview.valid_rows === 1
+                            ? t('users.import.executeOne')
+                            : t('users.import.executeMany', {
+                                count: formatNumber(preview.valid_rows),
+                              })}
+                      </span>
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           </>

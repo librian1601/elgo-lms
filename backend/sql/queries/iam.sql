@@ -407,3 +407,8 @@ SELECT
     'system',
     NULL
 ON CONFLICT (user_id, role_id) WHERE context_type = 'system' DO NOTHING;
+
+-- name: ListReferencedAvatarStorageKeys :many
+SELECT avatar_storage_key::text AS storage_key
+FROM users
+WHERE avatar_storage_key IS NOT NULL;
