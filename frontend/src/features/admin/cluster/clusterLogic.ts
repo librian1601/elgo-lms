@@ -1,3 +1,4 @@
+import type { SiteLocale } from '../../../api/types.ts'
 import type { ClusterHACheck, ClusterNode, ClusterWebSocketCounts } from './types.ts'
 
 export interface HACheckSummary {
@@ -7,7 +8,7 @@ export interface HACheckSummary {
 }
 
 /** Formats node uptime in compact, localized human-readable units. */
-export function formatClusterUptime(seconds: number, locale: 'id' | 'en'): string {
+export function formatClusterUptime(seconds: number, locale: SiteLocale): string {
   const safe = Math.max(0, Math.floor(seconds))
   const days = Math.floor(safe / 86_400)
   const hours = Math.floor((safe % 86_400) / 3_600)

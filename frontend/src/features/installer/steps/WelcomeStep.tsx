@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react'
 import { Button, Input, RadioGroup } from '../../../components/ui/index.ts'
 import type { RadioOption } from '../../../components/ui/index.ts'
-import { LOCALE_DESCRIPTORS, useI18n } from '../../../core/i18n/index.ts'
+import { getLocaleDescriptor, useI18n } from '../../../core/i18n/index.ts'
 import type { SiteLocale } from '../types.ts'
 
 export interface WelcomeStepProps {
@@ -30,7 +30,7 @@ export function WelcomeStep({
   const { t } = useI18n()
 
   const localeOptions: readonly RadioOption<SiteLocale>[] = supportedLocales.map((code) => {
-    const descriptor = LOCALE_DESCRIPTORS[code]
+    const descriptor = getLocaleDescriptor(code)
     return {
       value: code,
       label: descriptor.nativeName,

@@ -2,6 +2,7 @@ package site
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -12,6 +13,7 @@ import (
 
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 )
 
 // Record is the persisted site_settings row of institution_settings.
@@ -29,13 +31,16 @@ type Store interface {
 	Upsert(ctx context.Context, payload []byte, updatedBy uuid.UUID) (Record, error)
 }
 
-// Repository backs Store with sqlc queries on PostgreSQL.
+// Repository backs Store, PortalStore, and LanguageStore with sqlc queries on PostgreSQL.
 type Repository struct {
 	queries *sqlcdb.Queries
 	pool    *pgxpool.Pool
 }
 
-var _ Store = (*Repository)(nil)
+var (
+	_ Store         = (*Repository)(nil)
+	_ LanguageStore = (*Repository)(nil)
+)
 
 // NewRepository creates a Repository on pool.
 func NewRepository(pool *pgxpool.Pool) *Repository {
@@ -71,5 +76,176 @@ func mapRecord(row sqlcdb.InstitutionSetting) Record {
 	return Record{
 		Payload:   row.Payload,
 		UpdatedAt: row.UpdatedAt.UTC(),
+	}
+}
+
+// ---- LanguageStore ----
+
+// ListLanguagePacks implements LanguageStore.
+func (r *Repository) ListLanguagePacks(ctx context.Context) ([]LanguagePackMeta, error) {
+	rows, err := r.queries.ListLanguagePacks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("site.ListLanguagePacks: %w", err)
+	}
+	out := make([]LanguagePackMeta, len(rows))
+	for i, row := range rows {
+		out[i] = mapLanguagePackMeta(row.Code, row.Name, row.NativeName, row.Bcp47, row.Dir,
+			row.IsEnabled, row.KeyCount, row.Version, row.UpdatedBy, row.CreatedAt, row.UpdatedAt)
+	}
+	return out, nil
+}
+
+// ListEnabledLanguagePacks implements LanguageStore.
+func (r *Repository) ListEnabledLanguagePacks(ctx context.Context) ([]LanguagePackMeta, error) {
+	rows, err := r.queries.ListEnabledLanguagePacks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("site.ListEnabledLanguagePacks: %w", err)
+	}
+	out := make([]LanguagePackMeta, len(rows))
+	for i, row := range rows {
+		out[i] = mapLanguagePackMeta(row.Code, row.Name, row.NativeName, row.Bcp47, row.Dir,
+			row.IsEnabled, row.KeyCount, row.Version, row.UpdatedBy, row.CreatedAt, row.UpdatedAt)
+	}
+	return out, nil
+}
+
+// GetLanguagePack implements LanguageStore.
+func (r *Repository) GetLanguagePack(ctx context.Context, code Locale) (LanguagePack, error) {
+	row, err := r.queries.GetLanguagePack(ctx, string(code))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return LanguagePack{}, fmt.Errorf("site.GetLanguagePack: %w", apperr.ErrNotFound)
+	}
+	if err != nil {
+		return LanguagePack{}, fmt.Errorf("site.GetLanguagePack: %w", err)
+	}
+	return mapLanguagePack(row)
+}
+
+// UpsertLanguagePackTx implements LanguageStore.
+func (r *Repository) UpsertLanguagePackTx(
+	ctx context.Context,
+	code Locale,
+	transform func(existing *LanguagePack) (LanguagePack, error),
+) (LanguagePackMeta, error) {
+	var saved LanguagePackMeta
+	err := db.WithTx(ctx, r.pool, func(tx pgx.Tx) error {
+		q := sqlcdb.New(tx)
+		var existing *LanguagePack
+		row, err := q.LockLanguagePack(ctx, string(code))
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("lock language pack: %w", err)
+		}
+		if err == nil {
+			mapped, mapErr := mapLanguagePack(sqlcdb.GetLanguagePackRow(row))
+			if mapErr != nil {
+				return mapErr
+			}
+			existing = &mapped
+		}
+
+		next, err := transform(existing)
+		if err != nil {
+			return err
+		}
+		messagesRaw, err := json.Marshal(next.Messages)
+		if err != nil {
+			return fmt.Errorf("marshal language messages: %w", err)
+		}
+		upserted, err := q.UpsertLanguagePack(ctx, sqlcdb.UpsertLanguagePackParams{
+			Code:       string(next.Code),
+			Name:       next.Name,
+			NativeName: next.NativeName,
+			Bcp47:      next.BCP47,
+			Dir:        next.Dir,
+			IsEnabled:  next.IsEnabled,
+			Messages:   messagesRaw,
+			KeyCount:   int32(next.KeyCount), // #nosec G115 -- capped at MaxLanguagePackKeys (10,000)
+			UpdatedBy:  next.UpdatedBy,
+		})
+		if err != nil {
+			return fmt.Errorf("upsert language pack: %w", err)
+		}
+		saved = mapLanguagePackMeta(upserted.Code, upserted.Name, upserted.NativeName, upserted.Bcp47, upserted.Dir,
+			upserted.IsEnabled, upserted.KeyCount, upserted.Version, upserted.UpdatedBy, upserted.CreatedAt, upserted.UpdatedAt)
+		return nil
+	})
+	if err != nil {
+		return LanguagePackMeta{}, err
+	}
+	return saved, nil
+}
+
+// UpdateLanguagePackMeta implements LanguageStore.
+func (r *Repository) UpdateLanguagePackMeta(
+	ctx context.Context,
+	code Locale,
+	name, nativeName, bcp47, dir string,
+	isEnabled bool,
+	updatedBy uuid.UUID,
+) (LanguagePackMeta, error) {
+	row, err := r.queries.UpdateLanguagePackMeta(ctx, sqlcdb.UpdateLanguagePackMetaParams{
+		Code:       string(code),
+		Name:       name,
+		NativeName: nativeName,
+		Bcp47:      bcp47,
+		Dir:        dir,
+		IsEnabled:  isEnabled,
+		UpdatedBy:  &updatedBy,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return LanguagePackMeta{}, fmt.Errorf("site.UpdateLanguagePackMeta: %w", apperr.ErrNotFound)
+	}
+	if err != nil {
+		return LanguagePackMeta{}, fmt.Errorf("site.UpdateLanguagePackMeta: %w", err)
+	}
+	return mapLanguagePackMeta(row.Code, row.Name, row.NativeName, row.Bcp47, row.Dir,
+		row.IsEnabled, row.KeyCount, row.Version, row.UpdatedBy, row.CreatedAt, row.UpdatedAt), nil
+}
+
+// DeleteLanguagePack implements LanguageStore.
+func (r *Repository) DeleteLanguagePack(ctx context.Context, code Locale) error {
+	affected, err := r.queries.DeleteLanguagePack(ctx, string(code))
+	if err != nil {
+		return fmt.Errorf("site.DeleteLanguagePack: %w", err)
+	}
+	if affected == 0 {
+		return fmt.Errorf("site.DeleteLanguagePack: %w", apperr.ErrNotFound)
+	}
+	return nil
+}
+
+func mapLanguagePack(row sqlcdb.GetLanguagePackRow) (LanguagePack, error) {
+	messages := map[string]string{}
+	if len(row.Messages) > 0 {
+		if err := json.Unmarshal(row.Messages, &messages); err != nil {
+			return LanguagePack{}, fmt.Errorf("decode language messages for %q: %w", row.Code, err)
+		}
+	}
+	return LanguagePack{
+		LanguagePackMeta: mapLanguagePackMeta(row.Code, row.Name, row.NativeName, row.Bcp47, row.Dir,
+			row.IsEnabled, row.KeyCount, row.Version, row.UpdatedBy, row.CreatedAt, row.UpdatedAt),
+		Messages: messages,
+	}, nil
+}
+
+func mapLanguagePackMeta(
+	code, name, nativeName, bcp47, dir string,
+	isEnabled bool,
+	keyCount, version int32,
+	updatedBy *uuid.UUID,
+	createdAt, updatedAt time.Time,
+) LanguagePackMeta {
+	return LanguagePackMeta{
+		Code:       Locale(code),
+		Name:       name,
+		NativeName: nativeName,
+		BCP47:      bcp47,
+		Dir:        dir,
+		IsEnabled:  isEnabled,
+		KeyCount:   int(keyCount),
+		Version:    int(version),
+		UpdatedBy:  updatedBy,
+		CreatedAt:  createdAt.UTC(),
+		UpdatedAt:  updatedAt.UTC(),
 	}
 }

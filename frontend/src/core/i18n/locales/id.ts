@@ -6,6 +6,7 @@ import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
 import { groupsIdMessages } from './groups.id.ts'
 import { installerIdMessages } from './installer.id.ts'
+import { languagesIdMessages } from './languages.id.ts'
 import { portalIdMessages } from './portal.id.ts'
 import { quizzesIdMessages } from './quizzes.id.ts'
 
@@ -15,6 +16,7 @@ export const idMessages = {
   ...gradebookIdMessages,
   ...quizzesIdMessages,
   ...installerIdMessages,
+  ...languagesIdMessages,
   ...accountsIdMessages,
   ...cohortsIdMessages,
   ...completionIdMessages,

@@ -352,13 +352,16 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	siteService := site.NewService(site.Dependencies{
 		Store:      siteRepo,
 		Portal:     siteRepo,
+		Languages:  siteRepo,
 		Cache:      site.NewRedisCache(redisClient),
 		Authorizer: checker,
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	service.SetLocaleValidator(siteService)
 
 	courseService := course.NewService(courseRepo, checker, NewDirectory(service), files, bus, logger)
+	courseService.SetLocaleValidator(siteService)
 	cohortService := cohort.NewService(
 		cohort.NewRepository(pool),
 		checker,

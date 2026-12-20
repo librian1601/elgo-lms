@@ -48,6 +48,8 @@ const (
 	maxCSVUploadBytes = iam.MaxImportSize + maxBodyBytes
 	// maxQuestionImportUploadBytes caps question bank import multipart bodies tightly around 5 MiB.
 	maxQuestionImportUploadBytes = quiz.MaxImportSize + maxBodyBytes
+	// maxLanguagePackBodyBytes caps JSON language pack imports at 2 MiB + small metadata headroom.
+	maxLanguagePackBodyBytes = site.MaxLanguagePackBytes + (64 << 10)
 	// transferTimeout replaces the server's timeouts, which are too short for
 	// moving a file over a slow connection or running synchronous bulk imports.
 	transferTimeout = 5 * time.Minute
@@ -73,6 +75,8 @@ const (
 	questionImportPreviewRoute = "POST /api/v1/courses/{courseId}/questions/import/preview"
 	questionImportRoute        = "POST /api/v1/courses/{courseId}/questions/import"
 	questionExportRoute        = "GET /api/v1/courses/{courseId}/questions/export"
+	languageBundleRoute        = "GET /api/v1/languages/{code}/bundle"
+	adminLanguageUpsertRoute   = "PUT /api/v1/admin/languages/{code}"
 	meRoute                    = "GET /api/v1/auth/me"
 )
 
@@ -103,7 +107,8 @@ func isQuestionImportUpload(route string) bool {
 var routeAccess = map[string]iam.Access{
 	"GET /api/v1/health":        iam.AccessPublic,
 	"GET /api/v1/theme":         iam.AccessPublic,
-	"GET /api/v1/site":          iam.AccessPublic, // Home and Login need the default locale before sign-in.
+	"GET /api/v1/site":          iam.AccessPublic,   // Home and Login need the default locale before sign-in.
+	languageBundleRoute:         iam.AccessOptional, // Public for active packs; system:manage may also export disabled packs.
 	logoGetRoute:                iam.AccessPublic,
 	loginRoute:                  iam.AccessPublic,
 	"POST /api/v1/auth/refresh": iam.AccessPublic,
@@ -250,6 +255,8 @@ func limitBody(next http.Handler) http.Handler {
 			limit = maxCSVUploadBytes
 		case isQuestionImportUpload(route):
 			limit = maxQuestionImportUploadBytes
+		case route == adminLanguageUpsertRoute:
+			limit = maxLanguagePackBodyBytes
 		case acceptsFile(route):
 			limit = maxUploadBytes
 		}

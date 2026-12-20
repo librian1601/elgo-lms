@@ -45,6 +45,7 @@ import {
   FONT_PRESET_OPTIONS,
   PALETTE_FIELD_META,
   RADIUS_PRESET_OPTIONS,
+  pickLocalizedText,
 } from '../data/themePresets.ts'
 import type { CuratedThemePreset, PaletteColorKey } from '../data/themePresets.ts'
 import { useThemeMutations } from '../hooks/useThemeMutations.ts'
@@ -685,7 +686,7 @@ export function ThemeCustomizerPage() {
                     </div>
 
                     <p className="text-xs leading-relaxed text-text-muted">
-                      {preset.description[locale]}
+                      {pickLocalizedText(preset.description, locale)}
                     </p>
                   </button>
                 )
@@ -753,9 +754,9 @@ export function ThemeCustomizerPage() {
               {PALETTE_FIELD_META.map((field) => (
                 <ColorTokenInput
                   key={`${paletteEditorMode}-${field.key}`}
-                  label={field.label[locale]}
+                  label={pickLocalizedText(field.label, locale)}
                   tokenName={field.tokenName}
-                  hint={field.hint[locale]}
+                  hint={pickLocalizedText(field.hint, locale)}
                   name={`${paletteEditorMode}.${field.key}`}
                   value={activePalette[field.key]}
                   fallbackHex={defaultPaletteForEditor[field.key]}
@@ -823,7 +824,7 @@ export function ThemeCustomizerPage() {
                           className="text-xs text-text-muted"
                           style={{ fontFamily: tokens['--font-sans'] }}
                         >
-                          {option.summary[locale]}
+                          {pickLocalizedText(option.summary, locale)}
                         </p>
                       </div>
 
@@ -892,7 +893,9 @@ export function ThemeCustomizerPage() {
                       </div>
                       <div>
                         <p className="text-sm font-medium text-foreground">{option.label}</p>
-                        <p className="text-xs text-text-muted">{option.description[locale]}</p>
+                        <p className="text-xs text-text-muted">
+                          {pickLocalizedText(option.description, locale)}
+                        </p>
                       </div>
                     </button>
                   )

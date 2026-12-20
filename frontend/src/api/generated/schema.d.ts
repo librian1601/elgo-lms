@@ -2565,6 +2565,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/languages/{code}/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a dynamic language pack message bundle
+         * @description Public endpoint returning the JSON message bundle for an active custom language pack (supports `ETag` / `If-None-Match` -> `304 Not Modified` and Redis caching). Administrators with `system:manage` may also fetch disabled packs for export.
+         */
+        get: operations["getLanguageBundle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List built-in and dynamic language packs
+         * @description Requires `system:manage` in the system context. Lists built-in `id` and `en` along with all custom language packs (enabled and disabled).
+         */
+        get: operations["listAdminLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/languages/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create, replace, or merge a custom language pack
+         * @description Requires `system:manage` in the system context. Stores or merges a JSON translation bundle (up to 2 MiB and 10,000 string keys) in PostgreSQL, bumps its version, and invalidates Redis site & bundle caches.
+         */
+        put: operations["upsertLanguagePack"];
+        post?: never;
+        /**
+         * Delete a custom language pack
+         * @description Requires `system:manage` in the system context. Built-in `id`/`en` and any language currently set as `site.default_locale` cannot be deleted (409 Conflict).
+         */
+        delete: operations["deleteLanguagePack"];
+        options?: never;
+        head?: never;
+        /**
+         * Update language pack metadata or toggle enabled state
+         * @description Requires `system:manage` in the system context. Rejects disabling the active `site.default_locale` with 409 Conflict.
+         */
+        patch: operations["updateLanguagePack"];
+        trace?: never;
+    };
     "/api/v1/install/status": {
         parameters: {
             query?: never;
@@ -3835,8 +3903,8 @@ export interface components {
         CourseHiddenSections: "collapsed" | "invisible";
         /** @enum {string} */
         CourseLayout: "all_sections" | "one_section_per_page";
-        /** @enum {string} */
-        CourseForceLanguage: "" | "id" | "en";
+        /** @description Empty string for no forced language, or an active UI locale code (built-in `id`/`en` or an enabled dynamic language pack). */
+        CourseForceLanguage: string;
         /** @enum {string} */
         CourseGroupMode: "none" | "separate" | "visible";
         UploadCourseImageRequest: {
@@ -5964,15 +6032,23 @@ export interface components {
             /** Format: int64 */
             file_size: number;
         };
-        /**
-         * @description UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
-         * @enum {string}
-         */
-        SiteLocale: "id" | "en";
+        /** @description Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`). */
+        SiteLocale: string;
+        /** @enum {string} */
+        TextDirection: "ltr" | "rtl";
+        SupportedLocale: {
+            code: components["schemas"]["SiteLocale"];
+            name: string;
+            native_name: string;
+            bcp47: string;
+            dir: components["schemas"]["TextDirection"];
+            is_builtin: boolean;
+            version: number;
+        };
         SiteSettings: {
             default_locale: components["schemas"]["SiteLocale"];
-            /** @description Locales the server currently supports, in display order. */
-            readonly supported_locales: components["schemas"]["SiteLocale"][];
+            /** @description Active locales supported by this server (built-in id/en plus enabled dynamic language packs). */
+            readonly supported_locales: components["schemas"]["SupportedLocale"][];
             /**
              * Format: date-time
              * @description When the settings were last saved. Omitted while the built-in defaults are in effect.
@@ -5981,6 +6057,54 @@ export interface components {
         };
         UpdateSiteSettingsRequest: {
             default_locale: components["schemas"]["SiteLocale"];
+        };
+        LanguageBundle: {
+            code: components["schemas"]["SiteLocale"];
+            name: string;
+            native_name: string;
+            bcp47: string;
+            dir: components["schemas"]["TextDirection"];
+            version: number;
+            messages: {
+                [key: string]: string;
+            };
+        };
+        LanguagePackSummary: {
+            code: components["schemas"]["SiteLocale"];
+            name: string;
+            native_name: string;
+            bcp47: string;
+            dir: components["schemas"]["TextDirection"];
+            is_builtin: boolean;
+            is_enabled: boolean;
+            is_default: boolean;
+            key_count: number;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        LanguagePackList: {
+            items: components["schemas"]["LanguagePackSummary"][];
+        };
+        /** @enum {string} */
+        LanguageImportMode: "replace" | "merge";
+        UpsertLanguagePackRequest: {
+            name: string;
+            native_name: string;
+            bcp47: string;
+            dir?: components["schemas"]["TextDirection"];
+            is_enabled?: boolean;
+            mode?: components["schemas"]["LanguageImportMode"];
+            messages: {
+                [key: string]: string;
+            };
+        };
+        PatchLanguagePackRequest: {
+            name?: string;
+            native_name?: string;
+            bcp47?: string;
+            dir?: components["schemas"]["TextDirection"];
+            is_enabled?: boolean;
         };
         InstallStatus: {
             /** @description Always false while the installer is reachable. */
@@ -11044,6 +11168,155 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getLanguageBundle: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                code: components["schemas"]["SiteLocale"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dynamic language bundle */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageBundle"];
+                };
+            };
+            /** @description Language bundle has not changed since the provided ETag */
+            304: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listAdminLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Language pack catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    upsertLanguagePack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["schemas"]["SiteLocale"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertLanguagePackRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved language pack summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteLanguagePack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["schemas"]["SiteLocale"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Language pack deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateLanguagePack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: components["schemas"]["SiteLocale"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchLanguagePackRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated language pack summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguagePackSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };

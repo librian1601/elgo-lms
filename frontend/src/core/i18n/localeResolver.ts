@@ -1,55 +1,66 @@
-import type { SiteLocale, SiteSettings } from '../../api/types.ts'
+import type { SiteLocale, SiteSettings, SupportedLocale } from '../../api/types.ts'
 
 export const FALLBACK_LOCALE: SiteLocale = 'id'
 
 export interface LocaleResolutionInput {
   /**
-   * Forced language of the active course workspace (`'id' | 'en' | '' | null | undefined`).
-   * Priority 1 when inside a course that forces a supported locale.
+   * Forced language of the active course workspace (active BCP-47 locale code, `''`, `null`, or `undefined`).
+   * Priority 1 when inside a course that forces an enabled locale.
    */
   readonly courseForceLanguage?: string | null
   /**
    * Signed-in user's saved language preference from `/account/profile`.
-   * Priority 2 when signed in and a supported locale was selected.
+   * Priority 2 when signed in and an enabled locale was selected.
    */
   readonly userPreferredLanguage?: string | null
   /**
-   * Site-wide language settings (`default_locale` and `supported_locales`).
+   * Site-wide language settings (`default_locale` and active `supported_locales`).
    * Priority 3 fallback when neither course nor user overrides the locale.
    */
   readonly siteSettings: SiteSettings
 }
 
-function isSupportedLocale(
+function isSupportedLocaleCode(
   candidate: string | null | undefined,
-  supported: readonly SiteLocale[],
+  supported: readonly SupportedLocale[],
 ): candidate is SiteLocale {
-  return (candidate === 'id' || candidate === 'en') && supported.includes(candidate)
+  if (candidate === undefined || candidate === null || candidate === '') {
+    return false
+  }
+  return supported.some((item) => item.code === candidate)
+}
+
+/** Finds the active locale descriptor matching `code` inside `settings.supported_locales`. */
+export function findSupportedLocale(
+  settings: SiteSettings,
+  code: string,
+): SupportedLocale | undefined {
+  return settings.supported_locales.find((item) => item.code === code)
 }
 
 /**
  * Resolves the site's fallback locale from `SiteSettings`: `default_locale` if
- * still listed in `supported_locales`, otherwise the first supported locale.
+ * still listed in active `supported_locales`, otherwise the first supported locale.
  */
 export function resolveSiteLocale(settings: SiteSettings): SiteLocale {
-  if (settings.supported_locales.includes(settings.default_locale)) {
+  if (isSupportedLocaleCode(settings.default_locale, settings.supported_locales)) {
     return settings.default_locale
   }
-  return settings.supported_locales[0] ?? FALLBACK_LOCALE
+  return settings.supported_locales[0]?.code ?? FALLBACK_LOCALE
 }
 
 /**
  * Deterministically resolves the active UI locale using the priority order:
- * 1. `course.force_language` (inside a course forcing `'id'` or `'en'`),
- * 2. `user.preferred_language` (signed-in user's profile preference),
+ * 1. `course.force_language` (inside a course forcing an active locale),
+ * 2. `user.preferred_language` (signed-in user's profile preference if still active),
  * 3. `site.default_locale` (site default language).
  */
 export function resolveEffectiveLocale(input: LocaleResolutionInput): SiteLocale {
   const supported = input.siteSettings.supported_locales
-  if (isSupportedLocale(input.courseForceLanguage, supported)) {
+  if (isSupportedLocaleCode(input.courseForceLanguage, supported)) {
     return input.courseForceLanguage
   }
-  if (isSupportedLocale(input.userPreferredLanguage, supported)) {
+  if (isSupportedLocaleCode(input.userPreferredLanguage, supported)) {
     return input.userPreferredLanguage
   }
   return resolveSiteLocale(input.siteSettings)

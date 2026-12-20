@@ -37,8 +37,17 @@ export type RoleList = components['schemas']['RoleList']
 export type RoleAssignment = components['schemas']['RoleAssignment']
 export type AssignRoleRequest = components['schemas']['AssignRoleRequest']
 export type SiteLocale = components['schemas']['SiteLocale']
+export type BuiltinLocale = 'id' | 'en'
+export type TextDirection = components['schemas']['TextDirection']
+export type SupportedLocale = components['schemas']['SupportedLocale']
 export type SiteSettings = components['schemas']['SiteSettings']
 export type UpdateSiteSettingsRequest = components['schemas']['UpdateSiteSettingsRequest']
+export type LanguageBundle = components['schemas']['LanguageBundle']
+export type LanguagePackSummary = components['schemas']['LanguagePackSummary']
+export type LanguagePackList = components['schemas']['LanguagePackList']
+export type LanguageImportMode = components['schemas']['LanguageImportMode']
+export type UpsertLanguagePackRequest = components['schemas']['UpsertLanguagePackRequest']
+export type PatchLanguagePackRequest = components['schemas']['PatchLanguagePackRequest']
 
 export class ApiError extends Error {
   readonly status: number
@@ -304,8 +313,33 @@ export function isUserList(value: unknown): value is UserList {
   )
 }
 
+const LOCALE_CODE_REGEX = /^[a-z]{2,3}(-[a-z0-9]{2,4})?$/
+
 export function isSiteLocale(value: unknown): value is SiteLocale {
+  return typeof value === 'string' && LOCALE_CODE_REGEX.test(value)
+}
+
+export function isBuiltinLocale(value: unknown): value is BuiltinLocale {
   return value === 'id' || value === 'en'
+}
+
+export function isTextDirection(value: unknown): value is TextDirection {
+  return value === 'ltr' || value === 'rtl'
+}
+
+export function isSupportedLocale(value: unknown): value is SupportedLocale {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    isSiteLocale(value['code']) &&
+    typeof value['name'] === 'string' &&
+    typeof value['native_name'] === 'string' &&
+    typeof value['bcp47'] === 'string' &&
+    isTextDirection(value['dir']) &&
+    typeof value['is_builtin'] === 'boolean' &&
+    typeof value['version'] === 'number'
+  )
 }
 
 export function isSiteSettings(value: unknown): value is SiteSettings {
@@ -317,9 +351,57 @@ export function isSiteSettings(value: unknown): value is SiteSettings {
     isSiteLocale(value['default_locale']) &&
     Array.isArray(value['supported_locales']) &&
     value['supported_locales'].length > 0 &&
-    value['supported_locales'].every(isSiteLocale) &&
+    value['supported_locales'].every(isSupportedLocale) &&
     (updatedAt === undefined || typeof updatedAt === 'string')
   )
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  if (!isRecord(value)) {
+    return false
+  }
+  return Object.values(value).every((entry) => typeof entry === 'string')
+}
+
+export function isLanguageBundle(value: unknown): value is LanguageBundle {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    isSiteLocale(value['code']) &&
+    typeof value['name'] === 'string' &&
+    typeof value['native_name'] === 'string' &&
+    typeof value['bcp47'] === 'string' &&
+    isTextDirection(value['dir']) &&
+    typeof value['version'] === 'number' &&
+    isStringRecord(value['messages'])
+  )
+}
+
+export function isLanguagePackSummary(value: unknown): value is LanguagePackSummary {
+  if (!isRecord(value)) {
+    return false
+  }
+  return (
+    isSiteLocale(value['code']) &&
+    typeof value['name'] === 'string' &&
+    typeof value['native_name'] === 'string' &&
+    typeof value['bcp47'] === 'string' &&
+    isTextDirection(value['dir']) &&
+    typeof value['is_builtin'] === 'boolean' &&
+    typeof value['is_enabled'] === 'boolean' &&
+    typeof value['is_default'] === 'boolean' &&
+    typeof value['key_count'] === 'number' &&
+    typeof value['version'] === 'number' &&
+    isOptionalString(value['updated_at'])
+  )
+}
+
+export function isLanguagePackList(value: unknown): value is LanguagePackList {
+  if (!isRecord(value)) {
+    return false
+  }
+  return Array.isArray(value['items']) && value['items'].every(isLanguagePackSummary)
 }
 
 export function isEmptyPayload(value: unknown): value is undefined {

@@ -1,11 +1,15 @@
-import type { SiteLocale } from '../../../api/types.ts'
+import type { BuiltinLocale, SiteLocale } from '../../../api/types.ts'
 import type {
   ThemeFontPreset,
   ThemePalette,
   ThemeRadiusPreset,
 } from '../../../core/theme/index.ts'
 
-export type LocalizedText = Readonly<Record<SiteLocale, string>>
+export type LocalizedText = Readonly<Record<BuiltinLocale, string>>
+
+export function pickLocalizedText(text: LocalizedText, locale: SiteLocale): string {
+  return locale === 'en' ? text.en : text.id
+}
 
 export interface CuratedThemePreset {
   readonly id: string

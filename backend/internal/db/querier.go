@@ -159,6 +159,7 @@ type Querier interface {
 	DeleteGradeCategory(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteGradeItem(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
+	DeleteLanguagePack(ctx context.Context, code string) (int64, error)
 	// Every preview of the quiz, once its questions changed.
 	DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID) (int64, error)
 	DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error
@@ -221,6 +222,7 @@ type Querier interface {
 	// 0 when nothing has been graded.
 	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
 	GetInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
+	GetLanguagePack(ctx context.Context, code string) (GetLanguagePackRow, error)
 	// Served by idx_quiz_attempts_user_quiz.
 	GetLatestPreviewAttempt(ctx context.Context, arg GetLatestPreviewAttemptParams) (GetLatestPreviewAttemptRow, error)
 	// Served by uq_quiz_attempts_active_user.
@@ -342,6 +344,7 @@ type Querier interface {
 	// course:edit covering it (even when draft, private or hidden); or if it is
 	// visible and the viewer has scoped course:read or an active/completed enrolment.
 	ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error)
+	ListEnabledLanguagePacks(ctx context.Context) ([]ListEnabledLanguagePacksRow, error)
 	ListEnrolledUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Enrollments -----------------------------------------------------------------
 	// group_id keeps the members of one group. restrict_to_groups keeps the users
@@ -371,6 +374,8 @@ type Querier interface {
 	ListGradeItems(ctx context.Context, courseID uuid.UUID) ([]ListGradeItemsRow, error)
 	// Users who belong to at least one live group of the course.
 	ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
+	// Dynamic Language Packs (owned by modules/site)
+	ListLanguagePacks(ctx context.Context) ([]ListLanguagePacksRow, error)
 	// The pool a random slot draws from: live questions of the course in the
 	// categories, but for exclude_ids. Served by questions_course_category_idx.
 	ListLiveQuestionIDsInCategories(ctx context.Context, arg ListLiveQuestionIDsInCategoriesParams) ([]uuid.UUID, error)
@@ -487,6 +492,7 @@ type Querier interface {
 	// Serializes the creation of the first administrator, across servers sharing
 	// the database, until the transaction ends. The key spells "elgo-ins".
 	LockInstallation(ctx context.Context) error
+	LockLanguagePack(ctx context.Context, code string) (LockLanguagePackRow, error)
 	LockPortalAgendaItem(ctx context.Context, id uuid.UUID) (LockPortalAgendaItemRow, error)
 	LockPortalAnnouncement(ctx context.Context, id uuid.UUID) (LockPortalAnnouncementRow, error)
 	// Blocks quiz edits that would add the question until the caller commits.
@@ -628,6 +634,7 @@ type Querier interface {
 	UpdateForumThread(ctx context.Context, arg UpdateForumThreadParams) (UpdateForumThreadRow, error)
 	UpdateGradeCategory(ctx context.Context, arg UpdateGradeCategoryParams) (UpdateGradeCategoryRow, error)
 	UpdateGradeItem(ctx context.Context, arg UpdateGradeItemParams) (UpdateGradeItemRow, error)
+	UpdateLanguagePackMeta(ctx context.Context, arg UpdateLanguagePackMetaParams) (UpdateLanguagePackMetaRow, error)
 	UpdatePortalAgendaItem(ctx context.Context, arg UpdatePortalAgendaItemParams) (UpdatePortalAgendaItemRow, error)
 	UpdatePortalAnnouncement(ctx context.Context, arg UpdatePortalAnnouncementParams) (UpdatePortalAnnouncementRow, error)
 	UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (UpdateQuestionRow, error)
@@ -642,6 +649,7 @@ type Querier interface {
 	// asynchronous and unordered. Returns no row for an outdated grade.
 	UpsertGradeEntrySource(ctx context.Context, arg UpsertGradeEntrySourceParams) (UpsertGradeEntrySourceRow, error)
 	UpsertInstitutionSetting(ctx context.Context, arg UpsertInstitutionSettingParams) (InstitutionSetting, error)
+	UpsertLanguagePack(ctx context.Context, arg UpsertLanguagePackParams) (UpsertLanguagePackRow, error)
 	UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (InstitutionSetting, error)
 	UpsertUserProfile(ctx context.Context, arg UpsertUserProfileParams) error
 }

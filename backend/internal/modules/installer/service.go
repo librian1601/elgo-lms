@@ -159,9 +159,7 @@ func NewService(deps Dependencies) *Service {
 func (s *Service) Status() installapi.InstallStatus {
 	locales := s.modules.SupportedLocales()
 	supported := make([]installapi.SiteLocale, len(locales))
-	for i, l := range locales {
-		supported[i] = installapi.SiteLocale(l)
-	}
+	copy(supported, locales)
 	return installapi.InstallStatus{
 		Installed:        s.installed.Load(),
 		SupportedLocales: supported,

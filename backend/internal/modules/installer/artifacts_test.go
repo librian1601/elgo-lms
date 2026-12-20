@@ -28,7 +28,7 @@ func profilePtr(v installapi.DeploymentProfile) *installapi.DeploymentProfile { 
 func baseS3Payload(profile installapi.DeploymentProfile) installapi.InstallCompletePayload {
 	proxies := []string{"10.0.0.0/8", "172.16.0.1"}
 	return installapi.InstallCompletePayload{
-		Locale:            installapi.Id,
+		Locale:            "id",
 		DeploymentProfile: profilePtr(profile),
 		TrustedProxies:    &proxies,
 		DrainDelaySeconds: intPtr(5),

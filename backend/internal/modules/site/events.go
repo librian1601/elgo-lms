@@ -51,3 +51,19 @@ type AgendaChanged struct{ PortalChange }
 
 // EventName implements eventbus.Event.
 func (AgendaChanged) EventName() string { return EventAgendaChanged }
+
+// EventLanguagePackChanged is published after a dynamic language pack is
+// created, updated, toggled, or deleted.
+const EventLanguagePackChanged = "site.language_pack_changed"
+
+// LanguagePackChanged describes a committed change to a custom language pack.
+type LanguagePackChanged struct {
+	Code       Locale
+	Action     string
+	Version    int
+	ActorID    uuid.UUID
+	OccurredAt time.Time
+}
+
+// EventName implements eventbus.Event.
+func (LanguagePackChanged) EventName() string { return EventLanguagePackChanged }

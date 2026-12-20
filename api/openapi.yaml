@@ -5954,6 +5954,199 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/languages/{code}/bundle:
+    get:
+      tags:
+        - Site
+      operationId: getLanguageBundle
+      summary: Get a dynamic language pack message bundle
+      description: >-
+        Public endpoint returning the JSON message bundle for an active custom
+        language pack (supports `ETag` / `If-None-Match` -> `304 Not Modified`
+        and Redis caching). Administrators with `system:manage` may also fetch
+        disabled packs for export.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/SiteLocale"
+        - name: If-None-Match
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Dynamic language bundle
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LanguageBundle"
+        "304":
+          description: Language bundle has not changed since the provided ETag
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/languages:
+    get:
+      tags:
+        - Site
+      operationId: listAdminLanguages
+      summary: List built-in and dynamic language packs
+      description: >-
+        Requires `system:manage` in the system context. Lists built-in `id` and
+        `en` along with all custom language packs (enabled and disabled).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Language pack catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LanguagePackList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/languages/{code}:
+    put:
+      tags:
+        - Site
+      operationId: upsertLanguagePack
+      summary: Create, replace, or merge a custom language pack
+      description: >-
+        Requires `system:manage` in the system context. Stores or merges a JSON
+        translation bundle (up to 2 MiB and 10,000 string keys) in PostgreSQL,
+        bumps its version, and invalidates Redis site & bundle caches.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/SiteLocale"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertLanguagePackRequest"
+      responses:
+        "200":
+          description: Saved language pack summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LanguagePackSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Site
+      operationId: updateLanguagePack
+      summary: Update language pack metadata or toggle enabled state
+      description: >-
+        Requires `system:manage` in the system context. Rejects disabling the
+        active `site.default_locale` with 409 Conflict.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/SiteLocale"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchLanguagePackRequest"
+      responses:
+        "200":
+          description: Updated language pack summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LanguagePackSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Site
+      operationId: deleteLanguagePack
+      summary: Delete a custom language pack
+      description: >-
+        Requires `system:manage` in the system context. Built-in `id`/`en` and
+        any language currently set as `site.default_locale` cannot be deleted
+        (409 Conflict).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/SiteLocale"
+      responses:
+        "204":
+          description: Language pack deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/install/status:
     get:
       tags:
@@ -9040,14 +9233,11 @@ components:
 
     CourseForceLanguage:
       type: string
-      enum:
-        - ""
-        - id
-        - en
-      x-enum-varnames:
-        - CourseForceLanguageNone
-        - CourseForceLanguageID
-        - CourseForceLanguageEN
+      pattern: "^$|^[a-z]{2,3}(-[a-z0-9]{2,4})?$"
+      maxLength: 8
+      description: >-
+        Empty string for no forced language, or an active UI locale code
+        (built-in `id`/`en` or an enabled dynamic language pack).
 
     CourseGroupMode:
       type: string
@@ -14104,12 +14294,46 @@ components:
 
     SiteLocale:
       type: string
-      enum:
-        - id
-        - en
+      pattern: "^[a-z]{2,3}(-[a-z0-9]{2,4})?$"
+      minLength: 2
+      maxLength: 8
       description: >-
-        UI locale code. Adding a locale (such as `ar`) only extends this enum;
-        clients should read `supported_locales` instead of hardcoding the list.
+        Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any
+        active dynamic language pack such as `ja`, `ar`, `zh-cn`).
+
+    TextDirection:
+      type: string
+      enum:
+        - ltr
+        - rtl
+
+    SupportedLocale:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - name
+        - native_name
+        - bcp47
+        - dir
+        - is_builtin
+        - version
+      properties:
+        code:
+          $ref: "#/components/schemas/SiteLocale"
+        name:
+          type: string
+        native_name:
+          type: string
+        bcp47:
+          type: string
+        dir:
+          $ref: "#/components/schemas/TextDirection"
+        is_builtin:
+          type: boolean
+        version:
+          type: integer
+          minimum: 1
 
     SiteSettings:
       type: object
@@ -14124,10 +14348,9 @@ components:
           type: array
           readOnly: true
           minItems: 1
-          uniqueItems: true
-          description: Locales the server currently supports, in display order.
+          description: Active locales supported by this server (built-in id/en plus enabled dynamic language packs).
           items:
-            $ref: "#/components/schemas/SiteLocale"
+            $ref: "#/components/schemas/SupportedLocale"
         updated_at:
           type: string
           format: date-time
@@ -14144,6 +14367,147 @@ components:
       properties:
         default_locale:
           $ref: "#/components/schemas/SiteLocale"
+
+    LanguageBundle:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - name
+        - native_name
+        - bcp47
+        - dir
+        - version
+        - messages
+      properties:
+        code:
+          $ref: "#/components/schemas/SiteLocale"
+        name:
+          type: string
+        native_name:
+          type: string
+        bcp47:
+          type: string
+        dir:
+          $ref: "#/components/schemas/TextDirection"
+        version:
+          type: integer
+          minimum: 1
+        messages:
+          type: object
+          additionalProperties:
+            type: string
+
+    LanguagePackSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - name
+        - native_name
+        - bcp47
+        - dir
+        - is_builtin
+        - is_enabled
+        - is_default
+        - key_count
+        - version
+      properties:
+        code:
+          $ref: "#/components/schemas/SiteLocale"
+        name:
+          type: string
+        native_name:
+          type: string
+        bcp47:
+          type: string
+        dir:
+          $ref: "#/components/schemas/TextDirection"
+        is_builtin:
+          type: boolean
+        is_enabled:
+          type: boolean
+        is_default:
+          type: boolean
+        key_count:
+          type: integer
+          minimum: 0
+        version:
+          type: integer
+          minimum: 1
+        updated_at:
+          type: string
+          format: date-time
+
+    LanguagePackList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LanguagePackSummary"
+
+    LanguageImportMode:
+      type: string
+      enum:
+        - replace
+        - merge
+
+    UpsertLanguagePackRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - native_name
+        - bcp47
+        - messages
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        native_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        bcp47:
+          type: string
+          minLength: 2
+          maxLength: 32
+        dir:
+          $ref: "#/components/schemas/TextDirection"
+        is_enabled:
+          type: boolean
+        mode:
+          $ref: "#/components/schemas/LanguageImportMode"
+        messages:
+          type: object
+          additionalProperties:
+            type: string
+
+    PatchLanguagePackRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        native_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        bcp47:
+          type: string
+          minLength: 2
+          maxLength: 32
+        dir:
+          $ref: "#/components/schemas/TextDirection"
+        is_enabled:
+          type: boolean
 
     InstallStatus:
       type: object

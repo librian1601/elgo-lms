@@ -1,4 +1,4 @@
-import { Activity, FolderTree, Globe, Megaphone, Palette, Users, UsersRound } from 'lucide-react'
+import { Activity, FolderTree, Globe, Languages, Megaphone, Palette, Users, UsersRound } from 'lucide-react'
 import { useMemo } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useContextualSidebar } from '../../../components/layout/contextualSidebarContext.ts'
@@ -68,6 +68,17 @@ export function AdminLayout() {
               >
                 <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{t('admin.navGeneral')}</span>
+              </NavLink>
+            )}
+
+            {canManageSystem && (
+              <NavLink
+                to="/admin/languages"
+                onClick={onNavigate}
+                className={({ isActive }) => itemClass(isActive)}
+              >
+                <Languages className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('admin.navLanguages')}</span>
               </NavLink>
             )}
 
