@@ -1,5 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
+import { ApiError } from '../../../api/types.ts'
 import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { Input, RadioGroup, Select } from '../../../components/ui/index.ts'
@@ -12,8 +14,10 @@ import { FormPageUnavailable } from '../../courses/components/FormPageUnavailabl
 import { FormSection } from '../../courses/components/FormSection.tsx'
 import { hasChanges } from '../../courses/utils/changes.ts'
 import { courseCrumb, courseRoute } from '../../courses/utils/routes.ts'
+import { getQuiz, setQuizQuestions } from '../api.ts'
 import { QuestionPayloadFields } from '../components/QuestionPayloadFields.tsx'
 import {
+  quizKeys,
   useQuestionCategoriesQuery,
   useQuestionMutations,
   useQuestionQuery,
@@ -31,7 +35,13 @@ import {
   toUpdateQuestion,
 } from '../utils/questionDraft.ts'
 import type { QuestionDraft } from '../utils/questionDraft.ts'
-import { editQuestionRoute, QUESTIONS_TAB } from '../utils/routes.ts'
+import { appendSlots, fixedSlotInput, orderedSlots, toSlotInputs } from '../utils/quizSlots.ts'
+import {
+  editQuestionRoute,
+  QUESTIONS_TAB,
+  quizTabRoute,
+  RETURN_TO_QUIZ_PARAM,
+} from '../utils/routes.ts'
 
 const QUESTION_KINDS: readonly QuestionKind[] = [
   'mcq',
@@ -49,6 +59,8 @@ interface QuestionFormProps {
   readonly question: Question | null
   readonly initial: QuestionDraft
   readonly breadcrumbs: readonly FormPageCrumb[]
+  /** A new question joins this quiz once saved, and the form returns to it. */
+  readonly returnToQuizId?: string
 }
 
 function QuestionForm({
@@ -58,12 +70,20 @@ function QuestionForm({
   question,
   initial,
   breadcrumbs,
+  returnToQuizId,
 }: QuestionFormProps) {
   const { t, locale } = useI18n()
+  const client = useQueryClient()
   const { create, update } = useQuestionMutations(courseId)
   const [draft, setDraft] = useState(initial)
+  // A question saved to the bank whose adding to the quiz failed: saving
+  // again updates it rather than writing it twice.
+  const created = useRef<Question | null>(null)
   const creating = question === null
-  const bank = courseRoute(courseId, QUESTIONS_TAB)
+  const bank =
+    returnToQuizId !== undefined
+      ? quizTabRoute(courseId, returnToQuizId, 'questions')
+      : courseRoute(courseId, QUESTIONS_TAB)
   const change = (changes: Partial<QuestionDraft>) =>
     setDraft((current) => ({ ...current, ...changes }))
 
@@ -86,7 +106,44 @@ function QuestionForm({
     hint: getQuestionKindHint(kind, locale),
   }))
 
+  /** Saves the new question, then lists it last in the quiz, as the quiz is now. */
+  const submitToQuiz = async (quizId: string): Promise<string> => {
+    let saved = created.current
+    if (saved === null) {
+      const quiz = await getQuiz(quizId)
+      if (quiz.questions_locked === true) {
+        throw new ApiError(409, 'quiz_has_attempts', 'The quiz has attempts.')
+      }
+      saved = await create.mutateAsync(toCreateQuestion(draft, locale))
+    } else {
+      saved = await update.mutateAsync({ id: saved.id, body: toUpdateQuestion(draft, locale) })
+    }
+    created.current = saved
+    try {
+      const listed = orderedSlots((await getQuiz(quizId)).questions ?? [])
+      if (!listed.some((slot) => slot.question_id === saved.id)) {
+        await setQuizQuestions(quizId, {
+          questions: appendSlots(toSlotInputs(listed), [
+            fixedSlotInput(saved.id, saved.default_points),
+          ]),
+        })
+      }
+    } catch (cause: unknown) {
+      throw new ApiError(
+        cause instanceof ApiError ? cause.status : 0,
+        'quiz_add_failed',
+        'The question was saved but not added to the quiz.',
+      )
+    } finally {
+      await client.invalidateQueries({ queryKey: quizKeys.detail(quizId) })
+    }
+    return quizTabRoute(courseId, quizId, 'questions')
+  }
+
   const submit = async (): Promise<string> => {
+    if (question === null && returnToQuizId !== undefined) {
+      return submitToQuiz(returnToQuizId)
+    }
     if (question === null) {
       await create.mutateAsync(toCreateQuestion(draft, locale))
     } else {
@@ -111,6 +168,10 @@ function QuestionForm({
       isDirty={hasChanges(draft, initial)}
       submitLabel={creating ? t('quiz.questionDialog.createSubmit') : t('common.saveChanges')}
       errorByStatus={{ 403: t('quiz.bank.deleteForbidden') }}
+      errorByCode={{
+        quiz_has_attempts: t('quiz.questionsTab.errQuizLocked'),
+        quiz_add_failed: t('quiz.questionsTab.errAddAfterCreate'),
+      }}
       onSubmit={submit}
     >
       {(errors) => (
@@ -291,11 +352,15 @@ export function QuestionFormPage() {
   const { courseId = '', questionId } = useParams()
   const [searchParams] = useSearchParams()
   const preselectedCategoryId = searchParams.get('category_id') ?? ''
+  const returnToQuizId = searchParams.get(RETURN_TO_QUIZ_PARAM) ?? undefined
 
   const access = useTeachingCourse(courseId, 'quiz:manage', t('quiz.bank.forbidden'))
   const creating = questionId === undefined
   const title = creating ? t('quiz.questionDialog.createTitle') : t('quiz.questionDialog.editTitle')
-  const bank = courseRoute(courseId, QUESTIONS_TAB)
+  const forQuiz = creating && returnToQuizId !== undefined && returnToQuizId !== ''
+  const bank = forQuiz
+    ? quizTabRoute(courseId, returnToQuizId, 'questions')
+    : courseRoute(courseId, QUESTIONS_TAB)
   const categoriesQuery = useQuestionCategoriesQuery(
     courseId,
     courseId !== '' && access.unavailable === undefined,
@@ -315,7 +380,7 @@ export function QuestionFormPage() {
 
   const breadcrumbs: readonly FormPageCrumb[] = [
     courseCrumb(access.course),
-    { label: t('quiz.bank.title'), to: bank },
+    { label: forQuiz ? t('quiz.editor.title') : t('quiz.bank.title'), to: bank },
     { label: title },
   ]
 
@@ -356,6 +421,7 @@ export function QuestionFormPage() {
         question={null}
         initial={initial}
         breadcrumbs={breadcrumbs}
+        {...(forQuiz ? { returnToQuizId } : {})}
       />
     )
   }

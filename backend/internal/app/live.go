@@ -263,6 +263,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Activities: api.NewQuizActivities(activityService),
 		Courses:    api.NewQuizCourses(courseRepository),
 		Enrolments: api.NewEnrolments(courseRepository),
+		Groups:     courseGroups,
 		Directory:  api.NewQuizDirectory(iamService),
 		Authorizer: checker,
 		Publisher:  bus,

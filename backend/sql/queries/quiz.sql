@@ -161,6 +161,15 @@ FROM question_categories
 WHERE id = @id AND course_id = @course_id AND deleted_at IS NULL
 FOR UPDATE;
 
+-- name: LockQuestionCategoryForShare :one
+-- Taken by a quiz that adds random slots of the category, so that the
+-- category cannot be deleted until it commits.
+SELECT id, course_id, parent_id, name, description, position, is_default,
+       created_by, created_at, updated_at
+FROM question_categories
+WHERE id = @id AND course_id = @course_id AND deleted_at IS NULL
+FOR SHARE;
+
 -- name: UpdateQuestionCategory :one
 UPDATE question_categories
 SET parent_id = @parent_id,
@@ -289,7 +298,9 @@ RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_
           shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
 
 -- name: ListQuizQuestions :many
-SELECT id, quiz_id, question_id, position, points
+-- Fixed slots name a question; random slots name a category instead.
+SELECT id, quiz_id, question_id, position, points, page_number, slot_type,
+       random_category_id, random_include_subcategories
 FROM quiz_questions
 WHERE quiz_id = @quiz_id
 ORDER BY position, id;
@@ -300,20 +311,64 @@ WHERE quiz_id = @quiz_id;
 
 -- name: InsertQuizQuestions :exec
 -- One statement for the whole list. The arrays have equal lengths, and set
--- returning functions in one select list advance in lockstep.
-INSERT INTO quiz_questions (id, quiz_id, question_id, position, points)
-SELECT unnest(@ids::uuid[]), @quiz_id::uuid, unnest(@question_ids::uuid[]),
-       unnest(@positions::int4[]), unnest(@points::float8[]);
+-- returning functions in one select list advance in lockstep. The nil UUID
+-- stands for NULL in question_ids (random slots) and random_category_ids
+-- (fixed slots).
+INSERT INTO quiz_questions (
+    id, quiz_id, question_id, position, points, page_number, slot_type,
+    random_category_id, random_include_subcategories
+)
+SELECT unnest(@ids::uuid[]), @quiz_id::uuid,
+       NULLIF(unnest(@question_ids::uuid[]), '00000000-0000-0000-0000-000000000000'::uuid),
+       unnest(@positions::int4[]), unnest(@points::float8[]), unnest(@page_numbers::int4[]),
+       unnest(@slot_types::text[]),
+       NULLIF(unnest(@random_category_ids::uuid[]), '00000000-0000-0000-0000-000000000000'::uuid),
+       unnest(@random_include_subcategories::bool[]);
+
+-- name: RepaginateQuizQuestions :execrows
+-- Puts per_page slots on each page in the quiz's order; 0 puts all on page 1.
+UPDATE quiz_questions AS qq
+SET page_number = t.page_number
+FROM (
+    SELECT slot.id,
+           CASE
+               WHEN sqlc.arg(per_page)::int4 = 0 THEN 1
+               ELSE ((ROW_NUMBER() OVER (ORDER BY slot.position, slot.id) - 1) / sqlc.arg(per_page)::int4 + 1)::int4
+           END AS page_number
+    FROM quiz_questions AS slot
+    WHERE slot.quiz_id = @quiz_id
+) AS t
+WHERE qq.id = t.id;
+
+-- name: ListQuizzesUsingQuestionCategories :many
+-- Live and deleted quizzes with a random slot drawing from one of the
+-- categories. Served by idx_quiz_questions_random_category.
+SELECT DISTINCT quiz_id
+FROM quiz_questions
+WHERE random_category_id = ANY(@category_ids::uuid[]);
+
+-- name: ListLiveQuestionIDsInCategories :many
+-- The pool a random slot draws from: live questions of the course in the
+-- categories, but for exclude_ids. Served by questions_course_category_idx.
+SELECT id
+FROM questions
+WHERE course_id = @course_id
+  AND deleted_at IS NULL
+  AND category_id = ANY(@category_ids::uuid[])
+  AND id <> ALL(COALESCE(@exclude_ids::uuid[], '{}'::uuid[]))
+ORDER BY id;
 
 -- name: QuizHasAttempts :one
--- Served by idx_quiz_attempts_quiz_status.
-SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = @quiz_id);
+-- Previews do not count: they never hold back an edit. Served by
+-- idx_quiz_attempts_quiz_status.
+SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = @quiz_id AND NOT is_preview);
 
 -- name: QuizzesHaveAttempts :one
 -- Whether any of the quizzes, deleted ones included, has an attempt. Asked
 -- before their section is deleted, which would delete the attempts with it.
 -- Served by idx_quiz_attempts_quiz_status.
-SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = ANY(@quiz_ids::uuid[]));
+-- Previews are no student records.
+SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = ANY(@quiz_ids::uuid[]) AND NOT is_preview);
 
 -- Attempts --------------------------------------------------------------------
 
@@ -325,30 +380,57 @@ SELECT pg_advisory_xact_lock(hashtextextended(@lock_name::text, 0));
 -- name: GetOpenAttempt :one
 -- Served by uq_quiz_attempts_active_user.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id AND user_id = @user_id AND status = 'in_progress';
 
 -- name: LastAttemptNumber :one
--- 0 before the first attempt.
+-- 0 before the first attempt. Previews and real attempts share the numbers.
 SELECT COALESCE(MAX(attempt_number), 0)::int4 AS attempt_number
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id AND user_id = @user_id;
 
+-- name: CountUserAttempts :one
+-- The real attempts of a user: previews never use one up.
+SELECT COUNT(*)::int4 AS attempts
+FROM quiz_attempts
+WHERE quiz_id = @quiz_id AND user_id = @user_id AND NOT is_preview;
+
+-- name: GetLatestPreviewAttempt :one
+-- Served by idx_quiz_attempts_user_quiz.
+SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
+FROM quiz_attempts
+WHERE quiz_id = @quiz_id AND user_id = @user_id AND is_preview
+ORDER BY attempt_number DESC
+LIMIT 1;
+
+-- name: DeleteUserPreviewAttempts :execrows
+-- closed_only keeps a running preview.
+DELETE FROM quiz_attempts
+WHERE quiz_id = @quiz_id AND user_id = @user_id AND is_preview
+  AND (NOT @closed_only::bool OR status <> 'in_progress');
+
+-- name: DeleteQuizPreviewAttempts :execrows
+-- Every preview of the quiz, once its questions changed.
+DELETE FROM quiz_attempts
+WHERE quiz_id = @quiz_id AND is_preview;
+
 -- name: CreateAttempt :one
 INSERT INTO quiz_attempts (
-    id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, question_order, max_score
+    id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, question_order, max_score,
+    is_preview
 )
 VALUES (
     @id, @quiz_id, @user_id, @attempt_number, 'in_progress', @started_at, @deadline_at,
-    @question_order, @max_score
+    @question_order, @max_score, @is_preview
 )
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason;
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview;
 
 -- name: GetAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE id = @id;
 
@@ -356,14 +438,14 @@ WHERE id = @id;
 -- Taken by autosave: answers are written in parallel, but never once the
 -- attempt is being closed, which takes the row lock below.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE id = @id
 FOR SHARE;
 
 -- name: LockAttemptForUpdate :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE id = @id
 FOR NO KEY UPDATE;
@@ -374,7 +456,7 @@ FOR NO KEY UPDATE;
 -- close a moment ago. The predicate matches the partial index
 -- idx_quiz_attempts_deadline_in_progress.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE status = 'in_progress' AND deadline_at IS NOT NULL AND deadline_at < @cutoff
   AND id <> ALL(COALESCE(@exclude_ids::uuid[], '{}'::uuid[]))
@@ -383,29 +465,35 @@ LIMIT 1
 FOR NO KEY UPDATE SKIP LOCKED;
 
 -- name: ListOpenAttemptIDs :many
--- An empty ids lists every open attempt of the quiz.
+-- An empty ids lists every open attempt of the quiz. Previews are left to
+-- their teachers.
 SELECT id
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id
   AND status = 'in_progress'
+  AND NOT is_preview
   AND (cardinality(@ids::uuid[]) = 0 OR id = ANY(@ids::uuid[]))
 ORDER BY id;
 
 -- name: ListUserAttempts :many
--- Served by idx_quiz_attempts_user_quiz.
+-- Real attempts only. Served by idx_quiz_attempts_user_quiz.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
-WHERE quiz_id = @quiz_id AND user_id = @user_id
+WHERE quiz_id = @quiz_id AND user_id = @user_id AND NOT is_preview
 ORDER BY attempt_number;
 
 -- name: ListQuizAttempts :many
--- Oldest first. An empty status lists every attempt.
+-- Oldest first, previews left out. An empty status lists every attempt.
+-- filter_users keeps the attempts of user_ids, the members of a group the
+-- course module named.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id
+  AND NOT is_preview
   AND (@status::text = '' OR status = @status::text)
+  AND (NOT @filter_users::bool OR user_id = ANY(@user_ids::uuid[]))
 ORDER BY started_at, id
 LIMIT @page_limit OFFSET @page_offset;
 
@@ -413,7 +501,30 @@ LIMIT @page_limit OFFSET @page_offset;
 SELECT COUNT(*)
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id
-  AND (@status::text = '' OR status = @status::text);
+  AND NOT is_preview
+  AND (@status::text = '' OR status = @status::text)
+  AND (NOT @filter_users::bool OR user_id = ANY(@user_ids::uuid[]));
+
+-- name: QuizAttemptStats :one
+-- The results of the real attempts of a quiz. Scores are put on the scale of
+-- scale_max (the quiz's max_score now), since each attempt kept the one it
+-- started with. The averages are 0 while graded_attempts is 0.
+SELECT
+    COUNT(DISTINCT user_id) FILTER (WHERE status <> 'in_progress')::int4 AS finished_participants,
+    COUNT(*) FILTER (WHERE status <> 'in_progress')::int4 AS finished_attempts,
+    COUNT(*) FILTER (WHERE status = 'in_progress')::int4 AS in_progress_attempts,
+    COUNT(*) FILTER (WHERE status = 'grading')::int4 AS grading_attempts,
+    COUNT(*) FILTER (WHERE status = 'graded' AND score IS NOT NULL)::int4 AS graded_attempts,
+    COALESCE(AVG(score / max_score * sqlc.arg(scale_max)::float8)
+        FILTER (WHERE status = 'graded' AND score IS NOT NULL), 0)::float8 AS average_score,
+    COALESCE(MAX(score / max_score * sqlc.arg(scale_max)::float8)
+        FILTER (WHERE status = 'graded' AND score IS NOT NULL), 0)::float8 AS highest_score,
+    COALESCE(MIN(score / max_score * sqlc.arg(scale_max)::float8)
+        FILTER (WHERE status = 'graded' AND score IS NOT NULL), 0)::float8 AS lowest_score
+FROM quiz_attempts
+WHERE quiz_id = @quiz_id
+  AND NOT is_preview
+  AND (NOT @filter_users::bool OR user_id = ANY(@user_ids::uuid[]));
 
 -- name: GetAttemptTimers :many
 -- What the exam timer of each attempt says, for the WebSocket heartbeat.
@@ -433,7 +544,7 @@ SET status = @status,
     updated_at = NOW()
 WHERE id = @id AND status = 'in_progress'
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason;
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview;
 
 -- name: GradeAttempt :one
 UPDATE quiz_attempts
@@ -443,7 +554,7 @@ SET status = 'graded',
     updated_at = NOW()
 WHERE id = @id AND status IN ('grading', 'graded')
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason;
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview;
 
 -- Responses -------------------------------------------------------------------
 
@@ -508,11 +619,12 @@ RETURNING id, attempt_id, question_id, seq, answer_payload, is_correct, points_a
 -- Proctoring ------------------------------------------------------------------
 
 -- name: ListAllQuizAttempts :many
--- Lists every attempt of a quiz for the live proctoring snapshot, active first.
+-- Lists every real attempt of a quiz for the live proctoring snapshot, active
+-- first. Previews never reach proctoring.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
-WHERE quiz_id = @quiz_id
+WHERE quiz_id = @quiz_id AND NOT is_preview
 ORDER BY (status = 'in_progress') DESC, started_at DESC, id DESC;
 
 -- name: ListAttemptResponseStats :many
@@ -536,7 +648,7 @@ SET deadline_at = @deadline_at::timestamptz,
     updated_at = NOW()
 WHERE id = @id AND status = 'in_progress'
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason;
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview;
 
 -- name: CreateProctorAction :one
 INSERT INTO quiz_proctor_actions (

@@ -1,5 +1,6 @@
 import { lazy } from 'react'
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
+import type { ActivityHeaderSlots } from '../components/ActivityHeaderCard.tsx'
 import type { ActivityDetail, ActivityKind } from '../types.ts'
 
 export interface ActivityRegistryViewProps {
@@ -8,6 +9,7 @@ export interface ActivityRegistryViewProps {
   readonly courseMaxUploadBytes?: number
   readonly canManage?: boolean
   readonly effectiveEditMode?: boolean
+  readonly renderHeader?: (slots?: ActivityHeaderSlots) => ReactNode
 }
 
 const LazyActivityContentView = lazy(async () => {
@@ -32,11 +34,16 @@ const LazyAssignmentActivityView = lazy(async () => {
 
 const LazyQuizActivityView = lazy(async () => {
   const module = await import('../../quizzes/components/QuizView.tsx')
-  const Component: ComponentType<ActivityRegistryViewProps> = ({ activity, categoryId }) => (
+  const Component: ComponentType<ActivityRegistryViewProps> = ({
+    activity,
+    categoryId,
+    renderHeader,
+  }) => (
     <module.QuizView
       quizId={activity.id}
       courseId={activity.course_id}
       categoryId={categoryId}
+      renderHeader={renderHeader}
     />
   )
   return { default: Component }

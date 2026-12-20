@@ -228,7 +228,7 @@ func TestQuizSchemaChecks(t *testing.T) {
 	}{
 		{"chk_quizzes_window", "UPDATE quizzes SET open_at = NOW(), close_at = NOW() - INTERVAL '1 second' WHERE activity_id = $1", s.quiz},
 		{"quizzes_time_limit_seconds_check", "UPDATE quizzes SET time_limit_seconds = 0 WHERE activity_id = $1", s.quiz},
-		{"quizzes_max_attempts_check", "UPDATE quizzes SET max_attempts = 0 WHERE activity_id = $1", s.quiz},
+		{"quizzes_max_attempts_check", "UPDATE quizzes SET max_attempts = -1 WHERE activity_id = $1", s.quiz},
 		{"quizzes_show_results_mode_check", "UPDATE quizzes SET show_results_mode = 'later' WHERE activity_id = $1", s.quiz},
 		{"quizzes_max_score_check", "UPDATE quizzes SET max_score = 0 WHERE activity_id = $1", s.quiz},
 		{"questions_kind_check", "UPDATE questions SET kind = 'matching' WHERE id = $1", s.question},
@@ -236,6 +236,9 @@ func TestQuizSchemaChecks(t *testing.T) {
 		{"questions_default_points_check", "UPDATE questions SET default_points = 0 WHERE id = $1", s.question},
 		{"quiz_questions_points_check", "UPDATE quiz_questions SET points = 0 WHERE question_id = $1", s.question},
 		{"quiz_questions_position_check", "UPDATE quiz_questions SET position = -1 WHERE question_id = $1", s.question},
+		{"quiz_questions_page_number_check", "UPDATE quiz_questions SET page_number = 0 WHERE question_id = $1", s.question},
+		{"chk_quiz_questions_slot", "UPDATE quiz_questions SET question_id = NULL WHERE question_id = $1", s.question},
+		{"chk_quiz_questions_slot", "UPDATE quiz_questions SET slot_type = 'random' WHERE question_id = $1", s.question},
 		{"quiz_attempts_status_check", "UPDATE quiz_attempts SET status = 'paused' WHERE id = $1", s.attempt},
 		{"chk_quiz_attempts_deadline", "UPDATE quiz_attempts SET deadline_at = started_at - INTERVAL '1 second' WHERE id = $1", s.attempt},
 		{"quiz_attempts_question_order_check", "UPDATE quiz_attempts SET question_order = '{}' WHERE id = $1", s.attempt},

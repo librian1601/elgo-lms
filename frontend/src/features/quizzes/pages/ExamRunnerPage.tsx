@@ -16,13 +16,15 @@ import { LockNotice } from '../components/exam/LockNotice.tsx'
 import { NavigatorLegend, QuestionNavigator } from '../components/exam/QuestionNavigator.tsx'
 import type { NavigatorItem } from '../components/exam/QuestionNavigator.tsx'
 import { SubmitExamDialog } from '../components/exam/SubmitExamDialog.tsx'
+import { PreviewBanner } from '../components/exam/PreviewBanner.tsx'
 import { SyncStatus } from '../components/exam/SyncStatus.tsx'
 import { useQuizQuery } from '../hooks/useQuizQueries.ts'
 import type { AnswerRecord } from '../offline/examDb.ts'
 import type { ExamSession, ExamState } from '../offline/examSession.ts'
 import { useExamSession } from '../offline/useExamSession.ts'
-import type { Attempt } from '../types.ts'
+import type { Attempt, AttemptQuestion } from '../types.ts'
 import { getQuestionKindLabel, isAnswered } from '../utils/format.ts'
+import { attemptPage, attemptPages } from '../utils/quizSlots.ts'
 
 const QUESTION_PARAM = 'soal'
 
@@ -92,6 +94,68 @@ function markOf(record: AnswerRecord | undefined): NavigatorItem['mark'] {
   return record.seq > record.syncedSeq ? 'unsynced' : 'answered'
 }
 
+interface QuestionCardProps {
+  readonly session: ExamSession
+  readonly question: AttemptQuestion
+  readonly index: number
+  readonly total: number
+  readonly record: AnswerRecord | undefined
+  readonly locked: boolean
+  readonly headingRef?: (node: HTMLHeadingElement | null) => void
+}
+
+/** One question of the exam with its answer, and whether the answer is saved. */
+function QuestionCard({ session, question, index, total, record, locked, headingRef }: QuestionCardProps) {
+  const { t, locale, formatNumber } = useI18n()
+  const headingId = `question-heading-${index + 1}`
+  return (
+    <section
+      id={`question-${index + 1}`}
+      aria-labelledby={headingId}
+      className="scroll-mt-40 space-y-6 rounded-md border border-border bg-surface p-6 shadow-card sm:p-8"
+    >
+      <header className="space-y-1.5 border-b border-border pb-4">
+        <h2
+          id={headingId}
+          ref={headingRef}
+          tabIndex={-1}
+          className="font-display text-2xl font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+        >
+          {t('quiz.questionNumber', { number: index + 1 })}{' '}
+          <span className="text-lg font-normal text-text-muted">
+            {t('exam.ofTotal', { total: formatNumber(total) })}
+          </span>
+        </h2>
+        <p className="text-sm text-text-muted">
+          {t('exam.questionMeta', {
+            kind: getQuestionKindLabel(question.kind, locale),
+            points: formatScore(question.points, locale),
+          })}
+        </p>
+      </header>
+
+      <SafeContent
+        content={question.prompt}
+        format="markdown"
+        className="text-base leading-relaxed text-foreground"
+      />
+
+      <AnswerControls
+        key={question.question_id}
+        question={question}
+        number={index + 1}
+        answer={record?.answerPayload}
+        disabled={locked}
+        onChange={(answer) => session.setAnswer(question.question_id, answer)}
+      />
+
+      <div className="min-h-5 pt-1" aria-live="polite">
+        <AnswerState record={record} />
+      </div>
+    </section>
+  )
+}
+
 interface ActiveExamProps {
   readonly session: ExamSession
   readonly state: ExamState
@@ -101,7 +165,7 @@ interface ActiveExamProps {
 }
 
 function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps) {
-  const { t, locale, formatNumber } = useI18n()
+  const { t, formatNumber } = useI18n()
   const [params, setParams] = useSearchParams()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [confirming, setConfirming] = useState(false)
@@ -112,6 +176,16 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
   const activeIndex =
     Number.isInteger(requested) && requested >= 1 && requested <= total ? requested - 1 : 0
   const question = questions[activeIndex]
+  // A quiz on more than one page shows a page at a time; on one page, a
+  // question at a time.
+  const pages = useMemo(() => attemptPages(questions), [questions])
+  const paged = pages.length > 1
+  const currentPage = question === undefined ? 1 : attemptPage(question)
+  const pageIndex = Math.max(0, pages.indexOf(currentPage))
+  const onPage = questions.flatMap((item, index) =>
+    attemptPage(item) === currentPage ? [{ item, index }] : [],
+  )
+  const headings = useRef(new Map<number, HTMLHeadingElement>())
 
   const items = useMemo<readonly NavigatorItem[]>(
     () =>
@@ -140,7 +214,8 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
     return () => window.removeEventListener('beforeunload', warn)
   }, [state.unsynced])
 
-  const goTo = (index: number) => {
+  /** Shows a question: on its page when paged, scrolled to unless it opens the page. */
+  const goTo = (index: number, toTop = !paged) => {
     setParams(
       (current) => {
         const next = new URLSearchParams(current)
@@ -154,9 +229,22 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
       { replace: true },
     )
     window.requestAnimationFrame(() => {
-      window.scrollTo({ top: 0 })
-      headingRef.current?.focus({ preventScroll: true })
+      const heading = paged ? headings.current.get(index) : headingRef.current
+      if (toTop) {
+        window.scrollTo({ top: 0 })
+        heading?.focus({ preventScroll: true })
+      } else {
+        document.getElementById(`question-${index + 1}`)?.scrollIntoView({ block: 'start' })
+        heading?.focus({ preventScroll: true })
+      }
     })
+  }
+
+  const goToPage = (page: number | undefined) => {
+    const first = questions.findIndex((item) => attemptPage(item) === page)
+    if (first >= 0) {
+      goTo(first, true)
+    }
   }
 
   const record = question === undefined ? undefined : state.answers.get(question.question_id)
@@ -235,6 +323,9 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
         className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:py-10"
       >
         <div className="min-w-0 max-w-3xl space-y-6">
+          {attempt.is_preview === true && (
+            <PreviewBanner quizId={attempt.quiz_id} attemptId={attempt.id} backTo={backTo} />
+          )}
           {state.lock !== null && <LockNotice reason={state.lock} />}
           {state.timeExtended !== null && state.lock === null && (
             <div
@@ -271,71 +362,89 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
             </p>
           )}
 
-          {question !== undefined && (
-            <section
-              aria-labelledby="question-heading"
-              className="space-y-6 rounded-md border border-border bg-surface p-6 shadow-card sm:p-8"
-            >
-              <header className="space-y-1.5 border-b border-border pb-4">
-                <h2
-                  id="question-heading"
-                  ref={headingRef}
-                  tabIndex={-1}
-                  className="font-display text-2xl font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
-                >
-                  {t('quiz.questionNumber', { number: activeIndex + 1 })}{' '}
-                  <span className="text-lg font-normal text-text-muted">
-                    {t('exam.ofTotal', { total: formatNumber(total) })}
-                  </span>
-                </h2>
-                <p className="text-sm text-text-muted">
-                  {t('exam.questionMeta', {
-                    kind: getQuestionKindLabel(question.kind, locale),
-                    points: formatScore(question.points, locale),
-                  })}
-                </p>
-              </header>
+          {paged ? (
+            <>
+              <h2 className="text-sm font-medium text-text-muted tabular-nums">
+                {t('exam.pageOf', {
+                  page: formatNumber(pageIndex + 1),
+                  total: formatNumber(pages.length),
+                })}
+              </h2>
+              {onPage.map(({ item, index }) => (
+                <QuestionCard
+                  key={item.question_id}
+                  session={session}
+                  question={item}
+                  index={index}
+                  total={total}
+                  record={state.answers.get(item.question_id)}
+                  locked={locked}
+                  headingRef={(node) => {
+                    if (node === null) {
+                      headings.current.delete(index)
+                    } else {
+                      headings.current.set(index, node)
+                    }
+                  }}
+                />
+              ))}
+              <nav
+                aria-label={t('exam.movePageAria')}
+                className="flex items-center justify-between gap-3 pt-1"
+              >
+                <Button disabled={pageIndex === 0} onClick={() => goToPage(pages[pageIndex - 1])}>
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('exam.previousPage')}</span>
+                </Button>
+                {pageIndex < pages.length - 1 ? (
+                  <Button onClick={() => goToPage(pages[pageIndex + 1])}>
+                    <span>{t('exam.nextPage')}</span>
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                ) : (
+                  <Button variant="primary" disabled={locked} onClick={() => setConfirming(true)}>
+                    {t('exam.finishAndSubmit')}
+                  </Button>
+                )}
+              </nav>
+            </>
+          ) : (
+            <>
+              {question !== undefined && (
+                <QuestionCard
+                  session={session}
+                  question={question}
+                  index={activeIndex}
+                  total={total}
+                  record={record}
+                  locked={locked}
+                  headingRef={(node) => {
+                    headingRef.current = node
+                  }}
+                />
+              )}
 
-              <SafeContent
-                content={question.prompt}
-                format="markdown"
-                className="text-base leading-relaxed text-foreground"
-              />
-
-              <AnswerControls
-                key={question.question_id}
-                question={question}
-                number={activeIndex + 1}
-                answer={record?.answerPayload}
-                disabled={locked}
-                onChange={(answer) => session.setAnswer(question.question_id, answer)}
-              />
-
-              <div className="min-h-5 pt-1" aria-live="polite">
-                <AnswerState record={record} />
-              </div>
-            </section>
+              <nav
+                aria-label={t('exam.moveQuestionAria')}
+                className="flex items-center justify-between gap-3 pt-1"
+              >
+                <Button disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('common.previous')}</span>
+                </Button>
+                {activeIndex < total - 1 ? (
+                  <Button onClick={() => goTo(activeIndex + 1)}>
+                    <span>{t('common.next')}</span>
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                ) : (
+                  <Button variant="primary" disabled={locked} onClick={() => setConfirming(true)}>
+                    {t('exam.finishAndSubmit')}
+                  </Button>
+                )}
+              </nav>
+            </>
           )}
-
-          <nav
-            aria-label={t('exam.moveQuestionAria')}
-            className="flex items-center justify-between gap-3 pt-1"
-          >
-            <Button disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              <span>{t('common.previous')}</span>
-            </Button>
-            {activeIndex < total - 1 ? (
-              <Button onClick={() => goTo(activeIndex + 1)}>
-                <span>{t('common.next')}</span>
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            ) : (
-              <Button variant="primary" disabled={locked} onClick={() => setConfirming(true)}>
-                {t('exam.finishAndSubmit')}
-              </Button>
-            )}
-          </nav>
         </div>
 
         <aside aria-label={t('exam.sidebarAria')} className="hidden lg:block">
@@ -422,6 +531,11 @@ function ExamRunner({ courseId, quizId, attemptId }: ExamRunnerProps) {
   if (state.phase === 'final' && state.attempt !== null) {
     return (
       <Frame>
+        {state.attempt.is_preview === true && (
+          <div className="mb-6">
+            <PreviewBanner quizId={quizId} attemptId={attemptId} backTo={backTo} />
+          </div>
+        )}
         <AttemptResultView
           attempt={state.attempt}
           quiz={quiz.data}

@@ -113,8 +113,9 @@ func (l Live) onConnect(ctx context.Context, conn realtime.ConnInfo) {
 		return
 	}
 	attempt, err := l.service.store.GetAttempt(ctx, attemptID)
-	if err != nil || attempt.UserID != conn.UserID {
-		// Only track learner connections as exam presence (not staff viewing an attempt).
+	if err != nil || attempt.UserID != conn.UserID || attempt.IsPreview {
+		// Only track learner connections as exam presence (not staff viewing an
+		// attempt, nor a teacher's preview).
 		return
 	}
 	tracked := trackedExamConn{AttemptID: attempt.ID, QuizID: attempt.QuizID, UserID: attempt.UserID}

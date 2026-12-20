@@ -133,6 +133,9 @@ func TestNormalizeSettings(t *testing.T) {
 	if err != nil || got.OpenAt.Location() != time.UTC || got.OpenAt.Nanosecond() != 1000 {
 		t.Fatalf("normalizeSettings = %+v, %v", got, err)
 	}
+	if _, err = normalizeSettings(Settings{MaxAttempts: UnlimitedAttempts, ShowResultsMode: ResultsNever, MaxScore: 10}); err != nil {
+		t.Errorf("unlimited attempts: %v", err)
+	}
 
 	tests := []struct {
 		name  string
@@ -141,7 +144,7 @@ func TestNormalizeSettings(t *testing.T) {
 	}{
 		{name: "zero time limit", edit: func(s *Settings) { s.TimeLimitSeconds = ptr(int32(0)) }, field: "time_limit_seconds"},
 		{name: "time limit over a year", edit: func(s *Settings) { s.TimeLimitSeconds = ptr(int32(maxTimeLimit + 1)) }, field: "time_limit_seconds"},
-		{name: "no attempts", edit: func(s *Settings) { s.MaxAttempts = 0 }, field: "max_attempts"},
+		{name: "negative attempts", edit: func(s *Settings) { s.MaxAttempts = -1 }, field: "max_attempts"},
 		{name: "101 attempts", edit: func(s *Settings) { s.MaxAttempts = 101 }, field: "max_attempts"},
 		{name: "unknown mode", edit: func(s *Settings) { s.ShowResultsMode = "later" }, field: "show_results_mode"},
 		{name: "zero max score", edit: func(s *Settings) { s.MaxScore = 0 }, field: "max_score"},

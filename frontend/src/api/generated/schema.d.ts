@@ -1937,7 +1937,7 @@ export interface paths {
         get?: never;
         /**
          * Replace the questions of a quiz
-         * @description Requires `quiz:manage` on the activity. The list replaces the old one in one transaction, in the order given. Every question must belong to the course of the quiz and not be deleted. 409 with code `quiz_has_attempts` once anyone has started the quiz, and `question_removed` if a question disappeared while saving.
+         * @description Requires `quiz:manage` on the activity. The list replaces the old one in one transaction, in the order given. A `fixed` slot names a question, which must belong to the course of the quiz and not be deleted. A `random` slot names a question category of the course, and every attempt draws one live question from it (and its subcategories with `random_include_subcategories`) that no other slot of the attempt has. 409 with code `random_questions_insufficient` when the bank does not hold enough questions for the random slots besides the fixed ones, `quiz_has_attempts` once a participant has started the quiz, and `question_removed` if a question disappeared while saving. Teacher previews never lock the list; saving removes them.
          */
         put: operations["setQuizQuestions"];
         post?: never;
@@ -1958,13 +1958,13 @@ export interface paths {
         };
         /**
          * List the attempts of a quiz
-         * @description Requires `quiz:grade` on the activity. Oldest first. Filter with `status=grading` for the attempts whose essays wait for a grade.
+         * @description Requires `quiz:grade` on the activity. Oldest first; teacher previews are never listed. Filter with `status=grading` for the attempts whose essays wait for a grade.
          */
         get: operations["listQuizAttempts"];
         put?: never;
         /**
          * Start or resume my attempt
-         * @description Requires read access to the quiz, `quiz:attempt` on the activity and an active enrolment in the course. Returns the caller's open attempt if there is one (200), or starts a new one (201). The server fixes the deadline and the order of questions and options when it starts. 409 with code `quiz_not_open`, `quiz_closed`, `no_attempts_left` or `quiz_empty`.
+         * @description Requires read access to the quiz, `quiz:attempt` on the activity and an active enrolment in the course. Returns the caller's open attempt if there is one (200), or starts a new one (201). The server fixes the deadline, the order of questions and options, and the questions drawn for random slots when it starts. 409 with code `quiz_not_open`, `quiz_closed`, `no_attempts_left`, `quiz_empty`, `random_questions_insufficient` or `preview_in_progress` (the caller's own preview is running).
          */
         post: operations["startQuizAttempt"];
         delete?: never;
@@ -1989,6 +1989,76 @@ export interface paths {
          * @description Requires `quiz:grade` on the activity. Submits and grades the open attempts, all of them or those listed, as `instructor`. Each attempt is closed in the database before its students are told over the WebSocket, so a student who is offline finds it closed on reconnect. Attempts that are not open are skipped.
          */
         post: operations["forceSubmitQuiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/attempt-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Sum up the results of a quiz
+         * @description Requires `quiz:grade` on the activity. Counts the real attempts, previews left out, and the average, highest and lowest score of the graded ones on the scale of the quiz's `max_score`.
+         */
+        get: operations["getQuizAttemptStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start or resume my preview of a quiz
+         * @description Requires `quiz:manage` on the activity; no enrolment is needed, and the quiz may be not open yet or closed already. Returns the caller's running preview (200) or starts a new one (201), which removes their finished previews. A preview is an attempt with `is_preview`: it runs with the time limit but not the closing time, uses up no attempt, and never reaches the gradebook, activity completion, the attempt list or live proctoring. 409 with code `quiz_empty`, `random_questions_insufficient` or `attempt_in_progress` (the caller's own real attempt is running).
+         */
+        post: operations["startQuizPreview"];
+        /**
+         * Discard my previews of a quiz
+         * @description Requires `quiz:manage` on the activity. Removes the caller's previews of the quiz, a running one included. Removing none is no error.
+         */
+        delete: operations["discardQuizPreview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/repaginate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Spread the questions of a quiz over pages
+         * @description Requires `quiz:manage` on the activity. Puts `questions_per_page` slots on each page in the quiz's order, in one statement, or every slot on page 1 for 0. Attempts already started keep their pages. 409 with code `quiz_has_attempts` once a participant has started the quiz. Teacher previews are removed.
+         */
+        post: operations["repaginateQuiz"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5272,7 +5342,9 @@ export interface components {
              * @description No attempt can start, or run, past this time.
              */
             close_at?: string;
+            /** @description 0 for unlimited attempts, else the number a participant may make. */
             max_attempts: number;
+            /** @description Shuffled questions stay on their page. */
             shuffle_questions: boolean;
             shuffle_options: boolean;
             show_results_mode: components["schemas"]["ShowResultsMode"];
@@ -5289,18 +5361,47 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
-        QuizQuestion: {
+        /**
+         * @description A `fixed` slot asks one bank question; a `random` slot draws one from a category for every attempt.
+         * @enum {string}
+         */
+        QuizSlotType: "fixed" | "random";
+        QuizRandomCategory: {
             /** Format: uuid */
-            question_id: string;
+            id: string;
+            name: string;
+            /** Format: uuid */
+            parent_id?: string;
+        };
+        QuizQuestion: {
+            slot_type: components["schemas"]["QuizSlotType"];
+            /**
+             * Format: uuid
+             * @description For fixed slots.
+             */
+            question_id?: string;
             position: number;
+            page_number: number;
             /** Format: double */
             points: number;
-            question: components["schemas"]["Question"];
+            question?: components["schemas"]["Question"];
+            /**
+             * Format: uuid
+             * @description For random slots.
+             */
+            random_category_id?: string;
+            random_include_subcategories: boolean;
+            random_category?: components["schemas"]["QuizRandomCategory"];
+            /** @description For random slots: the live questions the slot can draw from, the quiz's fixed questions left out. */
+            available_count?: number;
         };
         QuizDetail: components["schemas"]["Quiz"] & {
             my_attempts: components["schemas"]["AttemptSummary"][];
             /** @description For holders of `quiz:manage` only. */
             questions?: components["schemas"]["QuizQuestion"][];
+            /** @description For holders of `quiz:manage` only: whether a participant has started the quiz, which fixes its questions and pages. */
+            questions_locked?: boolean;
+            preview_attempt?: components["schemas"]["AttemptSummary"];
         };
         CreateQuizRequest: {
             title: string;
@@ -5316,7 +5417,10 @@ export interface components {
              * @description Must not be before `open_at`.
              */
             close_at?: string;
-            /** @default 1 */
+            /**
+             * @description 0 for unlimited attempts.
+             * @default 1
+             */
             max_attempts: number;
             /** @default false */
             shuffle_questions: boolean;
@@ -5340,6 +5444,7 @@ export interface components {
             open_at?: string | null;
             /** Format: date-time */
             close_at?: string | null;
+            /** @description 0 for unlimited attempts. */
             max_attempts?: number;
             shuffle_questions?: boolean;
             shuffle_options?: boolean;
@@ -5348,15 +5453,51 @@ export interface components {
             max_score?: number;
         };
         SetQuizQuestionsRequest: {
-            questions: {
-                /** Format: uuid */
-                question_id: string;
-                /**
-                 * Format: double
-                 * @description Defaults to the `default_points` of the question.
-                 */
-                points?: number;
-            }[];
+            questions: components["schemas"]["QuizSlotInput"][];
+        };
+        /** @description A fixed slot gives `question_id`; a random slot gives `slot_type: random` and `random_category_id` instead. */
+        QuizSlotInput: {
+            slot_type?: components["schemas"]["QuizSlotType"];
+            /** Format: uuid */
+            question_id?: string;
+            /** Format: uuid */
+            random_category_id?: string;
+            /** @default false */
+            random_include_subcategories: boolean;
+            /**
+             * Format: double
+             * @description Defaults to the `default_points` of the question, or 1 for a random slot.
+             */
+            points?: number;
+            /** @description Defaults to the page of the slot before, or 1. Pages must not decrease along the list; gaps are closed. */
+            page_number?: number;
+        };
+        RepaginateQuizRequest: {
+            /** @description 0 puts every question on page 1. */
+            questions_per_page: number;
+        };
+        QuizAttemptStats: {
+            /** @description Participants with a submitted attempt. */
+            finished_participants: number;
+            finished_attempts: number;
+            in_progress_attempts: number;
+            /** @description Attempts whose essays wait for a grade. */
+            grading_attempts: number;
+            graded_attempts: number;
+            /**
+             * Format: double
+             * @description Over the graded attempts; 0 while there is none.
+             */
+            average_score: number;
+            /** Format: double */
+            highest_score: number;
+            /** Format: double */
+            lowest_score: number;
+            /**
+             * Format: double
+             * @description The scale of the scores, the quiz's `max_score`.
+             */
+            max_score: number;
         };
         /** @enum {string} */
         AttemptStatus: "in_progress" | "submitted" | "auto_submitted" | "grading" | "graded";
@@ -5394,6 +5535,8 @@ export interface components {
             score?: number;
             /** Format: date-time */
             graded_at?: string;
+            /** @description A teacher's preview, which no gradebook or result list sees. */
+            is_preview?: boolean;
         };
         AttemptQuestion: {
             /** Format: uuid */
@@ -5407,6 +5550,8 @@ export interface components {
             options?: components["schemas"]["QuestionOption"][];
             guidance?: string;
             answer_key?: components["schemas"]["QuestionPayload"];
+            /** @description The page the question is shown on. Always sent; attempts started before pages are on page 1. */
+            page_number?: number;
         };
         /** @description By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer. */
         AnswerPayload: {
@@ -9882,6 +10027,8 @@ export interface operations {
             query?: {
                 limit?: components["parameters"]["PageLimit"];
                 offset?: components["parameters"]["PageOffset"];
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
                 status?: components["schemas"]["AttemptStatus"];
             };
             header?: never;
@@ -9973,6 +10120,130 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getQuizAttemptStats: {
+        parameters: {
+            query?: {
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizAttemptStats"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startQuizPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The running preview, resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            /** @description A new preview */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attempt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    discardQuizPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The previews are gone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    repaginateQuiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepaginateQuizRequest"];
+            };
+        };
+        responses: {
+            /** @description The quiz with its new pages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };

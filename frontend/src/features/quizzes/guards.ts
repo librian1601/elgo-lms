@@ -23,8 +23,11 @@ import type {
   QuestionKind,
   QuestionList,
   QuestionOption,
+  QuizAttemptStats,
   QuizDetail,
   QuizQuestion,
+  QuizRandomCategory,
+  QuizSlotType,
   RealtimeTicket,
   SavedResponse,
   SaveResponsesResult,
@@ -46,6 +49,8 @@ const ATTEMPT_STATUSES: ReadonlySet<string> = new Set<AttemptStatus>([
   'grading',
   'graded',
 ])
+
+const SLOT_TYPES: ReadonlySet<string> = new Set<QuizSlotType>(['fixed', 'random'])
 
 const RESULTS_MODES: ReadonlySet<string> = new Set<ShowResultsMode>([
   'immediately',
@@ -281,18 +286,39 @@ export function isAttemptSummary(value: unknown): value is AttemptSummary {
     typeof value['max_score'] === 'number' &&
     optional(value['deadline_at'], isString) &&
     optional(value['submitted_at'], isString) &&
-    optional(value['score'], isNumber)
+    optional(value['score'], isNumber) &&
+    optional(value['is_preview'], isBoolean)
+  )
+}
+
+function isQuizRandomCategory(value: unknown): value is QuizRandomCategory {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['name'] === 'string' &&
+    optional(value['parent_id'], isString)
   )
 }
 
 function isQuizQuestion(value: unknown): value is QuizQuestion {
-  return (
-    isRecord(value) &&
-    typeof value['question_id'] === 'string' &&
-    typeof value['position'] === 'number' &&
-    typeof value['points'] === 'number' &&
-    isQuestion(value['question'])
-  )
+  if (
+    !isRecord(value) ||
+    typeof value['slot_type'] !== 'string' ||
+    !SLOT_TYPES.has(value['slot_type']) ||
+    typeof value['position'] !== 'number' ||
+    typeof value['page_number'] !== 'number' ||
+    typeof value['points'] !== 'number' ||
+    typeof value['random_include_subcategories'] !== 'boolean' ||
+    !optional(value['available_count'], isNumber)
+  ) {
+    return false
+  }
+  // A fixed slot names its question; a random slot names the category it
+  // draws from.
+  return value['slot_type'] === 'fixed'
+    ? typeof value['question_id'] === 'string' && optional(value['question'], isQuestion)
+    : typeof value['random_category_id'] === 'string' &&
+        optional(value['random_category'], isQuizRandomCategory)
 }
 
 export function isQuizDetail(value: unknown): value is QuizDetail {
@@ -317,7 +343,24 @@ export function isQuizDetail(value: unknown): value is QuizDetail {
     typeof value['total_points'] === 'number' &&
     Array.isArray(value['my_attempts']) &&
     value['my_attempts'].every(isAttemptSummary) &&
-    optional(value['questions'], (items) => Array.isArray(items) && items.every(isQuizQuestion))
+    optional(value['questions'], (items) => Array.isArray(items) && items.every(isQuizQuestion)) &&
+    optional(value['questions_locked'], isBoolean) &&
+    optional(value['preview_attempt'], isAttemptSummary)
+  )
+}
+
+export function isQuizAttemptStats(value: unknown): value is QuizAttemptStats {
+  return (
+    isRecord(value) &&
+    typeof value['finished_participants'] === 'number' &&
+    typeof value['finished_attempts'] === 'number' &&
+    typeof value['in_progress_attempts'] === 'number' &&
+    typeof value['grading_attempts'] === 'number' &&
+    typeof value['graded_attempts'] === 'number' &&
+    typeof value['average_score'] === 'number' &&
+    typeof value['highest_score'] === 'number' &&
+    typeof value['lowest_score'] === 'number' &&
+    typeof value['max_score'] === 'number'
   )
 }
 
@@ -330,7 +373,8 @@ function isAttemptQuestion(value: unknown): value is AttemptQuestion {
     typeof value['points'] === 'number' &&
     optional(value['options'], isOptionList) &&
     optional(value['guidance'], isString) &&
-    optional(value['answer_key'], isQuestionPayload)
+    optional(value['answer_key'], isQuestionPayload) &&
+    optional(value['page_number'], isNumber)
   )
 }
 

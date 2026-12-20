@@ -946,6 +946,24 @@ func (e QuestionKind) Valid() bool {
 	}
 }
 
+// Defines values for QuizSlotType.
+const (
+	QuizSlotFixed  QuizSlotType = "fixed"
+	QuizSlotRandom QuizSlotType = "random"
+)
+
+// Valid indicates whether the value is a known member of the QuizSlotType enum.
+func (e QuizSlotType) Valid() bool {
+	switch e {
+	case QuizSlotFixed:
+		return true
+	case QuizSlotRandom:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResourceType.
 const (
 	ResourceTypeFile ResourceType = "file"
@@ -1393,9 +1411,12 @@ type Attempt struct {
 	DeadlineAt *time.Time         `json:"deadline_at,omitempty"`
 	GradedAt   *time.Time         `json:"graded_at,omitempty"`
 	Id         openapi_types.UUID `json:"id"`
-	MaxScore   float64            `json:"max_score"`
-	Questions  []AttemptQuestion  `json:"questions"`
-	QuizId     openapi_types.UUID `json:"quiz_id"`
+
+	// IsPreview A teacher's preview, which no gradebook or result list sees.
+	IsPreview *bool              `json:"is_preview,omitempty"`
+	MaxScore  float64            `json:"max_score"`
+	Questions []AttemptQuestion  `json:"questions"`
+	QuizId    openapi_types.UUID `json:"quiz_id"`
 
 	// RemainingMs Time left at `server_time`, for an open attempt with a deadline.
 	RemainingMs *int64            `json:"remaining_ms,omitempty"`
@@ -1434,7 +1455,10 @@ type AttemptQuestion struct {
 
 	// Options In the order fixed for this attempt.
 	Options *[]QuestionOption `json:"options,omitempty"`
-	Points  float64           `json:"points"`
+
+	// PageNumber The page the question is shown on. Always sent; attempts started before pages are on page 1.
+	PageNumber *int    `json:"page_number,omitempty"`
+	Points     float64 `json:"points"`
 
 	// Prompt Untrusted markdown. Sanitize before rendering.
 	Prompt     string             `json:"prompt"`
@@ -1468,8 +1492,11 @@ type AttemptSummary struct {
 	DeadlineAt *time.Time         `json:"deadline_at,omitempty"`
 	GradedAt   *time.Time         `json:"graded_at,omitempty"`
 	Id         openapi_types.UUID `json:"id"`
-	MaxScore   float64            `json:"max_score"`
-	QuizId     openapi_types.UUID `json:"quiz_id"`
+
+	// IsPreview A teacher's preview, which no gradebook or result list sees.
+	IsPreview *bool              `json:"is_preview,omitempty"`
+	MaxScore  float64            `json:"max_score"`
+	QuizId    openapi_types.UUID `json:"quiz_id"`
 
 	// Score Once graded, and for students only if the results are visible.
 	Score     *float64      `json:"score,omitempty"`
@@ -2465,7 +2492,9 @@ type CreateQuizRequest struct {
 	CloseAt      *time.Time `json:"close_at,omitempty"`
 	Instructions *string    `json:"instructions,omitempty"`
 	IsVisible    *bool      `json:"is_visible,omitempty"`
-	MaxAttempts  *int       `json:"max_attempts,omitempty"`
+
+	// MaxAttempts 0 for unlimited attempts.
+	MaxAttempts *int `json:"max_attempts,omitempty"`
 
 	// MaxScore Above 0, at most 9999.99, with two decimals. Defaults to 100.
 	MaxScore *float64   `json:"max_score,omitempty"`
@@ -3316,7 +3345,9 @@ type Quiz struct {
 	// Instructions Untrusted markdown. Sanitize before rendering.
 	Instructions string `json:"instructions"`
 	IsVisible    bool   `json:"is_visible"`
-	MaxAttempts  int    `json:"max_attempts"`
+
+	// MaxAttempts 0 for unlimited attempts, else the number a participant may make.
+	MaxAttempts int `json:"max_attempts"`
 
 	// MaxScore Attempt scores are on this scale: the points earned divided by `total_points`, times `max_score`, rounded to two decimals.
 	MaxScore      float64            `json:"max_score"`
@@ -3326,16 +3357,38 @@ type Quiz struct {
 	SectionId     openapi_types.UUID `json:"section_id"`
 
 	// ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
-	ShowResultsMode  ShowResultsMode `json:"show_results_mode"`
-	ShuffleOptions   bool            `json:"shuffle_options"`
-	ShuffleQuestions bool            `json:"shuffle_questions"`
-	Summary          string          `json:"summary"`
+	ShowResultsMode ShowResultsMode `json:"show_results_mode"`
+	ShuffleOptions  bool            `json:"shuffle_options"`
+
+	// ShuffleQuestions Shuffled questions stay on their page.
+	ShuffleQuestions bool   `json:"shuffle_questions"`
+	Summary          string `json:"summary"`
 
 	// TimeLimitSeconds Absent for no time limit.
 	TimeLimitSeconds *int      `json:"time_limit_seconds,omitempty"`
 	Title            string    `json:"title"`
 	TotalPoints      float64   `json:"total_points"`
 	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+// QuizAttemptStats defines model for QuizAttemptStats.
+type QuizAttemptStats struct {
+	// AverageScore Over the graded attempts; 0 while there is none.
+	AverageScore     float64 `json:"average_score"`
+	FinishedAttempts int     `json:"finished_attempts"`
+
+	// FinishedParticipants Participants with a submitted attempt.
+	FinishedParticipants int `json:"finished_participants"`
+	GradedAttempts       int `json:"graded_attempts"`
+
+	// GradingAttempts Attempts whose essays wait for a grade.
+	GradingAttempts    int     `json:"grading_attempts"`
+	HighestScore       float64 `json:"highest_score"`
+	InProgressAttempts int     `json:"in_progress_attempts"`
+	LowestScore        float64 `json:"lowest_score"`
+
+	// MaxScore The scale of the scores, the quiz's `max_score`.
+	MaxScore float64 `json:"max_score"`
 }
 
 // QuizDetail defines model for QuizDetail.
@@ -3351,24 +3404,32 @@ type QuizDetail struct {
 	// Instructions Untrusted markdown. Sanitize before rendering.
 	Instructions string `json:"instructions"`
 	IsVisible    bool   `json:"is_visible"`
-	MaxAttempts  int    `json:"max_attempts"`
+
+	// MaxAttempts 0 for unlimited attempts, else the number a participant may make.
+	MaxAttempts int `json:"max_attempts"`
 
 	// MaxScore Attempt scores are on this scale: the points earned divided by `total_points`, times `max_score`, rounded to two decimals.
-	MaxScore      float64          `json:"max_score"`
-	MyAttempts    []AttemptSummary `json:"my_attempts"`
-	OpenAt        *time.Time       `json:"open_at,omitempty"`
-	Position      int              `json:"position"`
-	QuestionCount int              `json:"question_count"`
+	MaxScore       float64          `json:"max_score"`
+	MyAttempts     []AttemptSummary `json:"my_attempts"`
+	OpenAt         *time.Time       `json:"open_at,omitempty"`
+	Position       int              `json:"position"`
+	PreviewAttempt *AttemptSummary  `json:"preview_attempt,omitempty"`
+	QuestionCount  int              `json:"question_count"`
 
 	// Questions For holders of `quiz:manage` only.
-	Questions *[]QuizQuestion    `json:"questions,omitempty"`
-	SectionId openapi_types.UUID `json:"section_id"`
+	Questions *[]QuizQuestion `json:"questions,omitempty"`
+
+	// QuestionsLocked For holders of `quiz:manage` only: whether a participant has started the quiz, which fixes its questions and pages.
+	QuestionsLocked *bool              `json:"questions_locked,omitempty"`
+	SectionId       openapi_types.UUID `json:"section_id"`
 
 	// ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
-	ShowResultsMode  ShowResultsMode `json:"show_results_mode"`
-	ShuffleOptions   bool            `json:"shuffle_options"`
-	ShuffleQuestions bool            `json:"shuffle_questions"`
-	Summary          string          `json:"summary"`
+	ShowResultsMode ShowResultsMode `json:"show_results_mode"`
+	ShuffleOptions  bool            `json:"shuffle_options"`
+
+	// ShuffleQuestions Shuffled questions stay on their page.
+	ShuffleQuestions bool   `json:"shuffle_questions"`
+	Summary          string `json:"summary"`
 
 	// TimeLimitSeconds Absent for no time limit.
 	TimeLimitSeconds *int      `json:"time_limit_seconds,omitempty"`
@@ -3391,11 +3452,49 @@ type QuizProctorSnapshot struct {
 
 // QuizQuestion defines model for QuizQuestion.
 type QuizQuestion struct {
-	Points     float64            `json:"points"`
-	Position   int                `json:"position"`
-	Question   Question           `json:"question"`
-	QuestionId openapi_types.UUID `json:"question_id"`
+	// AvailableCount For random slots: the live questions the slot can draw from, the quiz's fixed questions left out.
+	AvailableCount *int      `json:"available_count,omitempty"`
+	PageNumber     int       `json:"page_number"`
+	Points         float64   `json:"points"`
+	Position       int       `json:"position"`
+	Question       *Question `json:"question,omitempty"`
+
+	// QuestionId For fixed slots.
+	QuestionId     *openapi_types.UUID `json:"question_id,omitempty"`
+	RandomCategory *QuizRandomCategory `json:"random_category,omitempty"`
+
+	// RandomCategoryId For random slots.
+	RandomCategoryId           *openapi_types.UUID `json:"random_category_id,omitempty"`
+	RandomIncludeSubcategories bool                `json:"random_include_subcategories"`
+
+	// SlotType A `fixed` slot asks one bank question; a `random` slot draws one from a category for every attempt.
+	SlotType QuizSlotType `json:"slot_type"`
 }
+
+// QuizRandomCategory defines model for QuizRandomCategory.
+type QuizRandomCategory struct {
+	Id       openapi_types.UUID  `json:"id"`
+	Name     string              `json:"name"`
+	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
+}
+
+// QuizSlotInput A fixed slot gives `question_id`; a random slot gives `slot_type: random` and `random_category_id` instead.
+type QuizSlotInput struct {
+	// PageNumber Defaults to the page of the slot before, or 1. Pages must not decrease along the list; gaps are closed.
+	PageNumber *int `json:"page_number,omitempty"`
+
+	// Points Defaults to the `default_points` of the question, or 1 for a random slot.
+	Points                     *float64            `json:"points,omitempty"`
+	QuestionId                 *openapi_types.UUID `json:"question_id,omitempty"`
+	RandomCategoryId           *openapi_types.UUID `json:"random_category_id,omitempty"`
+	RandomIncludeSubcategories *bool               `json:"random_include_subcategories,omitempty"`
+
+	// SlotType A `fixed` slot asks one bank question; a `random` slot draws one from a category for every attempt.
+	SlotType *QuizSlotType `json:"slot_type,omitempty"`
+}
+
+// QuizSlotType A `fixed` slot asks one bank question; a `random` slot draws one from a category for every attempt.
+type QuizSlotType string
 
 // RealtimeTicket defines model for RealtimeTicket.
 type RealtimeTicket struct {
@@ -3431,6 +3530,12 @@ type ReorderFolderFilesRequest struct {
 // ReorderSectionsRequest defines model for ReorderSectionsRequest.
 type ReorderSectionsRequest struct {
 	SectionIds []openapi_types.UUID `json:"section_ids"`
+}
+
+// RepaginateQuizRequest defines model for RepaginateQuizRequest.
+type RepaginateQuizRequest struct {
+	// QuestionsPerPage 0 puts every question on page 1.
+	QuestionsPerPage int `json:"questions_per_page"`
 }
 
 // ResourceType defines model for ResourceType.
@@ -3552,11 +3657,7 @@ type SetManualCompletionRequest struct {
 
 // SetQuizQuestionsRequest defines model for SetQuizQuestionsRequest.
 type SetQuizQuestionsRequest struct {
-	Questions []struct {
-		// Points Defaults to the `default_points` of the question.
-		Points     *float64           `json:"points,omitempty"`
-		QuestionId openapi_types.UUID `json:"question_id"`
-	} `json:"questions"`
+	Questions []QuizSlotInput `json:"questions"`
 }
 
 // ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
@@ -4013,9 +4114,11 @@ type UpdateQuizRequest struct {
 	CloseAt      nullable.Nullable[time.Time] `json:"close_at,omitempty"`
 	Instructions *string                      `json:"instructions,omitempty"`
 	IsVisible    *bool                        `json:"is_visible,omitempty"`
-	MaxAttempts  *int                         `json:"max_attempts,omitempty"`
-	MaxScore     *float64                     `json:"max_score,omitempty"`
-	OpenAt       nullable.Nullable[time.Time] `json:"open_at,omitempty"`
+
+	// MaxAttempts 0 for unlimited attempts.
+	MaxAttempts *int                         `json:"max_attempts,omitempty"`
+	MaxScore    *float64                     `json:"max_score,omitempty"`
+	OpenAt      nullable.Nullable[time.Time] `json:"open_at,omitempty"`
 
 	// ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
 	ShowResultsMode  *ShowResultsMode       `json:"show_results_mode,omitempty"`
@@ -4585,11 +4688,20 @@ type ListPortalAnnouncementsParams struct {
 	IncludeUnpublished *bool `form:"include_unpublished,omitempty" json:"include_unpublished,omitempty"`
 }
 
+// GetQuizAttemptStatsParams defines parameters for GetQuizAttemptStats.
+type GetQuizAttemptStatsParams struct {
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
+}
+
 // ListQuizAttemptsParams defines parameters for ListQuizAttempts.
 type ListQuizAttemptsParams struct {
-	Limit  *PageLimit     `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *PageOffset    `form:"offset,omitempty" json:"offset,omitempty"`
-	Status *AttemptStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter   `form:"group_id,omitempty" json:"group_id,omitempty"`
+	Status  *AttemptStatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
 // GetSiteSettingsParams defines parameters for GetSiteSettings.
@@ -4852,6 +4964,9 @@ type ForceSubmitQuizJSONRequestBody = ForceSubmitRequest
 
 // SetQuizQuestionsJSONRequestBody defines body for SetQuizQuestions for application/json ContentType.
 type SetQuizQuestionsJSONRequestBody = SetQuizQuestionsRequest
+
+// RepaginateQuizJSONRequestBody defines body for RepaginateQuiz for application/json ContentType.
+type RepaginateQuizJSONRequestBody = RepaginateQuizRequest
 
 // ProctorExtendAttemptTimeJSONRequestBody defines body for ProctorExtendAttemptTime for application/json ContentType.
 type ProctorExtendAttemptTimeJSONRequestBody = ProctorExtendTimeRequest
@@ -5392,6 +5507,9 @@ type ServerInterface interface {
 	// UpdateQuiz Update a quiz
 	// (PATCH /api/v1/quizzes/{id})
 	UpdateQuiz(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetQuizAttemptStats Sum up the results of a quiz
+	// (GET /api/v1/quizzes/{id}/attempt-stats)
+	GetQuizAttemptStats(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetQuizAttemptStatsParams)
 	// ListQuizAttempts List the attempts of a quiz
 	// (GET /api/v1/quizzes/{id}/attempts)
 	ListQuizAttempts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListQuizAttemptsParams)
@@ -5401,9 +5519,18 @@ type ServerInterface interface {
 	// ForceSubmitQuiz Close open attempts now
 	// (POST /api/v1/quizzes/{id}/force-submit)
 	ForceSubmitQuiz(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DiscardQuizPreview Discard my previews of a quiz
+	// (DELETE /api/v1/quizzes/{id}/preview)
+	DiscardQuizPreview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// StartQuizPreview Start or resume my preview of a quiz
+	// (POST /api/v1/quizzes/{id}/preview)
+	StartQuizPreview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// SetQuizQuestions Replace the questions of a quiz
 	// (PUT /api/v1/quizzes/{id}/questions)
 	SetQuizQuestions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RepaginateQuiz Spread the questions of a quiz over pages
+	// (POST /api/v1/quizzes/{id}/repaginate)
+	RepaginateQuiz(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetQuizProctorSnapshot Snapshot live exam proctoring status for a quiz
 	// (GET /api/v1/quizzes/{quizId}/proctor)
 	GetQuizProctorSnapshot(w http.ResponseWriter, r *http.Request, quizId openapi_types.UUID)
@@ -6489,6 +6616,12 @@ func (_ Unimplemented) UpdateQuiz(w http.ResponseWriter, r *http.Request, id ope
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetQuizAttemptStats Sum up the results of a quiz
+// (GET /api/v1/quizzes/{id}/attempt-stats)
+func (_ Unimplemented) GetQuizAttemptStats(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetQuizAttemptStatsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListQuizAttempts List the attempts of a quiz
 // (GET /api/v1/quizzes/{id}/attempts)
 func (_ Unimplemented) ListQuizAttempts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListQuizAttemptsParams) {
@@ -6507,9 +6640,27 @@ func (_ Unimplemented) ForceSubmitQuiz(w http.ResponseWriter, r *http.Request, i
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// DiscardQuizPreview Discard my previews of a quiz
+// (DELETE /api/v1/quizzes/{id}/preview)
+func (_ Unimplemented) DiscardQuizPreview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartQuizPreview Start or resume my preview of a quiz
+// (POST /api/v1/quizzes/{id}/preview)
+func (_ Unimplemented) StartQuizPreview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SetQuizQuestions Replace the questions of a quiz
 // (PUT /api/v1/quizzes/{id}/questions)
 func (_ Unimplemented) SetQuizQuestions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RepaginateQuiz Spread the questions of a quiz over pages
+// (POST /api/v1/quizzes/{id}/repaginate)
+func (_ Unimplemented) RepaginateQuiz(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11959,6 +12110,48 @@ func (siw *ServerInterfaceWrapper) UpdateQuiz(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetQuizAttemptStats operation middleware
+func (siw *ServerInterfaceWrapper) GetQuizAttemptStats(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetQuizAttemptStatsParams
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetQuizAttemptStats(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListQuizAttempts operation middleware
 func (siw *ServerInterfaceWrapper) ListQuizAttempts(w http.ResponseWriter, r *http.Request) {
 
@@ -11999,6 +12192,19 @@ func (siw *ServerInterfaceWrapper) ListQuizAttempts(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
 		}
 		return
 	}
@@ -12079,6 +12285,58 @@ func (siw *ServerInterfaceWrapper) ForceSubmitQuiz(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// DiscardQuizPreview operation middleware
+func (siw *ServerInterfaceWrapper) DiscardQuizPreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiscardQuizPreview(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartQuizPreview operation middleware
+func (siw *ServerInterfaceWrapper) StartQuizPreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartQuizPreview(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetQuizQuestions operation middleware
 func (siw *ServerInterfaceWrapper) SetQuizQuestions(w http.ResponseWriter, r *http.Request) {
 
@@ -12096,6 +12354,32 @@ func (siw *ServerInterfaceWrapper) SetQuizQuestions(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetQuizQuestions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RepaginateQuiz operation middleware
+func (siw *ServerInterfaceWrapper) RepaginateQuiz(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RepaginateQuiz(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13279,6 +13563,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/quizzes/{id}/force-submit", wrapper.ForceSubmitQuiz)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/quizzes/{id}/attempt-stats", wrapper.GetQuizAttemptStats)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/quizzes/{id}/preview", wrapper.DiscardQuizPreview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/quizzes/{id}/preview", wrapper.StartQuizPreview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/quizzes/{id}/repaginate", wrapper.RepaginateQuiz)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/quiz-attempts/{attemptId}", wrapper.GetQuizAttempt)
@@ -30844,6 +31140,110 @@ func (response UpdateQuizdefaultApplicationProblemPlusJSONResponse) VisitUpdateQ
 	return err
 }
 
+type GetQuizAttemptStatsRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params GetQuizAttemptStatsParams
+}
+
+type GetQuizAttemptStatsResponseObject interface {
+	VisitGetQuizAttemptStatsResponse(w http.ResponseWriter) error
+}
+
+type GetQuizAttemptStats200JSONResponse QuizAttemptStats
+
+func (response GetQuizAttemptStats200JSONResponse) VisitGetQuizAttemptStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAttemptStats400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizAttemptStats400ApplicationProblemPlusJSONResponse) VisitGetQuizAttemptStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAttemptStats401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizAttemptStats401ApplicationProblemPlusJSONResponse) VisitGetQuizAttemptStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAttemptStats403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizAttemptStats403ApplicationProblemPlusJSONResponse) VisitGetQuizAttemptStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAttemptStats404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizAttemptStats404ApplicationProblemPlusJSONResponse) VisitGetQuizAttemptStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAttemptStatsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetQuizAttemptStatsdefaultApplicationProblemPlusJSONResponse) VisitGetQuizAttemptStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListQuizAttemptsRequestObject struct {
 	Id     openapi_types.UUID `json:"id"`
 	Params ListQuizAttemptsParams
@@ -31185,6 +31585,236 @@ func (response ForceSubmitQuizdefaultApplicationProblemPlusJSONResponse) VisitFo
 	return err
 }
 
+type DiscardQuizPreviewRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DiscardQuizPreviewResponseObject interface {
+	VisitDiscardQuizPreviewResponse(w http.ResponseWriter) error
+}
+
+type DiscardQuizPreview204Response struct {
+}
+
+func (response DiscardQuizPreview204Response) VisitDiscardQuizPreviewResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DiscardQuizPreview400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DiscardQuizPreview400ApplicationProblemPlusJSONResponse) VisitDiscardQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardQuizPreview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DiscardQuizPreview401ApplicationProblemPlusJSONResponse) VisitDiscardQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardQuizPreview403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DiscardQuizPreview403ApplicationProblemPlusJSONResponse) VisitDiscardQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardQuizPreview404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DiscardQuizPreview404ApplicationProblemPlusJSONResponse) VisitDiscardQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardQuizPreviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DiscardQuizPreviewdefaultApplicationProblemPlusJSONResponse) VisitDiscardQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartQuizPreviewRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type StartQuizPreviewResponseObject interface {
+	VisitStartQuizPreviewResponse(w http.ResponseWriter) error
+}
+
+type StartQuizPreview200JSONResponse Attempt
+
+func (response StartQuizPreview200JSONResponse) VisitStartQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartQuizPreview201JSONResponse Attempt
+
+func (response StartQuizPreview201JSONResponse) VisitStartQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartQuizPreview400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response StartQuizPreview400ApplicationProblemPlusJSONResponse) VisitStartQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartQuizPreview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StartQuizPreview401ApplicationProblemPlusJSONResponse) VisitStartQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartQuizPreview403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StartQuizPreview403ApplicationProblemPlusJSONResponse) VisitStartQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartQuizPreview404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response StartQuizPreview404ApplicationProblemPlusJSONResponse) VisitStartQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartQuizPreview409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response StartQuizPreview409ApplicationProblemPlusJSONResponse) VisitStartQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartQuizPreviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response StartQuizPreviewdefaultApplicationProblemPlusJSONResponse) VisitStartQuizPreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetQuizQuestionsRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *SetQuizQuestionsJSONRequestBody
@@ -31294,6 +31924,126 @@ type SetQuizQuestionsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetQuizQuestionsdefaultApplicationProblemPlusJSONResponse) VisitSetQuizQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RepaginateQuizRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *RepaginateQuizJSONRequestBody
+}
+
+type RepaginateQuizResponseObject interface {
+	VisitRepaginateQuizResponse(w http.ResponseWriter) error
+}
+
+type RepaginateQuiz200JSONResponse QuizDetail
+
+func (response RepaginateQuiz200JSONResponse) VisitRepaginateQuizResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RepaginateQuiz400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RepaginateQuiz400ApplicationProblemPlusJSONResponse) VisitRepaginateQuizResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RepaginateQuiz401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RepaginateQuiz401ApplicationProblemPlusJSONResponse) VisitRepaginateQuizResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RepaginateQuiz403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RepaginateQuiz403ApplicationProblemPlusJSONResponse) VisitRepaginateQuizResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RepaginateQuiz404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RepaginateQuiz404ApplicationProblemPlusJSONResponse) VisitRepaginateQuizResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RepaginateQuiz409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RepaginateQuiz409ApplicationProblemPlusJSONResponse) VisitRepaginateQuizResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RepaginateQuizdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RepaginateQuizdefaultApplicationProblemPlusJSONResponse) VisitRepaginateQuizResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -34485,6 +35235,9 @@ type StrictServerInterface interface {
 	// UpdateQuiz Update a quiz
 	// (PATCH /api/v1/quizzes/{id})
 	UpdateQuiz(ctx context.Context, request UpdateQuizRequestObject) (UpdateQuizResponseObject, error)
+	// GetQuizAttemptStats Sum up the results of a quiz
+	// (GET /api/v1/quizzes/{id}/attempt-stats)
+	GetQuizAttemptStats(ctx context.Context, request GetQuizAttemptStatsRequestObject) (GetQuizAttemptStatsResponseObject, error)
 	// ListQuizAttempts List the attempts of a quiz
 	// (GET /api/v1/quizzes/{id}/attempts)
 	ListQuizAttempts(ctx context.Context, request ListQuizAttemptsRequestObject) (ListQuizAttemptsResponseObject, error)
@@ -34494,9 +35247,18 @@ type StrictServerInterface interface {
 	// ForceSubmitQuiz Close open attempts now
 	// (POST /api/v1/quizzes/{id}/force-submit)
 	ForceSubmitQuiz(ctx context.Context, request ForceSubmitQuizRequestObject) (ForceSubmitQuizResponseObject, error)
+	// DiscardQuizPreview Discard my previews of a quiz
+	// (DELETE /api/v1/quizzes/{id}/preview)
+	DiscardQuizPreview(ctx context.Context, request DiscardQuizPreviewRequestObject) (DiscardQuizPreviewResponseObject, error)
+	// StartQuizPreview Start or resume my preview of a quiz
+	// (POST /api/v1/quizzes/{id}/preview)
+	StartQuizPreview(ctx context.Context, request StartQuizPreviewRequestObject) (StartQuizPreviewResponseObject, error)
 	// SetQuizQuestions Replace the questions of a quiz
 	// (PUT /api/v1/quizzes/{id}/questions)
 	SetQuizQuestions(ctx context.Context, request SetQuizQuestionsRequestObject) (SetQuizQuestionsResponseObject, error)
+	// RepaginateQuiz Spread the questions of a quiz over pages
+	// (POST /api/v1/quizzes/{id}/repaginate)
+	RepaginateQuiz(ctx context.Context, request RepaginateQuizRequestObject) (RepaginateQuizResponseObject, error)
 	// GetQuizProctorSnapshot Snapshot live exam proctoring status for a quiz
 	// (GET /api/v1/quizzes/{quizId}/proctor)
 	GetQuizProctorSnapshot(ctx context.Context, request GetQuizProctorSnapshotRequestObject) (GetQuizProctorSnapshotResponseObject, error)
@@ -39512,6 +40274,33 @@ func (sh *strictHandler) UpdateQuiz(w http.ResponseWriter, r *http.Request, id o
 	}
 }
 
+// GetQuizAttemptStats operation middleware
+func (sh *strictHandler) GetQuizAttemptStats(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetQuizAttemptStatsParams) {
+	var request GetQuizAttemptStatsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetQuizAttemptStats(ctx, request.(GetQuizAttemptStatsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetQuizAttemptStats")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetQuizAttemptStatsResponseObject); ok {
+		if err := validResponse.VisitGetQuizAttemptStatsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListQuizAttempts operation middleware
 func (sh *strictHandler) ListQuizAttempts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListQuizAttemptsParams) {
 	var request ListQuizAttemptsRequestObject
@@ -39601,6 +40390,58 @@ func (sh *strictHandler) ForceSubmitQuiz(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// DiscardQuizPreview operation middleware
+func (sh *strictHandler) DiscardQuizPreview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DiscardQuizPreviewRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DiscardQuizPreview(ctx, request.(DiscardQuizPreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DiscardQuizPreview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DiscardQuizPreviewResponseObject); ok {
+		if err := validResponse.VisitDiscardQuizPreviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartQuizPreview operation middleware
+func (sh *strictHandler) StartQuizPreview(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request StartQuizPreviewRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartQuizPreview(ctx, request.(StartQuizPreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartQuizPreview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartQuizPreviewResponseObject); ok {
+		if err := validResponse.VisitStartQuizPreviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SetQuizQuestions operation middleware
 func (sh *strictHandler) SetQuizQuestions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request SetQuizQuestionsRequestObject
@@ -39627,6 +40468,39 @@ func (sh *strictHandler) SetQuizQuestions(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetQuizQuestionsResponseObject); ok {
 		if err := validResponse.VisitSetQuizQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RepaginateQuiz operation middleware
+func (sh *strictHandler) RepaginateQuiz(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RepaginateQuizRequestObject
+
+	request.Id = id
+
+	var body RepaginateQuizJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RepaginateQuiz(ctx, request.(RepaginateQuizRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RepaginateQuiz")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RepaginateQuizResponseObject); ok {
+		if err := validResponse.VisitRepaginateQuizResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

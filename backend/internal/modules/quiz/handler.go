@@ -399,13 +399,86 @@ func (h *Handler) SetQuizQuestions(ctx context.Context, request generated.SetQui
 	}
 	choices := make([]QuestionChoice, len(body.Questions))
 	for i, entry := range body.Questions {
-		choices[i] = QuestionChoice{QuestionID: entry.QuestionId, Points: entry.Points}
+		page, narrowErr := int32Of("page_number", entry.PageNumber)
+		if narrowErr != nil {
+			return nil, narrowErr
+		}
+		choices[i] = QuestionChoice{
+			QuestionID: valueOr(entry.QuestionId, uuid.Nil), CategoryID: entry.RandomCategoryId,
+			IncludeSubcategories: valueOr(entry.RandomIncludeSubcategories, false),
+			Points:               entry.Points, PageNumber: page,
+		}
+		if entry.SlotType != nil {
+			choices[i].SlotType = string(*entry.SlotType)
+		}
 	}
 	detail, err := h.service.SetQuizQuestions(ctx, userID, request.Id, choices)
 	if err != nil {
 		return nil, err
 	}
 	return generated.SetQuizQuestions200JSONResponse(quizResponse(detail)), nil
+}
+
+// RepaginateQuiz implements generated.StrictServerInterface.
+func (h *Handler) RepaginateQuiz(ctx context.Context, request generated.RepaginateQuizRequestObject) (generated.RepaginateQuizResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, apperr.Invalid("questions_per_page", "is required")
+	}
+	detail, err := h.service.RepaginateQuiz(ctx, userID, request.Id, request.Body.QuestionsPerPage)
+	if err != nil {
+		return nil, err
+	}
+	return generated.RepaginateQuiz200JSONResponse(quizResponse(detail)), nil
+}
+
+// StartQuizPreview implements generated.StrictServerInterface.
+func (h *Handler) StartQuizPreview(ctx context.Context, request generated.StartQuizPreviewRequestObject) (generated.StartQuizPreviewResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	view, started, err := h.service.StartPreview(ctx, userID, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	if started {
+		return generated.StartQuizPreview201JSONResponse(attemptResponse(view)), nil
+	}
+	return generated.StartQuizPreview200JSONResponse(attemptResponse(view)), nil
+}
+
+// DiscardQuizPreview implements generated.StrictServerInterface.
+func (h *Handler) DiscardQuizPreview(ctx context.Context, request generated.DiscardQuizPreviewRequestObject) (generated.DiscardQuizPreviewResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = h.service.DiscardPreview(ctx, userID, request.Id); err != nil {
+		return nil, err
+	}
+	return generated.DiscardQuizPreview204Response{}, nil
+}
+
+// GetQuizAttemptStats implements generated.StrictServerInterface.
+func (h *Handler) GetQuizAttemptStats(ctx context.Context, request generated.GetQuizAttemptStatsRequestObject) (generated.GetQuizAttemptStatsResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	stats, err := h.service.AttemptStats(ctx, userID, request.Id, request.Params.GroupId)
+	if err != nil {
+		return nil, err
+	}
+	return generated.GetQuizAttemptStats200JSONResponse{
+		FinishedParticipants: stats.FinishedParticipants, FinishedAttempts: stats.FinishedAttempts,
+		InProgressAttempts: stats.InProgressAttempts, GradingAttempts: stats.GradingAttempts,
+		GradedAttempts: stats.GradedAttempts, AverageScore: stats.AverageScore,
+		HighestScore: stats.HighestScore, LowestScore: stats.LowestScore, MaxScore: stats.MaxScore,
+	}, nil
 }
 
 // ---- attempts ----
@@ -424,7 +497,7 @@ func (h *Handler) ListQuizAttempts(ctx context.Context, request generated.ListQu
 	if request.Params.Status != nil {
 		status = string(*request.Params.Status)
 	}
-	found, err := h.service.ListAttempts(ctx, userID, request.Id, status, page)
+	found, err := h.service.ListAttempts(ctx, userID, request.Id, status, request.Params.GroupId, page)
 	if err != nil {
 		return nil, err
 	}
@@ -673,14 +746,43 @@ func quizResponse(detail QuizDetail) generated.QuizDetail {
 	if detail.Questions != nil {
 		questions := make([]generated.QuizQuestion, len(detail.Questions))
 		for i, entry := range detail.Questions {
-			questions[i] = generated.QuizQuestion{
-				QuestionId: entry.QuestionID, Position: int(entry.Position), Points: entry.Points,
-				Question: questionResponse(entry.Question),
-			}
+			questions[i] = quizQuestionResponse(entry)
 		}
 		response.Questions = &questions
 	}
+	response.QuestionsLocked = detail.QuestionsLocked
+	if detail.PreviewAttempt != nil {
+		preview := summaryResponse(*detail.PreviewAttempt, nil)
+		response.PreviewAttempt = &preview
+	}
 	return response
+}
+
+func quizQuestionResponse(entry QuizQuestionDetail) generated.QuizQuestion {
+	converted := generated.QuizQuestion{
+		SlotType: generated.QuizSlotType(entry.SlotType), Position: int(entry.Position),
+		PageNumber: int(max(entry.PageNumber, 1)), Points: entry.Points,
+		RandomIncludeSubcategories: entry.IncludeSubcategories,
+	}
+	if entry.SlotType != SlotRandom {
+		converted.SlotType = generated.QuizSlotFixed
+		id := entry.QuestionID
+		converted.QuestionId = &id
+		if entry.Question != nil {
+			question := questionResponse(*entry.Question)
+			converted.Question = &question
+		}
+		return converted
+	}
+	converted.RandomCategoryId = entry.CategoryID
+	available := entry.AvailableCount
+	converted.AvailableCount = &available
+	if entry.Category != nil {
+		converted.RandomCategory = &generated.QuizRandomCategory{
+			Id: entry.Category.ID, Name: entry.Category.Name, ParentId: entry.Category.ParentID,
+		}
+	}
+	return converted
 }
 
 func latest(a, b time.Time) time.Time {
@@ -712,6 +814,7 @@ func summaryResponse(attempt Attempt, user *Participant) generated.AttemptSummar
 		DeadlineAt: attempt.DeadlineAt, SubmittedAt: attempt.SubmittedAt, Score: attempt.Score,
 		MaxScore: attempt.MaxScore, GradedAt: attempt.GradedAt,
 		SubmitReason: reasonResponse(attempt.SubmitReason), User: participantResponse(user),
+		IsPreview: &attempt.IsPreview,
 	}
 }
 
@@ -732,6 +835,7 @@ func attemptResponse(view AttemptView) generated.Attempt {
 		MaxScore: attempt.MaxScore, GradedAt: attempt.GradedAt,
 		SubmitReason: reasonResponse(attempt.SubmitReason), User: participantResponse(view.User),
 		ServerTime: view.ServerTime, RemainingMs: view.RemainingMS, ResultsVisible: view.ResultsVisible,
+		IsPreview: &attempt.IsPreview,
 		Questions: make([]generated.AttemptQuestion, len(view.Questions)),
 		Responses: make([]generated.AttemptResponse, len(view.Responses)),
 	}
@@ -739,7 +843,7 @@ func attemptResponse(view AttemptView) generated.Attempt {
 		converted := generated.AttemptQuestion{
 			QuestionId: question.QuestionID, Kind: generated.QuestionKind(question.Kind),
 			Prompt: question.Prompt, Points: question.Points, Options: optionsResponse(question.Options),
-			Guidance: question.Guidance,
+			Guidance: question.Guidance, PageNumber: intOf(&question.PageNumber),
 		}
 		if question.AnswerKey != nil {
 			key := payloadResponse(*question.AnswerKey)

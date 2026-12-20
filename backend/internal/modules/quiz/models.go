@@ -54,6 +54,13 @@ const (
 	StatusGraded        = "graded"
 )
 
+// Slot types of quiz_questions: a fixed slot names one bank question, a
+// random slot draws one from a category for every attempt.
+const (
+	SlotFixed  = "fixed"
+	SlotRandom = "random"
+)
+
 // Who ended an attempt.
 const (
 	ReasonStudent     = "student"
@@ -76,6 +83,10 @@ const (
 	CodeQuestionCategoryNameTaken = "question_category_name_taken"
 	CodeQuestionCategoryDefault   = "question_category_default"
 	CodeQuestionCategoryNotEmpty  = "question_category_not_empty"
+	CodeQuestionCategoryInUse     = "question_category_in_use"
+	CodeRandomShortage            = "random_questions_insufficient"
+	CodePreviewInProgress         = "preview_in_progress"
+	CodeAttemptInProgress         = "attempt_in_progress"
 )
 
 const (
@@ -86,6 +97,10 @@ const (
 	DefaultPoints      = 1
 	DefaultMaxScore    = 100
 	DefaultMaxAttempts = 1
+	// UnlimitedAttempts as max_attempts lets a student try again and again.
+	UnlimitedAttempts = 0
+	// MaxQuestionsPerPage bounds a repagination; 0 puts every slot on page 1.
+	MaxQuestionsPerPage = 50
 
 	// SocketRoute is where the live exam WebSocket is served.
 	SocketRoute = "/api/v1/ws/quiz-attempts/{attemptId}"
@@ -269,6 +284,7 @@ type Settings struct {
 	TimeLimitSeconds *int32
 	OpenAt           *time.Time
 	CloseAt          *time.Time
+	// MaxAttempts is UnlimitedAttempts (0) or a limit of 1 to 100.
 	MaxAttempts      int32
 	ShuffleQuestions bool
 	ShuffleOptions   bool
@@ -283,24 +299,55 @@ type Quiz struct {
 	Settings Settings
 }
 
-// QuizQuestion is a question as a quiz lists it.
+// QuizQuestion is a slot of a quiz: a fixed question, or a random draw from
+// a category, with its place, page and worth.
 type QuizQuestion struct {
+	SlotType string
+	// QuestionID is uuid.Nil for a random slot.
 	QuestionID uuid.UUID
-	Position   int32
-	Points     float64
+	// CategoryID and IncludeSubcategories describe a random slot's pool.
+	CategoryID           *uuid.UUID
+	IncludeSubcategories bool
+	Position             int32
+	PageNumber           int32
+	Points               float64
 }
 
-// QuizQuestionDetail is a QuizQuestion with the question, for authors.
+// pool is the key of the question pool a random slot draws from.
+func (q QuizQuestion) pool() poolKey {
+	key := poolKey{Subtree: q.IncludeSubcategories}
+	if q.CategoryID != nil {
+		key.CategoryID = *q.CategoryID
+	}
+	return key
+}
+
+// QuizQuestionDetail is a QuizQuestion as authors see it: the question of a
+// fixed slot, the category of a random one and how many questions it can
+// still draw from.
 type QuizQuestionDetail struct {
 	QuizQuestion
-	Question Question
+	Question *Question
+	// Category is nil for a fixed slot, or once the category is gone.
+	Category *QuestionCategory
+	// AvailableCount is the size of a random slot's pool, the quiz's fixed
+	// questions left out.
+	AvailableCount int
 }
 
 // QuestionChoice is one entry of SetQuizQuestions.
 type QuestionChoice struct {
+	// SlotType defaults to SlotFixed.
+	SlotType   string
 	QuestionID uuid.UUID
-	// Points defaults to the question's DefaultPoints.
+	// CategoryID and IncludeSubcategories are for random slots only.
+	CategoryID           *uuid.UUID
+	IncludeSubcategories bool
+	// Points defaults to the question's DefaultPoints, or DefaultPoints for a
+	// random slot.
 	Points *float64
+	// PageNumber defaults to the page of the entry before, or 1.
+	PageNumber *int32
 }
 
 // NewQuiz is the input of CreateQuiz; nil fields get their default.
@@ -345,10 +392,16 @@ type QuizDetail struct {
 	Quiz
 	QuestionCount int
 	TotalPoints   float64
-	// MyAttempts are the caller's own, oldest first.
+	// MyAttempts are the caller's own, oldest first, previews left out.
 	MyAttempts []Attempt
 	// Questions is set for holders of quiz:manage only.
 	Questions []QuizQuestionDetail
+	// PreviewAttempt is the caller's latest preview, for holders of
+	// quiz:manage.
+	PreviewAttempt *Attempt
+	// QuestionsLocked is set for holders of quiz:manage: whether a real
+	// attempt fixed the question list.
+	QuestionsLocked *bool
 }
 
 // Slot is one question of an attempt as it was fixed when the attempt started:
@@ -357,6 +410,13 @@ type Slot struct {
 	QuestionID uuid.UUID `json:"question_id"`
 	Points     float64   `json:"points"`
 	Options    []string  `json:"options,omitempty"`
+	// PageNumber is absent from attempts made before pages: they show page 1.
+	PageNumber int32 `json:"page_number,omitempty"`
+}
+
+// page is the page the slot is shown on.
+func (s Slot) page() int32 {
+	return max(s.PageNumber, 1)
 }
 
 // Attempt is one try of one student at a quiz.
@@ -375,6 +435,9 @@ type Attempt struct {
 	MaxScore     float64
 	GradedAt     *time.Time
 	SubmitReason string
+	// IsPreview marks a teacher's preview: it never reaches the gradebook,
+	// completion tracking, the attempt list or live proctoring.
+	IsPreview bool
 }
 
 // Answer is quiz_responses.answer_payload. Which field is set depends on the
@@ -428,6 +491,8 @@ type AttemptQuestion struct {
 	Guidance *string
 	// AnswerKey is set only when the results may be shown.
 	AnswerKey *Payload
+	// PageNumber is the page the question is shown on, from 1.
+	PageNumber int32
 }
 
 // Participant is what this module needs to know about a user.
@@ -456,6 +521,20 @@ type AttemptView struct {
 type AttemptSummary struct {
 	Attempt Attempt
 	User    *Participant
+}
+
+// AttemptStats sums up the real attempts of a quiz. The scores are on the
+// scale of the quiz's max_score and are 0 while GradedAttempts is 0.
+type AttemptStats struct {
+	FinishedParticipants int
+	FinishedAttempts     int
+	InProgressAttempts   int
+	GradingAttempts      int
+	GradedAttempts       int
+	AverageScore         float64
+	HighestScore         float64
+	LowestScore          float64
+	MaxScore             float64
 }
 
 // AttemptPage is one page of the attempts of a quiz.
