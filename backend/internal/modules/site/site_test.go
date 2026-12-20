@@ -130,7 +130,7 @@ func TestDecodeRecord(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := decodeRecord(Record{Payload: []byte(tt.payload), UpdatedAt: updated})
+			got, err := decodeRecord(Record{Payload: []byte(tt.payload), UpdatedAt: updated}, BuiltinLocales())
 			if tt.wantErr {
 				if err == nil {
 					t.Fatalf("decodeRecord = %+v, want error", got)

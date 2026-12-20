@@ -1,4 +1,4 @@
-import { LOCALE_DESCRIPTORS } from '../../../core/i18n/index.ts'
+import { getLocaleBcp47 } from '../../../core/i18n/index.ts'
 import type { SiteLocale } from '../../../core/i18n/index.ts'
 
 /**
@@ -17,7 +17,12 @@ export interface RegionOption {
 }
 
 function compare(locale: SiteLocale) {
-  const collator = new Intl.Collator(LOCALE_DESCRIPTORS[locale].bcp47)
+  let collator: Intl.Collator
+  try {
+    collator = new Intl.Collator(getLocaleBcp47(locale))
+  } catch {
+    collator = new Intl.Collator('id-ID')
+  }
   return (a: RegionOption, b: RegionOption) => collator.compare(a.label, b.label)
 }
 
@@ -25,7 +30,7 @@ function compare(locale: SiteLocale) {
 export function countryOptions(locale: SiteLocale): readonly RegionOption[] {
   let names: Intl.DisplayNames | null = null
   try {
-    names = new Intl.DisplayNames([LOCALE_DESCRIPTORS[locale].bcp47], { type: 'region' })
+    names = new Intl.DisplayNames([getLocaleBcp47(locale)], { type: 'region' })
   } catch {
     // An old browser without region names lists the codes.
   }

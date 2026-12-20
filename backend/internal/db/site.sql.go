@@ -157,6 +157,60 @@ func (q *Queries) CreatePortalAnnouncement(ctx context.Context, arg CreatePortal
 	return i, err
 }
 
+const deleteLanguagePack = `-- name: DeleteLanguagePack :execrows
+DELETE FROM language_packs
+WHERE code = $1
+`
+
+func (q *Queries) DeleteLanguagePack(ctx context.Context, code string) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteLanguagePack, code)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const getLanguagePack = `-- name: GetLanguagePack :one
+SELECT code, name, native_name, bcp47, dir, is_enabled, messages, key_count, version, updated_by, created_at, updated_at
+FROM language_packs
+WHERE code = $1
+`
+
+type GetLanguagePackRow struct {
+	Code       string     `json:"code"`
+	Name       string     `json:"name"`
+	NativeName string     `json:"native_name"`
+	Bcp47      string     `json:"bcp47"`
+	Dir        string     `json:"dir"`
+	IsEnabled  bool       `json:"is_enabled"`
+	Messages   []byte     `json:"messages"`
+	KeyCount   int32      `json:"key_count"`
+	Version    int32      `json:"version"`
+	UpdatedBy  *uuid.UUID `json:"updated_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) GetLanguagePack(ctx context.Context, code string) (GetLanguagePackRow, error) {
+	row := q.db.QueryRow(ctx, getLanguagePack, code)
+	var i GetLanguagePackRow
+	err := row.Scan(
+		&i.Code,
+		&i.Name,
+		&i.NativeName,
+		&i.Bcp47,
+		&i.Dir,
+		&i.IsEnabled,
+		&i.Messages,
+		&i.KeyCount,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSiteSettings = `-- name: GetSiteSettings :one
 
 SELECT key, payload, metadata, updated_by, created_at, updated_at
@@ -182,6 +236,113 @@ func (q *Queries) GetSiteSettings(ctx context.Context) (InstitutionSetting, erro
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listEnabledLanguagePacks = `-- name: ListEnabledLanguagePacks :many
+SELECT code, name, native_name, bcp47, dir, is_enabled, key_count, version, updated_by, created_at, updated_at
+FROM language_packs
+WHERE is_enabled = TRUE
+ORDER BY code ASC
+`
+
+type ListEnabledLanguagePacksRow struct {
+	Code       string     `json:"code"`
+	Name       string     `json:"name"`
+	NativeName string     `json:"native_name"`
+	Bcp47      string     `json:"bcp47"`
+	Dir        string     `json:"dir"`
+	IsEnabled  bool       `json:"is_enabled"`
+	KeyCount   int32      `json:"key_count"`
+	Version    int32      `json:"version"`
+	UpdatedBy  *uuid.UUID `json:"updated_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) ListEnabledLanguagePacks(ctx context.Context) ([]ListEnabledLanguagePacksRow, error) {
+	rows, err := q.db.Query(ctx, listEnabledLanguagePacks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEnabledLanguagePacksRow{}
+	for rows.Next() {
+		var i ListEnabledLanguagePacksRow
+		if err := rows.Scan(
+			&i.Code,
+			&i.Name,
+			&i.NativeName,
+			&i.Bcp47,
+			&i.Dir,
+			&i.IsEnabled,
+			&i.KeyCount,
+			&i.Version,
+			&i.UpdatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLanguagePacks = `-- name: ListLanguagePacks :many
+
+SELECT code, name, native_name, bcp47, dir, is_enabled, key_count, version, updated_by, created_at, updated_at
+FROM language_packs
+ORDER BY code ASC
+`
+
+type ListLanguagePacksRow struct {
+	Code       string     `json:"code"`
+	Name       string     `json:"name"`
+	NativeName string     `json:"native_name"`
+	Bcp47      string     `json:"bcp47"`
+	Dir        string     `json:"dir"`
+	IsEnabled  bool       `json:"is_enabled"`
+	KeyCount   int32      `json:"key_count"`
+	Version    int32      `json:"version"`
+	UpdatedBy  *uuid.UUID `json:"updated_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+// Dynamic Language Packs (owned by modules/site)
+func (q *Queries) ListLanguagePacks(ctx context.Context) ([]ListLanguagePacksRow, error) {
+	rows, err := q.db.Query(ctx, listLanguagePacks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLanguagePacksRow{}
+	for rows.Next() {
+		var i ListLanguagePacksRow
+		if err := rows.Scan(
+			&i.Code,
+			&i.Name,
+			&i.NativeName,
+			&i.Bcp47,
+			&i.Dir,
+			&i.IsEnabled,
+			&i.KeyCount,
+			&i.Version,
+			&i.UpdatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPortalAgendaItems = `-- name: ListPortalAgendaItems :many
@@ -309,6 +470,48 @@ func (q *Queries) ListPortalAnnouncements(ctx context.Context, arg ListPortalAnn
 	return items, nil
 }
 
+const lockLanguagePack = `-- name: LockLanguagePack :one
+SELECT code, name, native_name, bcp47, dir, is_enabled, messages, key_count, version, updated_by, created_at, updated_at
+FROM language_packs
+WHERE code = $1
+FOR UPDATE
+`
+
+type LockLanguagePackRow struct {
+	Code       string     `json:"code"`
+	Name       string     `json:"name"`
+	NativeName string     `json:"native_name"`
+	Bcp47      string     `json:"bcp47"`
+	Dir        string     `json:"dir"`
+	IsEnabled  bool       `json:"is_enabled"`
+	Messages   []byte     `json:"messages"`
+	KeyCount   int32      `json:"key_count"`
+	Version    int32      `json:"version"`
+	UpdatedBy  *uuid.UUID `json:"updated_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) LockLanguagePack(ctx context.Context, code string) (LockLanguagePackRow, error) {
+	row := q.db.QueryRow(ctx, lockLanguagePack, code)
+	var i LockLanguagePackRow
+	err := row.Scan(
+		&i.Code,
+		&i.Name,
+		&i.NativeName,
+		&i.Bcp47,
+		&i.Dir,
+		&i.IsEnabled,
+		&i.Messages,
+		&i.KeyCount,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const lockPortalAgendaItem = `-- name: LockPortalAgendaItem :one
 SELECT id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
 FROM portal_agenda_items
@@ -409,6 +612,71 @@ func (q *Queries) SoftDeletePortalAnnouncement(ctx context.Context, id uuid.UUID
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateLanguagePackMeta = `-- name: UpdateLanguagePackMeta :one
+UPDATE language_packs
+SET name        = $2,
+    native_name = $3,
+    bcp47       = $4,
+    dir         = $5,
+    is_enabled  = $6,
+    version     = version + 1,
+    updated_by  = $7,
+    updated_at  = NOW()
+WHERE code = $1
+RETURNING code, name, native_name, bcp47, dir, is_enabled, key_count, version, updated_by, created_at, updated_at
+`
+
+type UpdateLanguagePackMetaParams struct {
+	Code       string     `json:"code"`
+	Name       string     `json:"name"`
+	NativeName string     `json:"native_name"`
+	Bcp47      string     `json:"bcp47"`
+	Dir        string     `json:"dir"`
+	IsEnabled  bool       `json:"is_enabled"`
+	UpdatedBy  *uuid.UUID `json:"updated_by"`
+}
+
+type UpdateLanguagePackMetaRow struct {
+	Code       string     `json:"code"`
+	Name       string     `json:"name"`
+	NativeName string     `json:"native_name"`
+	Bcp47      string     `json:"bcp47"`
+	Dir        string     `json:"dir"`
+	IsEnabled  bool       `json:"is_enabled"`
+	KeyCount   int32      `json:"key_count"`
+	Version    int32      `json:"version"`
+	UpdatedBy  *uuid.UUID `json:"updated_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) UpdateLanguagePackMeta(ctx context.Context, arg UpdateLanguagePackMetaParams) (UpdateLanguagePackMetaRow, error) {
+	row := q.db.QueryRow(ctx, updateLanguagePackMeta,
+		arg.Code,
+		arg.Name,
+		arg.NativeName,
+		arg.Bcp47,
+		arg.Dir,
+		arg.IsEnabled,
+		arg.UpdatedBy,
+	)
+	var i UpdateLanguagePackMetaRow
+	err := row.Scan(
+		&i.Code,
+		&i.Name,
+		&i.NativeName,
+		&i.Bcp47,
+		&i.Dir,
+		&i.IsEnabled,
+		&i.KeyCount,
+		&i.Version,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const updatePortalAgendaItem = `-- name: UpdatePortalAgendaItem :one
@@ -524,6 +792,78 @@ func (q *Queries) UpdatePortalAnnouncement(ctx context.Context, arg UpdatePortal
 		&i.Pinned,
 		&i.PublishedAt,
 		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertLanguagePack = `-- name: UpsertLanguagePack :one
+INSERT INTO language_packs (code, name, native_name, bcp47, dir, is_enabled, messages, key_count, version, metadata, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, '{}'::jsonb, $9, NOW())
+ON CONFLICT (code) DO UPDATE
+SET name        = EXCLUDED.name,
+    native_name = EXCLUDED.native_name,
+    bcp47       = EXCLUDED.bcp47,
+    dir         = EXCLUDED.dir,
+    is_enabled  = EXCLUDED.is_enabled,
+    messages    = EXCLUDED.messages,
+    key_count   = EXCLUDED.key_count,
+    version     = language_packs.version + 1,
+    updated_by  = EXCLUDED.updated_by,
+    updated_at  = NOW()
+RETURNING code, name, native_name, bcp47, dir, is_enabled, key_count, version, updated_by, created_at, updated_at
+`
+
+type UpsertLanguagePackParams struct {
+	Code       string     `json:"code"`
+	Name       string     `json:"name"`
+	NativeName string     `json:"native_name"`
+	Bcp47      string     `json:"bcp47"`
+	Dir        string     `json:"dir"`
+	IsEnabled  bool       `json:"is_enabled"`
+	Messages   []byte     `json:"messages"`
+	KeyCount   int32      `json:"key_count"`
+	UpdatedBy  *uuid.UUID `json:"updated_by"`
+}
+
+type UpsertLanguagePackRow struct {
+	Code       string     `json:"code"`
+	Name       string     `json:"name"`
+	NativeName string     `json:"native_name"`
+	Bcp47      string     `json:"bcp47"`
+	Dir        string     `json:"dir"`
+	IsEnabled  bool       `json:"is_enabled"`
+	KeyCount   int32      `json:"key_count"`
+	Version    int32      `json:"version"`
+	UpdatedBy  *uuid.UUID `json:"updated_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) UpsertLanguagePack(ctx context.Context, arg UpsertLanguagePackParams) (UpsertLanguagePackRow, error) {
+	row := q.db.QueryRow(ctx, upsertLanguagePack,
+		arg.Code,
+		arg.Name,
+		arg.NativeName,
+		arg.Bcp47,
+		arg.Dir,
+		arg.IsEnabled,
+		arg.Messages,
+		arg.KeyCount,
+		arg.UpdatedBy,
+	)
+	var i UpsertLanguagePackRow
+	err := row.Scan(
+		&i.Code,
+		&i.Name,
+		&i.NativeName,
+		&i.Bcp47,
+		&i.Dir,
+		&i.IsEnabled,
+		&i.KeyCount,
+		&i.Version,
+		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

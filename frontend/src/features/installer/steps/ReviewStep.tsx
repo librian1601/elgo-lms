@@ -1,6 +1,6 @@
 import { AlertCircle, Lock } from 'lucide-react'
 import { Button } from '../../../components/ui/index.ts'
-import { LOCALE_DESCRIPTORS, useI18n } from '../../../core/i18n/index.ts'
+import { getLocaleDescriptor, useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
 import {
@@ -52,7 +52,7 @@ export function ReviewStep({
   const { t } = useI18n()
   const { mode } = useTheme()
 
-  const localeDescriptor = LOCALE_DESCRIPTORS[draft.locale]
+  const localeDescriptor = getLocaleDescriptor(draft.locale)
   const selectedPreset = findInstallerThemePreset(draft.institution.presetId)
   const presetColors =
     selectedPreset !== undefined

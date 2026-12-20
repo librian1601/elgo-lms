@@ -209,7 +209,7 @@ func TestIntegrationAccountProfile(t *testing.T) {
 	}))
 	if updated.FullName != "Selfie Service" || updated.EmailVisibility != generated.EmailVisibility(iam.EmailHidden) ||
 		updated.Profile.City != "Surabaya" || updated.Profile.Country != "ID" || updated.Profile.Timezone != "Asia/Makassar" ||
-		updated.Profile.PreferredLanguage != generated.SiteLocale("en") ||
+		updated.Profile.PreferredLanguage != "en" ||
 		!slices.Equal(updated.Profile.Interests, []string{tag, hobby}) {
 		t.Errorf("updated = %+v", updated)
 	}
@@ -225,7 +225,7 @@ func TestIntegrationAccountProfile(t *testing.T) {
 		t.Errorf("an administrator's field changed: %+v", after)
 	}
 	meAfter := decode[generated.MeResponse](t, it.expect(t, http.StatusOK, meCall(student)))
-	if meAfter.PreferredLanguage == nil || *meAfter.PreferredLanguage != generated.SiteLocale("en") {
+	if meAfter.PreferredLanguage == nil || *meAfter.PreferredLanguage != "en" {
 		t.Errorf("me after profile save preferred_language = %v, want en", meAfter.PreferredLanguage)
 	}
 	mine := decode[generated.UserDetail](t, it.expect(t, http.StatusOK,

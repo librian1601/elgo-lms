@@ -157,7 +157,12 @@ func (c ProfileChanges) normalize(f fieldErrors) ProfileChanges {
 	return c.takeFrom(f.profile(c.applyTo(DefaultProfile())))
 }
 
-func normalizeNewUser(input NewUser) (NewUser, UserProfile, error) {
+func normalizeNewUser(input NewUser) (NewUser, error) {
+	u, _, f := normalizeNewUserFields(input)
+	return u, f.err()
+}
+
+func normalizeNewUserFields(input NewUser) (NewUser, UserProfile, fieldErrors) {
 	f := fieldErrors{}
 	input.Email = f.email(input.Email)
 	input.Username = strings.ToLower(strings.TrimSpace(input.Username))
@@ -177,11 +182,12 @@ func normalizeNewUser(input NewUser) (NewUser, UserProfile, error) {
 	}
 	profile := f.profile(input.Profile.applyTo(DefaultProfile()))
 	input.Interests = f.interests(input.Interests)
-	return input, profile, f.err()
+	return input, profile, f
 }
 
-// normalize checks the fields that change and returns them normalized.
-func (c UserChanges) normalize() (UserChanges, error) {
+// normalize checks the fields that change and returns them normalized along with
+// any field errors collected so callers can merge context-dependent checks.
+func (c UserChanges) normalize() (UserChanges, fieldErrors) {
 	f := fieldErrors{}
 	if c.Email != nil {
 		email := f.email(*c.Email)
@@ -221,7 +227,7 @@ func (c UserChanges) normalize() (UserChanges, error) {
 		interests := f.interests(*c.Interests)
 		c.Interests = &interests
 	}
-	return c, f.err()
+	return c, f
 }
 
 func (s *Service) require(ctx context.Context, actorID uuid.UUID, capability string) error {
@@ -342,10 +348,16 @@ func (s *Service) CreateUser(ctx context.Context, actorID uuid.UUID, input NewUs
 
 // createUser performs no permission checks; callers must.
 func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewUser) (CreatedUser, error) {
-	input, details, err := normalizeNewUser(input)
-	if err != nil {
+	input, details, f := normalizeNewUserFields(input)
+	if input.Profile.PreferredLanguage != nil {
+		if err := s.checkPreferredLanguage(ctx, f, details.PreferredLanguage); err != nil {
+			return CreatedUser{}, err
+		}
+	}
+	if err := f.err(); err != nil {
 		return CreatedUser{}, err
 	}
+	var err error
 	created := CreatedUser{Profile: Profile{Roles: []RoleAssignment{}, Details: details, Interests: input.Interests}}
 	password := input.Password
 	switch {
@@ -443,10 +455,16 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, userID uuid.UUID, cha
 
 // updateUser performs no permission checks; callers must.
 func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes UserChanges) (Profile, error) {
-	changes, err := changes.normalize()
-	if err != nil {
+	changes, f := changes.normalize()
+	if changes.Profile.PreferredLanguage != nil {
+		if err := s.checkPreferredLanguage(ctx, f, *changes.Profile.PreferredLanguage); err != nil {
+			return Profile{}, err
+		}
+	}
+	if err := f.err(); err != nil {
 		return Profile{}, err
 	}
+	var err error
 	var hash string
 	if changes.Password != nil {
 		if hash, err = s.hash(ctx, *changes.Password); err != nil {

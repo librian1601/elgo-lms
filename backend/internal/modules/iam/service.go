@@ -153,6 +153,13 @@ type CohortResolver interface {
 	AddImportedMembers(ctx context.Context, actorID, cohortID uuid.UUID, userIDs []uuid.UUID) error
 }
 
+// LocaleValidator checks whether a locale code is currently active in site
+// settings (built-in id/en or an enabled dynamic language pack) without
+// querying site tables from iam.
+type LocaleValidator interface {
+	IsLocaleEnabled(ctx context.Context, code string) (bool, error)
+}
+
 // The reasons a correct password still does not sign in. They are only given
 // once the password has been checked, so that they reveal nothing to others.
 var (
@@ -183,6 +190,7 @@ type Service struct {
 	// files is nil where pictures are not handled, such as in operator tools.
 	files         Files
 	cohorts       CohortResolver
+	locales       LocaleValidator
 	asyncEnqueuer AsyncImportEnqueuer
 	importBlobs   EphemeralBlobStore
 	importSecret  string
@@ -214,6 +222,37 @@ func NewService(ctx context.Context, store Store, authorizer Authorizer, publish
 // SetCohorts attaches the cohort integration used by CSV bulk user import.
 func (s *Service) SetCohorts(cohorts CohortResolver) {
 	s.cohorts = cohorts
+}
+
+// SetLocaleValidator attaches dynamic active-language validation from the site
+// module. When unset (in isolated unit fixtures), only built-in id and en are
+// accepted.
+func (s *Service) SetLocaleValidator(v LocaleValidator) {
+	s.locales = v
+}
+
+func (s *Service) checkPreferredLanguage(ctx context.Context, f fieldErrors, code string) error {
+	if _, alreadyInvalid := f["preferred_language"]; alreadyInvalid {
+		return nil
+	}
+	if !localeCodePattern.MatchString(code) {
+		f.add("preferred_language", "must be an active site language")
+		return nil
+	}
+	if s.locales == nil {
+		if code != "id" && code != "en" {
+			f.add("preferred_language", "must be id or en")
+		}
+		return nil
+	}
+	enabled, err := s.locales.IsLocaleEnabled(ctx, code)
+	if err != nil {
+		return fmt.Errorf("validate preferred_language: %w", err)
+	}
+	if !enabled {
+		f.add("preferred_language", "must be an active site language")
+	}
+	return nil
 }
 
 // SetPasswordHasherForTest overrides the password hasher for high-volume test

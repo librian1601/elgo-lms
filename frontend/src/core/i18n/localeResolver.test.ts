@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
-import type { MeResponse, SiteSettings } from '../../api/types.ts'
+import type { MeResponse, SiteSettings, SupportedLocale } from '../../api/types.ts'
 import { useAuthStore } from '../auth/authStore.ts'
 import {
   extractCourseIdFromPathname,
@@ -8,17 +8,52 @@ import {
   resolveSiteLocale,
 } from './localeResolver.ts'
 
+const BUILTIN_ID: SupportedLocale = {
+  code: 'id',
+  name: 'Indonesian',
+  native_name: 'Bahasa Indonesia',
+  bcp47: 'id-ID',
+  dir: 'ltr',
+  is_builtin: true,
+  version: 1,
+}
+
+const BUILTIN_EN: SupportedLocale = {
+  code: 'en',
+  name: 'English',
+  native_name: 'English',
+  bcp47: 'en-US',
+  dir: 'ltr',
+  is_builtin: true,
+  version: 1,
+}
+
+const PACK_AR: SupportedLocale = {
+  code: 'ar',
+  name: 'Arabic',
+  native_name: 'العربية',
+  bcp47: 'ar-SA',
+  dir: 'rtl',
+  is_builtin: false,
+  version: 1,
+}
+
 const SITE_ID_DEFAULT: SiteSettings = {
   default_locale: 'id',
-  supported_locales: ['id', 'en'],
+  supported_locales: [BUILTIN_ID, BUILTIN_EN],
 }
 
 const SITE_EN_DEFAULT: SiteSettings = {
   default_locale: 'en',
-  supported_locales: ['id', 'en'],
+  supported_locales: [BUILTIN_ID, BUILTIN_EN],
 }
 
-function makeUser(preferredLanguage?: 'id' | 'en'): MeResponse {
+const SITE_WITH_AR: SiteSettings = {
+  default_locale: 'id',
+  supported_locales: [BUILTIN_ID, BUILTIN_EN, PACK_AR],
+}
+
+function makeUser(preferredLanguage?: string): MeResponse {
   return {
     id: '01900000-0000-7000-8000-000000000040',
     email: 'ani@example.test',
@@ -51,15 +86,15 @@ describe('resolveEffectiveLocale priority order', () => {
     )
     assert.equal(
       resolveEffectiveLocale({
-        courseForceLanguage: 'id',
+        courseForceLanguage: 'ar',
         userPreferredLanguage: 'en',
-        siteSettings: SITE_EN_DEFAULT,
+        siteSettings: SITE_WITH_AR,
       }),
-      'id',
+      'ar',
     )
   })
 
-  it('uses user.preferred_language when course does not force a language', () => {
+  it('uses user.preferred_language (including dynamic packs) when course does not force a language', () => {
     for (const courseForceLanguage of [undefined, null, '']) {
       assert.equal(
         resolveEffectiveLocale({
@@ -72,10 +107,10 @@ describe('resolveEffectiveLocale priority order', () => {
       assert.equal(
         resolveEffectiveLocale({
           courseForceLanguage,
-          userPreferredLanguage: 'id',
-          siteSettings: SITE_EN_DEFAULT,
+          userPreferredLanguage: 'ar',
+          siteSettings: SITE_WITH_AR,
         }),
-        'id',
+        'ar',
       )
     }
   })
@@ -99,18 +134,26 @@ describe('resolveEffectiveLocale priority order', () => {
     )
   })
 
-  it('ignores unsupported or unknown locale values and continues down the chain', () => {
+  it('ignores disabled or unknown dynamic locales and falls back safely down the chain', () => {
     const idOnlySite: SiteSettings = {
       default_locale: 'id',
-      supported_locales: ['id'],
+      supported_locales: [BUILTIN_ID],
     }
     assert.equal(
       resolveEffectiveLocale({
-        courseForceLanguage: 'fr',
+        courseForceLanguage: 'ar', // disabled / absent from SITE_ID_DEFAULT
         userPreferredLanguage: 'en',
         siteSettings: SITE_ID_DEFAULT,
       }),
       'en',
+    )
+    assert.equal(
+      resolveEffectiveLocale({
+        courseForceLanguage: 'ar',
+        userPreferredLanguage: 'ar',
+        siteSettings: SITE_ID_DEFAULT,
+      }),
+      'id',
     )
     assert.equal(
       resolveEffectiveLocale({
@@ -123,7 +166,7 @@ describe('resolveEffectiveLocale priority order', () => {
     assert.equal(
       resolveSiteLocale({
         default_locale: 'en',
-        supported_locales: ['id'],
+        supported_locales: [BUILTIN_ID],
       }),
       'id',
     )
@@ -137,29 +180,22 @@ describe('resolveEffectiveLocale priority order', () => {
       return resolveEffectiveLocale({
         courseForceLanguage,
         userPreferredLanguage,
-        siteSettings: SITE_ID_DEFAULT,
+        siteSettings: SITE_WITH_AR,
       })
     }
 
-    // Guest: uses site default ('id').
     useAuthStore.getState().clearSession()
     assert.equal(readLocale(), 'id')
 
-    // Signed in without saved profile preference: still follows site default ('id').
     useAuthStore.getState().setSession('token-1', 900, makeUser(undefined))
     assert.equal(readLocale(), 'id')
 
-    // User saves preferred_language = 'en' in /account/profile: switches immediately.
-    useAuthStore.getState().setUser(makeUser('en'))
-    assert.equal(readLocale(), 'en')
+    useAuthStore.getState().setUser(makeUser('ar'))
+    assert.equal(readLocale(), 'ar')
 
-    // Entering a course that forces 'id' overrides user preference.
-    assert.equal(readLocale('id'), 'id')
+    assert.equal(readLocale('en'), 'en')
+    assert.equal(readLocale(null), 'ar')
 
-    // Leaving that course returns to user preference ('en').
-    assert.equal(readLocale(null), 'en')
-
-    // Logout clears authStore.user and reverts to site default ('id').
     useAuthStore.getState().clearSession()
     assert.equal(readLocale(), 'id')
   })

@@ -11,7 +11,7 @@ import {
   Select,
 } from '../../../components/ui/index.ts'
 import type { SelectOption } from '../../../components/ui/index.ts'
-import { LOCALE_DESCRIPTORS, useI18n } from '../../../core/i18n/index.ts'
+import { getLocaleDescriptor, useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { countryOptions, timezoneOptions } from '../utils/regions.ts'
 import type { DraftChange, ProfileTextField, UserDraft } from '../utils/userDraft.ts'
@@ -228,13 +228,23 @@ export function PersonalFields({ mode, draft, change, errors }: PersonalFieldsPr
     { value: 'everyone', label: t('userForm.visibilityEveryone') },
     { value: 'hidden', label: t('userForm.visibilityHidden') },
   ]
-  const languages = siteSettings.supported_locales.includes(draft.preferredLanguage)
-    ? siteSettings.supported_locales
-    : [...siteSettings.supported_locales, draft.preferredLanguage]
-  const languageOptions: readonly SelectOption[] = languages.map((code) => ({
-    value: code,
-    label: LOCALE_DESCRIPTORS[code].nativeName,
-  }))
+  const hasSavedPreferred = siteSettings.supported_locales.some(
+    (item) => item.code === draft.preferredLanguage,
+  )
+  const languageOptions: readonly SelectOption[] = [
+    ...siteSettings.supported_locales.map((item) => ({
+      value: item.code,
+      label: `${item.native_name} (${item.code})`,
+    })),
+    ...(!hasSavedPreferred && draft.preferredLanguage !== ''
+      ? [
+          {
+            value: draft.preferredLanguage,
+            label: `${getLocaleDescriptor(draft.preferredLanguage, siteSettings).nativeName} (${draft.preferredLanguage})`,
+          },
+        ]
+      : []),
+  ]
 
   return (
     <>

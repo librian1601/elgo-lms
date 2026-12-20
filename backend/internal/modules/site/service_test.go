@@ -448,22 +448,17 @@ func TestGetSiteSettingsHandler(t *testing.T) {
 	if etag != Default().ETag() || rec.Header().Get("Cache-Control") != cacheControl {
 		t.Errorf("headers = %v", rec.Header())
 	}
-	var body map[string]json.RawMessage
-	if err = json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+	var parsed generated.SiteSettings
+	if err = json.Unmarshal(rec.Body.Bytes(), &parsed); err != nil {
 		t.Fatalf("decode %s: %v", rec.Body, err)
 	}
-	// updated_at is omitted while the defaults are in effect.
-	want := map[string]string{
-		"default_locale":    `"id"`,
-		"supported_locales": `["id","en"]`,
+	if parsed.DefaultLocale != "id" || parsed.UpdatedAt != nil {
+		t.Errorf("parsed = %+v, want default_locale=id and nil updated_at", parsed)
 	}
-	if len(body) != len(want) {
-		t.Errorf("body = %s, want only %v", rec.Body, want)
-	}
-	for key, value := range want {
-		if string(body[key]) != value {
-			t.Errorf("%s = %s, want %s", key, body[key], value)
-		}
+	if parsed.SupportedLocales == nil || len(*parsed.SupportedLocales) != 2 ||
+		(*parsed.SupportedLocales)[0].Code != "id" || (*parsed.SupportedLocales)[1].Code != "en" ||
+		!(*parsed.SupportedLocales)[0].IsBuiltin || !(*parsed.SupportedLocales)[1].IsBuiltin {
+		t.Errorf("supported_locales = %+v, want built-in [id en]", parsed.SupportedLocales)
 	}
 
 	for _, header := range []string{etag, "W/" + etag, `"stale", ` + etag, "*"} {
@@ -487,7 +482,7 @@ func TestUpdateSiteSettingsHandler(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	h := NewHandler(f.service)
-	body := &generated.UpdateSiteSettingsRequest{DefaultLocale: generated.En}
+	body := &generated.UpdateSiteSettingsRequest{DefaultLocale: "en"}
 
 	if _, err := h.UpdateSiteSettings(t.Context(), generated.UpdateSiteSettingsRequestObject{Body: body}); !errors.Is(err, apperr.ErrUnauthorized) {
 		t.Errorf("anonymous update = %v, want ErrUnauthorized", err)
@@ -505,7 +500,7 @@ func TestUpdateSiteSettingsHandler(t *testing.T) {
 	if !isOK {
 		t.Fatalf("response = %T", response)
 	}
-	if updated.Body.DefaultLocale != generated.En ||
+	if updated.Body.DefaultLocale != "en" ||
 		updated.Body.UpdatedAt == nil || updated.Body.SupportedLocales == nil || len(*updated.Body.SupportedLocales) != 2 {
 		t.Errorf("body = %+v", updated.Body)
 	}

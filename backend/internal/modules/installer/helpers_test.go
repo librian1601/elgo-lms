@@ -112,7 +112,7 @@ func ptr[T any](v T) *T { return &v }
 func validPayload(t *testing.T) installapi.InstallCompletePayload {
 	t.Helper()
 	return installapi.InstallCompletePayload{
-		Locale: installapi.En,
+		Locale: "en",
 		Database: installapi.InstallDatabaseSettings{
 			Host: ptr("127.0.0.1"), Port: ptr(1), Database: ptr("elgo"), User: ptr("installer"),
 			Password: ptr("p@ss/word?#"), SslMode: ptr(installapi.Disable),

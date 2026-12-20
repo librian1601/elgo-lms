@@ -100,8 +100,9 @@ func assertSite(t *testing.T, step string, r reply, locale generated.SiteLocale)
 	if got.DefaultLocale != locale {
 		t.Fatalf("%s: default_locale = %s, want %s", step, got.DefaultLocale, locale)
 	}
-	if got.SupportedLocales == nil || !slices.Equal(*got.SupportedLocales, []generated.SiteLocale{generated.Id, generated.En}) {
-		t.Fatalf("%s: supported_locales = %v, want [id en]", step, got.SupportedLocales)
+	if got.SupportedLocales == nil || len(*got.SupportedLocales) < 2 ||
+		(*got.SupportedLocales)[0].Code != "id" || (*got.SupportedLocales)[1].Code != "en" {
+		t.Fatalf("%s: supported_locales = %+v, want built-in [id en]", step, got.SupportedLocales)
 	}
 	if bytes.Contains(r.body, []byte(legacyOverrideKey)) {
 		t.Fatalf("%s: body still carries %s: %s", step, legacyOverrideKey, r.body)
@@ -155,7 +156,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 
 	// 1. Anonymous visitors get the built-in defaults, with a validator.
 	defaultReply := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: sitePath})
-	defaults := assertSite(t, "defaults", defaultReply, generated.Id)
+	defaults := assertSite(t, "defaults", defaultReply, "id")
 	if defaults.UpdatedAt != nil || bytes.Contains(defaultReply.body, []byte("updated_at")) {
 		t.Errorf("defaults carry updated_at: %s", defaultReply.body)
 	}
@@ -172,7 +173,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 	}
 
 	// 2. Only system:manage may change the settings.
-	english := generated.UpdateSiteSettingsRequest{DefaultLocale: generated.En}
+	english := generated.UpdateSiteSettingsRequest{DefaultLocale: "en"}
 	it.expect(t, http.StatusUnauthorized, call{method: http.MethodPut, path: sitePath, body: english})
 	for _, nonAdmin := range []member{teacher, student} {
 		it.expect(t, http.StatusForbidden, call{method: http.MethodPut, path: sitePath, token: nonAdmin.token, body: english})
@@ -184,7 +185,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 
 	// 3. The admin switches the whole site to English.
 	savedReply := it.expect(t, http.StatusOK, call{method: http.MethodPut, path: sitePath, token: admin.token, body: english})
-	saved := assertSite(t, "saved", savedReply, generated.En)
+	saved := assertSite(t, "saved", savedReply, "en")
 	if saved.UpdatedAt == nil {
 		t.Fatal("saved settings have no updated_at")
 	}
@@ -205,7 +206,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 	if stale.status != http.StatusOK || stale.header.Get("ETag") != savedETag {
 		t.Fatalf("GET with the stale ETag = %d (ETag %q), want 200 with %q", stale.status, stale.header.Get("ETag"), savedETag)
 	}
-	assertSite(t, "after saving", stale, generated.En)
+	assertSite(t, "after saving", stale, "en")
 	fresh := it.getWithHeaders(t, sitePath, map[string]string{"If-None-Match": `W/"other", ` + savedETag})
 	if fresh.status != http.StatusNotModified {
 		t.Fatalf("GET with the saved ETag = %d, want 304", fresh.status)
@@ -215,15 +216,15 @@ func TestIntegrationSiteSettings(t *testing.T) {
 		t.Fatalf("flush %s: %v", site.CacheKey, err)
 	}
 	fromDB := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: sitePath})
-	assertSite(t, "from PostgreSQL", fromDB, generated.En)
+	assertSite(t, "from PostgreSQL", fromDB, "en")
 	if fromDB.header.Get("ETag") != savedETag {
 		t.Errorf("ETag from PostgreSQL = %q, want %q", fromDB.header.Get("ETag"), savedETag)
 	}
 
 	// 5. Saving again updates the existing row.
-	indonesian := generated.UpdateSiteSettingsRequest{DefaultLocale: generated.Id}
+	indonesian := generated.UpdateSiteSettingsRequest{DefaultLocale: "id"}
 	resavedReply := it.expect(t, http.StatusOK, call{method: http.MethodPut, path: sitePath, token: admin.token, body: indonesian})
-	assertSite(t, "saved again", resavedReply, generated.Id)
+	assertSite(t, "saved again", resavedReply, "id")
 	resavedETag := resavedReply.header.Get("ETag")
 	// The values equal the defaults, but updated_at tells them apart.
 	if resavedETag == savedETag || resavedETag == defaultETag {
@@ -240,7 +241,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 	for _, locale := range []string{"fr", "ar", "EN", "en-US", " en", ""} {
 		refused := it.expect(t, http.StatusBadRequest, call{
 			method: http.MethodPut, path: sitePath, token: admin.token,
-			body: generated.UpdateSiteSettingsRequest{DefaultLocale: generated.SiteLocale(locale)},
+			body: generated.UpdateSiteSettingsRequest{DefaultLocale: locale},
 		})
 		problem := decode[generated.ProblemDetail](t, refused)
 		if problem.Details == nil || (*problem.Details)["default_locale"] == "" {
@@ -271,7 +272,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 		t.Fatalf("flush %s: %v", site.CacheKey, err)
 	}
 	legacyRow := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: sitePath})
-	assertSite(t, "legacy row", legacyRow, generated.En)
+	assertSite(t, "legacy row", legacyRow, "en")
 
 	cachedRaw, err := it.redis.Get(t.Context(), site.CacheKey).Bytes()
 	if err != nil {
@@ -293,7 +294,7 @@ func TestIntegrationSiteSettings(t *testing.T) {
 		t.Fatalf("store a legacy cache entry: %v", err)
 	}
 	legacyCached := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: sitePath})
-	assertSite(t, "legacy cache entry", legacyCached, generated.En)
+	assertSite(t, "legacy cache entry", legacyCached, "en")
 	if legacyCached.header.Get("ETag") != legacyRow.header.Get("ETag") {
 		t.Errorf("ETag from the legacy cache entry = %q, want %q", legacyCached.header.Get("ETag"), legacyRow.header.Get("ETag"))
 	}

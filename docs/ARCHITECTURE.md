@@ -20,7 +20,7 @@ In production, `make build-release` (and the multi-stage non-root [`Dockerfile`]
 │  │   • Probes: /healthz (liveness), /readyz (readiness + draining),       │  │
 │  │             optional /metrics (Prometheus 0.0.4)                       │  │
 │  │   • Setup Mode: Web Installer (/api/v1/install/*)                      │  │
-│  │   • Live Mode:  REST API (185 protected routes), Signed Downloads,     │  │
+│  │   • Live Mode:  REST API (189 protected routes), Signed Downloads,     │  │
 │  │                 Namespace-Isolated WebSocket Hub                       │  │
 │  │                 (quiz | forum | proctor)                               │  │
 │  └───────────────────────────────────┬────────────────────────────────────┘  │
@@ -37,7 +37,7 @@ In production, `make build-release` (and the multi-stage non-root [`Dockerfile`]
 │         [platform/worker]               [platform/sanitize & imagecheck]     │
 └─────────────────────┼─────────────────────────────┼──────────────────────────┘
                       ▼                             ▼
-        [Redis 7+ (Cache, Streams,        [PostgreSQL 16+ (21 migrations)
+        [Redis 7+ (Cache, Streams,        [PostgreSQL 16+ (23 migrations)
     Rate Limit, Pub/Sub, Presence,        & Local Disk / S3-Compatible]
            Cluster Heartbeats)]
 ```
@@ -52,7 +52,7 @@ In production, `make build-release` (and the multi-stage non-root [`Dockerfile`]
    - Generates a cryptographically random one-time **Setup Token** (or honors `ELGO_SETUP_TOKEN`) and prints it to stdout/logs.
    - Serves only `/api/v1/install/*` (plus the embedded SPA). All other `/api/v1/*` routes return `503 setup_required`, routing visitors directly to `/install`. `/healthz` answers `200 alive`; `/readyz` answers `503 setup_required`.
 2. **Installation & Live Hand-Over (`POST /api/v1/install/complete`)**:
-   - Probes PostgreSQL, Redis, and the chosen storage driver, runs all **21 embedded `goose` SQL migrations** (`backend/sql/migrations/embed.go`), seeds the primary System Administrator (`admin`), site locale, institution branding, and theme preset, writes `elgo.yaml` (`0600`), and atomically swaps into **Live Mode** with zero restart.
+   - Probes PostgreSQL, Redis, and the chosen storage driver, runs all **23 embedded `goose` SQL migrations** (`backend/sql/migrations/embed.go`), seeds the primary System Administrator (`admin`), site locale, institution branding, and theme preset, writes `elgo.yaml` (`0600`), and atomically swaps into **Live Mode** with zero restart.
 3. **Environment-Only Live Mode & Dedicated Migration CLI (Kubernetes Ready)**:
    - Setting `DATABASE_URL`, `REDIS_URL`/`REDIS_ADDR`, and `JWT_SECRET` via environment variables (`ConfigMap` / `Secret`) boots straight into **Live Mode** without requiring or writing a local `elgo.yaml` (`readOnlyRootFilesystem: true`).
    - `elgo-lms migrate up` and `elgo-lms migrate status` run embedded migrations under a PostgreSQL session lock (`lock.NewPostgresSessionLocker`) from a Kubernetes `Job` or `InitContainer`, while `AUTO_MIGRATE=false` (the default) prevents concurrently starting replicas from racing migrations.
@@ -76,7 +76,7 @@ All HTTP endpoints and payload schemas are defined in [`api/openapi.yaml`](../ap
 Generated directories are never edited by hand.
 
 ### Default-Deny Route Protection
-`backend/internal/api/server.go` registers an explicit `routeAccess` map for public (`AccessPublic`), optional-auth (`AccessOptional`, such as catalog listings, public course media/images, and published portal announcements/agenda), and session-only (`AccessSession`, for forced password changes) endpoints. Every other API route requires a valid Bearer access token by default—**185 protected routes**, continuously verified by `TestRoutesRequireAuthentication` in `backend/internal/api/server_test.go`. Operational root paths (`/healthz`, `/readyz`, `/metrics`) bypass the SPA fallback in `backend/internal/webui/spa.go`.
+`backend/internal/api/server.go` registers an explicit `routeAccess` map for public (`AccessPublic`), optional-auth (`AccessOptional`, such as catalog listings, public course media/images, dynamic language bundles, and published portal announcements/agenda), and session-only (`AccessSession`, for forced password changes) endpoints. Every other API route requires a valid Bearer access token by default—**189 protected routes**, continuously verified by `TestRoutesRequireAuthentication` in `backend/internal/api/server_test.go`. Operational root paths (`/healthz`, `/readyz`, `/metrics`) bypass the SPA fallback in `backend/internal/webui/spa.go`.
 
 ---
 
@@ -98,7 +98,7 @@ The monolith is organized into **15 domain modules** under `backend/internal/mod
 | `completion` | `completion.sql` | Per-activity completion rules (`none`, `manual`, `auto` with view/submit/grade + `min_grade_percent`), prerequisite DAGs (`activity_prerequisites`) with transitive anti-cycle validation (`409 prerequisite_cycle`), backend access guard (`403 prerequisite_not_met` for learners; staff bypass), idempotent post-commit `eventbus` evaluation, course progress summaries, and teacher completion reports. |
 | `gradebook` | `gradebook.sql` | Weighted grade categories, grade items synced from assignments/quizzes, student grade breakdowns, teacher grade matrix, and formula-safe CSV export. |
 | `theme` | `theme.sql` | Institution name/tagline, safe raster logo upload, curated palettes, typography and border-radius presets, and public theme payload. |
-| `site` | `site.sql` | Site-wide administrative settings (active portal locale `id` / `en`) and dynamic public home-page portal content (`portal_announcements`, `portal_agenda_items`). |
+| `site` | `site.sql` | Site-wide administrative settings (`default_locale`, active `supported_locales`), **Dynamic Language Packs** (`language_packs` with BCP-47 validation, auto-RTL detection, `replace`/`merge` JSON imports, Redis-cached ETag bundles), and dynamic public home-page portal content (`portal_announcements`, `portal_agenda_items`). |
 | `installer` | `installer.sql` | Setup Mode token verification, PostgreSQL/Redis/Storage live probes, installation orchestration, atomic `elgo.yaml` writer, and embedded `goose` migration runner (`MigrateUp`, `MigrationStatus`). |
 | `system` | `health.sql` | Public `/api/v1/health`, Kubernetes probes (`/healthz`, `/readyz` with draining state), optional Prometheus `/metrics`, Redis multi-node cluster heartbeats (`elgo:cluster:nodes:<node_id>`), and `GET /api/v1/admin/cluster` (`system:manage`) serving read-only cluster topology and HA readiness audits. |
 
@@ -110,6 +110,7 @@ The monolith is organized into **15 domain modules** under `backend/internal/mod
   - **Course Groups & `group_mode` Enforcement:** `course` owns groups and exposes `ListUserGroupIDs` and `ListGroupMemberIDs` through `api.CourseGroups`, consumed by `forum`, `gradebook`, `attendance`, `assignment`, and `quiz` (results filter); none of them reads `course_group_members`. Every staff list (participants, forum discussions, gradebook matrix and CSV export, attendance roll-call, summary and CSV export, assignment submissions) accepts `?group_id=`, and a group of another course is `400`. With `group_mode = separate`, participants without `course:enroll_manage` see only participants who share a group with them, and forum learners see discussions for everyone plus those of their own groups (`403` on any other group's discussion, read or reply). With `visible`, learners read every group's discussions but reply only within their own; learners must start discussions in one of their groups (`403 group_membership_required` without one). Groups are soft-deleted, so `forum_threads.group_id` keeps pointing at a deleted group, whose discussions stay visible to staff only.
   - **Activity Prerequisite Guard:** `completion.Service` implements `activity.PrerequisiteGuard`, blocking learner access (`403 prerequisite_not_met` with unmet prerequisite details) when course completion tracking is enabled and prerequisite activities remain incomplete, while permitting staff holding `activity:manage`.
   - **Section Deletion Guardrail (`DeleteSection`):** Before deleting a section, `course` invokes `api.SectionRecords.HasStudentRecords` inside its own transaction so `assignment`, `quiz`, `forum`, `choice`, and `attendance` each inspect only their own tables (`409 section_has_student_records`).
+  - **Dynamic Locale Validation (`LocaleValidator`):** `site.Service` exposes `IsLocaleEnabled` via narrow `LocaleValidator` interfaces wired into `iam` (`user_profiles.preferred_language`) and `course` (`courses.force_language`), validating built-in (`id`, `en`) and active custom language packs with zero cross-module SQL joins while allowing disabled/deleted packs to fall back cleanly to `site.default_locale` at runtime.
   - **Orphan Storage Key Reporting:** Modules holding storage objects (`iam`, `course`, `activity`, `assignment`, `theme`) implement `worker.KeyReporter` so scheduled orphan cleanup never performs cross-module SQL joins.
 - **Post-commit `eventbus` orchestration:** Side effects across modules are published to `platform/eventbus` strictly **after** the owning database transaction commits (driving Cohort Sync enrolments, Gradebook syncs, Forum realtime fanout, Activity Completion automatic evaluation, and Proctor action audit events).
 
@@ -145,7 +146,7 @@ The monolith is organized into **15 domain modules** under `backend/internal/mod
 | `realtime/` | `coder/websocket` hub with ticketed upgrades, room subscriptions, Redis Pub/Sub cross-instance fanout, authoritative timer heartbeats, immediate slow-consumer teardown, O(1) per-namespace connection metrics, and **per-namespace per-user connection quotas** (`quiz`, `forum`, `proctor`). |
 | `eventbus/` | In-process typed event dispatcher decoupling cross-module side effects after transaction commit. |
 | `storage/` | Unified `Store` abstraction with Local disk (HMAC-signed URLs) and S3-compatible (AWS SDK v2 SigV4 presigned URLs), `Lister` for orphan cleanup, full `Probe` for Setup Mode, and lightweight `HealthChecker` (`Stat` / `HeadBucket`) for `/readyz`. |
-| `sanitize/` & `imagecheck/` | Strict `bluemonday` HTML allowlist sanitizer (permitting only `/api/v1/course-media/<uuid>.(png|jpg|webp)` images) and magic-byte raster image validator for logos, avatars, course covers, and inline course media. |
+| `sanitize/` & `imagecheck/` | Strict `bluemonday` HTML allowlist sanitizer (permitting only `/api/v1/course-media/<uuid>.(png|jpg|webp)` images) and magic-byte raster image validator with pure-Go EXIF/GPS metadata stripping for logos, avatars, course covers, and inline course media. |
 | `apperr/` & `authctx/` | Canonical domain error types and request-scoped authenticated principal helpers. |
 
 ---
@@ -191,13 +192,18 @@ Forum views connect to `/api/v1/ws/forums/{id}` with bounded exponential backoff
 The frontend is a strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`) React SPA structured by responsibility:
 
 - `api/` — HTTP client wrapper (`apiRequest`, `apiDownload`), TanStack Query client, and generated OpenAPI types (`generated/schema.d.ts`).
-- `core/` — Cross-cutting infrastructure: `auth/` (in-memory access token & HttpOnly refresh session), `editmode/` (Global Edit Mode), `i18n/` (full `id` / `en` dictionaries), `plugins/` (`ExtensionSlot`), `router/` (`AppRouter`, `ProtectedRoute`, `RequireCapability`, password-change gate), `setup/` (`SetupModeGuard`), `theme/` (`ThemeProvider`), `ui/`, and `widgets/`.
+- `core/` — Cross-cutting infrastructure: `auth/` (in-memory access token & HttpOnly refresh session), `editmode/` (Global Edit Mode), `i18n/` (built-in `id` + lazy `en` + dynamic language pack loader, auto-sync JSON export & `{placeholder}` validator), `plugins/` (`ExtensionSlot`), `router/` (`AppRouter`, `ProtectedRoute`, `RequireCapability`, password-change gate), `setup/` (`SetupModeGuard`), `theme/` (`ThemeProvider`), `ui/`, and `widgets/`.
 - `components/` — Reusable semantic UI primitives (`components/ui/`, including `SafeContent`), lazy-loaded rich-text editor (`components/editor/`), and layout shells (`AppShell`, `TopNavBar`, `FormPageLayout`, `BrandLogo`).
-- `features/` — Domain slices (`activities`, `admin` including `cluster/`, `cohorts`, `completion`, `courses`, `gradebook`, `iam`, `installer`, `portal`, `quizzes` including `proctoring/`, `theme`), each owning its queries, runtime guards, pure logic tests, and lazy-loaded route pages.
+- `features/` — Domain slices (`activities`, `admin` including `cluster/` and `languages/`, `cohorts`, `completion`, `courses`, `gradebook`, `iam`, `installer`, `portal`, `quizzes` including `proctoring/`, `theme`), each owning its queries, runtime guards, pure logic tests, and lazy-loaded route pages.
 - `styles/tokens.css` — Single source of truth for Light and Dark semantic CSS custom properties (`--color-*`, `--radius-*`, `--font-*`).
 
+### Dynamic Language Packs & Runtime i18n (migration v23)
+- **Database & Multi-Node Cache:** Custom UI translations live in PostgreSQL (`language_packs` with strict lowercase BCP-47 `code` PK, `name`, `native_name`, `bcp47`, `dir` (`ltr`/`rtl` with auto-RTL for `ar`/`he`/`fa`/`ur`), `is_enabled`, flat string `messages JSONB` capped at 2 MiB / 10,000 keys, `key_count`, and monotonic `version`). `user_profiles.preferred_language` and `courses.force_language` enforce lowercase BCP-47 syntax at the DB layer and active-locale membership via `LocaleValidator` at the service layer.
+- **ETag Bundles & Cluster Invalidation:** `GET /api/v1/site` returns active `supported_locales` metadata cached in Redis (`site:settings:v2`) with strong `ETag` / `304 Not Modified`. `GET /api/v1/languages/{code}/bundle` serves enabled custom packs publicly via Redis (`site:lang:bundle:v1:<code>`) with `ETag` / `If-None-Match` (`304`) and also permits `system:manage` administrators to export disabled packs (`Cache-Control: private, no-store`). Admin mutations (`PUT` replace/atomic merge, `PATCH` metadata/toggle, `DELETE`) immediately invalidate both Redis keys across Standalone, Load Balancer, and Kubernetes replicas, while rejecting disabling/deleting the active `site.default_locale` with `409 Conflict`.
+- **Zero-Rebuild AI Translation Workflow & Client Resolution:** `I18nProvider` resolves UI language deterministically (`course.force_language` → `user.preferred_language` → `site.default_locale`), loads custom packs on demand per `code@version` with `activeDictionary[key] ?? idMessages[key]` fallback, and synchronizes `<html lang dir>` and `Intl` formatting (`bcp47`). Lazy-loaded `/admin/languages` and `/admin/languages/import` auto-sync full JSON templates and missing-key deltas directly from the active code catalog and verify `{placeholder}` parity before import.
+
 ### Cross-Cutting Authoring, Privacy & Security Controls
-- **Code Splitting & Bundle Hygiene:** Heavy views (`RichTextEditorImpl`, `/admin/*` including `SystemHealthPage`, `QuizProctoringPage`, `QuestionImportPage`, `QuestionExportPage`, `CompletionReportPanel`, `ExamRunnerPage`, and all activity viewers) load in dedicated lazy chunks, keeping the main `index-*.js` entry bundle well below 500 kB (~106 kB).
+- **Code Splitting & Bundle Hygiene:** Heavy views (`RichTextEditorImpl`, `/admin/*` including `SystemHealthPage`, `LanguagesPage`, `LanguageImportPage`, `QuizProctoringPage`, `QuestionImportPage`, `QuestionExportPage`, `CompletionReportPanel`, `ExamRunnerPage`, and all activity viewers) load in dedicated lazy chunks, keeping the main `index-*.js` entry bundle well below 500 kB (~107 kB).
 - **Defense-in-Depth HTML Sanitization:** Authored and imported HTML is sanitized on write via `platform/sanitize` (`bluemonday`) and sanitized again on render via `SafeContent` (`DOMPurify`).
 - **Privacy & Compliance:** `force_password_change` API + SPA gating, `email_visibility` projection across all user lists and proctoring views, OWASP CSV formula-injection neutralization across all exports, and strict zero-token browser storage policy.
 
@@ -206,4 +212,4 @@ The frontend is a strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: 
 ## 9. Extensibility & Database Conventions
 
 - **Semantic Theming & Extension Slots:** All UI components consume semantic CSS tokens from `tokens.css` and expose `<ExtensionSlot name="..." context={...} />` at major layout anchors.
-- **Database Conventions:** UUIDv7 primary keys, UTC `TIMESTAMPTZ` timestamps, `metadata JSONB NOT NULL DEFAULT '{}'` on core entity tables, and **22 forward/backward SQL migrations** (`00001_init_iam.sql` through `00022_quiz_authoring_enhancements.sql`) in `backend/sql/migrations/` managed by `goose` and embedded in the release binary. See [DEPLOYMENT.md](./DEPLOYMENT.md) for single-server, Load Balancer, and Kubernetes deployment procedures.
+- **Database Conventions:** UUIDv7 primary keys, UTC `TIMESTAMPTZ` timestamps, `metadata JSONB NOT NULL DEFAULT '{}'` on core entity tables, and **23 forward/backward SQL migrations** (`00001_init_iam.sql` through `00023_language_packs.sql`) in `backend/sql/migrations/` managed by `goose` and embedded in the release binary. See [DEPLOYMENT.md](./DEPLOYMENT.md) for single-server, Load Balancer, and Kubernetes deployment procedures.

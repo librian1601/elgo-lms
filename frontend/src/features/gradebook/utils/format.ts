@@ -15,8 +15,8 @@ function resolveLocale(locale?: SiteLocale): SiteLocale {
   if (locale !== undefined) {
     return locale
   }
-  if (typeof document !== 'undefined' && document.documentElement.lang === 'en') {
-    return 'en'
+  if (typeof document !== 'undefined' && document.documentElement.lang.trim() !== '') {
+    return document.documentElement.lang.trim()
   }
   return 'id'
 }
@@ -33,29 +33,59 @@ export function getSourceLabel(source: GradeSourceType, t: I18nContextValue['t']
 }
 
 /** Final grades and percentages always show two decimals, so columns align. */
-const PERCENT_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
-  id: new Intl.NumberFormat('id-ID', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }),
-  en: new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }),
-}
+const PERCENT_FORMATTERS = new Map<string, Intl.NumberFormat>()
 
 /** Weights read best without trailing zeros: 60, 12,5. */
-const WEIGHT_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
-  id: new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }),
-  en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }),
+const WEIGHT_FORMATTERS = new Map<string, Intl.NumberFormat>()
+
+function toIntlLocale(locale: SiteLocale): string {
+  if (locale === 'id') {
+    return 'id-ID'
+  }
+  if (locale === 'en') {
+    return 'en-US'
+  }
+  return locale
+}
+
+function getPercentFormatter(locale: SiteLocale): Intl.NumberFormat {
+  const tag = toIntlLocale(locale)
+  let formatter = PERCENT_FORMATTERS.get(tag)
+  if (formatter === undefined) {
+    const options: Intl.NumberFormatOptions = {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }
+    try {
+      formatter = new Intl.NumberFormat(tag, options)
+    } catch {
+      formatter = new Intl.NumberFormat('id-ID', options)
+    }
+    PERCENT_FORMATTERS.set(tag, formatter)
+  }
+  return formatter
+}
+
+function getWeightFormatter(locale: SiteLocale): Intl.NumberFormat {
+  const tag = toIntlLocale(locale)
+  let formatter = WEIGHT_FORMATTERS.get(tag)
+  if (formatter === undefined) {
+    try {
+      formatter = new Intl.NumberFormat(tag, { maximumFractionDigits: 2 })
+    } catch {
+      formatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
+    }
+    WEIGHT_FORMATTERS.set(tag, formatter)
+  }
+  return formatter
 }
 
 export function formatPercent(value: number, locale?: SiteLocale): string {
-  return PERCENT_FORMATTERS[resolveLocale(locale)].format(value)
+  return getPercentFormatter(resolveLocale(locale)).format(value)
 }
 
 export function formatWeight(value: number, locale?: SiteLocale): string {
-  return WEIGHT_FORMATTERS[resolveLocale(locale)].format(value)
+  return getWeightFormatter(resolveLocale(locale)).format(value)
 }
 
 /** A number with at most two decimals, as the server stores them. */

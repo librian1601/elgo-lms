@@ -33,11 +33,20 @@ export function getCourseStatusMeta(
   status: CourseStatus,
   locale: SiteLocale = 'id',
 ): { readonly label: string; readonly tone: StatusTone } {
-  const labels: Readonly<Record<SiteLocale, Readonly<Record<CourseStatus, string>>>> = {
-    id: { draft: 'Draf', published: 'Terbit', archived: 'Arsip' },
-    en: { draft: 'Draft', published: 'Published', archived: 'Archived' },
+  const idLabels: Readonly<Record<CourseStatus, string>> = {
+    draft: 'Draf',
+    published: 'Terbit',
+    archived: 'Arsip',
   }
-  return { label: labels[locale][status], tone: COURSE_STATUS[status].tone }
+  const enLabels: Readonly<Record<CourseStatus, string>> = {
+    draft: 'Draft',
+    published: 'Published',
+    archived: 'Archived',
+  }
+  return {
+    label: locale === 'en' ? enLabels[status] : idLabels[status],
+    tone: COURSE_STATUS[status].tone,
+  }
 }
 
 export function getVisibilityLabel(visibility: CourseVisibility, locale: SiteLocale = 'id'): string {
@@ -81,14 +90,30 @@ export function isEnrollmentStatus(value: string): value is EnrollmentStatus {
   return Object.hasOwn(ENROLLMENT_STATUS, value)
 }
 
-const DATE_FORMATTERS: Readonly<Record<SiteLocale, Intl.DateTimeFormat>> = {
-  id: new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
-  en: new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }),
+const DATE_FORMATTERS = new Map<string, Intl.DateTimeFormat>()
+
+function getDateFormatter(locale: SiteLocale): Intl.DateTimeFormat {
+  const tag = locale === 'id' ? 'id-ID' : locale === 'en' ? 'en-US' : locale
+  let formatter = DATE_FORMATTERS.get(tag)
+  if (formatter === undefined) {
+    const options: Intl.DateTimeFormatOptions = {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }
+    try {
+      formatter = new Intl.DateTimeFormat(tag, options)
+    } catch {
+      formatter = new Intl.DateTimeFormat('id-ID', options)
+    }
+    DATE_FORMATTERS.set(tag, formatter)
+  }
+  return formatter
 }
 
 export function formatDate(timestamp: string, locale: SiteLocale = 'id'): string {
   const parsed = new Date(timestamp)
-  return Number.isNaN(parsed.getTime()) ? timestamp : DATE_FORMATTERS[locale].format(parsed)
+  return Number.isNaN(parsed.getTime()) ? timestamp : getDateFormatter(locale).format(parsed)
 }
 
 export interface FormError {
@@ -195,6 +220,9 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be an ISO 3166-1 alpha-2 country code': 'Pilih negara dari daftar.',
   'must be an IANA time zone such as Asia/Jakarta, or UTC': 'Pilih zona waktu dari daftar.',
   'must be id or en': 'Pilih bahasa dari daftar.',
+  'must be an active site language': 'Pilih bahasa aktif dari daftar.',
+  'must be an enabled language code': 'Pilih bahasa aktif dari daftar.',
+  'must be a valid language code': 'Format kode bahasa tidak valid.',
   'each interest must be one line of at most 50 characters':
     'Setiap minat berisi satu baris, maksimal 50 karakter.',
   'must list at most 50 interests': 'Maksimal 50 minat.',
@@ -212,6 +240,7 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be collapsed or invisible': 'Pilih tampilan bagian tersembunyi.',
   'must be all_sections or one_section_per_page': 'Pilih tata letak bagian kelas.',
   'must be empty, id or en': 'Pilih bahasa yang didukung atau biarkan mengikuti situs.',
+  'must be empty or an enabled language code': 'Pilih bahasa aktif yang tersedia atau biarkan mengikuti situs.',
   'must be between 0 and 10': 'Isi bilangan bulat antara 0 sampai 10.',
   'must be none, separate or visible': 'Pilih mode grup yang tersedia.',
   'each tag must be one line of at most 50 characters':
@@ -298,6 +327,9 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be an ISO 3166-1 alpha-2 country code': 'Choose a country from the list.',
   'must be an IANA time zone such as Asia/Jakarta, or UTC': 'Choose a time zone from the list.',
   'must be id or en': 'Choose a language from the list.',
+  'must be an active site language': 'Choose an active language from the list.',
+  'must be an enabled language code': 'Choose an active language from the list.',
+  'must be a valid language code': 'Enter a valid language code.',
   'each interest must be one line of at most 50 characters':
     'Each interest is one line of at most 50 characters.',
   'must list at most 50 interests': 'At most 50 interests.',
@@ -315,6 +347,7 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be collapsed or invisible': 'Choose how hidden sections are displayed.',
   'must be all_sections or one_section_per_page': 'Choose a valid course layout.',
   'must be empty, id or en': 'Choose a supported language or leave it unforced.',
+  'must be empty or an enabled language code': 'Choose an active language or leave it unforced.',
   'must be between 0 and 10': 'Enter a whole number between 0 and 10.',
   'must be none, separate or visible': 'Choose a valid group mode.',
   'each tag must be one line of at most 50 characters':

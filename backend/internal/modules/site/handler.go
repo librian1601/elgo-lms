@@ -65,12 +65,24 @@ func (h *Handler) UpdateSiteSettings(ctx context.Context, request generated.Upda
 }
 
 func toResponse(settings Settings) generated.SiteSettings {
-	locales := make([]generated.SiteLocale, len(supportedLocales))
-	for i, l := range supportedLocales {
-		locales[i] = generated.SiteLocale(l)
+	src := settings.SupportedLocales
+	if len(src) == 0 {
+		src = BuiltinLocales()
+	}
+	locales := make([]generated.SupportedLocale, len(src))
+	for i, l := range src {
+		locales[i] = generated.SupportedLocale{
+			Code:       string(l.Code),
+			Name:       l.Name,
+			NativeName: l.NativeName,
+			Bcp47:      l.BCP47,
+			Dir:        generated.TextDirection(l.Dir),
+			IsBuiltin:  l.IsBuiltin,
+			Version:    l.Version,
+		}
 	}
 	return generated.SiteSettings{
-		DefaultLocale:    generated.SiteLocale(settings.DefaultLocale),
+		DefaultLocale:    string(settings.DefaultLocale),
 		SupportedLocales: &locales,
 		UpdatedAt:        settings.UpdatedAt,
 	}

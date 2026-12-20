@@ -33,6 +33,8 @@ const (
 var (
 	// Usernames cannot contain '@', so a login is never ambiguous with an email.
 	usernamePattern = regexp.MustCompile(`^[a-z0-9._-]{3,64}$`)
+	// localeCodePattern matches strict lowercase BCP-47 UI locale codes.
+	localeCodePattern = regexp.MustCompile(`^[a-z]{2,3}(-[a-z0-9]{2,4})?$`)
 	// emptyHTML matches what an editor sends for an empty description.
 	emptyHTML = regexp.MustCompile(`^(?:\s|<p>(?:\s|<br\s*/?>)*</p>)*$`)
 )
@@ -135,8 +137,9 @@ func (f fieldErrors) profile(p UserProfile) UserProfile {
 	if !validTimezone(p.Timezone) {
 		f.add("timezone", "must be an IANA time zone such as Asia/Jakarta, or UTC")
 	}
-	if p.PreferredLanguage != "id" && p.PreferredLanguage != "en" {
-		f.add("preferred_language", "must be id or en")
+	p.PreferredLanguage = strings.TrimSpace(p.PreferredLanguage)
+	if !localeCodePattern.MatchString(p.PreferredLanguage) {
+		f.add("preferred_language", "must be a valid locale code")
 	}
 	p.Description = normalizeDescription(p.Description)
 	if len(p.Description) > maxDescriptionBytes {

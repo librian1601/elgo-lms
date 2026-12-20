@@ -162,44 +162,79 @@ export function takeAttendanceSessionRoute(
   return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/attendance/sessions/${encodeURIComponent(sessionId)}/take`
 }
 
-const NUMBER_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
-  id: new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }),
-  en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }),
+const NUMBER_FORMATTERS = new Map<string, Intl.NumberFormat>()
+const SIZE_FORMATTERS = new Map<string, Intl.NumberFormat>()
+const DATE_TIME_FORMATTERS = new Map<string, Intl.DateTimeFormat>()
+
+function toIntlLocale(locale: SiteLocale): string {
+  if (locale === 'id') {
+    return 'id-ID'
+  }
+  if (locale === 'en') {
+    return 'en-US'
+  }
+  return locale
 }
 
-const SIZE_FORMATTERS: Readonly<Record<SiteLocale, Intl.NumberFormat>> = {
-  id: new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }),
-  en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }),
+function getNumberFormatter(locale: SiteLocale): Intl.NumberFormat {
+  const tag = toIntlLocale(locale)
+  let formatter = NUMBER_FORMATTERS.get(tag)
+  if (formatter === undefined) {
+    try {
+      formatter = new Intl.NumberFormat(tag, { maximumFractionDigits: 2 })
+    } catch {
+      formatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 })
+    }
+    NUMBER_FORMATTERS.set(tag, formatter)
+  }
+  return formatter
 }
 
-const DATE_TIME_FORMATTERS: Readonly<Record<SiteLocale, Intl.DateTimeFormat>> = {
-  id: new Intl.DateTimeFormat('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }),
-  en: new Intl.DateTimeFormat('en-US', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  }),
+function getSizeFormatter(locale: SiteLocale): Intl.NumberFormat {
+  const tag = toIntlLocale(locale)
+  let formatter = SIZE_FORMATTERS.get(tag)
+  if (formatter === undefined) {
+    try {
+      formatter = new Intl.NumberFormat(tag, { maximumFractionDigits: 1 })
+    } catch {
+      formatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 })
+    }
+    SIZE_FORMATTERS.set(tag, formatter)
+  }
+  return formatter
+}
+
+function getDateTimeFormatter(locale: SiteLocale): Intl.DateTimeFormat {
+  const tag = toIntlLocale(locale)
+  let formatter = DATE_TIME_FORMATTERS.get(tag)
+  if (formatter === undefined) {
+    const options: Intl.DateTimeFormatOptions = {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    }
+    try {
+      formatter = new Intl.DateTimeFormat(tag, options)
+    } catch {
+      formatter = new Intl.DateTimeFormat('id-ID', options)
+    }
+    DATE_TIME_FORMATTERS.set(tag, formatter)
+  }
+  return formatter
 }
 
 function activeDocumentLocale(): SiteLocale {
-  if (typeof document !== 'undefined' && document.documentElement.lang === 'en') {
-    return 'en'
+  if (typeof document !== 'undefined' && document.documentElement.lang.trim() !== '') {
+    return document.documentElement.lang.trim()
   }
   return 'id'
 }
 
 export function formatScore(score: number, locale: SiteLocale = activeDocumentLocale()): string {
-  return NUMBER_FORMATTERS[locale].format(score)
+  return getNumberFormatter(locale).format(score)
 }
 
 export function formatBytes(bytes: number, locale: SiteLocale = activeDocumentLocale()): string {
@@ -207,9 +242,9 @@ export function formatBytes(bytes: number, locale: SiteLocale = activeDocumentLo
     return `${bytes}\u00A0B`
   }
   if (bytes < BYTES_PER_MB) {
-    return `${SIZE_FORMATTERS[locale].format(bytes / 1024)}\u00A0KB`
+    return `${getSizeFormatter(locale).format(bytes / 1024)}\u00A0KB`
   }
-  return `${SIZE_FORMATTERS[locale].format(bytes / BYTES_PER_MB)}\u00A0MB`
+  return `${getSizeFormatter(locale).format(bytes / BYTES_PER_MB)}\u00A0MB`
 }
 
 export function formatDateTime(
@@ -217,7 +252,7 @@ export function formatDateTime(
   locale: SiteLocale = activeDocumentLocale(),
 ): string {
   const parsed = new Date(timestamp)
-  return Number.isNaN(parsed.getTime()) ? timestamp : DATE_TIME_FORMATTERS[locale].format(parsed)
+  return Number.isNaN(parsed.getTime()) ? timestamp : getDateTimeFormatter(locale).format(parsed)
 }
 
 /** An ISO timestamp as the value of a `datetime-local` input. */
