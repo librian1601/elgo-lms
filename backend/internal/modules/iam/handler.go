@@ -91,6 +91,11 @@ func (h *Handler) GetMe(ctx context.Context, _ generated.GetMeRequestObject) (ge
 		return nil, err
 	}
 	u := userResponse(profile.User)
+	var preferredLanguage *generated.SiteLocale
+	if profile.Details.PreferredLanguage != "" {
+		locale := generated.SiteLocale(profile.Details.PreferredLanguage)
+		preferredLanguage = &locale
+	}
 	return generated.GetMe200JSONResponse{
 		Id: u.Id, Email: u.Email, Username: u.Username, FirstName: u.FirstName, LastName: u.LastName,
 		FullName: u.FullName, AuthMethod: u.AuthMethod, Suspended: u.Suspended, IsActive: u.IsActive,
@@ -98,6 +103,7 @@ func (h *Handler) GetMe(ctx context.Context, _ generated.GetMeRequestObject) (ge
 		AvatarUrl: u.AvatarUrl, AvatarDescription: u.AvatarDescription,
 		CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
 		Roles: assignmentsResponse(profile.Roles), Capabilities: append([]string{}, profile.Capabilities...),
+		PreferredLanguage: preferredLanguage,
 	}, nil
 }
 

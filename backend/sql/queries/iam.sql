@@ -301,6 +301,11 @@ SELECT city, country, timezone, preferred_language, description,
 FROM user_profiles
 WHERE user_id = @user_id;
 
+-- name: GetUserPreferredLanguage :one
+SELECT preferred_language
+FROM user_profiles
+WHERE user_id = @user_id;
+
 -- name: UpsertUserProfile :exec
 INSERT INTO user_profiles (
     user_id, city, country, timezone, preferred_language, description,

@@ -2834,12 +2834,15 @@ type MeResponse struct {
 	Id       openapi_types.UUID `json:"id"`
 
 	// IsActive Read-only; the opposite of `suspended`.
-	IsActive  bool             `json:"is_active"`
-	LastName  string           `json:"last_name"`
-	Roles     []RoleAssignment `json:"roles"`
-	Suspended bool             `json:"suspended"`
-	UpdatedAt time.Time        `json:"updated_at"`
-	Username  string           `json:"username"`
+	IsActive bool   `json:"is_active"`
+	LastName string `json:"last_name"`
+
+	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	PreferredLanguage *SiteLocale      `json:"preferred_language,omitempty"`
+	Roles             []RoleAssignment `json:"roles"`
+	Suspended         bool             `json:"suspended"`
+	UpdatedAt         time.Time        `json:"updated_at"`
+	Username          string           `json:"username"`
 }
 
 // MoveQuestionsRequest defines model for MoveQuestionsRequest.

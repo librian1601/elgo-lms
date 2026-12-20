@@ -623,6 +623,19 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (GetUserByLo
 	return i, err
 }
 
+const getUserPreferredLanguage = `-- name: GetUserPreferredLanguage :one
+SELECT preferred_language
+FROM user_profiles
+WHERE user_id = $1
+`
+
+func (q *Queries) GetUserPreferredLanguage(ctx context.Context, userID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getUserPreferredLanguage, userID)
+	var preferred_language string
+	err := row.Scan(&preferred_language)
+	return preferred_language, err
+}
+
 const getUserProfile = `-- name: GetUserProfile :one
 SELECT city, country, timezone, preferred_language, description,
        first_name_phonetic, last_name_phonetic, middle_name, alternate_name,

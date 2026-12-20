@@ -11,6 +11,7 @@ import {
   CHANGE_PASSWORD_ROUTE,
   IMPORT_USERS_ROUTE,
 } from '../../features/iam/utils/routes.ts'
+import { CourseLocaleSync } from './CourseLocaleSync.tsx'
 import { PasswordChangeGuard } from './PasswordChangeGuard.tsx'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
 import { RequireAnyCapability, RequireCapability } from './RequireCapability.tsx'
@@ -336,6 +337,8 @@ const router = createBrowserRouter(
       <Route element={<SetupModeGuard />}>
       {/* A session that must change its password is held at the change */}
       <Route element={<PasswordChangeGuard />}>
+      {/* Syncs course.force_language across the shell and every course route */}
+      <Route element={<CourseLocaleSync />}>
         <Route
           path={INSTALL_PATH}
           element={
@@ -901,6 +904,7 @@ const router = createBrowserRouter(
       </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
       </Route>
       </Route>
     </Route>,

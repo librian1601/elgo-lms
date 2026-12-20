@@ -146,7 +146,7 @@ export async function apiRequest<T>(
 
     if (response.status === 401) {
       const retryPayload = await readJsonSafely(response)
-      clearSessionAndBroadcast('Your session has ended. Please sign in again.')
+      clearSessionAndBroadcast('session_ended')
       throw toApiError(response.status, retryPayload)
     }
   }
@@ -229,7 +229,7 @@ export async function apiDownload(
     response = await request(await refreshSessionSingleFlight(initialToken))
     if (response.status === 401) {
       const retryPayload = await readJsonSafely(response)
-      clearSessionAndBroadcast('Your session has ended. Please sign in again.')
+      clearSessionAndBroadcast('session_ended')
       throw toApiError(response.status, retryPayload)
     }
   }

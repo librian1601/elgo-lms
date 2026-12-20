@@ -7839,6 +7839,11 @@ components:
               description: Capability keys granted in the system context.
               items:
                 type: string
+            preferred_language:
+              $ref: "#/components/schemas/SiteLocale"
+              description: >-
+                The user's saved interface language preference, omitted when no
+                profile preference has been saved yet.
 
     UserList:
       type: object

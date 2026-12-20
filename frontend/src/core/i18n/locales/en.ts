@@ -69,6 +69,8 @@ export const enMessages: TranslationDictionary = {
   'common.refresh': 'Refresh',
   'common.refreshing': 'Refreshing…',
   'common.close': 'Close',
+  'common.closeDialog': 'Close dialog',
+  'common.logoAlt': '{name} logo',
   'common.clearSearch': 'Clear search',
   'common.updating': 'Updating…',
   'common.previous': 'Previous',
@@ -160,6 +162,24 @@ export const enMessages: TranslationDictionary = {
     'Your account does not hold the required permission to view this section.',
   'auth.requiredPermission': 'Required permission:',
   'auth.returnToDashboard': 'Return to Dashboard',
+  'auth.sessionExpired': 'Your session has expired. Please sign in again.',
+  'auth.sessionEnded': 'Your session has ended. Please sign in again.',
+  'auth.passwordChanged':
+    'Your password was updated and all active sessions were signed out. Please sign in with your new password.',
+
+  // Workspace Widgets
+  'widgets.panelTitle': 'Workspace panel',
+  'widgets.closePanel': 'Close widget panel',
+  'widgets.account': 'Account',
+  'widgets.academicCalendar': 'Academic calendar',
+  'widgets.systemStatus': 'System status',
+  'widgets.upcomingAgenda': 'Upcoming agenda',
+  'widgets.quickActions': 'Quick actions',
+  'widgets.openDashboard': 'Open Dashboard',
+  'widgets.manageUsers': 'Manage users',
+  'widgets.viewPublicPortal': 'View public portal',
+  'widgets.refreshStatus': 'Refresh system status',
+  'widgets.lastCheck': 'Last check',
 
   // Home / Landing
   'home.semesterLabel': 'Fall Semester 2026/2027',
@@ -530,7 +550,7 @@ export const enMessages: TranslationDictionary = {
   'admin.general.defaultLocaleHint': 'Choose one language for the entire application interface.',
   'admin.general.defaultLocaleGroupAria': 'Choose the institution language',
   'admin.general.scopeNotice':
-    'Applies globally to every user (students, teachers, and administrators) and to public pages such as the home page, course catalog, and sign-in page. Users cannot change the language themselves.',
+    'Used as the default language for public pages (home page, course catalog, and sign-in page) and for users who have not set a preferred language in My Profile. Courses with a forced language always take precedence inside their workspace.',
   'admin.general.supportedTitle': 'Server-supported languages',
   'admin.general.supportedHint': 'Active locales advertised by the site settings service.',
   'admin.general.directionLtr': 'Left-to-right (LTR)',

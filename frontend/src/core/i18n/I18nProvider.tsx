@@ -1,17 +1,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { SiteSettings } from '../../api/types.ts'
+import type { SiteLocale, SiteSettings } from '../../api/types.ts'
+import { useAuthStore } from '../auth/authStore.ts'
 import { retryUnlessSetupRequired } from '../setup/setupMode.ts'
 import { I18nContext } from './i18nContext.ts'
 import type { I18nContextValue } from './i18nContext.ts'
+import { resolveEffectiveLocale } from './localeResolver.ts'
 import { fetchSiteSettings, siteSettingsQueryKey } from './siteApi.ts'
 import {
   DEFAULT_SITE_SETTINGS,
   clearLegacyUserLocalePreference,
   getLocaleDirection,
   readCachedSiteSettings,
-  resolveSiteLocale,
   writeCachedSiteSettings,
 } from './storage.ts'
 import { preloadLocaleDictionary, useTranslator } from './translator.ts'
@@ -28,9 +29,14 @@ export function I18nProvider({ children }: I18nProviderProps) {
   const [bootSettings] = useState<SiteSettings>(
     () => readCachedSiteSettings() ?? DEFAULT_SITE_SETTINGS,
   )
+  const [courseForceLanguage, setCourseForceLanguageState] = useState<SiteLocale | null>(null)
 
-  // Earlier releases let each user pick a locale. Drop that leftover so this
-  // browser follows the site locale.
+  const userPreferredLanguage = useAuthStore((state) =>
+    state.status === 'authenticated' ? state.user?.preferred_language : undefined,
+  )
+
+  // Drop the stale localStorage key written by earlier releases; user locale
+  // preference now comes directly from the authenticated profile.
   useEffect(() => {
     clearLegacyUserLocalePreference()
   }, [])
@@ -52,7 +58,15 @@ export function I18nProvider({ children }: I18nProviderProps) {
     }
   }, [siteQuery.data])
 
-  const locale = resolveSiteLocale(siteSettings)
+  const setCourseForceLanguage = useCallback((nextLocale: SiteLocale | null) => {
+    setCourseForceLanguageState(nextLocale)
+  }, [])
+
+  const locale = resolveEffectiveLocale({
+    courseForceLanguage,
+    userPreferredLanguage,
+    siteSettings,
+  })
   const dir = getLocaleDirection(locale)
   const { t, formatDate, formatNumber } = useTranslator(locale)
 
@@ -66,16 +80,21 @@ export function I18nProvider({ children }: I18nProviderProps) {
 
   const applySiteSettings = useCallback(
     async (savedSettings: SiteSettings): Promise<void> => {
+      const nextLocale = resolveEffectiveLocale({
+        courseForceLanguage,
+        userPreferredLanguage,
+        siteSettings: savedSettings,
+      })
       // Load the English dictionary first, so every string switches in the
       // same render. If the chunk fails, the locale still switches and t()
       // falls back to Indonesian until useTranslator loads it.
-      await preloadLocaleDictionary(resolveSiteLocale(savedSettings)).catch(() => undefined)
+      await preloadLocaleDictionary(nextLocale).catch(() => undefined)
       // A GET started before the save must not land afterwards and bring the
       // old locale back. The query data also refreshes the localStorage cache.
       await queryClient.cancelQueries({ queryKey: siteSettingsQueryKey })
       queryClient.setQueryData<SiteSettings>(siteSettingsQueryKey, savedSettings)
     },
-    [queryClient],
+    [courseForceLanguage, queryClient, userPreferredLanguage],
   )
 
   const contextValue = useMemo<I18nContextValue>(
@@ -83,6 +102,8 @@ export function I18nProvider({ children }: I18nProviderProps) {
       locale,
       dir,
       siteSettings,
+      courseForceLanguage,
+      setCourseForceLanguage,
       isSyncing: siteQuery.isFetching,
       applySiteSettings,
       t,
@@ -93,6 +114,8 @@ export function I18nProvider({ children }: I18nProviderProps) {
       locale,
       dir,
       siteSettings,
+      courseForceLanguage,
+      setCourseForceLanguage,
       siteQuery.isFetching,
       applySiteSettings,
       t,

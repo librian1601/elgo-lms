@@ -7,7 +7,7 @@ import { StatusIndicator, buttonClassName } from '../../../components/ui/index.t
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { useEditMode, useRegisterCourseEditContext } from '../../../core/editmode/index.ts'
-import { LocaleScope, preloadLocaleDictionary, useI18n } from '../../../core/i18n/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import {
   useCanEditGrades,
@@ -326,24 +326,11 @@ export function CourseWorkspacePage() {
   const { t } = useI18n()
   const { id = '' } = useParams()
   const courseQuery = useCourseQuery(id)
-  const forcedLocale =
-    courseQuery.data?.force_language === 'id' || courseQuery.data?.force_language === 'en'
-      ? courseQuery.data.force_language
-      : null
-
-  useEffect(() => {
-    if (forcedLocale !== null) {
-      void preloadLocaleDictionary(forcedLocale)
-    }
-  }, [forcedLocale])
 
   if (courseQuery.data !== undefined) {
     // Keyed so that dialogs and form state never carry over between courses.
-    const workspace = <Workspace key={courseQuery.data.id} course={courseQuery.data} />
-    if (forcedLocale !== null) {
-      return <LocaleScope locale={forcedLocale}>{workspace}</LocaleScope>
-    }
-    return workspace
+    // `course.force_language` is synced globally for the course route by CourseLocaleSync.
+    return <Workspace key={courseQuery.data.id} course={courseQuery.data} />
   }
   if (courseQuery.isError) {
     return <Unavailable error={courseQuery.error} onRetry={() => void courseQuery.refetch()} />
