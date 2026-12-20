@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { resolveThemeLogoUrl, useTheme } from '../../core/theme/index.ts'
 import { cn } from '../ui/cn.ts'
 
+export const DEFAULT_BRAND_ICON_SRC = '/favicon.png'
+
 export interface BrandLogoProps {
   readonly subtitle?: string
   readonly compact?: boolean
@@ -42,18 +44,15 @@ export function BrandLogo({
       ) : (
         <span
           aria-hidden="true"
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-primary text-primary-foreground"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden"
         >
-          <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" focusable="false">
-            <path
-              d="M4.5 6.5c2.5-.8 5-.5 7.5 1 2.5-1.5 5-1.8 7.5-1v11.5c-2.5-.8-5-.5-7.5 1-2.5-1.5-5-1.8-7.5-1V6.5Z"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinejoin="round"
-            />
-            <path d="M12 7.5v11.5" stroke="currentColor" strokeWidth="1.6" />
-            <circle cx="16.5" cy="10.5" r="1.4" fill="var(--color-accent)" />
-          </svg>
+          <img
+            src={DEFAULT_BRAND_ICON_SRC}
+            alt=""
+            width={32}
+            height={32}
+            className="h-8 w-8 object-contain"
+          />
         </span>
       )}
       <span className="min-w-0 leading-tight">
