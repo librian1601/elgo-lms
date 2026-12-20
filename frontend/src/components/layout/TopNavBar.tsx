@@ -183,7 +183,7 @@ export function TopNavBar({
                     ? t('nav.collapseSidebar')
                     : t('nav.expandSidebar')
                 }
-                className="shrink-0 px-2"
+                className="hidden shrink-0 px-2 lg:inline-flex"
               >
                 {isContextualSidebarVisible ? (
                   <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
@@ -234,16 +234,16 @@ export function TopNavBar({
             </nav>
           </div>
 
-          {/* End: Edit Mode + Light/Dark + User Profile Popover (or Sign In) + Mobile Menu */}
+          {/* End: Desktop controls (hidden on mobile where the slide-over drawer owns them) + Mobile Menu */}
           <div className="flex shrink-0 items-center gap-2">
-            <EditModeToggle compactOnMobile />
+            <EditModeToggle compactOnMobile className="hidden md:inline-flex" />
 
             <Button
               variant="ghost"
               size="sm"
               onClick={toggleMode}
               aria-label={mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
-              className="px-2"
+              className="hidden px-2 md:inline-flex"
             >
               {mode === 'dark' ? (
                 <Sun className="h-4 w-4" aria-hidden="true" />
@@ -253,7 +253,7 @@ export function TopNavBar({
             </Button>
 
             {isAuthenticated ? (
-              <div ref={profileMenuRef} className="relative">
+              <div ref={profileMenuRef} className="relative hidden md:block">
                 <button
                   type="button"
                   aria-expanded={isProfileMenuOpen}
@@ -283,7 +283,7 @@ export function TopNavBar({
                       {extractInitials(user.full_name)}
                     </span>
                   )}
-                  <span className="hidden max-w-36 truncate sm:inline">{user.full_name}</span>
+                  <span className="hidden max-w-36 truncate lg:inline">{user.full_name}</span>
                   <ChevronDown
                     className={cn(
                       'h-3.5 w-3.5 text-text-muted transition-transform duration-150 motion-reduce:transition-none',
@@ -433,6 +433,34 @@ export function TopNavBar({
                 </Button>
               </div>
 
+              {isAuthenticated && (
+                <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
+                  {user.avatar_url !== undefined ? (
+                    <img
+                      src={avatarSource(user.avatar_url)}
+                      alt=""
+                      className="h-9 w-9 shrink-0 rounded-sm object-cover"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-surface-muted font-display text-sm font-semibold text-primary"
+                    >
+                      {extractInitials(user.full_name)}
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {user.full_name}
+                    </p>
+                    <p className="truncate text-xs text-text-muted">@{user.username}</p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-primary">
+                      {primaryRole}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <nav
                 aria-label={t('nav.mainNavigation')}
                 className="flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-4"
@@ -513,31 +541,26 @@ export function TopNavBar({
               </nav>
             </div>
 
-            <div className="shrink-0 space-y-3 border-t border-border px-4 py-4">
+            <div className="shrink-0 space-y-2.5 border-t border-border px-4 py-4">
               <EditModeToggle fullWidth />
 
-              <div className="flex items-center justify-end">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={toggleMode}
-                  aria-label={mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
-                >
-                  {mode === 'dark' ? (
-                    <Sun className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                  <span>{mode === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}</span>
-                </Button>
-              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={toggleMode}
+                aria-label={mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
+                className="w-full justify-between"
+              >
+                <span>{mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}</span>
+                {mode === 'dark' ? (
+                  <Sun className="h-4 w-4 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                )}
+              </Button>
 
               {isAuthenticated ? (
-                <div className="space-y-3 border-t border-border pt-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{user.full_name}</p>
-                    <p className="truncate text-xs text-text-muted">{primaryRole}</p>
-                  </div>
+                <div className="border-t border-border pt-2.5">
                   <Button
                     variant="ghost-danger"
                     size="sm"

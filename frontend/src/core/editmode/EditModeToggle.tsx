@@ -3,7 +3,7 @@ import { useI18n } from '../i18n/index.ts'
 import { useEditMode } from './useEditMode.ts'
 
 export interface EditModeToggleProps {
-  /** Hides the visible text label below the `sm` breakpoint (retains aria-label). */
+  /** Hides the visible text label below the `lg` breakpoint (retains aria-label). */
   readonly compactOnMobile?: boolean
   /** Stretches the switch into a full-width row (for mobile navigation drawer). */
   readonly fullWidth?: boolean
@@ -41,7 +41,7 @@ export function EditModeToggle({
         className,
       )}
     >
-      <span className={cn('whitespace-nowrap', compactOnMobile && 'hidden sm:inline')}>
+      <span className={cn('whitespace-nowrap', compactOnMobile && 'hidden lg:inline')}>
         {label}
       </span>
       <span
