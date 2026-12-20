@@ -234,23 +234,9 @@ export function TopNavBar({
             </nav>
           </div>
 
-          {/* End: Desktop controls (hidden on mobile where the slide-over drawer owns them) + Mobile Menu */}
+          {/* End: Edit Mode + Profile menu (desktop), Sign In + theme toggle for guests, and Mobile Menu */}
           <div className="flex shrink-0 items-center gap-2">
             <EditModeToggle compactOnMobile className="hidden md:inline-flex" />
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={toggleMode}
-              aria-label={mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
-              className="hidden px-2 md:inline-flex"
-            >
-              {mode === 'dark' ? (
-                <Sun className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </Button>
 
             {isAuthenticated ? (
               <div ref={profileMenuRef} className="relative hidden md:block">
@@ -356,6 +342,25 @@ export function TopNavBar({
                     <button
                       type="button"
                       role="menuitem"
+                      onClick={toggleMode}
+                      aria-label={mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
+                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-2 text-start text-sm text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    >
+                      {mode === 'dark' ? (
+                        <Sun className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+                      ) : (
+                        <Moon className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+                      )}
+                      <span className="truncate">
+                        {mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
+                      </span>
+                    </button>
+
+                    <div className="my-1.5 border-t border-border" />
+
+                    <button
+                      type="button"
+                      role="menuitem"
                       disabled={isLoggingOut}
                       onClick={() => {
                         void handleLogout()
@@ -369,14 +374,30 @@ export function TopNavBar({
                 )}
               </div>
             ) : (
-              <Link
-                to="/login"
-                state={loginState}
-                className={buttonClassName('primary', 'md', 'hidden sm:inline-flex')}
-              >
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                <span>{t('nav.signIn')}</span>
-              </Link>
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={toggleMode}
+                  aria-label={mode === 'dark' ? t('nav.switchToLight') : t('nav.switchToDark')}
+                  className="hidden px-2 md:inline-flex"
+                >
+                  {mode === 'dark' ? (
+                    <Sun className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Moon className="h-4 w-4" aria-hidden="true" />
+                  )}
+                </Button>
+
+                <Link
+                  to="/login"
+                  state={loginState}
+                  className={buttonClassName('primary', 'md', 'hidden sm:inline-flex')}
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('nav.signIn')}</span>
+                </Link>
+              </>
             )}
 
             <Button
