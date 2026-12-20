@@ -18,6 +18,8 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { Pagination } from '../../courses/components/Pagination.tsx'
 import { usePageParam, useUpdateParams } from '../../courses/hooks/useUrlState.ts'
 import { toFormError } from '../../courses/utils/format.ts'
+import { CourseGroupFilter } from '../../courses/groups/components/CourseGroupFilter.tsx'
+import { useCourseGroupFilter } from '../../courses/groups/hooks.ts'
 import { resolveDownloadUrl } from '../api.ts'
 import { useSubmissionsQuery } from '../hooks/useSubmissionQueries.ts'
 import type { AssignmentDetail } from '../types.ts'
@@ -33,10 +35,12 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
   const [page, setPage] = usePageParam()
   const raw = params.get('status')
   const status = raw === 'submitted' || raw === 'graded' ? raw : undefined
+  const groupFilter = useCourseGroupFilter(assignment.course_id)
   const query = useSubmissionsQuery(assignment.id, {
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
     status,
+    ...(groupFilter.groupId !== undefined ? { groupId: groupFilter.groupId } : {}),
   })
   // Carries ?status=…&page=…, so saving a grade lands back on this view of the list.
   const returnTo = useReturnToState()
@@ -61,7 +65,9 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
               : ''}
           </p>
         </div>
-        <div className="w-52">
+        <div className="flex flex-wrap items-end gap-2">
+          <CourseGroupFilter className="w-52" filter={groupFilter} compact />
+          <div className="w-52">
           <Select
             aria-label={t('grading.filterAria')}
             name="status"
@@ -69,6 +75,7 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
             options={statusOptions}
             onChange={(event) => update({ status: event.target.value, page: null })}
           />
+          </div>
         </div>
       </div>
 
@@ -100,7 +107,7 @@ export function GradingPanel({ assignment }: { readonly assignment: AssignmentDe
               message={
                 page > 1
                   ? t('catalog.emptyPage')
-                  : status !== undefined
+                  : status !== undefined || groupFilter.groupId !== undefined
                     ? t('grading.emptyFiltered')
                     : t('grading.emptyAll')
               }

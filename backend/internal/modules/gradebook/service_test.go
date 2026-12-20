@@ -295,7 +295,7 @@ func TestStudentViewHidesHiddenItems(t *testing.T) {
 	}
 	wantScore(t, "student final", view.Result.FinalPercentage, 80)
 
-	matrix, err := f.service.Matrix(t.Context(), f.teacher, f.course)
+	matrix, err := f.service.Matrix(t.Context(), f.teacher, f.course, nil)
 	if err != nil {
 		t.Fatalf("Matrix: %v", err)
 	}
@@ -331,7 +331,7 @@ func TestPermissions(t *testing.T) {
 		want error
 	}{
 		{"student reads the matrix", func() error {
-			_, err := f.service.Matrix(ctx, f.student, f.course)
+			_, err := f.service.Matrix(ctx, f.student, f.course, nil)
 			return err
 		}, apperr.ErrForbidden},
 		{"outsider reads own grades without enrolment", func() error {
@@ -343,7 +343,7 @@ func TestPermissions(t *testing.T) {
 			return err
 		}, apperr.ErrForbidden},
 		{"unknown course", func() error {
-			_, err := f.service.Matrix(ctx, f.teacher, uuid.New())
+			_, err := f.service.Matrix(ctx, f.teacher, uuid.New(), nil)
 			return err
 		}, apperr.ErrNotFound},
 		{"student creates an item", func() error {

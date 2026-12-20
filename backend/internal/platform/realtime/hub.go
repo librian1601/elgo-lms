@@ -119,6 +119,7 @@ type Hub struct {
 
 	mu          sync.RWMutex
 	hooks       Hooks
+	onPing      func(conn ConnInfo, err error)
 	clients     map[*client]struct{}
 	byNamespace map[string]int
 	rooms       map[string]map[*client]struct{}
@@ -408,6 +409,21 @@ func (h *Hub) currentHooks() Hooks {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.hooks
+}
+
+func (h *Hub) setOnPing(fn func(conn ConnInfo, err error)) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.onPing = fn
+}
+
+func (h *Hub) reportPing(conn ConnInfo, err error) {
+	h.mu.RLock()
+	fn := h.onPing
+	h.mu.RUnlock()
+	if fn != nil {
+		fn(conn, err)
+	}
 }
 
 // guard calls into domain code with the hook timeout and turns a panic into an

@@ -339,8 +339,15 @@ func TestIntegrationCourseCoverImage(t *testing.T) {
 		t.Errorf("replaced image still exists on disk: %v", statErr)
 	}
 	newImg := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: replaced.ImageUrl})
-	if newImg.header.Get("Content-Type") != "image/jpeg" || !bytes.Equal(newImg.body, jpgData) {
-		t.Errorf("replaced image fetch mismatch: content-type=%s len=%d", newImg.header.Get("Content-Type"), len(newImg.body))
+	wantCfg, _, err := image.DecodeConfig(bytes.NewReader(jpgData))
+	if err != nil {
+		t.Fatalf("decode input jpeg: %v", err)
+	}
+	gotCfg, gotFmt, err := image.DecodeConfig(bytes.NewReader(newImg.body))
+	if newImg.header.Get("Content-Type") != "image/jpeg" || err != nil || gotFmt != "jpeg" ||
+		gotCfg.Width != wantCfg.Width || gotCfg.Height != wantCfg.Height || int64(len(newImg.body)) != replaced.FileSize {
+		t.Errorf("replaced image fetch mismatch: content-type=%s fmt=%s cfg=%+v len=%d fileSize=%d err=%v",
+			newImg.header.Get("Content-Type"), gotFmt, gotCfg, len(newImg.body), replaced.FileSize, err)
 	}
 
 	// Delete image clears image_url and removes file from disk.

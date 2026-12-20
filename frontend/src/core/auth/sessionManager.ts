@@ -9,6 +9,7 @@ import {
   toApiError,
 } from '../../api/types.ts'
 import type { LoginRequest, MeResponse, SessionResponse } from '../../api/types.ts'
+import { preloadLocaleDictionary } from '../i18n/translator.ts'
 import { reportSetupRequired } from '../setup/setupMode.ts'
 import { useAuthStore } from './authStore.ts'
 
@@ -174,7 +175,10 @@ export function ensureAuthChannel(): void {
     if (message.type === 'session_logged_in') {
       store.setAccessToken(message.accessToken, message.expiresIn, message.refreshedAt)
       void fetchMeWithToken(message.accessToken)
-        .then((me) => {
+        .then(async (me) => {
+          if (me.preferred_language !== undefined) {
+            await preloadLocaleDictionary(me.preferred_language).catch(() => undefined)
+          }
           useAuthStore.getState().setSession(
             message.accessToken,
             message.expiresIn,
@@ -243,7 +247,7 @@ export async function refreshSessionSingleFlight(failedAccessToken: string | nul
 
     // Another tab just confirmed the session is revoked/expired.
     if (lastRemoteClearedAt >= attemptStartedAt) {
-      throw new ApiError(401, 'unauthorized', 'Your session has expired. Please sign in again.')
+      throw new ApiError(401, 'session_expired', 'session_expired')
     }
 
     try {
@@ -264,9 +268,7 @@ export async function refreshSessionSingleFlight(failedAccessToken: string | nul
       if (error instanceof ApiError && error.status === 401) {
         const clearedAt = Date.now()
         const hadUser = useAuthStore.getState().user !== null
-        const notice = hadUser
-          ? (refusalOf(error) ?? 'Your session has expired. Please sign in again.')
-          : undefined
+        const notice = hadUser ? (refusalOf(error) ?? 'session_expired') : undefined
         useAuthStore.getState().clearSession(notice)
         queryClient.clear()
         broadcast({
@@ -306,6 +308,9 @@ export function bootstrapAuth(): Promise<void> {
     try {
       const accessToken = await refreshSessionSingleFlight(null)
       const me = await fetchMeWithToken(accessToken)
+      if (me.preferred_language !== undefined) {
+        await preloadLocaleDictionary(me.preferred_language).catch(() => undefined)
+      }
       const refreshed = useAuthStore.getState()
       const expiresInSeconds =
         refreshed.expiresAt !== null
@@ -364,6 +369,9 @@ export async function adoptSession(session: SessionResponse): Promise<MeResponse
   ensureAuthChannel()
   const startedAt = Date.now()
   const me = await fetchMeWithToken(session.access_token)
+  if (me.preferred_language !== undefined) {
+    await preloadLocaleDictionary(me.preferred_language).catch(() => undefined)
+  }
   useAuthStore.getState().setSession(session.access_token, session.expires_in, me, startedAt)
   queryClient.clear()
   broadcast({
@@ -415,7 +423,5 @@ export async function logoutSession(notice?: string): Promise<void> {
 }
 
 export async function endSessionAfterSelfPasswordChange(): Promise<void> {
-  await logoutSession(
-    'Your password was updated and all active sessions were signed out. Please sign in with your new password.',
-  )
+  await logoutSession('password_changed')
 }

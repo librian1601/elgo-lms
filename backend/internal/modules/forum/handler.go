@@ -90,7 +90,8 @@ func (h *Handler) ListForumThreads(ctx context.Context, request generated.ListFo
 	if err != nil {
 		return nil, err
 	}
-	list, err := h.service.ListThreads(ctx, userID, request.Id, pageOf(request.Params.Limit, request.Params.Offset))
+	list, err := h.service.ListThreads(ctx, userID, request.Id, request.Params.GroupId,
+		pageOf(request.Params.Limit, request.Params.Offset))
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +114,7 @@ func (h *Handler) CreateForumThread(ctx context.Context, request generated.Creat
 		return nil, apperr.ErrValidation
 	}
 	created, err := h.service.CreateThread(ctx, actorID, request.Id,
-		NewThread{Title: request.Body.Title, BodyHTML: request.Body.BodyHtml})
+		NewThread{Title: request.Body.Title, BodyHTML: request.Body.BodyHtml, GroupID: request.Body.GroupId})
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +300,7 @@ func threadResponse(t ThreadView) generated.ForumThread {
 		Id: t.ID, ForumId: t.ActivityID, Title: t.Title, BodyHtml: t.BodyHTML, Pinned: t.Pinned,
 		Locked: t.Locked, ReplyCount: int(t.ReplyCount), LastActivityAt: t.LastActivityAt,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Author: authorResponse(t.Author),
-		CanEdit: t.CanEdit, CanDelete: t.CanDelete, CanReply: t.CanReply,
+		GroupId: t.GroupID, CanEdit: t.CanEdit, CanDelete: t.CanDelete, CanReply: t.CanReply,
 	}
 }
 

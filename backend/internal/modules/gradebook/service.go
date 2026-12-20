@@ -84,6 +84,13 @@ type Roster interface {
 	ActivelyEnrolled(ctx context.Context, courseID, userID uuid.UUID) (bool, error)
 }
 
+// Groups answers for the course module about the members of its groups.
+type Groups interface {
+	// ListGroupMemberIDs returns the members of a live group of the course,
+	// apperr.ErrNotFound when the group is not one of it.
+	ListGroupMemberIDs(ctx context.Context, courseID, groupID uuid.UUID) ([]uuid.UUID, error)
+}
+
 // Directory looks users up. Unknown and deleted users are absent from the result.
 type Directory interface {
 	Participants(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Participant, error)
@@ -105,6 +112,7 @@ type Dependencies struct {
 	Store      Store
 	Courses    Courses
 	Roster     Roster
+	Groups     Groups
 	Directory  Directory
 	Activities Activities
 	Authorizer Authorizer
@@ -116,6 +124,7 @@ type Service struct {
 	store      Store
 	courses    Courses
 	roster     Roster
+	groups     Groups
 	directory  Directory
 	activities Activities
 	authorizer Authorizer
@@ -126,7 +135,7 @@ type Service struct {
 // NewService creates a Service.
 func NewService(deps Dependencies) *Service {
 	return &Service{
-		store: deps.Store, courses: deps.Courses, roster: deps.Roster, directory: deps.Directory,
+		store: deps.Store, courses: deps.Courses, roster: deps.Roster, groups: deps.Groups, directory: deps.Directory,
 		activities: deps.Activities, authorizer: deps.Authorizer, logger: deps.Logger, now: time.Now,
 	}
 }
@@ -218,22 +227,47 @@ func (s *Service) MyGradebook(ctx context.Context, userID, courseID uuid.UUID) (
 	}, nil
 }
 
-// Matrix returns the grades of every actively enrolled student.
-func (s *Service) Matrix(ctx context.Context, actorID, courseID uuid.UUID) (Matrix, error) {
+// Matrix returns the grades of every actively enrolled student, or of those
+// in one group of the course.
+func (s *Service) Matrix(ctx context.Context, actorID, courseID uuid.UUID, groupID *uuid.UUID) (Matrix, error) {
 	course, err := s.authorized(ctx, actorID, courseID, CapViewAll)
 	if err != nil {
 		return Matrix{}, fmt.Errorf("gradebook.Matrix: %w", err)
 	}
-	matrix, err := s.matrix(ctx, course)
+	members, err := s.groupMembers(ctx, courseID, groupID)
+	if err != nil {
+		return Matrix{}, fmt.Errorf("gradebook.Matrix: %w", err)
+	}
+	matrix, err := s.matrix(ctx, course, members)
 	if err != nil {
 		return Matrix{}, fmt.Errorf("gradebook.Matrix: %w", err)
 	}
 	return matrix, nil
 }
 
-// Export renders the matrix as CSV.
-func (s *Service) Export(ctx context.Context, actorID, courseID uuid.UUID) (Export, error) {
-	matrix, err := s.Matrix(ctx, actorID, courseID)
+// groupMembers returns the members of a group of the course as a set, and nil
+// when there is no group to filter by.
+func (s *Service) groupMembers(ctx context.Context, courseID uuid.UUID, groupID *uuid.UUID) (map[uuid.UUID]bool, error) {
+	if groupID == nil {
+		return nil, nil
+	}
+	ids, err := s.groups.ListGroupMemberIDs(ctx, courseID, *groupID)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return nil, apperr.Invalid("group_id", "is not a group of this course")
+	}
+	if err != nil {
+		return nil, err
+	}
+	members := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		members[id] = true
+	}
+	return members, nil
+}
+
+// Export renders the matrix, or the part of one group, as CSV.
+func (s *Service) Export(ctx context.Context, actorID, courseID uuid.UUID, groupID *uuid.UUID) (Export, error) {
+	matrix, err := s.Matrix(ctx, actorID, courseID, groupID)
 	if err != nil {
 		return Export{}, fmt.Errorf("gradebook.Export: %w", err)
 	}
@@ -256,7 +290,8 @@ func (s *Service) structure(ctx context.Context, courseID uuid.UUID) ([]Category
 	return categories, items, nil
 }
 
-func (s *Service) matrix(ctx context.Context, course Course) (Matrix, error) {
+// matrix lists the active students, only those in members when it is not nil.
+func (s *Service) matrix(ctx context.Context, course Course, members map[uuid.UUID]bool) (Matrix, error) {
 	categories, items, err := s.structure(ctx, course.ID)
 	if err != nil {
 		return Matrix{}, err
@@ -268,6 +303,9 @@ func (s *Service) matrix(ctx context.Context, course Course) (Matrix, error) {
 	studentIDs, err := s.roster.ActiveStudents(ctx, course.ID)
 	if err != nil {
 		return Matrix{}, err
+	}
+	if members != nil {
+		studentIDs = slices.DeleteFunc(studentIDs, func(id uuid.UUID) bool { return !members[id] })
 	}
 	users, err := s.directory.Participants(ctx, studentIDs)
 	if err != nil {

@@ -40,22 +40,26 @@ export function useAttendanceSessionQuery(sessionId: string, enabled = true) {
   })
 }
 
-export function useAttendanceSessionRecordsQuery(sessionId: string, enabled = true) {
+export function useAttendanceSessionRecordsQuery(
+  sessionId: string,
+  enabled = true,
+  groupId?: string,
+) {
   const viewer = useViewerId()
   return useQuery({
-    queryKey: [...attendanceKeys.records(sessionId), viewer],
-    queryFn: ({ signal }) => api.listAttendanceSessionRecords(sessionId, signal),
+    queryKey: [...attendanceKeys.records(sessionId), viewer, groupId ?? null],
+    queryFn: ({ signal }) => api.listAttendanceSessionRecords(sessionId, signal, groupId),
     enabled: enabled && viewer !== null && sessionId !== '',
     refetchOnWindowFocus: 'always',
     retry: false,
   })
 }
 
-export function useAttendanceSummaryQuery(activityId: string, enabled = true) {
+export function useAttendanceSummaryQuery(activityId: string, enabled = true, groupId?: string) {
   const viewer = useViewerId()
   return useQuery({
-    queryKey: [...attendanceKeys.summary(activityId), viewer],
-    queryFn: ({ signal }) => api.getAttendanceSummary(activityId, signal),
+    queryKey: [...attendanceKeys.summary(activityId), viewer, groupId ?? null],
+    queryFn: ({ signal }) => api.getAttendanceSummary(activityId, signal, groupId),
     enabled: enabled && viewer !== null && activityId !== '',
     refetchOnWindowFocus: 'always',
     retry: false,

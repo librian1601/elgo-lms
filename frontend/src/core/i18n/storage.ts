@@ -1,5 +1,8 @@
 import { isSiteSettings } from '../../api/types.ts'
 import type { SiteLocale, SiteSettings } from '../../api/types.ts'
+import { FALLBACK_LOCALE, resolveSiteLocale } from './localeResolver.ts'
+
+export { resolveSiteLocale }
 
 /**
  * Light, non-sensitive cache of the public GET /api/v1/site response, so the
@@ -8,12 +11,11 @@ import type { SiteLocale, SiteSettings } from '../../api/types.ts'
 export const SITE_SETTINGS_STORAGE_KEY = 'elgo-lms:site-settings:v1'
 
 /**
- * Per-user locale override written by earlier releases. The site locale is now
- * the only locale, so boot removes this leftover from the browser.
+ * Per-user locale override written by earlier releases in localStorage.
+ * User language preference now comes from the authenticated profile
+ * (`user.preferred_language`), so boot drops this stale browser key.
  */
 const LEGACY_USER_LOCALE_STORAGE_KEY = 'elgo-lms:user-locale:v1'
-
-const FALLBACK_LOCALE: SiteLocale = 'id'
 
 export type TextDirection = 'ltr' | 'rtl'
 
@@ -51,17 +53,6 @@ const RTL_LOCALE_CODES: ReadonlySet<string> = new Set(['ar', 'he', 'fa', 'ur'])
 
 export function getLocaleDirection(locale: SiteLocale): TextDirection {
   return RTL_LOCALE_CODES.has(locale) ? 'rtl' : LOCALE_DESCRIPTORS[locale].dir
-}
-
-/**
- * The locale of every page and every user: the institution's `default_locale`,
- * or the first supported locale should the server ever stop supporting it.
- */
-export function resolveSiteLocale(settings: SiteSettings): SiteLocale {
-  if (settings.supported_locales.includes(settings.default_locale)) {
-    return settings.default_locale
-  }
-  return settings.supported_locales[0] ?? FALLBACK_LOCALE
 }
 
 /** Keeps only the fields of the current contract, dropping keys an older payload carried. */

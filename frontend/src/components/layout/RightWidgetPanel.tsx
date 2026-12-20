@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useMemo } from 'react'
 import { useAuthStore } from '../../core/auth/index.ts'
+import { useI18n } from '../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../core/plugins/index.ts'
 import { useTheme } from '../../core/theme/index.ts'
 import {
@@ -29,6 +30,7 @@ export function RightWidgetPanelContent({
 }: RightWidgetPanelContentProps) {
   const user = useAuthStore((state) => state.user)
   const { mode } = useTheme()
+  const { t } = useI18n()
   const allWidgets = useRegisteredWidgets()
 
   const capabilities = user?.capabilities ?? EMPTY_CAPABILITIES
@@ -53,12 +55,12 @@ export function RightWidgetPanelContent({
     <div className="flex h-full flex-col">
       {showCloseButton && (
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-5">
-          <span className="text-sm font-semibold text-foreground">Workspace panel</span>
+          <span className="text-sm font-semibold text-foreground">{t('widgets.panelTitle')}</span>
           <Button
             variant="ghost"
             size="sm"
             onClick={onClose}
-            aria-label="Close widget panel"
+            aria-label={t('widgets.closePanel')}
             className="px-2"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -79,7 +81,7 @@ export function RightWidgetPanelContent({
                 id={`widget-heading-${widget.id}`}
                 className="mb-3 text-sm font-semibold text-foreground"
               >
-                {widget.title}
+                {widget.titleKey !== undefined ? t(widget.titleKey) : widget.title}
               </h2>
               <WidgetComponent
                 widgetId={widget.id}

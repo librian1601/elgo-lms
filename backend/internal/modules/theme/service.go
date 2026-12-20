@@ -269,7 +269,7 @@ func SaveLogo(ctx context.Context, files Files, raw []byte) (LogoUpload, error) 
 	}
 	key := LogoStoragePrefix + filename
 
-	info, err := files.Put(ctx, key, bytes.NewReader(raw), int64(len(raw)), img.ContentType)
+	info, err := files.Put(ctx, key, bytes.NewReader(img.Data), int64(len(img.Data)), img.ContentType)
 	if err != nil {
 		return LogoUpload{}, fmt.Errorf("theme.SaveLogo: store file: %w", err)
 	}

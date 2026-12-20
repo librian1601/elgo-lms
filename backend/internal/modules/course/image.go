@@ -97,7 +97,7 @@ func (s *Service) SetCourseImage(ctx context.Context, actorID, courseID uuid.UUI
 		return ImageUpload{}, fmt.Errorf("course.SetCourseImage: %w", err)
 	}
 	key := imageStoragePrefix + name
-	info, err := s.files.Put(ctx, key, bytes.NewReader(raw), int64(len(raw)), img.ContentType)
+	info, err := s.files.Put(ctx, key, bytes.NewReader(img.Data), int64(len(img.Data)), img.ContentType)
 	if err != nil {
 		return ImageUpload{}, fmt.Errorf("course.SetCourseImage: store: %w", err)
 	}

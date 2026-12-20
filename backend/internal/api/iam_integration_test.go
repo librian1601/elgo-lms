@@ -235,10 +235,12 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 
 	activityService := activity.NewService(activityRepo, checker, resolver,
 		NewCourseSections(courseRepo), files, bus, logger)
+	courseGroups := NewCourseGroups(courseRepo)
 	assignmentService := assignment.NewService(assignment.Dependencies{
 		Store:      assignmentRepo,
 		Activities: NewAssignmentActivities(activityService),
 		Enrolments: NewEnrolments(courseRepo),
+		Groups:     courseGroups,
 		Courses:    NewCourseSections(courseRepo),
 		Directory:  NewAssignmentDirectory(service),
 		Authorizer: checker,
@@ -266,6 +268,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Store:      forumRepo,
 		Activities: NewForumActivities(activityService),
 		Enrolments: NewEnrolments(courseRepo),
+		Groups:     courseGroups,
 		Directory:  NewForumDirectory(service),
 		Publisher:  bus,
 		Tickets:    tickets,
@@ -284,6 +287,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Store:      attendanceRepo,
 		Activities: NewAttendanceActivities(activityService),
 		Roster:     NewAttendanceRoster(courseRepo),
+		Groups:     courseGroups,
 		Directory:  NewAttendanceDirectory(service),
 		Publisher:  bus,
 		Logger:     logger,
@@ -298,6 +302,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Store:      gradebook.NewRepository(pool),
 		Courses:    NewGradebookCourses(courseRepo),
 		Roster:     NewGradebookRoster(courseRepo),
+		Groups:     courseGroups,
 		Directory:  NewGradebookDirectory(service),
 		Activities: NewGradebookActivities(activityService),
 		Authorizer: checker,

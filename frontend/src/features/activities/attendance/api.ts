@@ -23,6 +23,7 @@ import type {
   UpdateAttendanceRequest,
   UpdateAttendanceSessionRequest,
 } from './types.ts'
+import { pathWithGroupId } from '../../courses/groups/utils.ts'
 
 const attendancePath = (activityId: string) =>
   `/api/v1/attendance/${encodeURIComponent(activityId)}`
@@ -126,8 +127,9 @@ export async function deleteAttendanceSession(sessionId: string): Promise<void> 
 export function listAttendanceSessionRecords(
   sessionId: string,
   signal?: AbortSignal,
+  groupId?: string,
 ): Promise<AttendanceSessionRecords> {
-  return apiRequest(`${sessionPath(sessionId)}/records`, {
+  return apiRequest(pathWithGroupId(`${sessionPath(sessionId)}/records`, groupId), {
     auth: true,
     signal,
     validate: isAttendanceSessionRecords,
@@ -161,14 +163,17 @@ export function selfMarkAttendance(
 export function getAttendanceSummary(
   activityId: string,
   signal?: AbortSignal,
+  groupId?: string,
 ): Promise<AttendanceSummary> {
-  return apiRequest(`${attendancePath(activityId)}/summary`, {
+  return apiRequest(pathWithGroupId(`${attendancePath(activityId)}/summary`, groupId), {
     auth: true,
     signal,
     validate: isAttendanceSummary,
   })
 }
 
-export function exportAttendanceCsv(activityId: string): Promise<DownloadedFile> {
-  return apiDownload(`${attendancePath(activityId)}/export`, { accept: 'text/csv' })
+export function exportAttendanceCsv(activityId: string, groupId?: string): Promise<DownloadedFile> {
+  return apiDownload(pathWithGroupId(`${attendancePath(activityId)}/export`, groupId), {
+    accept: 'text/csv',
+  })
 }

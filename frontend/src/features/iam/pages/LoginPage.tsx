@@ -6,7 +6,7 @@ import { ApiError, isRecord } from '../../../api/types.ts'
 import { BrandLogo } from '../../../components/layout/BrandLogo.tsx'
 import { Button, Input } from '../../../components/ui/index.ts'
 import { loginWithCredentials, useAuthStore } from '../../../core/auth/index.ts'
-import type { SignInRefusalCode } from '../../../core/auth/index.ts'
+import type { SessionNoticeCode, SignInRefusalCode } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
@@ -18,9 +18,24 @@ const REFUSAL_MESSAGES: Readonly<Record<SignInRefusalCode, TranslationKey>> = {
   login_disabled: 'auth.loginDisabled',
 }
 
+/** Known session notice codes translated in the active interface language. */
+const SESSION_NOTICE_MESSAGES: Readonly<Record<SessionNoticeCode, TranslationKey>> = {
+  session_expired: 'auth.sessionExpired',
+  session_ended: 'auth.sessionEnded',
+  password_changed: 'auth.passwordChanged',
+  account_suspended: 'auth.accountSuspended',
+  login_disabled: 'auth.loginDisabled',
+}
+
 function refusalMessage(code: string): TranslationKey | undefined {
   return Object.hasOwn(REFUSAL_MESSAGES, code)
     ? REFUSAL_MESSAGES[code as SignInRefusalCode]
+    : undefined
+}
+
+function sessionNoticeMessage(notice: string): TranslationKey | undefined {
+  return Object.hasOwn(SESSION_NOTICE_MESSAGES, notice)
+    ? SESSION_NOTICE_MESSAGES[notice as SessionNoticeCode]
     : undefined
 }
 
@@ -61,8 +76,8 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({})
 
   const redirectTarget = resolveRedirectTarget(location.state)
-  const noticeRefusal = sessionNotice !== null ? refusalMessage(sessionNotice) : undefined
-  const noticeText = noticeRefusal !== undefined ? t(noticeRefusal) : sessionNotice
+  const noticeKey = sessionNotice !== null ? sessionNoticeMessage(sessionNotice) : undefined
+  const noticeText = noticeKey !== undefined ? t(noticeKey) : sessionNotice
 
   if (status === 'booting') {
     return (

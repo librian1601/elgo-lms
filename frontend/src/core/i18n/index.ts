@@ -9,11 +9,17 @@ export type { I18nContextValue, TranslationParams } from './i18nContext.ts'
 export type { TranslationDictionary, TranslationKey } from './locales/id.ts'
 export { fetchSiteSettings, siteSettingsQueryKey, updateSiteSettings } from './siteApi.ts'
 export {
+  FALLBACK_LOCALE,
+  extractCourseIdFromPathname,
+  resolveEffectiveLocale,
+  resolveSiteLocale,
+} from './localeResolver.ts'
+export type { LocaleResolutionInput } from './localeResolver.ts'
+export {
   DEFAULT_SITE_SETTINGS,
   LOCALE_DESCRIPTORS,
   SITE_SETTINGS_STORAGE_KEY,
   clearCachedSiteSettings,
   getLocaleDirection,
-  resolveSiteLocale,
 } from './storage.ts'
 export type { LocaleDescriptor, TextDirection } from './storage.ts'

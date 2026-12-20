@@ -33,15 +33,23 @@ SELECT COUNT(*)
 FROM assignment_submissions
 WHERE assignment_id = $1
   AND ($2::text = '' OR status = $2::text)
+  AND (NOT $3::bool OR user_id = ANY($4::uuid[]))
 `
 
 type CountSubmissionsParams struct {
-	AssignmentID uuid.UUID `json:"assignment_id"`
-	Status       string    `json:"status"`
+	AssignmentID uuid.UUID   `json:"assignment_id"`
+	Status       string      `json:"status"`
+	FilterUsers  bool        `json:"filter_users"`
+	UserIds      []uuid.UUID `json:"user_ids"`
 }
 
 func (q *Queries) CountSubmissions(ctx context.Context, arg CountSubmissionsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSubmissions, arg.AssignmentID, arg.Status)
+	row := q.db.QueryRow(ctx, countSubmissions,
+		arg.AssignmentID,
+		arg.Status,
+		arg.FilterUsers,
+		arg.UserIds,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -411,15 +419,18 @@ SELECT id, assignment_id, user_id, status, text_content, storage_key, file_name,
 FROM assignment_submissions
 WHERE assignment_id = $1
   AND ($2::text = '' OR status = $2::text)
+  AND (NOT $3::bool OR user_id = ANY($4::uuid[]))
 ORDER BY submitted_at, id
-LIMIT $4 OFFSET $3
+LIMIT $6 OFFSET $5
 `
 
 type ListSubmissionsParams struct {
-	AssignmentID uuid.UUID `json:"assignment_id"`
-	Status       string    `json:"status"`
-	PageOffset   int32     `json:"page_offset"`
-	PageLimit    int32     `json:"page_limit"`
+	AssignmentID uuid.UUID   `json:"assignment_id"`
+	Status       string      `json:"status"`
+	FilterUsers  bool        `json:"filter_users"`
+	UserIds      []uuid.UUID `json:"user_ids"`
+	PageOffset   int32       `json:"page_offset"`
+	PageLimit    int32       `json:"page_limit"`
 }
 
 type ListSubmissionsRow struct {
@@ -442,11 +453,14 @@ type ListSubmissionsRow struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
-// Oldest first. An empty status lists every submission.
+// Oldest first. An empty status lists every submission. filter_users keeps
+// the submissions of user_ids, the members of a group the course module named.
 func (q *Queries) ListSubmissions(ctx context.Context, arg ListSubmissionsParams) ([]ListSubmissionsRow, error) {
 	rows, err := q.db.Query(ctx, listSubmissions,
 		arg.AssignmentID,
 		arg.Status,
+		arg.FilterUsers,
+		arg.UserIds,
 		arg.PageOffset,
 		arg.PageLimit,
 	)

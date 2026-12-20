@@ -13,6 +13,54 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 )
 
+func TestGroupRules(t *testing.T) {
+	t.Parallel()
+	mine, theirs := uuid.New(), uuid.New()
+	ofMine, ofTheirs := &mine, &theirs
+	in := func(mode string) member {
+		return member{userID: uuid.New(), enrolled: true, groupMode: mode, groups: map[uuid.UUID]bool{mine: true}}
+	}
+	manager := member{userID: uuid.New(), manage: true, groupMode: GroupModeSeparate}
+
+	tests := []struct {
+		name       string
+		who        member
+		group      *uuid.UUID
+		see, write bool
+	}{
+		{"separate, open discussion", in(GroupModeSeparate), nil, true, true},
+		{"separate, own group", in(GroupModeSeparate), ofMine, true, true},
+		{"separate, other group", in(GroupModeSeparate), ofTheirs, false, false},
+		{"visible, other group", in(GroupModeVisible), ofTheirs, true, false},
+		{"visible, own group", in(GroupModeVisible), ofMine, true, true},
+		{"none, other group", in(GroupModeNone), ofTheirs, true, true},
+		{"manager, any group", manager, ofTheirs, true, true},
+	}
+	for _, tc := range tests {
+		if got := tc.who.canSee(tc.group); got != tc.see {
+			t.Errorf("%s: canSee = %v, want %v", tc.name, got, tc.see)
+		}
+		replied := tc.who.checkReply(Thread{GroupID: tc.group}) == nil
+		if replied != tc.write {
+			t.Errorf("%s: may reply = %v, want %v", tc.name, replied, tc.write)
+		}
+		edited := tc.who.checkModify(Thread{GroupID: tc.group}, tc.who.userID) == nil
+		if edited != tc.write {
+			t.Errorf("%s: may edit own post = %v, want %v", tc.name, edited, tc.write)
+		}
+	}
+
+	if f := in(GroupModeSeparate).listFilter(nil); !f.Restrict || !slices.Equal(f.VisibleGroupIDs, []uuid.UUID{mine}) {
+		t.Errorf("separate filter = %+v", f)
+	}
+	if f := in(GroupModeVisible).listFilter(ofTheirs); f.Restrict || f.GroupID != ofTheirs {
+		t.Errorf("visible filter = %+v", f)
+	}
+	if f := manager.listFilter(nil); f.Restrict {
+		t.Errorf("manager filter = %+v", f)
+	}
+}
+
 func TestMemberRules(t *testing.T) {
 	t.Parallel()
 	me, other := uuid.New(), uuid.New()

@@ -122,6 +122,13 @@ func (d *fakeData) GetUserProfile(_ context.Context, userID uuid.UUID) (UserProf
 	return DefaultProfile(), nil
 }
 
+func (d *fakeData) GetUserPreferredLanguage(_ context.Context, userID uuid.UUID) (string, error) {
+	if profile, ok := d.profiles[userID]; ok {
+		return profile.PreferredLanguage, nil
+	}
+	return "", nil
+}
+
 func (d *fakeData) SaveUserProfile(_ context.Context, userID uuid.UUID, profile UserProfile) error {
 	d.profiles[userID] = profile
 	return nil

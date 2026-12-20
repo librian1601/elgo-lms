@@ -236,7 +236,7 @@ func (h *Handler) ListSubmissions(ctx context.Context, request generated.ListSub
 	if request.Params.Status != nil {
 		status = string(*request.Params.Status)
 	}
-	found, err := h.service.ListSubmissions(ctx, userID, request.Id, status, page)
+	found, err := h.service.ListSubmissions(ctx, userID, request.Id, status, request.Params.GroupId, page)
 	if err != nil {
 		return nil, err
 	}

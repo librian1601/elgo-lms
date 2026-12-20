@@ -86,7 +86,7 @@ func (s *Service) SetAvatar(ctx context.Context, actorID, userID uuid.UUID, r io
 		return AvatarUpload{}, fmt.Errorf("iam.SetAvatar: %w", err)
 	}
 	key := avatarStoragePrefix + name
-	info, err := s.files.Put(ctx, key, bytes.NewReader(raw), int64(len(raw)), img.ContentType)
+	info, err := s.files.Put(ctx, key, bytes.NewReader(img.Data), int64(len(img.Data)), img.ContentType)
 	if err != nil {
 		return AvatarUpload{}, fmt.Errorf("iam.SetAvatar: store: %w", err)
 	}

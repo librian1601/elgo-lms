@@ -1,4 +1,4 @@
-import { Lock, Megaphone, MessageSquare, MessagesSquare, Pin, Plus } from 'lucide-react'
+import { Lock, Megaphone, MessageSquare, MessagesSquare, Pin, Plus, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
@@ -9,6 +9,8 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { Pagination } from '../../courses/components/Pagination.tsx'
 import { plainTextSummary } from '../../courses/utils/courseDraft.ts'
 import { toFormError } from '../../courses/utils/format.ts'
+import { CourseGroupFilter } from '../../courses/groups/components/CourseGroupFilter.tsx'
+import { useCourseGroupFilter } from '../../courses/groups/hooks.ts'
 import {
   FORUM_THREADS_PAGE_SIZE,
   useForumQuery,
@@ -36,12 +38,18 @@ export function ForumView({ courseId, activityId }: ForumViewProps) {
   const forum = forumQuery.data
 
   const socket = useForumSocket(activityId, { enabled: forum !== undefined })
+  const groupFilter = useCourseGroupFilter(courseId)
+  const groupNames = useMemo(
+    () => new Map(groupFilter.groups.map((group) => [group.id, group.name])),
+    [groupFilter.groups],
+  )
 
   const threadsQuery = useForumThreadsQuery(
     activityId,
     {
       limit: FORUM_THREADS_PAGE_SIZE,
       offset: (page - 1) * FORUM_THREADS_PAGE_SIZE,
+      ...(groupFilter.groupId !== undefined ? { groupId: groupFilter.groupId } : {}),
     },
     {
       enabled: forum !== undefined,
@@ -108,16 +116,28 @@ export function ForumView({ courseId, activityId }: ForumViewProps) {
             />
           </div>
 
-          {forum.can_create_thread && (
-            <Link
-              to={newForumThreadRoute(courseId, activityId)}
-              state={returnTo}
-              className={buttonClassName('primary', 'sm')}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>{t('activity.forum.newThread')}</span>
-            </Link>
-          )}
+          <div className="flex flex-wrap items-end gap-3">
+            <CourseGroupFilter
+              className="w-full sm:w-56"
+              filter={{
+                ...groupFilter,
+                setGroupId: (next) => {
+                  setPage(1)
+                  groupFilter.setGroupId(next)
+                },
+              }}
+            />
+            {forum.can_create_thread && (
+              <Link
+                to={newForumThreadRoute(courseId, activityId)}
+                state={returnTo}
+                className={buttonClassName('primary', 'sm')}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{t('activity.forum.newThread')}</span>
+              </Link>
+            )}
+          </div>
         </div>
 
         {/* Thread list states */}
@@ -202,6 +222,12 @@ export function ForumView({ courseId, activityId }: ForumViewProps) {
                           <span className="inline-flex items-center gap-1 text-xs text-text-muted">
                             <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>{t('activity.forum.lockedLabel')}</span>
+                          </span>
+                        )}
+                        {thread.group_id !== undefined && (
+                          <span className="inline-flex items-center gap-1 text-xs text-text-muted">
+                            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{groupNames.get(thread.group_id) ?? t('groups.threadGroupUnknown')}</span>
                           </span>
                         )}
                       </div>

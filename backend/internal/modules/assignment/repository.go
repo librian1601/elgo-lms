@@ -202,15 +202,21 @@ func (s queries) HighestScore(ctx context.Context, assignmentID uuid.UUID) (floa
 	return score, translate("HighestScore", err)
 }
 
-func (s queries) ListSubmissions(ctx context.Context, assignmentID uuid.UUID, status string, page Page) ([]Submission, int64, error) {
+func (s queries) ListSubmissions(ctx context.Context, assignmentID uuid.UUID, filter SubmissionFilter, page Page) ([]Submission, int64, error) {
+	users := filter.UserIDs
+	if users == nil {
+		users = []uuid.UUID{}
+	}
 	rows, err := s.q.ListSubmissions(ctx, sqlcdb.ListSubmissionsParams{
-		AssignmentID: assignmentID, Status: status, PageLimit: page.Limit, PageOffset: page.Offset,
+		AssignmentID: assignmentID, Status: filter.Status, FilterUsers: filter.OnlyUsers, UserIds: users,
+		PageLimit: page.Limit, PageOffset: page.Offset,
 	})
 	if err != nil {
 		return nil, 0, translate("ListSubmissions", err)
 	}
-	total, err := s.q.CountSubmissions(ctx,
-		sqlcdb.CountSubmissionsParams{AssignmentID: assignmentID, Status: status})
+	total, err := s.q.CountSubmissions(ctx, sqlcdb.CountSubmissionsParams{
+		AssignmentID: assignmentID, Status: filter.Status, FilterUsers: filter.OnlyUsers, UserIds: users,
+	})
 	if err != nil {
 		return nil, 0, translate("ListSubmissions", err)
 	}

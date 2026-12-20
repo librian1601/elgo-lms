@@ -221,7 +221,7 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
     'Displays completion requirements directly on each activity.',
   'course.form.sectionGroups': 'Groups',
   'course.form.sectionGroupsNote':
-    'Group mode settings are saved now and ready for the Course Groups feature.',
+    'Group mode decides what participants see of other groups in the participant list and forums. Manage groups from the Participants tab.',
   'course.form.groupModeLabel': 'Group mode',
   'course.form.groupModeNone': 'No groups',
   'course.form.groupModeSeparate': 'Separate groups',

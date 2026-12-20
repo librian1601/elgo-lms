@@ -60,15 +60,19 @@ type Limits struct {
 	MaxDimension int
 }
 
-// Image describes an accepted upload.
+// Image describes an accepted upload whose metadata has been stripped.
 type Image struct {
 	Format
 	Width  int
 	Height int
+	// Data holds the sanitized image bytes ready to store.
+	Data []byte
 }
 
-// Validate accepts data if it is a PNG, JPEG or WebP image within limits. A
-// rejection is an apperr.ValidationError on Field.
+// Validate accepts data if it is a PNG, JPEG or WebP image within limits,
+// strips EXIF/GPS/XMP/camera metadata, and returns the sanitized image bytes
+// and post-orientation dimensions. A rejection is an apperr.ValidationError on
+// Field.
 func Validate(data []byte, limits Limits) (Image, error) {
 	if len(data) == 0 {
 		return Image{}, apperr.Invalid(Field, "must not be empty")
@@ -83,7 +87,7 @@ func Validate(data []byte, limits Limits) (Image, error) {
 	}
 	cfg, decoder, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || decoder != format.decoder {
-		return Image{}, apperr.Invalid(Field, "is not a valid "+strings.ToUpper(format.decoder)+" image")
+		return Image{}, invalidFormatError(format)
 	}
 	if cfg.Width <= 0 || cfg.Height <= 0 {
 		return Image{}, apperr.Invalid(Field, "has no pixels")
@@ -92,7 +96,27 @@ func Validate(data []byte, limits Limits) (Image, error) {
 		return Image{}, apperr.Invalid(Field,
 			fmt.Sprintf("must not be wider or taller than %d pixels", limits.MaxDimension))
 	}
-	return Image{Format: format, Width: cfg.Width, Height: cfg.Height}, nil
+
+	cleaned, err := stripMetadata(data, format, limits)
+	if err != nil {
+		return Image{}, err
+	}
+	if len(cleaned) == 0 || len(cleaned) > limits.MaxBytes {
+		return Image{}, apperr.Invalid(Field, "must not be larger than "+formatBytes(limits.MaxBytes))
+	}
+
+	outCfg, outDecoder, err := image.DecodeConfig(bytes.NewReader(cleaned))
+	if err != nil || outDecoder != format.decoder {
+		return Image{}, invalidFormatError(format)
+	}
+	if outCfg.Width <= 0 || outCfg.Height <= 0 {
+		return Image{}, apperr.Invalid(Field, "has no pixels")
+	}
+	if outCfg.Width > limits.MaxDimension || outCfg.Height > limits.MaxDimension {
+		return Image{}, apperr.Invalid(Field,
+			fmt.Sprintf("must not be wider or taller than %d pixels", limits.MaxDimension))
+	}
+	return Image{Format: format, Width: outCfg.Width, Height: outCfg.Height, Data: cleaned}, nil
 }
 
 // ObjectName returns a new random file name for an image of format f: a

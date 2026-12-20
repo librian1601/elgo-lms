@@ -2,12 +2,14 @@ package realtime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -337,16 +339,104 @@ func TestReadLimit(t *testing.T) {
 
 func TestUnresponsiveConnectionIsReaped(t *testing.T) {
 	t.Parallel()
+	// PongTimeout leaves ample headroom for -race + parallel scheduler jitter on
+	// the responsive loopback peer while still reaping the dead peer quickly.
 	s := startServer(t, NewInMemoryBroker(),
-		Options{PingInterval: 30 * time.Millisecond, PongTimeout: 100 * time.Millisecond}, nil)
+		Options{PingInterval: 50 * time.Millisecond, PongTimeout: 500 * time.Millisecond}, nil)
 	room := AttemptRoom(uuid.New())
-	responsive := s.connect(t, uuid.New(), room)
-	// A client only answers pings while it reads.
-	responsive.CloseRead(t.Context())
-	s.connect(t, uuid.New(), room)
+	responsiveUser := uuid.New()
+	unresponsiveUser := uuid.New()
+
+	disconnected := make(chan uuid.UUID, 2)
+	s.hub.SetHooks(Hooks{
+		OnDisconnect: func(_ context.Context, conn ConnInfo) {
+			disconnected <- conn.UserID
+		},
+	})
+
+	var reaped atomic.Bool
+	pongsAfterReap := make(chan struct{}, 8)
+	s.hub.setOnPing(func(conn ConnInfo, err error) {
+		if conn.UserID == responsiveUser && err == nil && reaped.Load() {
+			select {
+			case pongsAfterReap <- struct{}{}:
+			default:
+			}
+		}
+	})
+
+	// Responsive client keeps an active Read loop so coder/websocket immediately
+	// answers server ping frames while allowing live application-frame checks.
+	responsive := s.connect(t, responsiveUser, room)
+	readCtx, cancelRead := context.WithCancel(t.Context())
+	responsiveMsgs := make(chan Message, 8)
+	readDone := make(chan struct{})
+	go func() {
+		defer close(readDone)
+		for {
+			_, data, err := responsive.Read(readCtx)
+			if err != nil {
+				return
+			}
+			var msg Message
+			if json.Unmarshal(data, &msg) == nil {
+				select {
+				case responsiveMsgs <- msg:
+				case <-readCtx.Done():
+					return
+				}
+			}
+		}
+	}()
+	t.Cleanup(func() {
+		cancelRead()
+		if closeErr := responsive.CloseNow(); closeErr != nil {
+			t.Logf("close responsive client: %v", closeErr)
+		}
+		<-readDone
+	})
+
+	// Unresponsive client connects, consumes "connected", then stops reading.
+	s.connect(t, unresponsiveUser, room)
+
+	select {
+	case dropped := <-disconnected:
+		if dropped != unresponsiveUser {
+			t.Fatalf("disconnected user = %s, want unresponsive user %s", dropped, unresponsiveUser)
+		}
+	case <-time.After(waitFor):
+		t.Fatal("unresponsive connection was not reaped in time")
+	}
+	reaped.Store(true)
 
 	eventually(t, func() bool { return s.hub.ConnectionCount(room) == 1 })
-	time.Sleep(300 * time.Millisecond)
+	if got := s.hub.ConnectedUsers(room); !slices.Equal(got, []uuid.UUID{responsiveUser}) {
+		t.Fatalf("ConnectedUsers = %v, want [%s]", got, responsiveUser)
+	}
+
+	// Synchronize deterministically on 3 subsequent server ping/pong cycles for
+	// the responsive connection rather than relying on a wall-clock sleep.
+	for cycle := range 3 {
+		select {
+		case <-pongsAfterReap:
+		case dropped := <-disconnected:
+			t.Fatalf("responsive connection %s was dropped on keepalive cycle %d", dropped, cycle+1)
+		case <-time.After(waitFor):
+			t.Fatalf("responsive connection did not finish keepalive cycle %d in time", cycle+1)
+		}
+	}
+
+	// Confirm the responsive peer still exchanges application messages cleanly.
+	send(t, responsive, `{"type":"ping"}`)
+	select {
+	case msg := <-responsiveMsgs:
+		if msg.Type != TypePong {
+			t.Fatalf("got %s, want %s", msg.Type, TypePong)
+		}
+	case <-time.After(waitFor):
+		t.Fatal("responsive connection did not receive pong")
+	}
+
 	if got := s.hub.ConnectionCount(room); got != 1 {
 		t.Errorf("ConnectionCount = %d: the responsive client was dropped", got)
 	}

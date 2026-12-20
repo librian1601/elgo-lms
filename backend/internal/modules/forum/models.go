@@ -25,6 +25,17 @@ const (
 // locked.
 const CodeThreadLocked = "thread_locked"
 
+// CodeGroupMembershipRequired is the error code of a discussion a participant
+// may not start because they belong to no group while groups are in use.
+const CodeGroupMembershipRequired = "group_membership_required"
+
+// Group modes of a course, as the course module stores them.
+const (
+	GroupModeNone     = "none"
+	GroupModeSeparate = "separate"
+	GroupModeVisible  = "visible"
+)
+
 const (
 	maxTitleLen = 200
 	maxBodyLen  = 100000
@@ -112,6 +123,19 @@ type Thread struct {
 	LastActivityAt time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	// GroupID is the group of the course the discussion belongs to; nil opens
+	// it to every participant.
+	GroupID *uuid.UUID
+}
+
+// ThreadFilter narrows a thread listing.
+type ThreadFilter struct {
+	// GroupID keeps the discussions of one group.
+	GroupID *uuid.UUID
+	// Restrict keeps the discussions open to everyone and those of
+	// VisibleGroupIDs.
+	Restrict        bool
+	VisibleGroupIDs []uuid.UUID
 }
 
 // ThreadView is a thread as one user sees it.
@@ -124,10 +148,12 @@ type ThreadView struct {
 	CanReply  bool
 }
 
-// NewThread is the input of CreateThread.
+// NewThread is the input of CreateThread. GroupID scopes it to a group of the
+// course.
 type NewThread struct {
 	Title    string
 	BodyHTML string
+	GroupID  *uuid.UUID
 }
 
 // ThreadChanges is the partial update input of UpdateThread. Pinned and Locked

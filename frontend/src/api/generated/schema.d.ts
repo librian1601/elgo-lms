@@ -918,7 +918,7 @@ export interface paths {
         };
         /**
          * List participants
-         * @description Requires `course:enroll_manage` or `course:edit`.
+         * @description Requires `course:enroll_manage` or `course:edit`. `group_id` keeps the members of one group. When the course's `group_mode` is `separate`, callers without `course:enroll_manage` see only the participants who share a group with them.
          */
         get: operations["listEnrollments"];
         put?: never;
@@ -999,6 +999,132 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the groups of a course
+         * @description Each group with its `member_count`, counted in the same query. Holders of `course:enroll_manage` see every group. Other callers need `course:read` and an active enrolment in the course: they see every group when `group_mode` is `visible`, and only the groups they belong to otherwise. `is_member` tells whether the caller belongs to a group.
+         */
+        get: operations["listCourseGroups"];
+        put?: never;
+        /**
+         * Create a group
+         * @description Requires `course:enroll_manage`. `description` is sanitized HTML. 409 with code `group_name_taken` or `group_id_number_taken` when another live group of the course has the same name or ID number, compared without regard to case.
+         */
+        post: operations["createCourseGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/groups/auto-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create groups and share the students out among them
+         * @description Requires `course:enroll_manage`. Creates `group_count` groups named `name_prefix` followed by their number (`Kelompok 1`, `Kelompok 2`, ...) and deals the actively enrolled students out round-robin in the order of their names, so that group sizes differ by one at most, all in one transaction. `only_ungrouped` leaves out the students who already belong to a group. With `dry_run` nothing is stored and the same plan is returned without group ids. 409 with code `group_name_taken` when one of the names is in use.
+         */
+        post: operations["autoAssignCourseGroups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a group
+         * @description Requires `course:enroll_manage`. Soft deletes the group and removes its memberships in one transaction. Forum discussions of the group remain, readable by course staff only.
+         */
+        delete: operations["deleteCourseGroup"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a group or change its code or description
+         * @description Requires `course:enroll_manage`. Omitted fields are left unchanged; `id_number: null` clears the code. 409 as for creation.
+         */
+        patch: operations["updateCourseGroup"];
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/groups/{groupId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the members of a group
+         * @description Holders of `course:enroll_manage` read every group. Active participants read the groups they belong to, and every group when `group_mode` is `visible`; other groups are 403. Emails follow each member's `email_visibility`.
+         */
+        get: operations["listCourseGroupMembers"];
+        put?: never;
+        /**
+         * Add participants to a group
+         * @description Requires `course:enroll_manage`. Every user must hold an active enrolment in the course, or nothing is added (400 on `user_ids`). Users already in the group are left as they are.
+         */
+        post: operations["addCourseGroupMembers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/groups/{groupId}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                groupId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member from a group
+         * @description Requires `course:enroll_manage`. 404 if the user is not a member.
+         */
+        delete: operations["removeCourseGroupMember"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1519,7 +1645,7 @@ export interface paths {
         };
         /**
          * List submissions
-         * @description Requires `assignment:grade` on the activity. Oldest submission first. Participants who have not submitted are not listed.
+         * @description Requires `assignment:grade` on the activity. Oldest submission first. Participants who have not submitted are not listed. `group_id` keeps the submissions of the members of one group of the course.
          */
         get: operations["listSubmissions"];
         put?: never;
@@ -2081,7 +2207,7 @@ export interface paths {
         };
         /**
          * Grade matrix of a course
-         * @description Requires `gradebook:view_all` on the course. Lists the categories, every grade item (hidden ones included) and the actively enrolled students, each with the cells that hold a grade and the final grade. Hidden items and items without a grade do not count towards final grades.
+         * @description Requires `gradebook:view_all` on the course. Lists the categories, every grade item (hidden ones included) and the actively enrolled students, each with the cells that hold a grade and the final grade. Hidden items and items without a grade do not count towards final grades. `group_id` keeps the students of one group of the course.
          */
         get: operations["getCourseGradebook"];
         put?: never;
@@ -2125,7 +2251,7 @@ export interface paths {
         };
         /**
          * Export the grade matrix as CSV
-         * @description Requires `gradebook:view_all` on the course. UTF-8 with a byte order mark, one row per actively enrolled student. Cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) are prefixed with an apostrophe.
+         * @description Requires `gradebook:view_all` on the course. UTF-8 with a byte order mark, one row per actively enrolled student. Cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) are prefixed with an apostrophe. `group_id` keeps the students of one group of the course.
          */
         get: operations["exportGradebookCsv"];
         put?: never;
@@ -2529,7 +2655,7 @@ export interface paths {
         };
         /**
          * List the discussions of a forum
-         * @description Pinned discussions first, then by latest activity. For whoever may read the forum.
+         * @description Pinned discussions first, then by latest activity. For whoever may read the forum. When the course's `group_mode` is `separate`, participants without `activity:manage` see the discussions for all participants (`group_id` absent) and those of their own groups only. `group_id` keeps the discussions of one group; a participant asking for a group they may not read gets 403.
          */
         get: operations["listForumThreads"];
         put?: never;
@@ -2857,7 +2983,7 @@ export interface paths {
         };
         /**
          * List roll-call roster and records for a session
-         * @description Requires `activity:manage`. Returns all actively enrolled students in the course with their current attendance status in this session (if recorded).
+         * @description Requires `activity:manage`. Returns all actively enrolled students in the course with their current attendance status in this session (if recorded). `group_id` keeps the members of one group of the course, and the counts follow it.
          */
         get: operations["listAttendanceSessionRecords"];
         /**
@@ -2905,7 +3031,7 @@ export interface paths {
         };
         /**
          * Get attendance summary and percentages
-         * @description Returns per-student counts and attendance rate (`(present + late + excused) / taken * 100`, 0 when no session has been recorded for the student yet). Staff (`activity:manage`) see every actively enrolled student; regular participants see only their own summary.
+         * @description Returns per-student counts and attendance rate (`(present + late + excused) / taken * 100`, 0 when no session has been recorded for the student yet). Staff (`activity:manage`) see every actively enrolled student, or the members of one group with `group_id`; regular participants see only their own summary and may not filter.
          */
         get: operations["getAttendanceSummary"];
         put?: never;
@@ -2927,7 +3053,7 @@ export interface paths {
         };
         /**
          * Export attendance summary matrix as CSV
-         * @description Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+         * @description Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe. `group_id` keeps the members of one group of the course.
          */
         get: operations["exportAttendanceCsv"];
         put?: never;
@@ -3377,6 +3503,8 @@ export interface components {
             roles: components["schemas"]["RoleAssignment"][];
             /** @description Capability keys granted in the system context. */
             capabilities: string[];
+            /** @description The user's saved interface language preference, omitted when no profile preference has been saved yet. */
+            preferred_language?: components["schemas"]["SiteLocale"];
         };
         UserList: {
             items: components["schemas"]["User"][];
@@ -3917,6 +4045,90 @@ export interface components {
             /** @description Present when the user has a profile picture. */
             avatar_url?: string;
         };
+        CourseGroup: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            name: string;
+            /** @description Optional code, unique in the course regardless of case. */
+            id_number?: string;
+            /** @description Sanitized HTML. */
+            description: string;
+            /** Format: int64 */
+            member_count: number;
+            /** @description Whether the caller belongs to the group. */
+            is_member: boolean;
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CourseGroupList: {
+            items: components["schemas"]["CourseGroup"][];
+            group_mode: components["schemas"]["CourseGroupMode"];
+            /** @description Whether the caller holds `course:enroll_manage` on the course. */
+            can_manage: boolean;
+        };
+        CreateCourseGroupRequest: {
+            name: string;
+            /** @description Empty means no code. */
+            id_number?: string;
+            description?: string;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateCourseGroupRequest: {
+            name?: string;
+            /** @description null or empty clears the code. */
+            id_number?: string | null;
+            description?: string;
+        };
+        CourseGroupMember: {
+            /** Format: uuid */
+            user_id: string;
+            /** Format: date-time */
+            added_at: string;
+            role_slug?: components["schemas"]["CourseRole"];
+            user?: components["schemas"]["Participant"];
+        };
+        CourseGroupMemberList: {
+            items: components["schemas"]["CourseGroupMember"][];
+        };
+        AddCourseGroupMembersRequest: {
+            user_ids: string[];
+        };
+        AutoAssignCourseGroupsRequest: {
+            /** @description Put before each group's number. A trailing space is kept, so `Kelompok ` gives `Kelompok 1`. */
+            name_prefix: string;
+            group_count: number;
+            /**
+             * @description Leave out the students who already belong to a group.
+             * @default true
+             */
+            only_ungrouped: boolean;
+            /**
+             * @description Return the plan without creating anything.
+             * @default false
+             */
+            dry_run: boolean;
+        };
+        AutoAssignedCourseGroup: {
+            /**
+             * Format: uuid
+             * @description Absent in a dry run.
+             */
+            id?: string;
+            name: string;
+            members: components["schemas"]["Participant"][];
+        };
+        AutoAssignCourseGroupsResult: {
+            dry_run: boolean;
+            /** @description Students placed in the new groups. */
+            assigned_count: number;
+            groups: components["schemas"]["AutoAssignedCourseGroup"][];
+        };
         UserCandidateList: {
             items: components["schemas"]["UserCandidate"][];
             /** Format: int64 */
@@ -4125,6 +4337,11 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
             author?: components["schemas"]["ForumAuthor"];
+            /**
+             * Format: uuid
+             * @description The group of the course the discussion belongs to. Absent for a discussion open to every participant.
+             */
+            group_id?: string;
             can_edit: boolean;
             can_delete: boolean;
             can_reply: boolean;
@@ -4139,6 +4356,11 @@ export interface components {
         CreateForumThreadRequest: {
             title: string;
             body_html: string;
+            /**
+             * Format: uuid
+             * @description Scopes the discussion to a group of the course (400 if it is not one). Staff may pick any group, or none for every participant. Participants may pick only their own groups (403 otherwise); while the course's `group_mode` is `separate` or `visible` they must post into one of them, which is chosen for them when they have only one (403 with code `group_membership_required` when they have none).
+             */
+            group_id?: string;
         };
         /** @description Omitted fields are left unchanged. */
         UpdateForumThreadRequest: {
@@ -6135,6 +6357,8 @@ export interface components {
         CohortId: string;
         CourseId: string;
         PageLimit: number;
+        /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+        GroupFilter: string;
         PageOffset: number;
         UserId: string;
         RefreshTokenCookie: string;
@@ -7753,6 +7977,8 @@ export interface operations {
             query?: {
                 limit?: components["parameters"]["PageLimit"];
                 offset?: components["parameters"]["PageOffset"];
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
             };
             header?: never;
             path: {
@@ -7931,6 +8157,243 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCourseGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups of the course, ordered by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseGroupList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createCourseGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCourseGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Group created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseGroup"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    autoAssignCourseGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoAssignCourseGroupsRequest"];
+            };
+        };
+        responses: {
+            /** @description The plan (dry run) or the groups created */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutoAssignCourseGroupsResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteCourseGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Group deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateCourseGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCourseGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Group updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseGroup"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCourseGroupMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Members ordered by name */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseGroupMemberList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    addCourseGroupMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCourseGroupMembersRequest"];
+            };
+        };
+        responses: {
+            /** @description The group with its new member count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseGroup"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    removeCourseGroupMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                groupId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Member removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -8808,6 +9271,8 @@ export interface operations {
             query?: {
                 limit?: components["parameters"]["PageLimit"];
                 offset?: components["parameters"]["PageOffset"];
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
                 status?: components["schemas"]["SubmissionStatus"];
             };
             header?: never;
@@ -9768,7 +10233,10 @@ export interface operations {
     };
     getCourseGradebook: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
+            };
             header?: never;
             path: {
                 courseId: string;
@@ -9820,7 +10288,10 @@ export interface operations {
     };
     exportGradebookCsv: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
+            };
             header?: never;
             path: {
                 courseId: string;
@@ -10542,6 +11013,8 @@ export interface operations {
             query?: {
                 limit?: components["parameters"]["PageLimit"];
                 offset?: components["parameters"]["PageOffset"];
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
             };
             header?: never;
             path: {
@@ -11212,7 +11685,10 @@ export interface operations {
     };
     listAttendanceSessionRecords: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
+            };
             header?: never;
             path: {
                 sessionId: string;
@@ -11303,7 +11779,10 @@ export interface operations {
     };
     getAttendanceSummary: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
+            };
             header?: never;
             path: {
                 activityId: string;
@@ -11330,7 +11809,10 @@ export interface operations {
     };
     exportAttendanceCsv: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
+            };
             header?: never;
             path: {
                 activityId: string;

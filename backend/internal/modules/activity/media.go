@@ -74,7 +74,7 @@ func (s *Service) UploadCourseMedia(ctx context.Context, actorID, courseID uuid.
 		return CourseMediaUpload{}, fmt.Errorf("activity.UploadCourseMedia: %w", err)
 	}
 	key := fmt.Sprintf("courses/%s/media/%s", courseID, filename)
-	info, err := s.files.Put(ctx, key, bytes.NewReader(raw), int64(len(raw)), img.ContentType)
+	info, err := s.files.Put(ctx, key, bytes.NewReader(img.Data), int64(len(img.Data)), img.ContentType)
 	if err != nil {
 		return CourseMediaUpload{}, fmt.Errorf("activity.UploadCourseMedia: store: %w", err)
 	}

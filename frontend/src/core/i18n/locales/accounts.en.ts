@@ -58,7 +58,8 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.countryNone': 'Select a country…',
   'userForm.timezone': 'Timezone',
   'userForm.language': 'Preferred language',
-  'userForm.languageHint': 'For now the interface follows the site language.',
+  'userForm.languageHint':
+    'Used as your interface language unless a course forces a specific language.',
   'userForm.description': 'Description',
   'userForm.descriptionPlaceholder': 'Tell others a little about yourself…',
   'userForm.pictureCurrent': 'Current picture',
