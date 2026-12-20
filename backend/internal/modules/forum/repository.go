@@ -151,6 +151,7 @@ func toThread(row sqlcdb.GetForumThreadRow) Thread {
 		ID: row.ID, ActivityID: row.ActivityID, AuthorID: row.AuthorID, Title: row.Title,
 		BodyHTML: row.BodyHtml, Pinned: row.Pinned, Locked: row.Locked, ReplyCount: row.ReplyCount,
 		LastActivityAt: row.LastActivityAt.UTC(), CreatedAt: row.CreatedAt.UTC(), UpdatedAt: row.UpdatedAt.UTC(),
+		GroupID: row.GroupID,
 	}
 }
 
@@ -166,7 +167,7 @@ func toPost(row sqlcdb.GetForumPostRow) Post {
 func (s queries) CreateThread(ctx context.Context, thread Thread) (Thread, error) {
 	row, err := s.q.CreateForumThread(ctx, sqlcdb.CreateForumThreadParams{
 		ID: thread.ID, ActivityID: thread.ActivityID, AuthorID: thread.AuthorID, Title: thread.Title,
-		BodyHtml: thread.BodyHTML, Pinned: thread.Pinned, Locked: thread.Locked,
+		BodyHtml: thread.BodyHTML, Pinned: thread.Pinned, Locked: thread.Locked, GroupID: thread.GroupID,
 	})
 	if err != nil {
 		return Thread{}, translate("CreateThread", err)
@@ -190,13 +191,20 @@ func (s queries) LockThread(ctx context.Context, id uuid.UUID) (Thread, error) {
 	return toThread(sqlcdb.GetForumThreadRow(row)), nil
 }
 
-func (s queries) ListThreads(ctx context.Context, forumID uuid.UUID, page Page) ([]Thread, int64, error) {
-	total, err := s.q.CountForumThreads(ctx, forumID)
+func (s queries) ListThreads(ctx context.Context, forumID uuid.UUID, filter ThreadFilter, page Page) ([]Thread, int64, error) {
+	visible := filter.VisibleGroupIDs
+	if visible == nil {
+		visible = []uuid.UUID{}
+	}
+	total, err := s.q.CountForumThreads(ctx, sqlcdb.CountForumThreadsParams{
+		ActivityID: forumID, GroupID: filter.GroupID, RestrictToGroups: filter.Restrict, VisibleGroupIds: visible,
+	})
 	if err != nil {
 		return nil, 0, translate("ListThreads", err)
 	}
 	rows, err := s.q.ListForumThreads(ctx, sqlcdb.ListForumThreadsParams{
-		ActivityID: forumID, PageLimit: int32(page.Limit), PageOffset: int32(page.Offset), //nolint:gosec // bounded by normalize
+		ActivityID: forumID, GroupID: filter.GroupID, RestrictToGroups: filter.Restrict, VisibleGroupIds: visible,
+		PageLimit: int32(page.Limit), PageOffset: int32(page.Offset), //nolint:gosec // bounded by normalize
 	})
 	if err != nil {
 		return nil, 0, translate("ListThreads", err)

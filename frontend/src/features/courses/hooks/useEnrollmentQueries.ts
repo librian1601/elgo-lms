@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../core/auth/index.ts'
 import * as api from '../api.ts'
-import type { PageParams } from '../api.ts'
+import type { ListEnrollmentsParams } from '../api.ts'
 import { courseKeys, useSyncCurrentUser } from './useCourseQueries.ts'
 
 export const PARTICIPANTS_PAGE_SIZE = 20
@@ -32,7 +32,7 @@ export function useEnrollmentCandidatesQuery(courseId: string, query: string, of
  * The participant list. Success also tells the workspace that the server lets
  * this user manage the course, so the first page doubles as that check.
  */
-export function useEnrollmentsQuery(courseId: string, params: PageParams) {
+export function useEnrollmentsQuery(courseId: string, params: ListEnrollmentsParams) {
   const viewer = useAuthStore((state) => state.user?.id ?? null)
   return useQuery({
     queryKey: [...courseKeys.enrollments(courseId), viewer, params],

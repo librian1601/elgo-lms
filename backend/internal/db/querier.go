@@ -13,6 +13,8 @@ import (
 
 type Querier interface {
 	AddCohortMembers(ctx context.Context, arg AddCohortMembersParams) ([]uuid.UUID, error)
+	// Idempotent: users already in the group are left as they are.
+	AddCourseGroupMembers(ctx context.Context, arg AddCourseGroupMembersParams) (int64, error)
 	AddCourseTag(ctx context.Context, arg AddCourseTagParams) error
 	AddUserInterest(ctx context.Context, arg AddUserInterestParams) error
 	// Whether any of the assignments, deleted ones included, has a submission.
@@ -36,6 +38,7 @@ type Querier interface {
 	// close a moment ago. The predicate matches the partial index
 	// idx_quiz_attempts_deadline_in_progress.
 	ClaimExpiredAttempt(ctx context.Context, arg ClaimExpiredAttemptParams) (ClaimExpiredAttemptRow, error)
+	ClearCourseGroupMembers(ctx context.Context, groupID uuid.UUID) error
 	CloseActivityGap(ctx context.Context, arg CloseActivityGapParams) error
 	// Ends an open attempt. score and graded_at stay NULL until every answer is
 	// graded.
@@ -52,9 +55,9 @@ type Querier interface {
 	CountChoiceResponsesByOptionExcludingUser(ctx context.Context, arg CountChoiceResponsesByOptionExcludingUserParams) ([]CountChoiceResponsesByOptionExcludingUserRow, error)
 	CountCohorts(ctx context.Context, arg CountCohortsParams) (int64, error)
 	CountCourses(ctx context.Context, arg CountCoursesParams) (int64, error)
-	CountEnrollments(ctx context.Context, courseID uuid.UUID) (int64, error)
+	CountEnrollments(ctx context.Context, arg CountEnrollmentsParams) (int64, error)
 	CountForumPosts(ctx context.Context, threadID uuid.UUID) (int64, error)
-	CountForumThreads(ctx context.Context, activityID uuid.UUID) (int64, error)
+	CountForumThreads(ctx context.Context, arg CountForumThreadsParams) (int64, error)
 	CountMyCourses(ctx context.Context, arg CountMyCoursesParams) (int64, error)
 	// Students who hold a seat against max_students. Call it under LockCourse.
 	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
@@ -95,6 +98,7 @@ type Querier interface {
 	CreateCohort(ctx context.Context, arg CreateCohortParams) (CreateCohortRow, error)
 	CreateCourse(ctx context.Context, arg CreateCourseParams) (CreateCourseRow, error)
 	CreateCourseCohortSync(ctx context.Context, arg CreateCourseCohortSyncParams) (CreateCourseCohortSyncRow, error)
+	CreateCourseGroup(ctx context.Context, arg CreateCourseGroupParams) (CreateCourseGroupRow, error)
 	// ---- Safe Inline Course Media ----
 	CreateCourseMedia(ctx context.Context, arg CreateCourseMediaParams) (CreateCourseMediaRow, error)
 	CreateEnrollment(ctx context.Context, arg CreateEnrollmentParams) (CreateEnrollmentRow, error)
@@ -103,8 +107,11 @@ type Querier interface {
 	CreateForumPost(ctx context.Context, arg CreateForumPostParams) (CreateForumPostRow, error)
 	// Queries of the forum module. They touch activity_forums, forum_threads and
 	// forum_posts only: the activity row belongs to the activity module, people to
-	// iam and enrolments to course, and each is asked through a Go interface.
+	// iam, enrolments and groups to course, and each is asked through a Go
+	// interface.
 	CreateForumSettings(ctx context.Context, arg CreateForumSettingsParams) (CreateForumSettingsRow, error)
+	// group_id is a group of the forum's course, which the service checked
+	// through the course module.
 	CreateForumThread(ctx context.Context, arg CreateForumThreadParams) (CreateForumThreadRow, error)
 	CreateGradeCategory(ctx context.Context, arg CreateGradeCategoryParams) (CreateGradeCategoryRow, error)
 	// A nil position appends the item.
@@ -193,6 +200,7 @@ type Querier interface {
 	GetCourseByImageKey(ctx context.Context, imageStorageKey string) (GetCourseByImageKeyRow, error)
 	GetCourseCategoryID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetCourseCohortSync(ctx context.Context, arg GetCourseCohortSyncParams) (GetCourseCohortSyncRow, error)
+	GetCourseGroup(ctx context.Context, arg GetCourseGroupParams) (GetCourseGroupRow, error)
 	GetCourseMediaByFilename(ctx context.Context, filename string) (GetCourseMediaByFilenameRow, error)
 	GetDefaultQuestionCategory(ctx context.Context, courseID uuid.UUID) (GetDefaultQuestionCategoryRow, error)
 	GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error)
@@ -260,6 +268,8 @@ type Querier interface {
 	LastAttemptNumber(ctx context.Context, arg LastAttemptNumberParams) (int32, error)
 	// The students of a live course whose enrolment is active, for the gradebook.
 	ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
+	// Which of user_ids hold an active enrolment in the course, in any role.
+	ListActivelyEnrolledAmong(ctx context.Context, arg ListActivelyEnrolledAmongParams) ([]uuid.UUID, error)
 	ListActivityAttendanceRecords(ctx context.Context, activityID uuid.UUID) ([]AttendanceRecord, error)
 	ListActivityPrerequisites(ctx context.Context, activityID uuid.UUID) ([]uuid.UUID, error)
 	// Proctoring ------------------------------------------------------------------
@@ -301,6 +311,16 @@ type Querier interface {
 	// Course Cohort Syncs ---------------------------------------------------------
 	ListCourseCohortSyncs(ctx context.Context, courseID uuid.UUID) ([]ListCourseCohortSyncsRow, error)
 	ListCourseGradeEntries(ctx context.Context, courseID uuid.UUID) ([]ListCourseGradeEntriesRow, error)
+	// The members of a live group of a live course, oldest membership first.
+	ListCourseGroupMemberIDs(ctx context.Context, arg ListCourseGroupMemberIDsParams) ([]uuid.UUID, error)
+	// With the course role of each member; empty when the enrolment is gone.
+	ListCourseGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListCourseGroupMembersRow, error)
+	// Lower-cased names of the live groups, which auto-assign must not reuse.
+	ListCourseGroupNames(ctx context.Context, courseID uuid.UUID) ([]string, error)
+	// ---- groups ----
+	// The live groups of a live course with their member counts, in one pass.
+	// only_mine keeps the groups viewer_id belongs to.
+	ListCourseGroups(ctx context.Context, arg ListCourseGroupsParams) ([]ListCourseGroupsRow, error)
 	ListCourseResources(ctx context.Context, courseID uuid.UUID) ([]ActivityResource, error)
 	// Course Tags -----------------------------------------------------------------
 	ListCourseTags(ctx context.Context, courseID uuid.UUID) ([]string, error)
@@ -312,6 +332,8 @@ type Querier interface {
 	ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error)
 	ListEnrolledUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Enrollments -----------------------------------------------------------------
+	// group_id keeps the members of one group. restrict_to_groups keeps the users
+	// who share one of visible_group_ids, for callers who see their own groups only.
 	ListEnrollments(ctx context.Context, arg ListEnrollmentsParams) ([]ListEnrollmentsRow, error)
 	ListEnrollmentsByCohortSync(ctx context.Context, arg ListEnrollmentsByCohortSyncParams) ([]ListEnrollmentsByCohortSyncRow, error)
 	ListEnrollmentsByCohortSyncAndUsers(ctx context.Context, arg ListEnrollmentsByCohortSyncAndUsersParams) ([]ListEnrollmentsByCohortSyncAndUsersRow, error)
@@ -335,6 +357,8 @@ type Querier interface {
 	ListGradeCategories(ctx context.Context, courseID uuid.UUID) ([]ListGradeCategoriesRow, error)
 	// Items -----------------------------------------------------------------------
 	ListGradeItems(ctx context.Context, courseID uuid.UUID) ([]ListGradeItemsRow, error)
+	// Users who belong to at least one live group of the course.
+	ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	ListMyCourses(ctx context.Context, arg ListMyCoursesParams) ([]ListMyCoursesRow, error)
 	// An empty ids lists every open attempt of the quiz.
 	ListOpenAttemptIDs(ctx context.Context, arg ListOpenAttemptIDsParams) ([]uuid.UUID, error)
@@ -372,7 +396,8 @@ type Querier interface {
 	ListSections(ctx context.Context, courseID uuid.UUID) ([]ListSectionsRow, error)
 	ListSessionAttendanceRecords(ctx context.Context, sessionID uuid.UUID) ([]AttendanceRecord, error)
 	ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error)
-	// Oldest first. An empty status lists every submission.
+	// Oldest first. An empty status lists every submission. filter_users keeps
+	// the submissions of user_ids, the members of a group the course module named.
 	ListSubmissions(ctx context.Context, arg ListSubmissionsParams) ([]ListSubmissionsRow, error)
 	ListSyncsByCohort(ctx context.Context, cohortID uuid.UUID) ([]ListSyncsByCohortRow, error)
 	ListUserActivityAttendanceRecords(ctx context.Context, arg ListUserActivityAttendanceRecordsParams) ([]AttendanceRecord, error)
@@ -383,6 +408,7 @@ type Querier interface {
 	ListUserCapabilityScopes(ctx context.Context, arg ListUserCapabilityScopesParams) ([]ListUserCapabilityScopesRow, error)
 	ListUserChoiceOptionIDs(ctx context.Context, arg ListUserChoiceOptionIDsParams) ([]uuid.UUID, error)
 	ListUserCompletionsByActivities(ctx context.Context, arg ListUserCompletionsByActivitiesParams) ([]ActivityCompletion, error)
+	ListUserCourseGroupIDs(ctx context.Context, arg ListUserCourseGroupIDsParams) ([]uuid.UUID, error)
 	ListUserGradeEntries(ctx context.Context, arg ListUserGradeEntriesParams) ([]ListUserGradeEntriesRow, error)
 	ListUserInterests(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUserRoleAssignments(ctx context.Context, userID uuid.UUID) ([]ListUserRoleAssignmentsRow, error)
@@ -423,6 +449,8 @@ type Querier interface {
 	// Serializes prerequisite graph edits within one course so cycle detection sees
 	// a consistent set of directed edges.
 	LockCourseCompletionGraph(ctx context.Context, courseID string) error
+	// Serializes the membership changes of one group until commit.
+	LockCourseGroup(ctx context.Context, arg LockCourseGroupParams) (uuid.UUID, error)
 	// The live questions of a course among ids. FOR SHARE keeps them from being
 	// deleted, or soft-deleted, until the quiz that lists them is committed.
 	LockCourseQuestionsForShare(ctx context.Context, arg LockCourseQuestionsForShareParams) ([]LockCourseQuestionsForShareRow, error)
@@ -487,6 +515,10 @@ type Querier interface {
 	// under LockGradeEntrySlot, after a record was written.
 	RefreshGradeEntryRawScore(ctx context.Context, arg RefreshGradeEntryRawScoreParams) (RefreshGradeEntryRawScoreRow, error)
 	RemoveCohortMembers(ctx context.Context, arg RemoveCohortMembersParams) ([]uuid.UUID, error)
+	RemoveCourseGroupMember(ctx context.Context, arg RemoveCourseGroupMemberParams) (int64, error)
+	// On unenrolment the user leaves every group of the course, deleted ones
+	// included, so that no membership outlives the enrolment.
+	RemoveUserFromCourseGroups(ctx context.Context, arg RemoveUserFromCourseGroupsParams) error
 	// Follows the title of the activity. Locks the row only when it changes.
 	RenameSourceGradeItem(ctx context.Context, arg RenameSourceGradeItemParams) error
 	// One statement, so the new order appears atomically.
@@ -531,6 +563,7 @@ type Querier interface {
 	SoftDeleteCategory(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteCohort(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteCourse(ctx context.Context, id uuid.UUID) (int64, error)
+	SoftDeleteCourseGroup(ctx context.Context, arg SoftDeleteCourseGroupParams) (int64, error)
 	SoftDeleteForumPost(ctx context.Context, id uuid.UUID) error
 	SoftDeleteForumThread(ctx context.Context, id uuid.UUID) error
 	SoftDeletePortalAgendaItem(ctx context.Context, id uuid.UUID) (int64, error)
@@ -555,6 +588,7 @@ type Querier interface {
 	UpdateChoiceOption(ctx context.Context, arg UpdateChoiceOptionParams) (ChoiceOption, error)
 	UpdateCohort(ctx context.Context, arg UpdateCohortParams) (UpdateCohortRow, error)
 	UpdateCourse(ctx context.Context, arg UpdateCourseParams) (UpdateCourseRow, error)
+	UpdateCourseGroup(ctx context.Context, arg UpdateCourseGroupParams) (UpdateCourseGroupRow, error)
 	UpdateEnrollment(ctx context.Context, arg UpdateEnrollmentParams) (UpdateEnrollmentRow, error)
 	UpdateForumPost(ctx context.Context, arg UpdateForumPostParams) (UpdateForumPostRow, error)
 	UpdateForumSettings(ctx context.Context, arg UpdateForumSettingsParams) (UpdateForumSettingsRow, error)

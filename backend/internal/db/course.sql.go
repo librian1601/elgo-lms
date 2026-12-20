@@ -12,6 +12,27 @@ import (
 	"github.com/google/uuid"
 )
 
+const addCourseGroupMembers = `-- name: AddCourseGroupMembers :execrows
+INSERT INTO course_group_members (group_id, user_id)
+SELECT $1::uuid, member_id
+FROM unnest($2::uuid[]) AS member_id
+ON CONFLICT (group_id, user_id) DO NOTHING
+`
+
+type AddCourseGroupMembersParams struct {
+	GroupID uuid.UUID   `json:"group_id"`
+	UserIds []uuid.UUID `json:"user_ids"`
+}
+
+// Idempotent: users already in the group are left as they are.
+func (q *Queries) AddCourseGroupMembers(ctx context.Context, arg AddCourseGroupMembersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addCourseGroupMembers, arg.GroupID, arg.UserIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const addCourseTag = `-- name: AddCourseTag :exec
 INSERT INTO course_tag_assignments (course_id, tag_id, position)
 VALUES ($1, $2, $3)
@@ -25,6 +46,16 @@ type AddCourseTagParams struct {
 
 func (q *Queries) AddCourseTag(ctx context.Context, arg AddCourseTagParams) error {
 	_, err := q.db.Exec(ctx, addCourseTag, arg.CourseID, arg.TagID, arg.Position)
+	return err
+}
+
+const clearCourseGroupMembers = `-- name: ClearCourseGroupMembers :exec
+DELETE FROM course_group_members
+WHERE group_id = $1
+`
+
+func (q *Queries) ClearCourseGroupMembers(ctx context.Context, groupID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearCourseGroupMembers, groupID)
 	return err
 }
 
@@ -136,10 +167,30 @@ SELECT COUNT(*)
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = $1
+  AND ($2::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM course_group_members gm
+      WHERE gm.group_id = $2::uuid AND gm.user_id = e.user_id
+  ))
+  AND (NOT $3::bool OR EXISTS (
+      SELECT 1 FROM course_group_members gm
+      WHERE gm.group_id = ANY($4::uuid[]) AND gm.user_id = e.user_id
+  ))
 `
 
-func (q *Queries) CountEnrollments(ctx context.Context, courseID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countEnrollments, courseID)
+type CountEnrollmentsParams struct {
+	CourseID         uuid.UUID   `json:"course_id"`
+	GroupID          *uuid.UUID  `json:"group_id"`
+	RestrictToGroups bool        `json:"restrict_to_groups"`
+	VisibleGroupIds  []uuid.UUID `json:"visible_group_ids"`
+}
+
+func (q *Queries) CountEnrollments(ctx context.Context, arg CountEnrollmentsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countEnrollments,
+		arg.CourseID,
+		arg.GroupID,
+		arg.RestrictToGroups,
+		arg.VisibleGroupIds,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -397,6 +448,55 @@ func (q *Queries) CreateCourse(ctx context.Context, arg CreateCourseParams) (Cre
 		&i.SelfEnrolEnabled,
 		&i.EnrollmentKey,
 		&i.MaxStudents,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createCourseGroup = `-- name: CreateCourseGroup :one
+INSERT INTO course_groups (id, course_id, name, id_number, description, created_by)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, course_id, name, id_number, description, created_by, created_at, updated_at
+`
+
+type CreateCourseGroupParams struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	Name        string     `json:"name"`
+	IDNumber    *string    `json:"id_number"`
+	Description string     `json:"description"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+}
+
+type CreateCourseGroupRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	Name        string     `json:"name"`
+	IDNumber    *string    `json:"id_number"`
+	Description string     `json:"description"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) CreateCourseGroup(ctx context.Context, arg CreateCourseGroupParams) (CreateCourseGroupRow, error) {
+	row := q.db.QueryRow(ctx, createCourseGroup,
+		arg.ID,
+		arg.CourseID,
+		arg.Name,
+		arg.IDNumber,
+		arg.Description,
+		arg.CreatedBy,
+	)
+	var i CreateCourseGroupRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.Name,
+		&i.IDNumber,
+		&i.Description,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -829,6 +929,54 @@ func (q *Queries) GetCourseCategoryID(ctx context.Context, id uuid.UUID) (uuid.U
 	return category_id, err
 }
 
+const getCourseGroup = `-- name: GetCourseGroup :one
+SELECT g.id, g.course_id, g.name, g.id_number, g.description, g.created_by, g.created_at, g.updated_at,
+       (SELECT COUNT(*) FROM course_group_members m WHERE m.group_id = g.id)::bigint AS member_count,
+       EXISTS (
+           SELECT 1 FROM course_group_members m WHERE m.group_id = g.id AND m.user_id = $1::uuid
+       ) AS is_member
+FROM course_groups g
+JOIN courses c ON c.id = g.course_id AND c.deleted_at IS NULL
+WHERE g.id = $2 AND g.course_id = $3 AND g.deleted_at IS NULL
+`
+
+type GetCourseGroupParams struct {
+	ViewerID uuid.UUID `json:"viewer_id"`
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+type GetCourseGroupRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	Name        string     `json:"name"`
+	IDNumber    *string    `json:"id_number"`
+	Description string     `json:"description"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	MemberCount int64      `json:"member_count"`
+	IsMember    bool       `json:"is_member"`
+}
+
+func (q *Queries) GetCourseGroup(ctx context.Context, arg GetCourseGroupParams) (GetCourseGroupRow, error) {
+	row := q.db.QueryRow(ctx, getCourseGroup, arg.ViewerID, arg.ID, arg.CourseID)
+	var i GetCourseGroupRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.Name,
+		&i.IDNumber,
+		&i.Description,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.MemberCount,
+		&i.IsMember,
+	)
+	return i, err
+}
+
 const getEnrollment = `-- name: GetEnrollment :one
 SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
        e.enrolled_by, e.created_at, e.updated_at
@@ -967,6 +1115,39 @@ ORDER BY e.created_at, e.id
 // The students of a live course whose enrolment is active, for the gradebook.
 func (q *Queries) ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listActiveStudentIDs, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActivelyEnrolledAmong = `-- name: ListActivelyEnrolledAmong :many
+SELECT e.user_id
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = $1 AND e.status = 'active' AND e.user_id = ANY($2::uuid[])
+`
+
+type ListActivelyEnrolledAmongParams struct {
+	CourseID uuid.UUID   `json:"course_id"`
+	UserIds  []uuid.UUID `json:"user_ids"`
+}
+
+// Which of user_ids hold an active enrolment in the course, in any role.
+func (q *Queries) ListActivelyEnrolledAmong(ctx context.Context, arg ListActivelyEnrolledAmongParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActivelyEnrolledAmong, arg.CourseID, arg.UserIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1124,6 +1305,171 @@ func (q *Queries) ListCategorySubtreeIDs(ctx context.Context, arg ListCategorySu
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCourseGroupMemberIDs = `-- name: ListCourseGroupMemberIDs :many
+SELECT m.user_id
+FROM course_group_members m
+JOIN course_groups g ON g.id = m.group_id AND g.deleted_at IS NULL
+JOIN courses c ON c.id = g.course_id AND c.deleted_at IS NULL
+WHERE g.id = $1 AND g.course_id = $2
+ORDER BY m.added_at, m.user_id
+`
+
+type ListCourseGroupMemberIDsParams struct {
+	GroupID  uuid.UUID `json:"group_id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+// The members of a live group of a live course, oldest membership first.
+func (q *Queries) ListCourseGroupMemberIDs(ctx context.Context, arg ListCourseGroupMemberIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listCourseGroupMemberIDs, arg.GroupID, arg.CourseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCourseGroupMembers = `-- name: ListCourseGroupMembers :many
+SELECT m.user_id, m.added_at, COALESCE(e.role_slug, '')::text AS role_slug
+FROM course_group_members m
+JOIN course_groups g ON g.id = m.group_id
+LEFT JOIN enrollments e ON e.course_id = g.course_id AND e.user_id = m.user_id
+WHERE m.group_id = $1
+ORDER BY m.added_at, m.user_id
+`
+
+type ListCourseGroupMembersRow struct {
+	UserID   uuid.UUID `json:"user_id"`
+	AddedAt  time.Time `json:"added_at"`
+	RoleSlug string    `json:"role_slug"`
+}
+
+// With the course role of each member; empty when the enrolment is gone.
+func (q *Queries) ListCourseGroupMembers(ctx context.Context, groupID uuid.UUID) ([]ListCourseGroupMembersRow, error) {
+	rows, err := q.db.Query(ctx, listCourseGroupMembers, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCourseGroupMembersRow{}
+	for rows.Next() {
+		var i ListCourseGroupMembersRow
+		if err := rows.Scan(&i.UserID, &i.AddedAt, &i.RoleSlug); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCourseGroupNames = `-- name: ListCourseGroupNames :many
+SELECT LOWER(name)::text AS name
+FROM course_groups
+WHERE course_id = $1 AND deleted_at IS NULL
+`
+
+// Lower-cased names of the live groups, which auto-assign must not reuse.
+func (q *Queries) ListCourseGroupNames(ctx context.Context, courseID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listCourseGroupNames, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCourseGroups = `-- name: ListCourseGroups :many
+
+SELECT g.id, g.course_id, g.name, g.id_number, g.description, g.created_by, g.created_at, g.updated_at,
+       COUNT(m.user_id)::bigint AS member_count,
+       COALESCE(BOOL_OR(m.user_id = $1::uuid), FALSE)::boolean AS is_member
+FROM course_groups g
+JOIN courses c ON c.id = g.course_id AND c.deleted_at IS NULL
+LEFT JOIN course_group_members m ON m.group_id = g.id
+WHERE g.course_id = $2 AND g.deleted_at IS NULL
+GROUP BY g.id
+HAVING NOT $3::bool OR COALESCE(BOOL_OR(m.user_id = $1::uuid), FALSE)
+ORDER BY LOWER(g.name), g.id
+`
+
+type ListCourseGroupsParams struct {
+	ViewerID uuid.UUID `json:"viewer_id"`
+	CourseID uuid.UUID `json:"course_id"`
+	OnlyMine bool      `json:"only_mine"`
+}
+
+type ListCourseGroupsRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	Name        string     `json:"name"`
+	IDNumber    *string    `json:"id_number"`
+	Description string     `json:"description"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	MemberCount int64      `json:"member_count"`
+	IsMember    bool       `json:"is_member"`
+}
+
+// ---- groups ----
+// The live groups of a live course with their member counts, in one pass.
+// only_mine keeps the groups viewer_id belongs to.
+func (q *Queries) ListCourseGroups(ctx context.Context, arg ListCourseGroupsParams) ([]ListCourseGroupsRow, error) {
+	rows, err := q.db.Query(ctx, listCourseGroups, arg.ViewerID, arg.CourseID, arg.OnlyMine)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCourseGroupsRow{}
+	for rows.Next() {
+		var i ListCourseGroupsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.Name,
+			&i.IDNumber,
+			&i.Description,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.MemberCount,
+			&i.IsMember,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1383,14 +1729,25 @@ SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.co
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = $1
+  AND ($2::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM course_group_members gm
+      WHERE gm.group_id = $2::uuid AND gm.user_id = e.user_id
+  ))
+  AND (NOT $3::bool OR EXISTS (
+      SELECT 1 FROM course_group_members gm
+      WHERE gm.group_id = ANY($4::uuid[]) AND gm.user_id = e.user_id
+  ))
 ORDER BY e.created_at, e.id
-LIMIT $3 OFFSET $2
+LIMIT $6 OFFSET $5
 `
 
 type ListEnrollmentsParams struct {
-	CourseID   uuid.UUID `json:"course_id"`
-	PageOffset int32     `json:"page_offset"`
-	PageLimit  int32     `json:"page_limit"`
+	CourseID         uuid.UUID   `json:"course_id"`
+	GroupID          *uuid.UUID  `json:"group_id"`
+	RestrictToGroups bool        `json:"restrict_to_groups"`
+	VisibleGroupIds  []uuid.UUID `json:"visible_group_ids"`
+	PageOffset       int32       `json:"page_offset"`
+	PageLimit        int32       `json:"page_limit"`
 }
 
 type ListEnrollmentsRow struct {
@@ -1407,8 +1764,17 @@ type ListEnrollmentsRow struct {
 }
 
 // Enrollments -----------------------------------------------------------------
+// group_id keeps the members of one group. restrict_to_groups keeps the users
+// who share one of visible_group_ids, for callers who see their own groups only.
 func (q *Queries) ListEnrollments(ctx context.Context, arg ListEnrollmentsParams) ([]ListEnrollmentsRow, error) {
-	rows, err := q.db.Query(ctx, listEnrollments, arg.CourseID, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listEnrollments,
+		arg.CourseID,
+		arg.GroupID,
+		arg.RestrictToGroups,
+		arg.VisibleGroupIds,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1551,6 +1917,34 @@ func (q *Queries) ListEnrollmentsByCohortSyncAndUsers(ctx context.Context, arg L
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGroupedUserIDs = `-- name: ListGroupedUserIDs :many
+SELECT DISTINCT m.user_id
+FROM course_group_members m
+JOIN course_groups g ON g.id = m.group_id
+WHERE g.course_id = $1 AND g.deleted_at IS NULL
+`
+
+// Users who belong to at least one live group of the course.
+func (q *Queries) ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listGroupedUserIDs, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1757,6 +2151,39 @@ func (q *Queries) ListSections(ctx context.Context, courseID uuid.UUID) ([]ListS
 	return items, nil
 }
 
+const listUserCourseGroupIDs = `-- name: ListUserCourseGroupIDs :many
+SELECT g.id
+FROM course_groups g
+JOIN course_group_members m ON m.group_id = g.id
+WHERE g.course_id = $1 AND g.deleted_at IS NULL AND m.user_id = $2
+ORDER BY g.id
+`
+
+type ListUserCourseGroupIDsParams struct {
+	CourseID uuid.UUID `json:"course_id"`
+	UserID   uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) ListUserCourseGroupIDs(ctx context.Context, arg ListUserCourseGroupIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listUserCourseGroupIDs, arg.CourseID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCategoryForShare = `-- name: LockCategoryForShare :one
 SELECT id, parent_id, name, slug, description, sort_order, is_visible, created_at, updated_at
 FROM categories
@@ -1929,6 +2356,26 @@ func (q *Queries) LockCourse(ctx context.Context, id uuid.UUID) (LockCourseRow, 
 	return i, err
 }
 
+const lockCourseGroup = `-- name: LockCourseGroup :one
+SELECT g.id
+FROM course_groups g
+WHERE g.id = $1 AND g.course_id = $2 AND g.deleted_at IS NULL
+FOR UPDATE
+`
+
+type LockCourseGroupParams struct {
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+// Serializes the membership changes of one group until commit.
+func (q *Queries) LockCourseGroup(ctx context.Context, arg LockCourseGroupParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockCourseGroup, arg.ID, arg.CourseID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const reassignCohortSyncEnrollment = `-- name: ReassignCohortSyncEnrollment :one
 UPDATE enrollments
 SET cohort_sync_id = $1::uuid,
@@ -1982,6 +2429,42 @@ func (q *Queries) ReassignCohortSyncEnrollment(ctx context.Context, arg Reassign
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const removeCourseGroupMember = `-- name: RemoveCourseGroupMember :execrows
+DELETE FROM course_group_members
+WHERE group_id = $1 AND user_id = $2
+`
+
+type RemoveCourseGroupMemberParams struct {
+	GroupID uuid.UUID `json:"group_id"`
+	UserID  uuid.UUID `json:"user_id"`
+}
+
+func (q *Queries) RemoveCourseGroupMember(ctx context.Context, arg RemoveCourseGroupMemberParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeCourseGroupMember, arg.GroupID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeUserFromCourseGroups = `-- name: RemoveUserFromCourseGroups :exec
+DELETE FROM course_group_members m
+USING course_groups g
+WHERE m.group_id = g.id AND g.course_id = $1 AND m.user_id = $2
+`
+
+type RemoveUserFromCourseGroupsParams struct {
+	CourseID uuid.UUID `json:"course_id"`
+	UserID   uuid.UUID `json:"user_id"`
+}
+
+// On unenrolment the user leaves every group of the course, deleted ones
+// included, so that no membership outlives the enrolment.
+func (q *Queries) RemoveUserFromCourseGroups(ctx context.Context, arg RemoveUserFromCourseGroupsParams) error {
+	_, err := q.db.Exec(ctx, removeUserFromCourseGroups, arg.CourseID, arg.UserID)
+	return err
 }
 
 const reorderSections = `-- name: ReorderSections :execrows
@@ -2067,6 +2550,25 @@ WHERE id = $1 AND deleted_at IS NULL
 
 func (q *Queries) SoftDeleteCourse(ctx context.Context, id uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, softDeleteCourse, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const softDeleteCourseGroup = `-- name: SoftDeleteCourseGroup :execrows
+UPDATE course_groups
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND course_id = $2 AND deleted_at IS NULL
+`
+
+type SoftDeleteCourseGroupParams struct {
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+func (q *Queries) SoftDeleteCourseGroup(ctx context.Context, arg SoftDeleteCourseGroupParams) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteCourseGroup, arg.ID, arg.CourseID)
 	if err != nil {
 		return 0, err
 	}
@@ -2299,6 +2801,57 @@ func (q *Queries) UpdateCourse(ctx context.Context, arg UpdateCourseParams) (Upd
 		&i.SelfEnrolEnabled,
 		&i.EnrollmentKey,
 		&i.MaxStudents,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateCourseGroup = `-- name: UpdateCourseGroup :one
+UPDATE course_groups
+SET name = $1,
+    id_number = $2,
+    description = $3,
+    updated_at = NOW()
+WHERE id = $4 AND course_id = $5 AND deleted_at IS NULL
+RETURNING id, course_id, name, id_number, description, created_by, created_at, updated_at
+`
+
+type UpdateCourseGroupParams struct {
+	Name        string    `json:"name"`
+	IDNumber    *string   `json:"id_number"`
+	Description string    `json:"description"`
+	ID          uuid.UUID `json:"id"`
+	CourseID    uuid.UUID `json:"course_id"`
+}
+
+type UpdateCourseGroupRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	Name        string     `json:"name"`
+	IDNumber    *string    `json:"id_number"`
+	Description string     `json:"description"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) UpdateCourseGroup(ctx context.Context, arg UpdateCourseGroupParams) (UpdateCourseGroupRow, error) {
+	row := q.db.QueryRow(ctx, updateCourseGroup,
+		arg.Name,
+		arg.IDNumber,
+		arg.Description,
+		arg.ID,
+		arg.CourseID,
+	)
+	var i UpdateCourseGroupRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.Name,
+		&i.IDNumber,
+		&i.Description,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,

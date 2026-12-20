@@ -23,6 +23,8 @@ import { ParticipantsPanel } from '../components/ParticipantsPanel.tsx'
 import { SectionsPanel } from '../components/SectionsPanel.tsx'
 import { SelfEnrolPanel } from '../components/SelfEnrolPanel.tsx'
 import { WorkspaceTabs } from '../components/WorkspaceTabs.tsx'
+import { GroupsSubNav, LearnerGroupsPanel } from '../groups/components/GroupsSubNav.tsx'
+import { showsGroupsToLearners } from '../groups/utils.ts'
 import { useCourseIndexSidebar } from '../hooks/useCourseIndexSidebar.tsx'
 import { useCanDeleteCourse, useCanEditCourse } from '../hooks/useCoursePermissions.ts'
 import { useCategoriesQuery, useCourseQuery } from '../hooks/useCourseQueries.ts'
@@ -133,6 +135,19 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
   const canViewAllGrades = useCanViewAllGrades(course.id, course.category_id)
   const canEditGrades = useCanEditGrades(course.id, course.category_id)
   const isStudent = useIsStudentOf(course.id)
+  const isParticipant = useAuthStore(
+    (state) =>
+      state.user?.roles.some(
+        (role) => role.context_type === 'course' && role.context_id === course.id,
+      ) ?? false,
+  )
+  // Participants who may not manage the course reach their groups from this tab.
+  // Settled first, so that a manager never glimpses the learner view.
+  const showLearnerGroups =
+    !canManage &&
+    !manageCheck.isLoading &&
+    isParticipant &&
+    showsGroupsToLearners(course.group_mode)
   const canViewGrades = canViewAllGrades || (course.show_grades && isStudent)
 
   const hasCourseEditCapability =
@@ -155,7 +170,9 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
     ...(canManageActivities && course.completion_enabled
       ? [{ id: 'progress', label: t('course.tabProgress') }]
       : []),
-    ...(canManage ? [{ id: 'participants', label: t('course.tabParticipants') }] : []),
+    ...(canManage || showLearnerGroups
+      ? [{ id: 'participants', label: t('course.tabParticipants') }]
+      : []),
   ]
   const activeTab = params.get('tab') ?? 'sections'
   const statusLabel =
@@ -300,11 +317,19 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
             <CompletionReportPanel courseId={course.id} />
           </Suspense>
         ) : activeTab === 'participants' && canManage ? (
-          <ParticipantsPanel
-            courseId={course.id}
-            canManageCohortSyncs={canEditHere ? effectiveEditMode : true}
-            showCohortSyncEditHint={canEditHere && !effectiveEditMode}
-          />
+          <div className="space-y-5">
+            <GroupsSubNav courseId={course.id} showParticipants />
+            <ParticipantsPanel
+              courseId={course.id}
+              canManageCohortSyncs={canEditHere ? effectiveEditMode : true}
+              showCohortSyncEditHint={canEditHere && !effectiveEditMode}
+            />
+          </div>
+        ) : activeTab === 'participants' && showLearnerGroups ? (
+          <div className="space-y-5">
+            <GroupsSubNav courseId={course.id} showParticipants={false} />
+            <LearnerGroupsPanel courseId={course.id} />
+          </div>
         ) : activeTab === 'participants' && manageCheck.isLoading ? (
           // Returning to ?tab=participants: wait for the check rather than flash "unavailable".
           <p aria-live="polite" className="text-sm text-text-muted">

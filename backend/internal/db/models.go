@@ -308,6 +308,25 @@ type CourseCohortSync struct {
 	CreatedAt time.Time  `json:"created_at"`
 }
 
+type CourseGroup struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	Name        string     `json:"name"`
+	IDNumber    *string    `json:"id_number"`
+	Description string     `json:"description"`
+	Metadata    []byte     `json:"metadata"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+	DeletedAt   *time.Time `json:"deleted_at"`
+}
+
+type CourseGroupMember struct {
+	GroupID uuid.UUID `json:"group_id"`
+	UserID  uuid.UUID `json:"user_id"`
+	AddedAt time.Time `json:"added_at"`
+}
+
 type CourseMedium struct {
 	ID          uuid.UUID `json:"id"`
 	CourseID    uuid.UUID `json:"course_id"`
@@ -389,6 +408,7 @@ type ForumThread struct {
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      time.Time  `json:"updated_at"`
 	DeletedAt      *time.Time `json:"deleted_at"`
+	GroupID        *uuid.UUID `json:"group_id"`
 }
 
 type GradeCategory struct {

@@ -95,6 +95,22 @@ const ParticipantEditPage = lazy(async () => {
   return { default: module.ParticipantEditPage }
 })
 
+// Course groups: loaded on demand, from the Participants tab.
+const GroupsPage = lazy(async () => {
+  const module = await import('../../features/courses/groups/pages/GroupsPage.tsx')
+  return { default: module.GroupsPage }
+})
+
+const GroupFormPage = lazy(async () => {
+  const module = await import('../../features/courses/groups/pages/GroupFormPage.tsx')
+  return { default: module.GroupFormPage }
+})
+
+const GroupMembersPage = lazy(async () => {
+  const module = await import('../../features/courses/groups/pages/GroupMembersPage.tsx')
+  return { default: module.GroupMembersPage }
+})
+
 const ActivityCreatePage = lazy(async () => {
   const module = await import('../../features/activities/pages/ActivityCreatePage.tsx')
   return { default: module.ActivityCreatePage }
@@ -485,6 +501,38 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <ParticipantEditPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/groups"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GroupsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/groups/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GroupFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/groups/:groupId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GroupFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/groups/:groupId/members"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GroupMembersPage />
               </Suspense>
             }
           />

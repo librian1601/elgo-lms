@@ -128,12 +128,14 @@ FROM assignment_submissions
 WHERE assignment_id = @assignment_id;
 
 -- name: ListSubmissions :many
--- Oldest first. An empty status lists every submission.
+-- Oldest first. An empty status lists every submission. filter_users keeps
+-- the submissions of user_ids, the members of a group the course module named.
 SELECT id, assignment_id, user_id, status, text_content, storage_key, file_name, mime_type, file_size,
        submitted_at, is_late, score, feedback, graded_by, graded_at, created_at, updated_at
 FROM assignment_submissions
 WHERE assignment_id = @assignment_id
   AND (@status::text = '' OR status = @status::text)
+  AND (NOT @filter_users::bool OR user_id = ANY(@user_ids::uuid[]))
 ORDER BY submitted_at, id
 LIMIT @page_limit OFFSET @page_offset;
 
@@ -141,7 +143,8 @@ LIMIT @page_limit OFFSET @page_offset;
 SELECT COUNT(*)
 FROM assignment_submissions
 WHERE assignment_id = @assignment_id
-  AND (@status::text = '' OR status = @status::text);
+  AND (@status::text = '' OR status = @status::text)
+  AND (NOT @filter_users::bool OR user_id = ANY(@user_ids::uuid[]));
 
 -- name: AssignmentsHaveSubmissions :one
 -- Whether any of the assignments, deleted ones included, has a submission.

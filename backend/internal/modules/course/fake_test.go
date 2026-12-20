@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -35,6 +36,8 @@ type fakeStore struct {
 	roles       map[string]bool    // userID + courseID + role
 	occupied    map[uuid.UUID]bool // sections that hold activities
 	records     map[uuid.UUID]bool // sections whose activities have student work
+	groups      map[uuid.UUID]Group
+	members     map[uuid.UUID]map[uuid.UUID]time.Time // group → user → added
 
 	commitErr error
 }
@@ -45,6 +48,7 @@ func newFakeStore() *fakeStore {
 		courseTags: map[uuid.UUID][]string{},
 		sections:   map[uuid.UUID]Section{}, enrollments: map[uuid.UUID]Enrollment{},
 		roles: map[string]bool{}, occupied: map[uuid.UUID]bool{}, records: map[uuid.UUID]bool{},
+		groups: map[uuid.UUID]Group{}, members: map[uuid.UUID]map[uuid.UUID]time.Time{},
 	}
 }
 
@@ -395,17 +399,30 @@ func (f *fakeStore) RevokeCourseRole(_ context.Context, userID, courseID uuid.UU
 	return nil
 }
 
-// fakeAuthorizer allows everything except the denied contexts.
+// fakeAuthorizer allows everything except the denied contexts and the
+// capabilities denied to a user everywhere.
 type fakeAuthorizer struct {
-	denied map[uuid.UUID]bool // by context ID; uuid.Nil is the system context
+	denied     map[uuid.UUID]bool // by context ID; uuid.Nil is the system context
+	deniedCaps map[string]bool    // by capKey
 }
 
-func (f *fakeAuthorizer) Can(_ context.Context, _ uuid.UUID, _ string, _ rbac.ContextType, contextID *uuid.UUID) (bool, error) {
+func capKey(userID uuid.UUID, capability string) string { return userID.String() + "|" + capability }
+
+func (f *fakeAuthorizer) deny(userID uuid.UUID, capabilities ...string) {
+	if f.deniedCaps == nil {
+		f.deniedCaps = map[string]bool{}
+	}
+	for _, capability := range capabilities {
+		f.deniedCaps[capKey(userID, capability)] = true
+	}
+}
+
+func (f *fakeAuthorizer) Can(_ context.Context, userID uuid.UUID, capability string, _ rbac.ContextType, contextID *uuid.UUID) (bool, error) {
 	id := uuid.Nil
 	if contextID != nil {
 		id = *contextID
 	}
-	return !f.denied[id], nil
+	return !f.denied[id] && !f.deniedCaps[capKey(userID, capability)], nil
 }
 
 func (f *fakeAuthorizer) Scopes(context.Context, uuid.UUID, string) ([]rbac.ContextRef, error) {
@@ -515,4 +532,192 @@ func newFixture(t *testing.T) fixture {
 	}
 	f.service = NewService(f.store, f.authorizer, fakeDirectory{}, f.files, f.published, slog.New(slog.DiscardHandler))
 	return f
+}
+
+// ---- enrolment listings and groups ----
+
+func (f *fakeStore) ListActiveStudentIDs(_ context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	for _, e := range f.enrollments {
+		if e.CourseID == courseID && e.RoleSlug == RoleStudent && e.Status == EnrollmentActive {
+			ids = append(ids, e.UserID)
+		}
+	}
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	return ids, nil
+}
+
+func (f *fakeStore) ListActivelyEnrolledAmong(_ context.Context, courseID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	for _, e := range f.enrollments {
+		if e.CourseID == courseID && e.Status == EnrollmentActive && slices.Contains(userIDs, e.UserID) {
+			ids = append(ids, e.UserID)
+		}
+	}
+	return ids, nil
+}
+
+// ListEnrollments applies the filter like the SQL; pages are ignored.
+func (f *fakeStore) ListEnrollments(_ context.Context, courseID uuid.UUID, filter GroupFilter, _ Page) ([]Enrollment, int64, error) {
+	var out []Enrollment
+	for _, e := range f.enrollments {
+		if e.CourseID != courseID {
+			continue
+		}
+		if filter.GroupID != nil && f.members[*filter.GroupID][e.UserID].IsZero() {
+			continue
+		}
+		if filter.Restrict && !slices.ContainsFunc(filter.VisibleGroupIDs, func(g uuid.UUID) bool {
+			return !f.members[g][e.UserID].IsZero()
+		}) {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out, int64(len(out)), nil
+}
+
+func (f *fakeStore) withCount(group Group, viewerID uuid.UUID) Group {
+	group.MemberCount = int64(len(f.members[group.ID]))
+	group.IsMember = !f.members[group.ID][viewerID].IsZero()
+	return group
+}
+
+func (f *fakeStore) ListGroups(_ context.Context, courseID, viewerID uuid.UUID, onlyMine bool) ([]Group, error) {
+	var out []Group
+	for _, g := range f.groups {
+		g = f.withCount(g, viewerID)
+		if g.CourseID == courseID && (!onlyMine || g.IsMember) {
+			out = append(out, g)
+		}
+	}
+	slices.SortFunc(out, func(a, b Group) int { return cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
+	return out, nil
+}
+
+func (f *fakeStore) GetGroup(_ context.Context, courseID, groupID, viewerID uuid.UUID) (Group, error) {
+	g, ok := f.groups[groupID]
+	if !ok || g.CourseID != courseID {
+		return Group{}, apperr.ErrNotFound
+	}
+	return f.withCount(g, viewerID), nil
+}
+
+func (f *fakeStore) LockGroup(ctx context.Context, courseID, groupID uuid.UUID) error {
+	_, err := f.GetGroup(ctx, courseID, groupID, uuid.Nil)
+	return err
+}
+
+func (f *fakeStore) nameTaken(group Group) bool {
+	for _, other := range f.groups {
+		if other.ID != group.ID && other.CourseID == group.CourseID && strings.EqualFold(other.Name, group.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+func (f *fakeStore) CreateGroup(_ context.Context, group Group) (Group, error) {
+	if f.nameTaken(group) {
+		return Group{}, apperr.Conflict(CodeGroupNameTaken, "taken")
+	}
+	f.groups[group.ID] = group
+	return group, nil
+}
+
+func (f *fakeStore) UpdateGroup(_ context.Context, group Group) (Group, error) {
+	if f.nameTaken(group) {
+		return Group{}, apperr.Conflict(CodeGroupNameTaken, "taken")
+	}
+	group.MemberCount, group.IsMember = 0, false
+	f.groups[group.ID] = group
+	return group, nil
+}
+
+// SoftDeleteGroup drops the row: deleted groups are never read again.
+func (f *fakeStore) SoftDeleteGroup(_ context.Context, courseID, groupID uuid.UUID) error {
+	if g, ok := f.groups[groupID]; !ok || g.CourseID != courseID {
+		return apperr.ErrNotFound
+	}
+	delete(f.groups, groupID)
+	return nil
+}
+
+func (f *fakeStore) ClearGroupMembers(_ context.Context, groupID uuid.UUID) error {
+	delete(f.members, groupID)
+	return nil
+}
+
+func (f *fakeStore) ListGroupNames(_ context.Context, courseID uuid.UUID) ([]string, error) {
+	var names []string
+	for _, g := range f.groups {
+		if g.CourseID == courseID {
+			names = append(names, strings.ToLower(g.Name))
+		}
+	}
+	return names, nil
+}
+
+func (f *fakeStore) ListGroupMembers(_ context.Context, groupID uuid.UUID) ([]GroupMember, error) {
+	members := []GroupMember{}
+	for userID, added := range f.members[groupID] {
+		members = append(members, GroupMember{UserID: userID, AddedAt: added})
+	}
+	return members, nil
+}
+
+func (f *fakeStore) AddGroupMembers(_ context.Context, groupID uuid.UUID, userIDs []uuid.UUID) error {
+	if f.members[groupID] == nil {
+		f.members[groupID] = map[uuid.UUID]time.Time{}
+	}
+	for _, id := range userIDs {
+		if f.members[groupID][id].IsZero() {
+			f.members[groupID][id] = time.Now()
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) RemoveGroupMember(_ context.Context, groupID, userID uuid.UUID) error {
+	if f.members[groupID][userID].IsZero() {
+		return apperr.ErrNotFound
+	}
+	delete(f.members[groupID], userID)
+	return nil
+}
+
+func (f *fakeStore) RemoveUserFromGroups(_ context.Context, courseID, userID uuid.UUID) error {
+	for groupID, g := range f.groups {
+		if g.CourseID == courseID {
+			delete(f.members[groupID], userID)
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) ListUserGroupIDs(_ context.Context, courseID, userID uuid.UUID) ([]uuid.UUID, error) {
+	var ids []uuid.UUID
+	for groupID, g := range f.groups {
+		if g.CourseID == courseID && !f.members[groupID][userID].IsZero() {
+			ids = append(ids, groupID)
+		}
+	}
+	return ids, nil
+}
+
+func (f *fakeStore) ListGroupedUserIDs(_ context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	seen := map[uuid.UUID]bool{}
+	var ids []uuid.UUID
+	for groupID, g := range f.groups {
+		if g.CourseID != courseID {
+			continue
+		}
+		for userID := range f.members[groupID] {
+			if !seen[userID] {
+				seen[userID] = true
+				ids = append(ids, userID)
+			}
+		}
+	}
+	return ids, nil
 }

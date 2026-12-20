@@ -19,6 +19,9 @@ import { useI18n } from '../../../core/i18n/index.ts'
 import type { SiteLocale, TranslationKey } from '../../../core/i18n/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
+import { CourseGroupFilter } from '../../courses/groups/components/CourseGroupFilter.tsx'
+import { useCourseGroupFilter } from '../../courses/groups/hooks.ts'
+import type { CourseGroupFilterState } from '../../courses/groups/hooks.ts'
 import { exportGradebook } from '../api.ts'
 import { useGradebookQuery } from '../hooks/useGradebookQueries.ts'
 import type { GradebookItem, GradebookMatrix, GradebookStudent, GradeEntry } from '../types.ts'
@@ -36,10 +39,13 @@ interface Lookup {
 function ExportButton({
   courseId,
   courseCode,
+  groupId,
   onError,
 }: {
   readonly courseId: string
   readonly courseCode: string
+  /** The export follows the group filter of the table. */
+  readonly groupId: string | undefined
   readonly onError: (message: string | null) => void
 }) {
   const { t, locale } = useI18n()
@@ -49,7 +55,7 @@ function ExportButton({
     setPending(true)
     onError(null)
     try {
-      const file = await exportGradebook(courseId)
+      const file = await exportGradebook(courseId, groupId)
       saveFile(file.blob, file.filename ?? `gradebook-${courseCode}.csv`)
     } catch (cause: unknown) {
       onError(
@@ -245,11 +251,13 @@ function Matrix({
   courseCode,
   matrix,
   canEdit,
+  groupFilter,
 }: {
   readonly courseId: string
   readonly courseCode: string
   readonly matrix: GradebookMatrix
   readonly canEdit: boolean
+  readonly groupFilter: CourseGroupFilterState
 }) {
   const { t, locale, formatNumber } = useI18n()
   const returnTo = useReturnToState()
@@ -280,6 +288,7 @@ function Matrix({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
+        <CourseGroupFilter filter={groupFilter} />
         <p className="text-sm text-text-muted">
           <span className="font-mono text-foreground tabular-nums">
             {formatNumber(matrix.students.length)}
@@ -305,7 +314,12 @@ function Matrix({
               <span>{t('gradebook.teacher.manageSettings')}</span>
             </Link>
           )}
-          <ExportButton courseId={courseId} courseCode={courseCode} onError={setExportError} />
+          <ExportButton
+            courseId={courseId}
+            courseCode={courseCode}
+            groupId={groupFilter.groupId}
+            onError={setExportError}
+          />
         </div>
       </div>
 
@@ -399,11 +413,18 @@ export interface TeacherGradebookProps {
 
 export function TeacherGradebook({ courseId, courseCode, canEdit }: TeacherGradebookProps) {
   const { t, locale } = useI18n()
-  const query = useGradebookQuery(courseId)
+  const groupFilter = useCourseGroupFilter(courseId)
+  const query = useGradebookQuery(courseId, groupFilter.groupId)
 
   if (query.data !== undefined) {
     return (
-      <Matrix courseId={courseId} courseCode={courseCode} matrix={query.data} canEdit={canEdit} />
+      <Matrix
+        courseId={courseId}
+        courseCode={courseCode}
+        matrix={query.data}
+        canEdit={canEdit}
+        groupFilter={groupFilter}
+      />
     )
   }
   if (query.isError) {

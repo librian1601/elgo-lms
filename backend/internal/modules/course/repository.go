@@ -135,6 +135,10 @@ func translate(operation string, err error) error {
 			return fmt.Errorf("course.%s: %w", operation, apperr.Conflict(CodeIDNumberTaken, "a course with that ID number already exists"))
 		case "uq_courses_code_active":
 			return fmt.Errorf("course.%s: %w", operation, apperr.Conflict(CodeCourseCodeTaken, "a course with that code already exists"))
+		case "uq_course_groups_name_active":
+			return fmt.Errorf("course.%s: %w", operation, apperr.Conflict(CodeGroupNameTaken, "a group with that name already exists in this course"))
+		case "uq_course_groups_id_number_active":
+			return fmt.Errorf("course.%s: %w", operation, apperr.Conflict(CodeGroupIDNumberTaken, "a group with that ID number already exists in this course"))
 		default:
 			return fmt.Errorf("course.%s: %s: %w", operation, pgErr.ConstraintName, apperr.ErrConflict)
 		}
@@ -528,14 +532,21 @@ func (s queries) ReorderSections(ctx context.Context, courseID uuid.UUID, sectio
 
 // ---- enrolments ----
 
-func (s queries) ListEnrollments(ctx context.Context, courseID uuid.UUID, page Page) ([]Enrollment, int64, error) {
+func (s queries) ListEnrollments(ctx context.Context, courseID uuid.UUID, filter GroupFilter, page Page) ([]Enrollment, int64, error) {
+	visible := filter.VisibleGroupIDs
+	if visible == nil {
+		visible = []uuid.UUID{}
+	}
 	rows, err := s.q.ListEnrollments(ctx, sqlcdb.ListEnrollmentsParams{
-		CourseID: courseID, PageLimit: page.Limit, PageOffset: page.Offset,
+		CourseID: courseID, GroupID: filter.GroupID, RestrictToGroups: filter.Restrict,
+		VisibleGroupIds: visible, PageLimit: page.Limit, PageOffset: page.Offset,
 	})
 	if err != nil {
 		return nil, 0, translate("ListEnrollments", err)
 	}
-	total, err := s.q.CountEnrollments(ctx, courseID)
+	total, err := s.q.CountEnrollments(ctx, sqlcdb.CountEnrollmentsParams{
+		CourseID: courseID, GroupID: filter.GroupID, RestrictToGroups: filter.Restrict, VisibleGroupIds: visible,
+	})
 	if err != nil {
 		return nil, 0, translate("ListEnrollments", err)
 	}
@@ -641,4 +652,132 @@ func (s queries) ReferencedStorageKeys(ctx context.Context) ([]string, error) {
 		return nil, fmt.Errorf("course.ReferencedStorageKeys: %w", err)
 	}
 	return keys, nil
+}
+
+// ---- groups ----
+
+func (s queries) ListActivelyEnrolledAmong(ctx context.Context, courseID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error) {
+	if len(userIDs) == 0 {
+		return nil, nil
+	}
+	ids, err := s.q.ListActivelyEnrolledAmong(ctx, sqlcdb.ListActivelyEnrolledAmongParams{CourseID: courseID, UserIds: userIDs})
+	return ids, translate("ListActivelyEnrolledAmong", err)
+}
+
+func (s queries) ListGroups(ctx context.Context, courseID, viewerID uuid.UUID, onlyMine bool) ([]Group, error) {
+	rows, err := s.q.ListCourseGroups(ctx, sqlcdb.ListCourseGroupsParams{
+		CourseID: courseID, ViewerID: viewerID, OnlyMine: onlyMine,
+	})
+	if err != nil {
+		return nil, translate("ListGroups", err)
+	}
+	groups := make([]Group, len(rows))
+	for i, row := range rows {
+		groups[i] = Group(row)
+	}
+	return groups, nil
+}
+
+func (s queries) GetGroup(ctx context.Context, courseID, groupID, viewerID uuid.UUID) (Group, error) {
+	row, err := s.q.GetCourseGroup(ctx, sqlcdb.GetCourseGroupParams{ID: groupID, CourseID: courseID, ViewerID: viewerID})
+	return Group(row), translate("GetGroup", err)
+}
+
+func (s queries) LockGroup(ctx context.Context, courseID, groupID uuid.UUID) error {
+	_, err := s.q.LockCourseGroup(ctx, sqlcdb.LockCourseGroupParams{ID: groupID, CourseID: courseID})
+	return translate("LockGroup", err)
+}
+
+func groupFromRow(row sqlcdb.CreateCourseGroupRow) Group {
+	return Group{
+		ID: row.ID, CourseID: row.CourseID, Name: row.Name, IDNumber: row.IDNumber,
+		Description: row.Description, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+	}
+}
+
+func (s queries) CreateGroup(ctx context.Context, group Group) (Group, error) {
+	row, err := s.q.CreateCourseGroup(ctx, sqlcdb.CreateCourseGroupParams{
+		ID: group.ID, CourseID: group.CourseID, Name: group.Name, IDNumber: group.IDNumber,
+		Description: group.Description, CreatedBy: group.CreatedBy,
+	})
+	if err != nil {
+		return Group{}, translate("CreateGroup", err)
+	}
+	return groupFromRow(row), nil
+}
+
+func (s queries) UpdateGroup(ctx context.Context, group Group) (Group, error) {
+	row, err := s.q.UpdateCourseGroup(ctx, sqlcdb.UpdateCourseGroupParams{
+		ID: group.ID, CourseID: group.CourseID, Name: group.Name, IDNumber: group.IDNumber,
+		Description: group.Description,
+	})
+	if err != nil {
+		return Group{}, translate("UpdateGroup", err)
+	}
+	return groupFromRow(sqlcdb.CreateCourseGroupRow(row)), nil
+}
+
+func (s queries) SoftDeleteGroup(ctx context.Context, courseID, groupID uuid.UUID) error {
+	affected, err := s.q.SoftDeleteCourseGroup(ctx, sqlcdb.SoftDeleteCourseGroupParams{ID: groupID, CourseID: courseID})
+	return affectedOne("SoftDeleteGroup", affected, err)
+}
+
+func (s queries) ClearGroupMembers(ctx context.Context, groupID uuid.UUID) error {
+	return translate("ClearGroupMembers", s.q.ClearCourseGroupMembers(ctx, groupID))
+}
+
+func (s queries) ListGroupNames(ctx context.Context, courseID uuid.UUID) ([]string, error) {
+	names, err := s.q.ListCourseGroupNames(ctx, courseID)
+	return names, translate("ListGroupNames", err)
+}
+
+func (s queries) ListGroupMembers(ctx context.Context, groupID uuid.UUID) ([]GroupMember, error) {
+	rows, err := s.q.ListCourseGroupMembers(ctx, groupID)
+	if err != nil {
+		return nil, translate("ListGroupMembers", err)
+	}
+	members := make([]GroupMember, len(rows))
+	for i, row := range rows {
+		members[i] = GroupMember{UserID: row.UserID, AddedAt: row.AddedAt, RoleSlug: row.RoleSlug}
+	}
+	return members, nil
+}
+
+func (s queries) AddGroupMembers(ctx context.Context, groupID uuid.UUID, userIDs []uuid.UUID) error {
+	if len(userIDs) == 0 {
+		return nil
+	}
+	_, err := s.q.AddCourseGroupMembers(ctx, sqlcdb.AddCourseGroupMembersParams{GroupID: groupID, UserIds: userIDs})
+	return translate("AddGroupMembers", err)
+}
+
+func (s queries) RemoveGroupMember(ctx context.Context, groupID, userID uuid.UUID) error {
+	affected, err := s.q.RemoveCourseGroupMember(ctx, sqlcdb.RemoveCourseGroupMemberParams{GroupID: groupID, UserID: userID})
+	return affectedOne("RemoveGroupMember", affected, err)
+}
+
+func (s queries) RemoveUserFromGroups(ctx context.Context, courseID, userID uuid.UUID) error {
+	return translate("RemoveUserFromGroups", s.q.RemoveUserFromCourseGroups(ctx,
+		sqlcdb.RemoveUserFromCourseGroupsParams{CourseID: courseID, UserID: userID}))
+}
+
+func (s queries) ListUserGroupIDs(ctx context.Context, courseID, userID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListUserCourseGroupIDs(ctx, sqlcdb.ListUserCourseGroupIDsParams{CourseID: courseID, UserID: userID})
+	return ids, translate("ListUserGroupIDs", err)
+}
+
+func (s queries) ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListGroupedUserIDs(ctx, courseID)
+	return ids, translate("ListGroupedUserIDs", err)
+}
+
+// ListGroupMemberIDs returns the members of a live group of a live course, for
+// the modules that filter their views by group. It is apperr.ErrNotFound when
+// the group is not one of the course.
+func (s queries) ListGroupMemberIDs(ctx context.Context, courseID, groupID uuid.UUID) ([]uuid.UUID, error) {
+	if _, err := s.GetGroup(ctx, courseID, groupID, uuid.Nil); err != nil {
+		return nil, err
+	}
+	ids, err := s.q.ListCourseGroupMemberIDs(ctx, sqlcdb.ListCourseGroupMemberIDsParams{GroupID: groupID, CourseID: courseID})
+	return ids, translate("ListGroupMemberIDs", err)
 }

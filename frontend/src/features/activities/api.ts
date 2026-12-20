@@ -216,6 +216,8 @@ export interface ListSubmissionsParams {
   readonly limit: number
   readonly offset: number
   readonly status?: SubmissionStatus
+  /** Keeps the submissions of one group's members. */
+  readonly groupId?: string
 }
 
 export function listSubmissions(
@@ -229,6 +231,9 @@ export function listSubmissions(
   })
   if (params.status !== undefined) {
     query.set('status', params.status)
+  }
+  if (params.groupId !== undefined && params.groupId !== '') {
+    query.set('group_id', params.groupId)
   }
   return read(
     `${assignmentPath(assignmentId)}/submissions?${query.toString()}`,
