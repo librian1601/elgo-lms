@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -212,6 +213,25 @@ func (s queries) RescaleEntries(ctx context.Context, itemID uuid.UUID, oldMax, n
 func (s queries) LockEntrySlot(ctx context.Context, itemID, userID uuid.UUID) error {
 	return translate("LockEntrySlot", s.q.LockGradeEntrySlot(ctx,
 		"gradebook.entry:"+itemID.String()+":"+userID.String()))
+}
+
+func (s queries) LatestUserSourceTime(ctx context.Context, itemID, userID uuid.UUID) (time.Time, bool, error) {
+	gradedAt, err := s.q.GetLatestGradeEntrySourceTime(ctx, sqlcdb.GetLatestGradeEntrySourceTimeParams{
+		GradeItemID: itemID, UserID: userID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, translate("LatestUserSourceTime", err)
+	}
+	return gradedAt, true, nil
+}
+
+func (s queries) DeleteUserSources(ctx context.Context, itemID, userID uuid.UUID) error {
+	return translate("DeleteUserSources", s.q.DeleteUserGradeEntrySources(ctx, sqlcdb.DeleteUserGradeEntrySourcesParams{
+		GradeItemID: itemID, UserID: userID,
+	}))
 }
 
 func (s queries) RecordSource(ctx context.Context, record SourceRecord) (bool, error) {

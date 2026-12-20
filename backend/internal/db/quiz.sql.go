@@ -571,14 +571,14 @@ const createQuiz = `-- name: CreateQuiz :one
 
 INSERT INTO quizzes (
     activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-    shuffle_questions, shuffle_options, show_results_mode, max_score
+    grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score
 )
 VALUES (
     $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10
+    $7, $8, $9, $10, $11
 )
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+          grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 `
 
 type CreateQuizParams struct {
@@ -588,6 +588,7 @@ type CreateQuizParams struct {
 	OpenAt           *time.Time `json:"open_at"`
 	CloseAt          *time.Time `json:"close_at"`
 	MaxAttempts      int32      `json:"max_attempts"`
+	GradingMethod    string     `json:"grading_method"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
 	ShowResultsMode  string     `json:"show_results_mode"`
@@ -601,6 +602,7 @@ type CreateQuizRow struct {
 	OpenAt           *time.Time `json:"open_at"`
 	CloseAt          *time.Time `json:"close_at"`
 	MaxAttempts      int32      `json:"max_attempts"`
+	GradingMethod    string     `json:"grading_method"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
 	ShowResultsMode  string     `json:"show_results_mode"`
@@ -617,6 +619,7 @@ func (q *Queries) CreateQuiz(ctx context.Context, arg CreateQuizParams) (CreateQ
 		arg.OpenAt,
 		arg.CloseAt,
 		arg.MaxAttempts,
+		arg.GradingMethod,
 		arg.ShuffleQuestions,
 		arg.ShuffleOptions,
 		arg.ShowResultsMode,
@@ -630,6 +633,7 @@ func (q *Queries) CreateQuiz(ctx context.Context, arg CreateQuizParams) (CreateQ
 		&i.OpenAt,
 		&i.CloseAt,
 		&i.MaxAttempts,
+		&i.GradingMethod,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
 		&i.ShowResultsMode,
@@ -1158,7 +1162,7 @@ func (q *Queries) GetQuestionsByIDs(ctx context.Context, ids []uuid.UUID) ([]Get
 
 const getQuiz = `-- name: GetQuiz :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = $1
 `
@@ -1170,6 +1174,7 @@ type GetQuizRow struct {
 	OpenAt           *time.Time `json:"open_at"`
 	CloseAt          *time.Time `json:"close_at"`
 	MaxAttempts      int32      `json:"max_attempts"`
+	GradingMethod    string     `json:"grading_method"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
 	ShowResultsMode  string     `json:"show_results_mode"`
@@ -1187,6 +1192,7 @@ func (q *Queries) GetQuiz(ctx context.Context, activityID uuid.UUID) (GetQuizRow
 		&i.OpenAt,
 		&i.CloseAt,
 		&i.MaxAttempts,
+		&i.GradingMethod,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
 		&i.ShowResultsMode,
@@ -1515,6 +1521,108 @@ func (q *Queries) ListAttemptResponseStats(ctx context.Context, attemptIds []uui
 	for rows.Next() {
 		var i ListAttemptResponseStatsRow
 		if err := rows.Scan(&i.AttemptID, &i.AnsweredCount, &i.LastSavedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGradedQuizAttempts = `-- name: ListGradedQuizAttempts :many
+SELECT id, user_id, attempt_number, score, max_score, graded_at
+FROM quiz_attempts
+WHERE quiz_id = $1
+  AND NOT is_preview
+  AND status = 'graded'
+  AND score IS NOT NULL
+ORDER BY user_id ASC, attempt_number ASC, id ASC
+`
+
+type ListGradedQuizAttemptsRow struct {
+	ID            uuid.UUID  `json:"id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Score         *float64   `json:"score"`
+	MaxScore      float64    `json:"max_score"`
+	GradedAt      *time.Time `json:"graded_at"`
+}
+
+// Every real graded attempt of a quiz across all participants, ordered by user
+// and attempt_number, for re-aggregating grades when grading_method changes.
+func (q *Queries) ListGradedQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]ListGradedQuizAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listGradedQuizAttempts, quizID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGradedQuizAttemptsRow{}
+	for rows.Next() {
+		var i ListGradedQuizAttemptsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.AttemptNumber,
+			&i.Score,
+			&i.MaxScore,
+			&i.GradedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listGradedUserAttempts = `-- name: ListGradedUserAttempts :many
+SELECT id, user_id, attempt_number, score, max_score, graded_at
+FROM quiz_attempts
+WHERE quiz_id = $1
+  AND user_id = $2
+  AND NOT is_preview
+  AND status = 'graded'
+  AND score IS NOT NULL
+ORDER BY attempt_number ASC, id ASC
+`
+
+type ListGradedUserAttemptsParams struct {
+	QuizID uuid.UUID `json:"quiz_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+type ListGradedUserAttemptsRow struct {
+	ID            uuid.UUID  `json:"id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Score         *float64   `json:"score"`
+	MaxScore      float64    `json:"max_score"`
+	GradedAt      *time.Time `json:"graded_at"`
+}
+
+// Real graded attempts of one user in one quiz, ordered by attempt_number,
+// for computing the quiz's aggregate score under grading_method.
+func (q *Queries) ListGradedUserAttempts(ctx context.Context, arg ListGradedUserAttemptsParams) ([]ListGradedUserAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listGradedUserAttempts, arg.QuizID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGradedUserAttemptsRow{}
+	for rows.Next() {
+		var i ListGradedUserAttemptsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.AttemptNumber,
+			&i.Score,
+			&i.MaxScore,
+			&i.GradedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2498,7 +2606,7 @@ func (q *Queries) LockQuestionCategoryTree(ctx context.Context, courseID string)
 
 const lockQuizForShare = `-- name: LockQuizForShare :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = $1
 FOR SHARE
@@ -2511,6 +2619,7 @@ type LockQuizForShareRow struct {
 	OpenAt           *time.Time `json:"open_at"`
 	CloseAt          *time.Time `json:"close_at"`
 	MaxAttempts      int32      `json:"max_attempts"`
+	GradingMethod    string     `json:"grading_method"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
 	ShowResultsMode  string     `json:"show_results_mode"`
@@ -2529,6 +2638,7 @@ func (q *Queries) LockQuizForShare(ctx context.Context, activityID uuid.UUID) (L
 		&i.OpenAt,
 		&i.CloseAt,
 		&i.MaxAttempts,
+		&i.GradingMethod,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
 		&i.ShowResultsMode,
@@ -2540,7 +2650,7 @@ func (q *Queries) LockQuizForShare(ctx context.Context, activityID uuid.UUID) (L
 
 const lockQuizForUpdate = `-- name: LockQuizForUpdate :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = $1
 FOR NO KEY UPDATE
@@ -2553,6 +2663,7 @@ type LockQuizForUpdateRow struct {
 	OpenAt           *time.Time `json:"open_at"`
 	CloseAt          *time.Time `json:"close_at"`
 	MaxAttempts      int32      `json:"max_attempts"`
+	GradingMethod    string     `json:"grading_method"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
 	ShowResultsMode  string     `json:"show_results_mode"`
@@ -2570,6 +2681,7 @@ func (q *Queries) LockQuizForUpdate(ctx context.Context, activityID uuid.UUID) (
 		&i.OpenAt,
 		&i.CloseAt,
 		&i.MaxAttempts,
+		&i.GradingMethod,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
 		&i.ShowResultsMode,
@@ -2940,14 +3052,15 @@ SET instructions = $1,
     open_at = $3,
     close_at = $4,
     max_attempts = $5,
-    shuffle_questions = $6,
-    shuffle_options = $7,
-    show_results_mode = $8,
-    max_score = $9,
+    grading_method = $6,
+    shuffle_questions = $7,
+    shuffle_options = $8,
+    show_results_mode = $9,
+    max_score = $10,
     updated_at = NOW()
-WHERE activity_id = $10
+WHERE activity_id = $11
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+          grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 `
 
 type UpdateQuizParams struct {
@@ -2956,6 +3069,7 @@ type UpdateQuizParams struct {
 	OpenAt           *time.Time `json:"open_at"`
 	CloseAt          *time.Time `json:"close_at"`
 	MaxAttempts      int32      `json:"max_attempts"`
+	GradingMethod    string     `json:"grading_method"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
 	ShowResultsMode  string     `json:"show_results_mode"`
@@ -2970,6 +3084,7 @@ type UpdateQuizRow struct {
 	OpenAt           *time.Time `json:"open_at"`
 	CloseAt          *time.Time `json:"close_at"`
 	MaxAttempts      int32      `json:"max_attempts"`
+	GradingMethod    string     `json:"grading_method"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
 	ShowResultsMode  string     `json:"show_results_mode"`
@@ -2984,6 +3099,7 @@ func (q *Queries) UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQ
 		arg.OpenAt,
 		arg.CloseAt,
 		arg.MaxAttempts,
+		arg.GradingMethod,
 		arg.ShuffleQuestions,
 		arg.ShuffleOptions,
 		arg.ShowResultsMode,
@@ -2998,6 +3114,7 @@ func (q *Queries) UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQ
 		&i.OpenAt,
 		&i.CloseAt,
 		&i.MaxAttempts,
+		&i.GradingMethod,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
 		&i.ShowResultsMode,

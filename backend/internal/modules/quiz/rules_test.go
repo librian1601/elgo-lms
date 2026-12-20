@@ -2,6 +2,7 @@ package quiz
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -147,6 +148,7 @@ func TestNormalizeSettings(t *testing.T) {
 		{name: "negative attempts", edit: func(s *Settings) { s.MaxAttempts = -1 }, field: "max_attempts"},
 		{name: "101 attempts", edit: func(s *Settings) { s.MaxAttempts = 101 }, field: "max_attempts"},
 		{name: "unknown mode", edit: func(s *Settings) { s.ShowResultsMode = "later" }, field: "show_results_mode"},
+		{name: "unknown grading method", edit: func(s *Settings) { s.GradingMethod = "median" }, field: "grading_method"},
 		{name: "zero max score", edit: func(s *Settings) { s.MaxScore = 0 }, field: "max_score"},
 		{name: "close before open", edit: func(s *Settings) {
 			s.OpenAt, s.CloseAt = ptr(start), ptr(start.Add(-time.Minute))
@@ -162,6 +164,51 @@ func TestNormalizeSettings(t *testing.T) {
 				t.Errorf("normalizeSettings = %v, want field %q", err, tt.field)
 			}
 		})
+	}
+}
+
+func TestNormalizeSettingsSanitizesInstructionsAndGradingMethods(t *testing.T) {
+	t.Parallel()
+	for _, method := range []string{GradingMethodHighest, GradingMethodAverage, GradingMethodFirst, GradingMethodLast} {
+		got, err := normalizeSettings(Settings{
+			MaxAttempts: 0, GradingMethod: method, ShowResultsMode: ResultsImmediately, MaxScore: 100,
+		})
+		if err != nil || got.GradingMethod != method {
+			t.Fatalf("method %q: got %+v, err %v", method, got, err)
+		}
+	}
+
+	// Sanitize WYSIWYG HTML: allow safe inline course media, strip scripts/SVG/external images.
+	mediaURL := "/api/v1/course-media/01950000-0000-7000-8000-000000000010.png"
+	raw := `<p>Bacalah <strong>petunjuk</strong> ini.</p><img src="` + mediaURL + `" alt="diagram"><script>alert(1)</script><img src="https://evil.example/a.png"><svg onload="alert(2)"></svg>`
+	got, err := normalizeSettings(Settings{
+		Instructions: raw, MaxAttempts: 2, GradingMethod: GradingMethodAverage, ShowResultsMode: ResultsImmediately, MaxScore: 100,
+	})
+	if err != nil {
+		t.Fatalf("normalizeSettings valid html: %v", err)
+	}
+	if !strings.Contains(got.Instructions, "<strong>petunjuk</strong>") || !strings.Contains(got.Instructions, mediaURL) {
+		t.Errorf("safe html/media lost: %q", got.Instructions)
+	}
+	if strings.Contains(got.Instructions, "script") || strings.Contains(got.Instructions, "evil.example") || strings.Contains(got.Instructions, "<svg") {
+		t.Errorf("unsafe markup survived: %q", got.Instructions)
+	}
+
+	// Empty HTML paragraphs collapse cleanly to empty string.
+	blank, err := normalizeSettings(Settings{
+		Instructions: "<p>   </p><p><br></p>", MaxAttempts: 1, ShowResultsMode: ResultsImmediately, MaxScore: 100,
+	})
+	if err != nil || blank.Instructions != "" {
+		t.Errorf("blank html instructions = %q, err %v; want empty", blank.Instructions, err)
+	}
+
+	// Legacy Markdown stays intact.
+	md := "**Perhatian**\n- Jawab semua soal"
+	legacy, err := normalizeSettings(Settings{
+		Instructions: md, MaxAttempts: 1, ShowResultsMode: ResultsImmediately, MaxScore: 100,
+	})
+	if err != nil || legacy.Instructions != md {
+		t.Errorf("legacy markdown = %q, err %v", legacy.Instructions, err)
 	}
 }
 

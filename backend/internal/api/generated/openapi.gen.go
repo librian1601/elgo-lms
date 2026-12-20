@@ -943,6 +943,30 @@ func (e QuestionKind) Valid() bool {
 	}
 }
 
+// Defines values for QuizGradingMethod.
+const (
+	GradingMethodAverage QuizGradingMethod = "average"
+	GradingMethodFirst   QuizGradingMethod = "first"
+	GradingMethodHighest QuizGradingMethod = "highest"
+	GradingMethodLast    QuizGradingMethod = "last"
+)
+
+// Valid indicates whether the value is a known member of the QuizGradingMethod enum.
+func (e QuizGradingMethod) Valid() bool {
+	switch e {
+	case GradingMethodAverage:
+		return true
+	case GradingMethodFirst:
+		return true
+	case GradingMethodHighest:
+		return true
+	case GradingMethodLast:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuizSlotType.
 const (
 	QuizSlotFixed  QuizSlotType = "fixed"
@@ -2492,9 +2516,12 @@ type CreateQuestionRequest struct {
 // CreateQuizRequest defines model for CreateQuizRequest.
 type CreateQuizRequest struct {
 	// CloseAt Must not be before `open_at`.
-	CloseAt      *time.Time `json:"close_at,omitempty"`
-	Instructions *string    `json:"instructions,omitempty"`
-	IsVisible    *bool      `json:"is_visible,omitempty"`
+	CloseAt *time.Time `json:"close_at,omitempty"`
+
+	// GradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
+	GradingMethod *QuizGradingMethod `json:"grading_method,omitempty"`
+	Instructions  *string            `json:"instructions,omitempty"`
+	IsVisible     *bool              `json:"is_visible,omitempty"`
 
 	// MaxAttempts 0 for unlimited attempts.
 	MaxAttempts *int `json:"max_attempts,omitempty"`
@@ -3389,10 +3416,13 @@ type Quiz struct {
 	CourseId  openapi_types.UUID `json:"course_id"`
 	CreatedAt time.Time          `json:"created_at"`
 
+	// GradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
+	GradingMethod QuizGradingMethod `json:"grading_method"`
+
 	// Id The id of the activity.
 	Id openapi_types.UUID `json:"id"`
 
-	// Instructions Untrusted markdown. Sanitize before rendering.
+	// Instructions Sanitized HTML (or legacy Markdown) instructions shown to participants.
 	Instructions string `json:"instructions"`
 	IsVisible    bool   `json:"is_visible"`
 
@@ -3448,10 +3478,13 @@ type QuizDetail struct {
 	CourseId  openapi_types.UUID `json:"course_id"`
 	CreatedAt time.Time          `json:"created_at"`
 
+	// GradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
+	GradingMethod QuizGradingMethod `json:"grading_method"`
+
 	// Id The id of the activity.
 	Id openapi_types.UUID `json:"id"`
 
-	// Instructions Untrusted markdown. Sanitize before rendering.
+	// Instructions Sanitized HTML (or legacy Markdown) instructions shown to participants.
 	Instructions string `json:"instructions"`
 	IsVisible    bool   `json:"is_visible"`
 
@@ -3487,6 +3520,9 @@ type QuizDetail struct {
 	TotalPoints      float64   `json:"total_points"`
 	UpdatedAt        time.Time `json:"updated_at"`
 }
+
+// QuizGradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
+type QuizGradingMethod string
 
 // QuizProctorSnapshot defines model for QuizProctorSnapshot.
 type QuizProctorSnapshot struct {
@@ -4179,9 +4215,12 @@ type UpdateQuestionRequest struct {
 
 // UpdateQuizRequest Omitted fields are left unchanged. `time_limit_seconds`, `open_at` and `close_at` are removed with null.
 type UpdateQuizRequest struct {
-	CloseAt      nullable.Nullable[time.Time] `json:"close_at,omitempty"`
-	Instructions *string                      `json:"instructions,omitempty"`
-	IsVisible    *bool                        `json:"is_visible,omitempty"`
+	CloseAt nullable.Nullable[time.Time] `json:"close_at,omitempty"`
+
+	// GradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
+	GradingMethod *QuizGradingMethod `json:"grading_method,omitempty"`
+	Instructions  *string            `json:"instructions,omitempty"`
+	IsVisible     *bool              `json:"is_visible,omitempty"`
 
 	// MaxAttempts 0 for unlimited attempts.
 	MaxAttempts *int                         `json:"max_attempts,omitempty"`
@@ -4685,7 +4724,8 @@ type DeleteQuestionCategoryParams struct {
 
 // ListQuestionsParams defines parameters for ListQuestions.
 type ListQuestionsParams struct {
-	Limit  *PageLimit    `form:"limit,omitempty" json:"limit,omitempty"`
+	// Limit Maximum number of questions to return (up to 500 for Show all mode).
+	Limit  *int          `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *PageOffset   `form:"offset,omitempty" json:"offset,omitempty"`
 	Kind   *QuestionKind `form:"kind,omitempty" json:"kind,omitempty"`
 

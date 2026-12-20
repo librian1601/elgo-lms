@@ -178,6 +178,8 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be between 1 and 100': 'Isi bilangan bulat dari 1 sampai 100.',
   'must be between 1 second and 365 days': 'Isi durasi antara 1 detik dan 365 hari.',
   'must be immediately, after_close or never': 'Pilih kapan hasil ditampilkan.',
+  'must be highest, average, first or last': 'Pilih metode penilaian yang tersedia.',
+  'must be between 1 and 500': 'Isi bilangan bulat dari 1 sampai 500.',
   'must be between 0 and the points of the question':
     'Poin harus antara 0 dan poin maksimal soal.',
   'at most 20 tags': 'Maksimal 20 tag.',
@@ -284,6 +286,8 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be between 1 and 100': 'Enter a whole number between 1 and 100.',
   'must be between 1 second and 365 days': 'Enter a duration between 1 second and 365 days.',
   'must be immediately, after_close or never': 'Choose when results are shown.',
+  'must be highest, average, first or last': 'Choose a supported grading method.',
+  'must be between 1 and 500': 'Enter a whole number between 1 and 500.',
   'must be between 0 and the points of the question':
     'Points must be between 0 and the question maximum.',
   'at most 20 tags': 'At most 20 tags.',

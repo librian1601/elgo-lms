@@ -138,6 +138,21 @@ WHERE grade_item_id = @grade_item_id
 -- when there is no row to lock yet.
 SELECT pg_advisory_xact_lock(hashtextextended(@lock_name::text, 0));
 
+-- name: GetLatestGradeEntrySourceTime :one
+-- Returns the newest graded_at among a user's stored source records for one
+-- item so replaced aggregate grades can reject stale out-of-order events.
+SELECT graded_at
+FROM grade_entry_sources
+WHERE grade_item_id = @grade_item_id AND user_id = @user_id
+ORDER BY graded_at DESC
+LIMIT 1;
+
+-- name: DeleteUserGradeEntrySources :exec
+-- Clears a user's prior per-attempt source records for an item before storing
+-- an authoritative aggregated grade (e.g. quiz grading_method).
+DELETE FROM grade_entry_sources
+WHERE grade_item_id = @grade_item_id AND user_id = @user_id;
+
 -- name: UpsertGradeEntrySource :one
 -- Records a grade unless the stored grade of the record is newer: delivery is
 -- asynchronous and unordered. Returns no row for an outdated grade.

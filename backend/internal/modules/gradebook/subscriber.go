@@ -75,6 +75,7 @@ func (s *Service) onQuizGraded(ctx context.Context, event eventbus.Event) error 
 		SourceType: SourceQuiz, CourseID: graded.CourseID, ActivityID: graded.ActivityID,
 		RecordID: graded.AttemptID, UserID: graded.UserID, Title: graded.Title,
 		Score: graded.Score, MaxScore: graded.MaxScore, GradedAt: graded.GradedAt,
+		ReplaceSources: graded.Aggregated,
 	})
 }
 

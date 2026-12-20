@@ -188,7 +188,7 @@ export const quizzesIdMessages = {
   'quiz.settings.loading': 'Memuat pengaturan terbaru…',
   'quiz.settings.save': 'Simpan pengaturan',
   'quiz.settings.forbidden': 'Anda tidak berwenang mengubah kuis ini.',
-  'quiz.settings.instructions': 'Instruksi untuk peserta (Markdown)',
+  'quiz.settings.instructions': 'Instruksi untuk peserta',
   'quiz.settings.timeLimit': 'Batas waktu (menit)',
   'quiz.settings.timeLimitHint': 'Kosongkan bila tanpa batas waktu.',
   'quiz.settings.maxAttempts': 'Jatah percobaan',
@@ -768,6 +768,55 @@ export const quizzesIdMessages = {
   'exam.movePageAria': 'Pindah halaman',
   'exam.previousPage': 'Halaman sebelumnya',
   'exam.nextPage': 'Halaman berikutnya',
+
+  // Quiz authoring polish (v24): grading methods, exam-style question preview, picker & random enhancements
+  'quiz.settings.gradingMethod': 'Metode penilaian',
+  'quiz.settings.gradingMethodHint':
+    'Menentukan cara menghitung nilai akhir peserta ketika kuis boleh dikerjakan lebih dari satu kali.',
+  'quiz.gradingMethod.highest': 'Nilai tertinggi',
+  'quiz.gradingMethod.average': 'Rata-rata',
+  'quiz.gradingMethod.first': 'Nilai percobaan pertama',
+  'quiz.gradingMethod.last': 'Nilai percobaan terakhir',
+  'quiz.view.factGradingMethod': 'Metode penilaian',
+  'quiz.preview.addQuestions': 'Tambah soal',
+  'exam.instructionsToggle': 'Petunjuk kuis',
+
+  'quiz.picker.showAll': 'Tampilkan semua ({total})',
+  'quiz.picker.showPaginated': 'Tampilkan per halaman',
+  'quiz.picker.showAllCapNote':
+    'Menampilkan {shown} dari {total} soal. Gunakan pencarian atau filter kategori untuk menyaring lebih spesifik.',
+  'quiz.picker.selectAllVisible': 'Pilih semua yang tampil',
+  'quiz.picker.selectedCount': '{count} dipilih',
+
+  'quiz.random.matchingTitle': 'Soal yang cocok di kategori ini ({total})',
+  'quiz.random.matchingEmpty': 'Belum ada soal yang cocok pada kategori ini.',
+  'quiz.random.alreadyFixed': 'Sudah menjadi soal tetap',
+  'quiz.random.listAria': 'Daftar soal yang cocok dalam kategori terpilih',
+
+  'quiz.questionPreview.openButtonAria': 'Pratinjau soal (tampilan ujian di tab baru)',
+  'quiz.questionPreview.badge': 'Pratinjau Soal',
+  'quiz.questionPreview.title': 'Pratinjau Tampilan Ujian',
+  'quiz.questionPreview.closeWindow': 'Tutup jendela',
+  'quiz.questionPreview.loading': 'Memuat pratinjau soal…',
+  'quiz.questionPreview.notFoundTitle': 'Soal tidak ditemukan',
+  'quiz.questionPreview.notFoundBody': 'Soal ini mungkin sudah dihapus atau bukan bagian dari kelas ini.',
+  'quiz.questionPreview.tryHint':
+    'Coba jawab seperti peserta ujian. Interaksi di halaman ini bersifat lokal dan tidak disimpan ke server.',
+  'quiz.questionPreview.checkAnswer': 'Periksa jawaban',
+  'quiz.questionPreview.resetAnswer': 'Reset jawaban',
+  'quiz.questionPreview.showKey': 'Tampilkan kunci jawaban & pembahasan',
+  'quiz.questionPreview.hideKey': 'Sembunyikan kunci jawaban & pembahasan',
+  'quiz.questionPreview.keySectionTitle': 'Kunci jawaban & pembahasan',
+  'quiz.questionPreview.resultCorrect': 'Jawaban benar',
+  'quiz.questionPreview.resultPartial': 'Sebagian benar',
+  'quiz.questionPreview.resultIncorrect': 'Jawaban belum tepat',
+  'quiz.questionPreview.resultUnanswered': 'Belum dijawab',
+  'quiz.questionPreview.resultManual': 'Soal esai dinilai manual oleh pengajar',
+  'quiz.questionPreview.pointsEarned': 'Skor simulasi: {earned} / {total} poin',
+  'quiz.questionPreview.explanationTitle': 'Pembahasan',
+  'quiz.questionPreview.guidanceTitle': 'Panduan peserta',
+  'quiz.questionPreview.rubricTitle': 'Rubrik penilaian (khusus pengajar)',
+  'quiz.questionPreview.noKeyDetails': 'Tidak ada pembahasan atau rubrik tambahan untuk soal ini.',
 } as const
 
 export type QuizzesTranslationKey = keyof typeof quizzesIdMessages

@@ -251,32 +251,32 @@ WHERE id = @id AND course_id = @course_id AND deleted_at IS NULL;
 -- name: CreateQuiz :one
 INSERT INTO quizzes (
     activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-    shuffle_questions, shuffle_options, show_results_mode, max_score
+    grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score
 )
 VALUES (
     @activity_id, @instructions, @time_limit_seconds, @open_at, @close_at, @max_attempts,
-    @shuffle_questions, @shuffle_options, @show_results_mode, @max_score
+    @grading_method, @shuffle_questions, @shuffle_options, @show_results_mode, @max_score
 )
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
+          grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
 
 -- name: GetQuiz :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = @activity_id;
 
 -- name: LockQuizForShare :one
 -- Keeps the settings and the question list still while an attempt starts.
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = @activity_id
 FOR SHARE;
 
 -- name: LockQuizForUpdate :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = @activity_id
 FOR NO KEY UPDATE;
@@ -288,6 +288,7 @@ SET instructions = @instructions,
     open_at = @open_at,
     close_at = @close_at,
     max_attempts = @max_attempts,
+    grading_method = @grading_method,
     shuffle_questions = @shuffle_questions,
     shuffle_options = @shuffle_options,
     show_results_mode = @show_results_mode,
@@ -295,7 +296,7 @@ SET instructions = @instructions,
     updated_at = NOW()
 WHERE activity_id = @activity_id
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
+          grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
 
 -- name: ListQuizQuestions :many
 -- Fixed slots name a question; random slots name a category instead.
@@ -482,6 +483,29 @@ SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, su
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id AND user_id = @user_id AND NOT is_preview
 ORDER BY attempt_number;
+
+-- name: ListGradedUserAttempts :many
+-- Real graded attempts of one user in one quiz, ordered by attempt_number,
+-- for computing the quiz's aggregate score under grading_method.
+SELECT id, user_id, attempt_number, score, max_score, graded_at
+FROM quiz_attempts
+WHERE quiz_id = @quiz_id
+  AND user_id = @user_id
+  AND NOT is_preview
+  AND status = 'graded'
+  AND score IS NOT NULL
+ORDER BY attempt_number ASC, id ASC;
+
+-- name: ListGradedQuizAttempts :many
+-- Every real graded attempt of a quiz across all participants, ordered by user
+-- and attempt_number, for re-aggregating grades when grading_method changes.
+SELECT id, user_id, attempt_number, score, max_score, graded_at
+FROM quiz_attempts
+WHERE quiz_id = @quiz_id
+  AND NOT is_preview
+  AND status = 'graded'
+  AND score IS NOT NULL
+ORDER BY user_id ASC, attempt_number ASC, id ASC;
 
 -- name: ListQuizAttempts :many
 -- Oldest first, previews left out. An empty status lists every attempt.

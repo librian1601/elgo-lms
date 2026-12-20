@@ -24,6 +24,7 @@ import type { ExamSession, ExamState } from '../offline/examSession.ts'
 import { useExamSession } from '../offline/useExamSession.ts'
 import type { Attempt, AttemptQuestion } from '../types.ts'
 import { getQuestionKindLabel, isAnswered } from '../utils/format.ts'
+import { hasRichTextContent } from '../utils/questionCategories.ts'
 import { attemptPage, attemptPages } from '../utils/quizSlots.ts'
 
 const QUESTION_PARAM = 'soal'
@@ -161,10 +162,11 @@ interface ActiveExamProps {
   readonly state: ExamState
   readonly attempt: Attempt
   readonly title: string | null
+  readonly instructions: string | undefined
   readonly backTo: string
 }
 
-function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps) {
+function ActiveExam({ session, state, attempt, title, instructions, backTo }: ActiveExamProps) {
   const { t, formatNumber } = useI18n()
   const [params, setParams] = useSearchParams()
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -362,6 +364,17 @@ function ActiveExam({ session, state, attempt, title, backTo }: ActiveExamProps)
             </p>
           )}
 
+          {instructions !== undefined && hasRichTextContent(instructions) && (
+            <details className="rounded-md border border-border bg-surface px-5 py-3 shadow-card">
+              <summary className="cursor-pointer text-sm font-medium text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                {t('exam.instructionsToggle')}
+              </summary>
+              <div className="mt-3 border-t border-border pt-3">
+                <SafeContent content={instructions} format="markdown" className="text-sm" />
+              </div>
+            </details>
+          )}
+
           {paged ? (
             <>
               <h2 className="text-sm font-medium text-text-muted tabular-nums">
@@ -554,6 +567,7 @@ function ExamRunner({ courseId, quizId, attemptId }: ExamRunnerProps) {
         state={state}
         attempt={state.attempt}
         title={title}
+        instructions={quiz.data?.instructions}
         backTo={backTo}
       />
     )

@@ -130,9 +130,9 @@ function parseTags(input: string): string[] {
     .filter((tag) => tag !== '')
 }
 
-/** The options that have a text; blank rows of the form are dropped. */
+/** The options that carry visible text or an inline image; blank HTML rows are dropped. */
 function filledOptions(draft: QuestionDraft): OptionDraft[] {
-  return draft.options.filter((option) => option.text.trim() !== '')
+  return draft.options.filter((option) => hasRichTextContent(option.text))
 }
 
 function toPayload(draft: QuestionDraft, locale?: SiteLocale): QuestionPayload {

@@ -43,6 +43,15 @@ const (
 	ResultsNever       = "never"
 )
 
+// How a participant's final grade is aggregated across multiple graded
+// attempts of a quiz. Preview attempts are always excluded.
+const (
+	GradingMethodHighest = "highest"
+	GradingMethodAverage = "average"
+	GradingMethodFirst   = "first"
+	GradingMethodLast    = "last"
+)
+
 // Attempt states. An attempt goes from in_progress straight to grading, when
 // answered essays wait for a grader, or to graded. submitted and auto_submitted
 // are valid in the schema but not used: SubmitReason tells how it ended.
@@ -279,13 +288,14 @@ type QuestionPage struct {
 // Settings is the quizzes row: everything but the activity.
 type Settings struct {
 	ActivityID uuid.UUID
-	// Instructions is untrusted markdown, stored as written.
+	// Instructions is sanitized HTML (or legacy Markdown) shown to participants.
 	Instructions     string
 	TimeLimitSeconds *int32
 	OpenAt           *time.Time
 	CloseAt          *time.Time
 	// MaxAttempts is UnlimitedAttempts (0) or a limit of 1 to 100.
 	MaxAttempts      int32
+	GradingMethod    string
 	ShuffleQuestions bool
 	ShuffleOptions   bool
 	ShowResultsMode  string
@@ -360,6 +370,7 @@ type NewQuiz struct {
 	OpenAt           *time.Time
 	CloseAt          *time.Time
 	MaxAttempts      *int32
+	GradingMethod    *string
 	ShuffleQuestions bool
 	ShuffleOptions   bool
 	ShowResultsMode  *string
@@ -381,6 +392,7 @@ type QuizChanges struct {
 	OpenAt           Optional[time.Time]
 	CloseAt          Optional[time.Time]
 	MaxAttempts      *int32
+	GradingMethod    *string
 	ShuffleQuestions *bool
 	ShuffleOptions   *bool
 	ShowResultsMode  *string
@@ -438,6 +450,17 @@ type Attempt struct {
 	// IsPreview marks a teacher's preview: it never reaches the gradebook,
 	// completion tracking, the attempt list or live proctoring.
 	IsPreview bool
+}
+
+// GradedAttempt is the minimal projection of a non-preview graded attempt used
+// to compute a participant's aggregate quiz grade under grading_method.
+type GradedAttempt struct {
+	ID       uuid.UUID
+	UserID   uuid.UUID
+	Number   int32
+	Score    float64
+	MaxScore float64
+	GradedAt time.Time
 }
 
 // Answer is quiz_responses.answer_payload. Which field is set depends on the

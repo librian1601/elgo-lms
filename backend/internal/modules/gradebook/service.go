@@ -46,6 +46,12 @@ type Querier interface {
 	// LockEntrySlot serializes the source records of one user for one item
 	// until commit.
 	LockEntrySlot(ctx context.Context, itemID, userID uuid.UUID) error
+	// LatestUserSourceTime returns the newest graded_at among a user's stored
+	// source records for an item, or ok=false when none exist.
+	LatestUserSourceTime(ctx context.Context, itemID, userID uuid.UUID) (time.Time, bool, error)
+	// DeleteUserSources deletes all stored source records of one user for one
+	// item; call it under LockEntrySlot before inserting a replaced aggregate.
+	DeleteUserSources(ctx context.Context, itemID, userID uuid.UUID) error
 	// RecordSource stores a graded record unless its stored grade is newer, and
 	// reports whether it did.
 	RecordSource(ctx context.Context, record SourceRecord) (bool, error)
@@ -603,6 +609,19 @@ func (s *Service) RecordGrade(ctx context.Context, grade Grade) error {
 		}
 		if txErr = q.LockEntrySlot(ctx, item.ID, grade.UserID); txErr != nil {
 			return txErr
+		}
+		if grade.ReplaceSources {
+			latest, hasLatest, latestErr := q.LatestUserSourceTime(ctx, item.ID, grade.UserID)
+			if latestErr != nil {
+				return latestErr
+			}
+			if hasLatest && latest.After(grade.GradedAt) {
+				outdated = true
+				return nil
+			}
+			if delErr := q.DeleteUserSources(ctx, item.ID, grade.UserID); delErr != nil {
+				return delErr
+			}
 		}
 		applied, txErr := q.RecordSource(ctx, SourceRecord{
 			ID: recordID, ItemID: item.ID, UserID: grade.UserID, RecordID: grade.RecordID,
