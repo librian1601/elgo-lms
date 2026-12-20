@@ -30,7 +30,8 @@ const (
 )
 
 var (
-	slugPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	slugPattern       = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+	localeCodePattern = regexp.MustCompile(`^[a-z]{2,3}(-[a-z0-9]{2,4})?$`)
 	// emptyHTML matches what a rich-text editor emits when cleared.
 	emptyHTML = regexp.MustCompile(`^(?:\s|<p>(?:\s|<br\s*/?>)*</p>)*$`)
 )
@@ -159,10 +160,9 @@ func normalizeCourse(course Course) (Course, error) {
 	default:
 		return Course{}, apperr.Invalid("course_layout", "must be all_sections or one_section_per_page")
 	}
-	switch course.ForceLanguage {
-	case ForceLanguageNone, ForceLanguageID, ForceLanguageEN:
-	default:
-		return Course{}, apperr.Invalid("force_language", "must be empty, id or en")
+	course.ForceLanguage = strings.TrimSpace(course.ForceLanguage)
+	if course.ForceLanguage != ForceLanguageNone && !localeCodePattern.MatchString(course.ForceLanguage) {
+		return Course{}, apperr.Invalid("force_language", "must be empty or a valid locale code")
 	}
 	if course.AnnouncementsCount < 0 || course.AnnouncementsCount > MaxAnnouncementsCount {
 		return Course{}, apperr.Invalid("announcements_count", "must be between 0 and 10")

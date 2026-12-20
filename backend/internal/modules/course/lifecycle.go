@@ -171,6 +171,9 @@ func (s *Service) CreateCourse(ctx context.Context, actorID uuid.UUID, input New
 	if err != nil {
 		return Course{}, err
 	}
+	if err = s.validateForceLanguage(ctx, course.ForceLanguage); err != nil {
+		return Course{}, err
+	}
 	if course.CategoryID == uuid.Nil {
 		return Course{}, apperr.Invalid("category_id", "unknown category")
 	}
@@ -254,6 +257,11 @@ func (s *Service) UpdateCourse(ctx context.Context, actorID, courseID uuid.UUID,
 	var normalizedTags []string
 	if changes.SetTags {
 		if normalizedTags, err = normalizeCourseTags(changes.Tags); err != nil {
+			return Course{}, err
+		}
+	}
+	if changes.ForceLanguage != nil {
+		if err = s.validateForceLanguage(ctx, *changes.ForceLanguage); err != nil {
 			return Course{}, err
 		}
 	}

@@ -483,6 +483,22 @@ type InterestTag struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type LanguagePack struct {
+	Code       string     `json:"code"`
+	Name       string     `json:"name"`
+	NativeName string     `json:"native_name"`
+	Bcp47      string     `json:"bcp47"`
+	Dir        string     `json:"dir"`
+	IsEnabled  bool       `json:"is_enabled"`
+	Messages   []byte     `json:"messages"`
+	KeyCount   int32      `json:"key_count"`
+	Version    int32      `json:"version"`
+	Metadata   []byte     `json:"metadata"`
+	UpdatedBy  *uuid.UUID `json:"updated_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
 type PortalAgendaItem struct {
 	ID          uuid.UUID  `json:"id"`
 	Title       string     `json:"title"`

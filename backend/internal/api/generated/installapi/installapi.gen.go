@@ -150,24 +150,6 @@ func (e InstallThemePreset) Valid() bool {
 	}
 }
 
-// Defines values for SiteLocale.
-const (
-	En SiteLocale = "en"
-	Id SiteLocale = "id"
-)
-
-// Valid indicates whether the value is a known member of the SiteLocale enum.
-func (e SiteLocale) Valid() bool {
-	switch e {
-	case En:
-		return true
-	case Id:
-		return true
-	default:
-		return false
-	}
-}
-
 // ClusterRuntime Detected execution environment of the serving node.
 type ClusterRuntime string
 
@@ -238,7 +220,7 @@ type InstallCompletePayload struct {
 	// KubernetesNamespace Target Kubernetes namespace (DNS-1123 label) used in generated ConfigMap and Secret manifests when `deployment_profile` is `kubernetes`. Defaults to `elgo-lms`.
 	KubernetesNamespace *string `json:"kubernetes_namespace,omitempty"`
 
-	// Locale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	// Locale Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	Locale SiteLocale `json:"locale"`
 
 	// Redis Redis connection. With `use_env` the server uses its REDIS_URL (or REDIS_ADDR, REDIS_PASSWORD and REDIS_DB) and ignores the other fields; otherwise `addr` is required.
@@ -456,8 +438,8 @@ type SetupTokenVerification struct {
 	Valid bool `json:"valid"`
 }
 
-// SiteLocale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
-type SiteLocale string
+// SiteLocale Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
+type SiteLocale = string
 
 // CategoryId defines model for CategoryId.
 type CategoryId = openapi_types.UUID

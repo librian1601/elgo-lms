@@ -85,7 +85,7 @@ func TestIntegrationCourseAuthoringSettingsAndTags(t *testing.T) {
 	formatWeekly := generated.CourseFormatWeekly
 	hiddenInvis := generated.CourseHiddenSectionsInvisible
 	layoutOne := generated.CourseLayoutOneSectionPerPage
-	langID := generated.CourseForceLanguageID
+	langID := "id"
 	groupSep := generated.CourseGroupModeSeparate
 	xssSummary := `<p>Silabus <strong>Algoritma</strong></p><script>alert(1)</script><img src=x onerror=alert(2)><a href="https://elgo.example.edu">Docs</a><a href="javascript:alert(3)">Bad</a>`
 	tagsInput := []string{tagOne, strings.ToLower(tagOne), tagTwo}
@@ -200,7 +200,7 @@ func TestIntegrationCourseAuthoringSettingsAndTags(t *testing.T) {
 	// PATCH updates 6 setting groups, clears nullable fields, turns visible=true, and replaces tags.
 	visibleTrue := true
 	formatSingle := generated.CourseFormatSingleActivity
-	langEN := generated.CourseForceLanguageEN
+	langEN := "en"
 	groupVis := generated.CourseGroupModeVisible
 	newTags := []string{tagThree}
 	updated := decode[generated.Course](t, it.expect(t, http.StatusOK, call{

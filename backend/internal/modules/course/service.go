@@ -137,6 +137,12 @@ type Publisher interface {
 	PublishAsync(ctx context.Context, event eventbus.Event) error
 }
 
+// LocaleValidator checks whether a force_language code is currently enabled in
+// site settings without querying site tables from course.
+type LocaleValidator interface {
+	IsLocaleEnabled(ctx context.Context, code string) (bool, error)
+}
+
 // Service holds the course business rules and permission checks.
 type Service struct {
 	store      Store
@@ -145,6 +151,7 @@ type Service struct {
 	directory  Directory
 	files      Files
 	publisher  Publisher
+	locales    LocaleValidator
 	logger     *slog.Logger
 	now        func() time.Time
 }
@@ -156,6 +163,36 @@ func NewService(store Store, authorizer Authorizer, directory Directory, files F
 		store: store, authorizer: authorizer, resolver: NewContextResolver(store),
 		directory: directory, files: files, publisher: publisher, logger: logger, now: time.Now,
 	}
+}
+
+// SetLocaleValidator attaches dynamic active-language validation from the site
+// module. When unset (in isolated unit fixtures), only built-in id and en are
+// accepted.
+func (s *Service) SetLocaleValidator(v LocaleValidator) {
+	s.locales = v
+}
+
+func (s *Service) validateForceLanguage(ctx context.Context, code string) error {
+	if code == ForceLanguageNone {
+		return nil
+	}
+	if !localeCodePattern.MatchString(code) {
+		return apperr.Invalid("force_language", "must be empty or an active site language")
+	}
+	if s.locales == nil {
+		if code != ForceLanguageID && code != ForceLanguageEN {
+			return apperr.Invalid("force_language", "must be empty, id or en")
+		}
+		return nil
+	}
+	enabled, err := s.locales.IsLocaleEnabled(ctx, code)
+	if err != nil {
+		return fmt.Errorf("validate force_language: %w", err)
+	}
+	if !enabled {
+		return apperr.Invalid("force_language", "must be empty or an active site language")
+	}
+	return nil
 }
 
 // require fails with apperr.ErrForbidden unless the user holds one of the

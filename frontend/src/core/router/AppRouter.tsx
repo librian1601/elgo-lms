@@ -218,6 +218,16 @@ const GeneralSettingsPage = lazy(async () => {
   return { default: module.GeneralSettingsPage }
 })
 
+const LanguagesPage = lazy(async () => {
+  const module = await import('../../features/admin/languages/LanguagesPage.tsx')
+  return { default: module.LanguagesPage }
+})
+
+const LanguageImportPage = lazy(async () => {
+  const module = await import('../../features/admin/languages/LanguageImportPage.tsx')
+  return { default: module.LanguageImportPage }
+})
+
 const ThemeCustomizerPage = lazy(async () => {
   const module = await import('../../features/theme/pages/ThemeCustomizerPage.tsx')
   return { default: module.ThemeCustomizerPage }
@@ -741,6 +751,31 @@ const router = createBrowserRouter(
                 </RequireCapability>
               }
             />
+            <Route
+              path="languages"
+              element={
+                <RequireCapability capability="system:manage">
+                  <Outlet />
+                </RequireCapability>
+              }
+            >
+              <Route
+                index
+                element={
+                  <Suspense fallback={<WorkspaceFallback labelKey="admin.languages.loading" />}>
+                    <LanguagesPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="import"
+                element={
+                  <Suspense fallback={<FormFallback />}>
+                    <LanguageImportPage />
+                  </Suspense>
+                }
+              />
+            </Route>
             <Route
               path="theme"
               element={

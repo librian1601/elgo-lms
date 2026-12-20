@@ -93,7 +93,7 @@ func (h *Handler) GetMe(ctx context.Context, _ generated.GetMeRequestObject) (ge
 	u := userResponse(profile.User)
 	var preferredLanguage *generated.SiteLocale
 	if profile.Details.PreferredLanguage != "" {
-		locale := generated.SiteLocale(profile.Details.PreferredLanguage)
+		locale := profile.Details.PreferredLanguage
 		preferredLanguage = &locale
 	}
 	return generated.GetMe200JSONResponse{
@@ -334,7 +334,7 @@ func localeOf(l *generated.SiteLocale) *string {
 	if l == nil {
 		return nil
 	}
-	value := string(*l)
+	value := *l
 	return &value
 }
 
@@ -365,7 +365,7 @@ func profileResponse(profile Profile) generated.UserProfile {
 	}
 	return generated.UserProfile{
 		City: p.City, Country: p.Country, Timezone: p.Timezone,
-		PreferredLanguage: generated.SiteLocale(p.PreferredLanguage), Description: p.Description,
+		PreferredLanguage: p.PreferredLanguage, Description: p.Description,
 		FirstNamePhonetic: p.FirstNamePhonetic, LastNamePhonetic: p.LastNamePhonetic,
 		MiddleName: p.MiddleName, AlternateName: p.AlternateName, IdNumber: p.IDNumber,
 		Institution: p.Institution, Department: p.Department, Phone: p.Phone,

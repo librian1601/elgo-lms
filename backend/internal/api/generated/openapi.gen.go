@@ -400,27 +400,6 @@ func (e ContextType) Valid() bool {
 	}
 }
 
-// Defines values for CourseForceLanguage.
-const (
-	CourseForceLanguageEN   CourseForceLanguage = "en"
-	CourseForceLanguageID   CourseForceLanguage = "id"
-	CourseForceLanguageNone CourseForceLanguage = ""
-)
-
-// Valid indicates whether the value is a known member of the CourseForceLanguage enum.
-func (e CourseForceLanguage) Valid() bool {
-	switch e {
-	case CourseForceLanguageEN:
-		return true
-	case CourseForceLanguageID:
-		return true
-	case CourseForceLanguageNone:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CourseFormat.
 const (
 	CourseFormatSingleActivity CourseFormat = "single_activity"
@@ -754,6 +733,24 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for LanguageImportMode.
+const (
+	Merge   LanguageImportMode = "merge"
+	Replace LanguageImportMode = "replace"
+)
+
+// Valid indicates whether the value is a known member of the LanguageImportMode enum.
+func (e LanguageImportMode) Valid() bool {
+	switch e {
+	case Merge:
+		return true
+	case Replace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MultiSelectScoring.
 const (
 	MultiSelectScoringAllOrNothing MultiSelectScoring = "all_or_nothing"
@@ -1003,24 +1000,6 @@ func (e ShowResultsMode) Valid() bool {
 	}
 }
 
-// Defines values for SiteLocale.
-const (
-	En SiteLocale = "en"
-	Id SiteLocale = "id"
-)
-
-// Valid indicates whether the value is a known member of the SiteLocale enum.
-func (e SiteLocale) Valid() bool {
-	switch e {
-	case En:
-		return true
-	case Id:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for SubmissionStatus.
 const (
 	SubmissionStatusGraded    SubmissionStatus = "graded"
@@ -1075,6 +1054,24 @@ func (e SubmitReason) Valid() bool {
 	case SubmitReasonStudent:
 		return true
 	case SubmitReasonTimeExpired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TextDirection.
+const (
+	Ltr TextDirection = "ltr"
+	Rtl TextDirection = "rtl"
+)
+
+// Valid indicates whether the value is a known member of the TextDirection enum.
+func (e TextDirection) Valid() bool {
+	switch e {
+	case Ltr:
+		return true
+	case Rtl:
 		return true
 	default:
 		return false
@@ -1958,10 +1955,12 @@ type Course struct {
 	CreatedBy          openapi_types.UUID `json:"created_by"`
 
 	// EndDate Optional course end timestamp in UTC; always after start_date when both are set.
-	EndDate        *time.Time          `json:"end_date,omitempty"`
-	ForceGroupMode bool                `json:"force_group_mode"`
-	ForceLanguage  CourseForceLanguage `json:"force_language"`
-	GroupMode      CourseGroupMode     `json:"group_mode"`
+	EndDate        *time.Time `json:"end_date,omitempty"`
+	ForceGroupMode bool       `json:"force_group_mode"`
+
+	// ForceLanguage Empty string for no forced language, or an active UI locale code (built-in `id`/`en` or an enabled dynamic language pack).
+	ForceLanguage CourseForceLanguage `json:"force_language"`
+	GroupMode     CourseGroupMode     `json:"group_mode"`
 
 	// HasEnrollmentKey The key itself is write-only.
 	HasEnrollmentKey bool                 `json:"has_enrollment_key"`
@@ -2065,10 +2064,12 @@ type CourseDetail struct {
 	CreatedBy          openapi_types.UUID `json:"created_by"`
 
 	// EndDate Optional course end timestamp in UTC; always after start_date when both are set.
-	EndDate        *time.Time          `json:"end_date,omitempty"`
-	ForceGroupMode bool                `json:"force_group_mode"`
-	ForceLanguage  CourseForceLanguage `json:"force_language"`
-	GroupMode      CourseGroupMode     `json:"group_mode"`
+	EndDate        *time.Time `json:"end_date,omitempty"`
+	ForceGroupMode bool       `json:"force_group_mode"`
+
+	// ForceLanguage Empty string for no forced language, or an active UI locale code (built-in `id`/`en` or an enabled dynamic language pack).
+	ForceLanguage CourseForceLanguage `json:"force_language"`
+	GroupMode     CourseGroupMode     `json:"group_mode"`
 
 	// HasEnrollmentKey The key itself is write-only.
 	HasEnrollmentKey bool                 `json:"has_enrollment_key"`
@@ -2108,8 +2109,8 @@ type CourseDetail struct {
 	Visible bool `json:"visible"`
 }
 
-// CourseForceLanguage defines model for CourseForceLanguage.
-type CourseForceLanguage string
+// CourseForceLanguage Empty string for no forced language, or an active UI locale code (built-in `id`/`en` or an enabled dynamic language pack).
+type CourseForceLanguage = string
 
 // CourseFormat defines model for CourseFormat.
 type CourseFormat string
@@ -2345,7 +2346,9 @@ type CreateCourseRequest struct {
 	EnrollmentKey     *string       `json:"enrollment_key,omitempty"`
 
 	// ForceGroupMode Defaults to false.
-	ForceGroupMode *bool                 `json:"force_group_mode,omitempty"`
+	ForceGroupMode *bool `json:"force_group_mode,omitempty"`
+
+	// ForceLanguage Empty string for no forced language, or an active UI locale code (built-in `id`/`en` or an enabled dynamic language pack).
 	ForceLanguage  *CourseForceLanguage  `json:"force_language,omitempty"`
 	GroupMode      *CourseGroupMode      `json:"group_mode,omitempty"`
 	HiddenSections *CourseHiddenSections `json:"hidden_sections,omitempty"`
@@ -2557,7 +2560,7 @@ type CreateUserRequest struct {
 	Password *string `json:"password,omitempty"`
 	Phone    *string `json:"phone,omitempty"`
 
-	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	// PreferredLanguage Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
 
 	// RoleSlug Role to assign in the system context.
@@ -2920,6 +2923,44 @@ type InterestList struct {
 	Items []string `json:"items"`
 }
 
+// LanguageBundle defines model for LanguageBundle.
+type LanguageBundle struct {
+	Bcp47 string `json:"bcp47"`
+
+	// Code Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
+	Code       SiteLocale        `json:"code"`
+	Dir        TextDirection     `json:"dir"`
+	Messages   map[string]string `json:"messages"`
+	Name       string            `json:"name"`
+	NativeName string            `json:"native_name"`
+	Version    int               `json:"version"`
+}
+
+// LanguageImportMode defines model for LanguageImportMode.
+type LanguageImportMode string
+
+// LanguagePackList defines model for LanguagePackList.
+type LanguagePackList struct {
+	Items []LanguagePackSummary `json:"items"`
+}
+
+// LanguagePackSummary defines model for LanguagePackSummary.
+type LanguagePackSummary struct {
+	Bcp47 string `json:"bcp47"`
+
+	// Code Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
+	Code       SiteLocale    `json:"code"`
+	Dir        TextDirection `json:"dir"`
+	IsBuiltin  bool          `json:"is_builtin"`
+	IsDefault  bool          `json:"is_default"`
+	IsEnabled  bool          `json:"is_enabled"`
+	KeyCount   int           `json:"key_count"`
+	Name       string        `json:"name"`
+	NativeName string        `json:"native_name"`
+	UpdatedAt  *time.Time    `json:"updated_at,omitempty"`
+	Version    int           `json:"version"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	// Login Email address or username.
@@ -2958,7 +2999,7 @@ type MeResponse struct {
 	IsActive bool   `json:"is_active"`
 	LastName string `json:"last_name"`
 
-	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	// PreferredLanguage Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	PreferredLanguage *SiteLocale      `json:"preferred_language,omitempty"`
 	Roles             []RoleAssignment `json:"roles"`
 	Suspended         bool             `json:"suspended"`
@@ -2991,6 +3032,15 @@ type Participant struct {
 	FullName string             `json:"full_name"`
 	Id       openapi_types.UUID `json:"id"`
 	Username string             `json:"username"`
+}
+
+// PatchLanguagePackRequest defines model for PatchLanguagePackRequest.
+type PatchLanguagePackRequest struct {
+	Bcp47      *string        `json:"bcp47,omitempty"`
+	Dir        *TextDirection `json:"dir,omitempty"`
+	IsEnabled  *bool          `json:"is_enabled,omitempty"`
+	Name       *string        `json:"name,omitempty"`
+	NativeName *string        `json:"native_name,omitempty"`
 }
 
 // PortalAgendaItem defines model for PortalAgendaItem.
@@ -3146,7 +3196,7 @@ type ProfileFields struct {
 	MobilePhone      *string   `json:"mobile_phone,omitempty"`
 	Phone            *string   `json:"phone,omitempty"`
 
-	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	// PreferredLanguage Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
 	Timezone          *string     `json:"timezone,omitempty"`
 }
@@ -3663,16 +3713,16 @@ type SetQuizQuestionsRequest struct {
 // ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
 type ShowResultsMode string
 
-// SiteLocale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
-type SiteLocale string
+// SiteLocale Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
+type SiteLocale = string
 
 // SiteSettings defines model for SiteSettings.
 type SiteSettings struct {
-	// DefaultLocale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	// DefaultLocale Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	DefaultLocale SiteLocale `json:"default_locale"`
 
-	// SupportedLocales Locales the server currently supports, in display order.
-	SupportedLocales *[]SiteLocale `json:"supported_locales,omitempty"`
+	// SupportedLocales Active locales supported by this server (built-in id/en plus enabled dynamic language packs).
+	SupportedLocales *[]SupportedLocale `json:"supported_locales,omitempty"`
 
 	// UpdatedAt When the settings were last saved. Omitted while the built-in defaults are in effect.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
@@ -3807,6 +3857,22 @@ type SubmitChoiceResponseRequest struct {
 // SubmitReason Who ended the attempt: the student, the timer (`time_expired`, also when the student submits after the deadline) or an instructor.
 type SubmitReason string
 
+// SupportedLocale defines model for SupportedLocale.
+type SupportedLocale struct {
+	Bcp47 string `json:"bcp47"`
+
+	// Code Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
+	Code       SiteLocale    `json:"code"`
+	Dir        TextDirection `json:"dir"`
+	IsBuiltin  bool          `json:"is_builtin"`
+	Name       string        `json:"name"`
+	NativeName string        `json:"native_name"`
+	Version    int           `json:"version"`
+}
+
+// TextDirection defines model for TextDirection.
+type TextDirection string
+
 // ThemeConfig defines model for ThemeConfig.
 type ThemeConfig struct {
 	Dark ThemePalette `json:"dark"`
@@ -3874,7 +3940,7 @@ type UpdateAccountProfileRequest struct {
 	MobilePhone      *string   `json:"mobile_phone,omitempty"`
 	Phone            *string   `json:"phone,omitempty"`
 
-	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	// PreferredLanguage Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
 	Timezone          *string     `json:"timezone,omitempty"`
 }
@@ -3993,9 +4059,11 @@ type UpdateCourseRequest struct {
 	// EnrollmentKey null or an empty string removes the key.
 	EnrollmentKey  nullable.Nullable[string] `json:"enrollment_key,omitempty"`
 	ForceGroupMode *bool                     `json:"force_group_mode,omitempty"`
-	ForceLanguage  *CourseForceLanguage      `json:"force_language,omitempty"`
-	GroupMode      *CourseGroupMode          `json:"group_mode,omitempty"`
-	HiddenSections *CourseHiddenSections     `json:"hidden_sections,omitempty"`
+
+	// ForceLanguage Empty string for no forced language, or an active UI locale code (built-in `id`/`en` or an enabled dynamic language pack).
+	ForceLanguage  *CourseForceLanguage  `json:"force_language,omitempty"`
+	GroupMode      *CourseGroupMode      `json:"group_mode,omitempty"`
+	HiddenSections *CourseHiddenSections `json:"hidden_sections,omitempty"`
 
 	// IdNumber null or an empty string clears the ID number.
 	IdNumber nullable.Nullable[string] `json:"id_number,omitempty"`
@@ -4138,7 +4206,7 @@ type UpdateSectionRequest struct {
 
 // UpdateSiteSettingsRequest defines model for UpdateSiteSettingsRequest.
 type UpdateSiteSettingsRequest struct {
-	// DefaultLocale UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	// DefaultLocale Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	DefaultLocale SiteLocale `json:"default_locale"`
 }
 
@@ -4190,7 +4258,7 @@ type UpdateUserRequest struct {
 	Password         *string   `json:"password,omitempty"`
 	Phone            *string   `json:"phone,omitempty"`
 
-	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	// PreferredLanguage Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
 	Suspended         *bool       `json:"suspended,omitempty"`
 	Timezone          *string     `json:"timezone,omitempty"`
@@ -4210,6 +4278,17 @@ type UploadCourseImageRequest struct {
 // UploadThemeLogoRequest defines model for UploadThemeLogoRequest.
 type UploadThemeLogoRequest struct {
 	File openapi_types.File `json:"file"`
+}
+
+// UpsertLanguagePackRequest defines model for UpsertLanguagePackRequest.
+type UpsertLanguagePackRequest struct {
+	Bcp47      string              `json:"bcp47"`
+	Dir        *TextDirection      `json:"dir,omitempty"`
+	IsEnabled  *bool               `json:"is_enabled,omitempty"`
+	Messages   map[string]string   `json:"messages"`
+	Mode       *LanguageImportMode `json:"mode,omitempty"`
+	Name       string              `json:"name"`
+	NativeName string              `json:"native_name"`
 }
 
 // User defines model for User.
@@ -4411,7 +4490,7 @@ type UserProfile struct {
 	MobilePhone       string   `json:"mobile_phone"`
 	Phone             string   `json:"phone"`
 
-	// PreferredLanguage UI locale code. Adding a locale (such as `ar`) only extends this enum; clients should read `supported_locales` instead of hardcoding the list.
+	// PreferredLanguage Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	PreferredLanguage SiteLocale `json:"preferred_language"`
 
 	// Timezone IANA time zone name, such as Asia/Jakarta, or UTC.
@@ -4667,6 +4746,11 @@ type ListInterestsParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// GetLanguageBundleParams defines parameters for GetLanguageBundle.
+type GetLanguageBundleParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // ListPortalAgendaItemsParams defines parameters for ListPortalAgendaItems.
 type ListPortalAgendaItemsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -4766,6 +4850,12 @@ type UploadFolderFilesMultipartRequestBody UploadFolderFilesMultipartBody
 
 // ReorderFolderFilesJSONRequestBody defines body for ReorderFolderFiles for application/json ContentType.
 type ReorderFolderFilesJSONRequestBody = ReorderFolderFilesRequest
+
+// UpdateLanguagePackJSONRequestBody defines body for UpdateLanguagePack for application/json ContentType.
+type UpdateLanguagePackJSONRequestBody = PatchLanguagePackRequest
+
+// UpsertLanguagePackJSONRequestBody defines body for UpsertLanguagePack for application/json ContentType.
+type UpsertLanguagePackJSONRequestBody = UpsertLanguagePackRequest
 
 // UpdateAssignmentJSONRequestBody defines body for UpdateAssignment for application/json ContentType.
 type UpdateAssignmentJSONRequestBody = UpdateAssignmentRequest
@@ -5087,6 +5177,18 @@ type ServerInterface interface {
 	// ListBackgroundJobs List background jobs and queue counts
 	// (GET /api/v1/admin/jobs)
 	ListBackgroundJobs(w http.ResponseWriter, r *http.Request, params ListBackgroundJobsParams)
+	// ListAdminLanguages List built-in and dynamic language packs
+	// (GET /api/v1/admin/languages)
+	ListAdminLanguages(w http.ResponseWriter, r *http.Request)
+	// DeleteLanguagePack Delete a custom language pack
+	// (DELETE /api/v1/admin/languages/{code})
+	DeleteLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale)
+	// UpdateLanguagePack Update language pack metadata or toggle enabled state
+	// (PATCH /api/v1/admin/languages/{code})
+	UpdateLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale)
+	// UpsertLanguagePack Create, replace, or merge a custom language pack
+	// (PUT /api/v1/admin/languages/{code})
+	UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale)
 	// GetAssignment Get an assignment
 	// (GET /api/v1/assignments/{id})
 	GetAssignment(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -5453,6 +5555,9 @@ type ServerInterface interface {
 	// GetBackgroundJob Poll status and result of a background job
 	// (GET /api/v1/jobs/{jobId})
 	GetBackgroundJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID)
+	// GetLanguageBundle Get a dynamic language pack message bundle
+	// (GET /api/v1/languages/{code}/bundle)
+	GetLanguageBundle(w http.ResponseWriter, r *http.Request, code SiteLocale, params GetLanguageBundleParams)
 	// ListPortalAgendaItems List portal agenda items
 	// (GET /api/v1/portal/agenda)
 	ListPortalAgendaItems(w http.ResponseWriter, r *http.Request, params ListPortalAgendaItemsParams)
@@ -5773,6 +5878,30 @@ func (_ Unimplemented) GetClusterStatus(w http.ResponseWriter, r *http.Request) 
 // ListBackgroundJobs List background jobs and queue counts
 // (GET /api/v1/admin/jobs)
 func (_ Unimplemented) ListBackgroundJobs(w http.ResponseWriter, r *http.Request, params ListBackgroundJobsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAdminLanguages List built-in and dynamic language packs
+// (GET /api/v1/admin/languages)
+func (_ Unimplemented) ListAdminLanguages(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteLanguagePack Delete a custom language pack
+// (DELETE /api/v1/admin/languages/{code})
+func (_ Unimplemented) DeleteLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateLanguagePack Update language pack metadata or toggle enabled state
+// (PATCH /api/v1/admin/languages/{code})
+func (_ Unimplemented) UpdateLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpsertLanguagePack Create, replace, or merge a custom language pack
+// (PUT /api/v1/admin/languages/{code})
+func (_ Unimplemented) UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6505,6 +6634,12 @@ func (_ Unimplemented) ListInterests(w http.ResponseWriter, r *http.Request, par
 // GetBackgroundJob Poll status and result of a background job
 // (GET /api/v1/jobs/{jobId})
 func (_ Unimplemented) GetBackgroundJob(w http.ResponseWriter, r *http.Request, jobId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLanguageBundle Get a dynamic language pack message bundle
+// (GET /api/v1/languages/{code}/bundle)
+func (_ Unimplemented) GetLanguageBundle(w http.ResponseWriter, r *http.Request, code SiteLocale, params GetLanguageBundleParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7511,6 +7646,98 @@ func (siw *ServerInterfaceWrapper) ListBackgroundJobs(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListBackgroundJobs(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminLanguages operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminLanguages(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminLanguages(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLanguagePack operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLanguagePack(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code SiteLocale
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLanguagePack(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLanguagePack operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLanguagePack(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code SiteLocale
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLanguagePack(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpsertLanguagePack operation middleware
+func (siw *ServerInterfaceWrapper) UpsertLanguagePack(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code SiteLocale
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpsertLanguagePack(w, r, code)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11578,6 +11805,56 @@ func (siw *ServerInterfaceWrapper) GetBackgroundJob(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetLanguageBundle operation middleware
+func (siw *ServerInterfaceWrapper) GetLanguageBundle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code SiteLocale
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLanguageBundleParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLanguageBundle(w, r, code, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPortalAgendaItems operation middleware
 func (siw *ServerInterfaceWrapper) ListPortalAgendaItems(w http.ResponseWriter, r *http.Request) {
 
@@ -13656,6 +13933,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/site", wrapper.UpdateSiteSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/languages/{code}/bundle", wrapper.GetLanguageBundle)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/languages", wrapper.ListAdminLanguages)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/admin/languages/{code}", wrapper.DeleteLanguagePack)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/admin/languages/{code}", wrapper.UpdateLanguagePack)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/admin/languages/{code}", wrapper.UpsertLanguagePack)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/forums", wrapper.CreateForum)
@@ -16416,6 +16708,413 @@ type ListBackgroundJobsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListBackgroundJobsdefaultApplicationProblemPlusJSONResponse) VisitListBackgroundJobsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLanguagesRequestObject struct {
+}
+
+type ListAdminLanguagesResponseObject interface {
+	VisitListAdminLanguagesResponse(w http.ResponseWriter) error
+}
+
+type ListAdminLanguages200JSONResponse LanguagePackList
+
+func (response ListAdminLanguages200JSONResponse) VisitListAdminLanguagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLanguages401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminLanguages401ApplicationProblemPlusJSONResponse) VisitListAdminLanguagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLanguages403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminLanguages403ApplicationProblemPlusJSONResponse) VisitListAdminLanguagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLanguagesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListAdminLanguagesdefaultApplicationProblemPlusJSONResponse) VisitListAdminLanguagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLanguagePackRequestObject struct {
+	Code SiteLocale `json:"code"`
+}
+
+type DeleteLanguagePackResponseObject interface {
+	VisitDeleteLanguagePackResponse(w http.ResponseWriter) error
+}
+
+type DeleteLanguagePack204Response struct {
+}
+
+func (response DeleteLanguagePack204Response) VisitDeleteLanguagePackResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteLanguagePack400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLanguagePack400ApplicationProblemPlusJSONResponse) VisitDeleteLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLanguagePack401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLanguagePack401ApplicationProblemPlusJSONResponse) VisitDeleteLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLanguagePack403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLanguagePack403ApplicationProblemPlusJSONResponse) VisitDeleteLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLanguagePack404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLanguagePack404ApplicationProblemPlusJSONResponse) VisitDeleteLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLanguagePack409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLanguagePack409ApplicationProblemPlusJSONResponse) VisitDeleteLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLanguagePackdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteLanguagePackdefaultApplicationProblemPlusJSONResponse) VisitDeleteLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLanguagePackRequestObject struct {
+	Code SiteLocale `json:"code"`
+	Body *UpdateLanguagePackJSONRequestBody
+}
+
+type UpdateLanguagePackResponseObject interface {
+	VisitUpdateLanguagePackResponse(w http.ResponseWriter) error
+}
+
+type UpdateLanguagePack200JSONResponse LanguagePackSummary
+
+func (response UpdateLanguagePack200JSONResponse) VisitUpdateLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLanguagePack400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLanguagePack400ApplicationProblemPlusJSONResponse) VisitUpdateLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLanguagePack401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLanguagePack401ApplicationProblemPlusJSONResponse) VisitUpdateLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLanguagePack403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLanguagePack403ApplicationProblemPlusJSONResponse) VisitUpdateLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLanguagePack404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLanguagePack404ApplicationProblemPlusJSONResponse) VisitUpdateLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLanguagePack409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLanguagePack409ApplicationProblemPlusJSONResponse) VisitUpdateLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLanguagePackdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateLanguagePackdefaultApplicationProblemPlusJSONResponse) VisitUpdateLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertLanguagePackRequestObject struct {
+	Code SiteLocale `json:"code"`
+	Body *UpsertLanguagePackJSONRequestBody
+}
+
+type UpsertLanguagePackResponseObject interface {
+	VisitUpsertLanguagePackResponse(w http.ResponseWriter) error
+}
+
+type UpsertLanguagePack200JSONResponse LanguagePackSummary
+
+func (response UpsertLanguagePack200JSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertLanguagePack400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpsertLanguagePack400ApplicationProblemPlusJSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertLanguagePack401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpsertLanguagePack401ApplicationProblemPlusJSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertLanguagePack403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpsertLanguagePack403ApplicationProblemPlusJSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertLanguagePack409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpsertLanguagePack409ApplicationProblemPlusJSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -29329,6 +30028,120 @@ func (response GetBackgroundJobdefaultApplicationProblemPlusJSONResponse) VisitG
 	return err
 }
 
+type GetLanguageBundleRequestObject struct {
+	Code   SiteLocale `json:"code"`
+	Params GetLanguageBundleParams
+}
+
+type GetLanguageBundleResponseObject interface {
+	VisitGetLanguageBundleResponse(w http.ResponseWriter) error
+}
+
+type GetLanguageBundle200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetLanguageBundle200JSONResponse struct {
+	Body    LanguageBundle
+	Headers GetLanguageBundle200ResponseHeaders
+}
+
+func (response GetLanguageBundle200JSONResponse) VisitGetLanguageBundleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLanguageBundle304ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type GetLanguageBundle304Response struct {
+	Headers GetLanguageBundle304ResponseHeaders
+}
+
+func (response GetLanguageBundle304Response) VisitGetLanguageBundleResponse(w http.ResponseWriter) error {
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(304)
+	return nil
+}
+
+type GetLanguageBundle404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetLanguageBundle404ApplicationProblemPlusJSONResponse) VisitGetLanguageBundleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLanguageBundledefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetLanguageBundledefaultApplicationProblemPlusJSONResponse) VisitGetLanguageBundleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPortalAgendaItemsRequestObject struct {
 	Params ListPortalAgendaItemsParams
 }
@@ -34815,6 +35628,18 @@ type StrictServerInterface interface {
 	// ListBackgroundJobs List background jobs and queue counts
 	// (GET /api/v1/admin/jobs)
 	ListBackgroundJobs(ctx context.Context, request ListBackgroundJobsRequestObject) (ListBackgroundJobsResponseObject, error)
+	// ListAdminLanguages List built-in and dynamic language packs
+	// (GET /api/v1/admin/languages)
+	ListAdminLanguages(ctx context.Context, request ListAdminLanguagesRequestObject) (ListAdminLanguagesResponseObject, error)
+	// DeleteLanguagePack Delete a custom language pack
+	// (DELETE /api/v1/admin/languages/{code})
+	DeleteLanguagePack(ctx context.Context, request DeleteLanguagePackRequestObject) (DeleteLanguagePackResponseObject, error)
+	// UpdateLanguagePack Update language pack metadata or toggle enabled state
+	// (PATCH /api/v1/admin/languages/{code})
+	UpdateLanguagePack(ctx context.Context, request UpdateLanguagePackRequestObject) (UpdateLanguagePackResponseObject, error)
+	// UpsertLanguagePack Create, replace, or merge a custom language pack
+	// (PUT /api/v1/admin/languages/{code})
+	UpsertLanguagePack(ctx context.Context, request UpsertLanguagePackRequestObject) (UpsertLanguagePackResponseObject, error)
 	// GetAssignment Get an assignment
 	// (GET /api/v1/assignments/{id})
 	GetAssignment(ctx context.Context, request GetAssignmentRequestObject) (GetAssignmentResponseObject, error)
@@ -35181,6 +36006,9 @@ type StrictServerInterface interface {
 	// GetBackgroundJob Poll status and result of a background job
 	// (GET /api/v1/jobs/{jobId})
 	GetBackgroundJob(ctx context.Context, request GetBackgroundJobRequestObject) (GetBackgroundJobResponseObject, error)
+	// GetLanguageBundle Get a dynamic language pack message bundle
+	// (GET /api/v1/languages/{code}/bundle)
+	GetLanguageBundle(ctx context.Context, request GetLanguageBundleRequestObject) (GetLanguageBundleResponseObject, error)
 	// ListPortalAgendaItems List portal agenda items
 	// (GET /api/v1/portal/agenda)
 	ListPortalAgendaItems(ctx context.Context, request ListPortalAgendaItemsRequestObject) (ListPortalAgendaItemsResponseObject, error)
@@ -36149,6 +36977,122 @@ func (sh *strictHandler) ListBackgroundJobs(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListBackgroundJobsResponseObject); ok {
 		if err := validResponse.VisitListBackgroundJobsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminLanguages operation middleware
+func (sh *strictHandler) ListAdminLanguages(w http.ResponseWriter, r *http.Request) {
+	var request ListAdminLanguagesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminLanguages(ctx, request.(ListAdminLanguagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminLanguages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminLanguagesResponseObject); ok {
+		if err := validResponse.VisitListAdminLanguagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteLanguagePack operation middleware
+func (sh *strictHandler) DeleteLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale) {
+	var request DeleteLanguagePackRequestObject
+
+	request.Code = code
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteLanguagePack(ctx, request.(DeleteLanguagePackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteLanguagePack")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteLanguagePackResponseObject); ok {
+		if err := validResponse.VisitDeleteLanguagePackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLanguagePack operation middleware
+func (sh *strictHandler) UpdateLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale) {
+	var request UpdateLanguagePackRequestObject
+
+	request.Code = code
+
+	var body UpdateLanguagePackJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLanguagePack(ctx, request.(UpdateLanguagePackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLanguagePack")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLanguagePackResponseObject); ok {
+		if err := validResponse.VisitUpdateLanguagePackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpsertLanguagePack operation middleware
+func (sh *strictHandler) UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale) {
+	var request UpsertLanguagePackRequestObject
+
+	request.Code = code
+
+	var body UpsertLanguagePackJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpsertLanguagePack(ctx, request.(UpsertLanguagePackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpsertLanguagePack")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpsertLanguagePackResponseObject); ok {
+		if err := validResponse.VisitUpsertLanguagePackResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -39746,6 +40690,33 @@ func (sh *strictHandler) GetBackgroundJob(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetBackgroundJobResponseObject); ok {
 		if err := validResponse.VisitGetBackgroundJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLanguageBundle operation middleware
+func (sh *strictHandler) GetLanguageBundle(w http.ResponseWriter, r *http.Request, code SiteLocale, params GetLanguageBundleParams) {
+	var request GetLanguageBundleRequestObject
+
+	request.Code = code
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLanguageBundle(ctx, request.(GetLanguageBundleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLanguageBundle")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLanguageBundleResponseObject); ok {
+		if err := validResponse.VisitGetLanguageBundleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

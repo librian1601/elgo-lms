@@ -1,6 +1,11 @@
 import { apiRequest } from '../../api/client.ts'
-import { isSiteSettings } from '../../api/types.ts'
-import type { SiteSettings, UpdateSiteSettingsRequest } from '../../api/types.ts'
+import { isLanguageBundle, isSiteSettings } from '../../api/types.ts'
+import type {
+  LanguageBundle,
+  SiteLocale,
+  SiteSettings,
+  UpdateSiteSettingsRequest,
+} from '../../api/types.ts'
 
 export const siteSettingsQueryKey = ['system', 'site-settings'] as const
 
@@ -22,4 +27,24 @@ export async function updateSiteSettings(body: UpdateSiteSettingsRequest): Promi
     jsonBody: payload,
     validate: isSiteSettings,
   })
+}
+
+/**
+ * Fetches a dynamic custom language pack bundle from the public ETag-cached
+ * endpoint. When `authenticated` is true, sends the active Bearer token so
+ * system:manage administrators can also export disabled packs.
+ */
+export async function fetchLanguageBundle(
+  code: SiteLocale,
+  options?: { readonly signal?: AbortSignal; readonly authenticated?: boolean },
+): Promise<LanguageBundle> {
+  return apiRequest<LanguageBundle>(
+    `/api/v1/languages/${encodeURIComponent(code)}/bundle`,
+    {
+      method: 'GET',
+      auth: options?.authenticated === true,
+      signal: options?.signal,
+      validate: isLanguageBundle,
+    },
+  )
 }

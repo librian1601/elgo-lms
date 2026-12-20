@@ -18,7 +18,8 @@ import {
   TableRow,
 } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
-import { useI18n } from '../../../core/i18n/index.ts'
+import { getLocaleBcp47, useI18n } from '../../../core/i18n/index.ts'
+import type { SiteLocale, SiteSettings } from '../../../core/i18n/index.ts'
 import { activityRoute, formatDateTime } from '../../activities/utils/format.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
@@ -72,23 +73,32 @@ function rowParticipantName(
   return participantLabel(row, t)
 }
 
-function formatSubmitReason(reason: string, locale: 'id' | 'en'): string {
+function formatSubmitReason(reason: string, locale: SiteLocale): string {
   if (reason === 'student' || reason === 'time_expired' || reason === 'instructor') {
     return getSubmitReasonLabel(reason, locale)
   }
   return reason
 }
 
-function formatTimeOnly(iso: string, locale: 'id' | 'en'): string {
+function formatTimeOnly(iso: string, locale: SiteLocale, siteSettings?: SiteSettings): string {
   const parsed = Date.parse(iso)
   if (Number.isNaN(parsed)) {
     return iso
   }
-  return new Intl.DateTimeFormat(locale === 'id' ? 'id-ID' : 'en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(parsed)
+  const bcp47 = getLocaleBcp47(locale, siteSettings)
+  try {
+    return new Intl.DateTimeFormat(bcp47, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).format(parsed)
+  } catch {
+    return new Intl.DateTimeFormat('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).format(parsed)
+  }
 }
 
 interface MetricCellProps {
@@ -119,7 +129,7 @@ function MetricCell({ label, value, tone = 'default' }: MetricCellProps) {
 /** Lazy-loaded Live Exam Proctoring Dashboard for one quiz (M6C-04). */
 export function QuizProctoringPage() {
   const { courseId = '', quizId = '' } = useParams()
-  const { t, locale, formatNumber } = useI18n()
+  const { t, locale, siteSettings, formatNumber } = useI18n()
   const queryClient = useQueryClient()
 
   const snapshotQuery = useProctorSnapshotQuery(quizId)
@@ -462,7 +472,7 @@ export function QuizProctoringPage() {
                       <span className="text-xs text-text-muted tabular-nums">
                         {active && row.last_seen_at !== undefined
                           ? t('quiz.proctor.lastSeen', {
-                              time: formatTimeOnly(row.last_seen_at, locale),
+                              time: formatTimeOnly(row.last_seen_at, locale, siteSettings),
                             })
                           : !active && row.submit_reason !== undefined
                             ? formatSubmitReason(row.submit_reason, locale)
@@ -513,7 +523,7 @@ export function QuizProctoringPage() {
                   <TableCell className="whitespace-nowrap">
                     <span className="font-mono text-xs text-text-muted tabular-nums">
                       {row.last_saved_at !== undefined
-                        ? formatTimeOnly(row.last_saved_at, locale)
+                        ? formatTimeOnly(row.last_saved_at, locale, siteSettings)
                         : t('quiz.proctor.neverSaved')}
                     </span>
                   </TableCell>
@@ -522,7 +532,7 @@ export function QuizProctoringPage() {
                     {!active ? (
                       <span className="text-xs text-text-muted">
                         {row.submitted_at !== undefined
-                          ? formatTimeOnly(row.submitted_at, locale)
+                          ? formatTimeOnly(row.submitted_at, locale, siteSettings)
                           : '–'}
                       </span>
                     ) : remaining === null ? (

@@ -107,3 +107,60 @@ RETURNING id, title, description, starts_at, ends_at, location, published, creat
 UPDATE portal_agenda_items
 SET deleted_at = NOW(), updated_at = NOW()
 WHERE id = $1 AND deleted_at IS NULL;
+
+-- Dynamic Language Packs (owned by modules/site)
+
+-- name: ListLanguagePacks :many
+SELECT code, name, native_name, bcp47, dir, is_enabled, key_count, version, updated_by, created_at, updated_at
+FROM language_packs
+ORDER BY code ASC;
+
+-- name: ListEnabledLanguagePacks :many
+SELECT code, name, native_name, bcp47, dir, is_enabled, key_count, version, updated_by, created_at, updated_at
+FROM language_packs
+WHERE is_enabled = TRUE
+ORDER BY code ASC;
+
+-- name: GetLanguagePack :one
+SELECT code, name, native_name, bcp47, dir, is_enabled, messages, key_count, version, updated_by, created_at, updated_at
+FROM language_packs
+WHERE code = $1;
+
+-- name: LockLanguagePack :one
+SELECT code, name, native_name, bcp47, dir, is_enabled, messages, key_count, version, updated_by, created_at, updated_at
+FROM language_packs
+WHERE code = $1
+FOR UPDATE;
+
+-- name: UpsertLanguagePack :one
+INSERT INTO language_packs (code, name, native_name, bcp47, dir, is_enabled, messages, key_count, version, metadata, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, '{}'::jsonb, $9, NOW())
+ON CONFLICT (code) DO UPDATE
+SET name        = EXCLUDED.name,
+    native_name = EXCLUDED.native_name,
+    bcp47       = EXCLUDED.bcp47,
+    dir         = EXCLUDED.dir,
+    is_enabled  = EXCLUDED.is_enabled,
+    messages    = EXCLUDED.messages,
+    key_count   = EXCLUDED.key_count,
+    version     = language_packs.version + 1,
+    updated_by  = EXCLUDED.updated_by,
+    updated_at  = NOW()
+RETURNING code, name, native_name, bcp47, dir, is_enabled, key_count, version, updated_by, created_at, updated_at;
+
+-- name: UpdateLanguagePackMeta :one
+UPDATE language_packs
+SET name        = $2,
+    native_name = $3,
+    bcp47       = $4,
+    dir         = $5,
+    is_enabled  = $6,
+    version     = version + 1,
+    updated_by  = $7,
+    updated_at  = NOW()
+WHERE code = $1
+RETURNING code, name, native_name, bcp47, dir, is_enabled, key_count, version, updated_by, created_at, updated_at;
+
+-- name: DeleteLanguagePack :execrows
+DELETE FROM language_packs
+WHERE code = $1;

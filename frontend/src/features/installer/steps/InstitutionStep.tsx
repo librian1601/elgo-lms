@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { Button, cn, FileInput, Input } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
+import { pickLocalizedText } from '../../theme/data/themePresets.ts'
 import {
   formatFileSize,
   INSTALLER_THEME_PRESETS,
@@ -196,7 +197,7 @@ export function InstitutionStep({
                   </div>
 
                   <p className="text-xs leading-relaxed text-text-muted">
-                    {preset.description[locale]}
+                    {pickLocalizedText(preset.description, locale)}
                   </p>
                 </button>
               )
