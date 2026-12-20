@@ -366,7 +366,8 @@ func TestIntegrationQuestionBank(t *testing.T) {
 	if got := list(url.Values{"limit": {"2"}, "offset": {"4"}}); got.Total != 5 || len(got.Items) != 1 {
 		t.Errorf("page = %+v", got)
 	}
-	it.expect(t, http.StatusBadRequest, call{method: http.MethodGet, path: bank + "?limit=101", token: c.teacher.token})
+	it.expect(t, http.StatusOK, call{method: http.MethodGet, path: bank + "?limit=500", token: c.teacher.token})
+	it.expect(t, http.StatusBadRequest, call{method: http.MethodGet, path: bank + "?limit=501", token: c.teacher.token})
 
 	// A new payload replaces the old one; the kind stays.
 	updated := decode[generated.Question](t, it.expect(t, http.StatusOK, call{

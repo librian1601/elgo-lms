@@ -199,6 +199,8 @@ export function ActivityFields({
           value={draft.quiz}
           onChange={(changes) => onChange({ quiz: { ...draft.quiz, ...changes } })}
           errors={errors}
+          onImageUpload={courseId !== undefined ? handleImageUpload : undefined}
+          imageMaxBytes={courseMaxUploadBytes}
         />
       )}
 

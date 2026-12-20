@@ -576,9 +576,9 @@ func (s queries) CreateQuiz(ctx context.Context, settings Settings) (Settings, e
 	row, err := s.q.CreateQuiz(ctx, sqlcdb.CreateQuizParams{
 		ActivityID: settings.ActivityID, Instructions: settings.Instructions,
 		TimeLimitSeconds: settings.TimeLimitSeconds, OpenAt: settings.OpenAt, CloseAt: settings.CloseAt,
-		MaxAttempts: settings.MaxAttempts, ShuffleQuestions: settings.ShuffleQuestions,
-		ShuffleOptions: settings.ShuffleOptions, ShowResultsMode: settings.ShowResultsMode,
-		MaxScore: settings.MaxScore,
+		MaxAttempts: settings.MaxAttempts, GradingMethod: settings.GradingMethod,
+		ShuffleQuestions: settings.ShuffleQuestions, ShuffleOptions: settings.ShuffleOptions,
+		ShowResultsMode: settings.ShowResultsMode, MaxScore: settings.MaxScore,
 	})
 	return Settings(row), translate("CreateQuiz", err)
 }
@@ -602,9 +602,9 @@ func (s queries) UpdateQuiz(ctx context.Context, settings Settings) (Settings, e
 	row, err := s.q.UpdateQuiz(ctx, sqlcdb.UpdateQuizParams{
 		ActivityID: settings.ActivityID, Instructions: settings.Instructions,
 		TimeLimitSeconds: settings.TimeLimitSeconds, OpenAt: settings.OpenAt, CloseAt: settings.CloseAt,
-		MaxAttempts: settings.MaxAttempts, ShuffleQuestions: settings.ShuffleQuestions,
-		ShuffleOptions: settings.ShuffleOptions, ShowResultsMode: settings.ShowResultsMode,
-		MaxScore: settings.MaxScore,
+		MaxAttempts: settings.MaxAttempts, GradingMethod: settings.GradingMethod,
+		ShuffleQuestions: settings.ShuffleQuestions, ShuffleOptions: settings.ShuffleOptions,
+		ShowResultsMode: settings.ShowResultsMode, MaxScore: settings.MaxScore,
 	})
 	return Settings(row), translate("UpdateQuiz", err)
 }
@@ -771,6 +771,54 @@ func (s queries) ListUserAttempts(ctx context.Context, quizID, userID uuid.UUID)
 		return nil, translate("ListUserAttempts", err)
 	}
 	return attemptsFrom(rows)
+}
+
+func (s queries) ListGradedUserAttempts(ctx context.Context, quizID, userID uuid.UUID) ([]GradedAttempt, error) {
+	rows, err := s.q.ListGradedUserAttempts(ctx, sqlcdb.ListGradedUserAttemptsParams{QuizID: quizID, UserID: userID})
+	if err != nil {
+		return nil, translate("ListGradedUserAttempts", err)
+	}
+	return gradedAttemptsFrom(rows), nil
+}
+
+func (s queries) ListGradedQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]GradedAttempt, error) {
+	rows, err := s.q.ListGradedQuizAttempts(ctx, quizID)
+	if err != nil {
+		return nil, translate("ListGradedQuizAttempts", err)
+	}
+	return gradedAttemptsFrom(rows), nil
+}
+
+type gradedAttemptRow = struct {
+	ID            uuid.UUID  `json:"id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Score         *float64   `json:"score"`
+	MaxScore      float64    `json:"max_score"`
+	GradedAt      *time.Time `json:"graded_at"`
+}
+
+func gradedAttemptsFrom[T ~gradedAttemptRow](rows []T) []GradedAttempt {
+	out := make([]GradedAttempt, 0, len(rows))
+	for _, raw := range rows {
+		row := gradedAttemptRow(raw)
+		if row.Score == nil {
+			continue
+		}
+		gradedAt := time.Time{}
+		if row.GradedAt != nil {
+			gradedAt = *row.GradedAt
+		}
+		out = append(out, GradedAttempt{
+			ID:       row.ID,
+			UserID:   row.UserID,
+			Number:   row.AttemptNumber,
+			Score:    *row.Score,
+			MaxScore: row.MaxScore,
+			GradedAt: gradedAt,
+		})
+	}
+	return out
 }
 
 func (s queries) ListQuizAttempts(ctx context.Context, quizID uuid.UUID, filter AttemptFilter, page Page) ([]Attempt, int64, error) {

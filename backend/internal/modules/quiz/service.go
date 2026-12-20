@@ -103,9 +103,12 @@ type Querier interface {
 	// OpenAttemptIDs lists the open attempts of the quiz among ids, or all of
 	// them for empty ids.
 	OpenAttemptIDs(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
-	// ListUserAttempts, ListQuizAttempts, QuizAttemptStats, ListAllQuizAttempts
-	// and OpenAttemptIDs leave previews out.
+	// ListUserAttempts, ListQuizAttempts, QuizAttemptStats, ListAllQuizAttempts,
+	// ListGradedUserAttempts, ListGradedQuizAttempts and OpenAttemptIDs leave
+	// previews out.
 	ListUserAttempts(ctx context.Context, quizID, userID uuid.UUID) ([]Attempt, error)
+	ListGradedUserAttempts(ctx context.Context, quizID, userID uuid.UUID) ([]GradedAttempt, error)
+	ListGradedQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]GradedAttempt, error)
 	ListQuizAttempts(ctx context.Context, quizID uuid.UUID, filter AttemptFilter, page Page) ([]Attempt, int64, error)
 	QuizAttemptStats(ctx context.Context, quizID uuid.UUID, scaleMax float64, filter AttemptFilter) (AttemptStats, error)
 	ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]Attempt, error)
@@ -540,6 +543,7 @@ func (s *Service) CreateQuiz(ctx context.Context, actorID, courseID, sectionID u
 		Instructions: input.Instructions, TimeLimitSeconds: input.TimeLimitSeconds,
 		OpenAt: input.OpenAt, CloseAt: input.CloseAt,
 		MaxAttempts:      valueOr(input.MaxAttempts, DefaultMaxAttempts),
+		GradingMethod:    valueOr(input.GradingMethod, GradingMethodHighest),
 		ShuffleQuestions: input.ShuffleQuestions, ShuffleOptions: input.ShuffleOptions,
 		ShowResultsMode: valueOr(input.ShowResultsMode, ResultsAfterClose),
 		MaxScore:        valueOr(input.MaxScore, DefaultMaxScore),
@@ -698,6 +702,7 @@ func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, cha
 	}
 
 	updated := Quiz{Activity: current.Activity}
+	var prevGradingMethod string
 	err = s.store.InTx(ctx, func(q Querier) (txErr error) {
 		// The activity row is locked before the quiz row.
 		if !changes.Activity.empty() {
@@ -709,8 +714,10 @@ func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, cha
 		if txErr != nil {
 			return txErr
 		}
+		prevGradingMethod = settings.GradingMethod
 		apply(&settings.Instructions, changes.Instructions)
 		apply(&settings.MaxAttempts, changes.MaxAttempts)
+		apply(&settings.GradingMethod, changes.GradingMethod)
 		apply(&settings.ShuffleQuestions, changes.ShuffleQuestions)
 		apply(&settings.ShuffleOptions, changes.ShuffleOptions)
 		apply(&settings.ShowResultsMode, changes.ShowResultsMode)
@@ -737,11 +744,63 @@ func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, cha
 	if !changes.Activity.empty() {
 		s.activities.AnnounceUpdated(ctx, updated.Activity, actorID)
 	}
+	if updated.Settings.GradingMethod != prevGradingMethod {
+		s.reaggregateQuizGrades(ctx, updated, &actorID)
+	}
 	detail, err := s.detail(ctx, actorID, updated)
 	if err != nil {
 		return QuizDetail{}, fmt.Errorf("quiz.UpdateQuiz: %w", err)
 	}
 	return detail, nil
+}
+
+// reaggregateQuizGrades recalculates and publishes the aggregated quiz.graded
+// event for every participant who has at least one non-preview graded attempt
+// on updated, after UpdateQuiz commits a grading_method change.
+func (s *Service) reaggregateQuizGrades(ctx context.Context, updated Quiz, actorID *uuid.UUID) {
+	all, err := s.store.ListGradedQuizAttempts(ctx, updated.Activity.ID)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "reaggregate quiz grades: list attempts",
+			slog.String("quiz_id", updated.Activity.ID.String()), slog.Any("error", err))
+		return
+	}
+	if len(all) == 0 {
+		return
+	}
+	// Rows come ordered by (user_id, attempt_number, id).
+	now := s.clock()
+	for i := 0; i < len(all); {
+		j := i + 1
+		for j < len(all) && all[j].UserID == all[i].UserID {
+			j++
+		}
+		userAttempts := all[i:j]
+		i = j
+
+		score, ok := aggregateQuizScore(updated.Settings.GradingMethod, updated.Settings.MaxScore, userAttempts)
+		if !ok {
+			continue
+		}
+		effectiveAt := now
+		for _, a := range userAttempts {
+			if a.GradedAt.After(effectiveAt) {
+				effectiveAt = a.GradedAt.Add(time.Microsecond)
+			}
+		}
+		last := userAttempts[len(userAttempts)-1]
+		s.publish(ctx, QuizGraded{
+			CourseID:   updated.Activity.CourseID,
+			ActivityID: updated.Activity.ID,
+			AttemptID:  last.ID,
+			UserID:     last.UserID,
+			Title:      updated.Activity.Title,
+			Score:      score,
+			MaxScore:   updated.Settings.MaxScore,
+			GradedBy:   actorID,
+			GradedAt:   effectiveAt,
+			Aggregated: true,
+		})
+	}
 }
 
 // SetQuizQuestions replaces the slots of a quiz, in the order given: fixed

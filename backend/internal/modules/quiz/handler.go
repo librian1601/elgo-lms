@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	defaultPageSize = 20
-	maxPageSize     = 100
+	defaultPageSize     = 20
+	maxPageSize         = 100
+	maxQuestionPageSize = 500
 )
 
 // Handler implements the quiz operations of the strict server interface.
@@ -39,9 +40,19 @@ func caller(ctx context.Context) (uuid.UUID, error) {
 
 // pageFrom applies the defaults and limits of the paging parameters.
 func pageFrom(limit, offset *int) (Page, error) {
+	return pageWithCap(limit, offset, maxPageSize)
+}
+
+// questionPageFrom applies paging bounds for the question bank listing,
+// permitting up to maxQuestionPageSize (500) items for Show-all picker mode.
+func questionPageFrom(limit, offset *int) (Page, error) {
+	return pageWithCap(limit, offset, maxQuestionPageSize)
+}
+
+func pageWithCap(limit, offset *int, maxSize int) (Page, error) {
 	size, skip := valueOr(limit, defaultPageSize), valueOr(offset, 0)
-	if size < 1 || size > maxPageSize {
-		return Page{}, apperr.Invalid("limit", "must be between 1 and 100")
+	if size < 1 || size > maxSize {
+		return Page{}, apperr.Invalid("limit", fmt.Sprintf("must be between 1 and %d", maxSize))
 	}
 	if skip < 0 || skip > math.MaxInt32 {
 		return Page{}, apperr.Invalid("offset", "is out of range")
@@ -200,7 +211,7 @@ func (h *Handler) ListQuestions(ctx context.Context, request generated.ListQuest
 		return nil, err
 	}
 	params := request.Params
-	page, err := pageFrom(params.Limit, params.Offset)
+	page, err := questionPageFrom(params.Limit, params.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -320,6 +331,7 @@ func (h *Handler) CreateQuiz(ctx context.Context, request generated.CreateQuizRe
 		Title: body.Title, Summary: valueOr(body.Summary, ""), IsVisible: valueOr(body.IsVisible, true),
 		Instructions: valueOr(body.Instructions, ""), TimeLimitSeconds: timeLimit,
 		OpenAt: body.OpenAt, CloseAt: body.CloseAt, MaxAttempts: maxAttempts,
+		GradingMethod:    (*string)(body.GradingMethod),
 		ShuffleQuestions: valueOr(body.ShuffleQuestions, false),
 		ShuffleOptions:   valueOr(body.ShuffleOptions, false),
 		ShowResultsMode:  (*string)(body.ShowResultsMode), MaxScore: body.MaxScore,
@@ -378,7 +390,8 @@ func (h *Handler) UpdateQuiz(ctx context.Context, request generated.UpdateQuizRe
 	detail, err := h.service.UpdateQuiz(ctx, userID, request.Id, QuizChanges{
 		Activity:     ActivityChanges{Title: body.Title, Summary: body.Summary, IsVisible: body.IsVisible},
 		Instructions: body.Instructions, TimeLimitSeconds: timeLimit, OpenAt: openAt, CloseAt: closeAt,
-		MaxAttempts: maxAttempts, ShuffleQuestions: body.ShuffleQuestions, ShuffleOptions: body.ShuffleOptions,
+		MaxAttempts: maxAttempts, GradingMethod: (*string)(body.GradingMethod),
+		ShuffleQuestions: body.ShuffleQuestions, ShuffleOptions: body.ShuffleOptions,
 		ShowResultsMode: (*string)(body.ShowResultsMode), MaxScore: body.MaxScore,
 	})
 	if err != nil {
@@ -734,9 +747,10 @@ func quizResponse(detail QuizDetail) generated.QuizDetail {
 		Title: activity.Title, Summary: activity.Summary, Position: int(activity.Position),
 		IsVisible: activity.IsVisible, Instructions: settings.Instructions,
 		TimeLimitSeconds: intOf(settings.TimeLimitSeconds), OpenAt: settings.OpenAt, CloseAt: settings.CloseAt,
-		MaxAttempts: int(settings.MaxAttempts), ShuffleQuestions: settings.ShuffleQuestions,
-		ShuffleOptions: settings.ShuffleOptions, ShowResultsMode: generated.ShowResultsMode(settings.ShowResultsMode),
-		MaxScore: settings.MaxScore, QuestionCount: detail.QuestionCount, TotalPoints: detail.TotalPoints,
+		MaxAttempts: int(settings.MaxAttempts), GradingMethod: generated.QuizGradingMethod(settings.GradingMethod),
+		ShuffleQuestions: settings.ShuffleQuestions, ShuffleOptions: settings.ShuffleOptions,
+		ShowResultsMode: generated.ShowResultsMode(settings.ShowResultsMode),
+		MaxScore:        settings.MaxScore, QuestionCount: detail.QuestionCount, TotalPoints: detail.TotalPoints,
 		CreatedAt: activity.CreatedAt, UpdatedAt: latest(activity.UpdatedAt, settings.UpdatedAt),
 		MyAttempts: make([]generated.AttemptSummary, len(detail.MyAttempts)),
 	}

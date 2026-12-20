@@ -50,7 +50,10 @@ const TOOL_CLASS = cn(
   'disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent',
 )
 
+const COMPACT_TOOL_CLASS = cn(TOOL_CLASS, 'h-7 w-7')
+
 const ICON_CLASS = 'h-4 w-4'
+const COMPACT_ICON_CLASS = 'h-3.5 w-3.5'
 
 export interface EditorToolbarProps {
   readonly editor: Editor
@@ -59,6 +62,7 @@ export interface EditorToolbarProps {
   readonly disabled: boolean
   readonly onImageUpload?: RichTextImageUploadHandler
   readonly imageMaxBytes?: number
+  readonly compact?: boolean
 }
 
 /**
@@ -71,6 +75,7 @@ export function EditorToolbar({
   disabled,
   onImageUpload,
   imageMaxBytes,
+  compact = false,
 }: EditorToolbarProps) {
   const { t } = useI18n()
   const state = useEditorState({
@@ -97,139 +102,153 @@ export function EditorToolbar({
   const [imageOpen, setImageOpen] = useState(false)
 
   const chain = () => editor.chain().focus()
+  const iconClass = compact ? COMPACT_ICON_CLASS : ICON_CLASS
+  const toolClass = compact ? COMPACT_TOOL_CLASS : TOOL_CLASS
 
-  const groups: readonly (readonly Tool[])[] = [
-    [
-      {
-        key: 'bold',
-        label: t('editor.bold'),
-        // Lucide has no bold glyph; a bold letter reads the same.
-        icon: (
-          <span aria-hidden="true" className="text-sm leading-none font-bold">
-            B
-          </span>
-        ),
-        pressed: state.bold,
-        run: () => chain().toggleBold().run(),
-      },
-      {
-        key: 'italic',
-        label: t('editor.italic'),
-        icon: <Italic className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.italic,
-        run: () => chain().toggleItalic().run(),
-      },
-      {
-        key: 'underline',
-        label: t('editor.underline'),
-        icon: <Underline className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.underline,
-        run: () => chain().toggleUnderline().run(),
-      },
-      {
-        key: 'strike',
-        label: t('editor.strike'),
-        icon: <Strikethrough className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.strike,
-        run: () => chain().toggleStrike().run(),
-      },
-    ],
-    [
-      {
-        key: 'heading2',
-        label: t('editor.heading2'),
-        icon: <Heading2 className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.heading2,
-        run: () => chain().toggleHeading({ level: 2 }).run(),
-      },
-      {
-        key: 'heading3',
-        label: t('editor.heading3'),
-        icon: <Heading3 className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.heading3,
-        run: () => chain().toggleHeading({ level: 3 }).run(),
-      },
-    ],
-    [
-      {
-        key: 'bulletList',
-        label: t('editor.bulletList'),
-        icon: <List className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.bulletList,
-        run: () => chain().toggleBulletList().run(),
-      },
-      {
-        key: 'orderedList',
-        label: t('editor.orderedList'),
-        icon: <ListOrdered className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.orderedList,
-        run: () => chain().toggleOrderedList().run(),
-      },
-      {
-        key: 'blockquote',
-        label: t('editor.blockquote'),
-        icon: <TextQuote className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.blockquote,
-        run: () => chain().toggleBlockquote().run(),
-      },
-    ],
-    [
-      {
-        key: 'code',
-        label: t('editor.code'),
-        icon: <Code className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.code,
-        run: () => chain().toggleCode().run(),
-      },
-      {
-        key: 'codeBlock',
-        label: t('editor.codeBlock'),
-        icon: <SquareCode className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.codeBlock,
-        run: () => chain().toggleCodeBlock().run(),
-      },
-      {
-        key: 'link',
-        label: t('editor.link'),
-        icon: <LinkIcon className={ICON_CLASS} aria-hidden="true" />,
-        pressed: state.link || linkOpen,
-        run: () => {
-          setImageOpen(false)
-          setLinkOpen((open) => !open)
-        },
-      },
-      ...(onImageUpload !== undefined
-        ? [
-            {
-              key: 'image',
-              label: t('editor.image'),
-              icon: <ImagePlus className={ICON_CLASS} aria-hidden="true" />,
-              pressed: imageOpen,
-              run: () => {
-                setLinkOpen(false)
-                setImageOpen((open) => !open)
-              },
-            },
-          ]
-        : []),
-    ],
-    [
-      {
-        key: 'undo',
-        label: t('editor.undo'),
-        icon: <Undo2 className={ICON_CLASS} aria-hidden="true" />,
-        disabled: !state.canUndo,
-        run: () => chain().undo().run(),
-      },
-      {
-        key: 'redo',
-        label: t('editor.redo'),
-        icon: <Redo2 className={ICON_CLASS} aria-hidden="true" />,
-        disabled: !state.canRedo,
-        run: () => chain().redo().run(),
-      },
-    ],
+  const inlineFormatGroup: readonly Tool[] = [
+    {
+      key: 'bold',
+      label: t('editor.bold'),
+      // Lucide has no bold glyph; a bold letter reads the same.
+      icon: (
+        <span aria-hidden="true" className={compact ? 'text-xs leading-none font-bold' : 'text-sm leading-none font-bold'}>
+          B
+        </span>
+      ),
+      pressed: state.bold,
+      run: () => chain().toggleBold().run(),
+    },
+    {
+      key: 'italic',
+      label: t('editor.italic'),
+      icon: <Italic className={iconClass} aria-hidden="true" />,
+      pressed: state.italic,
+      run: () => chain().toggleItalic().run(),
+    },
+    {
+      key: 'underline',
+      label: t('editor.underline'),
+      icon: <Underline className={iconClass} aria-hidden="true" />,
+      pressed: state.underline,
+      run: () => chain().toggleUnderline().run(),
+    },
+    {
+      key: 'strike',
+      label: t('editor.strike'),
+      icon: <Strikethrough className={iconClass} aria-hidden="true" />,
+      pressed: state.strike,
+      run: () => chain().toggleStrike().run(),
+    },
   ]
+
+  const mediaCodeGroup: readonly Tool[] = [
+    {
+      key: 'code',
+      label: t('editor.code'),
+      icon: <Code className={iconClass} aria-hidden="true" />,
+      pressed: state.code,
+      run: () => chain().toggleCode().run(),
+    },
+    ...(!compact
+      ? [
+          {
+            key: 'codeBlock',
+            label: t('editor.codeBlock'),
+            icon: <SquareCode className={iconClass} aria-hidden="true" />,
+            pressed: state.codeBlock,
+            run: () => chain().toggleCodeBlock().run(),
+          },
+        ]
+      : []),
+    {
+      key: 'link',
+      label: t('editor.link'),
+      icon: <LinkIcon className={iconClass} aria-hidden="true" />,
+      pressed: state.link || linkOpen,
+      run: () => {
+        setImageOpen(false)
+        setLinkOpen((open) => !open)
+      },
+    },
+    ...(onImageUpload !== undefined
+      ? [
+          {
+            key: 'image',
+            label: t('editor.image'),
+            icon: <ImagePlus className={iconClass} aria-hidden="true" />,
+            pressed: imageOpen,
+            run: () => {
+              setLinkOpen(false)
+              setImageOpen((open) => !open)
+            },
+          },
+        ]
+      : []),
+  ]
+
+  const historyGroup: readonly Tool[] = [
+    {
+      key: 'undo',
+      label: t('editor.undo'),
+      icon: <Undo2 className={iconClass} aria-hidden="true" />,
+      disabled: !state.canUndo,
+      run: () => chain().undo().run(),
+    },
+    {
+      key: 'redo',
+      label: t('editor.redo'),
+      icon: <Redo2 className={iconClass} aria-hidden="true" />,
+      disabled: !state.canRedo,
+      run: () => chain().redo().run(),
+    },
+  ]
+
+  const groups: readonly (readonly Tool[])[] = compact
+    ? [inlineFormatGroup, mediaCodeGroup, historyGroup]
+    : [
+        inlineFormatGroup,
+        [
+          {
+            key: 'heading2',
+            label: t('editor.heading2'),
+            icon: <Heading2 className={iconClass} aria-hidden="true" />,
+            pressed: state.heading2,
+            run: () => chain().toggleHeading({ level: 2 }).run(),
+          },
+          {
+            key: 'heading3',
+            label: t('editor.heading3'),
+            icon: <Heading3 className={iconClass} aria-hidden="true" />,
+            pressed: state.heading3,
+            run: () => chain().toggleHeading({ level: 3 }).run(),
+          },
+        ],
+        [
+          {
+            key: 'bulletList',
+            label: t('editor.bulletList'),
+            icon: <List className={iconClass} aria-hidden="true" />,
+            pressed: state.bulletList,
+            run: () => chain().toggleBulletList().run(),
+          },
+          {
+            key: 'orderedList',
+            label: t('editor.orderedList'),
+            icon: <ListOrdered className={iconClass} aria-hidden="true" />,
+            pressed: state.orderedList,
+            run: () => chain().toggleOrderedList().run(),
+          },
+          {
+            key: 'blockquote',
+            label: t('editor.blockquote'),
+            icon: <TextQuote className={iconClass} aria-hidden="true" />,
+            pressed: state.blockquote,
+            run: () => chain().toggleBlockquote().run(),
+          },
+        ],
+        mediaCodeGroup,
+        historyGroup,
+      ]
 
   const enabled = (tool: Tool) => !disabled && tool.disabled !== true
   const tools = groups.flat()
@@ -256,7 +275,7 @@ export function EditorToolbar({
                 key={tool.key}
                 type="button"
                 data-tool=""
-                className={TOOL_CLASS}
+                className={toolClass}
                 aria-label={tool.label}
                 title={tool.label}
                 aria-pressed={tool.pressed}

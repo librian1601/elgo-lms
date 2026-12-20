@@ -38,6 +38,7 @@ import {
 } from '../utils/routes.ts'
 import { QuestionCategoryTree } from './QuestionCategoryTree.tsx'
 import { QuestionOptionsPreview } from './QuestionOptionsPreview.tsx'
+import { QuestionPreviewButton } from './QuestionPreviewButton.tsx'
 
 const PAGE_SIZE = 20
 const QUESTION_KINDS: readonly QuestionKind[] = [
@@ -536,6 +537,10 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
                         {canEdit && (
                           <td className="py-3 text-end align-top whitespace-nowrap">
                             <div className="inline-flex items-center gap-1">
+                              <QuestionPreviewButton
+                                courseId={courseId}
+                                questionId={question.id}
+                              />
                               <Link
                                 to={editQuestionRoute(courseId, question.id)}
                                 aria-label={t('quiz.bank.editQuestion')}

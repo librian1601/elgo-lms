@@ -25,6 +25,7 @@ import type {
   QuestionOption,
   QuizAttemptStats,
   QuizDetail,
+  QuizGradingMethod,
   QuizQuestion,
   QuizRandomCategory,
   QuizSlotType,
@@ -56,6 +57,13 @@ const RESULTS_MODES: ReadonlySet<string> = new Set<ShowResultsMode>([
   'immediately',
   'after_close',
   'never',
+])
+
+const GRADING_METHODS: ReadonlySet<string> = new Set<QuizGradingMethod>([
+  'highest',
+  'average',
+  'first',
+  'last',
 ])
 
 const IMPORT_FORMATS: ReadonlySet<string> = new Set<QuestionImportFormat>([
@@ -103,6 +111,10 @@ export function isAttemptStatus(value: unknown): value is AttemptStatus {
 
 export function isShowResultsMode(value: unknown): value is ShowResultsMode {
   return typeof value === 'string' && RESULTS_MODES.has(value)
+}
+
+export function isQuizGradingMethod(value: unknown): value is QuizGradingMethod {
+  return typeof value === 'string' && GRADING_METHODS.has(value)
 }
 
 function isStringArray(value: unknown): value is string[] {
@@ -335,6 +347,7 @@ export function isQuizDetail(value: unknown): value is QuizDetail {
     optional(value['open_at'], isString) &&
     optional(value['close_at'], isString) &&
     typeof value['max_attempts'] === 'number' &&
+    isQuizGradingMethod(value['grading_method']) &&
     typeof value['shuffle_questions'] === 'boolean' &&
     typeof value['shuffle_options'] === 'boolean' &&
     isShowResultsMode(value['show_results_mode']) &&

@@ -28,6 +28,7 @@ export function RichTextEditor({
   disabled = false,
   onImageUpload,
   imageMaxBytes,
+  compact = false,
 }: RichTextEditorProps) {
   const generatedId = useId()
   const fieldId = id ?? generatedId
@@ -43,7 +44,7 @@ export function RichTextEditor({
           {label}
         </p>
       )}
-      <Suspense fallback={<EditorSkeleton />}>
+      <Suspense fallback={<EditorSkeleton compact={compact} />}>
         <RichTextEditorImpl
           id={fieldId}
           value={value}
@@ -55,6 +56,7 @@ export function RichTextEditor({
           placeholder={placeholder ?? ''}
           onImageUpload={onImageUpload}
           imageMaxBytes={imageMaxBytes}
+          compact={compact}
         />
       </Suspense>
       {hintId !== undefined && errorId === undefined && (
@@ -74,19 +76,19 @@ export function RichTextEditor({
 const TOOL_PLACEHOLDERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
 
 /** Holds the editor's place, at its size, while its chunk loads. */
-function EditorSkeleton() {
+function EditorSkeleton({ compact }: { readonly compact: boolean }) {
   const { t } = useI18n()
   return (
     <div role="status" aria-label={t('editor.loading')} className="rounded-sm border border-border bg-surface">
-      <div className="flex h-10 items-center gap-1.5 border-b border-border px-2.5">
-        {TOOL_PLACEHOLDERS.map((key) => (
+      <div className={compact ? 'flex h-8 items-center gap-1 border-b border-border px-2' : 'flex h-10 items-center gap-1.5 border-b border-border px-2.5'}>
+        {(compact ? TOOL_PLACEHOLDERS.slice(0, 5) : TOOL_PLACEHOLDERS).map((key) => (
           <span key={key} className="h-5 w-5 rounded-sm bg-surface-muted" />
         ))}
       </div>
-      <div className="min-h-48 space-y-3 px-4 py-4">
+      <div className={compact ? 'min-h-17 space-y-2 px-3 py-2.5' : 'min-h-48 space-y-3 px-4 py-4'}>
         <span className="block h-3 w-3/4 rounded-sm bg-surface-muted" />
-        <span className="block h-3 w-2/3 rounded-sm bg-surface-muted" />
-        <span className="block h-3 w-1/2 rounded-sm bg-surface-muted" />
+        {!compact && <span className="block h-3 w-2/3 rounded-sm bg-surface-muted" />}
+        {!compact && <span className="block h-3 w-1/2 rounded-sm bg-surface-muted" />}
       </div>
     </div>
   )
