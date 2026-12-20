@@ -17,6 +17,9 @@ import { useI18n } from '../../../core/i18n/index.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { courseCrumb } from '../../courses/utils/routes.ts'
+import { CourseGroupFilter } from '../../courses/groups/components/CourseGroupFilter.tsx'
+import { useCourseGroupFilter } from '../../courses/groups/hooks.ts'
+import type { CourseGroupFilterState } from '../../courses/groups/hooks.ts'
 import {
   buildInitialRollCallDraft,
   isRollCallDirty,
@@ -71,10 +74,13 @@ function RollCallForm({
   activity,
   data,
   breadcrumbs,
+  groupFilter,
 }: {
   readonly activity: Activity
   readonly data: AttendanceSessionRecords
   readonly breadcrumbs: readonly FormPageCrumb[]
+  /** Narrows the roll to one group; changing it asks first when marks are unsaved. */
+  readonly groupFilter: CourseGroupFilterState
 }) {
   const { t, locale } = useI18n()
   const { saveRecords } = useAttendanceSessionMutations(activity.id)
@@ -123,6 +129,7 @@ function RollCallForm({
     >
       {(errors) => (
         <div className="space-y-4">
+          <CourseGroupFilter filter={groupFilter} />
           {data.items.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               {errors['records'] !== undefined ? (
@@ -231,10 +238,20 @@ function RollCallLoader({
   readonly breadcrumbs: readonly FormPageCrumb[]
 }) {
   const { t } = useI18n()
-  const query = useAttendanceSessionRecordsQuery(sessionId)
+  const groupFilter = useCourseGroupFilter(activity.course_id)
+  const query = useAttendanceSessionRecordsQuery(sessionId, true, groupFilter.groupId)
 
   if (query.data !== undefined && query.isFetchedAfterMount) {
-    return <RollCallForm activity={activity} data={query.data} breadcrumbs={breadcrumbs} />
+    return (
+      <RollCallForm
+        // A new roll for each group, so that marks never carry over.
+        key={groupFilter.groupId ?? 'all'}
+        activity={activity}
+        data={query.data}
+        breadcrumbs={breadcrumbs}
+        groupFilter={groupFilter}
+      />
+    )
   }
 
   return (

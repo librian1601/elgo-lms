@@ -243,10 +243,13 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	iamService.SetCohorts(api.NewIAMCohorts(cohortService))
 	activityService := activity.NewService(activityRepository, checker, resolver,
 		api.NewCourseSections(courseRepository), files, bus, logger)
+	// Forum, gradebook, attendance and assignment read course groups through it.
+	courseGroups := api.NewCourseGroups(courseRepository)
 	assignmentService := assignment.NewService(assignment.Dependencies{
 		Store:      assignmentRepository,
 		Activities: api.NewAssignmentActivities(activityService),
 		Enrolments: api.NewEnrolments(courseRepository),
+		Groups:     courseGroups,
 		Courses:    api.NewCourseSections(courseRepository),
 		Directory:  api.NewAssignmentDirectory(iamService),
 		Authorizer: checker,
@@ -273,6 +276,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Store:      forumRepository,
 		Activities: api.NewForumActivities(activityService),
 		Enrolments: api.NewEnrolments(courseRepository),
+		Groups:     courseGroups,
 		Directory:  api.NewForumDirectory(iamService),
 		Publisher:  bus,
 		Tickets:    tickets,
@@ -293,6 +297,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Store:      attendanceRepository,
 		Activities: api.NewAttendanceActivities(activityService),
 		Roster:     api.NewAttendanceRoster(courseRepository),
+		Groups:     courseGroups,
 		Directory:  api.NewAttendanceDirectory(iamService),
 		Publisher:  bus,
 		Logger:     logger,
@@ -302,6 +307,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Store:      gradebook.NewRepository(pool),
 		Courses:    api.NewGradebookCourses(courseRepository),
 		Roster:     api.NewGradebookRoster(courseRepository),
+		Groups:     courseGroups,
 		Directory:  api.NewGradebookDirectory(iamService),
 		Activities: api.NewGradebookActivities(activityService),
 		Authorizer: checker,

@@ -299,6 +299,7 @@ func (c *client) pingLoop(ctx context.Context) {
 		// Ping returns early if the connection is closed meanwhile.
 		err := c.conn.Ping(pingCtx)
 		cancel()
+		c.hub.reportPing(c.info, err)
 		if err == nil || c.handling.Load() || c.received.Load() != before {
 			continue
 		}

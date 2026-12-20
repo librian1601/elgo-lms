@@ -7,7 +7,7 @@ import { StatusIndicator, buttonClassName } from '../../../components/ui/index.t
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { useEditMode, useRegisterCourseEditContext } from '../../../core/editmode/index.ts'
-import { LocaleScope, preloadLocaleDictionary, useI18n } from '../../../core/i18n/index.ts'
+import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import {
   useCanEditGrades,
@@ -23,6 +23,8 @@ import { ParticipantsPanel } from '../components/ParticipantsPanel.tsx'
 import { SectionsPanel } from '../components/SectionsPanel.tsx'
 import { SelfEnrolPanel } from '../components/SelfEnrolPanel.tsx'
 import { WorkspaceTabs } from '../components/WorkspaceTabs.tsx'
+import { GroupsSubNav, LearnerGroupsPanel } from '../groups/components/GroupsSubNav.tsx'
+import { showsGroupsToLearners } from '../groups/utils.ts'
 import { useCourseIndexSidebar } from '../hooks/useCourseIndexSidebar.tsx'
 import { useCanDeleteCourse, useCanEditCourse } from '../hooks/useCoursePermissions.ts'
 import { useCategoriesQuery, useCourseQuery } from '../hooks/useCourseQueries.ts'
@@ -133,6 +135,19 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
   const canViewAllGrades = useCanViewAllGrades(course.id, course.category_id)
   const canEditGrades = useCanEditGrades(course.id, course.category_id)
   const isStudent = useIsStudentOf(course.id)
+  const isParticipant = useAuthStore(
+    (state) =>
+      state.user?.roles.some(
+        (role) => role.context_type === 'course' && role.context_id === course.id,
+      ) ?? false,
+  )
+  // Participants who may not manage the course reach their groups from this tab.
+  // Settled first, so that a manager never glimpses the learner view.
+  const showLearnerGroups =
+    !canManage &&
+    !manageCheck.isLoading &&
+    isParticipant &&
+    showsGroupsToLearners(course.group_mode)
   const canViewGrades = canViewAllGrades || (course.show_grades && isStudent)
 
   const hasCourseEditCapability =
@@ -155,7 +170,9 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
     ...(canManageActivities && course.completion_enabled
       ? [{ id: 'progress', label: t('course.tabProgress') }]
       : []),
-    ...(canManage ? [{ id: 'participants', label: t('course.tabParticipants') }] : []),
+    ...(canManage || showLearnerGroups
+      ? [{ id: 'participants', label: t('course.tabParticipants') }]
+      : []),
   ]
   const activeTab = params.get('tab') ?? 'sections'
   const statusLabel =
@@ -300,11 +317,19 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
             <CompletionReportPanel courseId={course.id} />
           </Suspense>
         ) : activeTab === 'participants' && canManage ? (
-          <ParticipantsPanel
-            courseId={course.id}
-            canManageCohortSyncs={canEditHere ? effectiveEditMode : true}
-            showCohortSyncEditHint={canEditHere && !effectiveEditMode}
-          />
+          <div className="space-y-5">
+            <GroupsSubNav courseId={course.id} showParticipants />
+            <ParticipantsPanel
+              courseId={course.id}
+              canManageCohortSyncs={canEditHere ? effectiveEditMode : true}
+              showCohortSyncEditHint={canEditHere && !effectiveEditMode}
+            />
+          </div>
+        ) : activeTab === 'participants' && showLearnerGroups ? (
+          <div className="space-y-5">
+            <GroupsSubNav courseId={course.id} showParticipants={false} />
+            <LearnerGroupsPanel courseId={course.id} />
+          </div>
         ) : activeTab === 'participants' && manageCheck.isLoading ? (
           // Returning to ?tab=participants: wait for the check rather than flash "unavailable".
           <p aria-live="polite" className="text-sm text-text-muted">
@@ -326,24 +351,11 @@ export function CourseWorkspacePage() {
   const { t } = useI18n()
   const { id = '' } = useParams()
   const courseQuery = useCourseQuery(id)
-  const forcedLocale =
-    courseQuery.data?.force_language === 'id' || courseQuery.data?.force_language === 'en'
-      ? courseQuery.data.force_language
-      : null
-
-  useEffect(() => {
-    if (forcedLocale !== null) {
-      void preloadLocaleDictionary(forcedLocale)
-    }
-  }, [forcedLocale])
 
   if (courseQuery.data !== undefined) {
     // Keyed so that dialogs and form state never carry over between courses.
-    const workspace = <Workspace key={courseQuery.data.id} course={courseQuery.data} />
-    if (forcedLocale !== null) {
-      return <LocaleScope locale={forcedLocale}>{workspace}</LocaleScope>
-    }
-    return workspace
+    // `course.force_language` is synced globally for the course route by CourseLocaleSync.
+    return <Workspace key={courseQuery.data.id} course={courseQuery.data} />
   }
   if (courseQuery.isError) {
     return <Unavailable error={courseQuery.error} onRetry={() => void courseQuery.refetch()} />

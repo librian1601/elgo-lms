@@ -99,6 +99,15 @@ type Assignment struct {
 	Settings Settings
 }
 
+// SubmissionFilter narrows a submission listing.
+type SubmissionFilter struct {
+	// Status keeps one status; empty keeps every one.
+	Status string
+	// OnlyUsers keeps the submissions of UserIDs.
+	OnlyUsers bool
+	UserIDs   []uuid.UUID
+}
+
 // Submission is the work of one user for one assignment.
 type Submission struct {
 	ID           uuid.UUID

@@ -29,6 +29,8 @@ const id = encodeURIComponent
 export interface ForumPageParams {
   readonly limit: number
   readonly offset: number
+  /** Keeps the discussions of one group. */
+  readonly groupId?: string
 }
 
 function read<T>(
@@ -58,10 +60,14 @@ async function remove(path: string): Promise<void> {
 }
 
 function pageQuery(params: ForumPageParams): string {
-  return new URLSearchParams({
+  const query = new URLSearchParams({
     limit: String(params.limit),
     offset: String(params.offset),
-  }).toString()
+  })
+  if (params.groupId !== undefined && params.groupId !== '') {
+    query.set('group_id', params.groupId)
+  }
+  return query.toString()
 }
 
 // Forum settings

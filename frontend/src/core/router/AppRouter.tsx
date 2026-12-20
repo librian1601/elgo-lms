@@ -11,6 +11,7 @@ import {
   CHANGE_PASSWORD_ROUTE,
   IMPORT_USERS_ROUTE,
 } from '../../features/iam/utils/routes.ts'
+import { CourseLocaleSync } from './CourseLocaleSync.tsx'
 import { PasswordChangeGuard } from './PasswordChangeGuard.tsx'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
 import { RequireAnyCapability, RequireCapability } from './RequireCapability.tsx'
@@ -92,6 +93,22 @@ const ParticipantAddPage = lazy(async () => {
 const ParticipantEditPage = lazy(async () => {
   const module = await import('../../features/courses/pages/ParticipantEditPage.tsx')
   return { default: module.ParticipantEditPage }
+})
+
+// Course groups: loaded on demand, from the Participants tab.
+const GroupsPage = lazy(async () => {
+  const module = await import('../../features/courses/groups/pages/GroupsPage.tsx')
+  return { default: module.GroupsPage }
+})
+
+const GroupFormPage = lazy(async () => {
+  const module = await import('../../features/courses/groups/pages/GroupFormPage.tsx')
+  return { default: module.GroupFormPage }
+})
+
+const GroupMembersPage = lazy(async () => {
+  const module = await import('../../features/courses/groups/pages/GroupMembersPage.tsx')
+  return { default: module.GroupMembersPage }
 })
 
 const ActivityCreatePage = lazy(async () => {
@@ -336,6 +353,8 @@ const router = createBrowserRouter(
       <Route element={<SetupModeGuard />}>
       {/* A session that must change its password is held at the change */}
       <Route element={<PasswordChangeGuard />}>
+      {/* Syncs course.force_language across the shell and every course route */}
+      <Route element={<CourseLocaleSync />}>
         <Route
           path={INSTALL_PATH}
           element={
@@ -482,6 +501,38 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <ParticipantEditPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/groups"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GroupsPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/groups/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GroupFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/groups/:groupId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GroupFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/groups/:groupId/members"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GroupMembersPage />
               </Suspense>
             }
           />
@@ -901,6 +952,7 @@ const router = createBrowserRouter(
       </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
       </Route>
       </Route>
     </Route>,

@@ -29,6 +29,10 @@ tags:
     description: Ordering of content inside a course
   - name: Enrolments
     description: Course participants
+  - name: Groups
+    description: >-
+      Groups of course participants and the group mode (`separate` or
+      `visible`) that scopes what participants see of one another.
   - name: Activities
     description: Learning materials inside course sections
   - name: Assignments
@@ -2001,12 +2005,17 @@ paths:
         - Enrolments
       operationId: listEnrollments
       summary: List participants
-      description: Requires `course:enroll_manage` or `course:edit`.
+      description: >-
+        Requires `course:enroll_manage` or `course:edit`. `group_id` keeps the
+        members of one group. When the course's `group_mode` is `separate`,
+        callers without `course:enroll_manage` see only the participants who
+        share a group with them.
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/PageLimit"
         - $ref: "#/components/parameters/PageOffset"
+        - $ref: "#/components/parameters/GroupFilter"
       responses:
         "200":
           description: A page of enrolments, oldest first
@@ -2226,6 +2235,326 @@ paths:
           $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/groups:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Groups
+      operationId: listCourseGroups
+      summary: List the groups of a course
+      description: >-
+        Each group with its `member_count`, counted in the same query. Holders
+        of `course:enroll_manage` see every group. Other callers need
+        `course:read` and an active enrolment in the course: they see every
+        group when `group_mode` is `visible`, and only the groups they belong
+        to otherwise. `is_member` tells whether the caller belongs to a group.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The groups of the course, ordered by name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseGroupList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Groups
+      operationId: createCourseGroup
+      summary: Create a group
+      description: >-
+        Requires `course:enroll_manage`. `description` is sanitized HTML. 409
+        with code `group_name_taken` or `group_id_number_taken` when another
+        live group of the course has the same name or ID number, compared
+        without regard to case.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCourseGroupRequest"
+      responses:
+        "201":
+          description: Group created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseGroup"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/groups/auto-assign:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Groups
+      operationId: autoAssignCourseGroups
+      summary: Create groups and share the students out among them
+      description: >-
+        Requires `course:enroll_manage`. Creates `group_count` groups named
+        `name_prefix` followed by their number (`Kelompok 1`, `Kelompok 2`,
+        ...) and deals the actively enrolled students out round-robin in the
+        order of their names, so that group sizes differ by one at most, all
+        in one transaction. `only_ungrouped` leaves out the students who
+        already belong to a group. With `dry_run` nothing is stored and the
+        same plan is returned without group ids. 409 with code
+        `group_name_taken` when one of the names is in use.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutoAssignCourseGroupsRequest"
+      responses:
+        "200":
+          description: The plan (dry run) or the groups created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoAssignCourseGroupsResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/groups/{groupId}:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Groups
+      operationId: updateCourseGroup
+      summary: Rename a group or change its code or description
+      description: >-
+        Requires `course:enroll_manage`. Omitted fields are left unchanged;
+        `id_number: null` clears the code. 409 as for creation.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCourseGroupRequest"
+      responses:
+        "200":
+          description: Group updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseGroup"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Groups
+      operationId: deleteCourseGroup
+      summary: Delete a group
+      description: >-
+        Requires `course:enroll_manage`. Soft deletes the group and removes
+        its memberships in one transaction. Forum discussions of the group
+        remain, readable by course staff only.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Group deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/groups/{groupId}/members:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Groups
+      operationId: listCourseGroupMembers
+      summary: List the members of a group
+      description: >-
+        Holders of `course:enroll_manage` read every group. Active participants
+        read the groups they belong to, and every group when `group_mode` is
+        `visible`; other groups are 403. Emails follow each member's
+        `email_visibility`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Members ordered by name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseGroupMemberList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Groups
+      operationId: addCourseGroupMembers
+      summary: Add participants to a group
+      description: >-
+        Requires `course:enroll_manage`. Every user must hold an active
+        enrolment in the course, or nothing is added (400 on `user_ids`).
+        Users already in the group are left as they are.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCourseGroupMembersRequest"
+      responses:
+        "200":
+          description: The group with its new member count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseGroup"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/groups/{groupId}/members/{userId}:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Groups
+      operationId: removeCourseGroupMember
+      summary: Remove a member from a group
+      description: Requires `course:enroll_manage`. 404 if the user is not a member.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Member removed
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -3390,11 +3719,14 @@ paths:
       description: >-
         Requires `assignment:grade` on the activity. Oldest submission
         first. Participants who have not submitted are not listed.
+        `group_id` keeps the submissions of the members of one group of the
+        course.
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/PageLimit"
         - $ref: "#/components/parameters/PageOffset"
+        - $ref: "#/components/parameters/GroupFilter"
         - name: status
           in: query
           required: false
@@ -4758,8 +5090,11 @@ paths:
         grade item (hidden ones included) and the actively enrolled students,
         each with the cells that hold a grade and the final grade. Hidden items
         and items without a grade do not count towards final grades.
+        `group_id` keeps the students of one group of the course.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GroupFilter"
       responses:
         "200":
           description: The grade matrix
@@ -4827,9 +5162,12 @@ paths:
         Requires `gradebook:view_all` on the course. UTF-8 with a byte order
         mark, one row per actively enrolled student. Cells that a spreadsheet
         would run as a formula (starting with `=`, `+`, `-`, `@`, tab or
-        carriage return) are prefixed with an apostrophe.
+        carriage return) are prefixed with an apostrophe. `group_id` keeps
+        the students of one group of the course.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GroupFilter"
       responses:
         "200":
           description: The grade matrix as CSV
@@ -5757,12 +6095,18 @@ paths:
       operationId: listForumThreads
       summary: List the discussions of a forum
       description: >-
-        Pinned discussions first, then by latest activity. For whoever may read the forum.
+        Pinned discussions first, then by latest activity. For whoever may read
+        the forum. When the course's `group_mode` is `separate`, participants
+        without `activity:manage` see the discussions for all participants
+        (`group_id` absent) and those of their own groups only. `group_id`
+        keeps the discussions of one group; a participant asking for a group
+        they may not read gets 403.
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/PageLimit"
         - $ref: "#/components/parameters/PageOffset"
+        - $ref: "#/components/parameters/GroupFilter"
       responses:
         "200":
           description: List the discussions of a forum
@@ -6560,9 +6904,11 @@ paths:
       operationId: listAttendanceSessionRecords
       summary: List roll-call roster and records for a session
       description: >-
-        Requires `activity:manage`. Returns all actively enrolled students in the course with their current attendance status in this session (if recorded).
+        Requires `activity:manage`. Returns all actively enrolled students in the course with their current attendance status in this session (if recorded). `group_id` keeps the members of one group of the course, and the counts follow it.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GroupFilter"
       responses:
         "200":
           description: Session roll-call roster
@@ -6672,9 +7018,11 @@ paths:
       operationId: getAttendanceSummary
       summary: Get attendance summary and percentages
       description: >-
-        Returns per-student counts and attendance rate (`(present + late + excused) / taken * 100`, 0 when no session has been recorded for the student yet). Staff (`activity:manage`) see every actively enrolled student; regular participants see only their own summary.
+        Returns per-student counts and attendance rate (`(present + late + excused) / taken * 100`, 0 when no session has been recorded for the student yet). Staff (`activity:manage`) see every actively enrolled student, or the members of one group with `group_id`; regular participants see only their own summary and may not filter.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GroupFilter"
       responses:
         "200":
           description: Attendance summary
@@ -6707,9 +7055,11 @@ paths:
       operationId: exportAttendanceCsv
       summary: Export attendance summary matrix as CSV
       description: >-
-        Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+        Requires `activity:manage`. UTF-8 with BOM; spreadsheet formula characters (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe. `group_id` keeps the members of one group of the course.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GroupFilter"
       responses:
         "200":
           description: Attendance summary CSV
@@ -7353,6 +7703,16 @@ components:
         minimum: 1
         maximum: 100
         default: 20
+    GroupFilter:
+      name: group_id
+      in: query
+      required: false
+      description: >-
+        Keeps the members of one group of the course. 400 on `group_id` when it
+        is not a live group of the course.
+      schema:
+        type: string
+        format: uuid
     PageOffset:
       name: offset
       in: query
@@ -7839,6 +8199,11 @@ components:
               description: Capability keys granted in the system context.
               items:
                 type: string
+            preferred_language:
+              $ref: "#/components/schemas/SiteLocale"
+              description: >-
+                The user's saved interface language preference, omitted when no
+                profile preference has been saved yet.
 
     UserList:
       type: object
@@ -9161,6 +9526,209 @@ components:
           type: string
           description: Present when the user has a profile picture.
 
+    CourseGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - name
+        - description
+        - member_count
+        - is_member
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        id_number:
+          type: string
+          description: Optional code, unique in the course regardless of case.
+        description:
+          type: string
+          description: Sanitized HTML.
+        member_count:
+          type: integer
+          format: int64
+        is_member:
+          type: boolean
+          description: Whether the caller belongs to the group.
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CourseGroupList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - group_mode
+        - can_manage
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourseGroup"
+        group_mode:
+          $ref: "#/components/schemas/CourseGroupMode"
+        can_manage:
+          type: boolean
+          description: Whether the caller holds `course:enroll_manage` on the course.
+
+    CreateCourseGroupRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        id_number:
+          type: string
+          maxLength: 100
+          description: Empty means no code.
+        description:
+          type: string
+          maxLength: 32768
+
+    UpdateCourseGroupRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        id_number:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: null or empty clears the code.
+        description:
+          type: string
+          maxLength: 32768
+
+    CourseGroupMember:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - added_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        added_at:
+          type: string
+          format: date-time
+        role_slug:
+          $ref: "#/components/schemas/CourseRole"
+        user:
+          $ref: "#/components/schemas/Participant"
+
+    CourseGroupMemberList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CourseGroupMember"
+
+    AddCourseGroupMembersRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - user_ids
+      properties:
+        user_ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+
+    AutoAssignCourseGroupsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name_prefix
+        - group_count
+      properties:
+        name_prefix:
+          type: string
+          minLength: 1
+          maxLength: 98
+          description: >-
+            Put before each group's number. A trailing space is kept, so
+            `Kelompok ` gives `Kelompok 1`.
+        group_count:
+          type: integer
+          minimum: 2
+          maximum: 50
+        only_ungrouped:
+          type: boolean
+          default: true
+          description: Leave out the students who already belong to a group.
+        dry_run:
+          type: boolean
+          default: false
+          description: Return the plan without creating anything.
+
+    AutoAssignedCourseGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - members
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Absent in a dry run.
+        name:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/Participant"
+
+    AutoAssignCourseGroupsResult:
+      type: object
+      additionalProperties: false
+      required:
+        - dry_run
+        - assigned_count
+        - groups
+      properties:
+        dry_run:
+          type: boolean
+        assigned_count:
+          type: integer
+          description: Students placed in the new groups.
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoAssignedCourseGroup"
+
     UserCandidateList:
       type: object
       additionalProperties: false
@@ -9705,6 +10273,12 @@ components:
           format: date-time
         author:
           $ref: "#/components/schemas/ForumAuthor"
+        group_id:
+          type: string
+          format: uuid
+          description: >-
+            The group of the course the discussion belongs to. Absent for a
+            discussion open to every participant.
         can_edit:
           type: boolean
         can_delete:
@@ -9747,6 +10321,16 @@ components:
         body_html:
           type: string
           maxLength: 100000
+        group_id:
+          type: string
+          format: uuid
+          description: >-
+            Scopes the discussion to a group of the course (400 if it is not
+            one). Staff may pick any group, or none for every participant.
+            Participants may pick only their own groups (403 otherwise); while
+            the course's `group_mode` is `separate` or `visible` they must post
+            into one of them, which is chosen for them when they have only one
+            (403 with code `group_membership_required` when they have none).
 
     UpdateForumThreadRequest:
       type: object

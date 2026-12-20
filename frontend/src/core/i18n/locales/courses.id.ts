@@ -218,7 +218,7 @@ export const coursesIdMessages = {
     'Menampilkan kriteria selesai secara jelas di setiap aktivitas.',
   'course.form.sectionGroups': 'Grup',
   'course.form.sectionGroupsNote':
-    'Pengaturan mode grup disimpan sekarang dan akan aktif pada fitur Grup kelas.',
+    'Mode grup menentukan apa yang dilihat peserta dari grup lain di daftar peserta dan forum. Kelola grup dari tab Peserta.',
   'course.form.groupModeLabel': 'Mode grup',
   'course.form.groupModeNone': 'Tanpa grup',
   'course.form.groupModeSeparate': 'Grup terpisah',

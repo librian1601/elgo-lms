@@ -35,8 +35,8 @@ type Querier interface {
 	GradeSubmission(ctx context.Context, submission Submission) (Submission, error)
 	// HighestScore is 0 when nothing has been graded.
 	HighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
-	// ListSubmissions returns every status when status is empty.
-	ListSubmissions(ctx context.Context, assignmentID uuid.UUID, status string, page Page) ([]Submission, int64, error)
+	// ListSubmissions returns every status when filter.Status is empty.
+	ListSubmissions(ctx context.Context, assignmentID uuid.UUID, filter SubmissionFilter, page Page) ([]Submission, int64, error)
 
 	// CreateActivity and UpdateActivity are carried out by the activity module
 	// and work inside InTx only.
@@ -71,6 +71,13 @@ type Enrolments interface {
 	ActivelyEnrolled(ctx context.Context, courseID, userID uuid.UUID) (bool, error)
 }
 
+// Groups answers for the course module about the members of its groups.
+type Groups interface {
+	// ListGroupMemberIDs returns the members of a live group of the course,
+	// apperr.ErrNotFound when the group is not one of it.
+	ListGroupMemberIDs(ctx context.Context, courseID, groupID uuid.UUID) ([]uuid.UUID, error)
+}
+
 // CourseLimits reads per-course upload limits from the course module.
 type CourseLimits interface {
 	CourseMaxUploadBytes(ctx context.Context, courseID uuid.UUID) (int64, error)
@@ -99,11 +106,12 @@ type Publisher interface {
 }
 
 // Dependencies are what a Service works with. Courses is optional; when nil,
-// MaxFileSizeLimit applies.
+// MaxFileSizeLimit applies. Groups is required to filter submissions by group.
 type Dependencies struct {
 	Store      Store
 	Activities Activities
 	Enrolments Enrolments
+	Groups     Groups
 	Courses    CourseLimits
 	Directory  Directory
 	Authorizer Authorizer
@@ -117,6 +125,7 @@ type Service struct {
 	store      Store
 	activities Activities
 	enrolments Enrolments
+	groups     Groups
 	courses    CourseLimits
 	directory  Directory
 	authorizer Authorizer
@@ -129,7 +138,7 @@ type Service struct {
 // NewService creates a Service.
 func NewService(deps Dependencies) *Service {
 	return &Service{
-		store: deps.Store, activities: deps.Activities, enrolments: deps.Enrolments,
+		store: deps.Store, activities: deps.Activities, enrolments: deps.Enrolments, groups: deps.Groups,
 		courses: deps.Courses, directory: deps.Directory, authorizer: deps.Authorizer,
 		files: deps.Files, publisher: deps.Publisher, logger: deps.Logger, now: time.Now,
 	}

@@ -253,8 +253,15 @@ export function isCreateUserResponse(value: unknown): value is CreateUserRespons
 }
 
 export function isMeResponse(value: unknown): value is MeResponse {
+  if (!isUser(value)) {
+    return false
+  }
+  const record = value as Record<string, unknown>
+  const preferredLanguage = record['preferred_language']
   return (
-    isUser(value) && hasRoles(value) && isStringArray((value as Record<string, unknown>)['capabilities'])
+    hasRoles(value) &&
+    isStringArray(record['capabilities']) &&
+    (preferredLanguage === undefined || isSiteLocale(preferredLanguage))
   )
 }
 

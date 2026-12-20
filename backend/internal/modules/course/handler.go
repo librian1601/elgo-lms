@@ -504,7 +504,7 @@ func (h *Handler) ListEnrollments(ctx context.Context, request generated.ListEnr
 	}
 	limit := valueOr(request.Params.Limit, defaultPageSize)
 	offset := valueOr(request.Params.Offset, 0)
-	enrollments, total, err := h.service.ListEnrollments(ctx, actorID, request.Id, limit, offset)
+	enrollments, total, err := h.service.ListEnrollments(ctx, actorID, request.Id, request.Params.GroupId, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -781,10 +781,8 @@ func enrollmentResponse(e EnrollmentDetail) generated.Enrollment {
 		EnrolledBy: e.EnrolledBy, CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
 	}
 	if e.User != nil {
-		response.User = &generated.Participant{
-			Id: e.User.ID, Username: e.User.Username, FullName: e.User.FullName,
-			Email: optionalString(e.User.Email), AvatarUrl: optionalString(e.User.AvatarURL),
-		}
+		user := participantResponse(*e.User)
+		response.User = &user
 	}
 	return response
 }

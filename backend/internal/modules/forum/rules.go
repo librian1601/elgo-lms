@@ -18,6 +18,47 @@ type member struct {
 	manage bool
 	// enrolled is an active enrolment. Staff who only read have neither.
 	enrolled bool
+	// groupMode is the group mode of the course and groups the groups of it the
+	// member belongs to. Both are read for participants without manage only;
+	// groups is nil until read.
+	groupMode string
+	groups    map[uuid.UUID]bool
+}
+
+// grouped reports whether groups scope what the member sees and writes.
+func (m member) grouped() bool {
+	return !m.manage && (m.groupMode == GroupModeSeparate || m.groupMode == GroupModeVisible)
+}
+
+// canSee reports whether the member may read a discussion of the group. In
+// separate mode participants read the discussions of their own groups only.
+func (m member) canSee(groupID *uuid.UUID) bool {
+	if m.manage || groupID == nil || m.groupMode != GroupModeSeparate {
+		return true
+	}
+	return m.groups[*groupID]
+}
+
+// inGroupOf reports whether the member may write in a discussion of the group:
+// in separate and visible mode, participants write in their own groups only.
+func (m member) inGroupOf(groupID *uuid.UUID) bool {
+	if groupID == nil || !m.grouped() {
+		return true
+	}
+	return m.groups[*groupID]
+}
+
+// listFilter limits a listing to what the member may see.
+func (m member) listFilter(groupID *uuid.UUID) ThreadFilter {
+	filter := ThreadFilter{GroupID: groupID}
+	if !m.manage && m.groupMode == GroupModeSeparate {
+		filter.Restrict = true
+		filter.VisibleGroupIDs = make([]uuid.UUID, 0, len(m.groups))
+		for id := range m.groups {
+			filter.VisibleGroupIDs = append(filter.VisibleGroupIDs, id)
+		}
+	}
+	return filter
 }
 
 func (m member) canCreateThread(settings Settings) bool {
@@ -29,7 +70,7 @@ func (m member) checkReply(thread Thread) error {
 	switch {
 	case m.manage:
 		return nil
-	case !m.enrolled:
+	case !m.enrolled, !m.inGroupOf(thread.GroupID):
 		return apperr.ErrForbidden
 	case thread.Locked:
 		return errThreadLocked()
@@ -43,7 +84,7 @@ func (m member) checkModify(thread Thread, authorID uuid.UUID) error {
 	if m.manage {
 		return nil
 	}
-	if !m.enrolled || authorID != m.userID {
+	if !m.enrolled || authorID != m.userID || !m.inGroupOf(thread.GroupID) {
 		return apperr.ErrForbidden
 	}
 	if thread.Locked {

@@ -1,6 +1,7 @@
 -- Queries of the forum module. They touch activity_forums, forum_threads and
 -- forum_posts only: the activity row belongs to the activity module, people to
--- iam and enrolments to course, and each is asked through a Go interface.
+-- iam, enrolments and groups to course, and each is asked through a Go
+-- interface.
 
 -- name: CreateForumSettings :one
 INSERT INTO activity_forums (activity_id, forum_type, allow_student_threads)
@@ -27,36 +28,44 @@ SELECT EXISTS (
 );
 
 -- name: CreateForumThread :one
-INSERT INTO forum_threads (id, activity_id, author_id, title, body_html, pinned, locked, last_activity_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+-- group_id is a group of the forum's course, which the service checked
+-- through the course module.
+INSERT INTO forum_threads (id, activity_id, author_id, title, body_html, pinned, locked, last_activity_at, group_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), sqlc.narg(group_id))
 RETURNING id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at;
+    last_activity_at, created_at, updated_at, group_id;
 
 -- name: GetForumThread :one
 SELECT id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at
+    last_activity_at, created_at, updated_at, group_id
 FROM forum_threads
 WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: LockForumThread :one
 SELECT id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at
+    last_activity_at, created_at, updated_at, group_id
 FROM forum_threads
 WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE;
 
 -- name: ListForumThreads :many
 SELECT id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at
+    last_activity_at, created_at, updated_at, group_id
 FROM forum_threads
-WHERE activity_id = $1 AND deleted_at IS NULL
+WHERE activity_id = sqlc.arg(activity_id) AND deleted_at IS NULL
+  AND (sqlc.narg(group_id)::uuid IS NULL OR group_id = sqlc.narg(group_id)::uuid)
+  AND (NOT sqlc.arg(restrict_to_groups)::bool OR group_id IS NULL
+       OR group_id = ANY(sqlc.arg(visible_group_ids)::uuid[]))
 ORDER BY pinned DESC, last_activity_at DESC, id DESC
 LIMIT sqlc.arg(page_limit) OFFSET sqlc.arg(page_offset);
 
 -- name: CountForumThreads :one
 SELECT COUNT(*)
 FROM forum_threads
-WHERE activity_id = $1 AND deleted_at IS NULL;
+WHERE activity_id = sqlc.arg(activity_id) AND deleted_at IS NULL
+  AND (sqlc.narg(group_id)::uuid IS NULL OR group_id = sqlc.narg(group_id)::uuid)
+  AND (NOT sqlc.arg(restrict_to_groups)::bool OR group_id IS NULL
+       OR group_id = ANY(sqlc.arg(visible_group_ids)::uuid[]));
 
 -- name: UpdateForumThread :one
 UPDATE forum_threads
@@ -67,7 +76,7 @@ SET title = $2,
     updated_at = NOW()
 WHERE id = $1 AND deleted_at IS NULL
 RETURNING id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at;
+    last_activity_at, created_at, updated_at, group_id;
 
 -- name: SoftDeleteForumThread :exec
 UPDATE forum_threads

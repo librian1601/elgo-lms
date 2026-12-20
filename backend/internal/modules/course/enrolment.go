@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 )
 
 // EnrollmentChanges is the input of UpdateEnrollment; nil fields are unchanged.
@@ -23,15 +24,23 @@ type EnrollmentChanges struct {
 }
 
 // ListEnrollments returns one page of participants and their total number.
-func (s *Service) ListEnrollments(ctx context.Context, actorID, courseID uuid.UUID, limit, offset int) ([]EnrollmentDetail, int64, error) {
-	if _, err := s.courseFor(ctx, actorID, courseID, CapCourseEnrollManage, CapCourseEdit); err != nil {
+// groupID keeps the members of one group of the course. In separate group
+// mode, callers without course:enroll_manage see only the participants who
+// share a group with them.
+func (s *Service) ListEnrollments(ctx context.Context, actorID, courseID uuid.UUID, groupID *uuid.UUID, limit, offset int) ([]EnrollmentDetail, int64, error) {
+	course, err := s.courseFor(ctx, actorID, courseID, CapCourseEnrollManage, CapCourseEdit)
+	if err != nil {
 		return nil, 0, fmt.Errorf("course.ListEnrollments: %w", err)
 	}
 	page, err := newPage(limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
-	enrollments, total, err := s.store.ListEnrollments(ctx, courseID, page)
+	filter, err := s.participantFilter(ctx, actorID, course, groupID)
+	if err != nil {
+		return nil, 0, fmt.Errorf("course.ListEnrollments: %w", err)
+	}
+	enrollments, total, err := s.store.ListEnrollments(ctx, courseID, filter, page)
 	if err != nil {
 		return nil, 0, fmt.Errorf("course.ListEnrollments: %w", err)
 	}
@@ -40,6 +49,33 @@ func (s *Service) ListEnrollments(ctx context.Context, actorID, courseID uuid.UU
 		return nil, 0, fmt.Errorf("course.ListEnrollments: %w", err)
 	}
 	return details, total, nil
+}
+
+// participantFilter applies the group filter of a participant listing and the
+// limits of separate group mode.
+func (s *Service) participantFilter(ctx context.Context, actorID uuid.UUID, course Course, groupID *uuid.UUID) (GroupFilter, error) {
+	filter := GroupFilter{GroupID: groupID}
+	if groupID != nil {
+		if _, err := s.store.GetGroup(ctx, course.ID, *groupID, actorID); err != nil {
+			if errors.Is(err, apperr.ErrNotFound) {
+				return GroupFilter{}, apperr.Invalid("group_id", "is not a group of this course")
+			}
+			return GroupFilter{}, err
+		}
+	}
+	if course.GroupMode != GroupModeSeparate {
+		return filter, nil
+	}
+	manage, err := s.authorizer.Can(ctx, actorID, CapCourseEnrollManage, rbac.ContextCourse, &course.ID)
+	if err != nil || manage {
+		return filter, err
+	}
+	mine, err := s.store.ListUserGroupIDs(ctx, course.ID, actorID)
+	if err != nil {
+		return GroupFilter{}, err
+	}
+	filter.Restrict, filter.VisibleGroupIDs = true, mine
+	return filter, nil
 }
 
 // withUsers looks the participants up in one batch.
@@ -293,6 +329,10 @@ func (s *Service) DeleteEnrollment(ctx context.Context, actorID, courseID, enrol
 		if err := q.DeleteEnrollment(ctx, courseID, enrollmentID); err != nil {
 			return err
 		}
+		// No membership may outlive the enrolment.
+		if err := q.RemoveUserFromGroups(ctx, courseID, enrollment.UserID); err != nil {
+			return err
+		}
 		if role := enrollment.grantedRole(); role != "" {
 			return q.RevokeCourseRole(ctx, enrollment.UserID, courseID, role)
 		}
@@ -534,6 +574,9 @@ func (s *Service) SyncUnenrolUsers(ctx context.Context, courseID, syncID, actorI
 
 			if delErr := q.DeleteEnrollment(ctx, courseID, e.ID); delErr != nil {
 				return delErr
+			}
+			if leaveErr := q.RemoveUserFromGroups(ctx, courseID, e.UserID); leaveErr != nil {
+				return leaveErr
 			}
 			if role := e.grantedRole(); role != "" {
 				if revokeErr := q.RevokeCourseRole(ctx, e.UserID, courseID, role); revokeErr != nil {
