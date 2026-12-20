@@ -229,6 +229,7 @@ func attemptQuestion(question Question, slot Slot, reveal, staff bool) AttemptQu
 	view := AttemptQuestion{
 		QuestionID: question.ID, Kind: question.Kind, Prompt: question.Prompt, Points: slot.Points,
 		Options: orderOptions(question.Payload.Options, slot.Options), Guidance: question.Payload.Guidance,
+		PageNumber: slot.page(),
 	}
 	if reveal {
 		view.AnswerKey = answerKey(question.Payload, staff)

@@ -52,7 +52,9 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
   const [error, setError] = useState<string | null>(null)
   const attempts = [...quiz.my_attempts].sort((a, b) => b.attempt_number - a.attempt_number)
   const running = attempts.find((attempt) => isRunning(attempt, now))
-  const used = attempts.reduce((highest, attempt) => Math.max(highest, attempt.attempt_number), 0)
+  // The server counts the participant's own attempts; previews are not among them.
+  const used = attempts.length
+  const unlimited = quiz.max_attempts === 0
   const left = Math.max(0, quiz.max_attempts - used)
 
   const startErrorsByStatus: Readonly<Record<number, string>> = {
@@ -64,6 +66,7 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
     no_attempts_left: t('quiz.taker.errNoAttempts'),
     quiz_empty: t('quiz.taker.errEmpty'),
     attempt_closed: t('quiz.taker.errAttemptClosed'),
+    preview_in_progress: t('quiz.taker.errPreviewInProgress'),
   }
 
   let blocker: string | null = null
@@ -74,7 +77,7 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
       blocker = t('quiz.taker.blockerUpcoming', { date: formatDateTime(quiz.open_at, locale) })
     } else if (opening === 'closed') {
       blocker = t('quiz.taker.blockerClosed')
-    } else if (used >= quiz.max_attempts) {
+    } else if (!unlimited && used >= quiz.max_attempts) {
       blocker = t('quiz.taker.blockerExhausted')
     }
   }
@@ -122,11 +125,13 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
         <p className="text-sm text-text-muted">
           {running !== undefined
             ? t('quiz.taker.runningNote')
-            : blocker ??
-              t('quiz.taker.attemptsLeft', {
-                left: formatNumber(left),
-                max: formatNumber(quiz.max_attempts),
-              })}
+            : (blocker ??
+              (unlimited
+                ? t('quiz.taker.attemptsUnlimited')
+                : t('quiz.taker.attemptsLeft', {
+                    left: formatNumber(left),
+                    max: formatNumber(quiz.max_attempts),
+                  })))}
         </p>
       </div>
 
@@ -221,10 +226,12 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
               : t('quiz.taker.confirmUntimedBody')}
           </p>
           <p className="text-text-muted">
-            {t('quiz.taker.confirmAttemptNote', {
-              next: formatNumber(used + 1),
-              max: formatNumber(quiz.max_attempts),
-            })}
+            {unlimited
+              ? t('quiz.taker.confirmAttemptNoteUnlimited', { next: formatNumber(used + 1) })
+              : t('quiz.taker.confirmAttemptNote', {
+                  next: formatNumber(used + 1),
+                  max: formatNumber(quiz.max_attempts),
+                })}
           </p>
         </ConfirmDialog>
       )}

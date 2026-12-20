@@ -3,10 +3,12 @@ import { useI18n } from '../../../core/i18n/index.ts'
 import { isShowResultsMode } from '../guards.ts'
 import type { ShowResultsMode } from '../types.ts'
 import { getResultsModeLabel } from '../utils/format.ts'
+import { UNLIMITED_ATTEMPTS } from '../utils/quizDraft.ts'
 import type { QuizSettingsDraft } from '../utils/quizDraft.ts'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const RESULTS_MODES: readonly ShowResultsMode[] = ['immediately', 'after_close', 'never']
+const ATTEMPT_CHOICES: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 export interface QuizSettingsFieldsProps {
   readonly value: QuizSettingsDraft
@@ -16,11 +18,26 @@ export interface QuizSettingsFieldsProps {
 
 /** The exam rules of a quiz, for creating and for editing. */
 export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFieldsProps) {
-  const { t, locale } = useI18n()
+  const { t, locale, formatNumber } = useI18n()
   const resultsOptions = RESULTS_MODES.map((mode) => ({
     value: mode,
     label: getResultsModeLabel(mode, locale),
   }))
+  // Unlimited, the common counts, and whatever the quiz has now.
+  const counts = new Set(ATTEMPT_CHOICES)
+  const current = Number(value.maxAttempts)
+  if (Number.isInteger(current) && current > 0) {
+    counts.add(current)
+  }
+  const attemptOptions = [
+    { value: String(UNLIMITED_ATTEMPTS), label: t('quiz.settings.attemptsUnlimited') },
+    ...[...counts]
+      .sort((a, b) => a - b)
+      .map((count) => ({
+        value: String(count),
+        label: t('quiz.view.attemptsTimes', { count: formatNumber(count) }),
+      })),
+  ]
 
   return (
     <>
@@ -45,16 +62,13 @@ export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFiel
           error={errors['time_limit_seconds']}
           autoComplete="off"
         />
-        <Input
+        <Select
           label={t('quiz.settings.maxAttempts')}
           name="max_attempts"
-          inputMode="numeric"
-          mono
           value={value.maxAttempts}
+          options={attemptOptions}
           onChange={(event) => onChange({ maxAttempts: event.target.value })}
           error={errors['max_attempts']}
-          autoComplete="off"
-          required
         />
         <Input
           label={t('quiz.settings.openAt')}

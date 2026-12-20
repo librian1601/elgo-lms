@@ -71,14 +71,18 @@ function parseTimeLimit(input: string, locale?: SiteLocale): number | null {
   return seconds
 }
 
+/** Max attempts the server accepts; 0 means unlimited. */
+export const UNLIMITED_ATTEMPTS = 0
+export const MAX_ATTEMPTS_LIMIT = 100
+
 function parseMaxAttempts(input: string, locale?: SiteLocale): number {
   const value = Number(input.trim())
-  if (!Number.isInteger(value) || value < 1 || value > 100) {
+  if (!Number.isInteger(value) || value < UNLIMITED_ATTEMPTS || value > MAX_ATTEMPTS_LIMIT) {
     throw invalidField(
       'max_attempts',
       isEnLocale(locale)
-        ? 'Enter a whole number from 1 to 100.'
-        : 'Isi bilangan bulat dari 1 sampai 100.',
+        ? 'Choose unlimited, or a whole number from 1 to 100.'
+        : 'Pilih tak terbatas, atau bilangan bulat dari 1 sampai 100.',
     )
   }
   return value

@@ -226,7 +226,8 @@ func (s *Service) ProctorForceSubmit(ctx context.Context, proctorID, quizID, att
 		if txErr != nil {
 			return txErr
 		}
-		if current.QuizID != quizID {
+		// Previews never reach proctoring.
+		if current.QuizID != quizID || current.IsPreview {
 			return fmt.Errorf("quiz: attempt does not belong to quiz: %w", apperr.ErrNotFound)
 		}
 		if current.Status != StatusInProgress {
@@ -308,7 +309,8 @@ func (s *Service) ProctorExtendTime(ctx context.Context, proctorID, quizID, atte
 		if txErr != nil {
 			return txErr
 		}
-		if current.QuizID != quizID {
+		// Previews never reach proctoring.
+		if current.QuizID != quizID || current.IsPreview {
 			return fmt.Errorf("quiz: attempt does not belong to quiz: %w", apperr.ErrNotFound)
 		}
 		if current.Status != StatusInProgress {
@@ -429,7 +431,7 @@ func (s *Service) publishProctorPresence(ctx context.Context, quizID, attemptID,
 }
 
 func (s *Service) publishProctorProgress(ctx context.Context, attempt Attempt) {
-	if s.signals == nil {
+	if s.signals == nil || attempt.IsPreview {
 		return
 	}
 	stats, err := s.store.ListAttemptResponseStats(ctx, []uuid.UUID{attempt.ID})
