@@ -149,6 +149,7 @@ type Querier interface {
 	DeleteBookChapter(ctx context.Context, arg DeleteBookChapterParams) (DeleteBookChapterRow, error)
 	DeleteChoiceOption(ctx context.Context, arg DeleteChoiceOptionParams) error
 	DeleteCourseCohortSync(ctx context.Context, arg DeleteCourseCohortSyncParams) (int64, error)
+	DeleteCourseMedia(ctx context.Context, id uuid.UUID) (string, error)
 	DeleteCourseTags(ctx context.Context, courseID uuid.UUID) error
 	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
 	DeleteFolderFile(ctx context.Context, arg DeleteFolderFileParams) (DeleteFolderFileRow, error)

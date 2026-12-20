@@ -74,6 +74,7 @@ type Querier interface {
 
 	CreateCourseMedia(ctx context.Context, media CourseMedia) (CourseMedia, error)
 	GetCourseMediaByFilename(ctx context.Context, filename string) (CourseMedia, error)
+	DeleteCourseMedia(ctx context.Context, id uuid.UUID) (string, error)
 }
 
 // Store is a Querier that can also run transactions.

@@ -5,6 +5,7 @@ package api
 // in enrolments.go, is shared with the assignment module.
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 
@@ -135,4 +136,36 @@ func (d QuizDirectory) Participants(ctx context.Context, ids []uuid.UUID) (map[u
 		}
 	}
 	return participants, nil
+}
+
+// QuizCourseMedia adapts activity.Service to quiz.CourseMedia so quiz imports
+// can persist bundled images into course_media without cross-module SQL.
+type QuizCourseMedia struct {
+	activities *activity.Service
+}
+
+var _ quiz.CourseMedia = QuizCourseMedia{}
+
+// NewQuizCourseMedia creates a QuizCourseMedia.
+func NewQuizCourseMedia(activities *activity.Service) QuizCourseMedia {
+	return QuizCourseMedia{activities: activities}
+}
+
+// MaxUploadBytes implements quiz.CourseMedia.
+func (m QuizCourseMedia) MaxUploadBytes(ctx context.Context, courseID uuid.UUID) (int64, error) {
+	return m.activities.CourseMediaMaxBytes(ctx, courseID)
+}
+
+// Store implements quiz.CourseMedia.
+func (m QuizCourseMedia) Store(ctx context.Context, actorID, courseID uuid.UUID, raw []byte) (quiz.StoredMedia, error) {
+	uploaded, err := m.activities.StoreCourseMedia(ctx, actorID, courseID, bytes.NewReader(raw))
+	if err != nil {
+		return quiz.StoredMedia{}, err
+	}
+	return quiz.StoredMedia{ID: uploaded.ID, URL: uploaded.URL}, nil
+}
+
+// Delete implements quiz.CourseMedia.
+func (m QuizCourseMedia) Delete(ctx context.Context, mediaID uuid.UUID) error {
+	return m.activities.DeleteCourseMedia(ctx, mediaID)
 }

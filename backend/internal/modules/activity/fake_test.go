@@ -392,6 +392,18 @@ func (f *fakeStore) GetCourseMediaByFilename(_ context.Context, filename string)
 	return media, nil
 }
 
+func (f *fakeStore) DeleteCourseMedia(_ context.Context, id uuid.UUID) (string, error) {
+	f.tx.Lock()
+	defer f.tx.Unlock()
+	for filename, media := range f.courseMedia {
+		if media.ID == id {
+			delete(f.courseMedia, filename)
+			return media.StorageKey, nil
+		}
+	}
+	return "", apperr.ErrNotFound
+}
+
 // fakeCourses holds the sections of each course.
 type fakeCourses struct {
 	sections       map[uuid.UUID][]Section

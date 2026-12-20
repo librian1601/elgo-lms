@@ -465,6 +465,11 @@ func (s queries) GetCourseMediaByFilename(ctx context.Context, filename string) 
 	return CourseMedia(row), translate("GetCourseMediaByFilename", err)
 }
 
+func (s queries) DeleteCourseMedia(ctx context.Context, id uuid.UUID) (string, error) {
+	key, err := s.q.DeleteCourseMedia(ctx, id)
+	return key, translate("DeleteCourseMedia", err)
+}
+
 // ReferencedStorageKeys implements worker.KeyReporter for file resources,
 // folder files, and inline course media.
 func (s queries) ReferencedStorageKeys(ctx context.Context) ([]string, error) {

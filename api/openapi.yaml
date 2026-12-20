@@ -12321,6 +12321,14 @@ components:
           $ref: "#/components/schemas/QuestionImportPreviewStatus"
         error_code:
           type: string
+        media_count:
+          type: integer
+          description: Number of validated bundled images referenced by this question.
+        options_preview:
+          type: array
+          description: Sanitized option previews for mcq and multi_select items.
+          items:
+            type: string
         messages:
           type: array
           items:
@@ -12348,6 +12356,9 @@ components:
           type: integer
         error_items:
           type: integer
+        bundled_media_count:
+          type: integer
+          description: Number of unique validated images inside the uploaded package ready to import.
         categories_to_create:
           type: array
           items:
@@ -12394,6 +12405,14 @@ components:
           format: uuid
         error_code:
           type: string
+        media_count:
+          type: integer
+          description: Number of imported course media images referenced by this question.
+        options_preview:
+          type: array
+          description: Sanitized option HTML/text for mcq and multi_select items.
+          items:
+            type: string
         messages:
           type: array
           items:
@@ -12421,6 +12440,9 @@ components:
           type: integer
         failed_count:
           type: integer
+        imported_media_count:
+          type: integer
+          description: Number of unique bundled images stored into course_media during this import.
         created_categories:
           type: array
           items:

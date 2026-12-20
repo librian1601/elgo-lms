@@ -292,7 +292,8 @@ func exportXHTML(questions []ExportQuestion, opts ExportOptions) ExportResult {
 					cls = ` class="correct"`
 					mark = " [Correct]"
 				}
-				buf.WriteString("      <li" + cls + ">" + html.EscapeString(letter+". "+opt.Text+mark) + "</li>\n")
+				safeOpt := toXHTMLVoidTags(sanitize.HTML(opt.Text))
+				buf.WriteString("      <li" + cls + ">" + html.EscapeString(letter+". ") + safeOpt + html.EscapeString(mark) + "</li>\n")
 			}
 			buf.WriteString("    </ul>\n")
 

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { Button, Checkbox, Dialog, Input, Select } from '../../../components/ui/index.ts'
+import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { formatScore } from '../../activities/utils/format.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
@@ -13,7 +14,6 @@ import { getQuestionKindLabel } from '../utils/format.ts'
 import {
   flattenQuestionCategories,
   questionCategorySelectOptions,
-  questionPromptPreview,
 } from '../utils/questionCategories.ts'
 
 const PAGE_SIZE = 10
@@ -213,10 +213,6 @@ export function QuestionPickerDialog({
             {items.map((question) => {
               const already = included.has(question.id)
               const inputId = `${listId}-${question.id}`
-              const preview = questionPromptPreview(
-                question.prompt,
-                t('quiz.bank.imageOnlyPrompt'),
-              )
               const catName =
                 question.category_id !== undefined
                   ? categoryNameById.get(question.category_id)
@@ -236,9 +232,11 @@ export function QuestionPickerDialog({
                       onChange={() => toggle(question)}
                     />
                     <span className="min-w-0 flex-1 space-y-1">
-                      <span className="line-clamp-2 text-sm wrap-anywhere text-foreground">
-                        {preview}
-                      </span>
+                      <SafeContent
+                        content={question.prompt}
+                        format="markdown"
+                        className="line-clamp-2 max-w-none text-sm [&_img]:max-h-12 [&_p]:m-0"
+                      />
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
                         {catName !== undefined && (
                           <span className="rounded-sm border border-border bg-surface-muted px-1.5 py-0.5">

@@ -269,6 +269,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Signals:    hub,
 		Tickets:    tickets,
 		Presence:   quiz.NewRedisPresenceStore(redisClient),
+		Media:      api.NewQuizCourseMedia(activityService),
 		Logger:     logger,
 	})
 

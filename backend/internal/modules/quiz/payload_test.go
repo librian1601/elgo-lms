@@ -67,6 +67,47 @@ func TestNormalizePayload(t *testing.T) {
 		{name: "mcq with repeated ids", kind: KindMCQ, payload: Payload{Options: options("a", "a"), CorrectOptionID: ptr("a")}, field: "payload.options"},
 		{name: "mcq with a bad id", kind: KindMCQ, payload: Payload{Options: options("a b", "c"), CorrectOptionID: ptr("c")}, field: "payload.options"},
 		{name: "mcq with an empty option", kind: KindMCQ, payload: Payload{Options: []Option{{ID: "a", Text: " "}, {ID: "b", Text: "B"}}, CorrectOptionID: ptr("b")}, field: "payload.options"},
+		{name: "mcq with image-only course media option", kind: KindMCQ,
+			payload: Payload{
+				Options: []Option{
+					{ID: "a", Text: `<img src="/api/v1/course-media/01950000-0000-7000-8000-000000000001.jpg" alt="formula">`},
+					{ID: "b", Text: `<strong>42</strong>`},
+				},
+				CorrectOptionID: ptr("a"),
+			},
+			check: func(t *testing.T, p Payload) {
+				if !strings.Contains(p.Options[0].Text, `/api/v1/course-media/01950000-0000-7000-8000-000000000001.jpg`) {
+					t.Errorf("expected course-media img preserved, got %q", p.Options[0].Text)
+				}
+				if p.Options[1].Text != `<strong>42</strong>` {
+					t.Errorf("expected safe html preserved, got %q", p.Options[1].Text)
+				}
+			}},
+		{name: "mcq strips script from option while keeping valid image", kind: KindMCQ,
+			payload: Payload{
+				Options: []Option{
+					{ID: "a", Text: `<script>alert(1)</script><img src="/api/v1/course-media/01950000-0000-7000-8000-000000000002.png" onerror="alert(2)">`},
+					{ID: "b", Text: "Plain"},
+				},
+				CorrectOptionID: ptr("a"),
+			},
+			check: func(t *testing.T, p Payload) {
+				if strings.Contains(p.Options[0].Text, "script") || strings.Contains(p.Options[0].Text, "onerror") {
+					t.Errorf("unsafe markup survived in option: %q", p.Options[0].Text)
+				}
+				if !strings.Contains(p.Options[0].Text, `/api/v1/course-media/01950000-0000-7000-8000-000000000002.png`) {
+					t.Errorf("valid image dropped from option: %q", p.Options[0].Text)
+				}
+			}},
+		{name: "mcq rejects option containing only external image or svg", kind: KindMCQ,
+			payload: Payload{
+				Options: []Option{
+					{ID: "a", Text: `<img src="https://evil.example/x.png"><svg onload="alert(1)"></svg>`},
+					{ID: "b", Text: "Valid"},
+				},
+				CorrectOptionID: ptr("b"),
+			},
+			field: "payload.options"},
 		{name: "mcq with many keys", kind: KindMCQ, payload: Payload{Options: options("a", "b"), CorrectOptionID: ptr("a"), CorrectOptionIDs: []string{"a"}}, field: "payload.correct_option_ids"},
 		{name: "mcq with 51 options", kind: KindMCQ, payload: func() Payload {
 			ids := make([]string, 51)

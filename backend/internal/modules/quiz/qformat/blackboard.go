@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/xml"
 	"fmt"
+	"html"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -12,26 +14,30 @@ import (
 
 var zipSignature = []byte{'P', 'K', 0x03, 0x04}
 
-// parseBlackboard parses Blackboard tab-delimited text (MC, MA, TF, SR, FIB, ESS),
-// Blackboard Pool XML (<questestinterop> or <POOL>), and Blackboard ZIP export
-// packages (validated against zip-slip and zip bombs).
-func parseBlackboard(raw []byte) (ParseResult, error) {
+// parseBlackboardWithMedia parses Blackboard tab-delimited text (MC, MA, TF,
+// SR, FIB, ESS), Blackboard/ExamView Pool XML (<questestinterop> or <POOL>),
+// and Blackboard/ExamView ZIP export packages (validated against zip-slip,
+// symlinks, and zip bombs) with optional bundled-image resolution.
+func parseBlackboardWithMedia(raw []byte, resolver MediaResolver) (ParseResult, error) {
 	if bytes.HasPrefix(raw, zipSignature) {
-		entries, err := extractSafeBlackboardZip(raw)
+		pkg, err := extractSafeBlackboardZip(raw)
 		if err != nil {
 			return ParseResult{}, err
 		}
+		mediaCtx := newZipMediaContext(&pkg, resolver)
+
 		var all []ParsedItem
-		for _, entry := range entries {
-			trimmed := bytes.TrimSpace(stripUTF8BOM(entry))
+		for _, entry := range pkg.PoolEntries {
+			trimmed := bytes.TrimSpace(stripUTF8BOM(entry.Data))
 			if len(trimmed) == 0 {
 				continue
 			}
+			poolMedia := mediaCtx.forPool(entry.Path)
 			var sub ParseResult
 			if bytes.HasPrefix(trimmed, []byte("<")) {
-				sub, err = parseBlackboardXML(entry)
+				sub, err = parseBlackboardXMLWithMedia(entry.Data, poolMedia, true)
 			} else {
-				sub, err = parseBlackboardTSV(entry)
+				sub, err = parseBlackboardTSVWithMedia(entry.Data, poolMedia)
 			}
 			if err != nil {
 				return ParseResult{}, err
@@ -45,17 +51,22 @@ func parseBlackboard(raw []byte) (ParseResult, error) {
 				}
 			}
 		}
-		return ParseResult{Items: all}, nil
+		res := ParseResult{Items: all}
+		if len(mediaCtx.resolvedRaw) > 0 {
+			res.BundledMedia = mediaCtx.resolvedRaw
+			res.BundledMediaURLs = mediaCtx.resolvedURLs
+		}
+		return res, nil
 	}
 
 	trimmed := bytes.TrimSpace(stripUTF8BOM(raw))
 	if bytes.HasPrefix(trimmed, []byte("<")) {
-		return parseBlackboardXML(raw)
+		return parseBlackboardXMLWithMedia(raw, nil, false)
 	}
-	return parseBlackboardTSV(raw)
+	return parseBlackboardTSVWithMedia(raw, nil)
 }
 
-func parseBlackboardTSV(raw []byte) (ParseResult, error) {
+func parseBlackboardTSVWithMedia(raw []byte, media *zipMediaContext) (ParseResult, error) {
 	text, err := normalizeTextInput(raw)
 	if err != nil {
 		return ParseResult{}, err
@@ -75,14 +86,14 @@ func parseBlackboardTSV(raw []byte) (ParseResult, error) {
 			continue
 		}
 		code := strings.ToUpper(strings.TrimSpace(cols[0]))
-		items = append(items, parseBlackboardTSVRow(itemNo, code, cols[1:]))
+		items = append(items, parseBlackboardTSVRow(itemNo, code, cols[1:], media))
 	}
 	return ParseResult{Items: items}, nil
 }
 
-func parseBlackboardTSVRow(itemNo int, code string, cols []string) ParsedItem {
+func parseBlackboardTSVRow(itemNo int, code string, cols []string, media *zipMediaContext) ParsedItem {
 	rawPrompt := strings.TrimSpace(cols[0])
-	prompt, warnings := sanitizeRichText(rawPrompt)
+	prompt, warnings, mediaKeys := sanitizeRichTextWithMedia(rawPrompt, media)
 	if sanitize.IsBlank(prompt) {
 		return errorItem(itemNo, code, rawPrompt, "",
 			ErrCodeInvalidQuestion, "question prompt is blank after sanitization")
@@ -90,9 +101,9 @@ func parseBlackboardTSVRow(itemNo int, code string, cols []string) ParsedItem {
 
 	switch code {
 	case "MC":
-		return parseBlackboardChoiceRow(itemNo, prompt, warnings, cols[1:], false)
+		return parseBlackboardChoiceRow(itemNo, prompt, warnings, mediaKeys, cols[1:], false, media)
 	case "MA":
-		return parseBlackboardChoiceRow(itemNo, prompt, warnings, cols[1:], true)
+		return parseBlackboardChoiceRow(itemNo, prompt, warnings, mediaKeys, cols[1:], true, media)
 	case "TF":
 		if len(cols) < 2 {
 			return errorItem(itemNo, KindTrueFalse, prompt, "",
@@ -103,16 +114,16 @@ func parseBlackboardTSVRow(itemNo int, code string, cols []string) ParsedItem {
 			return errorItem(itemNo, KindTrueFalse, prompt, "",
 				ErrCodeInvalidQuestion, fmt.Sprintf("invalid TF answer %q (expected true or false)", cols[1]))
 		}
-		return finalizeItem(itemNo, Question{
+		return finalizeItemWithMedia(itemNo, Question{
 			Kind:          KindTrueFalse,
 			Prompt:        prompt,
 			CorrectAnswer: boolPtr(ans),
 			DefaultPoints: 1,
-		}, warnings)
+		}, warnings, mediaKeys)
 	case "FIB":
 		var accepted []string
 		for _, c := range cols[1:] {
-			cleaned, _ := cleanOptionText(c)
+			cleaned, _ := cleanPlainAnswerText(c)
 			if cleaned != "" {
 				accepted = append(accepted, cleaned)
 			}
@@ -121,59 +132,68 @@ func parseBlackboardTSVRow(itemNo int, code string, cols []string) ParsedItem {
 			return errorItem(itemNo, KindShortAnswer, prompt, "",
 				ErrCodeInvalidQuestion, "FIB row requires at least one accepted answer")
 		}
-		return finalizeItem(itemNo, Question{
+		return finalizeItemWithMedia(itemNo, Question{
 			Kind:            KindShortAnswer,
 			Prompt:          prompt,
 			AcceptedAnswers: accepted,
 			CaseSensitive:   boolPtr(false),
 			DefaultPoints:   1,
-		}, warnings)
+		}, warnings, mediaKeys)
 	case "SR":
 		// Blackboard SR (Short Response): if explicit accepted answers are supplied,
 		// import as short_answer; otherwise import as essay with optional sample answer.
 		var answers []string
 		for _, c := range cols[1:] {
-			cleaned, _ := cleanOptionText(c)
+			cleaned, _ := cleanPlainAnswerText(c)
 			if cleaned != "" {
 				answers = append(answers, cleaned)
 			}
 		}
 		if len(answers) > 0 {
-			return finalizeItem(itemNo, Question{
+			return finalizeItemWithMedia(itemNo, Question{
 				Kind:            KindShortAnswer,
 				Prompt:          prompt,
 				AcceptedAnswers: answers,
 				CaseSensitive:   boolPtr(false),
 				DefaultPoints:   1,
-			}, warnings)
+			}, warnings, mediaKeys)
 		}
-		return finalizeItem(itemNo, Question{
+		return finalizeItemWithMedia(itemNo, Question{
 			Kind:          KindEssay,
 			Prompt:        prompt,
 			DefaultPoints: 1,
-		}, warnings)
+		}, warnings, mediaKeys)
 	case "ESS":
 		var rubric *string
 		if len(cols) >= 2 && strings.TrimSpace(cols[1]) != "" {
-			cleanRubric, rWarn := sanitizeRichText(cols[1])
+			cleanRubric, rWarn, rMedia := sanitizeRichTextWithMedia(cols[1], media)
 			warnings = append(warnings, rWarn...)
+			mediaKeys = mergeUniqueStrings(mediaKeys, rMedia)
 			if !sanitize.IsBlank(cleanRubric) {
 				rubric = strPtr(cleanRubric)
 			}
 		}
-		return finalizeItem(itemNo, Question{
+		return finalizeItemWithMedia(itemNo, Question{
 			Kind:          KindEssay,
 			Prompt:        prompt,
 			Rubric:        rubric,
 			DefaultPoints: 1,
-		}, warnings)
+		}, warnings, mediaKeys)
 	default:
 		return errorItem(itemNo, strings.ToLower(code), prompt, "",
 			ErrCodeUnsupportedType, fmt.Sprintf("unsupported Blackboard question type %q", code))
 	}
 }
 
-func parseBlackboardChoiceRow(itemNo int, prompt string, warnings []string, pairs []string, multiple bool) ParsedItem {
+func parseBlackboardChoiceRow(
+	itemNo int,
+	prompt string,
+	warnings []string,
+	mediaKeys []string,
+	pairs []string,
+	multiple bool,
+	media *zipMediaContext,
+) ParsedItem {
 	kind := KindMCQ
 	if multiple {
 		kind = KindMultiSelect
@@ -183,8 +203,9 @@ func parseBlackboardChoiceRow(itemNo int, prompt string, warnings []string, pair
 		correctIDs []string
 	)
 	for i := 0; i+1 < len(pairs); i += 2 {
-		optText, optWarn := cleanOptionText(pairs[i])
+		optText, optWarn, optMedia := cleanOptionTextWithMedia(pairs[i], media)
 		warnings = append(warnings, optWarn...)
+		mediaKeys = mergeUniqueStrings(mediaKeys, optMedia)
 		flag := strings.ToLower(strings.TrimSpace(pairs[i+1]))
 		if optText == "" && flag == "" {
 			continue
@@ -214,22 +235,22 @@ func parseBlackboardChoiceRow(itemNo int, prompt string, warnings []string, pair
 			return errorItem(itemNo, KindMCQ, prompt, "",
 				ErrCodeInvalidQuestion, "MC question has multiple correct options; use MA for multi-select")
 		}
-		return finalizeItem(itemNo, Question{
+		return finalizeItemWithMedia(itemNo, Question{
 			Kind:            KindMCQ,
 			Prompt:          prompt,
 			Options:         options,
 			CorrectOptionID: strPtr(correctIDs[0]),
 			DefaultPoints:   1,
-		}, warnings)
+		}, warnings, mediaKeys)
 	}
-	return finalizeItem(itemNo, Question{
+	return finalizeItemWithMedia(itemNo, Question{
 		Kind:             KindMultiSelect,
 		Prompt:           prompt,
 		Options:          options,
 		CorrectOptionIDs: correctIDs,
 		Scoring:          strPtr(ScoringAllOrNothing),
 		DefaultPoints:    1,
-	}, warnings)
+	}, warnings, mediaKeys)
 }
 
 func parseBoolAnswer(s string) (bool, bool) {
@@ -243,11 +264,12 @@ func parseBoolAnswer(s string) (bool, bool) {
 	}
 }
 
-// ---- Blackboard Pool XML (<questestinterop> QTI 1.2 & <POOL>) ----
+// ---- Blackboard 6+ / ExamView Pool XML (<questestinterop> QTI 1.2 & <POOL>) ----
 
 type bbQuestestInterop struct {
 	XMLName    xml.Name     `xml:"questestinterop"`
 	Assessment bbAssessment `xml:"assessment"`
+	Sections   []bbSection  `xml:"section"`
 }
 
 type bbAssessment struct {
@@ -256,67 +278,208 @@ type bbAssessment struct {
 }
 
 type bbSection struct {
-	Items []bbQTIItem `xml:"item"`
+	Title    string      `xml:"title,attr"`
+	Items    []bbQTIItem `xml:"item"`
+	Sections []bbSection `xml:"section"`
 }
 
 type bbQTIItem struct {
 	Title        string          `xml:"title,attr"`
-	Metadata     []bbMetadata    `xml:"itemmetadata>bbmd_questiontype"`
-	ScoreMeta    string          `xml:"itemmetadata>qmd_absolutescore_max"`
+	Metadata     bbItemMetadata  `xml:"itemmetadata"`
 	Presentation bbPresentation  `xml:"presentation"`
 	ResProc      bbResprocessing `xml:"resprocessing"`
 	Feedbacks    []bbItemFB      `xml:"itemfeedback"`
 }
 
-type bbMetadata struct {
-	Value string `xml:",chardata"`
+type bbItemMetadata struct {
+	QuestionTypes []string         `xml:"bbmd_questiontype"`
+	ScoreMax      string           `xml:"qmd_absolutescore_max"`
+	QTIFields     []bbQTIMetaField `xml:"qtimetadata>qtimetadatafield"`
 }
 
-type bbPresentation struct {
-	Materials []bbMaterial `xml:"flow>flow>material"`
-	DirectMat []bbMaterial `xml:"material"`
-	ResLids   []bbResLid   `xml:"flow>flow>response_lid"`
-	DirectLid []bbResLid   `xml:"response_lid"`
+type bbQTIMetaField struct {
+	Label string `xml:"fieldlabel"`
+	Entry string `xml:"fieldentry"`
 }
 
-type bbMaterial struct {
-	Texts []string `xml:"mat_extension>mat_formattedtext"`
-	Plain []string `xml:"mattext"`
-}
-
-func (m bbMaterial) text() string {
-	for _, t := range m.Texts {
-		if strings.TrimSpace(t) != "" {
-			return t
+func (m bbItemMetadata) questionType() string {
+	for _, t := range m.QuestionTypes {
+		if trimmed := strings.TrimSpace(t); trimmed != "" {
+			return trimmed
 		}
 	}
-	for _, t := range m.Plain {
-		if strings.TrimSpace(t) != "" {
-			return t
+	for _, f := range m.QTIFields {
+		label := strings.ToLower(strings.TrimSpace(f.Label))
+		if label == "bbmd_questiontype" || label == "qmd_questiontype" || label == "question_type" {
+			if trimmed := strings.TrimSpace(f.Entry); trimmed != "" {
+				return trimmed
+			}
 		}
 	}
 	return ""
+}
+
+func (m bbItemMetadata) maxScore() string {
+	if trimmed := strings.TrimSpace(m.ScoreMax); trimmed != "" {
+		return trimmed
+	}
+	for _, f := range m.QTIFields {
+		label := strings.ToLower(strings.TrimSpace(f.Label))
+		if label == "qmd_absolutescore_max" || label == "points_possible" {
+			if trimmed := strings.TrimSpace(f.Entry); trimmed != "" {
+				return trimmed
+			}
+		}
+	}
+	return ""
+}
+
+type bbPresentation struct {
+	Flows     []bbFlow     `xml:"flow"`
+	Materials []bbMaterial `xml:"material"`
+	ResLids   []bbResLid   `xml:"response_lid"`
+}
+
+type bbFlow struct {
+	Class     string       `xml:"class,attr"`
+	Materials []bbMaterial `xml:"material"`
+	ResLids   []bbResLid   `xml:"response_lid"`
+	Flows     []bbFlow     `xml:"flow"`
+}
+
+func (p bbPresentation) collectMaterials() []bbMaterial {
+	var out []bbMaterial
+	out = append(out, p.Materials...)
+	var walk func(flows []bbFlow)
+	walk = func(flows []bbFlow) {
+		for _, fl := range flows {
+			out = append(out, fl.Materials...)
+			walk(fl.Flows)
+		}
+	}
+	walk(p.Flows)
+	return out
+}
+
+func (p bbPresentation) collectResLids() []bbResLid {
+	var out []bbResLid
+	out = append(out, p.ResLids...)
+	var walk func(flows []bbFlow)
+	walk = func(flows []bbFlow) {
+		for _, fl := range flows {
+			out = append(out, fl.ResLids...)
+			walk(fl.Flows)
+		}
+	}
+	walk(p.Flows)
+	return out
+}
+
+type bbMaterial struct {
+	ExtFormatted []string     `xml:"mat_extension>mat_formattedtext"`
+	Formatted    []string     `xml:"mat_formattedtext"`
+	Plain        []string     `xml:"mattext"`
+	Images       []bbMatImage `xml:"matimage"`
+}
+
+type bbMatImage struct {
+	URI   string `xml:"uri,attr"`
+	Label string `xml:"label,attr"`
+}
+
+func (m bbMaterial) text() string {
+	var parts []string
+	for _, t := range m.ExtFormatted {
+		if strings.TrimSpace(t) != "" {
+			parts = append(parts, t)
+		}
+	}
+	for _, t := range m.Formatted {
+		if strings.TrimSpace(t) != "" {
+			parts = append(parts, t)
+		}
+	}
+	if len(parts) == 0 {
+		for _, t := range m.Plain {
+			if strings.TrimSpace(t) != "" {
+				parts = append(parts, t)
+			}
+		}
+	}
+	for _, img := range m.Images {
+		uri := strings.TrimSpace(img.URI)
+		if uri == "" {
+			continue
+		}
+		alt := strings.TrimSpace(img.Label)
+		parts = append(parts, fmt.Sprintf(`<img src="%s" alt="%s">`,
+			html.EscapeString(uri), html.EscapeString(alt)))
+	}
+	return strings.Join(parts, "\n")
 }
 
 type bbResLid struct {
 	RCardinality string            `xml:"rcardinality,attr"`
-	Labels       []bbResponseLabel `xml:"render_choice>flow_label>response_label"`
+	FlowLabels   []bbFlowLabel     `xml:"render_choice>flow_label"`
 	DirectLabels []bbResponseLabel `xml:"render_choice>response_label"`
+}
+
+type bbFlowLabel struct {
+	Labels     []bbResponseLabel `xml:"response_label"`
+	FlowLabels []bbFlowLabel     `xml:"flow_label"`
+}
+
+func (r bbResLid) collectLabels() []bbResponseLabel {
+	var out []bbResponseLabel
+	var walk func(flows []bbFlowLabel)
+	walk = func(flows []bbFlowLabel) {
+		for _, fl := range flows {
+			out = append(out, fl.Labels...)
+			walk(fl.FlowLabels)
+		}
+	}
+	walk(r.FlowLabels)
+	out = append(out, r.DirectLabels...)
+	return out
+}
+
+type bbFlowMat struct {
+	Materials []bbMaterial `xml:"material"`
+	FlowMats  []bbFlowMat  `xml:"flow_mat"`
+}
+
+func collectFlowMatMaterials(direct []bbMaterial, flows []bbFlowMat) []bbMaterial {
+	var out []bbMaterial
+	var walk func(list []bbFlowMat)
+	walk = func(list []bbFlowMat) {
+		for _, fm := range list {
+			out = append(out, fm.Materials...)
+			walk(fm.FlowMats)
+		}
+	}
+	walk(flows)
+	out = append(out, direct...)
+	return out
+}
+
+func joinMaterials(materials []bbMaterial) string {
+	var parts []string
+	for _, m := range materials {
+		if t := m.text(); t != "" {
+			parts = append(parts, t)
+		}
+	}
+	return strings.Join(parts, "\n")
 }
 
 type bbResponseLabel struct {
 	Ident     string       `xml:"ident,attr"`
-	Materials []bbMaterial `xml:"flow_mat>material"`
+	FlowMats  []bbFlowMat  `xml:"flow_mat"`
 	DirectMat []bbMaterial `xml:"material"`
 }
 
 func (l bbResponseLabel) text() string {
-	for _, m := range append(l.Materials, l.DirectMat...) {
-		if t := m.text(); t != "" {
-			return t
-		}
-	}
-	return ""
+	return joinMaterials(collectFlowMatMaterials(l.DirectMat, l.FlowMats))
 }
 
 type bbResprocessing struct {
@@ -327,6 +490,7 @@ type bbRespCondition struct {
 	Title        string     `xml:"title,attr"`
 	VarEquals    []string   `xml:"conditionvar>varequal"`
 	AndVarEquals []string   `xml:"conditionvar>and>varequal"`
+	OrVarEquals  []string   `xml:"conditionvar>or>varequal"`
 	SetVars      []bbSetVar `xml:"setvar"`
 	DisplayFBs   []bbDispFB `xml:"displayfeedback"`
 }
@@ -341,17 +505,12 @@ type bbDispFB struct {
 
 type bbItemFB struct {
 	Ident     string       `xml:"ident,attr"`
-	Materials []bbMaterial `xml:"flow_mat>material"`
+	FlowMats  []bbFlowMat  `xml:"flow_mat"`
 	DirectMat []bbMaterial `xml:"material"`
 }
 
 func (fb bbItemFB) text() string {
-	for _, m := range append(fb.Materials, fb.DirectMat...) {
-		if t := m.text(); t != "" {
-			return t
-		}
-	}
-	return ""
+	return joinMaterials(collectFlowMatMaterials(fb.DirectMat, fb.FlowMats))
 }
 
 // Legacy Blackboard <POOL> XML structures.
@@ -409,7 +568,7 @@ type bbPoolFIB struct {
 	Answers []bbPoolAnswer `xml:"ANSWER"`
 }
 
-func parseBlackboardXML(raw []byte) (ParseResult, error) {
+func parseBlackboardXMLWithMedia(raw []byte, media *zipMediaContext, skipNonPool bool) (ParseResult, error) {
 	if err := validateXMLSafety(raw); err != nil {
 		return ParseResult{}, err
 	}
@@ -435,51 +594,57 @@ func parseBlackboardXML(raw []byte) (ParseResult, error) {
 		if err := xml.Unmarshal(cleaned, &doc); err != nil {
 			return ParseResult{}, fileErr(ErrCodeParseFailed, "failed to decode Blackboard QTI XML: "+err.Error())
 		}
-		return convertBBQuestest(doc), nil
+		return convertBBQuestest(doc, media), nil
 	case "pool":
 		var doc bbLegacyPool
 		if err := xml.Unmarshal(cleaned, &doc); err != nil {
 			return ParseResult{}, fileErr(ErrCodeParseFailed, "failed to decode Blackboard POOL XML: "+err.Error())
 		}
-		return convertBBLegacyPool(doc), nil
+		return convertBBLegacyPool(doc, media), nil
 	default:
+		if skipNonPool {
+			// Blackboard/ExamView ZIP archives often include auxiliary .dat/.xml
+			// descriptors (e.g. course settings, assessment metadata, manifests).
+			return ParseResult{}, nil
+		}
 		return ParseResult{}, fileErr(ErrCodeParseFailed,
 			fmt.Sprintf("unrecognized Blackboard XML root element <%s>", rootName))
 	}
 }
 
-func convertBBQuestest(doc bbQuestestInterop) ParseResult {
+func convertBBQuestest(doc bbQuestestInterop, media *zipMediaContext) ParseResult {
 	catPath := cleanCategoryPath(doc.Assessment.Title)
 	var items []ParsedItem
-	for _, sec := range doc.Assessment.Sections {
+	var walkSection func(sec bbSection)
+	walkSection = func(sec bbSection) {
 		for _, it := range sec.Items {
 			itemNo := len(items) + 1
-			items = append(items, convertBBItem(itemNo, catPath, it))
+			items = append(items, convertBBItem(itemNo, catPath, it, media))
 		}
+		for _, sub := range sec.Sections {
+			walkSection(sub)
+		}
+	}
+	for _, sec := range doc.Assessment.Sections {
+		walkSection(sec)
+	}
+	for _, sec := range doc.Sections {
+		walkSection(sec)
 	}
 	return ParseResult{Items: items}
 }
 
-func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
-	bbType := ""
-	if len(it.Metadata) > 0 {
-		bbType = strings.TrimSpace(it.Metadata[0].Value)
-	}
-	rawPrompt := ""
-	for _, m := range append(it.Presentation.Materials, it.Presentation.DirectMat...) {
-		if t := m.text(); t != "" {
-			rawPrompt = t
-			break
-		}
-	}
-	prompt, warnings := sanitizeRichText(rawPrompt)
+func convertBBItem(itemNo int, catPath string, it bbQTIItem, media *zipMediaContext) ParsedItem {
+	bbType := it.Metadata.questionType()
+	rawPrompt := joinMaterials(it.Presentation.collectMaterials())
+	prompt, warnings, mediaKeys := sanitizeRichTextWithMedia(rawPrompt, media)
 	if sanitize.IsBlank(prompt) {
 		return errorItem(itemNo, bbType, rawPrompt, catPath,
 			ErrCodeInvalidQuestion, "question prompt is blank after sanitization")
 	}
 
 	points := 1.0
-	if p, err := strconv.ParseFloat(strings.TrimSpace(it.ScoreMeta), 64); err == nil && p > 0 {
+	if p, err := strconv.ParseFloat(it.Metadata.maxScore(), 64); err == nil && p > 0 {
 		points = clampPoints(p)
 	}
 
@@ -487,8 +652,9 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 	for _, fb := range it.Feedbacks {
 		if strings.EqualFold(fb.Ident, "correct") || strings.EqualFold(fb.Ident, "general") {
 			if txt := fb.text(); txt != "" {
-				cleanFB, fbWarn := sanitizeRichText(txt)
+				cleanFB, fbWarn, fbMedia := sanitizeRichTextWithMedia(txt, media)
 				warnings = append(warnings, fbWarn...)
+				mediaKeys = mergeUniqueStrings(mediaKeys, fbMedia)
 				if !sanitize.IsBlank(cleanFB) {
 					explanation = strPtr(cleanFB)
 					break
@@ -503,7 +669,12 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 		isCorrect := strings.EqualFold(strings.TrimSpace(rc.Title), "correct")
 		if !isCorrect {
 			for _, sv := range rc.SetVars {
-				if val, err := strconv.ParseFloat(strings.TrimSpace(sv.Value), 64); err == nil && val > 0 {
+				trimmedVal := strings.TrimSpace(sv.Value)
+				if strings.EqualFold(trimmedVal, "SCORE.max") {
+					isCorrect = true
+					break
+				}
+				if val, err := strconv.ParseFloat(trimmedVal, 64); err == nil && val > 0 {
 					isCorrect = true
 					break
 				}
@@ -512,7 +683,8 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 		if !isCorrect {
 			continue
 		}
-		for _, v := range append(rc.VarEquals, rc.AndVarEquals...) {
+		vars := append(append(slices.Clone(rc.VarEquals), rc.AndVarEquals...), rc.OrVarEquals...)
+		for _, v := range vars {
 			trimmed := strings.TrimSpace(v)
 			if trimmed != "" && !correctVars[trimmed] {
 				correctVars[trimmed] = true
@@ -521,7 +693,7 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 		}
 	}
 
-	lids := append(it.Presentation.ResLids, it.Presentation.DirectLid...)
+	lids := it.Presentation.collectResLids()
 	lowerType := strings.ToLower(bbType)
 	switch {
 	case lowerType == "multiple choice" || lowerType == "multiple answer" ||
@@ -536,9 +708,10 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 			correctIDs []string
 		)
 		if len(lids) > 0 {
-			for _, lbl := range append(lids[0].Labels, lids[0].DirectLabels...) {
-				optText, optWarn := cleanOptionText(lbl.text())
+			for _, lbl := range lids[0].collectLabels() {
+				optText, optWarn, optMedia := cleanOptionTextWithMedia(lbl.text(), media)
 				warnings = append(warnings, optWarn...)
+				mediaKeys = mergeUniqueStrings(mediaKeys, optMedia)
 				if optText == "" {
 					continue
 				}
@@ -554,7 +727,7 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 				ErrCodeInvalidQuestion, "Blackboard choice question needs at least 2 options and 1 correct answer")
 		}
 		if multiple || len(correctIDs) > 1 {
-			return finalizeItem(itemNo, Question{
+			return finalizeItemWithMedia(itemNo, Question{
 				Kind:             KindMultiSelect,
 				Prompt:           prompt,
 				Options:          options,
@@ -563,9 +736,9 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 				Explanation:      explanation,
 				DefaultPoints:    points,
 				CategoryPath:     catPath,
-			}, warnings)
+			}, warnings, mediaKeys)
 		}
-		return finalizeItem(itemNo, Question{
+		return finalizeItemWithMedia(itemNo, Question{
 			Kind:            KindMCQ,
 			Prompt:          prompt,
 			Options:         options,
@@ -573,9 +746,9 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 			Explanation:     explanation,
 			DefaultPoints:   points,
 			CategoryPath:    catPath,
-		}, warnings)
+		}, warnings, mediaKeys)
 
-	case lowerType == "true/false" || lowerType == "true_false" || lowerType == "either/or":
+	case lowerType == "true/false" || lowerType == "true_false" || lowerType == "either/or" || lowerType == "yes/no":
 		if len(orderedCorrect) == 0 {
 			return errorItem(itemNo, KindTrueFalse, prompt, catPath,
 				ErrCodeInvalidQuestion, "Blackboard True/False item is missing a correct answer")
@@ -585,37 +758,37 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 			return errorItem(itemNo, KindTrueFalse, prompt, catPath,
 				ErrCodeInvalidQuestion, "invalid True/False answer: "+orderedCorrect[0])
 		}
-		return finalizeItem(itemNo, Question{
+		return finalizeItemWithMedia(itemNo, Question{
 			Kind:          KindTrueFalse,
 			Prompt:        prompt,
 			CorrectAnswer: boolPtr(ans),
 			Explanation:   explanation,
 			DefaultPoints: points,
 			CategoryPath:  catPath,
-		}, warnings)
+		}, warnings, mediaKeys)
 
-	case lowerType == "fill in the blank" || lowerType == "short response":
+	case lowerType == "fill in the blank" || lowerType == "short response" || lowerType == "short answer":
 		var accepted []string
 		for _, v := range orderedCorrect {
-			cleaned, _ := cleanOptionText(v)
+			cleaned, _ := cleanPlainAnswerText(v)
 			if cleaned != "" {
 				accepted = append(accepted, cleaned)
 			}
 		}
-		if len(accepted) == 0 && lowerType == "short response" {
-			return finalizeItem(itemNo, Question{
+		if len(accepted) == 0 && (lowerType == "short response" || lowerType == "short answer") {
+			return finalizeItemWithMedia(itemNo, Question{
 				Kind:          KindEssay,
 				Prompt:        prompt,
 				Explanation:   explanation,
 				DefaultPoints: points,
 				CategoryPath:  catPath,
-			}, warnings)
+			}, warnings, mediaKeys)
 		}
 		if len(accepted) == 0 {
 			return errorItem(itemNo, KindShortAnswer, prompt, catPath,
 				ErrCodeInvalidQuestion, "Blackboard Fill-in-the-Blank item has no accepted answers")
 		}
-		return finalizeItem(itemNo, Question{
+		return finalizeItemWithMedia(itemNo, Question{
 			Kind:            KindShortAnswer,
 			Prompt:          prompt,
 			AcceptedAnswers: accepted,
@@ -623,16 +796,16 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 			Explanation:     explanation,
 			DefaultPoints:   points,
 			CategoryPath:    catPath,
-		}, warnings)
+		}, warnings, mediaKeys)
 
 	case lowerType == "essay":
-		return finalizeItem(itemNo, Question{
+		return finalizeItemWithMedia(itemNo, Question{
 			Kind:          KindEssay,
 			Prompt:        prompt,
 			Explanation:   explanation,
 			DefaultPoints: points,
 			CategoryPath:  catPath,
-		}, warnings)
+		}, warnings, mediaKeys)
 
 	default:
 		return errorItem(itemNo, lowerType, prompt, catPath,
@@ -640,13 +813,13 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem) ParsedItem {
 	}
 }
 
-func convertBBLegacyPool(doc bbLegacyPool) ParseResult {
+func convertBBLegacyPool(doc bbLegacyPool, media *zipMediaContext) ParseResult {
 	catPath := cleanCategoryPath(firstNonEmpty(doc.Title.Value, doc.Title.Text))
 	var items []ParsedItem
 	addChoice := func(list []bbPoolChoice, multiple bool) {
 		for _, q := range list {
 			itemNo := len(items) + 1
-			prompt, warnings := sanitizeRichText(q.Body.Text)
+			prompt, warnings, mediaKeys := sanitizeRichTextWithMedia(q.Body.Text, media)
 			if sanitize.IsBlank(prompt) {
 				items = append(items, errorItem(itemNo, KindMCQ, q.Body.Text, catPath,
 					ErrCodeInvalidQuestion, "question prompt is blank"))
@@ -661,8 +834,9 @@ func convertBBLegacyPool(doc bbLegacyPool) ParseResult {
 				correctIDs []string
 			)
 			for _, a := range q.Answers {
-				txt, w := cleanOptionText(a.Text)
+				txt, w, optMedia := cleanOptionTextWithMedia(a.Text, media)
 				warnings = append(warnings, w...)
+				mediaKeys = mergeUniqueStrings(mediaKeys, optMedia)
 				if txt == "" {
 					continue
 				}
@@ -679,24 +853,25 @@ func convertBBLegacyPool(doc bbLegacyPool) ParseResult {
 			}
 			var explanation *string
 			if strings.TrimSpace(q.FB.Text) != "" {
-				cleanFB, w := sanitizeRichText(q.FB.Text)
+				cleanFB, w, fbMedia := sanitizeRichTextWithMedia(q.FB.Text, media)
 				warnings = append(warnings, w...)
+				mediaKeys = mergeUniqueStrings(mediaKeys, fbMedia)
 				if !sanitize.IsBlank(cleanFB) {
 					explanation = strPtr(cleanFB)
 				}
 			}
 			if multiple || len(correctIDs) > 1 {
-				items = append(items, finalizeItem(itemNo, Question{
+				items = append(items, finalizeItemWithMedia(itemNo, Question{
 					Kind: KindMultiSelect, Prompt: prompt, Options: options,
 					CorrectOptionIDs: correctIDs, Scoring: strPtr(ScoringAllOrNothing),
 					Explanation: explanation, DefaultPoints: 1, CategoryPath: catPath,
-				}, warnings))
+				}, warnings, mediaKeys))
 			} else {
-				items = append(items, finalizeItem(itemNo, Question{
+				items = append(items, finalizeItemWithMedia(itemNo, Question{
 					Kind: KindMCQ, Prompt: prompt, Options: options,
 					CorrectOptionID: strPtr(correctIDs[0]),
 					Explanation:     explanation, DefaultPoints: 1, CategoryPath: catPath,
-				}, warnings))
+				}, warnings, mediaKeys))
 			}
 		}
 	}
@@ -704,7 +879,7 @@ func convertBBLegacyPool(doc bbLegacyPool) ParseResult {
 	addChoice(doc.MA, true)
 	for _, q := range doc.TF {
 		itemNo := len(items) + 1
-		prompt, warnings := sanitizeRichText(q.Body.Text)
+		prompt, warnings, mediaKeys := sanitizeRichTextWithMedia(q.Body.Text, media)
 		if sanitize.IsBlank(prompt) {
 			items = append(items, errorItem(itemNo, KindTrueFalse, q.Body.Text, catPath, ErrCodeInvalidQuestion, "question prompt is blank"))
 			continue
@@ -726,20 +901,20 @@ func convertBBLegacyPool(doc bbLegacyPool) ParseResult {
 			items = append(items, errorItem(itemNo, KindTrueFalse, prompt, catPath, ErrCodeInvalidQuestion, "missing true/false answer"))
 			continue
 		}
-		items = append(items, finalizeItem(itemNo, Question{
+		items = append(items, finalizeItemWithMedia(itemNo, Question{
 			Kind: KindTrueFalse, Prompt: prompt, CorrectAnswer: ans, DefaultPoints: 1, CategoryPath: catPath,
-		}, warnings))
+		}, warnings, mediaKeys))
 	}
 	for _, q := range doc.FIB {
 		itemNo := len(items) + 1
-		prompt, warnings := sanitizeRichText(q.Body.Text)
+		prompt, warnings, mediaKeys := sanitizeRichTextWithMedia(q.Body.Text, media)
 		if sanitize.IsBlank(prompt) {
 			items = append(items, errorItem(itemNo, KindShortAnswer, q.Body.Text, catPath, ErrCodeInvalidQuestion, "question prompt is blank"))
 			continue
 		}
 		var accepted []string
 		for _, a := range q.Answers {
-			if txt, _ := cleanOptionText(a.Text); txt != "" {
+			if txt, _ := cleanPlainAnswerText(a.Text); txt != "" {
 				accepted = append(accepted, txt)
 			}
 		}
@@ -747,29 +922,39 @@ func convertBBLegacyPool(doc bbLegacyPool) ParseResult {
 			items = append(items, errorItem(itemNo, KindShortAnswer, prompt, catPath, ErrCodeInvalidQuestion, "missing accepted answers"))
 			continue
 		}
-		items = append(items, finalizeItem(itemNo, Question{
+		items = append(items, finalizeItemWithMedia(itemNo, Question{
 			Kind: KindShortAnswer, Prompt: prompt, AcceptedAnswers: accepted, CaseSensitive: boolPtr(false),
 			DefaultPoints: 1, CategoryPath: catPath,
-		}, warnings))
+		}, warnings, mediaKeys))
 	}
 	for _, q := range doc.ESS {
 		itemNo := len(items) + 1
-		prompt, warnings := sanitizeRichText(q.Body.Text)
+		prompt, warnings, mediaKeys := sanitizeRichTextWithMedia(q.Body.Text, media)
 		if sanitize.IsBlank(prompt) {
 			items = append(items, errorItem(itemNo, KindEssay, q.Body.Text, catPath, ErrCodeInvalidQuestion, "question prompt is blank"))
 			continue
 		}
 		var rubric *string
 		if strings.TrimSpace(q.Answer.Text) != "" {
-			cleanR, w := sanitizeRichText(q.Answer.Text)
+			cleanR, w, rMedia := sanitizeRichTextWithMedia(q.Answer.Text, media)
 			warnings = append(warnings, w...)
+			mediaKeys = mergeUniqueStrings(mediaKeys, rMedia)
 			if !sanitize.IsBlank(cleanR) {
 				rubric = strPtr(cleanR)
 			}
 		}
-		items = append(items, finalizeItem(itemNo, Question{
+		items = append(items, finalizeItemWithMedia(itemNo, Question{
 			Kind: KindEssay, Prompt: prompt, Rubric: rubric, DefaultPoints: 1, CategoryPath: catPath,
-		}, warnings))
+		}, warnings, mediaKeys))
 	}
 	return ParseResult{Items: items}
+}
+
+func mergeUniqueStrings(dst, src []string) []string {
+	for _, s := range src {
+		if !slices.Contains(dst, s) {
+			dst = append(dst, s)
+		}
+	}
+	return dst
 }

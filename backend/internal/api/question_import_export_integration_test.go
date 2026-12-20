@@ -1,10 +1,17 @@
 package api
 
 import (
+	"archive/zip"
 	"bytes"
+	"encoding/binary"
+	"fmt"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -303,4 +310,288 @@ func assertSafeExportHeaders(t *testing.T, res reply, wantCTPrefix, wantExported
 	if got := res.header.Get("X-Export-Skipped-Count"); got != wantSkipped {
 		t.Errorf("X-Export-Skipped-Count = %q, want %q", got, wantSkipped)
 	}
+}
+
+func makeIntegrationJPEGWithEXIF(t *testing.T, marker string) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 20, 14))
+	for y := range 14 {
+		for x := range 20 {
+			img.SetRGBA(x, y, color.RGBA{R: 40, G: 110, B: 90, A: 255})
+		}
+	}
+	var raw bytes.Buffer
+	if err := jpeg.Encode(&raw, img, &jpeg.Options{Quality: 85}); err != nil {
+		t.Fatalf("encode jpeg: %v", err)
+	}
+	src := raw.Bytes()
+	payload := append([]byte("Exif\x00\x00"), []byte(marker)...)
+	var out bytes.Buffer
+	out.Write(src[:2])
+	out.Write([]byte{0xFF, 0xE1})
+	var lenBytes [2]byte
+	binary.BigEndian.PutUint16(lenBytes[:], uint16(len(payload)+2)) // #nosec G115 -- tiny test payload
+	out.Write(lenBytes[:])
+	out.Write(payload)
+	out.Write(src[2:])
+	return out.Bytes()
+}
+
+func buildIntegrationZip(t *testing.T, files map[string][]byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for name, data := range files {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatalf("zip create %q: %v", name, err)
+		}
+		if _, err := w.Write(data); err != nil {
+			t.Fatalf("zip write %q: %v", name, err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("zip close: %v", err)
+	}
+	return buf.Bytes()
+}
+
+func TestQuestionImportExamViewBlackboardZipEndToEnd(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	c := newQuizClassroom(t, it)
+	other := newQuizClassroom(t, it)
+
+	previewPath := coursePath(c.course.Id, "questions", "import", "preview")
+	executePath := coursePath(c.course.Id, "questions", "import")
+
+	const exifSecret = "GPS_LAT_SECRET_EXAMVIEW_INTEGRATION_999"
+	jpgWithEXIF := makeIntegrationJPEGWithEXIF(t, exifSecret)
+	svgBytes := []byte(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect width="10" height="10"/></svg>`)
+
+	// Build a 128-entry ExamView ZIP:
+	// - imsmanifest.xml
+	// - res00000.dat containing 21 MCQ questions:
+	//   * Q1..Q20 reference 6 unique images each (1 prompt + 5 formula options = 120 images)
+	//   * Q21 reuses mc001-1.jpg (testing deduplication), references 5 extra option images (125 images)
+	//     and also references a bundled evil.svg (126th media entry, rejected with warning).
+	// Total ZIP entries: 1 + 1 + 125 jpg + 1 svg = 128 entries.
+	files := map[string][]byte{
+		"imsmanifest.xml":           []byte(`<?xml version="1.0" encoding="UTF-8"?><manifest identifier="m1"/>`),
+		"res00000/ppg/bad/evil.svg": svgBytes,
+	}
+	var itemsXML strings.Builder
+	for q := 1; q <= 20; q++ {
+		promptPath := fmt.Sprintf("ppg/examview/10_MATH/mc%03d-1.jpg", q)
+		files["res00000/"+promptPath] = jpgWithEXIF
+		var optPaths [5]string
+		for k := range 5 {
+			optPaths[k] = fmt.Sprintf("ppg/examview/10_MATH/mc%03d-%d.jpg", q, k+2)
+			files["res00000/"+optPaths[k]] = jpgWithEXIF
+		}
+		fmt.Fprintf(&itemsXML, `
+      <item title="MC %03d">
+        <itemmetadata><bbmd_questiontype>Multiple Choice</bbmd_questiontype><qmd_absolutescore_max>2.00</qmd_absolutescore_max></itemmetadata>
+        <presentation>
+          <flow class="Block">
+            <flow class="QUESTION_BLOCK">
+              <flow class="FORMATTED_TEXT_BLOCK">
+                <material><mat_extension><mat_formattedtext type="HTML">&lt;p&gt;Soal %d &lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;&lt;/p&gt;</mat_formattedtext></mat_extension></material>
+              </flow>
+            </flow>
+            <flow class="RESPONSE_BLOCK">
+              <response_lid ident="resp">
+                <render_choice>
+                  <flow_label>
+                    <response_label ident="A"><flow_mat><material><mat_extension><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></mat_extension></material></flow_mat></response_label>
+                    <response_label ident="B"><flow_mat><material><mat_extension><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></mat_extension></material></flow_mat></response_label>
+                    <response_label ident="C"><flow_mat><material><mat_extension><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></mat_extension></material></flow_mat></response_label>
+                    <response_label ident="D"><flow_mat><material><mat_extension><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></mat_extension></material></flow_mat></response_label>
+                    <response_label ident="E"><flow_mat><material><mat_extension><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></mat_extension></material></flow_mat></response_label>
+                  </flow_label>
+                </render_choice>
+              </response_lid>
+            </flow>
+          </flow>
+        </presentation>
+        <resprocessing>
+          <respcondition title="correct"><conditionvar><varequal>C</varequal></conditionvar><setvar>SCORE.max</setvar></respcondition>
+        </resprocessing>
+      </item>`, q, q, promptPath, optPaths[0], optPaths[1], optPaths[2], optPaths[3], optPaths[4])
+	}
+	// Q21: reuses mc001-1.jpg + 5 new option images + 1 bundled evil.svg (rejected).
+	var q21Opts [5]string
+	for k := range 5 {
+		q21Opts[k] = fmt.Sprintf("ppg/examview/10_MATH/mc021-%d.jpg", k+2)
+		files["res00000/"+q21Opts[k]] = jpgWithEXIF
+	}
+	fmt.Fprintf(&itemsXML, `
+      <item title="MC 021">
+        <itemmetadata><bbmd_questiontype>Multiple Choice</bbmd_questiontype></itemmetadata>
+        <presentation>
+          <flow class="Block">
+            <flow class="QUESTION_BLOCK">
+              <flow class="FORMATTED_TEXT_BLOCK">
+                <material><mat_extension><mat_formattedtext type="HTML">&lt;p&gt;Soal 21 &lt;img src="@X@EmbeddedFile.requestUrlStub@X@ppg/examview/10_MATH/mc001-1.jpg" /&gt; &lt;img src="@X@EmbeddedFile.requestUrlStub@X@ppg/bad/evil.svg" /&gt;&lt;/p&gt;</mat_formattedtext></mat_extension></material>
+              </flow>
+            </flow>
+            <flow class="RESPONSE_BLOCK">
+              <response_lid ident="resp">
+                <render_choice>
+                  <flow_label>
+                    <response_label ident="A"><flow_mat><material><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></material></flow_mat></response_label>
+                    <response_label ident="B"><flow_mat><material><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></material></flow_mat></response_label>
+                    <response_label ident="C"><flow_mat><material><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></material></flow_mat></response_label>
+                    <response_label ident="D"><flow_mat><material><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></material></flow_mat></response_label>
+                    <response_label ident="E"><flow_mat><material><mat_formattedtext type="HTML">&lt;img src="@X@EmbeddedFile.requestUrlStub@X@%s" /&gt;</mat_formattedtext></material></flow_mat></response_label>
+                  </flow_label>
+                </render_choice>
+              </response_lid>
+            </flow>
+          </flow>
+        </presentation>
+        <resprocessing>
+          <respcondition title="correct"><conditionvar><varequal>A</varequal></conditionvar><setvar>SCORE.max</setvar></respcondition>
+        </resprocessing>
+      </item>`, q21Opts[0], q21Opts[1], q21Opts[2], q21Opts[3], q21Opts[4])
+
+	files["res00000.dat"] = []byte(fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<questestinterop><assessment title="10 MATH"><section>%s</section></assessment></questestinterop>`, itemsXML.String()))
+
+	if len(files) != 128 {
+		t.Fatalf("zip file count = %d, want 128", len(files))
+	}
+	examViewZip := buildIntegrationZip(t, files)
+
+	// 1. Dry-run preview: 20 valid + 1 warning (svg), 125 unique valid bundled images, ZERO DB/media writes.
+	preview := decode[generated.QuestionImportPreviewResponse](t, it.uploadQuestionImport(
+		t, http.StatusOK, c.teacher.token, previewPath, "10 MATH.zip", examViewZip,
+		map[string]string{"format": "blackboard"},
+	))
+	if preview.TotalItems != 21 || preview.ValidItems != 20 || preview.WarningItems != 1 || preview.ErrorItems != 0 {
+		t.Fatalf("preview counts = total:%d valid:%d warn:%d err:%d, want 21/20/1/0",
+			preview.TotalItems, preview.ValidItems, preview.WarningItems, preview.ErrorItems)
+	}
+	if preview.BundledMediaCount == nil || *preview.BundledMediaCount != 125 {
+		t.Fatalf("preview bundled_media_count = %v, want 125", preview.BundledMediaCount)
+	}
+	if preview.Items[0].OptionsPreview == nil || len(*preview.Items[0].OptionsPreview) != 5 {
+		t.Fatalf("preview item 1 options_preview = %v, want 5 options", preview.Items[0].OptionsPreview)
+	}
+	for _, opt := range *preview.Items[0].OptionsPreview {
+		if strings.Contains(opt, "<img") {
+			t.Errorf("dry-run preview leaked synthetic <img> URL: %q", opt)
+		}
+	}
+
+	var dbQuestions, dbMedia int64
+	if err := it.pool.QueryRow(t.Context(), "SELECT COUNT(*) FROM questions WHERE course_id = $1", c.course.Id).Scan(&dbQuestions); err != nil {
+		t.Fatalf("count questions: %v", err)
+	}
+	if err := it.pool.QueryRow(t.Context(), "SELECT COUNT(*) FROM course_media WHERE course_id = $1", c.course.Id).Scan(&dbMedia); err != nil {
+		t.Fatalf("count course_media: %v", err)
+	}
+	if dbQuestions != 0 || dbMedia != 0 {
+		t.Fatalf("dry-run preview wrote to DB: questions=%d course_media=%d", dbQuestions, dbMedia)
+	}
+
+	// 2. Execute import: stores 125 deduplicated EXIF-stripped images + 21 questions.
+	executed := decode[generated.QuestionImportExecuteResponse](t, it.uploadQuestionImport(
+		t, http.StatusOK, c.teacher.token, executePath, "10 MATH.zip", examViewZip,
+		map[string]string{"format": "blackboard"},
+	))
+	if executed.CreatedCount != 21 || executed.FailedCount != 0 || executed.SkippedCount != 0 {
+		t.Fatalf("execute counts = created:%d skipped:%d failed:%d, want 21/0/0",
+			executed.CreatedCount, executed.SkippedCount, executed.FailedCount)
+	}
+	if executed.ImportedMediaCount == nil || *executed.ImportedMediaCount != 125 {
+		t.Fatalf("imported_media_count = %v, want 125", executed.ImportedMediaCount)
+	}
+	if err := it.pool.QueryRow(t.Context(), "SELECT COUNT(*) FROM course_media WHERE course_id = $1", c.course.Id).Scan(&dbMedia); err != nil {
+		t.Fatalf("count course_media after execute: %v", err)
+	}
+	if dbMedia != 125 {
+		t.Fatalf("course_media rows = %d, want 125 (deduplicated)", dbMedia)
+	}
+
+	// 3. Inspect persisted questions: prompt and all 5 options contain canonical /api/v1/course-media/<uuid>.jpg.
+	list := decode[generated.QuestionList](t, it.expect(t, http.StatusOK, call{
+		method: http.MethodGet,
+		path:   coursePath(c.course.Id, "questions") + "?limit=50",
+		token:  c.teacher.token,
+	}))
+	if list.Total != 21 {
+		t.Fatalf("persisted question count = %d, want 21", list.Total)
+	}
+
+	mediaURLRe := regexp.MustCompile(`/api/v1/course-media/[0-9a-f-]{36}\.jpg`)
+	var sampleMediaURLs []string
+	for _, q := range list.Items {
+		if strings.Contains(q.Prompt, "@X@EmbeddedFile") || strings.Contains(q.Prompt, "evil.svg") {
+			t.Fatalf("question prompt retained raw/unsafe ref: %s", q.Prompt)
+		}
+		promptURL := mediaURLRe.FindString(q.Prompt)
+		if promptURL == "" {
+			t.Fatalf("question prompt missing canonical course-media URL: %s", q.Prompt)
+		}
+		if len(sampleMediaURLs) < 2 {
+			sampleMediaURLs = append(sampleMediaURLs, promptURL)
+		}
+		if q.Payload.Options == nil || len(*q.Payload.Options) != 5 {
+			t.Fatalf("question options = %v, want 5", q.Payload.Options)
+		}
+		for _, opt := range *q.Payload.Options {
+			optURL := mediaURLRe.FindString(opt.Text)
+			if optURL == "" {
+				t.Fatalf("option missing canonical course-media URL: %q", opt.Text)
+			}
+			if len(sampleMediaURLs) < 4 {
+				sampleMediaURLs = append(sampleMediaURLs, optURL)
+			}
+		}
+	}
+
+	// 4. Enrolled student can fetch imported prompt & option images, EXIF is 0% remaining,
+	//    while outsiders are denied (403) and anonymous callers receive 404.
+	for _, urlPath := range sampleMediaURLs {
+		studentRes := it.expect(t, http.StatusOK, call{
+			method: http.MethodGet,
+			path:   urlPath,
+			token:  c.student.token,
+		})
+		if ct := studentRes.header.Get("Content-Type"); ct != "image/jpeg" {
+			t.Errorf("GET %s Content-Type = %q, want image/jpeg", urlPath, ct)
+		}
+		if bytes.Contains(studentRes.body, []byte(exifSecret)) {
+			t.Errorf("GET %s still contains EXIF secret marker!", urlPath)
+		}
+		cfg, format, err := image.DecodeConfig(bytes.NewReader(studentRes.body))
+		if err != nil || format != "jpeg" || cfg.Width != 20 || cfg.Height != 14 {
+			t.Errorf("GET %s decoded config = %dx%d %q (err=%v), want 20x14 jpeg", urlPath, cfg.Width, cfg.Height, format, err)
+		}
+		it.expect(t, http.StatusForbidden, call{
+			method: http.MethodGet,
+			path:   urlPath,
+			token:  other.student.token,
+		})
+		it.expect(t, http.StatusNotFound, call{
+			method: http.MethodGet,
+			path:   urlPath,
+		})
+	}
+
+	// 5. Security rejections through HTTP endpoint: traversal -> unsafe_zip, >2000 entries -> zip_too_many_entries.
+	traversalZip := buildIntegrationZip(t, map[string][]byte{
+		"../escape.dat": []byte("MC\tQ\tA\tcorrect\tB\tincorrect\n"),
+	})
+	wantCode(t, it.uploadQuestionImport(t, http.StatusBadRequest, c.teacher.token, previewPath, "bad.zip", traversalZip,
+		map[string]string{"format": "blackboard"}), qformat.ErrCodeUnsafeZip)
+
+	tooMany := make(map[string][]byte, 2002)
+	tooMany["res00000.dat"] = []byte("MC\tQ\tA\tcorrect\tB\tincorrect\n")
+	for i := range 2001 {
+		tooMany[fmt.Sprintf("d/%04d.txt", i)] = []byte("x")
+	}
+	wantCode(t, it.uploadQuestionImport(t, http.StatusBadRequest, c.teacher.token, previewPath, "many.zip", buildIntegrationZip(t, tooMany),
+		map[string]string{"format": "blackboard"}), qformat.ErrCodeZipTooManyEntries)
 }

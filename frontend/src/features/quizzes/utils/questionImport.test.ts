@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   acceptForImportFormat,
+  correctOptionIdSet,
   fallbackExportFilename,
   formatExampleSnippet,
   formatSupportsFileCategories,
@@ -58,5 +59,51 @@ describe('questionImport helpers', () => {
     assert.ok(formatExampleSnippet('elgo_xml').includes('<elgoquiz'))
     assert.equal(fallbackExportFilename('xhtml', true), 'question-bank-answer-key.xhtml')
     assert.equal(fallbackExportFilename('xhtml', false), 'question-bank.xhtml')
+  })
+
+  it('extracts correct option IDs for mcq, multi_select, and non-choice kinds', () => {
+    const base = {
+      id: 'q1',
+      course_id: 'c1',
+      prompt: '<p>Prompt</p>',
+      default_points: 1,
+      tags: [],
+      created_by: 'u1',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    }
+    const mcq = correctOptionIdSet({
+      ...base,
+      kind: 'mcq',
+      payload: {
+        options: [
+          { id: 'o1', text: '<img src="/api/v1/course-media/01950000-0000-7000-8000-000000000001.jpg">' },
+          { id: 'o2', text: '42' },
+        ],
+        correct_option_id: 'o1',
+      },
+    })
+    assert.deepEqual([...mcq], ['o1'])
+
+    const multi = correctOptionIdSet({
+      ...base,
+      kind: 'multi_select',
+      payload: {
+        options: [
+          { id: 'o1', text: 'A' },
+          { id: 'o2', text: 'B' },
+          { id: 'o3', text: 'C' },
+        ],
+        correct_option_ids: ['o1', 'o3'],
+      },
+    })
+    assert.deepEqual([...multi], ['o1', 'o3'])
+
+    const tf = correctOptionIdSet({
+      ...base,
+      kind: 'true_false',
+      payload: { correct_answer: true },
+    })
+    assert.deepEqual([...tf], [])
   })
 })

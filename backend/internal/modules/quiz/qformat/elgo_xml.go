@@ -207,7 +207,7 @@ func convertXMLQuestion(itemNo int, qType string, q xmlQuestion, category string
 		}
 		var accepted []string
 		for _, a := range q.Accepted {
-			if txt, _ := cleanOptionText(a.value()); txt != "" {
+			if txt, _ := cleanPlainAnswerText(a.value()); txt != "" {
 				accepted = append(accepted, txt)
 			}
 		}
@@ -216,7 +216,7 @@ func convertXMLQuestion(itemNo int, qType string, q xmlQuestion, category string
 			if err == nil && frac <= 0 {
 				continue
 			}
-			if txt, _ := cleanOptionText(a.textValue()); txt != "" {
+			if txt, _ := cleanPlainAnswerText(a.textValue()); txt != "" {
 				accepted = append(accepted, txt)
 			}
 		}
