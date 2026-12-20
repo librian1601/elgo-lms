@@ -4,6 +4,19 @@ import { resetEditMode } from '../editmode/editModeStore.ts'
 
 export type AuthStatus = 'booting' | 'authenticated' | 'unauthenticated'
 
+/**
+ * Stable notice codes passed through auth state and cross-tab broadcasts so
+ * LoginPage renders every session notification in the active interface locale.
+ */
+export const SESSION_NOTICE_CODES = [
+  'session_expired',
+  'session_ended',
+  'password_changed',
+  'account_suspended',
+  'login_disabled',
+] as const
+export type SessionNoticeCode = (typeof SESSION_NOTICE_CODES)[number]
+
 export interface AuthState {
   readonly status: AuthStatus
   readonly accessToken: string | null

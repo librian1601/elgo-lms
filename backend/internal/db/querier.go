@@ -238,6 +238,7 @@ type Querier interface {
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
 	// Usernames cannot contain '@', so at most one row matches.
 	GetUserByLogin(ctx context.Context, login string) (GetUserByLoginRow, error)
+	GetUserPreferredLanguage(ctx context.Context, userID uuid.UUID) (string, error)
 	GetUserProfile(ctx context.Context, userID uuid.UUID) (GetUserProfileRow, error)
 	GradeAttempt(ctx context.Context, arg GradeAttemptParams) (GradeAttemptRow, error)
 	GradeResponse(ctx context.Context, arg GradeResponseParams) (GradeResponseRow, error)

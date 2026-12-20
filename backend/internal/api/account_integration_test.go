@@ -184,6 +184,9 @@ func TestIntegrationAccountProfile(t *testing.T) {
 	admin := it.login(t, it.createAccount(t, "system_admin").Username).access
 	account := it.createAccount(t, "student")
 	student := it.login(t, account.Username).access
+	if meBefore := decode[generated.MeResponse](t, it.expect(t, http.StatusOK, meCall(student))); meBefore.PreferredLanguage != nil {
+		t.Errorf("me before profile save preferred_language = %v, want nil", *meBefore.PreferredLanguage)
+	}
 	before := decode[generated.UserDetail](t, it.expect(t, http.StatusOK,
 		call{method: http.MethodGet, path: userPath(account.ID), token: admin}))
 
@@ -221,7 +224,10 @@ func TestIntegrationAccountProfile(t *testing.T) {
 		len(after.Roles) != 1 || after.Roles[0].RoleSlug != "student" {
 		t.Errorf("an administrator's field changed: %+v", after)
 	}
-	it.expect(t, http.StatusOK, meCall(student))
+	meAfter := decode[generated.MeResponse](t, it.expect(t, http.StatusOK, meCall(student)))
+	if meAfter.PreferredLanguage == nil || *meAfter.PreferredLanguage != generated.SiteLocale("en") {
+		t.Errorf("me after profile save preferred_language = %v, want en", meAfter.PreferredLanguage)
+	}
 	mine := decode[generated.UserDetail](t, it.expect(t, http.StatusOK,
 		call{method: http.MethodGet, path: "/api/v1/account/profile", token: student}))
 	if mine.Profile.City != "Surabaya" || !slices.Equal(mine.Profile.Interests, []string{tag, hobby}) {

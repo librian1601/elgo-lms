@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useI18n } from '../../core/i18n/index.ts'
 import { Button } from './Button.tsx'
 import { cn } from './cn.ts'
 
@@ -12,6 +13,7 @@ export interface DialogProps {
   readonly onClose: () => void
   readonly title: string
   readonly description?: string
+  readonly closeLabel?: string
   readonly size?: DialogSize
   readonly preventClose?: boolean
   /** Off for long forms, where a stray click must not discard the writing. */
@@ -57,12 +59,14 @@ export function Dialog({
   onClose,
   title,
   description,
+  closeLabel,
   size = 'md',
   preventClose = false,
   closeOnBackdrop = true,
   footer,
   children,
 }: DialogProps) {
+  const { t } = useI18n()
   const titleId = useId()
   const descriptionId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -181,7 +185,7 @@ export function Dialog({
             size="sm"
             onClick={onClose}
             disabled={preventClose}
-            aria-label="Close dialog"
+            aria-label={closeLabel ?? t('common.closeDialog')}
             className="shrink-0 px-2"
           >
             <X className="h-4 w-4" aria-hidden="true" />

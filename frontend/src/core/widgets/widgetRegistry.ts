@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import type { ComponentType } from 'react'
+import type { TranslationKey } from '../i18n/index.ts'
 
 export interface WidgetComponentProps {
   readonly widgetId: string
@@ -10,6 +11,7 @@ export interface WidgetComponentProps {
 export interface WidgetDefinition {
   readonly id: string
   readonly title: string
+  readonly titleKey?: TranslationKey
   readonly enabledByDefault: boolean
   readonly order: number
   readonly requiredCapability?: string | readonly string[]

@@ -36,6 +36,9 @@ type Querier interface {
 	AvatarInUse(ctx context.Context, key string) (bool, error)
 	// GetUserProfile returns DefaultProfile for a user who never saved one.
 	GetUserProfile(ctx context.Context, userID uuid.UUID) (UserProfile, error)
+	// GetUserPreferredLanguage returns the saved preferred_language, or empty
+	// string when the user has not saved a profile row yet.
+	GetUserPreferredLanguage(ctx context.Context, userID uuid.UUID) (string, error)
 	SaveUserProfile(ctx context.Context, userID uuid.UUID, profile UserProfile) error
 	ListUserInterests(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// ReplaceUserInterests must run in a transaction.
@@ -465,7 +468,16 @@ func (s *Service) Me(ctx context.Context, userID uuid.UUID) (Profile, error) {
 	if err != nil {
 		return Profile{}, fmt.Errorf("iam.Me: %w", err)
 	}
-	return Profile{User: user, Roles: roles, Capabilities: capabilities}, nil
+	preferredLanguage, err := s.store.GetUserPreferredLanguage(ctx, userID)
+	if err != nil {
+		return Profile{}, fmt.Errorf("iam.Me: %w", err)
+	}
+	return Profile{
+		User:         user,
+		Roles:        roles,
+		Capabilities: capabilities,
+		Details:      UserProfile{PreferredLanguage: preferredLanguage},
+	}, nil
 }
 
 // publish is called only after a successful commit. Failures are logged because

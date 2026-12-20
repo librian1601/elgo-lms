@@ -55,11 +55,12 @@ export function useMyCoursesQuery(params: PageParams) {
   })
 }
 
-export function useCourseQuery(courseId: string) {
+export function useCourseQuery(courseId: string, enabled = true) {
   const viewer = useViewerKey()
   return useQuery({
     queryKey: [...courseKeys.detail(courseId), viewer],
     queryFn: ({ signal }) => api.getCourse(courseId, { signal }),
+    enabled: enabled && courseId !== '',
     retry: false,
   })
 }

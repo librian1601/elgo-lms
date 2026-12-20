@@ -3377,6 +3377,8 @@ export interface components {
             roles: components["schemas"]["RoleAssignment"][];
             /** @description Capability keys granted in the system context. */
             capabilities: string[];
+            /** @description The user's saved interface language preference, omitted when no profile preference has been saved yet. */
+            preferred_language?: components["schemas"]["SiteLocale"];
         };
         UserList: {
             items: components["schemas"]["User"][];

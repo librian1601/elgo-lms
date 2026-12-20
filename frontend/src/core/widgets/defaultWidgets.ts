@@ -18,6 +18,7 @@ export function registerDefaultWidgets(registry: WidgetRegistry = defaultWidgetR
   registry.register({
     id: 'core.profile-quick-actions',
     title: 'Account',
+    titleKey: 'widgets.account',
     enabledByDefault: true,
     order: 10,
     component: ProfileQuickActionsWidget,
@@ -26,6 +27,7 @@ export function registerDefaultWidgets(registry: WidgetRegistry = defaultWidgetR
   registry.register({
     id: 'core.academic-calendar',
     title: 'Academic calendar',
+    titleKey: 'widgets.academicCalendar',
     enabledByDefault: true,
     order: 20,
     component: MiniAcademicCalendarWidget,
@@ -34,6 +36,7 @@ export function registerDefaultWidgets(registry: WidgetRegistry = defaultWidgetR
   registry.register({
     id: 'core.system-status',
     title: 'System status',
+    titleKey: 'widgets.systemStatus',
     enabledByDefault: true,
     order: 30,
     requiredCapability: ['user:read', 'system:manage'],
@@ -43,6 +46,7 @@ export function registerDefaultWidgets(registry: WidgetRegistry = defaultWidgetR
   registry.register({
     id: 'core.upcoming-agenda',
     title: 'Upcoming agenda',
+    titleKey: 'widgets.upcomingAgenda',
     enabledByDefault: true,
     order: 30,
     isVisible: (capabilities) =>

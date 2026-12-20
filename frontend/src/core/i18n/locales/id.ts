@@ -68,6 +68,8 @@ export const idMessages = {
   'common.refresh': 'Muat ulang',
   'common.refreshing': 'Memuat ulang…',
   'common.close': 'Tutup',
+  'common.closeDialog': 'Tutup dialog',
+  'common.logoAlt': 'Logo {name}',
   'common.clearSearch': 'Hapus pencarian',
   'common.updating': 'Memperbarui…',
   'common.previous': 'Sebelumnya',
@@ -158,6 +160,24 @@ export const idMessages = {
   'auth.accessRestrictedBody': 'Akun Anda tidak memiliki izin yang diperlukan untuk melihat bagian ini.',
   'auth.requiredPermission': 'Izin yang diperlukan:',
   'auth.returnToDashboard': 'Kembali ke Dashboard',
+  'auth.sessionExpired': 'Sesi Anda telah kedaluwarsa. Silakan masuk kembali.',
+  'auth.sessionEnded': 'Sesi Anda telah berakhir. Silakan masuk kembali.',
+  'auth.passwordChanged':
+    'Kata sandi Anda telah diperbarui dan seluruh sesi aktif telah dikeluarkan. Silakan masuk dengan kata sandi baru Anda.',
+
+  // Workspace Widgets
+  'widgets.panelTitle': 'Panel ruang kerja',
+  'widgets.closePanel': 'Tutup panel widget',
+  'widgets.account': 'Akun',
+  'widgets.academicCalendar': 'Kalender akademik',
+  'widgets.systemStatus': 'Status sistem',
+  'widgets.upcomingAgenda': 'Agenda mendatang',
+  'widgets.quickActions': 'Aksi cepat',
+  'widgets.openDashboard': 'Buka Dashboard',
+  'widgets.manageUsers': 'Kelola pengguna',
+  'widgets.viewPublicPortal': 'Lihat portal publik',
+  'widgets.refreshStatus': 'Muat ulang status sistem',
+  'widgets.lastCheck': 'Pemeriksaan terakhir',
 
   // Home / Landing
   'home.semesterLabel': 'Semester Ganjil 2026/2027',
@@ -529,7 +549,7 @@ export const idMessages = {
   'admin.general.defaultLocaleHint': 'Pilih satu bahasa untuk seluruh antarmuka aplikasi.',
   'admin.general.defaultLocaleGroupAria': 'Pilih bahasa institusi',
   'admin.general.scopeNotice':
-    'Berlaku global untuk seluruh pengguna (siswa, pengajar, dan administrator) serta halaman publik seperti beranda, katalog kelas, dan halaman masuk. Pengguna tidak dapat mengganti bahasa sendiri.',
+    'Menjadi bahasa bawaan untuk halaman publik (beranda, katalog kelas, dan halaman masuk) serta pengguna yang belum memilih preferensi bahasa di Profil Saya. Ruang kelas yang mengatur bahasa paksa tetap mengutamakan bahasa kelas tersebut.',
   'admin.general.supportedTitle': 'Bahasa yang didukung server',
   'admin.general.supportedHint': 'Daftar bahasa aktif yang dilaporkan oleh layanan konfigurasi situs.',
   'admin.general.directionLtr': 'Kiri ke kanan (LTR)',

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useI18n } from '../../core/i18n/index.ts'
 import { resolveThemeLogoUrl, useTheme } from '../../core/theme/index.ts'
 import { cn } from '../ui/cn.ts'
 
@@ -20,6 +21,7 @@ export function BrandLogo({
   institutionName,
   logoUrl,
 }: BrandLogoProps) {
+  const { t } = useI18n()
   const { theme } = useTheme()
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
 
@@ -34,7 +36,7 @@ export function BrandLogo({
         <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-border bg-surface p-0.5">
           <img
             src={resolvedLogoSrc}
-            alt={`Logo ${displayName}`}
+            alt={t('common.logoAlt', { name: displayName })}
             width={28}
             height={28}
             onError={() => setFailedSrc(resolvedLogoSrc)}

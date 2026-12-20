@@ -58,7 +58,8 @@ export const accountsIdMessages = {
   'userForm.countryNone': 'Pilih negara…',
   'userForm.timezone': 'Zona waktu',
   'userForm.language': 'Bahasa pilihan',
-  'userForm.languageHint': 'Untuk saat ini antarmuka tetap mengikuti bahasa situs.',
+  'userForm.languageHint':
+    'Digunakan sebagai bahasa antarmuka Anda, kecuali ruang kelas memaksa bahasa tertentu.',
   'userForm.description': 'Deskripsi',
   'userForm.descriptionPlaceholder': 'Ceritakan sedikit tentang diri Anda…',
   'userForm.pictureCurrent': 'Foto saat ini',

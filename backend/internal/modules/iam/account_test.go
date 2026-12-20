@@ -275,6 +275,51 @@ func TestProfileChangesMerge(t *testing.T) {
 	}
 }
 
+func TestMeReportsSavedPreferredLanguage(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+
+	before, err := f.service.Me(ctx, f.userID)
+	if err != nil {
+		t.Fatalf("Me before profile save: %v", err)
+	}
+	if before.Details.PreferredLanguage != "" {
+		t.Errorf("Me before save preferred_language = %q, want empty", before.Details.PreferredLanguage)
+	}
+
+	langEn := "en"
+	if _, err = f.service.UpdateAccount(ctx, f.userID, AccountChanges{
+		Profile: ProfileChanges{PreferredLanguage: &langEn},
+	}); err != nil {
+		t.Fatalf("UpdateAccount(en): %v", err)
+	}
+
+	afterEn, err := f.service.Me(ctx, f.userID)
+	if err != nil {
+		t.Fatalf("Me after en save: %v", err)
+	}
+	if afterEn.Details.PreferredLanguage != "en" {
+		t.Errorf("Me after en save preferred_language = %q, want %q", afterEn.Details.PreferredLanguage, "en")
+	}
+
+	langId := "id"
+	if _, err = f.service.UpdateAccount(ctx, f.userID, AccountChanges{
+		Profile: ProfileChanges{PreferredLanguage: &langId},
+	}); err != nil {
+		t.Fatalf("UpdateAccount(id): %v", err)
+	}
+
+	afterId, err := f.service.Me(ctx, f.userID)
+	if err != nil {
+		t.Fatalf("Me after id save: %v", err)
+	}
+	if afterId.Details.PreferredLanguage != "id" {
+		t.Errorf("Me after id save preferred_language = %q, want %q", afterId.Details.PreferredLanguage, "id")
+	}
+}
+
 func TestAvatars(t *testing.T) {
 	t.Parallel()
 

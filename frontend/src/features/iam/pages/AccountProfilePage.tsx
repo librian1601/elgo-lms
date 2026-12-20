@@ -6,7 +6,7 @@ import type { UserDetail } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { buttonClassName } from '../../../components/ui/index.ts'
 import { useAuthStore } from '../../../core/auth/index.ts'
-import { useI18n } from '../../../core/i18n/index.ts'
+import { preloadLocaleDictionary, resolveSiteLocale, useI18n } from '../../../core/i18n/index.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
@@ -34,6 +34,7 @@ const DASHBOARD_ROUTE = '/dashboard'
 interface AccountFormProps {
   readonly user: UserDetail
   readonly initial: UserDraft
+  readonly serverInitial: UserDraft
   readonly breadcrumbs: readonly FormPageCrumb[]
 }
 
@@ -72,7 +73,7 @@ function AccountFacts({ user }: { readonly user: UserDetail }) {
   )
 }
 
-function AccountForm({ user, initial, breadcrumbs }: AccountFormProps) {
+function AccountForm({ user, initial, serverInitial, breadcrumbs }: AccountFormProps) {
   const { t } = useI18n()
   const client = useQueryClient()
   const setCurrentUser = useAuthStore((state) => state.setUser)
@@ -85,16 +86,40 @@ function AccountForm({ user, initial, breadcrumbs }: AccountFormProps) {
     } else if (draft.deleteAvatar && user.avatar_url !== undefined) {
       await deleteAccountAvatarApi()
     }
-    const changes = accountRequest(draft, initial)
-    if (!isEmptyRequest(changes)) {
-      await updateAccountProfileApi(changes)
+    const changes = accountRequest(draft, serverInitial)
+    // When the user explicitly chose the locale matching serverInitial's default
+    // (e.g., choosing 'id' on an English-default site before any profile row exists),
+    // still send preferred_language so the preference is persisted.
+    const nextChanges =
+      changes.preferred_language === undefined && draft.preferredLanguage !== initial.preferredLanguage
+        ? { ...changes, preferred_language: draft.preferredLanguage }
+        : changes
+    let savedDetail: UserDetail | null = null
+    if (!isEmptyRequest(nextChanges)) {
+      savedDetail = await updateAccountProfileApi(nextChanges)
+      await preloadLocaleDictionary(savedDetail.profile.preferred_language).catch(() => undefined)
     }
     void client.invalidateQueries({ queryKey: iamQueryKeys.account() })
     try {
-      // The header shows the new name and picture.
+      // The header shows the new name and picture, and I18nProvider reacts
+      // immediately to preferred_language without a full reload.
       setCurrentUser(await getMeApi())
     } catch {
-      // Non-fatal: the header catches up on the next refresh.
+      // Fallback: reflect the saved preferred_language and name in authStore right away.
+      const current = useAuthStore.getState().user
+      if (current !== null && savedDetail !== null) {
+        setCurrentUser({
+          ...current,
+          first_name: savedDetail.first_name,
+          last_name: savedDetail.last_name,
+          full_name: savedDetail.full_name,
+          email_visibility: savedDetail.email_visibility,
+          avatar_url: savedDetail.avatar_url,
+          avatar_description: savedDetail.avatar_description,
+          updated_at: savedDetail.updated_at,
+          preferred_language: savedDetail.profile.preferred_language,
+        })
+      }
     }
     // Opens the profile again, as saved.
     return ACCOUNT_PROFILE_ROUTE
@@ -147,11 +172,14 @@ function AccountForm({ user, initial, breadcrumbs }: AccountFormProps) {
  * saved back. Later refetches leave the open form alone.
  */
 function AccountEditor() {
-  const { t } = useI18n()
+  const { t, siteSettings } = useI18n()
+  const savedPreferredLanguage = useAuthStore((state) => state.user?.preferred_language)
   const query = useAccountProfileQuery()
-  const [taken, setTaken] = useState<{ readonly user: UserDetail; readonly initial: UserDraft } | null>(
-    null,
-  )
+  const [taken, setTaken] = useState<{
+    readonly user: UserDetail
+    readonly initial: UserDraft
+    readonly serverInitial: UserDraft
+  } | null>(null)
   const title = t('account.profile.title')
   const crumbs: readonly FormPageCrumb[] = [
     { label: t('nav.dashboard'), to: DASHBOARD_ROUTE },
@@ -159,11 +187,23 @@ function AccountEditor() {
   ]
 
   if (taken === null && query.isFetchedAfterMount && !query.isError && query.data !== undefined) {
-    setTaken({ user: query.data, initial: draftOf(query.data) })
+    const serverInitial = draftOf(query.data)
+    const initial: UserDraft =
+      savedPreferredLanguage === undefined
+        ? { ...serverInitial, preferredLanguage: resolveSiteLocale(siteSettings) }
+        : serverInitial
+    setTaken({ user: query.data, initial, serverInitial })
   }
 
   if (taken !== null) {
-    return <AccountForm user={taken.user} initial={taken.initial} breadcrumbs={crumbs} />
+    return (
+      <AccountForm
+        user={taken.user}
+        initial={taken.initial}
+        serverInitial={taken.serverInitial}
+        breadcrumbs={crumbs}
+      />
+    )
   }
 
   return (

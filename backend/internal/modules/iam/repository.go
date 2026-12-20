@@ -154,6 +154,19 @@ func (s queries) GetUserProfile(ctx context.Context, userID uuid.UUID) (UserProf
 	return UserProfile(row), nil
 }
 
+// GetUserPreferredLanguage returns the saved preferred_language, or empty
+// string when the user has no profile row yet.
+func (s queries) GetUserPreferredLanguage(ctx context.Context, userID uuid.UUID) (string, error) {
+	lang, err := s.q.GetUserPreferredLanguage(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", translate("GetUserPreferredLanguage", err)
+	}
+	return lang, nil
+}
+
 func (s queries) SaveUserProfile(ctx context.Context, userID uuid.UUID, p UserProfile) error {
 	return translate("SaveUserProfile", s.q.UpsertUserProfile(ctx, sqlcdb.UpsertUserProfileParams{
 		UserID: userID, City: p.City, Country: p.Country, Timezone: p.Timezone,
