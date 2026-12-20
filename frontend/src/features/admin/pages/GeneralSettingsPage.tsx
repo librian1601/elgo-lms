@@ -1,15 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
-import { Check, Globe, Info, Save } from 'lucide-react'
+import { ArrowRight, Check, Globe, Info, Save } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router'
 import type { SiteLocale, SiteSettings, UpdateSiteSettingsRequest } from '../../../api/types.ts'
-import { Button, StatusIndicator, cn } from '../../../components/ui/index.ts'
-import {
-  LOCALE_DESCRIPTORS,
-  getLocaleDirection,
-  updateSiteSettings,
-  useI18n,
-} from '../../../core/i18n/index.ts'
+import { Button, StatusIndicator, buttonClassName, cn } from '../../../components/ui/index.ts'
+import { updateSiteSettings, useI18n } from '../../../core/i18n/index.ts'
 import { extractProblemError } from '../../iam/utils/formatters.ts'
 
 // The success notice is translated when it renders, so it appears in the
@@ -101,18 +97,16 @@ export function GeneralSettingsPage() {
               aria-describedby="site-locale-scope"
               className="grid grid-cols-1 gap-3 sm:grid-cols-2"
             >
-              {siteSettings.supported_locales.map((code) => {
-                const descriptor = LOCALE_DESCRIPTORS[code]
-                const selected = selectedLocale === code
-                const direction = getLocaleDirection(code)
+              {siteSettings.supported_locales.map((item) => {
+                const selected = selectedLocale === item.code
                 return (
                   <button
-                    key={code}
+                    key={item.code}
                     type="button"
                     role="radio"
                     aria-checked={selected}
                     onClick={() => {
-                      setEditedLocale(code)
+                      setEditedLocale(item.code)
                       setNotice(null)
                     }}
                     className={cn(
@@ -124,15 +118,15 @@ export function GeneralSettingsPage() {
                     )}
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <p className="text-sm font-medium text-foreground" lang={code}>
-                        {descriptor.nativeName}
+                      <p className="text-sm font-medium text-foreground" lang={item.code}>
+                        {item.native_name}
                       </p>
                       <p className="text-xs text-text-muted">
                         <span translate="no" className="font-mono">
-                          {descriptor.code}
+                          {item.code}
                         </span>{' '}
                         ·{' '}
-                        {direction === 'rtl'
+                        {item.dir === 'rtl'
                           ? t('admin.general.directionRtl')
                           : t('admin.general.directionLtr')}
                       </p>
@@ -235,25 +229,23 @@ export function GeneralSettingsPage() {
           </div>
 
           <ul className="divide-y divide-border border-t border-border">
-            {siteSettings.supported_locales.map((code) => {
-              const descriptor = LOCALE_DESCRIPTORS[code]
-              const isActive = siteSettings.default_locale === code
-              const direction = getLocaleDirection(code)
+            {siteSettings.supported_locales.map((item) => {
+              const isActive = siteSettings.default_locale === item.code
               return (
                 <li
-                  key={code}
+                  key={item.code}
                   className="flex items-center justify-between gap-3 py-3 first:pt-3 last:pb-0"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-foreground" lang={code}>
-                      {descriptor.nativeName}
+                    <p className="text-sm font-medium text-foreground" lang={item.code}>
+                      {item.native_name}
                     </p>
                     <p className="text-xs text-text-muted">
                       <span translate="no" className="font-mono">
-                        {descriptor.bcp47}
+                        {item.bcp47}
                       </span>{' '}
                       ·{' '}
-                      {direction === 'rtl'
+                      {item.dir === 'rtl'
                         ? t('admin.general.directionRtl')
                         : t('admin.general.directionLtr')}
                     </p>
@@ -267,6 +259,16 @@ export function GeneralSettingsPage() {
               )
             })}
           </ul>
+
+          <div className="border-t border-border pt-4">
+            <Link
+              to="/admin/languages"
+              className={buttonClassName('secondary', 'sm', 'w-full justify-between')}
+            >
+              <span>{t('admin.general.manageLanguagesLink')}</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         </aside>
       </div>
     </div>

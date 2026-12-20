@@ -369,11 +369,14 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	siteService := site.NewService(site.Dependencies{
 		Store:      siteRepository,
 		Portal:     siteRepository,
+		Languages:  siteRepository,
 		Cache:      site.NewRedisCache(redisClient),
 		Authorizer: checker,
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	iamService.SetLocaleValidator(siteService)
+	courseService.SetLocaleValidator(siteService)
 
 	workerEngine := worker.New(worker.NewRepository(pool), redisClient, logger, worker.Options{
 		Enabled:     cfg.WorkerEnabled,

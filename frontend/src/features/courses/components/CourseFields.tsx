@@ -1,9 +1,10 @@
 import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { isSiteLocale } from '../../../api/types.ts'
 import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
 import { Button, Checkbox, Disclosure, Input, Select } from '../../../components/ui/index.ts'
 import type { SelectOption } from '../../../components/ui/index.ts'
-import { useI18n } from '../../../core/i18n/index.ts'
+import { getLocaleDescriptor, useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import type {
   CourseForceLanguage,
@@ -85,7 +86,7 @@ function isCourseLayout(v: string): v is CourseLayout {
 }
 
 function isForceLanguage(v: string): v is CourseForceLanguage {
-  return v === '' || v === 'id' || v === 'en'
+  return v === '' || isSiteLocale(v)
 }
 
 function isGroupMode(v: string): v is CourseGroupMode {
@@ -131,7 +132,7 @@ export function CourseFormBody({
   errors,
   onChange,
 }: CourseFormBodyProps) {
-  const { t, locale } = useI18n()
+  const { t, locale, siteSettings } = useI18n()
   const [openMap, setOpenMap] = useState<OpenMap>(ALL_CLOSED)
 
   const localTimezone = useMemo(() => {
@@ -389,8 +390,19 @@ export function CourseFormBody({
             }}
             options={[
               { value: '', label: t('course.form.forceLanguageNone') },
-              { value: 'id', label: 'Bahasa Indonesia (id)' },
-              { value: 'en', label: 'English (en)' },
+              ...siteSettings.supported_locales.map((item) => ({
+                value: item.code,
+                label: `${item.native_name} (${item.code})`,
+              })),
+              ...(draft.forceLanguage !== '' &&
+              !siteSettings.supported_locales.some((item) => item.code === draft.forceLanguage)
+                ? [
+                    {
+                      value: draft.forceLanguage,
+                      label: `${getLocaleDescriptor(draft.forceLanguage, siteSettings).nativeName} (${draft.forceLanguage})`,
+                    },
+                  ]
+                : []),
             ]}
             hint={t('course.form.forceLanguageHint')}
             error={errors['force_language']}

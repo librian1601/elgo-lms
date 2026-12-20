@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,8 +17,9 @@ import (
 )
 
 const (
-	// CacheKey is the Redis key of the cached settings.
-	CacheKey = "site:settings:v1"
+	// CacheKey is the Redis key of the cached site settings (including active
+	// dynamic language packs metadata).
+	CacheKey = "site:settings:v2"
 	cacheTTL = 5 * time.Minute
 )
 
@@ -31,24 +33,28 @@ type Publisher interface {
 	PublishAsync(ctx context.Context, event eventbus.Event) error
 }
 
-// Dependencies wires a site Service. Cache and Publisher may be nil.
+// Dependencies wires a site Service. Cache, Publisher, Portal, and Languages
+// may be nil (when Languages is nil and Store implements LanguageStore, Store
+// is used automatically).
 type Dependencies struct {
 	Store      Store
 	Cache      Cache
 	Authorizer Authorizer
 	Publisher  Publisher
 	Portal     PortalStore
+	Languages  LanguageStore
 	Logger     *slog.Logger
 }
 
-// Service reads, validates, caches and saves the site settings, and manages the
-// public portal content.
+// Service reads, validates, caches and saves the site settings, public portal
+// content, and dynamic UI language packs.
 type Service struct {
 	store      Store
 	cache      Cache
 	authorizer Authorizer
 	publisher  Publisher
 	portal     PortalStore
+	languages  LanguageStore
 	logger     *slog.Logger
 	now        func() time.Time
 }
@@ -59,12 +65,19 @@ func NewService(deps Dependencies) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	languages := deps.Languages
+	if languages == nil {
+		if ls, ok := deps.Store.(LanguageStore); ok {
+			languages = ls
+		}
+	}
 	return &Service{
 		store:      deps.Store,
 		cache:      deps.Cache,
 		authorizer: deps.Authorizer,
 		publisher:  deps.Publisher,
 		portal:     deps.Portal,
+		languages:  languages,
 		logger:     logger,
 		now:        time.Now,
 	}
@@ -78,16 +91,25 @@ type storedPayload struct {
 	DefaultLocale Locale `json:"default_locale"`
 }
 
-// Get returns the site settings, falling back to Default when none have been
-// saved. Cache failures are logged and never fail the read.
+// Get returns the site settings (including all active dynamic language packs),
+// falling back to Default when none have been saved. Cache failures are logged
+// and never fail the read.
 func (s *Service) Get(ctx context.Context) (Settings, error) {
 	if cached, ok := s.readCache(ctx); ok {
 		return cached, nil
 	}
 
+	supported, err := s.loadSupportedLocales(ctx)
+	if err != nil {
+		return Settings{}, fmt.Errorf("site.Get: %w", err)
+	}
+
 	record, err := s.store.Get(ctx)
 	if errors.Is(err, apperr.ErrNotFound) {
-		settings := Default()
+		settings := Settings{
+			DefaultLocale:    LocaleID,
+			SupportedLocales: supported,
+		}
 		s.writeCache(ctx, settings)
 		return settings, nil
 	}
@@ -95,7 +117,7 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 		return Settings{}, fmt.Errorf("site.Get: %w", err)
 	}
 
-	settings, err := decodeRecord(record)
+	settings, err := decodeRecord(record, supported)
 	if err != nil {
 		return Settings{}, fmt.Errorf("site.Get: %w", err)
 	}
@@ -103,14 +125,23 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 	return settings, nil
 }
 
-// Update requires system:manage in the system context, validates in, saves it,
+// Update requires system:manage in the system context, validates in against all
+// currently active locales (built-in + enabled dynamic packs), saves it,
 // refreshes the cache, and publishes site.settings_updated after the commit.
 func (s *Service) Update(ctx context.Context, actorID uuid.UUID, in Input) (Settings, error) {
 	if err := s.authorizeManage(ctx, actorID); err != nil {
 		return Settings{}, err
 	}
-	if err := Validate(in); err != nil {
-		return Settings{}, err
+	supported, err := s.loadSupportedLocales(ctx)
+	if err != nil {
+		return Settings{}, fmt.Errorf("site.Update: %w", err)
+	}
+	if !hasLocale(supported, in.DefaultLocale) {
+		names := make([]string, len(supported))
+		for i, l := range supported {
+			names[i] = string(l.Code)
+		}
+		return Settings{}, apperr.Invalid("default_locale", "must be one of: "+strings.Join(names, ", "))
 	}
 
 	payload, err := json.Marshal(storedPayload(in))
@@ -123,7 +154,7 @@ func (s *Service) Update(ctx context.Context, actorID uuid.UUID, in Input) (Sett
 	if err != nil {
 		return Settings{}, fmt.Errorf("site.Update: %w", err)
 	}
-	settings, err := decodeRecord(saved)
+	settings, err := decodeRecord(saved, supported)
 	if err != nil {
 		return Settings{}, fmt.Errorf("site.Update: %w", err)
 	}
@@ -145,6 +176,41 @@ func (s *Service) Update(ctx context.Context, actorID uuid.UUID, in Input) (Sett
 	return settings, nil
 }
 
+func (s *Service) loadSupportedLocales(ctx context.Context) ([]SupportedLocale, error) {
+	supported := BuiltinLocales()
+	if s.languages == nil {
+		return supported, nil
+	}
+	enabled, err := s.languages.ListEnabledLanguagePacks(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list enabled language packs: %w", err)
+	}
+	for _, pack := range enabled {
+		if IsBuiltinLocale(pack.Code) {
+			continue
+		}
+		supported = append(supported, SupportedLocale{
+			Code:       pack.Code,
+			Name:       pack.Name,
+			NativeName: pack.NativeName,
+			BCP47:      pack.BCP47,
+			Dir:        pack.Dir,
+			IsBuiltin:  false,
+			Version:    pack.Version,
+		})
+	}
+	return supported, nil
+}
+
+func hasLocale(supported []SupportedLocale, code Locale) bool {
+	for _, item := range supported {
+		if item.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) authorizeManage(ctx context.Context, actorID uuid.UUID) error {
 	allowed, err := s.authorizer.Can(ctx, actorID, CapSystemManage, rbac.ContextSystem, nil)
 	if err != nil {
@@ -156,16 +222,19 @@ func (s *Service) authorizeManage(ctx context.Context, actorID uuid.UUID) error 
 	return nil
 }
 
-// decodeRecord turns a stored row into Settings. A stored locale the server no
-// longer supports falls back to the default, so removing a locale never breaks
-// the public boot endpoint.
-func decodeRecord(record Record) (Settings, error) {
+// decodeRecord turns a stored row into Settings. A stored locale that is no
+// longer enabled falls back to the built-in default, so disabling or removing
+// a locale never breaks the public boot endpoint.
+func decodeRecord(record Record, supported []SupportedLocale) (Settings, error) {
 	var payload storedPayload
 	if err := json.Unmarshal(record.Payload, &payload); err != nil {
 		return Settings{}, fmt.Errorf("decode stored site settings: %w", err)
 	}
-	settings := Default()
-	if payload.DefaultLocale.Supported() {
+	settings := Settings{
+		DefaultLocale:    LocaleID,
+		SupportedLocales: supported,
+	}
+	if hasLocale(supported, payload.DefaultLocale) {
 		settings.DefaultLocale = payload.DefaultLocale
 	}
 	updatedAt := record.UpdatedAt.UTC()
@@ -186,15 +255,19 @@ func (s *Service) readCache(ctx context.Context) (Settings, bool) {
 		return Settings{}, false
 	}
 	// Unusable entries are read through to PostgreSQL; the next write replaces
-	// them. Keys Settings does not name, such as the per-user locale override
-	// flag of entries cached by earlier releases, are ignored.
+	// them.
 	var cached Settings
 	if err = json.Unmarshal(raw, &cached); err != nil {
 		s.logger.WarnContext(ctx, "site cache entry unreadable", slog.Any("error", err))
 		return Settings{}, false
 	}
-	// Written by a binary that supports more locales, during a rolling deploy.
-	if !cached.DefaultLocale.Supported() {
+	if len(cached.SupportedLocales) == 0 {
+		if s.languages != nil {
+			return Settings{}, false
+		}
+		cached.SupportedLocales = BuiltinLocales()
+	}
+	if !cached.HasLocale(cached.DefaultLocale) {
 		return Settings{}, false
 	}
 	return cached, true

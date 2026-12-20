@@ -216,7 +216,7 @@ func (s *Service) plan(p installapi.InstallCompletePayload, logo []byte) (instal
 		}
 	}
 
-	plan := installPlan{locale: string(p.Locale), logo: logo}
+	plan := installPlan{locale: p.Locale, logo: logo}
 	if locales := s.modules.SupportedLocales(); !slices.Contains(locales, plan.locale) {
 		fields["locale"] = "must be one of: " + strings.Join(locales, ", ")
 	}

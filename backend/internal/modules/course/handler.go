@@ -175,7 +175,7 @@ func (h *Handler) CreateCourse(ctx context.Context, request generated.CreateCour
 		CourseFormat:             string(valueOr(body.CourseFormat, "")),
 		HiddenSections:           string(valueOr(body.HiddenSections, "")),
 		CourseLayout:             string(valueOr(body.CourseLayout, "")),
-		ForceLanguage:            string(valueOr(body.ForceLanguage, "")),
+		ForceLanguage:            valueOr(body.ForceLanguage, ""),
 		AnnouncementsCount:       body.AnnouncementsCount,
 		ShowGrades:               body.ShowGrades,
 		ShowActivityDates:        body.ShowActivityDates,
@@ -252,7 +252,7 @@ func (h *Handler) UpdateCourse(ctx context.Context, request generated.UpdateCour
 		changes.CourseLayout = &v
 	}
 	if body.ForceLanguage != nil {
-		v := string(*body.ForceLanguage)
+		v := *body.ForceLanguage
 		changes.ForceLanguage = &v
 	}
 	if body.GroupMode != nil {
@@ -688,7 +688,7 @@ func courseResponse(c Course) generated.Course {
 		CourseFormat:             generated.CourseFormat(c.CourseFormat),
 		HiddenSections:           generated.CourseHiddenSections(c.HiddenSections),
 		CourseLayout:             generated.CourseLayout(c.CourseLayout),
-		ForceLanguage:            generated.CourseForceLanguage(c.ForceLanguage),
+		ForceLanguage:            c.ForceLanguage,
 		AnnouncementsCount:       int(c.AnnouncementsCount),
 		ShowGrades:               c.ShowGrades,
 		ShowActivityDates:        c.ShowActivityDates,

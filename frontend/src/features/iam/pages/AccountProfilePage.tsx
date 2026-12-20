@@ -6,7 +6,12 @@ import type { UserDetail } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { buttonClassName } from '../../../components/ui/index.ts'
 import { useAuthStore } from '../../../core/auth/index.ts'
-import { preloadLocaleDictionary, resolveSiteLocale, useI18n } from '../../../core/i18n/index.ts'
+import {
+  findSupportedLocale,
+  preloadLocaleDictionary,
+  resolveSiteLocale,
+  useI18n,
+} from '../../../core/i18n/index.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
@@ -74,7 +79,7 @@ function AccountFacts({ user }: { readonly user: UserDetail }) {
 }
 
 function AccountForm({ user, initial, serverInitial, breadcrumbs }: AccountFormProps) {
-  const { t } = useI18n()
+  const { t, siteSettings } = useI18n()
   const client = useQueryClient()
   const setCurrentUser = useAuthStore((state) => state.setUser)
   const [draft, change] = useUserDraft(initial)
@@ -97,7 +102,9 @@ function AccountForm({ user, initial, serverInitial, breadcrumbs }: AccountFormP
     let savedDetail: UserDetail | null = null
     if (!isEmptyRequest(nextChanges)) {
       savedDetail = await updateAccountProfileApi(nextChanges)
-      await preloadLocaleDictionary(savedDetail.profile.preferred_language).catch(() => undefined)
+      const savedLocale = savedDetail.profile.preferred_language
+      const matched = findSupportedLocale(siteSettings, savedLocale)
+      await preloadLocaleDictionary(savedLocale, matched?.version).catch(() => undefined)
     }
     void client.invalidateQueries({ queryKey: iamQueryKeys.account() })
     try {

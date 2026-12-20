@@ -6,7 +6,7 @@ import { useAuthStore } from '../auth/authStore.ts'
 import { retryUnlessSetupRequired } from '../setup/setupMode.ts'
 import { I18nContext } from './i18nContext.ts'
 import type { I18nContextValue } from './i18nContext.ts'
-import { resolveEffectiveLocale } from './localeResolver.ts'
+import { findSupportedLocale, resolveEffectiveLocale } from './localeResolver.ts'
 import { fetchSiteSettings, siteSettingsQueryKey } from './siteApi.ts'
 import {
   DEFAULT_SITE_SETTINGS,
@@ -67,8 +67,9 @@ export function I18nProvider({ children }: I18nProviderProps) {
     userPreferredLanguage,
     siteSettings,
   })
-  const dir = getLocaleDirection(locale)
-  const { t, formatDate, formatNumber } = useTranslator(locale)
+  const activeLocaleMeta = findSupportedLocale(siteSettings, locale)
+  const dir = getLocaleDirection(locale, siteSettings)
+  const { t, formatDate, formatNumber } = useTranslator(locale, activeLocaleMeta)
 
   useEffect(() => {
     if (typeof document === 'undefined') {
@@ -85,10 +86,10 @@ export function I18nProvider({ children }: I18nProviderProps) {
         userPreferredLanguage,
         siteSettings: savedSettings,
       })
-      // Load the English dictionary first, so every string switches in the
-      // same render. If the chunk fails, the locale still switches and t()
-      // falls back to Indonesian until useTranslator loads it.
-      await preloadLocaleDictionary(nextLocale).catch(() => undefined)
+      const nextMeta = findSupportedLocale(savedSettings, nextLocale)
+      // Load the target dictionary first, so every string switches in the
+      // same render. If loading fails, t() falls back safely to Indonesian.
+      await preloadLocaleDictionary(nextLocale, nextMeta?.version).catch(() => undefined)
       // A GET started before the save must not land afterwards and bring the
       // old locale back. The query data also refreshes the localStorage cache.
       await queryClient.cancelQueries({ queryKey: siteSettingsQueryKey })

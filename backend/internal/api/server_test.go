@@ -107,8 +107,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// 172 before the 1 protected operation of M6C-05: admin live cluster status.
 	// 181 before the 4 protected operations of quiz authoring: start and
 	// discard a preview, repaginate, and attempt stats.
-	if protected != 185 {
-		t.Errorf("protected routes = %d, want 185", protected)
+	// 185 before the 4 protected operations of dynamic language packs: list,
+	// upsert, patch, and delete under /api/v1/admin/languages (bundle is optional).
+	if protected != 189 {
+		t.Errorf("protected routes = %d, want 189", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {
