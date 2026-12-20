@@ -249,10 +249,9 @@ func (s *seeder) quiz(ctx context.Context, w *world, sectionID uuid.UUID) error 
 
 	var request generated.SetQuizQuestionsRequest
 	for _, spec := range w.Questions {
-		request.Questions = append(request.Questions, struct {
-			Points     *float64  `json:"points,omitempty"`
-			QuestionId uuid.UUID `json:"question_id"`
-		}{Points: ptr(spec.Points), QuestionId: spec.ID})
+		request.Questions = append(request.Questions, generated.QuizSlotInput{
+			Points: ptr(spec.Points), QuestionId: ptr(spec.ID),
+		})
 	}
 	if err = s.call(ctx, http.MethodPut, "/api/v1/quizzes/"+quiz.Id.String()+"/questions", s.admin, request, nil); err != nil {
 		return fmt.Errorf("set quiz questions: %w", err)

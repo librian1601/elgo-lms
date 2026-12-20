@@ -256,6 +256,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Activities: NewQuizActivities(activityService),
 		Courses:    NewQuizCourses(courseRepo),
 		Enrolments: NewEnrolments(courseRepo),
+		Groups:     courseGroups,
 		Directory:  NewQuizDirectory(service),
 		Authorizer: checker,
 		Publisher:  bus,

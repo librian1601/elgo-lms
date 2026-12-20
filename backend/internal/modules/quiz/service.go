@@ -41,6 +41,9 @@ type Querier interface {
 	ListQuestionCategoriesWithCounts(ctx context.Context, courseID uuid.UUID) ([]QuestionCategory, error)
 	GetQuestionCategory(ctx context.Context, courseID, id uuid.UUID) (QuestionCategory, error)
 	LockQuestionCategoryForUpdate(ctx context.Context, courseID, id uuid.UUID) (QuestionCategory, error)
+	// LockQuestionCategoryForShare keeps a category from being deleted until
+	// commit.
+	LockQuestionCategoryForShare(ctx context.Context, courseID, id uuid.UUID) (QuestionCategory, error)
 	UpdateQuestionCategory(ctx context.Context, category QuestionCategory) (QuestionCategory, error)
 	ListQuestionCategoryAncestorIDs(ctx context.Context, courseID, startID uuid.UUID) ([]uuid.UUID, error)
 	GetQuestionCategorySubtreeHeight(ctx context.Context, courseID, rootID uuid.UUID) (int32, error)
@@ -60,13 +63,33 @@ type Querier interface {
 	UpdateQuiz(ctx context.Context, settings Settings) (Settings, error)
 	ListQuizQuestions(ctx context.Context, quizID uuid.UUID) ([]QuizQuestion, error)
 	ReplaceQuizQuestions(ctx context.Context, quizID uuid.UUID, listed []QuizQuestion) error
+	// RepaginateQuizQuestions puts perPage slots on each page, or all on page 1
+	// for 0.
+	RepaginateQuizQuestions(ctx context.Context, quizID uuid.UUID, perPage int32) error
+	// QuizHasAttempts counts real attempts only, not previews.
 	QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error)
+	// QuizzesUsingQuestionCategories lists live and deleted quizzes with a
+	// random slot drawing from one of the categories.
+	QuizzesUsingQuestionCategories(ctx context.Context, categoryIDs []uuid.UUID) ([]uuid.UUID, error)
+	// ListLiveQuestionIDsInCategories is the pool of a random slot: the live
+	// questions of the course in the categories, but for exclude.
+	ListLiveQuestionIDsInCategories(ctx context.Context, courseID uuid.UUID, categoryIDs, exclude []uuid.UUID) ([]uuid.UUID, error)
 
 	// LockAttemptSlot serializes the starts of one user in one quiz until commit.
 	LockAttemptSlot(ctx context.Context, quizID, userID uuid.UUID) error
 	GetOpenAttempt(ctx context.Context, quizID, userID uuid.UUID) (Attempt, error)
-	// LastAttemptNumber is 0 before the first attempt.
+	// LastAttemptNumber is 0 before the first attempt. Previews and real
+	// attempts share the numbers.
 	LastAttemptNumber(ctx context.Context, quizID, userID uuid.UUID) (int32, error)
+	// CountUserAttempts counts real attempts only.
+	CountUserAttempts(ctx context.Context, quizID, userID uuid.UUID) (int32, error)
+	// GetLatestPreviewAttempt is apperr.ErrNotFound without a preview.
+	GetLatestPreviewAttempt(ctx context.Context, quizID, userID uuid.UUID) (Attempt, error)
+	// DeleteUserPreviewAttempts removes a user's previews of a quiz, only the
+	// closed ones for closedOnly.
+	DeleteUserPreviewAttempts(ctx context.Context, quizID, userID uuid.UUID, closedOnly bool) (int64, error)
+	// DeleteQuizPreviewAttempts removes every preview of a quiz.
+	DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID) error
 	CreateAttempt(ctx context.Context, attempt Attempt) (Attempt, error)
 	GetAttempt(ctx context.Context, id uuid.UUID) (Attempt, error)
 	// LockAttemptForShare lets answers be saved in parallel, but not while the
@@ -80,9 +103,11 @@ type Querier interface {
 	// OpenAttemptIDs lists the open attempts of the quiz among ids, or all of
 	// them for empty ids.
 	OpenAttemptIDs(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
+	// ListUserAttempts, ListQuizAttempts, QuizAttemptStats, ListAllQuizAttempts
+	// and OpenAttemptIDs leave previews out.
 	ListUserAttempts(ctx context.Context, quizID, userID uuid.UUID) ([]Attempt, error)
-	// ListQuizAttempts returns every status when status is empty.
-	ListQuizAttempts(ctx context.Context, quizID uuid.UUID, status string, page Page) ([]Attempt, int64, error)
+	ListQuizAttempts(ctx context.Context, quizID uuid.UUID, filter AttemptFilter, page Page) ([]Attempt, int64, error)
+	QuizAttemptStats(ctx context.Context, quizID uuid.UUID, scaleMax float64, filter AttemptFilter) (AttemptStats, error)
 	ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]Attempt, error)
 	ListAttemptResponseStats(ctx context.Context, attemptIDs []uuid.UUID) (map[uuid.UUID]AttemptResponseStat, error)
 	AttemptTimers(ctx context.Context, ids []uuid.UUID) ([]Timer, error)
@@ -137,6 +162,21 @@ type Enrolments interface {
 	ActivelyEnrolled(ctx context.Context, courseID, userID uuid.UUID) (bool, error)
 }
 
+// AttemptFilter narrows a listing of attempts. An empty Status matches every
+// status; OnlyUsers keeps the attempts of UserIDs.
+type AttemptFilter struct {
+	Status    string
+	OnlyUsers bool
+	UserIDs   []uuid.UUID
+}
+
+// Groups answers for the course module about the members of its groups.
+type Groups interface {
+	// ListGroupMemberIDs returns the members of a live group of the course,
+	// apperr.ErrNotFound when the group is not one of it.
+	ListGroupMemberIDs(ctx context.Context, courseID, groupID uuid.UUID) ([]uuid.UUID, error)
+}
+
 // Directory looks users up. Unknown and deleted users are absent from the result.
 type Directory interface {
 	Participants(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Participant, error)
@@ -181,12 +221,14 @@ type CourseMedia interface {
 }
 
 // Dependencies are what a Service works with. Presence and Media are optional
-// (nil in offline/unit fixtures).
+// (nil in offline/unit fixtures); Groups is required to filter attempts by
+// group.
 type Dependencies struct {
 	Store      Store
 	Activities Activities
 	Courses    Courses
 	Enrolments Enrolments
+	Groups     Groups
 	Directory  Directory
 	Authorizer Authorizer
 	Publisher  Publisher
@@ -203,6 +245,7 @@ type Service struct {
 	activities Activities
 	courses    Courses
 	enrolments Enrolments
+	groups     Groups
 	directory  Directory
 	authorizer Authorizer
 	publisher  Publisher
@@ -213,16 +256,17 @@ type Service struct {
 	logger     *slog.Logger
 	now        func() time.Time
 	shuffle    shuffleFunc
+	pick       pickFunc
 }
 
 // NewService creates a Service.
 func NewService(deps Dependencies) *Service {
 	return &Service{
 		store: deps.Store, activities: deps.Activities, courses: deps.Courses,
-		enrolments: deps.Enrolments, directory: deps.Directory, authorizer: deps.Authorizer,
-		publisher: deps.Publisher, signals: deps.Signals, tickets: deps.Tickets,
-		presence: deps.Presence, media: deps.Media, logger: deps.Logger,
-		now: time.Now, shuffle: cryptoShuffle,
+		enrolments: deps.Enrolments, groups: deps.Groups, directory: deps.Directory,
+		authorizer: deps.Authorizer, publisher: deps.Publisher, signals: deps.Signals,
+		tickets: deps.Tickets, presence: deps.Presence, media: deps.Media, logger: deps.Logger,
+		now: time.Now, shuffle: cryptoShuffle, pick: cryptoPick,
 	}
 }
 
@@ -580,21 +624,63 @@ func (s *Service) detail(ctx context.Context, userID uuid.UUID, found Quiz) (Qui
 	if err != nil || !manager {
 		return detail, err
 	}
-	ids := make([]uuid.UUID, len(listed))
-	for i, entry := range listed {
-		ids[i] = entry.QuestionID
-	}
-	questions, err := s.store.QuestionsByID(ctx, ids)
-	if err != nil {
+	if err = s.authorDetail(ctx, userID, found, listed, &detail); err != nil {
 		return QuizDetail{}, err
 	}
+	return detail, nil
+}
+
+// authorDetail adds what holders of quiz:manage see: the slots with their
+// questions or pools, whether the list is locked, and their latest preview.
+func (s *Service) authorDetail(ctx context.Context, userID uuid.UUID, found Quiz, listed []QuizQuestion, detail *QuizDetail) error {
+	locked, err := s.store.QuizHasAttempts(ctx, found.Activity.ID)
+	if err != nil {
+		return err
+	}
+	detail.QuestionsLocked = &locked
+
+	preview, err := s.store.GetLatestPreviewAttempt(ctx, found.Activity.ID, userID)
+	switch {
+	case err == nil:
+		detail.PreviewAttempt = &preview
+	case !errors.Is(err, apperr.ErrNotFound):
+		return err
+	}
+
+	questions, err := s.store.QuestionsByID(ctx, fixedIDs(listed))
+	if err != nil {
+		return err
+	}
+	available, err := availableCounts(ctx, s.store, found.Activity.CourseID, listed)
+	if err != nil {
+		return err
+	}
+	categories := map[uuid.UUID]*QuestionCategory{}
 	detail.Questions = make([]QuizQuestionDetail, 0, len(listed))
 	for _, entry := range listed {
-		if question, ok := questions[entry.QuestionID]; ok {
-			detail.Questions = append(detail.Questions, QuizQuestionDetail{QuizQuestion: entry, Question: question})
+		if entry.SlotType != SlotRandom {
+			if question, ok := questions[entry.QuestionID]; ok {
+				detail.Questions = append(detail.Questions, QuizQuestionDetail{QuizQuestion: entry, Question: &question})
+			}
+			continue
 		}
+		key := entry.pool()
+		category, seen := categories[key.CategoryID]
+		if !seen {
+			loaded, findErr := s.store.GetQuestionCategory(ctx, found.Activity.CourseID, key.CategoryID)
+			switch {
+			case findErr == nil:
+				category = &loaded
+			case !errors.Is(findErr, apperr.ErrNotFound):
+				return findErr
+			}
+			categories[key.CategoryID] = category
+		}
+		detail.Questions = append(detail.Questions, QuizQuestionDetail{
+			QuizQuestion: entry, Category: category, AvailableCount: available[key],
+		})
 	}
-	return detail, nil
+	return nil
 }
 
 // UpdateQuiz changes a quiz. Running attempts keep the deadline, points and
@@ -658,24 +744,16 @@ func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, cha
 	return detail, nil
 }
 
-// SetQuizQuestions replaces the questions of a quiz, in the order given. They
-// must be live questions of the quiz's course, and the quiz must not have been
-// attempted yet: attempts are graded against the list they started with.
+// SetQuizQuestions replaces the slots of a quiz, in the order given: fixed
+// questions, which must be live questions of the quiz's course, and random
+// slots, which draw from a category of the course for each attempt. The bank
+// must hold enough questions for the random slots besides the fixed ones. The
+// quiz must not have real attempts yet, which are graded against the list they
+// started with; previews are removed instead, as the list they showed is gone.
 func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUID, choices []QuestionChoice) (QuizDetail, error) {
-	if len(choices) > maxQuizQuestions {
-		return QuizDetail{}, apperr.Invalid("questions", "at most 500 questions")
-	}
-	ids := make([]uuid.UUID, len(choices))
-	for i, choice := range choices {
-		if slices.Contains(ids[:i], choice.QuestionID) {
-			return QuizDetail{}, apperr.Invalid("questions", "lists a question twice")
-		}
-		if choice.Points != nil {
-			if err := checkPoints("points", *choice.Points); err != nil {
-				return QuizDetail{}, err
-			}
-		}
-		ids[i] = choice.QuestionID
+	choices, err := normalizeChoices(choices)
+	if err != nil {
+		return QuizDetail{}, err
 	}
 	found, err := s.privileged(ctx, actorID, quizID, CapManage)
 	if err != nil {
@@ -683,15 +761,14 @@ func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUI
 	}
 
 	err = s.store.InTx(ctx, func(q Querier) error {
-		if _, txErr := q.LockQuizForUpdate(ctx, quizID); txErr != nil {
+		if txErr := lockForEdit(ctx, q, quizID); txErr != nil {
 			return txErr
 		}
-		attempted, txErr := q.QuizHasAttempts(ctx, quizID)
-		if txErr != nil {
-			return txErr
-		}
-		if attempted {
-			return apperr.Conflict(CodeQuizHasAttempts, "the quiz has attempts, its questions can no longer change")
+		ids := make([]uuid.UUID, 0, len(choices))
+		for _, choice := range choices {
+			if choice.SlotType == SlotFixed {
+				ids = append(ids, choice.QuestionID)
+			}
 		}
 		live, txErr := q.LockCourseQuestions(ctx, found.Activity.CourseID, ids)
 		if txErr != nil {
@@ -703,17 +780,30 @@ func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUI
 		}
 		listed := make([]QuizQuestion, len(choices))
 		for i, choice := range choices {
-			question, ok := byID[choice.QuestionID]
-			if !ok {
-				return apperr.Invalid("questions", "question "+choice.QuestionID.String()+
-					" is not in the question bank of this course")
+			entry := QuizQuestion{
+				SlotType: choice.SlotType, Position: int32(i), // #nosec G115 -- at most maxQuizQuestions
+				PageNumber: *choice.PageNumber,
 			}
-			listed[i] = QuizQuestion{
-				QuestionID: question.ID, Position: int32(i), // #nosec G115 -- at most maxQuizQuestions
-				Points: valueOr(choice.Points, question.DefaultPoints),
+			if choice.SlotType == SlotRandom {
+				entry.CategoryID, entry.IncludeSubcategories = choice.CategoryID, choice.IncludeSubcategories
+				entry.Points = valueOr(choice.Points, DefaultPoints)
+			} else {
+				question, ok := byID[choice.QuestionID]
+				if !ok {
+					return apperr.Invalid("questions", "question "+choice.QuestionID.String()+
+						" is not in the question bank of this course")
+				}
+				entry.QuestionID, entry.Points = question.ID, valueOr(choice.Points, question.DefaultPoints)
 			}
+			listed[i] = entry
 		}
-		return q.ReplaceQuizQuestions(ctx, quizID, listed)
+		if txErr = checkRandomSlots(ctx, q, found.Activity.CourseID, listed); txErr != nil {
+			return txErr
+		}
+		if txErr = q.ReplaceQuizQuestions(ctx, quizID, listed); txErr != nil {
+			return txErr
+		}
+		return q.DeleteQuizPreviewAttempts(ctx, quizID)
 	})
 	if err != nil {
 		return QuizDetail{}, fmt.Errorf("quiz.SetQuizQuestions: %w", err)
@@ -724,6 +814,51 @@ func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUI
 		return QuizDetail{}, fmt.Errorf("quiz.SetQuizQuestions: %w", err)
 	}
 	return detail, nil
+}
+
+// RepaginateQuiz puts perPage slots on each page of a quiz, in its order, or
+// every slot on page 1 for 0. Like SetQuizQuestions, it is refused once the
+// quiz has real attempts, and removes the previews.
+func (s *Service) RepaginateQuiz(ctx context.Context, actorID, quizID uuid.UUID, perPage int) (QuizDetail, error) {
+	if perPage < 0 || perPage > MaxQuestionsPerPage {
+		return QuizDetail{}, apperr.Invalid("questions_per_page", "must be between 0 and 50")
+	}
+	found, err := s.privileged(ctx, actorID, quizID, CapManage)
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.RepaginateQuiz: %w", err)
+	}
+	err = s.store.InTx(ctx, func(q Querier) error {
+		if txErr := lockForEdit(ctx, q, quizID); txErr != nil {
+			return txErr
+		}
+		if txErr := q.RepaginateQuizQuestions(ctx, quizID, int32(perPage)); txErr != nil { // #nosec G115 -- range checked above
+			return txErr
+		}
+		return q.DeleteQuizPreviewAttempts(ctx, quizID)
+	})
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.RepaginateQuiz: %w", err)
+	}
+	detail, err := s.detail(ctx, actorID, found)
+	if err != nil {
+		return QuizDetail{}, fmt.Errorf("quiz.RepaginateQuiz: %w", err)
+	}
+	return detail, nil
+}
+
+// lockForEdit locks a quiz to change its slots, which real attempts forbid.
+func lockForEdit(ctx context.Context, q Querier, quizID uuid.UUID) error {
+	if _, err := q.LockQuizForUpdate(ctx, quizID); err != nil {
+		return err
+	}
+	attempted, err := q.QuizHasAttempts(ctx, quizID)
+	if err != nil {
+		return err
+	}
+	if attempted {
+		return apperr.Conflict(CodeQuizHasAttempts, "the quiz has attempts, its questions can no longer change")
+	}
+	return nil
 }
 
 // ---- helpers ----

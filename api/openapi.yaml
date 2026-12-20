@@ -4509,10 +4509,16 @@ paths:
       summary: Replace the questions of a quiz
       description: >-
         Requires `quiz:manage` on the activity. The list replaces the old one
-        in one transaction, in the order given. Every question must belong to
-        the course of the quiz and not be deleted. 409 with code
-        `quiz_has_attempts` once anyone has started the quiz, and
-        `question_removed` if a question disappeared while saving.
+        in one transaction, in the order given. A `fixed` slot names a
+        question, which must belong to the course of the quiz and not be
+        deleted. A `random` slot names a question category of the course, and
+        every attempt draws one live question from it (and its subcategories
+        with `random_include_subcategories`) that no other slot of the attempt
+        has. 409 with code `random_questions_insufficient` when the bank does
+        not hold enough questions for the random slots besides the fixed
+        ones, `quiz_has_attempts` once a participant has started the quiz,
+        and `question_removed` if a question disappeared while saving. Teacher
+        previews never lock the list; saving removes them.
       security:
         - bearerAuth: []
       requestBody:
@@ -4555,13 +4561,15 @@ paths:
       operationId: listQuizAttempts
       summary: List the attempts of a quiz
       description: >-
-        Requires `quiz:grade` on the activity. Oldest first. Filter with
-        `status=grading` for the attempts whose essays wait for a grade.
+        Requires `quiz:grade` on the activity. Oldest first; teacher previews
+        are never listed. Filter with `status=grading` for the attempts whose
+        essays wait for a grade.
       security:
         - bearerAuth: []
       parameters:
         - $ref: "#/components/parameters/PageLimit"
         - $ref: "#/components/parameters/PageOffset"
+        - $ref: "#/components/parameters/GroupFilter"
         - name: status
           in: query
           required: false
@@ -4593,9 +4601,11 @@ paths:
         Requires read access to the quiz, `quiz:attempt` on the activity and
         an active enrolment in the course. Returns the caller's open attempt
         if there is one (200), or starts a new one (201). The server fixes the
-        deadline and the order of questions and options when it starts.
-        409 with code `quiz_not_open`, `quiz_closed`, `no_attempts_left` or
-        `quiz_empty`.
+        deadline, the order of questions and options, and the questions drawn
+        for random slots when it starts. 409 with code `quiz_not_open`,
+        `quiz_closed`, `no_attempts_left`, `quiz_empty`,
+        `random_questions_insufficient` or `preview_in_progress` (the caller's
+        own preview is running).
       security:
         - bearerAuth: []
       responses:
@@ -4666,6 +4676,166 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/attempt-stats:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Quiz attempts
+      operationId: getQuizAttemptStats
+      summary: Sum up the results of a quiz
+      description: >-
+        Requires `quiz:grade` on the activity. Counts the real attempts,
+        previews left out, and the average, highest and lowest score of the
+        graded ones on the scale of the quiz's `max_score`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GroupFilter"
+      responses:
+        "200":
+          description: The results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizAttemptStats"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/preview:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz attempts
+      operationId: startQuizPreview
+      summary: Start or resume my preview of a quiz
+      description: >-
+        Requires `quiz:manage` on the activity; no enrolment is needed, and the
+        quiz may be not open yet or closed already. Returns the caller's
+        running preview (200) or starts a new one (201), which removes their
+        finished previews. A preview is an attempt with `is_preview`: it runs
+        with the time limit but not the closing time, uses up no attempt, and
+        never reaches the gradebook, activity completion, the attempt list or
+        live proctoring. 409 with code `quiz_empty`,
+        `random_questions_insufficient` or `attempt_in_progress` (the
+        caller's own real attempt is running).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The running preview, resumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "201":
+          description: A new preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Attempt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Quiz attempts
+      operationId: discardQuizPreview
+      summary: Discard my previews of a quiz
+      description: >-
+        Requires `quiz:manage` on the activity. Removes the caller's previews
+        of the quiz, a running one included. Removing none is no error.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: The previews are gone
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/repaginate:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quizzes
+      operationId: repaginateQuiz
+      summary: Spread the questions of a quiz over pages
+      description: >-
+        Requires `quiz:manage` on the activity. Puts `questions_per_page`
+        slots on each page in the quiz's order, in one statement, or every
+        slot on page 1 for 0. Attempts already started keep their pages. 409
+        with code `quiz_has_attempts` once a participant has started the quiz.
+        Teacher previews are removed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RepaginateQuizRequest"
+      responses:
+        "200":
+          description: The quiz with its new pages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -12649,8 +12819,10 @@ components:
           description: No attempt can start, or run, past this time.
         max_attempts:
           type: integer
+          description: 0 for unlimited attempts, else the number a participant may make.
         shuffle_questions:
           type: boolean
+          description: Shuffled questions stay on their page.
         shuffle_options:
           type: boolean
         show_results_mode:
@@ -12673,25 +12845,73 @@ components:
           type: string
           format: date-time
 
+    QuizSlotType:
+      type: string
+      description: >-
+        A `fixed` slot asks one bank question; a `random` slot draws one from
+        a category for every attempt.
+      enum:
+        - fixed
+        - random
+      x-enum-varnames:
+        - QuizSlotFixed
+        - QuizSlotRandom
+
+    QuizRandomCategory:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        parent_id:
+          type: string
+          format: uuid
+
     QuizQuestion:
       type: object
       additionalProperties: false
       required:
-        - question_id
+        - slot_type
         - position
+        - page_number
         - points
-        - question
+        - random_include_subcategories
       properties:
+        slot_type:
+          $ref: "#/components/schemas/QuizSlotType"
         question_id:
           type: string
           format: uuid
+          description: For fixed slots.
         position:
           type: integer
+        page_number:
+          type: integer
+          minimum: 1
         points:
           type: number
           format: double
         question:
           $ref: "#/components/schemas/Question"
+        random_category_id:
+          type: string
+          format: uuid
+          description: For random slots.
+        random_include_subcategories:
+          type: boolean
+        random_category:
+          $ref: "#/components/schemas/QuizRandomCategory"
+        available_count:
+          type: integer
+          description: >-
+            For random slots: the live questions the slot can draw from, the
+            quiz's fixed questions left out.
 
     QuizDetail:
       allOf:
@@ -12709,6 +12929,13 @@ components:
               description: For holders of `quiz:manage` only.
               items:
                 $ref: "#/components/schemas/QuizQuestion"
+            questions_locked:
+              type: boolean
+              description: >-
+                For holders of `quiz:manage` only: whether a participant has
+                started the quiz, which fixes its questions and pages.
+            preview_attempt:
+              $ref: "#/components/schemas/AttemptSummary"
 
     CreateQuizRequest:
       type: object
@@ -12742,9 +12969,10 @@ components:
           description: Must not be before `open_at`.
         max_attempts:
           type: integer
-          minimum: 1
+          minimum: 0
           maximum: 100
           default: 1
+          description: 0 for unlimited attempts.
         shuffle_questions:
           type: boolean
           default: false
@@ -12792,8 +13020,9 @@ components:
           nullable: true
         max_attempts:
           type: integer
-          minimum: 1
+          minimum: 0
           maximum: 100
+          description: 0 for unlimited attempts.
         shuffle_questions:
           type: boolean
         shuffle_options:
@@ -12814,18 +13043,92 @@ components:
           type: array
           maxItems: 500
           items:
-            type: object
-            additionalProperties: false
-            required:
-              - question_id
-            properties:
-              question_id:
-                type: string
-                format: uuid
-              points:
-                type: number
-                format: double
-                description: Defaults to the `default_points` of the question.
+            $ref: "#/components/schemas/QuizSlotInput"
+
+    QuizSlotInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        A fixed slot gives `question_id`; a random slot gives `slot_type:
+        random` and `random_category_id` instead.
+      properties:
+        slot_type:
+          $ref: "#/components/schemas/QuizSlotType"
+        question_id:
+          type: string
+          format: uuid
+        random_category_id:
+          type: string
+          format: uuid
+        random_include_subcategories:
+          type: boolean
+          default: false
+        points:
+          type: number
+          format: double
+          description: >-
+            Defaults to the `default_points` of the question, or 1 for a
+            random slot.
+        page_number:
+          type: integer
+          minimum: 1
+          maximum: 500
+          description: >-
+            Defaults to the page of the slot before, or 1. Pages must not
+            decrease along the list; gaps are closed.
+
+    RepaginateQuizRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - questions_per_page
+      properties:
+        questions_per_page:
+          type: integer
+          minimum: 0
+          maximum: 50
+          description: 0 puts every question on page 1.
+
+    QuizAttemptStats:
+      type: object
+      additionalProperties: false
+      required:
+        - finished_participants
+        - finished_attempts
+        - in_progress_attempts
+        - grading_attempts
+        - graded_attempts
+        - average_score
+        - highest_score
+        - lowest_score
+        - max_score
+      properties:
+        finished_participants:
+          type: integer
+          description: Participants with a submitted attempt.
+        finished_attempts:
+          type: integer
+        in_progress_attempts:
+          type: integer
+        grading_attempts:
+          type: integer
+          description: Attempts whose essays wait for a grade.
+        graded_attempts:
+          type: integer
+        average_score:
+          type: number
+          format: double
+          description: Over the graded attempts; 0 while there is none.
+        highest_score:
+          type: number
+          format: double
+        lowest_score:
+          type: number
+          format: double
+        max_score:
+          type: number
+          format: double
+          description: The scale of the scores, the quiz's `max_score`.
 
     AttemptStatus:
       type: string
@@ -12904,6 +13207,9 @@ components:
         graded_at:
           type: string
           format: date-time
+        is_preview:
+          type: boolean
+          description: A teacher's preview, which no gradebook or result list sees.
 
     AttemptQuestion:
       type: object
@@ -12934,6 +13240,12 @@ components:
           type: string
         answer_key:
           $ref: "#/components/schemas/QuestionPayload"
+        page_number:
+          type: integer
+          minimum: 1
+          description: >-
+            The page the question is shown on. Always sent; attempts started
+            before pages are on page 1.
 
     AnswerPayload:
       type: object

@@ -1,6 +1,6 @@
 package api
 
-// CourseGroups gives the forum, gradebook, attendance and assignment modules
+// CourseGroups gives the forum, gradebook, attendance, assignment and quiz modules
 // what they need to know about course groups, so that none of them reads the
 // tables of the course module.
 
@@ -16,6 +16,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 )
 
@@ -37,6 +38,7 @@ var (
 	_ gradebook.Groups  = CourseGroups{}
 	_ attendance.Groups = CourseGroups{}
 	_ assignment.Groups = CourseGroups{}
+	_ quiz.Groups       = CourseGroups{}
 )
 
 // NewCourseGroups creates a CourseGroups.

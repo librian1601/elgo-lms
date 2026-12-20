@@ -58,3 +58,26 @@ export function attemptReviewRoute(courseId: string, quizId: string, attemptId: 
 export function proctorQuizRoute(courseId: string, quizId: string): string {
   return `${courseRoute(courseId)}/quizzes/${encodeURIComponent(quizId)}/proctor`
 }
+
+/** The tabs of a quiz's page; `quiz` is the default and has no parameter. */
+export type QuizTab = 'quiz' | 'settings' | 'questions' | 'results'
+
+export const QUIZ_TABS: readonly QuizTab[] = ['quiz', 'settings', 'questions', 'results']
+
+export function isQuizTab(value: string | null): value is QuizTab {
+  return QUIZ_TABS.some((tab) => tab === value)
+}
+
+/** A quiz's page, opened on one of its tabs. */
+export function quizTabRoute(courseId: string, quizId: string, tab: QuizTab = 'quiz'): string {
+  const path = `${courseRoute(courseId)}/activities/${encodeURIComponent(quizId)}`
+  return tab === 'quiz' ? path : `${path}?tab=${tab}`
+}
+
+/** The query parameter that makes a new question join a quiz once it is saved. */
+export const RETURN_TO_QUIZ_PARAM = 'returnToQuiz'
+
+/** Writes a new bank question that is added to the quiz when saved. */
+export function newQuestionForQuizRoute(courseId: string, quizId: string): string {
+  return `${courseRoute(courseId)}/questions/new?${RETURN_TO_QUIZ_PARAM}=${encodeURIComponent(quizId)}`
+}

@@ -72,7 +72,7 @@ func (q *Queries) BulkMoveQuestions(ctx context.Context, arg BulkMoveQuestionsPa
 
 const claimExpiredAttempt = `-- name: ClaimExpiredAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE status = 'in_progress' AND deadline_at IS NOT NULL AND deadline_at < $1
   AND id <> ALL(COALESCE($2::uuid[], '{}'::uuid[]))
@@ -100,6 +100,7 @@ type ClaimExpiredAttemptRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 // The open attempt whose deadline passed longest ago, skipping those another
@@ -123,6 +124,7 @@ func (q *Queries) ClaimExpiredAttempt(ctx context.Context, arg ClaimExpiredAttem
 		&i.MaxScore,
 		&i.GradedAt,
 		&i.SubmitReason,
+		&i.IsPreview,
 	)
 	return i, err
 }
@@ -137,7 +139,7 @@ SET status = $1,
     updated_at = NOW()
 WHERE id = $6 AND status = 'in_progress'
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 `
 
 type CloseAttemptParams struct {
@@ -163,6 +165,7 @@ type CloseAttemptRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 // Ends an open attempt. score and graded_at stay NULL until every answer is
@@ -191,6 +194,7 @@ func (q *Queries) CloseAttempt(ctx context.Context, arg CloseAttemptParams) (Clo
 		&i.MaxScore,
 		&i.GradedAt,
 		&i.SubmitReason,
+		&i.IsPreview,
 	)
 	return i, err
 }
@@ -267,31 +271,60 @@ const countQuizAttempts = `-- name: CountQuizAttempts :one
 SELECT COUNT(*)
 FROM quiz_attempts
 WHERE quiz_id = $1
+  AND NOT is_preview
   AND ($2::text = '' OR status = $2::text)
+  AND (NOT $3::bool OR user_id = ANY($4::uuid[]))
 `
 
 type CountQuizAttemptsParams struct {
-	QuizID uuid.UUID `json:"quiz_id"`
-	Status string    `json:"status"`
+	QuizID      uuid.UUID   `json:"quiz_id"`
+	Status      string      `json:"status"`
+	FilterUsers bool        `json:"filter_users"`
+	UserIds     []uuid.UUID `json:"user_ids"`
 }
 
 func (q *Queries) CountQuizAttempts(ctx context.Context, arg CountQuizAttemptsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countQuizAttempts, arg.QuizID, arg.Status)
+	row := q.db.QueryRow(ctx, countQuizAttempts,
+		arg.QuizID,
+		arg.Status,
+		arg.FilterUsers,
+		arg.UserIds,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
 }
 
+const countUserAttempts = `-- name: CountUserAttempts :one
+SELECT COUNT(*)::int4 AS attempts
+FROM quiz_attempts
+WHERE quiz_id = $1 AND user_id = $2 AND NOT is_preview
+`
+
+type CountUserAttemptsParams struct {
+	QuizID uuid.UUID `json:"quiz_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+// The real attempts of a user: previews never use one up.
+func (q *Queries) CountUserAttempts(ctx context.Context, arg CountUserAttemptsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countUserAttempts, arg.QuizID, arg.UserID)
+	var attempts int32
+	err := row.Scan(&attempts)
+	return attempts, err
+}
+
 const createAttempt = `-- name: CreateAttempt :one
 INSERT INTO quiz_attempts (
-    id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, question_order, max_score
+    id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, question_order, max_score,
+    is_preview
 )
 VALUES (
     $1, $2, $3, $4, 'in_progress', $5, $6,
-    $7, $8
+    $7, $8, $9
 )
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 `
 
 type CreateAttemptParams struct {
@@ -303,6 +336,7 @@ type CreateAttemptParams struct {
 	DeadlineAt    *time.Time `json:"deadline_at"`
 	QuestionOrder []byte     `json:"question_order"`
 	MaxScore      float64    `json:"max_score"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 type CreateAttemptRow struct {
@@ -319,6 +353,7 @@ type CreateAttemptRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (CreateAttemptRow, error) {
@@ -331,6 +366,7 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (C
 		arg.DeadlineAt,
 		arg.QuestionOrder,
 		arg.MaxScore,
+		arg.IsPreview,
 	)
 	var i CreateAttemptRow
 	err := row.Scan(
@@ -347,6 +383,7 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (C
 		&i.MaxScore,
 		&i.GradedAt,
 		&i.SubmitReason,
+		&i.IsPreview,
 	)
 	return i, err
 }
@@ -602,6 +639,20 @@ func (q *Queries) CreateQuiz(ctx context.Context, arg CreateQuizParams) (CreateQ
 	return i, err
 }
 
+const deleteQuizPreviewAttempts = `-- name: DeleteQuizPreviewAttempts :execrows
+DELETE FROM quiz_attempts
+WHERE quiz_id = $1 AND is_preview
+`
+
+// Every preview of the quiz, once its questions changed.
+func (q *Queries) DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteQuizPreviewAttempts, quizID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteQuizQuestions = `-- name: DeleteQuizQuestions :exec
 DELETE FROM quiz_questions
 WHERE quiz_id = $1
@@ -610,6 +661,27 @@ WHERE quiz_id = $1
 func (q *Queries) DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteQuizQuestions, quizID)
 	return err
+}
+
+const deleteUserPreviewAttempts = `-- name: DeleteUserPreviewAttempts :execrows
+DELETE FROM quiz_attempts
+WHERE quiz_id = $1 AND user_id = $2 AND is_preview
+  AND (NOT $3::bool OR status <> 'in_progress')
+`
+
+type DeleteUserPreviewAttemptsParams struct {
+	QuizID     uuid.UUID `json:"quiz_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	ClosedOnly bool      `json:"closed_only"`
+}
+
+// closed_only keeps a running preview.
+func (q *Queries) DeleteUserPreviewAttempts(ctx context.Context, arg DeleteUserPreviewAttemptsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserPreviewAttempts, arg.QuizID, arg.UserID, arg.ClosedOnly)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const ensureDefaultQuestionCategory = `-- name: EnsureDefaultQuestionCategory :exec
@@ -644,7 +716,7 @@ SET deadline_at = $1::timestamptz,
     updated_at = NOW()
 WHERE id = $2 AND status = 'in_progress'
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 `
 
 type ExtendAttemptDeadlineParams struct {
@@ -666,6 +738,7 @@ type ExtendAttemptDeadlineRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 // Atomically extends the deadline of an active in-progress attempt.
@@ -686,13 +759,14 @@ func (q *Queries) ExtendAttemptDeadline(ctx context.Context, arg ExtendAttemptDe
 		&i.MaxScore,
 		&i.GradedAt,
 		&i.SubmitReason,
+		&i.IsPreview,
 	)
 	return i, err
 }
 
 const getAttempt = `-- name: GetAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE id = $1
 `
@@ -711,6 +785,7 @@ type GetAttemptRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (GetAttemptRow, error) {
@@ -730,6 +805,7 @@ func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (GetAttemptRow, 
 		&i.MaxScore,
 		&i.GradedAt,
 		&i.SubmitReason,
+		&i.IsPreview,
 	)
 	return i, err
 }
@@ -813,9 +889,63 @@ func (q *Queries) GetDefaultQuestionCategory(ctx context.Context, courseID uuid.
 	return i, err
 }
 
+const getLatestPreviewAttempt = `-- name: GetLatestPreviewAttempt :one
+SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
+FROM quiz_attempts
+WHERE quiz_id = $1 AND user_id = $2 AND is_preview
+ORDER BY attempt_number DESC
+LIMIT 1
+`
+
+type GetLatestPreviewAttemptParams struct {
+	QuizID uuid.UUID `json:"quiz_id"`
+	UserID uuid.UUID `json:"user_id"`
+}
+
+type GetLatestPreviewAttemptRow struct {
+	ID            uuid.UUID  `json:"id"`
+	QuizID        uuid.UUID  `json:"quiz_id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Status        string     `json:"status"`
+	StartedAt     time.Time  `json:"started_at"`
+	DeadlineAt    *time.Time `json:"deadline_at"`
+	SubmittedAt   *time.Time `json:"submitted_at"`
+	QuestionOrder []byte     `json:"question_order"`
+	Score         *float64   `json:"score"`
+	MaxScore      float64    `json:"max_score"`
+	GradedAt      *time.Time `json:"graded_at"`
+	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
+}
+
+// Served by idx_quiz_attempts_user_quiz.
+func (q *Queries) GetLatestPreviewAttempt(ctx context.Context, arg GetLatestPreviewAttemptParams) (GetLatestPreviewAttemptRow, error) {
+	row := q.db.QueryRow(ctx, getLatestPreviewAttempt, arg.QuizID, arg.UserID)
+	var i GetLatestPreviewAttemptRow
+	err := row.Scan(
+		&i.ID,
+		&i.QuizID,
+		&i.UserID,
+		&i.AttemptNumber,
+		&i.Status,
+		&i.StartedAt,
+		&i.DeadlineAt,
+		&i.SubmittedAt,
+		&i.QuestionOrder,
+		&i.Score,
+		&i.MaxScore,
+		&i.GradedAt,
+		&i.SubmitReason,
+		&i.IsPreview,
+	)
+	return i, err
+}
+
 const getOpenAttempt = `-- name: GetOpenAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE quiz_id = $1 AND user_id = $2 AND status = 'in_progress'
 `
@@ -839,6 +969,7 @@ type GetOpenAttemptRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 // Served by uq_quiz_attempts_active_user.
@@ -859,6 +990,7 @@ func (q *Queries) GetOpenAttempt(ctx context.Context, arg GetOpenAttemptParams) 
 		&i.MaxScore,
 		&i.GradedAt,
 		&i.SubmitReason,
+		&i.IsPreview,
 	)
 	return i, err
 }
@@ -1096,7 +1228,7 @@ SET status = 'graded',
     updated_at = NOW()
 WHERE id = $3 AND status IN ('grading', 'graded')
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+          question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 `
 
 type GradeAttemptParams struct {
@@ -1119,6 +1251,7 @@ type GradeAttemptRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 func (q *Queries) GradeAttempt(ctx context.Context, arg GradeAttemptParams) (GradeAttemptRow, error) {
@@ -1138,6 +1271,7 @@ func (q *Queries) GradeAttempt(ctx context.Context, arg GradeAttemptParams) (Gra
 		&i.MaxScore,
 		&i.GradedAt,
 		&i.SubmitReason,
+		&i.IsPreview,
 	)
 	return i, err
 }
@@ -1224,21 +1358,34 @@ func (q *Queries) InsertBlankResponses(ctx context.Context, arg InsertBlankRespo
 }
 
 const insertQuizQuestions = `-- name: InsertQuizQuestions :exec
-INSERT INTO quiz_questions (id, quiz_id, question_id, position, points)
-SELECT unnest($1::uuid[]), $2::uuid, unnest($3::uuid[]),
-       unnest($4::int4[]), unnest($5::float8[])
+INSERT INTO quiz_questions (
+    id, quiz_id, question_id, position, points, page_number, slot_type,
+    random_category_id, random_include_subcategories
+)
+SELECT unnest($1::uuid[]), $2::uuid,
+       NULLIF(unnest($3::uuid[]), '00000000-0000-0000-0000-000000000000'::uuid),
+       unnest($4::int4[]), unnest($5::float8[]), unnest($6::int4[]),
+       unnest($7::text[]),
+       NULLIF(unnest($8::uuid[]), '00000000-0000-0000-0000-000000000000'::uuid),
+       unnest($9::bool[])
 `
 
 type InsertQuizQuestionsParams struct {
-	Ids         []uuid.UUID `json:"ids"`
-	QuizID      uuid.UUID   `json:"quiz_id"`
-	QuestionIds []uuid.UUID `json:"question_ids"`
-	Positions   []int32     `json:"positions"`
-	Points      []float64   `json:"points"`
+	Ids                        []uuid.UUID `json:"ids"`
+	QuizID                     uuid.UUID   `json:"quiz_id"`
+	QuestionIds                []uuid.UUID `json:"question_ids"`
+	Positions                  []int32     `json:"positions"`
+	Points                     []float64   `json:"points"`
+	PageNumbers                []int32     `json:"page_numbers"`
+	SlotTypes                  []string    `json:"slot_types"`
+	RandomCategoryIds          []uuid.UUID `json:"random_category_ids"`
+	RandomIncludeSubcategories []bool      `json:"random_include_subcategories"`
 }
 
 // One statement for the whole list. The arrays have equal lengths, and set
-// returning functions in one select list advance in lockstep.
+// returning functions in one select list advance in lockstep. The nil UUID
+// stands for NULL in question_ids (random slots) and random_category_ids
+// (fixed slots).
 func (q *Queries) InsertQuizQuestions(ctx context.Context, arg InsertQuizQuestionsParams) error {
 	_, err := q.db.Exec(ctx, insertQuizQuestions,
 		arg.Ids,
@@ -1246,6 +1393,10 @@ func (q *Queries) InsertQuizQuestions(ctx context.Context, arg InsertQuizQuestio
 		arg.QuestionIds,
 		arg.Positions,
 		arg.Points,
+		arg.PageNumbers,
+		arg.SlotTypes,
+		arg.RandomCategoryIds,
+		arg.RandomIncludeSubcategories,
 	)
 	return err
 }
@@ -1261,7 +1412,7 @@ type LastAttemptNumberParams struct {
 	UserID uuid.UUID `json:"user_id"`
 }
 
-// 0 before the first attempt.
+// 0 before the first attempt. Previews and real attempts share the numbers.
 func (q *Queries) LastAttemptNumber(ctx context.Context, arg LastAttemptNumberParams) (int32, error) {
 	row := q.db.QueryRow(ctx, lastAttemptNumber, arg.QuizID, arg.UserID)
 	var attempt_number int32
@@ -1272,9 +1423,9 @@ func (q *Queries) LastAttemptNumber(ctx context.Context, arg LastAttemptNumberPa
 const listAllQuizAttempts = `-- name: ListAllQuizAttempts :many
 
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
-WHERE quiz_id = $1
+WHERE quiz_id = $1 AND NOT is_preview
 ORDER BY (status = 'in_progress') DESC, started_at DESC, id DESC
 `
 
@@ -1292,10 +1443,12 @@ type ListAllQuizAttemptsRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 // Proctoring ------------------------------------------------------------------
-// Lists every attempt of a quiz for the live proctoring snapshot, active first.
+// Lists every real attempt of a quiz for the live proctoring snapshot, active
+// first. Previews never reach proctoring.
 func (q *Queries) ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]ListAllQuizAttemptsRow, error) {
 	rows, err := q.db.Query(ctx, listAllQuizAttempts, quizID)
 	if err != nil {
@@ -1319,6 +1472,7 @@ func (q *Queries) ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]
 			&i.MaxScore,
 			&i.GradedAt,
 			&i.SubmitReason,
+			&i.IsPreview,
 		); err != nil {
 			return nil, err
 		}
@@ -1371,11 +1525,50 @@ func (q *Queries) ListAttemptResponseStats(ctx context.Context, attemptIds []uui
 	return items, nil
 }
 
+const listLiveQuestionIDsInCategories = `-- name: ListLiveQuestionIDsInCategories :many
+SELECT id
+FROM questions
+WHERE course_id = $1
+  AND deleted_at IS NULL
+  AND category_id = ANY($2::uuid[])
+  AND id <> ALL(COALESCE($3::uuid[], '{}'::uuid[]))
+ORDER BY id
+`
+
+type ListLiveQuestionIDsInCategoriesParams struct {
+	CourseID    uuid.UUID   `json:"course_id"`
+	CategoryIds []uuid.UUID `json:"category_ids"`
+	ExcludeIds  []uuid.UUID `json:"exclude_ids"`
+}
+
+// The pool a random slot draws from: live questions of the course in the
+// categories, but for exclude_ids. Served by questions_course_category_idx.
+func (q *Queries) ListLiveQuestionIDsInCategories(ctx context.Context, arg ListLiveQuestionIDsInCategoriesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listLiveQuestionIDsInCategories, arg.CourseID, arg.CategoryIds, arg.ExcludeIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOpenAttemptIDs = `-- name: ListOpenAttemptIDs :many
 SELECT id
 FROM quiz_attempts
 WHERE quiz_id = $1
   AND status = 'in_progress'
+  AND NOT is_preview
   AND (cardinality($2::uuid[]) = 0 OR id = ANY($2::uuid[]))
 ORDER BY id
 `
@@ -1385,7 +1578,8 @@ type ListOpenAttemptIDsParams struct {
 	Ids    []uuid.UUID `json:"ids"`
 }
 
-// An empty ids lists every open attempt of the quiz.
+// An empty ids lists every open attempt of the quiz. Previews are left to
+// their teachers.
 func (q *Queries) ListOpenAttemptIDs(ctx context.Context, arg ListOpenAttemptIDsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listOpenAttemptIDs, arg.QuizID, arg.Ids)
 	if err != nil {
@@ -1679,19 +1873,23 @@ func (q *Queries) ListQuestions(ctx context.Context, arg ListQuestionsParams) ([
 
 const listQuizAttempts = `-- name: ListQuizAttempts :many
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE quiz_id = $1
+  AND NOT is_preview
   AND ($2::text = '' OR status = $2::text)
+  AND (NOT $3::bool OR user_id = ANY($4::uuid[]))
 ORDER BY started_at, id
-LIMIT $4 OFFSET $3
+LIMIT $6 OFFSET $5
 `
 
 type ListQuizAttemptsParams struct {
-	QuizID     uuid.UUID `json:"quiz_id"`
-	Status     string    `json:"status"`
-	PageOffset int32     `json:"page_offset"`
-	PageLimit  int32     `json:"page_limit"`
+	QuizID      uuid.UUID   `json:"quiz_id"`
+	Status      string      `json:"status"`
+	FilterUsers bool        `json:"filter_users"`
+	UserIds     []uuid.UUID `json:"user_ids"`
+	PageOffset  int32       `json:"page_offset"`
+	PageLimit   int32       `json:"page_limit"`
 }
 
 type ListQuizAttemptsRow struct {
@@ -1708,13 +1906,18 @@ type ListQuizAttemptsRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
-// Oldest first. An empty status lists every attempt.
+// Oldest first, previews left out. An empty status lists every attempt.
+// filter_users keeps the attempts of user_ids, the members of a group the
+// course module named.
 func (q *Queries) ListQuizAttempts(ctx context.Context, arg ListQuizAttemptsParams) ([]ListQuizAttemptsRow, error) {
 	rows, err := q.db.Query(ctx, listQuizAttempts,
 		arg.QuizID,
 		arg.Status,
+		arg.FilterUsers,
+		arg.UserIds,
 		arg.PageOffset,
 		arg.PageLimit,
 	)
@@ -1739,6 +1942,7 @@ func (q *Queries) ListQuizAttempts(ctx context.Context, arg ListQuizAttemptsPara
 			&i.MaxScore,
 			&i.GradedAt,
 			&i.SubmitReason,
+			&i.IsPreview,
 		); err != nil {
 			return nil, err
 		}
@@ -1751,20 +1955,26 @@ func (q *Queries) ListQuizAttempts(ctx context.Context, arg ListQuizAttemptsPara
 }
 
 const listQuizQuestions = `-- name: ListQuizQuestions :many
-SELECT id, quiz_id, question_id, position, points
+SELECT id, quiz_id, question_id, position, points, page_number, slot_type,
+       random_category_id, random_include_subcategories
 FROM quiz_questions
 WHERE quiz_id = $1
 ORDER BY position, id
 `
 
 type ListQuizQuestionsRow struct {
-	ID         uuid.UUID `json:"id"`
-	QuizID     uuid.UUID `json:"quiz_id"`
-	QuestionID uuid.UUID `json:"question_id"`
-	Position   int32     `json:"position"`
-	Points     float64   `json:"points"`
+	ID                         uuid.UUID  `json:"id"`
+	QuizID                     uuid.UUID  `json:"quiz_id"`
+	QuestionID                 *uuid.UUID `json:"question_id"`
+	Position                   int32      `json:"position"`
+	Points                     float64    `json:"points"`
+	PageNumber                 int32      `json:"page_number"`
+	SlotType                   string     `json:"slot_type"`
+	RandomCategoryID           *uuid.UUID `json:"random_category_id"`
+	RandomIncludeSubcategories bool       `json:"random_include_subcategories"`
 }
 
+// Fixed slots name a question; random slots name a category instead.
 func (q *Queries) ListQuizQuestions(ctx context.Context, quizID uuid.UUID) ([]ListQuizQuestionsRow, error) {
 	rows, err := q.db.Query(ctx, listQuizQuestions, quizID)
 	if err != nil {
@@ -1780,6 +1990,10 @@ func (q *Queries) ListQuizQuestions(ctx context.Context, quizID uuid.UUID) ([]Li
 			&i.QuestionID,
 			&i.Position,
 			&i.Points,
+			&i.PageNumber,
+			&i.SlotType,
+			&i.RandomCategoryID,
+			&i.RandomIncludeSubcategories,
 		); err != nil {
 			return nil, err
 		}
@@ -1798,8 +2012,36 @@ WHERE question_id = $1
 `
 
 // Served by idx_quiz_questions_question.
-func (q *Queries) ListQuizzesUsingQuestion(ctx context.Context, questionID uuid.UUID) ([]uuid.UUID, error) {
+func (q *Queries) ListQuizzesUsingQuestion(ctx context.Context, questionID *uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listQuizzesUsingQuestion, questionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var quiz_id uuid.UUID
+		if err := rows.Scan(&quiz_id); err != nil {
+			return nil, err
+		}
+		items = append(items, quiz_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQuizzesUsingQuestionCategories = `-- name: ListQuizzesUsingQuestionCategories :many
+SELECT DISTINCT quiz_id
+FROM quiz_questions
+WHERE random_category_id = ANY($1::uuid[])
+`
+
+// Live and deleted quizzes with a random slot drawing from one of the
+// categories. Served by idx_quiz_questions_random_category.
+func (q *Queries) ListQuizzesUsingQuestionCategories(ctx context.Context, categoryIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listQuizzesUsingQuestionCategories, categoryIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1876,9 +2118,9 @@ func (q *Queries) ListResponses(ctx context.Context, attemptID uuid.UUID) ([]Lis
 
 const listUserAttempts = `-- name: ListUserAttempts :many
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
-WHERE quiz_id = $1 AND user_id = $2
+WHERE quiz_id = $1 AND user_id = $2 AND NOT is_preview
 ORDER BY attempt_number
 `
 
@@ -1901,9 +2143,10 @@ type ListUserAttemptsRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
-// Served by idx_quiz_attempts_user_quiz.
+// Real attempts only. Served by idx_quiz_attempts_user_quiz.
 func (q *Queries) ListUserAttempts(ctx context.Context, arg ListUserAttemptsParams) ([]ListUserAttemptsRow, error) {
 	rows, err := q.db.Query(ctx, listUserAttempts, arg.QuizID, arg.UserID)
 	if err != nil {
@@ -1927,6 +2170,7 @@ func (q *Queries) ListUserAttempts(ctx context.Context, arg ListUserAttemptsPara
 			&i.MaxScore,
 			&i.GradedAt,
 			&i.SubmitReason,
+			&i.IsPreview,
 		); err != nil {
 			return nil, err
 		}
@@ -1940,7 +2184,7 @@ func (q *Queries) ListUserAttempts(ctx context.Context, arg ListUserAttemptsPara
 
 const lockAttemptForShare = `-- name: LockAttemptForShare :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE id = $1
 FOR SHARE
@@ -1960,6 +2204,7 @@ type LockAttemptForShareRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 // Taken by autosave: answers are written in parallel, but never once the
@@ -1981,13 +2226,14 @@ func (q *Queries) LockAttemptForShare(ctx context.Context, id uuid.UUID) (LockAt
 		&i.MaxScore,
 		&i.GradedAt,
 		&i.SubmitReason,
+		&i.IsPreview,
 	)
 	return i, err
 }
 
 const lockAttemptForUpdate = `-- name: LockAttemptForUpdate :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
-       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason
+       question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview
 FROM quiz_attempts
 WHERE id = $1
 FOR NO KEY UPDATE
@@ -2007,6 +2253,7 @@ type LockAttemptForUpdateRow struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 func (q *Queries) LockAttemptForUpdate(ctx context.Context, id uuid.UUID) (LockAttemptForUpdateRow, error) {
@@ -2026,6 +2273,7 @@ func (q *Queries) LockAttemptForUpdate(ctx context.Context, id uuid.UUID) (LockA
 		&i.MaxScore,
 		&i.GradedAt,
 		&i.SubmitReason,
+		&i.IsPreview,
 	)
 	return i, err
 }
@@ -2138,6 +2386,52 @@ func (q *Queries) LockQuestion(ctx context.Context, id uuid.UUID) (LockQuestionR
 		&i.Payload,
 		&i.DefaultPoints,
 		&i.Tags,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockQuestionCategoryForShare = `-- name: LockQuestionCategoryForShare :one
+SELECT id, course_id, parent_id, name, description, position, is_default,
+       created_by, created_at, updated_at
+FROM question_categories
+WHERE id = $1 AND course_id = $2 AND deleted_at IS NULL
+FOR SHARE
+`
+
+type LockQuestionCategoryForShareParams struct {
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+type LockQuestionCategoryForShareRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// Taken by a quiz that adds random slots of the category, so that the
+// category cannot be deleted until it commits.
+func (q *Queries) LockQuestionCategoryForShare(ctx context.Context, arg LockQuestionCategoryForShareParams) (LockQuestionCategoryForShareRow, error) {
+	row := q.db.QueryRow(ctx, lockQuestionCategoryForShare, arg.ID, arg.CourseID)
+	var i LockQuestionCategoryForShareRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.ParentID,
+		&i.Name,
+		&i.Description,
+		&i.Position,
+		&i.IsDefault,
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -2285,11 +2579,73 @@ func (q *Queries) LockQuizForUpdate(ctx context.Context, activityID uuid.UUID) (
 	return i, err
 }
 
-const quizHasAttempts = `-- name: QuizHasAttempts :one
-SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = $1)
+const quizAttemptStats = `-- name: QuizAttemptStats :one
+SELECT
+    COUNT(DISTINCT user_id) FILTER (WHERE status <> 'in_progress')::int4 AS finished_participants,
+    COUNT(*) FILTER (WHERE status <> 'in_progress')::int4 AS finished_attempts,
+    COUNT(*) FILTER (WHERE status = 'in_progress')::int4 AS in_progress_attempts,
+    COUNT(*) FILTER (WHERE status = 'grading')::int4 AS grading_attempts,
+    COUNT(*) FILTER (WHERE status = 'graded' AND score IS NOT NULL)::int4 AS graded_attempts,
+    COALESCE(AVG(score / max_score * $1::float8)
+        FILTER (WHERE status = 'graded' AND score IS NOT NULL), 0)::float8 AS average_score,
+    COALESCE(MAX(score / max_score * $1::float8)
+        FILTER (WHERE status = 'graded' AND score IS NOT NULL), 0)::float8 AS highest_score,
+    COALESCE(MIN(score / max_score * $1::float8)
+        FILTER (WHERE status = 'graded' AND score IS NOT NULL), 0)::float8 AS lowest_score
+FROM quiz_attempts
+WHERE quiz_id = $2
+  AND NOT is_preview
+  AND (NOT $3::bool OR user_id = ANY($4::uuid[]))
 `
 
-// Served by idx_quiz_attempts_quiz_status.
+type QuizAttemptStatsParams struct {
+	ScaleMax    float64     `json:"scale_max"`
+	QuizID      uuid.UUID   `json:"quiz_id"`
+	FilterUsers bool        `json:"filter_users"`
+	UserIds     []uuid.UUID `json:"user_ids"`
+}
+
+type QuizAttemptStatsRow struct {
+	FinishedParticipants int32   `json:"finished_participants"`
+	FinishedAttempts     int32   `json:"finished_attempts"`
+	InProgressAttempts   int32   `json:"in_progress_attempts"`
+	GradingAttempts      int32   `json:"grading_attempts"`
+	GradedAttempts       int32   `json:"graded_attempts"`
+	AverageScore         float64 `json:"average_score"`
+	HighestScore         float64 `json:"highest_score"`
+	LowestScore          float64 `json:"lowest_score"`
+}
+
+// The results of the real attempts of a quiz. Scores are put on the scale of
+// scale_max (the quiz's max_score now), since each attempt kept the one it
+// started with. The averages are 0 while graded_attempts is 0.
+func (q *Queries) QuizAttemptStats(ctx context.Context, arg QuizAttemptStatsParams) (QuizAttemptStatsRow, error) {
+	row := q.db.QueryRow(ctx, quizAttemptStats,
+		arg.ScaleMax,
+		arg.QuizID,
+		arg.FilterUsers,
+		arg.UserIds,
+	)
+	var i QuizAttemptStatsRow
+	err := row.Scan(
+		&i.FinishedParticipants,
+		&i.FinishedAttempts,
+		&i.InProgressAttempts,
+		&i.GradingAttempts,
+		&i.GradedAttempts,
+		&i.AverageScore,
+		&i.HighestScore,
+		&i.LowestScore,
+	)
+	return i, err
+}
+
+const quizHasAttempts = `-- name: QuizHasAttempts :one
+SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = $1 AND NOT is_preview)
+`
+
+// Previews do not count: they never hold back an edit. Served by
+// idx_quiz_attempts_quiz_status.
 func (q *Queries) QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, quizHasAttempts, quizID)
 	var exists bool
@@ -2298,12 +2654,13 @@ func (q *Queries) QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, 
 }
 
 const quizzesHaveAttempts = `-- name: QuizzesHaveAttempts :one
-SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = ANY($1::uuid[]))
+SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = ANY($1::uuid[]) AND NOT is_preview)
 `
 
 // Whether any of the quizzes, deleted ones included, has an attempt. Asked
 // before their section is deleted, which would delete the attempts with it.
 // Served by idx_quiz_attempts_quiz_status.
+// Previews are no student records.
 func (q *Queries) QuizzesHaveAttempts(ctx context.Context, quizIds []uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, quizzesHaveAttempts, quizIds)
 	var exists bool
@@ -2325,6 +2682,35 @@ type ReassignQuestionCategoryQuestionsParams struct {
 
 func (q *Queries) ReassignQuestionCategoryQuestions(ctx context.Context, arg ReassignQuestionCategoryQuestionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, reassignQuestionCategoryQuestions, arg.TargetCategoryID, arg.CourseID, arg.SourceCategoryID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const repaginateQuizQuestions = `-- name: RepaginateQuizQuestions :execrows
+UPDATE quiz_questions AS qq
+SET page_number = t.page_number
+FROM (
+    SELECT slot.id,
+           CASE
+               WHEN $1::int4 = 0 THEN 1
+               ELSE ((ROW_NUMBER() OVER (ORDER BY slot.position, slot.id) - 1) / $1::int4 + 1)::int4
+           END AS page_number
+    FROM quiz_questions AS slot
+    WHERE slot.quiz_id = $2
+) AS t
+WHERE qq.id = t.id
+`
+
+type RepaginateQuizQuestionsParams struct {
+	PerPage int32     `json:"per_page"`
+	QuizID  uuid.UUID `json:"quiz_id"`
+}
+
+// Puts per_page slots on each page in the quiz's order; 0 puts all on page 1.
+func (q *Queries) RepaginateQuizQuestions(ctx context.Context, arg RepaginateQuizQuestionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, repaginateQuizQuestions, arg.PerPage, arg.QuizID)
 	if err != nil {
 		return 0, err
 	}

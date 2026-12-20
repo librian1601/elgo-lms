@@ -574,6 +574,7 @@ type QuizAttempt struct {
 	Metadata      []byte     `json:"metadata"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 type QuizProctorAction struct {
@@ -589,13 +590,17 @@ type QuizProctorAction struct {
 }
 
 type QuizQuestion struct {
-	ID         uuid.UUID `json:"id"`
-	QuizID     uuid.UUID `json:"quiz_id"`
-	QuestionID uuid.UUID `json:"question_id"`
-	Position   int32     `json:"position"`
-	Points     float64   `json:"points"`
-	Metadata   []byte    `json:"metadata"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID                         uuid.UUID  `json:"id"`
+	QuizID                     uuid.UUID  `json:"quiz_id"`
+	QuestionID                 *uuid.UUID `json:"question_id"`
+	Position                   int32      `json:"position"`
+	Points                     float64    `json:"points"`
+	Metadata                   []byte     `json:"metadata"`
+	CreatedAt                  time.Time  `json:"created_at"`
+	PageNumber                 int32      `json:"page_number"`
+	SlotType                   string     `json:"slot_type"`
+	RandomCategoryID           *uuid.UUID `json:"random_category_id"`
+	RandomIncludeSubcategories bool       `json:"random_include_subcategories"`
 }
 
 type QuizResponse struct {

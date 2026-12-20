@@ -261,8 +261,25 @@ func (s *Service) DeleteQuestionCategory(ctx context.Context, actorID, courseID,
 	if err := s.manageBank(ctx, actorID, courseID); err != nil {
 		return fmt.Errorf("quiz.DeleteQuestionCategory: %w", err)
 	}
+	// Random slots of live quizzes draw from the category. Which quizzes are
+	// live is answered by the activity module, outside of the transaction; a
+	// quiz deleted once stays deleted.
+	checked, err := s.store.QuizzesUsingQuestionCategories(ctx, []uuid.UUID{categoryID})
+	if err != nil {
+		return fmt.Errorf("quiz.DeleteQuestionCategory: %w", err)
+	}
+	for _, quizID := range checked {
+		_, findErr := s.activities.Find(ctx, quizID)
+		if findErr == nil {
+			return apperr.Conflict(CodeQuestionCategoryInUse,
+				"a quiz draws random questions from this category, remove those slots first")
+		}
+		if !errors.Is(findErr, apperr.ErrNotFound) {
+			return fmt.Errorf("quiz.DeleteQuestionCategory: %w", findErr)
+		}
+	}
 
-	err := s.store.InTx(ctx, func(q Querier) error {
+	err = s.store.InTx(ctx, func(q Querier) error {
 		if txErr := q.LockQuestionCategoryTree(ctx, courseID); txErr != nil {
 			return txErr
 		}
@@ -272,6 +289,18 @@ func (s *Service) DeleteQuestionCategory(ctx context.Context, actorID, courseID,
 		}
 		if existing.IsDefault {
 			return apperr.Conflict(CodeQuestionCategoryDefault, "the default question category cannot be deleted")
+		}
+		// The row lock keeps quizzes from adding slots of the category until
+		// commit; one added before is caught here.
+		using, txErr := q.QuizzesUsingQuestionCategories(ctx, []uuid.UUID{categoryID})
+		if txErr != nil {
+			return txErr
+		}
+		for _, quizID := range using {
+			if !slices.Contains(checked, quizID) {
+				return apperr.Conflict(CodeQuestionCategoryInUse,
+					"a quiz draws random questions from this category, remove those slots first")
+			}
 		}
 		qCount, txErr := q.CountQuestionCategoryQuestions(ctx, courseID, categoryID)
 		if txErr != nil {
