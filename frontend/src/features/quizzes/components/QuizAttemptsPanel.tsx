@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
@@ -36,21 +37,36 @@ function isFilter(value: string | null): value is AttemptStatus {
 
 type Forcing = { readonly kind: 'one'; readonly attempt: AttemptSummary } | { readonly kind: 'all' }
 
+export interface QuizAttemptsPanelProps {
+  readonly quiz: QuizDetail
+  /** Narrows the list to one course group. */
+  readonly groupId?: string
+  /** More filters, shown beside the status filter. */
+  readonly filters?: ReactNode
+}
+
 /** Everyone's attempts: who is still writing, and whose essays wait. */
-export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
+export function QuizAttemptsPanel({ quiz, groupId, filters }: QuizAttemptsPanelProps) {
   const { t, locale, formatNumber } = useI18n()
   const [params] = useSearchParams()
   const update = useUpdateParams()
   const [page, setPage] = usePageParam()
   const raw = params.get('status')
   const status = isFilter(raw) ? raw : undefined
+  const group = groupId !== undefined ? { group_id: groupId } : {}
   const query = useQuizAttemptsQuery(quiz.id, {
     limit: PAGE_SIZE,
     offset: (page - 1) * PAGE_SIZE,
     ...(status !== undefined ? { status } : {}),
+    ...group,
   })
-  // How many are still open, whatever the filter shows.
-  const running = useQuizAttemptsQuery(quiz.id, { limit: 1, offset: 0, status: 'in_progress' })
+  // How many are still open, whatever the status filter shows.
+  const running = useQuizAttemptsQuery(quiz.id, {
+    limit: 1,
+    offset: 0,
+    status: 'in_progress',
+    ...group,
+  })
   const force = useForceSubmitMutation(quiz.id)
   // The review page comes back here with the same filter and page.
   const returnTo = useReturnToState()
@@ -75,7 +91,7 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
   }
 
   return (
-    <section aria-labelledby="attempts-heading" className="space-y-4 border-t border-border pt-6">
+    <section aria-labelledby="attempts-heading" className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="attempts-heading" className="font-display text-xl font-semibold text-foreground">
@@ -90,11 +106,13 @@ export function QuizAttemptsPanel({ quiz }: { readonly quiz: QuizDetail }) {
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          {openCount > 0 && (
+          {/* Submitting all would reach past the group the list is narrowed to. */}
+          {openCount > 0 && groupId === undefined && (
             <Button variant="ghost-danger" onClick={() => setForcing({ kind: 'all' })}>
               {t('quiz.attempts.forceAll')}
             </Button>
           )}
+          {filters}
           <div className="w-56">
             <Select
               aria-label={t('quiz.attempts.filterAria')}

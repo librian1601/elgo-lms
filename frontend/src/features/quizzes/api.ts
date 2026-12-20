@@ -12,6 +12,7 @@ import {
   isQuestionImportExecuteResponse,
   isQuestionImportPreviewResponse,
   isQuestionList,
+  isQuizAttemptStats,
   isQuizDetail,
   isRealtimeTicket,
   isSaveResponsesResult,
@@ -37,6 +38,7 @@ import type {
   QuestionImportPreviewResponse,
   QuestionKind,
   QuestionList,
+  QuizAttemptStats,
   QuizDetail,
   RealtimeTicket,
   SaveResponsesRequest,
@@ -314,6 +316,29 @@ export function setQuizQuestions(
   return send('PUT', `${quizPath(quizId)}/questions`, isQuizDetail, body)
 }
 
+/** Spreads the quiz's slots over pages of `questionsPerPage`; 0 puts them all on page 1. */
+export function repaginateQuiz(quizId: string, questionsPerPage: number): Promise<QuizDetail> {
+  return send('POST', `${quizPath(quizId)}/repaginate`, isQuizDetail, {
+    questions_per_page: questionsPerPage,
+  })
+}
+
+// Teacher previews
+
+/** Resumes the caller's open preview (200) or starts a new one (201). */
+export function startQuizPreview(quizId: string): Promise<Attempt> {
+  return send('POST', `${quizPath(quizId)}/preview`, isAttempt, undefined, [200, 201])
+}
+
+export async function discardQuizPreview(quizId: string): Promise<void> {
+  await apiRequest<undefined>(`${quizPath(quizId)}/preview`, {
+    method: 'DELETE',
+    auth: true,
+    acceptedStatuses: [204],
+    validate: isEmptyPayload,
+  })
+}
+
 // Attempts, autosave and grading
 
 /** Resumes the caller's open attempt (200) or starts a new one (201). */
@@ -341,6 +366,7 @@ export interface ListAttemptsParams {
   readonly limit: number
   readonly offset: number
   readonly status?: AttemptStatus
+  readonly group_id?: string
 }
 
 export function listQuizAttempts(
@@ -349,6 +375,19 @@ export function listQuizAttempts(
   signal?: AbortSignal,
 ): Promise<AttemptList> {
   return read(`${quizPath(quizId)}/attempts?${pageQuery({ ...params })}`, isAttemptList, signal)
+}
+
+export function getQuizAttemptStats(
+  quizId: string,
+  groupId: string | undefined,
+  signal?: AbortSignal,
+): Promise<QuizAttemptStats> {
+  const qs = pageQuery({ group_id: groupId })
+  return read(
+    `${quizPath(quizId)}/attempt-stats${qs === '' ? '' : `?${qs}`}`,
+    isQuizAttemptStats,
+    signal,
+  )
 }
 
 export function gradeQuizResponse(

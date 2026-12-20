@@ -2,6 +2,7 @@ package quiz
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -12,18 +13,25 @@ import (
 // maxForceSubmit bounds the attempts named in one ForceSubmit.
 const maxForceSubmit = 1000
 
-// ListAttempts returns a page of the attempts of a quiz, oldest first, for a
-// grader.
-func (s *Service) ListAttempts(ctx context.Context, graderID, quizID uuid.UUID, status string, page Page) (AttemptPage, error) {
+// ListAttempts returns a page of the real attempts of a quiz, oldest first,
+// for a grader. groupID keeps the attempts of the members of a group of the
+// course.
+func (s *Service) ListAttempts(ctx context.Context, graderID, quizID uuid.UUID, status string, groupID *uuid.UUID, page Page) (AttemptPage, error) {
 	switch status {
 	case "", StatusInProgress, StatusSubmitted, StatusAutoSubmitted, StatusGrading, StatusGraded:
 	default:
 		return AttemptPage{}, apperr.Invalid("status", "is not an attempt status")
 	}
-	if _, err := s.privileged(ctx, graderID, quizID, CapGrade); err != nil {
+	found, err := s.privileged(ctx, graderID, quizID, CapGrade)
+	if err != nil {
 		return AttemptPage{}, fmt.Errorf("quiz.ListAttempts: %w", err)
 	}
-	attempts, total, err := s.store.ListQuizAttempts(ctx, quizID, status, page)
+	filter, err := s.groupFilter(ctx, found.Activity.CourseID, groupID)
+	if err != nil {
+		return AttemptPage{}, fmt.Errorf("quiz.ListAttempts: %w", err)
+	}
+	filter.Status = status
+	attempts, total, err := s.store.ListQuizAttempts(ctx, quizID, filter, page)
 	if err != nil {
 		return AttemptPage{}, fmt.Errorf("quiz.ListAttempts: %w", err)
 	}
@@ -43,6 +51,42 @@ func (s *Service) ListAttempts(ctx context.Context, graderID, quizID uuid.UUID, 
 		}
 	}
 	return AttemptPage{Items: items, Total: total, Page: page}, nil
+}
+
+// AttemptStats sums up the real attempts of a quiz for a grader, those of the
+// members of a group with groupID.
+func (s *Service) AttemptStats(ctx context.Context, graderID, quizID uuid.UUID, groupID *uuid.UUID) (AttemptStats, error) {
+	found, err := s.privileged(ctx, graderID, quizID, CapGrade)
+	if err != nil {
+		return AttemptStats{}, fmt.Errorf("quiz.AttemptStats: %w", err)
+	}
+	filter, err := s.groupFilter(ctx, found.Activity.CourseID, groupID)
+	if err != nil {
+		return AttemptStats{}, fmt.Errorf("quiz.AttemptStats: %w", err)
+	}
+	stats, err := s.store.QuizAttemptStats(ctx, quizID, found.Settings.MaxScore, filter)
+	if err != nil {
+		return AttemptStats{}, fmt.Errorf("quiz.AttemptStats: %w", err)
+	}
+	return stats, nil
+}
+
+// groupFilter keeps the members of a group of the course; nil keeps everyone.
+func (s *Service) groupFilter(ctx context.Context, courseID uuid.UUID, groupID *uuid.UUID) (AttemptFilter, error) {
+	if groupID == nil {
+		return AttemptFilter{}, nil
+	}
+	if s.groups == nil {
+		return AttemptFilter{}, apperr.Invalid("group_id", "is not a group of this course")
+	}
+	members, err := s.groups.ListGroupMemberIDs(ctx, courseID, *groupID)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return AttemptFilter{}, apperr.Invalid("group_id", "is not a group of this course")
+	}
+	if err != nil {
+		return AttemptFilter{}, err
+	}
+	return AttemptFilter{OnlyUsers: true, UserIDs: members}, nil
 }
 
 // GradeResponse grades the answer to an essay of a closed attempt, or changes

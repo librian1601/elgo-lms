@@ -90,8 +90,8 @@ func normalizeSettings(settings Settings) (Settings, error) {
 	if limit := settings.TimeLimitSeconds; limit != nil && (*limit < 1 || *limit > maxTimeLimit) {
 		return Settings{}, apperr.Invalid("time_limit_seconds", "must be between 1 second and 365 days")
 	}
-	if settings.MaxAttempts < 1 || settings.MaxAttempts > maxAttemptsLimit {
-		return Settings{}, apperr.Invalid("max_attempts", "must be between 1 and 100")
+	if settings.MaxAttempts < UnlimitedAttempts || settings.MaxAttempts > maxAttemptsLimit {
+		return Settings{}, apperr.Invalid("max_attempts", "must be 0 for unlimited, or between 1 and 100")
 	}
 	switch settings.ShowResultsMode {
 	case ResultsImmediately, ResultsAfterClose, ResultsNever:
@@ -246,9 +246,10 @@ func cryptoShuffle(n int, swap func(i, j int)) error {
 	return nil
 }
 
-// buildSlots fixes the questions of a new attempt: their order, their points
-// and the order of their options. listed is in the quiz's order; questions
-// missing from byID are skipped.
+// buildSlots fixes the questions of a new attempt: their order, pages and
+// points, and the order of their options. listed is in the quiz's order, with
+// the question drawn for each random slot filled in; questions missing from
+// byID are skipped. Shuffled questions stay on their page.
 func buildSlots(listed []QuizQuestion, byID map[uuid.UUID]Question, settings Settings, shuffle shuffleFunc) ([]Slot, error) {
 	slots := make([]Slot, 0, len(listed))
 	for _, entry := range listed {
@@ -256,7 +257,7 @@ func buildSlots(listed []QuizQuestion, byID map[uuid.UUID]Question, settings Set
 		if !ok {
 			continue
 		}
-		slot := Slot{QuestionID: entry.QuestionID, Points: entry.Points}
+		slot := Slot{QuestionID: entry.QuestionID, Points: entry.Points, PageNumber: max(entry.PageNumber, 1)}
 		for _, option := range question.Payload.Options {
 			slot.Options = append(slot.Options, option.ID)
 		}
@@ -269,8 +270,8 @@ func buildSlots(listed []QuizQuestion, byID map[uuid.UUID]Question, settings Set
 		}
 		slots = append(slots, slot)
 	}
-	if settings.ShuffleQuestions && len(slots) > 1 {
-		if err := shuffle(len(slots), func(i, j int) { slots[i], slots[j] = slots[j], slots[i] }); err != nil {
+	if settings.ShuffleQuestions {
+		if err := shuffleWithinPages(slots, shuffle); err != nil {
 			return nil, err
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,9 +43,10 @@ func (s *Service) taker(ctx context.Context, userID, quizID uuid.UUID) (Quiz, er
 }
 
 // StartAttempt resumes the user's open attempt, or starts a new one: within the
-// quiz's window, below max_attempts and with at least one question. The order of
-// the questions and of their options, their points and the deadline are fixed
-// now. started reports whether the attempt is new.
+// quiz's window, below max_attempts (unless unlimited) and with at least one
+// question. The order of the questions and of their options, the questions
+// drawn for random slots, their pages, points and the deadline are fixed now.
+// started reports whether the attempt is new.
 func (s *Service) StartAttempt(ctx context.Context, userID, quizID uuid.UUID) (view AttemptView, started bool, err error) {
 	found, err := s.taker(ctx, userID, quizID)
 	if err != nil {
@@ -61,7 +63,7 @@ func (s *Service) StartAttempt(ctx context.Context, userID, quizID uuid.UUID) (v
 	open, err := s.store.GetOpenAttempt(ctx, quizID, userID)
 	switch {
 	case err == nil && !isOpen(open, now):
-		if _, err = s.closeAttempt(ctx, open.ID, ReasonTimeExpired, now); err != nil {
+		if err = s.closeAttempt(ctx, open.ID, ReasonTimeExpired, now); err != nil {
 			return AttemptView{}, false, fmt.Errorf("quiz.StartAttempt: %w", err)
 		}
 	case err != nil && !errors.Is(err, apperr.ErrNotFound):
@@ -80,6 +82,8 @@ func (s *Service) StartAttempt(ctx context.Context, userID, quizID uuid.UUID) (v
 		}
 		open, txErr := q.GetOpenAttempt(ctx, quizID, userID)
 		switch {
+		case txErr == nil && isOpen(open, now) && open.IsPreview:
+			return apperr.Conflict(CodePreviewInProgress, "your preview of this quiz is still running, end it first")
 		case txErr == nil && isOpen(open, now):
 			attempt = open
 			return nil
@@ -92,12 +96,18 @@ func (s *Service) StartAttempt(ctx context.Context, userID, quizID uuid.UUID) (v
 		if txErr = checkWindow(settings, now); txErr != nil {
 			return txErr
 		}
+		if settings.MaxAttempts != UnlimitedAttempts {
+			used, countErr := q.CountUserAttempts(ctx, quizID, userID)
+			if countErr != nil {
+				return countErr
+			}
+			if used >= settings.MaxAttempts {
+				return apperr.Conflict(CodeNoAttemptsLeft, "no attempts left")
+			}
+		}
 		last, txErr := q.LastAttemptNumber(ctx, quizID, userID)
 		if txErr != nil {
 			return txErr
-		}
-		if last >= settings.MaxAttempts {
-			return apperr.Conflict(CodeNoAttemptsLeft, "no attempts left")
 		}
 		slots, txErr := s.drawSlots(ctx, q, found.Activity.CourseID, settings)
 		if txErr != nil {
@@ -125,10 +135,110 @@ func (s *Service) StartAttempt(ctx context.Context, userID, quizID uuid.UUID) (v
 	return view, started, nil
 }
 
+// StartPreview resumes the caller's running preview of a quiz, or starts a new
+// one, for a holder of quiz:manage. A preview is an attempt that needs no
+// enrolment, ignores the quiz's window and its attempt limit, runs with the
+// time limit but without the closing time, and is seen by no gradebook,
+// completion tracker, attempt list or proctor. A new preview removes the
+// caller's finished ones. started reports whether the preview is new.
+func (s *Service) StartPreview(ctx context.Context, userID, quizID uuid.UUID) (view AttemptView, started bool, err error) {
+	found, err := s.privileged(ctx, userID, quizID, CapManage)
+	if err != nil {
+		return AttemptView{}, false, fmt.Errorf("quiz.StartPreview: %w", err)
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return AttemptView{}, false, fmt.Errorf("quiz.StartPreview: %w", err)
+	}
+
+	now := s.clock()
+	open, err := s.store.GetOpenAttempt(ctx, quizID, userID)
+	switch {
+	case err == nil && !isOpen(open, now):
+		if err = s.closeAttempt(ctx, open.ID, ReasonTimeExpired, now); err != nil {
+			return AttemptView{}, false, fmt.Errorf("quiz.StartPreview: %w", err)
+		}
+	case err != nil && !errors.Is(err, apperr.ErrNotFound):
+		return AttemptView{}, false, fmt.Errorf("quiz.StartPreview: %w", err)
+	}
+
+	var attempt Attempt
+	err = s.store.InTx(ctx, func(q Querier) error {
+		started = false
+		if txErr := q.LockAttemptSlot(ctx, quizID, userID); txErr != nil {
+			return txErr
+		}
+		settings, txErr := q.LockQuizForShare(ctx, quizID)
+		if txErr != nil {
+			return txErr
+		}
+		open, txErr := q.GetOpenAttempt(ctx, quizID, userID)
+		switch {
+		case txErr == nil && isOpen(open, now) && !open.IsPreview:
+			return apperr.Conflict(CodeAttemptInProgress, "your own attempt at this quiz is running, finish it first")
+		case txErr == nil && isOpen(open, now):
+			attempt = open
+			return nil
+		case txErr == nil:
+			return apperr.Conflict(CodeAttemptClosed, "the previous attempt is being closed, try again")
+		case !errors.Is(txErr, apperr.ErrNotFound):
+			return txErr
+		}
+
+		if _, txErr = q.DeleteUserPreviewAttempts(ctx, quizID, userID, true); txErr != nil {
+			return txErr
+		}
+		last, txErr := q.LastAttemptNumber(ctx, quizID, userID)
+		if txErr != nil {
+			return txErr
+		}
+		slots, txErr := s.drawSlots(ctx, q, found.Activity.CourseID, settings)
+		if txErr != nil {
+			return txErr
+		}
+		attempt, txErr = q.CreateAttempt(ctx, Attempt{
+			ID: id, QuizID: quizID, UserID: userID, Number: last + 1, StartedAt: now,
+			// The closing time would end a preview of a closed quiz at once.
+			DeadlineAt: deadline(now, settings.TimeLimitSeconds, nil),
+			Slots:      slots, MaxScore: settings.MaxScore, IsPreview: true,
+		})
+		started = txErr == nil
+		return txErr
+	})
+	if err != nil {
+		return AttemptView{}, false, fmt.Errorf("quiz.StartPreview: %w", err)
+	}
+
+	view, err = s.view(ctx, found, attempt, false)
+	if err != nil {
+		return AttemptView{}, false, fmt.Errorf("quiz.StartPreview: %w", err)
+	}
+	return view, started, nil
+}
+
+// DiscardPreview removes the caller's previews of a quiz, a running one
+// included, for a holder of quiz:manage.
+func (s *Service) DiscardPreview(ctx context.Context, userID, quizID uuid.UUID) error {
+	if _, err := s.privileged(ctx, userID, quizID, CapManage); err != nil {
+		return fmt.Errorf("quiz.DiscardPreview: %w", err)
+	}
+	err := s.store.InTx(ctx, func(q Querier) error {
+		if txErr := q.LockAttemptSlot(ctx, quizID, userID); txErr != nil {
+			return txErr
+		}
+		_, txErr := q.DeleteUserPreviewAttempts(ctx, quizID, userID, false)
+		return txErr
+	})
+	if err != nil {
+		return fmt.Errorf("quiz.DiscardPreview: %w", err)
+	}
+	return nil
+}
+
 // closeAttempt ends an open attempt in a transaction of its own and announces
-// it after the commit. For ReasonTimeExpired the attempt must have run out. It
-// returns nil if there was nothing to close.
-func (s *Service) closeAttempt(ctx context.Context, attemptID uuid.UUID, reason string, now time.Time) (*Attempt, error) {
+// it after the commit. For ReasonTimeExpired the attempt must have run out;
+// an attempt that is still open, or already closed, is left as it is.
+func (s *Service) closeAttempt(ctx context.Context, attemptID uuid.UUID, reason string, now time.Time) error {
 	var ended *closed
 	err := s.store.InTx(ctx, func(q Querier) error {
 		ended = nil
@@ -146,19 +256,41 @@ func (s *Service) closeAttempt(ctx context.Context, attemptID uuid.UUID, reason 
 		return nil
 	})
 	if err != nil || ended == nil {
-		return nil, err
+		return err
 	}
 	s.announce(ctx, *ended, nil)
-	return &ended.Attempt, nil
+	return nil
 }
 
-// drawSlots fixes the questions of a new attempt from the live questions of the
-// quiz, keeping them from being deleted until commit.
+// drawSlots fixes the questions of a new attempt from the slots of the quiz:
+// the live fixed questions, and for every random slot a live question of its
+// pool that no other slot of the attempt has. The questions are kept from
+// being deleted until commit.
 func (s *Service) drawSlots(ctx context.Context, q Querier, courseID uuid.UUID, settings Settings) ([]Slot, error) {
 	listed, err := q.ListQuizQuestions(ctx, settings.ActivityID)
 	if err != nil {
 		return nil, err
 	}
+	fixed := fixedIDs(listed)
+	var picks map[int]uuid.UUID
+	if demand := randomDemand(listed); len(demand) > 0 {
+		pools, poolErr := loadPools(ctx, q, courseID, sortedKeys(demand), fixed)
+		if poolErr != nil {
+			return nil, poolErr
+		}
+		used := make(map[uuid.UUID]bool, len(listed))
+		for _, id := range fixed {
+			used[id] = true
+		}
+		if picks, err = drawRandom(listed, pools, used, s.pick); err != nil {
+			return nil, err
+		}
+		listed = slices.Clone(listed)
+		for i, id := range picks {
+			listed[i].QuestionID = id
+		}
+	}
+
 	ids := make([]uuid.UUID, len(listed))
 	for i, entry := range listed {
 		ids[i] = entry.QuestionID
@@ -170,6 +302,11 @@ func (s *Service) drawSlots(ctx context.Context, q Querier, courseID uuid.UUID, 
 	byID := make(map[uuid.UUID]Question, len(live))
 	for _, question := range live {
 		byID[question.ID] = question
+	}
+	for _, id := range picks {
+		if _, ok := byID[id]; !ok {
+			return nil, apperr.Conflict(CodeQuestionRemoved, "a question was deleted meanwhile, try again")
+		}
 	}
 	slots, err := buildSlots(listed, byID, settings, s.shuffle)
 	if err != nil {
@@ -452,7 +589,14 @@ func (s *Service) announce(ctx context.Context, ended closed, gradedBy *uuid.UUI
 			s.logger.WarnContext(ctx, "announce closed attempt",
 				slog.String("attempt_id", ended.Attempt.ID.String()), slog.Any("error", err))
 		}
-		s.publishProctorSubmitted(ctx, ended.Attempt)
+		if !ended.Attempt.IsPreview {
+			s.publishProctorSubmitted(ctx, ended.Attempt)
+		}
+	}
+	if ended.Attempt.IsPreview {
+		// A preview tells only its own tabs: no gradebook, completion tracker
+		// or proctor ever hears of it.
+		return
 	}
 	attempt := ended.Attempt
 	needSubmitted := ended.Reason != ""

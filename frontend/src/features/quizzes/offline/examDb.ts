@@ -267,3 +267,13 @@ export async function openExamStore(): Promise<ExamStore> {
     return fallback
   }
 }
+
+/** Drops this device's copy of an attempt that no longer exists, such as a discarded preview. */
+export async function forgetLocalAttempt(attemptId: string): Promise<void> {
+  try {
+    const store = await openExamStore()
+    await store.clear(attemptId)
+  } catch {
+    // A leftover copy is harmless: opening the attempt again finds it gone on the server.
+  }
+}

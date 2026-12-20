@@ -24,6 +24,8 @@ export const quizKeys = {
   question: (questionId: string) => ['quizzes', 'question', questionId] as const,
   detail: (quizId: string) => ['quizzes', 'detail', quizId] as const,
   attempts: (quizId: string) => ['quizzes', 'attempts', quizId] as const,
+  // Under attempts, so whatever refreshes the attempts refreshes their stats.
+  attemptStats: (quizId: string) => ['quizzes', 'attempts', quizId, 'stats'] as const,
   attempt: (attemptId: string) => ['quizzes', 'attempt', attemptId] as const,
 }
 
@@ -183,6 +185,21 @@ export function useQuizMutations(quizId: string, courseId: string) {
       // A refusal (the quiz has attempts) may mean the shown list is outdated.
       onError: () => client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
     }),
+    repaginate: useMutation({
+      mutationFn: (questionsPerPage: number) => api.repaginateQuiz(quizId, questionsPerPage),
+      onSuccess: store,
+      onError: () => client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
+    }),
+  }
+}
+
+/** A teacher's preview: starting resumes an open one; discarding ends and removes it. */
+export function useQuizPreviewMutations(quizId: string) {
+  const client = useQueryClient()
+  const refresh = () => client.invalidateQueries({ queryKey: quizKeys.detail(quizId) })
+  return {
+    start: useMutation({ mutationFn: () => api.startQuizPreview(quizId), onSettled: refresh }),
+    discard: useMutation({ mutationFn: () => api.discardQuizPreview(quizId), onSettled: refresh }),
   }
 }
 
@@ -205,6 +222,19 @@ export function useQuizAttemptsQuery(quizId: string, params: ListAttemptsParams,
     placeholderData: keepPreviousData,
     // A live view of who is still writing.
     refetchInterval: 10_000,
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  })
+}
+
+export function useQuizAttemptStatsQuery(quizId: string, groupId: string | undefined, enabled = true) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...quizKeys.attemptStats(quizId), viewer, groupId ?? null],
+    queryFn: ({ signal }) => api.getQuizAttemptStats(quizId, groupId, signal),
+    enabled: enabled && viewer !== null,
+    placeholderData: keepPreviousData,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: 'always',
     retry: false,
   })

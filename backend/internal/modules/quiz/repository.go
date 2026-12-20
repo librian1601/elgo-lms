@@ -202,7 +202,7 @@ func attemptFrom(row sqlcdb.GetAttemptRow) (Attempt, error) {
 		ID: row.ID, QuizID: row.QuizID, UserID: row.UserID, Number: row.AttemptNumber,
 		Status: row.Status, StartedAt: row.StartedAt, DeadlineAt: row.DeadlineAt,
 		SubmittedAt: row.SubmittedAt, Score: row.Score, MaxScore: row.MaxScore,
-		GradedAt: row.GradedAt, SubmitReason: row.SubmitReason,
+		GradedAt: row.GradedAt, SubmitReason: row.SubmitReason, IsPreview: row.IsPreview,
 	}
 	if err := json.Unmarshal(row.QuestionOrder, &attempt.Slots); err != nil {
 		return Attempt{}, fmt.Errorf("quiz: decode question order of attempt %s: %w", row.ID, err)
@@ -225,6 +225,7 @@ type attemptRow = struct {
 	MaxScore      float64    `json:"max_score"`
 	GradedAt      *time.Time `json:"graded_at"`
 	SubmitReason  string     `json:"submit_reason"`
+	IsPreview     bool       `json:"is_preview"`
 }
 
 // oneAttempt converts the result of a query for one attempt.
@@ -454,6 +455,14 @@ func (s queries) LockQuestionCategoryForUpdate(ctx context.Context, courseID, id
 	return questionCategoryFrom(row), nil
 }
 
+func (s queries) LockQuestionCategoryForShare(ctx context.Context, courseID, id uuid.UUID) (QuestionCategory, error) {
+	row, err := s.q.LockQuestionCategoryForShare(ctx, sqlcdb.LockQuestionCategoryForShareParams{ID: id, CourseID: courseID})
+	if err != nil {
+		return QuestionCategory{}, translate("LockQuestionCategoryForShare", err)
+	}
+	return questionCategoryFrom(row), nil
+}
+
 func (s queries) UpdateQuestionCategory(ctx context.Context, category QuestionCategory) (QuestionCategory, error) {
 	row, err := s.q.UpdateQuestionCategory(ctx, sqlcdb.UpdateQuestionCategoryParams{
 		ID:          category.ID,
@@ -532,7 +541,7 @@ func (s queries) SoftDeleteQuestionCategory(ctx context.Context, courseID, id uu
 }
 
 func (s queries) QuizzesUsingQuestion(ctx context.Context, questionID uuid.UUID) ([]uuid.UUID, error) {
-	ids, err := s.q.ListQuizzesUsingQuestion(ctx, questionID)
+	ids, err := s.q.ListQuizzesUsingQuestion(ctx, &questionID)
 	return ids, translate("QuizzesUsingQuestion", err)
 }
 
@@ -607,7 +616,14 @@ func (s queries) ListQuizQuestions(ctx context.Context, quizID uuid.UUID) ([]Qui
 	}
 	listed := make([]QuizQuestion, len(rows))
 	for i, row := range rows {
-		listed[i] = QuizQuestion{QuestionID: row.QuestionID, Position: row.Position, Points: row.Points}
+		listed[i] = QuizQuestion{
+			SlotType: row.SlotType, CategoryID: row.RandomCategoryID,
+			IncludeSubcategories: row.RandomIncludeSubcategories,
+			Position:             row.Position, PageNumber: row.PageNumber, Points: row.Points,
+		}
+		if row.QuestionID != nil {
+			listed[i].QuestionID = *row.QuestionID
+		}
 	}
 	return listed, nil
 }
@@ -620,19 +636,48 @@ func (s queries) ReplaceQuizQuestions(ctx context.Context, quizID uuid.UUID, lis
 	if len(listed) == 0 {
 		return nil
 	}
+	n := len(listed)
 	params := sqlcdb.InsertQuizQuestionsParams{
-		QuizID: quizID, Ids: make([]uuid.UUID, len(listed)), QuestionIds: make([]uuid.UUID, len(listed)),
-		Positions: make([]int32, len(listed)), Points: make([]float64, len(listed)),
+		QuizID: quizID, Ids: make([]uuid.UUID, n), QuestionIds: make([]uuid.UUID, n),
+		Positions: make([]int32, n), Points: make([]float64, n), PageNumbers: make([]int32, n),
+		SlotTypes: make([]string, n), RandomCategoryIds: make([]uuid.UUID, n),
+		RandomIncludeSubcategories: make([]bool, n),
 	}
 	for i, entry := range listed {
 		id, err := uuid.NewV7()
 		if err != nil {
 			return fmt.Errorf("quiz.ReplaceQuizQuestions: %w", err)
 		}
+		// The nil UUID is stored as NULL.
 		params.Ids[i], params.QuestionIds[i] = id, entry.QuestionID
 		params.Positions[i], params.Points[i] = entry.Position, entry.Points
+		params.PageNumbers[i], params.SlotTypes[i] = max(entry.PageNumber, 1), entry.SlotType
+		if params.SlotTypes[i] == "" {
+			params.SlotTypes[i] = SlotFixed
+		}
+		if entry.CategoryID != nil {
+			params.RandomCategoryIds[i] = *entry.CategoryID
+		}
+		params.RandomIncludeSubcategories[i] = entry.IncludeSubcategories
 	}
 	return translate("ReplaceQuizQuestions", s.q.InsertQuizQuestions(ctx, params))
+}
+
+func (s queries) RepaginateQuizQuestions(ctx context.Context, quizID uuid.UUID, perPage int32) error {
+	_, err := s.q.RepaginateQuizQuestions(ctx, sqlcdb.RepaginateQuizQuestionsParams{QuizID: quizID, PerPage: perPage})
+	return translate("RepaginateQuizQuestions", err)
+}
+
+func (s queries) QuizzesUsingQuestionCategories(ctx context.Context, categoryIDs []uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListQuizzesUsingQuestionCategories(ctx, categoryIDs)
+	return ids, translate("QuizzesUsingQuestionCategories", err)
+}
+
+func (s queries) ListLiveQuestionIDsInCategories(ctx context.Context, courseID uuid.UUID, categoryIDs, exclude []uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListLiveQuestionIDsInCategories(ctx, sqlcdb.ListLiveQuestionIDsInCategoriesParams{
+		CourseID: courseID, CategoryIds: categoryIDs, ExcludeIds: exclude,
+	})
+	return ids, translate("ListLiveQuestionIDsInCategories", err)
 }
 
 func (s queries) QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error) {
@@ -657,6 +702,28 @@ func (s queries) LastAttemptNumber(ctx context.Context, quizID, userID uuid.UUID
 	return number, translate("LastAttemptNumber", err)
 }
 
+func (s queries) CountUserAttempts(ctx context.Context, quizID, userID uuid.UUID) (int32, error) {
+	count, err := s.q.CountUserAttempts(ctx, sqlcdb.CountUserAttemptsParams{QuizID: quizID, UserID: userID})
+	return count, translate("CountUserAttempts", err)
+}
+
+func (s queries) GetLatestPreviewAttempt(ctx context.Context, quizID, userID uuid.UUID) (Attempt, error) {
+	row, err := s.q.GetLatestPreviewAttempt(ctx, sqlcdb.GetLatestPreviewAttemptParams{QuizID: quizID, UserID: userID})
+	return oneAttempt("GetLatestPreviewAttempt", row, err)
+}
+
+func (s queries) DeleteUserPreviewAttempts(ctx context.Context, quizID, userID uuid.UUID, closedOnly bool) (int64, error) {
+	deleted, err := s.q.DeleteUserPreviewAttempts(ctx, sqlcdb.DeleteUserPreviewAttemptsParams{
+		QuizID: quizID, UserID: userID, ClosedOnly: closedOnly,
+	})
+	return deleted, translate("DeleteUserPreviewAttempts", err)
+}
+
+func (s queries) DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID) error {
+	_, err := s.q.DeleteQuizPreviewAttempts(ctx, quizID)
+	return translate("DeleteQuizPreviewAttempts", err)
+}
+
 func (s queries) CreateAttempt(ctx context.Context, attempt Attempt) (Attempt, error) {
 	order, err := json.Marshal(attempt.Slots)
 	if err != nil {
@@ -665,7 +732,7 @@ func (s queries) CreateAttempt(ctx context.Context, attempt Attempt) (Attempt, e
 	row, err := s.q.CreateAttempt(ctx, sqlcdb.CreateAttemptParams{
 		ID: attempt.ID, QuizID: attempt.QuizID, UserID: attempt.UserID, AttemptNumber: attempt.Number,
 		StartedAt: attempt.StartedAt, DeadlineAt: attempt.DeadlineAt, QuestionOrder: order,
-		MaxScore: attempt.MaxScore,
+		MaxScore: attempt.MaxScore, IsPreview: attempt.IsPreview,
 	})
 	return oneAttempt("CreateAttempt", row, err)
 }
@@ -706,19 +773,45 @@ func (s queries) ListUserAttempts(ctx context.Context, quizID, userID uuid.UUID)
 	return attemptsFrom(rows)
 }
 
-func (s queries) ListQuizAttempts(ctx context.Context, quizID uuid.UUID, status string, page Page) ([]Attempt, int64, error) {
+func (s queries) ListQuizAttempts(ctx context.Context, quizID uuid.UUID, filter AttemptFilter, page Page) ([]Attempt, int64, error) {
+	users := filter.UserIDs
+	if users == nil {
+		users = []uuid.UUID{}
+	}
 	rows, err := s.q.ListQuizAttempts(ctx, sqlcdb.ListQuizAttemptsParams{
-		QuizID: quizID, Status: status, PageLimit: page.Limit, PageOffset: page.Offset,
+		QuizID: quizID, Status: filter.Status, FilterUsers: filter.OnlyUsers, UserIds: users,
+		PageLimit: page.Limit, PageOffset: page.Offset,
 	})
 	if err != nil {
 		return nil, 0, translate("ListQuizAttempts", err)
 	}
-	total, err := s.q.CountQuizAttempts(ctx, sqlcdb.CountQuizAttemptsParams{QuizID: quizID, Status: status})
+	total, err := s.q.CountQuizAttempts(ctx, sqlcdb.CountQuizAttemptsParams{
+		QuizID: quizID, Status: filter.Status, FilterUsers: filter.OnlyUsers, UserIds: users,
+	})
 	if err != nil {
 		return nil, 0, translate("ListQuizAttempts", err)
 	}
 	attempts, err := attemptsFrom(rows)
 	return attempts, total, err
+}
+
+func (s queries) QuizAttemptStats(ctx context.Context, quizID uuid.UUID, scaleMax float64, filter AttemptFilter) (AttemptStats, error) {
+	users := filter.UserIDs
+	if users == nil {
+		users = []uuid.UUID{}
+	}
+	row, err := s.q.QuizAttemptStats(ctx, sqlcdb.QuizAttemptStatsParams{
+		QuizID: quizID, ScaleMax: scaleMax, FilterUsers: filter.OnlyUsers, UserIds: users,
+	})
+	if err != nil {
+		return AttemptStats{}, translate("QuizAttemptStats", err)
+	}
+	return AttemptStats{
+		FinishedParticipants: int(row.FinishedParticipants), FinishedAttempts: int(row.FinishedAttempts),
+		InProgressAttempts: int(row.InProgressAttempts), GradingAttempts: int(row.GradingAttempts),
+		GradedAttempts: int(row.GradedAttempts), AverageScore: round2(row.AverageScore),
+		HighestScore: round2(row.HighestScore), LowestScore: round2(row.LowestScore), MaxScore: scaleMax,
+	}, nil
 }
 
 func (s queries) AttemptTimers(ctx context.Context, ids []uuid.UUID) ([]Timer, error) {
