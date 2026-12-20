@@ -1,6 +1,12 @@
 import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { invalidField, parseDecimal, toLocalInput } from '../../activities/utils/format.ts'
-import type { CreateQuizRequest, QuizDetail, ShowResultsMode, UpdateQuizRequest } from '../types.ts'
+import type {
+  CreateQuizRequest,
+  QuizDetail,
+  QuizGradingMethod,
+  ShowResultsMode,
+  UpdateQuizRequest,
+} from '../types.ts'
 
 function isEnLocale(locale?: SiteLocale): boolean {
   if (locale !== undefined) {
@@ -17,6 +23,7 @@ export interface QuizSettingsDraft {
   readonly openAt: string
   readonly closeAt: string
   readonly maxAttempts: string
+  readonly gradingMethod: QuizGradingMethod
   readonly showResultsMode: ShowResultsMode
   readonly maxScore: string
   readonly shuffleQuestions: boolean
@@ -29,6 +36,7 @@ export const EMPTY_QUIZ_SETTINGS: QuizSettingsDraft = {
   openAt: '',
   closeAt: '',
   maxAttempts: '1',
+  gradingMethod: 'highest',
   showResultsMode: 'immediately',
   maxScore: '100',
   shuffleQuestions: false,
@@ -45,6 +53,7 @@ export function settingsFromQuiz(quiz: QuizDetail): QuizSettingsDraft {
     openAt: toLocalInput(quiz.open_at),
     closeAt: toLocalInput(quiz.close_at),
     maxAttempts: String(quiz.max_attempts),
+    gradingMethod: quiz.grading_method,
     showResultsMode: quiz.show_results_mode,
     maxScore: String(quiz.max_score),
     shuffleQuestions: quiz.shuffle_questions,
@@ -129,6 +138,7 @@ export function toCreateQuiz(
     ...base,
     instructions: draft.instructions,
     max_attempts: parseMaxAttempts(draft.maxAttempts, locale),
+    grading_method: draft.gradingMethod,
     shuffle_questions: draft.shuffleQuestions,
     shuffle_options: draft.shuffleOptions,
     show_results_mode: draft.showResultsMode,
@@ -171,6 +181,7 @@ export function toUpdateQuiz(
     ...(base.is_visible !== originalBase.is_visible ? { is_visible: base.is_visible } : {}),
     instructions: draft.instructions,
     max_attempts: parseMaxAttempts(draft.maxAttempts, locale),
+    grading_method: draft.gradingMethod,
     shuffle_questions: draft.shuffleQuestions,
     shuffle_options: draft.shuffleOptions,
     show_results_mode: draft.showResultsMode,

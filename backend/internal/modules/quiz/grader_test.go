@@ -115,3 +115,43 @@ func TestTotalPoints(t *testing.T) {
 		t.Errorf("totalPoints = %v, want 1.8", got)
 	}
 }
+
+func TestAggregateQuizScore(t *testing.T) {
+	t.Parallel()
+	attempts := []GradedAttempt{
+		{Number: 2, Score: 100, MaxScore: 100},
+		{Number: 1, Score: 50, MaxScore: 100},
+		{Number: 3, Score: 25, MaxScore: 100},
+	}
+	tests := []struct {
+		name      string
+		method    string
+		targetMax float64
+		attempts  []GradedAttempt
+		want      float64
+		wantOK    bool
+	}{
+		{name: "empty returns false", method: GradingMethodHighest, targetMax: 100, want: 0, wantOK: false},
+		{name: "highest", method: GradingMethodHighest, targetMax: 100, attempts: attempts, want: 100, wantOK: true},
+		{name: "average rounded to two decimals", method: GradingMethodAverage, targetMax: 100, attempts: attempts, want: 58.33, wantOK: true},
+		{name: "first by lowest attempt_number", method: GradingMethodFirst, targetMax: 100, attempts: attempts, want: 50, wantOK: true},
+		{name: "last by highest attempt_number", method: GradingMethodLast, targetMax: 100, attempts: attempts, want: 25, wantOK: true},
+		{
+			name: "rescales attempts taken under older max_score", method: GradingMethodAverage, targetMax: 100,
+			attempts: []GradedAttempt{
+				{Number: 1, Score: 40, MaxScore: 50},  // 80/100
+				{Number: 2, Score: 60, MaxScore: 100}, // 60/100
+			},
+			want: 70, wantOK: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, ok := aggregateQuizScore(tt.method, tt.targetMax, tt.attempts)
+			if ok != tt.wantOK || got != tt.want {
+				t.Errorf("aggregateQuizScore(%q) = (%v, %v), want (%v, %v)", tt.method, got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}

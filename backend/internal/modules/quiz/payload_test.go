@@ -67,6 +67,8 @@ func TestNormalizePayload(t *testing.T) {
 		{name: "mcq with repeated ids", kind: KindMCQ, payload: Payload{Options: options("a", "a"), CorrectOptionID: ptr("a")}, field: "payload.options"},
 		{name: "mcq with a bad id", kind: KindMCQ, payload: Payload{Options: options("a b", "c"), CorrectOptionID: ptr("c")}, field: "payload.options"},
 		{name: "mcq with an empty option", kind: KindMCQ, payload: Payload{Options: []Option{{ID: "a", Text: " "}, {ID: "b", Text: "B"}}, CorrectOptionID: ptr("b")}, field: "payload.options"},
+		{name: "mcq rejects empty wysiwyg html option", kind: KindMCQ, payload: Payload{Options: []Option{{ID: "a", Text: "<p>   </p><p><br></p>"}, {ID: "b", Text: "<p>Valid</p>"}}, CorrectOptionID: ptr("b")}, field: "payload.options"},
+		{name: "multi_select accepts wysiwyg html and rejects blank html option", kind: KindMultiSelect, payload: Payload{Options: []Option{{ID: "a", Text: "<p></p>"}, {ID: "b", Text: "<p><strong>Valid</strong></p>"}}, CorrectOptionIDs: []string{"b"}}, field: "payload.options"},
 		{name: "mcq with image-only course media option", kind: KindMCQ,
 			payload: Payload{
 				Options: []Option{

@@ -4193,7 +4193,15 @@ paths:
       security:
         - bearerAuth: []
       parameters:
-        - $ref: "#/components/parameters/PageLimit"
+        - name: limit
+          in: query
+          required: false
+          description: Maximum number of questions to return (up to 500 for Show all mode).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 20
         - $ref: "#/components/parameters/PageOffset"
         - name: kind
           in: query
@@ -12955,6 +12963,23 @@ components:
         - ShowResultsAfterClose
         - ShowResultsNever
 
+    QuizGradingMethod:
+      type: string
+      description: >-
+        How a participant's final grade is aggregated across multiple graded
+        attempts (`highest`, `average`, `first`, or `last`). Preview attempts
+        are always excluded.
+      enum:
+        - highest
+        - average
+        - first
+        - last
+      x-enum-varnames:
+        - GradingMethodHighest
+        - GradingMethodAverage
+        - GradingMethodFirst
+        - GradingMethodLast
+
     Quiz:
       type: object
       required:
@@ -12967,6 +12992,7 @@ components:
         - is_visible
         - instructions
         - max_attempts
+        - grading_method
         - shuffle_questions
         - shuffle_options
         - show_results_mode
@@ -12996,7 +13022,7 @@ components:
           type: boolean
         instructions:
           type: string
-          description: Untrusted markdown. Sanitize before rendering.
+          description: Sanitized HTML (or legacy Markdown) instructions shown to participants.
         time_limit_seconds:
           type: integer
           description: Absent for no time limit.
@@ -13010,6 +13036,8 @@ components:
         max_attempts:
           type: integer
           description: 0 for unlimited attempts, else the number a participant may make.
+        grading_method:
+          $ref: "#/components/schemas/QuizGradingMethod"
         shuffle_questions:
           type: boolean
           description: Shuffled questions stay on their page.
@@ -13163,6 +13191,8 @@ components:
           maximum: 100
           default: 1
           description: 0 for unlimited attempts.
+        grading_method:
+          $ref: "#/components/schemas/QuizGradingMethod"
         shuffle_questions:
           type: boolean
           default: false
@@ -13213,6 +13243,8 @@ components:
           minimum: 0
           maximum: 100
           description: 0 for unlimited attempts.
+        grading_method:
+          $ref: "#/components/schemas/QuizGradingMethod"
         shuffle_questions:
           type: boolean
         shuffle_options:

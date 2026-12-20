@@ -202,6 +202,11 @@ const ExamRunnerPage = lazy(async () => {
   return { default: module.ExamRunnerPage }
 })
 
+const QuestionPreviewPage = lazy(async () => {
+  const module = await import('../../features/quizzes/pages/QuestionPreviewPage.tsx')
+  return { default: module.QuestionPreviewPage }
+})
+
 // Site Administration Hub & sub-pages: loaded on demand for staff/administrators.
 const AdminLayout = lazy(async () => {
   const module = await import('../../features/admin/layouts/AdminLayout.tsx')
@@ -383,13 +388,21 @@ const router = createBrowserRouter(
         }
       />
 
-      {/* Distraction-free exam runner stays outside AppShell */}
+      {/* Distraction-free exam runner & exam-style question preview stay outside AppShell */}
       <Route element={<ProtectedRoute />}>
         <Route
           path="/courses/:courseId/quizzes/:quizId/attempts/:attemptId"
           element={
             <Suspense fallback={<FullscreenFallback labelKey="common.loadingExam" />}>
               <ExamRunnerPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/courses/:courseId/questions/:questionId/preview"
+          element={
+            <Suspense fallback={<FullscreenFallback labelKey="quiz.questionPreview.loading" />}>
+              <QuestionPreviewPage />
             </Suspense>
           }
         />

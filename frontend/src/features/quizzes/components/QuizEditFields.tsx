@@ -1,8 +1,11 @@
+import { useCallback } from 'react'
 import { Checkbox, Input, Textarea } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { uploadCourseMedia } from '../../activities/api.ts'
 import { useCourseActivitiesQuery } from '../../activities/hooks/useActivityQueries.ts'
 import { CompletionRuleFields } from '../../completion/components/CompletionRuleFields.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
+import { useCourseQuery } from '../../courses/hooks/useCourseQueries.ts'
 import type { QuizSettingsFormState } from '../hooks/useQuizSettingsForm.ts'
 import type { QuizDetail } from '../types.ts'
 import { QuizSettingsFields } from './QuizSettingsFields.tsx'
@@ -17,8 +20,17 @@ export interface QuizEditFieldsProps {
 /** Every setting of an existing quiz: its identity, exam rules and completion. */
 export function QuizEditFields({ quiz, form, completionEnabled, errors }: QuizEditFieldsProps) {
   const { t } = useI18n()
+  const courseQuery = useCourseQuery(quiz.course_id)
   const courseActivities = useCourseActivitiesQuery(quiz.course_id).data?.items ?? []
   const { base, setBase, settings, setSettings, completion, setCompletion } = form
+
+  const handleImageUpload = useCallback(
+    async (file: File): Promise<{ readonly url: string }> => {
+      const uploaded = await uploadCourseMedia(quiz.course_id, file)
+      return { url: uploaded.url }
+    },
+    [quiz.course_id],
+  )
 
   return (
     <>
@@ -57,6 +69,8 @@ export function QuizEditFields({ quiz, form, completionEnabled, errors }: QuizEd
           value={settings}
           onChange={(changes) => setSettings((current) => ({ ...current, ...changes }))}
           errors={errors}
+          onImageUpload={handleImageUpload}
+          imageMaxBytes={courseQuery.data?.max_upload_bytes}
         />
       </FormSection>
       {completionEnabled && (

@@ -108,3 +108,57 @@ func scaleScore(earned, total, maxScore float64) float64 {
 func round2(v float64) float64 {
 	return math.Round(v*100) / 100
 }
+
+// aggregateQuizScore computes a participant's final quiz score on the scale of
+// targetMax from their non-preview graded attempts according to method
+// (highest, average, first, or last). Returns ok=false when attempts is empty.
+func aggregateQuizScore(method string, targetMax float64, attempts []GradedAttempt) (float64, bool) {
+	if len(attempts) == 0 || targetMax <= 0 {
+		return 0, false
+	}
+	scaled := func(a GradedAttempt) float64 {
+		if a.MaxScore <= 0 {
+			return 0
+		}
+		if a.MaxScore == targetMax {
+			return min(max(round2(a.Score), 0), targetMax)
+		}
+		return scaleScore(a.Score, a.MaxScore, targetMax)
+	}
+
+	switch method {
+	case GradingMethodFirst:
+		chosen := attempts[0]
+		for _, a := range attempts[1:] {
+			if a.Number < chosen.Number {
+				chosen = a
+			}
+		}
+		return scaled(chosen), true
+
+	case GradingMethodLast:
+		chosen := attempts[0]
+		for _, a := range attempts[1:] {
+			if a.Number >= chosen.Number {
+				chosen = a
+			}
+		}
+		return scaled(chosen), true
+
+	case GradingMethodAverage:
+		sum := 0.0
+		for _, a := range attempts {
+			sum += scaled(a)
+		}
+		return min(max(round2(sum/float64(len(attempts))), 0), targetMax), true
+
+	default: // GradingMethodHighest
+		best := scaled(attempts[0])
+		for _, a := range attempts[1:] {
+			if v := scaled(a); v > best {
+				best = v
+			}
+		}
+		return best, true
+	}
+}

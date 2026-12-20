@@ -627,10 +627,31 @@ func (s *Service) announce(ctx context.Context, ended closed, gradedBy *uuid.UUI
 	if !needGraded {
 		return
 	}
+	score, maxScore, gradedAt := *attempt.Score, attempt.MaxScore, *attempt.GradedAt
+	settings, settingsErr := s.store.GetQuiz(ctx, attempt.QuizID)
+	if settingsErr != nil {
+		s.logger.WarnContext(ctx, "load quiz settings for grade aggregation",
+			slog.String("quiz_id", attempt.QuizID.String()), slog.Any("error", settingsErr))
+	} else {
+		gradedAttempts, listErr := s.store.ListGradedUserAttempts(ctx, attempt.QuizID, attempt.UserID)
+		if listErr != nil {
+			s.logger.WarnContext(ctx, "list graded attempts for aggregation",
+				slog.String("quiz_id", attempt.QuizID.String()),
+				slog.String("user_id", attempt.UserID.String()), slog.Any("error", listErr))
+		} else if agg, ok := aggregateQuizScore(settings.GradingMethod, settings.MaxScore, gradedAttempts); ok {
+			score = agg
+			maxScore = settings.MaxScore
+			for _, g := range gradedAttempts {
+				if g.GradedAt.After(gradedAt) {
+					gradedAt = g.GradedAt
+				}
+			}
+		}
+	}
 	s.publish(ctx, QuizGraded{
 		CourseID: activity.CourseID, ActivityID: activity.ID, AttemptID: attempt.ID,
-		UserID: attempt.UserID, Title: activity.Title, Score: *attempt.Score,
-		MaxScore: attempt.MaxScore, GradedBy: gradedBy, GradedAt: *attempt.GradedAt,
+		UserID: attempt.UserID, Title: activity.Title, Score: score,
+		MaxScore: maxScore, GradedBy: gradedBy, GradedAt: gradedAt, Aggregated: true,
 	})
 }
 
