@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import { DEFAULT_BRAND_ICON_SRC } from '../../../components/layout/BrandLogo.tsx'
 import { Button, Dialog, Input, StatusIndicator, cn } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey, TranslationParams } from '../../../core/i18n/index.ts'
@@ -554,9 +555,13 @@ export function ThemeCustomizerPage() {
                         className="h-9 w-9 object-contain"
                       />
                     ) : (
-                      <span className="text-xs font-medium text-text-muted">
-                        {t('theme.logoFallback')}
-                      </span>
+                      <img
+                        src={DEFAULT_BRAND_ICON_SRC}
+                        alt={t('theme.logoFallback')}
+                        width={36}
+                        height={36}
+                        className="h-9 w-9 object-contain"
+                      />
                     )}
                   </div>
                   <div className="space-y-0.5">
