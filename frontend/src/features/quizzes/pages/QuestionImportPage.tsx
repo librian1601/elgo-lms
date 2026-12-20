@@ -1,4 +1,4 @@
-import { CheckCircle2, FileText, RotateCcw, Upload } from 'lucide-react'
+import { CheckCircle2, FileText, Image as ImageIcon, RotateCcw, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
@@ -52,6 +52,7 @@ import {
   validateQuestionImportFile,
 } from '../utils/questionImport.ts'
 import { QUESTIONS_TAB } from '../utils/routes.ts'
+import { QuestionOptionsPreview } from '../components/QuestionOptionsPreview.tsx'
 
 const SERVER_ERROR_KEYS: Readonly<Record<string, TranslationKey>> = {
   missing_file: 'quiz.import.errEmptyFile',
@@ -60,6 +61,8 @@ const SERVER_ERROR_KEYS: Readonly<Record<string, TranslationKey>> = {
   too_many_items: 'quiz.import.errTooManyItems',
   unsafe_xml: 'quiz.import.errUnsafeXml',
   unsafe_zip: 'quiz.import.errUnsafeZip',
+  zip_too_many_entries: 'quiz.import.errZipTooManyEntries',
+  zip_too_large: 'quiz.import.errZipTooLarge',
 }
 
 function mapImportServerError(
@@ -284,9 +287,14 @@ function QuestionImportBody({
             <div className="flex items-start gap-3 rounded-sm border border-success/40 bg-success/10 px-4 py-3 text-sm text-success-foreground">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <p>
-                {t('quiz.import.resultSuccessBanner', {
-                  count: formatNumber(result.created_count),
-                })}
+                {(result.imported_media_count ?? 0) > 0
+                  ? t('quiz.import.resultSuccessWithMediaBanner', {
+                      count: formatNumber(result.created_count),
+                      mediaCount: formatNumber(result.imported_media_count ?? 0),
+                    })
+                  : t('quiz.import.resultSuccessBanner', {
+                      count: formatNumber(result.created_count),
+                    })}
               </p>
             </div>
 
@@ -349,9 +357,30 @@ function QuestionImportBody({
                         {renderKind(item.kind)}
                       </td>
                       <td className="max-w-md py-2.5 pe-3 align-top">
-                        <p className="line-clamp-2 wrap-anywhere text-foreground">
-                          {item.prompt_preview || '—'}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="line-clamp-2 wrap-anywhere text-foreground">
+                            {item.prompt_preview ||
+                              ((item.media_count ?? 0) > 0 ? t('quiz.bank.imageOnlyPrompt') : '—')}
+                          </p>
+                          {(item.media_count ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-sm border border-border bg-surface-muted px-1.5 py-0.5 text-xs text-text-muted">
+                              <ImageIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              <span>
+                                {t('quiz.import.itemMediaCount', {
+                                  count: formatNumber(item.media_count ?? 0),
+                                })}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                        {item.options_preview !== undefined && item.options_preview.length > 0 && (
+                          <QuestionOptionsPreview
+                            options={item.options_preview.map((text, optIdx) => ({
+                              id: `res-${item.item_number}-${optIdx}`,
+                              text,
+                            }))}
+                          />
+                        )}
                       </td>
                       <td className="py-2.5 pe-3 align-top text-xs text-text-muted">
                         {item.target_category}
@@ -510,6 +539,17 @@ function QuestionImportBody({
                   ]}
                 />
 
+                {(preview.bundled_media_count ?? 0) > 0 && (
+                  <div className="flex items-start gap-2.5 rounded-sm border border-primary/30 bg-primary/5 px-3.5 py-2.5 text-xs text-foreground">
+                    <ImageIcon className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    <p>
+                      {t('quiz.import.bundledMediaBanner', {
+                        count: formatNumber(preview.bundled_media_count ?? 0),
+                      })}
+                    </p>
+                  </div>
+                )}
+
                 {preview.categories_to_create.length > 0 && (
                   <div className="space-y-1.5 rounded-sm border border-border bg-surface-muted/60 px-3.5 py-2.5 text-xs">
                     <p className="font-medium text-foreground">
@@ -562,9 +602,33 @@ function QuestionImportBody({
                             {renderKind(item.kind)}
                           </td>
                           <td className="max-w-md py-2.5 pe-3 align-top">
-                            <p className="line-clamp-2 wrap-anywhere text-foreground">
-                              {item.prompt_preview || '—'}
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="line-clamp-2 wrap-anywhere text-foreground">
+                                {item.prompt_preview ||
+                                  ((item.media_count ?? 0) > 0
+                                    ? t('quiz.bank.imageOnlyPrompt')
+                                    : '—')}
+                              </p>
+                              {(item.media_count ?? 0) > 0 && (
+                                <span className="inline-flex items-center gap-1 rounded-sm border border-border bg-surface-muted px-1.5 py-0.5 text-xs text-text-muted">
+                                  <ImageIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  <span>
+                                    {t('quiz.import.itemMediaCount', {
+                                      count: formatNumber(item.media_count ?? 0),
+                                    })}
+                                  </span>
+                                </span>
+                              )}
+                            </div>
+                            {item.options_preview !== undefined &&
+                              item.options_preview.length > 0 && (
+                                <QuestionOptionsPreview
+                                  options={item.options_preview.map((text, optIdx) => ({
+                                    id: `prev-${item.item_number}-${optIdx}`,
+                                    text,
+                                  }))}
+                                />
+                              )}
                           </td>
                           <td className="py-2.5 pe-3 align-top text-xs text-text-muted">
                             {item.target_category}

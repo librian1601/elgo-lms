@@ -28,8 +28,8 @@ import { getQuestionKindLabel } from '../utils/format.ts'
 import {
   flattenQuestionCategories,
   questionCategorySelectOptions,
-  questionPromptPreview,
 } from '../utils/questionCategories.ts'
+import { correctOptionIdSet } from '../utils/questionImport.ts'
 import {
   editQuestionRoute,
   exportQuestionsRoute,
@@ -37,6 +37,7 @@ import {
   newQuestionRoute,
 } from '../utils/routes.ts'
 import { QuestionCategoryTree } from './QuestionCategoryTree.tsx'
+import { QuestionOptionsPreview } from './QuestionOptionsPreview.tsx'
 
 const PAGE_SIZE = 20
 const QUESTION_KINDS: readonly QuestionKind[] = [
@@ -474,14 +475,11 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
                 <tbody className="divide-y divide-border">
                   {items.map((question) => {
                     const checked = selectedIds.has(question.id)
-                    const preview = questionPromptPreview(
-                      question.prompt,
-                      t('quiz.bank.imageOnlyPrompt'),
-                    )
                     const catName =
                       question.category_id !== undefined
                         ? categoryNameById.get(question.category_id)
                         : undefined
+                    const options = question.payload.options ?? []
                     return (
                       <tr key={question.id} className={checked ? 'bg-primary/5' : undefined}>
                         {canEdit && (
@@ -496,9 +494,17 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
                           </td>
                         )}
                         <td className="max-w-md py-3 pe-4 align-top">
-                          <p className="line-clamp-2 text-sm wrap-anywhere text-foreground">
-                            {preview}
-                          </p>
+                          <SafeContent
+                            content={question.prompt}
+                            format="markdown"
+                            className="line-clamp-3 max-w-none text-sm [&_img]:max-h-16 [&_p]:m-0"
+                          />
+                          {options.length > 0 && (
+                            <QuestionOptionsPreview
+                              options={options}
+                              correctIds={correctOptionIdSet(question)}
+                            />
+                          )}
                           {(catName !== undefined || question.tags.length > 0) && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                               {catName !== undefined && (

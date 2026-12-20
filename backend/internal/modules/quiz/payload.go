@@ -183,12 +183,17 @@ func normalizeOptions(options []Option) ([]Option, error) {
 			return nil, invalidPayload("options", "ids must be unique")
 		}
 		seen[option.ID] = true
-		if strings.TrimSpace(option.Text) == "" {
-			return nil, invalidPayload("options", "every option needs a text")
-		}
 		if err := prose("payload.options", option.Text, maxOptionTextLen); err != nil {
 			return nil, err
 		}
+		cleaned := strings.TrimSpace(sanitize.HTML(option.Text))
+		if sanitize.IsBlank(cleaned) {
+			return nil, invalidPayload("options", "every option needs a text")
+		}
+		if utf8.RuneCountInString(cleaned) > maxOptionTextLen {
+			return nil, invalidPayload("options", fmt.Sprintf("must be at most %d characters", maxOptionTextLen))
+		}
+		option.Text = cleaned
 		normalized[i] = option
 	}
 	return normalized, nil

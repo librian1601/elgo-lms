@@ -222,7 +222,7 @@ func parseGIFTBlock(itemNo int, block, category string) ParsedItem {
 			if !ch.isCorrect() {
 				continue
 			}
-			txt, w := cleanOptionText(unescapeGIFT(ch.text))
+			txt, w := cleanPlainAnswerText(unescapeGIFT(ch.text))
 			warnings = append(warnings, w...)
 			if txt != "" {
 				accepted = append(accepted, txt)

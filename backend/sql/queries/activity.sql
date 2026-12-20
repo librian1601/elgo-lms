@@ -263,6 +263,11 @@ SELECT id, course_id, filename, storage_key, content_type, size_bytes, width, he
 FROM course_media
 WHERE filename = @filename;
 
+-- name: DeleteCourseMedia :one
+DELETE FROM course_media
+WHERE id = @id
+RETURNING storage_key;
+
 -- name: ListReferencedActivityStorageKeys :many
 SELECT storage_key::text AS storage_key
 FROM activity_resources

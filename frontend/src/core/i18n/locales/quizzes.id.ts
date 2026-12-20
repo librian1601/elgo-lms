@@ -76,6 +76,7 @@ export const quizzesIdMessages = {
   'quiz.bank.deleteNote':
     'Soal disembunyikan dari bank soal. Percobaan ujian yang sudah memakainya tetap utuh.',
   'quiz.bank.imageOnlyPrompt': '[Soal bergambar]',
+  'quiz.bank.optionsPreviewAria': 'Pratinjau opsi jawaban',
   'quiz.bank.selectAllPage': 'Pilih semua soal di halaman ini',
   'quiz.bank.selectQuestionAria': 'Pilih soal',
   'quiz.bank.selectedCount': '{count} soal dipilih',
@@ -167,6 +168,7 @@ export const quizzesIdMessages = {
   'quiz.payload.optionCorrectSr': 'Opsi {letter} benar',
   'quiz.payload.optionTextAria': 'Teks opsi {letter}',
   'quiz.payload.optionPlaceholder': 'Opsi {letter}…',
+  'quiz.payload.optionPreviewLabel': 'Pratinjau opsi {letter}:',
   'quiz.payload.removeOptionAria': 'Hapus opsi {letter}',
   'quiz.payload.addOption': 'Tambah opsi',
   'quiz.payload.scoringLabel': 'Cara penilaian',
@@ -542,9 +544,18 @@ export const quizzesIdMessages = {
     'Berkas XML ditolak demi keamanan (deklarasi DOCTYPE/ENTITY atau struktur XML berbahaya terdeteksi).',
   'quiz.import.errUnsafeZip':
     'Paket ZIP ditolak demi keamanan (path traversal, symlink, atau rasio kompresi tidak aman).',
+  'quiz.import.errZipTooManyEntries':
+    'Paket ZIP berisi terlalu banyak berkas (melebihi batas keamanan 2.000 entri).',
+  'quiz.import.errZipTooLarge':
+    'Ukuran isi paket ZIP setelah diekstrak melebihi batas keamanan (maks 5 MiB per berkas, 25 MiB total).',
   'quiz.import.errTooManyItems': 'Jumlah soal melebihi batas impor sinkron 500 soal per berkas.',
   'quiz.import.errForbidden': 'Anda tidak berwenang mengimpor soal ke kelas ini.',
+  'quiz.import.bundledMediaBanner':
+    '{count} gambar valid ditemukan di dalam paket dan siap diimpor ke media kelas (metadata EXIF dibersihkan otomatis).',
+  'quiz.import.itemMediaCount': '{count} gambar',
   'quiz.import.resultSuccessBanner': '{count} soal berhasil ditambahkan ke Bank Soal kelas ini.',
+  'quiz.import.resultSuccessWithMediaBanner':
+    '{count} soal dan {mediaCount} gambar media kelas berhasil ditambahkan ke Bank Soal.',
 
   'quiz.export.title': 'Ekspor Bank Soal',
   'quiz.export.desc':

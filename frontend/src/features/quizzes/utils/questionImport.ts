@@ -1,4 +1,5 @@
 import type {
+  Question,
   QuestionExportFormat,
   QuestionImportFormat,
   QuestionImportPreviewResponse,
@@ -143,4 +144,15 @@ export function fallbackExportFilename(
     case 'xhtml':
       return includeAnswers ? 'question-bank-answer-key.xhtml' : 'question-bank.xhtml'
   }
+}
+
+/** Extracts the set of correct option IDs for mcq and multi_select questions. */
+export function correctOptionIdSet(question: Question): ReadonlySet<string> {
+  if (question.kind === 'mcq' && question.payload.correct_option_id !== undefined) {
+    return new Set([question.payload.correct_option_id])
+  }
+  if (question.kind === 'multi_select' && question.payload.correct_option_ids !== undefined) {
+    return new Set(question.payload.correct_option_ids)
+  }
+  return new Set()
 }

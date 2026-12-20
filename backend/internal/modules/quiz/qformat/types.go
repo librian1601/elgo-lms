@@ -41,9 +41,10 @@ const (
 
 	maxXMLDepth      = 32
 	maxXMLTokens     = 200_000
-	maxZipEntries    = 100
+	maxZipEntries    = 2000
 	maxZipEntryBytes = 5 << 20
-	maxZipTotalBytes = 10 << 20
+	maxZipTotalBytes = 25 << 20
+	zipRatioMinBytes = 1 << 20
 	maxZipRatio      = 100
 )
 
@@ -56,17 +57,19 @@ const (
 
 // Machine-readable file-level and item-level error codes.
 const (
-	ErrCodeFileMissing     = "missing_file"
-	ErrCodeFileTooLarge    = "file_too_large"
-	ErrCodeEmptyFile       = "empty_file"
-	ErrCodeTooManyItems    = "too_many_items"
-	ErrCodeInvalidFormat   = "invalid_format"
-	ErrCodeUnsupportedXML  = "unsafe_xml"
-	ErrCodeUnsafeZip       = "unsafe_zip"
-	ErrCodeParseFailed     = "parse_failed"
-	ErrCodeUnsupportedType = "unsupported_type"
-	ErrCodeInvalidQuestion = "invalid_question"
-	ErrCodeDroppedMedia    = "dropped_unsafe_media"
+	ErrCodeFileMissing       = "missing_file"
+	ErrCodeFileTooLarge      = "file_too_large"
+	ErrCodeEmptyFile         = "empty_file"
+	ErrCodeTooManyItems      = "too_many_items"
+	ErrCodeInvalidFormat     = "invalid_format"
+	ErrCodeUnsupportedXML    = "unsafe_xml"
+	ErrCodeUnsafeZip         = "unsafe_zip"
+	ErrCodeZipTooManyEntries = "zip_too_many_entries"
+	ErrCodeZipTooLarge       = "zip_too_large"
+	ErrCodeParseFailed       = "parse_failed"
+	ErrCodeUnsupportedType   = "unsupported_type"
+	ErrCodeInvalidQuestion   = "invalid_question"
+	ErrCodeDroppedMedia      = "dropped_unsafe_media"
 )
 
 // FileError marks a file-level rejection (oversize, XXE, ZIP bomb, etc.) with a
@@ -118,6 +121,11 @@ type Question struct {
 	CategoryPath string
 }
 
+// MediaResolver validates or stores an image bundled inside an archive (such as
+// a Blackboard/ExamView ZIP) and returns its canonical /api/v1/course-media/...
+// URL. Returning an error drops that image from the item with a warning.
+type MediaResolver func(archiveKey string, raw []byte) (string, error)
+
 // ParsedItem describes one item read from an import file.
 type ParsedItem struct {
 	ItemNumber   int
@@ -127,12 +135,21 @@ type ParsedItem struct {
 	Status       string // valid | warning | error
 	ErrorCode    string
 	Messages     []string
-	Question     *Question
+	// MediaKeys lists the deduplicated archive keys of validated bundled images
+	// referenced by this item (prompt, options, explanation, guidance, rubric).
+	MediaKeys []string
+	Question  *Question
 }
 
 // ParseResult holds every parsed item from one upload.
 type ParseResult struct {
 	Items []ParsedItem
+	// BundledMedia maps each validated archive key referenced by at least one
+	// item to its raw bytes inside the uploaded archive.
+	BundledMedia map[string][]byte
+	// BundledMediaURLs maps each validated archive key to the canonical URL
+	// returned by the MediaResolver (synthetic placeholder during dry-run).
+	BundledMediaURLs map[string]string
 }
 
 // ExportQuestion pairs a normalized Question with its category label.
@@ -173,6 +190,13 @@ func ValidExportFormat(format string) bool {
 // Parse dispatches raw uploaded bytes to the requested importer while enforcing
 // the global size and item count caps.
 func Parse(format string, raw []byte) (ParseResult, error) {
+	return ParseWithMedia(format, raw, nil)
+}
+
+// ParseWithMedia behaves like Parse while routing archive-bundled images (such
+// as Blackboard/ExamView ZIP assets) through resolver. When resolver is nil, a
+// zero-write imagecheck validator is used for preview/testing.
+func ParseWithMedia(format string, raw []byte, resolver MediaResolver) (ParseResult, error) {
 	if len(raw) == 0 {
 		return ParseResult{}, fileErr(ErrCodeEmptyFile, "uploaded file is empty")
 	}
@@ -189,7 +213,7 @@ func Parse(format string, raw []byte) (ParseResult, error) {
 	case FormatAiken:
 		res, err = parseAiken(raw)
 	case FormatBlackboard:
-		res, err = parseBlackboard(raw)
+		res, err = parseBlackboardWithMedia(raw, resolver)
 	case FormatGIFT:
 		res, err = parseGIFT(raw)
 	case FormatElgoXML:

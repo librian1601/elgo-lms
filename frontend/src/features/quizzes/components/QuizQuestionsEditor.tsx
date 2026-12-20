@@ -10,6 +10,8 @@ import { toFormError } from '../../courses/utils/format.ts'
 import { useQuizMutations } from '../hooks/useQuizQueries.ts'
 import type { Question, QuizDetail, QuizQuestion } from '../types.ts'
 import { getQuestionKindLabel, MAX_POINTS, parsePoints } from '../utils/format.ts'
+import { correctOptionIdSet } from '../utils/questionImport.ts'
+import { QuestionOptionsPreview } from './QuestionOptionsPreview.tsx'
 import { QuestionPickerDialog } from './QuestionPickerDialog.tsx'
 
 /** The server's limit on the questions of one quiz. */
@@ -177,8 +179,15 @@ export function QuizQuestionsEditor({ quiz, questions, courseId }: QuizQuestions
                   <SafeContent
                     content={entry.question.prompt}
                     format="markdown"
-                    className="line-clamp-3 text-sm"
+                    className="line-clamp-3 text-sm [&_img]:max-h-20"
                   />
+                  {entry.question.payload.options !== undefined &&
+                    entry.question.payload.options.length > 0 && (
+                      <QuestionOptionsPreview
+                        options={entry.question.payload.options}
+                        correctIds={correctOptionIdSet(entry.question)}
+                      />
+                    )}
                   <p className="text-xs text-text-muted">
                     {getQuestionKindLabel(entry.question.kind, locale)}
                   </p>

@@ -78,6 +78,7 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.bank.deleteNote':
     'The question will be hidden from the bank. Existing exam attempts using it remain intact.',
   'quiz.bank.imageOnlyPrompt': '[Image prompt]',
+  'quiz.bank.optionsPreviewAria': 'Answer options preview',
   'quiz.bank.selectAllPage': 'Select all questions on this page',
   'quiz.bank.selectQuestionAria': 'Select question',
   'quiz.bank.selectedCount': '{count} selected',
@@ -169,6 +170,7 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.payload.optionCorrectSr': 'Option {letter} is correct',
   'quiz.payload.optionTextAria': 'Option {letter} text',
   'quiz.payload.optionPlaceholder': 'Option {letter}…',
+  'quiz.payload.optionPreviewLabel': 'Option {letter} preview:',
   'quiz.payload.removeOptionAria': 'Remove option {letter}',
   'quiz.payload.addOption': 'Add option',
   'quiz.payload.scoringLabel': 'Scoring method',
@@ -543,9 +545,18 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
     'XML file rejected for security (DOCTYPE/ENTITY declaration or unsafe XML structure detected).',
   'quiz.import.errUnsafeZip':
     'ZIP package rejected for security (path traversal, symlink, or unsafe compression ratio).',
+  'quiz.import.errZipTooManyEntries':
+    'ZIP package contains too many files (exceeds the safety limit of 2,000 entries).',
+  'quiz.import.errZipTooLarge':
+    'ZIP package uncompressed contents exceed the safety limit (max 5 MiB per file, 25 MiB total).',
   'quiz.import.errTooManyItems': 'File exceeds the synchronous limit of 500 items per import.',
   'quiz.import.errForbidden': 'You do not have permission to import questions into this course.',
+  'quiz.import.bundledMediaBanner':
+    '{count} valid bundled images found and ready to import into course media (EXIF metadata will be stripped automatically).',
+  'quiz.import.itemMediaCount': '{count} images',
   'quiz.import.resultSuccessBanner': 'Successfully added {count} questions to this course’s question bank.',
+  'quiz.import.resultSuccessWithMediaBanner':
+    'Successfully added {count} questions and {mediaCount} course media images to the question bank.',
 
   'quiz.export.title': 'Export Question Bank',
   'quiz.export.desc':

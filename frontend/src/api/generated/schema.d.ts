@@ -5142,6 +5142,10 @@ export interface components {
             target_category: string;
             status: components["schemas"]["QuestionImportPreviewStatus"];
             error_code?: string;
+            /** @description Number of validated bundled images referenced by this question. */
+            media_count?: number;
+            /** @description Sanitized option previews for mcq and multi_select items. */
+            options_preview?: string[];
             messages: string[];
         };
         QuestionImportPreviewResponse: {
@@ -5150,6 +5154,8 @@ export interface components {
             valid_items: number;
             warning_items: number;
             error_items: number;
+            /** @description Number of unique validated images inside the uploaded package ready to import. */
+            bundled_media_count?: number;
             categories_to_create: string[];
             items: components["schemas"]["QuestionImportPreviewItem"][];
         };
@@ -5164,6 +5170,10 @@ export interface components {
             /** Format: uuid */
             question_id?: string;
             error_code?: string;
+            /** @description Number of imported course media images referenced by this question. */
+            media_count?: number;
+            /** @description Sanitized option HTML/text for mcq and multi_select items. */
+            options_preview?: string[];
             messages: string[];
         };
         QuestionImportExecuteResponse: {
@@ -5172,6 +5182,8 @@ export interface components {
             created_count: number;
             skipped_count: number;
             failed_count: number;
+            /** @description Number of unique bundled images stored into course_media during this import. */
+            imported_media_count?: number;
             created_categories: components["schemas"]["QuestionCategory"][];
             items: components["schemas"]["QuestionImportExecuteItem"][];
         };

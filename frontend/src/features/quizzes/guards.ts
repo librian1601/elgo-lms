@@ -187,7 +187,9 @@ function isQuestionImportPreviewItem(value: unknown): value is QuestionImportPre
     typeof value['status'] === 'string' &&
     IMPORT_PREVIEW_STATUSES.has(value['status']) &&
     optional(value['error_code'], isString) &&
-    isStringArray(value['messages'])
+    isStringArray(value['messages']) &&
+    optional(value['media_count'], isNumber) &&
+    optional(value['options_preview'], isStringArray)
   )
 }
 
@@ -201,6 +203,7 @@ export function isQuestionImportPreviewResponse(
     typeof value['valid_items'] === 'number' &&
     typeof value['warning_items'] === 'number' &&
     typeof value['error_items'] === 'number' &&
+    optional(value['bundled_media_count'], isNumber) &&
     isStringArray(value['categories_to_create']) &&
     Array.isArray(value['items']) &&
     value['items'].every(isQuestionImportPreviewItem)
@@ -218,7 +221,9 @@ function isQuestionImportExecuteItem(value: unknown): value is QuestionImportExe
     IMPORT_EXECUTE_STATUSES.has(value['status']) &&
     optional(value['question_id'], isString) &&
     optional(value['error_code'], isString) &&
-    isStringArray(value['messages'])
+    isStringArray(value['messages']) &&
+    optional(value['media_count'], isNumber) &&
+    optional(value['options_preview'], isStringArray)
   )
 }
 
@@ -232,6 +237,7 @@ export function isQuestionImportExecuteResponse(
     typeof value['created_count'] === 'number' &&
     typeof value['skipped_count'] === 'number' &&
     typeof value['failed_count'] === 'number' &&
+    optional(value['imported_media_count'], isNumber) &&
     Array.isArray(value['created_categories']) &&
     value['created_categories'].every(isQuestionCategory) &&
     Array.isArray(value['items']) &&

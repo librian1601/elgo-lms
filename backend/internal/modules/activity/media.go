@@ -3,6 +3,7 @@ package activity
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 
@@ -37,6 +38,20 @@ func (s *Service) AuthorizeCourseMediaUpload(ctx context.Context, actorID, cours
 	return nil
 }
 
+// CourseMediaMaxBytes returns the effective per-image byte cap for inline
+// course media on courseID: min(MaxInlineMediaSize, course.max_upload_bytes).
+func (s *Service) CourseMediaMaxBytes(ctx context.Context, courseID uuid.UUID) (int64, error) {
+	courseLimit, err := s.courses.CourseMaxUploadBytes(ctx, courseID)
+	if err != nil {
+		return 0, fmt.Errorf("activity.CourseMediaMaxBytes: %w", err)
+	}
+	maxBytes := int64(MaxInlineMediaSize)
+	if courseLimit > 0 && courseLimit < maxBytes {
+		maxBytes = courseLimit
+	}
+	return maxBytes, nil
+}
+
 // UploadCourseMedia validates a raster image (PNG, JPEG, or WebP only, <= min(2 MiB,
 // course.max_upload_bytes), <= 4096px per side), stores it under a random UUID
 // object key, records it in course_media, and returns its permanent relative URL.
@@ -44,39 +59,44 @@ func (s *Service) UploadCourseMedia(ctx context.Context, actorID, courseID uuid.
 	if err := s.AuthorizeCourseMediaUpload(ctx, actorID, courseID); err != nil {
 		return CourseMediaUpload{}, err
 	}
-	courseLimit, err := s.courses.CourseMaxUploadBytes(ctx, courseID)
+	return s.StoreCourseMedia(ctx, actorID, courseID, r)
+}
+
+// StoreCourseMedia validates and EXIF-strips a raster image (PNG, JPEG, or WebP
+// only, <= min(2 MiB, course.max_upload_bytes), <= 4096px per side), stores it
+// under a random UUID object key, records it in course_media, and returns its
+// permanent relative URL. Callers must enforce their own module authorization
+// (e.g. activity:manage, course:edit, or quiz:manage) before invoking this.
+func (s *Service) StoreCourseMedia(ctx context.Context, actorID, courseID uuid.UUID, r io.Reader) (CourseMediaUpload, error) {
+	maxBytes, err := s.CourseMediaMaxBytes(ctx, courseID)
 	if err != nil {
-		return CourseMediaUpload{}, fmt.Errorf("activity.UploadCourseMedia: %w", err)
-	}
-	maxBytes := int64(MaxInlineMediaSize)
-	if courseLimit > 0 && courseLimit < maxBytes {
-		maxBytes = courseLimit
+		return CourseMediaUpload{}, fmt.Errorf("activity.StoreCourseMedia: %w", err)
 	}
 
 	raw, err := io.ReadAll(io.LimitReader(r, maxBytes+1))
 	if err != nil {
-		return CourseMediaUpload{}, fmt.Errorf("activity.UploadCourseMedia: read: %w", err)
+		return CourseMediaUpload{}, fmt.Errorf("activity.StoreCourseMedia: read: %w", err)
 	}
 	img, err := imagecheck.Validate(raw, imagecheck.Limits{
 		MaxBytes:     int(maxBytes), // #nosec G115 -- capped at MaxInlineMediaSize (2 MiB)
 		MaxDimension: maxInlineMediaDimension,
 	})
 	if err != nil {
-		return CourseMediaUpload{}, fmt.Errorf("activity.UploadCourseMedia: %w", err)
+		return CourseMediaUpload{}, fmt.Errorf("activity.StoreCourseMedia: %w", err)
 	}
 
 	filename, err := imagecheck.ObjectName(img.Format)
 	if err != nil {
-		return CourseMediaUpload{}, fmt.Errorf("activity.UploadCourseMedia: %w", err)
+		return CourseMediaUpload{}, fmt.Errorf("activity.StoreCourseMedia: %w", err)
 	}
 	mediaID, err := uuid.NewV7()
 	if err != nil {
-		return CourseMediaUpload{}, fmt.Errorf("activity.UploadCourseMedia: %w", err)
+		return CourseMediaUpload{}, fmt.Errorf("activity.StoreCourseMedia: %w", err)
 	}
 	key := fmt.Sprintf("courses/%s/media/%s", courseID, filename)
 	info, err := s.files.Put(ctx, key, bytes.NewReader(img.Data), int64(len(img.Data)), img.ContentType)
 	if err != nil {
-		return CourseMediaUpload{}, fmt.Errorf("activity.UploadCourseMedia: store: %w", err)
+		return CourseMediaUpload{}, fmt.Errorf("activity.StoreCourseMedia: store: %w", err)
 	}
 
 	record, err := s.store.CreateCourseMedia(ctx, CourseMedia{
@@ -92,7 +112,7 @@ func (s *Service) UploadCourseMedia(ctx context.Context, actorID, courseID uuid.
 	})
 	if err != nil {
 		s.deleteStorageKey(ctx, key)
-		return CourseMediaUpload{}, fmt.Errorf("activity.UploadCourseMedia: %w", err)
+		return CourseMediaUpload{}, fmt.Errorf("activity.StoreCourseMedia: %w", err)
 	}
 
 	return CourseMediaUpload{
@@ -103,6 +123,21 @@ func (s *Service) UploadCourseMedia(ctx context.Context, actorID, courseID uuid.
 		Width:       int(record.Width),
 		Height:      int(record.Height),
 	}, nil
+}
+
+// DeleteCourseMedia removes a stored course_media row and deletes its backing
+// storage object. It is intended for internal cleanup (such as rolling back a
+// failed question import transaction).
+func (s *Service) DeleteCourseMedia(ctx context.Context, mediaID uuid.UUID) error {
+	key, err := s.store.DeleteCourseMedia(ctx, mediaID)
+	if err != nil {
+		if errors.Is(err, apperr.ErrNotFound) {
+			return nil
+		}
+		return fmt.Errorf("activity.DeleteCourseMedia: %w", err)
+	}
+	s.deleteStorageKey(ctx, key)
+	return nil
 }
 
 // OpenCourseMedia opens a stored inline course media image after checking course

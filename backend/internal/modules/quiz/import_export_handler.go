@@ -44,6 +44,12 @@ func (h *Handler) PreviewQuestionImport(ctx context.Context, request generated.P
 
 	items := make([]generated.QuestionImportPreviewItem, len(report.Items))
 	for i, item := range report.Items {
+		mediaCount := item.MediaCount
+		var optPreviews *[]string
+		if len(item.OptionsPreview) > 0 {
+			cp := item.OptionsPreview
+			optPreviews = &cp
+		}
 		items[i] = generated.QuestionImportPreviewItem{
 			ItemNumber:     item.ItemNumber,
 			Kind:           item.Kind,
@@ -52,14 +58,18 @@ func (h *Handler) PreviewQuestionImport(ctx context.Context, request generated.P
 			Status:         generated.QuestionImportPreviewStatus(item.Status),
 			ErrorCode:      optionalString(item.ErrorCode),
 			Messages:       item.Messages,
+			MediaCount:     &mediaCount,
+			OptionsPreview: optPreviews,
 		}
 	}
+	bundledMediaCount := report.BundledMediaCount
 	return generated.PreviewQuestionImport200JSONResponse{
 		Format:             generated.QuestionImportFormat(report.Format),
 		TotalItems:         report.TotalItems,
 		ValidItems:         report.ValidItems,
 		WarningItems:       report.WarningItems,
 		ErrorItems:         report.ErrorItems,
+		BundledMediaCount:  &bundledMediaCount,
 		CategoriesToCreate: report.CategoriesToCreate,
 		Items:              items,
 	}, nil
@@ -85,6 +95,12 @@ func (h *Handler) ImportQuestions(ctx context.Context, request generated.ImportQ
 
 	items := make([]generated.QuestionImportExecuteItem, len(report.Items))
 	for i, item := range report.Items {
+		mediaCount := item.MediaCount
+		var optPreviews *[]string
+		if len(item.OptionsPreview) > 0 {
+			cp := item.OptionsPreview
+			optPreviews = &cp
+		}
 		items[i] = generated.QuestionImportExecuteItem{
 			ItemNumber:     item.ItemNumber,
 			Kind:           item.Kind,
@@ -94,20 +110,24 @@ func (h *Handler) ImportQuestions(ctx context.Context, request generated.ImportQ
 			QuestionId:     item.QuestionID,
 			ErrorCode:      optionalString(item.ErrorCode),
 			Messages:       item.Messages,
+			MediaCount:     &mediaCount,
+			OptionsPreview: optPreviews,
 		}
 	}
 	cats := make([]generated.QuestionCategory, len(report.CreatedCategories))
 	for i, cat := range report.CreatedCategories {
 		cats[i] = questionCategoryResponse(cat)
 	}
+	importedMediaCount := report.ImportedMediaCount
 	return generated.ImportQuestions200JSONResponse{
-		Format:            generated.QuestionImportFormat(report.Format),
-		TotalItems:        report.TotalItems,
-		CreatedCount:      report.CreatedCount,
-		SkippedCount:      report.SkippedCount,
-		FailedCount:       report.FailedCount,
-		CreatedCategories: cats,
-		Items:             items,
+		Format:             generated.QuestionImportFormat(report.Format),
+		TotalItems:         report.TotalItems,
+		CreatedCount:       report.CreatedCount,
+		SkippedCount:       report.SkippedCount,
+		FailedCount:        report.FailedCount,
+		ImportedMediaCount: &importedMediaCount,
+		CreatedCategories:  cats,
+		Items:              items,
 	}, nil
 }
 

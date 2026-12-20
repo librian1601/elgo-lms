@@ -3179,10 +3179,16 @@ type QuestionExportFormat string
 
 // QuestionImportExecuteItem defines model for QuestionImportExecuteItem.
 type QuestionImportExecuteItem struct {
-	ErrorCode      *string                     `json:"error_code,omitempty"`
-	ItemNumber     int                         `json:"item_number"`
-	Kind           string                      `json:"kind"`
-	Messages       []string                    `json:"messages"`
+	ErrorCode  *string `json:"error_code,omitempty"`
+	ItemNumber int     `json:"item_number"`
+	Kind       string  `json:"kind"`
+
+	// MediaCount Number of imported course media images referenced by this question.
+	MediaCount *int     `json:"media_count,omitempty"`
+	Messages   []string `json:"messages"`
+
+	// OptionsPreview Sanitized option HTML/text for mcq and multi_select items.
+	OptionsPreview *[]string                   `json:"options_preview,omitempty"`
 	PromptPreview  string                      `json:"prompt_preview"`
 	QuestionId     *openapi_types.UUID         `json:"question_id,omitempty"`
 	Status         QuestionImportExecuteStatus `json:"status"`
@@ -3191,13 +3197,16 @@ type QuestionImportExecuteItem struct {
 
 // QuestionImportExecuteResponse defines model for QuestionImportExecuteResponse.
 type QuestionImportExecuteResponse struct {
-	CreatedCategories []QuestionCategory          `json:"created_categories"`
-	CreatedCount      int                         `json:"created_count"`
-	FailedCount       int                         `json:"failed_count"`
-	Format            QuestionImportFormat        `json:"format"`
-	Items             []QuestionImportExecuteItem `json:"items"`
-	SkippedCount      int                         `json:"skipped_count"`
-	TotalItems        int                         `json:"total_items"`
+	CreatedCategories []QuestionCategory   `json:"created_categories"`
+	CreatedCount      int                  `json:"created_count"`
+	FailedCount       int                  `json:"failed_count"`
+	Format            QuestionImportFormat `json:"format"`
+
+	// ImportedMediaCount Number of unique bundled images stored into course_media during this import.
+	ImportedMediaCount *int                        `json:"imported_media_count,omitempty"`
+	Items              []QuestionImportExecuteItem `json:"items"`
+	SkippedCount       int                         `json:"skipped_count"`
+	TotalItems         int                         `json:"total_items"`
 }
 
 // QuestionImportExecuteStatus defines model for QuestionImportExecuteStatus.
@@ -3208,10 +3217,16 @@ type QuestionImportFormat string
 
 // QuestionImportPreviewItem defines model for QuestionImportPreviewItem.
 type QuestionImportPreviewItem struct {
-	ErrorCode      *string                     `json:"error_code,omitempty"`
-	ItemNumber     int                         `json:"item_number"`
-	Kind           string                      `json:"kind"`
-	Messages       []string                    `json:"messages"`
+	ErrorCode  *string `json:"error_code,omitempty"`
+	ItemNumber int     `json:"item_number"`
+	Kind       string  `json:"kind"`
+
+	// MediaCount Number of validated bundled images referenced by this question.
+	MediaCount *int     `json:"media_count,omitempty"`
+	Messages   []string `json:"messages"`
+
+	// OptionsPreview Sanitized option previews for mcq and multi_select items.
+	OptionsPreview *[]string                   `json:"options_preview,omitempty"`
 	PromptPreview  string                      `json:"prompt_preview"`
 	Status         QuestionImportPreviewStatus `json:"status"`
 	TargetCategory string                      `json:"target_category"`
@@ -3219,6 +3234,8 @@ type QuestionImportPreviewItem struct {
 
 // QuestionImportPreviewResponse defines model for QuestionImportPreviewResponse.
 type QuestionImportPreviewResponse struct {
+	// BundledMediaCount Number of unique validated images inside the uploaded package ready to import.
+	BundledMediaCount  *int                        `json:"bundled_media_count,omitempty"`
 	CategoriesToCreate []string                    `json:"categories_to_create"`
 	ErrorItems         int                         `json:"error_items"`
 	Format             QuestionImportFormat        `json:"format"`

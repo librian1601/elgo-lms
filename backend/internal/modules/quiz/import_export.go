@@ -4,19 +4,29 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	stdhtml "html"
+	"log/slog"
+	"path"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
+	xnethtml "golang.org/x/net/html"
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz/qformat"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/imagecheck"
 )
 
 const (
 	// MaxImportSize is the maximum synchronous upload size for question bank
 	// imports (5 MiB), exposed for HTTP body limiters.
 	MaxImportSize = qformat.MaxImportSize
+
+	defaultImportMediaMaxBytes     = 2 << 20
+	defaultImportMediaMaxDimension = 4096
+	importMediaCleanupTimeout      = 10 * time.Second
 
 	exportBatchSize = 500
 	maxExportItems  = 5000
@@ -44,6 +54,8 @@ type ImportPreviewItem struct {
 	Status         string
 	ErrorCode      string
 	Messages       []string
+	MediaCount     int
+	OptionsPreview []string
 }
 
 // ImportPreviewReport is the zero-write dry-run result of PreviewQuestionImport.
@@ -53,6 +65,7 @@ type ImportPreviewReport struct {
 	ValidItems         int
 	WarningItems       int
 	ErrorItems         int
+	BundledMediaCount  int
 	CategoriesToCreate []string
 	Items              []ImportPreviewItem
 }
@@ -67,17 +80,20 @@ type ImportExecuteItem struct {
 	QuestionID     *uuid.UUID
 	ErrorCode      string
 	Messages       []string
+	MediaCount     int
+	OptionsPreview []string
 }
 
 // ImportExecuteReport is the execution summary returned by ImportQuestions.
 type ImportExecuteReport struct {
-	Format            string
-	TotalItems        int
-	CreatedCount      int
-	SkippedCount      int
-	FailedCount       int
-	CreatedCategories []QuestionCategory
-	Items             []ImportExecuteItem
+	Format             string
+	TotalItems         int
+	CreatedCount       int
+	SkippedCount       int
+	FailedCount        int
+	ImportedMediaCount int
+	CreatedCategories  []QuestionCategory
+	Items              []ImportExecuteItem
 }
 
 // ExportQuestionsInput configures a question bank export.
@@ -117,7 +133,8 @@ type validatedImportItem struct {
 }
 
 // PreviewQuestionImport parses, sanitizes, and validates an uploaded question
-// file without writing anything to PostgreSQL.
+// file (including any archive-bundled images) without writing anything to
+// PostgreSQL or object storage.
 func (s *Service) PreviewQuestionImport(ctx context.Context, actorID, courseID uuid.UUID, input ImportQuestionsInput) (ImportPreviewReport, error) {
 	if err := s.manageBank(ctx, actorID, courseID); err != nil {
 		return ImportPreviewReport{}, fmt.Errorf("quiz.PreviewQuestionImport: %w", err)
@@ -131,14 +148,26 @@ func (s *Service) PreviewQuestionImport(ctx context.Context, actorID, courseID u
 	if err != nil {
 		return ImportPreviewReport{}, fmt.Errorf("quiz.PreviewQuestionImport: %w", err)
 	}
-	plan, categoriesToCreate, err := prepareImportPlan(courseID, actorID, existing, baseCat, input)
+	mediaLimits, err := s.importMediaLimits(ctx, courseID)
 	if err != nil {
 		return ImportPreviewReport{}, fmt.Errorf("quiz.PreviewQuestionImport: %w", err)
 	}
+	parsed, err := parseImportUpload(input, dryRunMediaResolver(mediaLimits))
+	if err != nil {
+		return ImportPreviewReport{}, fmt.Errorf("quiz.PreviewQuestionImport: %w", err)
+	}
+	plan, categoriesToCreate := buildImportPlan(courseID, actorID, existing, baseCat, input, parsed)
 
+	placeholderToName := make(map[string]string, len(parsed.BundledMediaURLs))
+	for archiveKey, placeholderURL := range parsed.BundledMediaURLs {
+		placeholderToName[placeholderURL] = path.Base(archiveKey)
+	}
+
+	neededMedia := collectNeededMediaKeys(plan)
 	report := ImportPreviewReport{
 		Format:             input.Format,
 		TotalItems:         len(plan),
+		BundledMediaCount:  len(neededMedia),
 		CategoriesToCreate: categoriesToCreate,
 		Items:              make([]ImportPreviewItem, len(plan)),
 	}
@@ -151,6 +180,13 @@ func (s *Service) PreviewQuestionImport(ctx context.Context, actorID, courseID u
 		default:
 			report.ErrorItems++
 		}
+		var optPreviews []string
+		if item.question != nil && len(item.question.Payload.Options) > 0 {
+			optPreviews = make([]string, len(item.question.Payload.Options))
+			for j, opt := range item.question.Payload.Options {
+				optPreviews[j] = renderPreviewOption(opt.Text, placeholderToName)
+			}
+		}
 		report.Items[i] = ImportPreviewItem{
 			ItemNumber:     item.parsed.ItemNumber,
 			Kind:           item.parsed.Kind,
@@ -159,14 +195,18 @@ func (s *Service) PreviewQuestionImport(ctx context.Context, actorID, courseID u
 			Status:         item.status,
 			ErrorCode:      item.errorCode,
 			Messages:       nonNilStrings(item.messages),
+			MediaCount:     len(item.parsed.MediaKeys),
+			OptionsPreview: optPreviews,
 		}
 	}
 	return report, nil
 }
 
 // ImportQuestions re-parses and validates the uploaded file on the server,
-// creates any missing file-declared categories idempotently when requested,
-// and inserts all valid questions inside a single transaction.
+// extracts and EXIF-strips any referenced bundled images into course_media
+// (deduplicated per archive asset, with cleanup on failure), creates any
+// missing file-declared categories idempotently when requested, and inserts
+// all valid questions inside a single transaction.
 func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UUID, input ImportQuestionsInput) (ImportExecuteReport, error) {
 	if err := s.manageBank(ctx, actorID, courseID); err != nil {
 		return ImportExecuteReport{}, fmt.Errorf("quiz.ImportQuestions: %w", err)
@@ -176,11 +216,71 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 			"unsupported import format", map[string]string{"format": "must be aiken, blackboard, gift, elgo_xml or missing_word"})
 	}
 
+	mediaLimits, err := s.importMediaLimits(ctx, courseID)
+	if err != nil {
+		return ImportExecuteReport{}, fmt.Errorf("quiz.ImportQuestions: %w", err)
+	}
+	// Stage 1: Parse and validate outside the DB transaction so heavy ZIP/image
+	// validation and storage uploads never hold LockQuestionCategoryTree.
+	parsed, err := parseImportUpload(input, dryRunMediaResolver(mediaLimits))
+	if err != nil {
+		return ImportExecuteReport{}, fmt.Errorf("quiz.ImportQuestions: %w", err)
+	}
+
+	preExisting, err := s.store.ListQuestionCategoriesWithCounts(ctx, courseID)
+	if err != nil {
+		return ImportExecuteReport{}, fmt.Errorf("quiz.ImportQuestions: %w", err)
+	}
+	preBaseCat, err := resolveBaseCategory(preExisting, input.CategoryID)
+	if err != nil {
+		return ImportExecuteReport{}, fmt.Errorf("quiz.ImportQuestions: %w", err)
+	}
+	prePlan, _ := buildImportPlan(courseID, actorID, preExisting, preBaseCat, input, parsed)
+	neededKeys := collectNeededMediaKeys(prePlan)
+
+	// Stage 2: Store each unique referenced image once via course_media
+	// (validates magic bytes, dimensions, and strips EXIF). Roll back all
+	// uploaded objects if any store or DB commit fails.
+	var (
+		uploadedIDs   []uuid.UUID
+		uploadedByKey = make(map[string]StoredMedia, len(neededKeys))
+		urlRewrites   = make([]string, 0, len(neededKeys)*2)
+	)
+	if len(neededKeys) > 0 {
+		if s.media == nil {
+			return ImportExecuteReport{}, fmt.Errorf("quiz.ImportQuestions: course media storage is not configured")
+		}
+		for _, archiveKey := range neededKeys {
+			rawImg, ok := parsed.BundledMedia[archiveKey]
+			if !ok {
+				continue
+			}
+			stored, storeErr := s.media.Store(ctx, actorID, courseID, rawImg)
+			if storeErr != nil {
+				s.cleanupImportedMedia(ctx, uploadedIDs)
+				return ImportExecuteReport{}, fmt.Errorf("quiz.ImportQuestions: store bundled image %q: %w", path.Base(archiveKey), storeErr)
+			}
+			uploadedIDs = append(uploadedIDs, stored.ID)
+			uploadedByKey[archiveKey] = stored
+			if placeholderURL, hasPlaceholder := parsed.BundledMediaURLs[archiveKey]; hasPlaceholder {
+				urlRewrites = append(urlRewrites, placeholderURL, stored.URL)
+			}
+		}
+	}
+	var urlReplacer *strings.Replacer
+	if len(urlRewrites) > 0 {
+		urlReplacer = strings.NewReplacer(urlRewrites...)
+	}
+
+	// Stage 3: Rewrite placeholder URLs -> canonical /api/v1/course-media/...
+	// URLs, re-run platform/sanitize.HTML via normalizeQuestion, and persist
+	// categories + questions atomically.
 	var (
 		report            ImportExecuteReport
 		createdCategories []QuestionCategory
+		usedMediaKeys     = map[string]bool{}
 	)
-	err := s.store.InTx(ctx, func(q Querier) error {
+	err = s.store.InTx(ctx, func(q Querier) error {
 		if txErr := q.LockQuestionCategoryTree(ctx, courseID); txErr != nil {
 			return txErr
 		}
@@ -200,13 +300,11 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 			baseCat = &defCat
 		}
 
-		plan, _, txErr := prepareImportPlan(courseID, actorID, existing, baseCat, input)
-		if txErr != nil {
-			return txErr
-		}
+		plan, _ := buildImportPlan(courseID, actorID, existing, baseCat, input, parsed)
 
 		idx := newCategoryIndex(existing)
 		createdCategories = []QuestionCategory{}
+		usedMediaKeys = map[string]bool{}
 		report = ImportExecuteReport{
 			Format:     input.Format,
 			TotalItems: len(plan),
@@ -221,6 +319,7 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 				TargetCategory: item.targetCategoryPath,
 				ErrorCode:      item.errorCode,
 				Messages:       nonNilStrings(item.messages),
+				MediaCount:     len(item.parsed.MediaKeys),
 			}
 			if item.status == qformat.StatusError || item.question == nil {
 				if item.errorCode == qformat.ErrCodeUnsupportedType {
@@ -232,6 +331,21 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 				}
 				report.Items[i] = execItem
 				continue
+			}
+
+			toInsert := *item.question
+			if urlReplacer != nil {
+				rewritten := rewriteQuestionMedia(toInsert, urlReplacer)
+				reNormalized, normErr := normalizeQuestion(rewritten)
+				if normErr != nil {
+					execItem.Status = importExecuteFailed
+					execItem.ErrorCode = qformat.ErrCodeInvalidQuestion
+					execItem.Messages = append(execItem.Messages, validationReason(normErr))
+					report.FailedCount++
+					report.Items[i] = execItem
+					continue
+				}
+				toInsert = reNormalized
 			}
 
 			destCatID := baseCat.ID
@@ -253,7 +367,6 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 			if idErr != nil {
 				return idErr
 			}
-			toInsert := *item.question
 			toInsert.ID = qID
 			toInsert.CategoryID = &destCatID
 
@@ -261,17 +374,43 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 			if insErr != nil {
 				return insErr
 			}
+			for _, key := range item.parsed.MediaKeys {
+				if _, stored := uploadedByKey[key]; stored {
+					usedMediaKeys[key] = true
+				}
+			}
 			persistedID := persisted.ID
 			execItem.Status = importExecuteCreated
 			execItem.QuestionID = &persistedID
+			if len(persisted.Payload.Options) > 0 {
+				opts := make([]string, len(persisted.Payload.Options))
+				for j, opt := range persisted.Payload.Options {
+					opts[j] = opt.Text
+				}
+				execItem.OptionsPreview = opts
+			}
 			report.CreatedCount++
 			report.Items[i] = execItem
 		}
 		report.CreatedCategories = createdCategories
+		report.ImportedMediaCount = len(usedMediaKeys)
 		return nil
 	})
 	if err != nil {
+		s.cleanupImportedMedia(ctx, uploadedIDs)
 		return ImportExecuteReport{}, fmt.Errorf("quiz.ImportQuestions: %w", err)
+	}
+
+	// Clean up any pre-uploaded image that ended up unused (e.g. if an item
+	// failed category depth validation concurrently inside InTx).
+	var unusedIDs []uuid.UUID
+	for key, stored := range uploadedByKey {
+		if !usedMediaKeys[key] {
+			unusedIDs = append(unusedIDs, stored.ID)
+		}
+	}
+	if len(unusedIDs) > 0 {
+		s.cleanupImportedMedia(ctx, unusedIDs)
 	}
 
 	if report.CreatedCount > 0 {
@@ -401,24 +540,159 @@ func resolveBaseCategory(existing []QuestionCategory, requestedID *uuid.UUID) (*
 	return nil, nil
 }
 
-func prepareImportPlan(
+func (s *Service) importMediaLimits(ctx context.Context, courseID uuid.UUID) (imagecheck.Limits, error) {
+	maxBytes := int64(defaultImportMediaMaxBytes)
+	if s.media != nil {
+		courseLimit, err := s.media.MaxUploadBytes(ctx, courseID)
+		if err != nil {
+			return imagecheck.Limits{}, err
+		}
+		if courseLimit > 0 && courseLimit < maxBytes {
+			maxBytes = courseLimit
+		}
+	}
+	return imagecheck.Limits{
+		MaxBytes:     int(maxBytes), // #nosec G115 -- capped at defaultImportMediaMaxBytes (2 MiB)
+		MaxDimension: defaultImportMediaMaxDimension,
+	}, nil
+}
+
+func dryRunMediaResolver(limits imagecheck.Limits) qformat.MediaResolver {
+	var seq int
+	return func(_ string, raw []byte) (string, error) {
+		img, err := imagecheck.Validate(raw, limits)
+		if err != nil {
+			var ve *apperr.ValidationError
+			if errors.As(err, &ve) && ve.Fields[imagecheck.Field] != "" {
+				return "", errors.New(ve.Fields[imagecheck.Field])
+			}
+			return "", err
+		}
+		seq++
+		return fmt.Sprintf("/api/v1/course-media/00000000-0000-4000-8000-%012d.%s", seq, img.Ext), nil
+	}
+}
+
+func parseImportUpload(input ImportQuestionsInput, resolver qformat.MediaResolver) (qformat.ParseResult, error) {
+	if !qformat.ValidImportFormat(input.Format) {
+		return qformat.ParseResult{}, apperr.InvalidCode(qformat.ErrCodeInvalidFormat,
+			"unsupported import format", map[string]string{"format": "must be aiken, blackboard, gift, elgo_xml or missing_word"})
+	}
+	parsed, err := qformat.ParseWithMedia(input.Format, input.Raw, resolver)
+	if err != nil {
+		if fe, ok := qformat.IsFileError(err); ok {
+			return qformat.ParseResult{}, apperr.InvalidCode(fe.Code, fe.Message, map[string]string{"file": fe.Message})
+		}
+		return qformat.ParseResult{}, err
+	}
+	return parsed, nil
+}
+
+func collectNeededMediaKeys(plan []validatedImportItem) []string {
+	seen := map[string]bool{}
+	var keys []string
+	for _, item := range plan {
+		if item.status == qformat.StatusError || item.question == nil {
+			continue
+		}
+		for _, key := range item.parsed.MediaKeys {
+			if !seen[key] {
+				seen[key] = true
+				keys = append(keys, key)
+			}
+		}
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+func rewriteQuestionMedia(q Question, replacer *strings.Replacer) Question {
+	q.Prompt = replacer.Replace(q.Prompt)
+	if len(q.Payload.Options) > 0 {
+		opts := make([]Option, len(q.Payload.Options))
+		for i, opt := range q.Payload.Options {
+			opts[i] = Option{ID: opt.ID, Text: replacer.Replace(opt.Text)}
+		}
+		q.Payload.Options = opts
+	}
+	if q.Payload.Explanation != nil {
+		replaced := replacer.Replace(*q.Payload.Explanation)
+		q.Payload.Explanation = &replaced
+	}
+	if q.Payload.Guidance != nil {
+		replaced := replacer.Replace(*q.Payload.Guidance)
+		q.Payload.Guidance = &replaced
+	}
+	if q.Payload.Rubric != nil {
+		replaced := replacer.Replace(*q.Payload.Rubric)
+		q.Payload.Rubric = &replaced
+	}
+	return q
+}
+
+// renderPreviewOption replaces dry-run synthetic placeholder <img> tags with a
+// readable filename badge so the browser preview never triggers 404 requests to
+// unpersisted UUIDs, while preserving existing real /api/v1/course-media/ tags.
+func renderPreviewOption(optText string, placeholderToName map[string]string) string {
+	if len(placeholderToName) == 0 || !strings.Contains(optText, "<img") {
+		return optText
+	}
+	var b strings.Builder
+	b.Grow(len(optText))
+	z := xnethtml.NewTokenizer(strings.NewReader(optText))
+	for {
+		tt := z.Next()
+		if tt == xnethtml.ErrorToken {
+			break
+		}
+		if tt == xnethtml.StartTagToken || tt == xnethtml.SelfClosingTagToken {
+			tok := z.Token()
+			if tok.Data == "img" {
+				replaced := false
+				for _, attr := range tok.Attr {
+					if attr.Key == "src" {
+						if name, ok := placeholderToName[attr.Val]; ok {
+							b.WriteString("<code>[")
+							b.WriteString(stdhtml.EscapeString(name))
+							b.WriteString("]</code>")
+							replaced = true
+							break
+						}
+					}
+				}
+				if replaced {
+					continue
+				}
+			}
+		}
+		b.Write(z.Raw())
+	}
+	return strings.TrimSpace(b.String())
+}
+
+func (s *Service) cleanupImportedMedia(ctx context.Context, ids []uuid.UUID) {
+	if s.media == nil || len(ids) == 0 {
+		return
+	}
+	cleanCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), importMediaCleanupTimeout)
+	defer cancel()
+	for _, id := range ids {
+		if err := s.media.Delete(cleanCtx, id); err != nil && s.logger != nil {
+			s.logger.WarnContext(cleanCtx, "cleanup imported course media",
+				slog.String("media_id", id.String()),
+				slog.Any("err", err),
+			)
+		}
+	}
+}
+
+func buildImportPlan(
 	courseID, actorID uuid.UUID,
 	existing []QuestionCategory,
 	baseCat *QuestionCategory,
 	input ImportQuestionsInput,
-) ([]validatedImportItem, []string, error) {
-	if !qformat.ValidImportFormat(input.Format) {
-		return nil, nil, apperr.InvalidCode(qformat.ErrCodeInvalidFormat,
-			"unsupported import format", map[string]string{"format": "must be aiken, blackboard, gift, elgo_xml or missing_word"})
-	}
-	parsed, err := qformat.Parse(input.Format, input.Raw)
-	if err != nil {
-		if fe, ok := qformat.IsFileError(err); ok {
-			return nil, nil, apperr.InvalidCode(fe.Code, fe.Message, map[string]string{"file": fe.Message})
-		}
-		return nil, nil, err
-	}
-
+	parsed qformat.ParseResult,
+) ([]validatedImportItem, []string) {
 	idx := newCategoryIndex(existing)
 	baseName := defaultQuestionCategoryName
 	baseDepth := 0
@@ -491,7 +765,7 @@ func prepareImportPlan(
 		entry.question = &normalized
 		plan[i] = entry
 	}
-	return plan, categoriesToCreate, nil
+	return plan, categoriesToCreate
 }
 
 func validationReason(err error) string {

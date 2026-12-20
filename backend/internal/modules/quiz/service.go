@@ -166,8 +166,22 @@ type Tickets interface {
 	Issue(ctx context.Context, userID uuid.UUID) (string, error)
 }
 
-// Dependencies are what a Service works with. Presence is optional (nil in
-// offline/unit fixtures).
+// StoredMedia describes a validated, EXIF-stripped image stored in course_media.
+type StoredMedia struct {
+	ID  uuid.UUID
+	URL string
+}
+
+// CourseMedia stores and deletes safe inline course media images through the
+// activity module (zero cross-module SQL). Optional in offline unit fixtures.
+type CourseMedia interface {
+	MaxUploadBytes(ctx context.Context, courseID uuid.UUID) (int64, error)
+	Store(ctx context.Context, actorID, courseID uuid.UUID, raw []byte) (StoredMedia, error)
+	Delete(ctx context.Context, mediaID uuid.UUID) error
+}
+
+// Dependencies are what a Service works with. Presence and Media are optional
+// (nil in offline/unit fixtures).
 type Dependencies struct {
 	Store      Store
 	Activities Activities
@@ -179,6 +193,7 @@ type Dependencies struct {
 	Signals    Signals
 	Tickets    Tickets
 	Presence   PresenceStore
+	Media      CourseMedia
 	Logger     *slog.Logger
 }
 
@@ -194,6 +209,7 @@ type Service struct {
 	signals    Signals
 	tickets    Tickets
 	presence   PresenceStore
+	media      CourseMedia
 	logger     *slog.Logger
 	now        func() time.Time
 	shuffle    shuffleFunc
@@ -205,7 +221,8 @@ func NewService(deps Dependencies) *Service {
 		store: deps.Store, activities: deps.Activities, courses: deps.Courses,
 		enrolments: deps.Enrolments, directory: deps.Directory, authorizer: deps.Authorizer,
 		publisher: deps.Publisher, signals: deps.Signals, tickets: deps.Tickets,
-		presence: deps.Presence, logger: deps.Logger, now: time.Now, shuffle: cryptoShuffle,
+		presence: deps.Presence, media: deps.Media, logger: deps.Logger,
+		now: time.Now, shuffle: cryptoShuffle,
 	}
 }
 

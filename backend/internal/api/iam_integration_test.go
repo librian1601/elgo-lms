@@ -262,6 +262,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Signals:    hub,
 		Tickets:    tickets,
 		Presence:   quiz.NewRedisPresenceStore(redisClient),
+		Media:      NewQuizCourseMedia(activityService),
 		Logger:     logger,
 	})
 	forumService := forum.NewService(forum.Dependencies{

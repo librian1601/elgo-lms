@@ -421,6 +421,19 @@ func (q *Queries) DeleteBookChapter(ctx context.Context, arg DeleteBookChapterPa
 	return i, err
 }
 
+const deleteCourseMedia = `-- name: DeleteCourseMedia :one
+DELETE FROM course_media
+WHERE id = $1
+RETURNING storage_key
+`
+
+func (q *Queries) DeleteCourseMedia(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, deleteCourseMedia, id)
+	var storage_key string
+	err := row.Scan(&storage_key)
+	return storage_key, err
+}
+
 const deleteFolderFile = `-- name: DeleteFolderFile :one
 DELETE FROM activity_folder_files
 WHERE id = $1 AND activity_id = $2
