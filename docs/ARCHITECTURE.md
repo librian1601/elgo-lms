@@ -20,7 +20,7 @@ In production, `make build-release` (and the multi-stage non-root [`Dockerfile`]
 │  │   • Probes: /healthz (liveness), /readyz (readiness + draining),       │  │
 │  │             optional /metrics (Prometheus 0.0.4)                       │  │
 │  │   • Setup Mode: Web Installer (/api/v1/install/*)                      │  │
-│  │   • Live Mode:  REST API (173 protected routes), Signed Downloads,     │  │
+│  │   • Live Mode:  REST API (181 protected routes), Signed Downloads,     │  │
 │  │                 Namespace-Isolated WebSocket Hub                       │  │
 │  │                 (quiz | forum | proctor)                               │  │
 │  └───────────────────────────────────┬────────────────────────────────────┘  │
@@ -37,7 +37,7 @@ In production, `make build-release` (and the multi-stage non-root [`Dockerfile`]
 │         [platform/worker]               [platform/sanitize & imagecheck]     │
 └─────────────────────┼─────────────────────────────┼──────────────────────────┘
                       ▼                             ▼
-        [Redis 7+ (Cache, Streams,        [PostgreSQL 16+ (20 migrations)
+        [Redis 7+ (Cache, Streams,        [PostgreSQL 16+ (21 migrations)
     Rate Limit, Pub/Sub, Presence,        & Local Disk / S3-Compatible]
            Cluster Heartbeats)]
 ```
@@ -52,7 +52,7 @@ In production, `make build-release` (and the multi-stage non-root [`Dockerfile`]
    - Generates a cryptographically random one-time **Setup Token** (or honors `ELGO_SETUP_TOKEN`) and prints it to stdout/logs.
    - Serves only `/api/v1/install/*` (plus the embedded SPA). All other `/api/v1/*` routes return `503 setup_required`, routing visitors directly to `/install`. `/healthz` answers `200 alive`; `/readyz` answers `503 setup_required`.
 2. **Installation & Live Hand-Over (`POST /api/v1/install/complete`)**:
-   - Probes PostgreSQL, Redis, and the chosen storage driver, runs all **20 embedded `goose` SQL migrations** (`backend/sql/migrations/embed.go`), seeds the primary System Administrator (`admin`), site locale, institution branding, and theme preset, writes `elgo.yaml` (`0600`), and atomically swaps into **Live Mode** with zero restart.
+   - Probes PostgreSQL, Redis, and the chosen storage driver, runs all **21 embedded `goose` SQL migrations** (`backend/sql/migrations/embed.go`), seeds the primary System Administrator (`admin`), site locale, institution branding, and theme preset, writes `elgo.yaml` (`0600`), and atomically swaps into **Live Mode** with zero restart.
 3. **Environment-Only Live Mode & Dedicated Migration CLI (Kubernetes Ready)**:
    - Setting `DATABASE_URL`, `REDIS_URL`/`REDIS_ADDR`, and `JWT_SECRET` via environment variables (`ConfigMap` / `Secret`) boots straight into **Live Mode** without requiring or writing a local `elgo.yaml` (`readOnlyRootFilesystem: true`).
    - `elgo-lms migrate up` and `elgo-lms migrate status` run embedded migrations under a PostgreSQL session lock (`lock.NewPostgresSessionLocker`) from a Kubernetes `Job` or `InitContainer`, while `AUTO_MIGRATE=false` (the default) prevents concurrently starting replicas from racing migrations.
@@ -76,7 +76,7 @@ All HTTP endpoints and payload schemas are defined in [`api/openapi.yaml`](../ap
 Generated directories are never edited by hand.
 
 ### Default-Deny Route Protection
-`backend/internal/api/server.go` registers an explicit `routeAccess` map for public (`AccessPublic`), optional-auth (`AccessOptional`, such as catalog listings, public course media/images, and published portal announcements/agenda), and session-only (`AccessSession`, for forced password changes) endpoints. Every other API route requires a valid Bearer access token by default—**173 protected routes** in v1.6.0, continuously verified by `TestRoutesRequireAuthentication` in `backend/internal/api/server_test.go`. Operational root paths (`/healthz`, `/readyz`, `/metrics`) bypass the SPA fallback in `backend/internal/webui/spa.go`.
+`backend/internal/api/server.go` registers an explicit `routeAccess` map for public (`AccessPublic`), optional-auth (`AccessOptional`, such as catalog listings, public course media/images, and published portal announcements/agenda), and session-only (`AccessSession`, for forced password changes) endpoints. Every other API route requires a valid Bearer access token by default—**181 protected routes**, continuously verified by `TestRoutesRequireAuthentication` in `backend/internal/api/server_test.go`. Operational root paths (`/healthz`, `/readyz`, `/metrics`) bypass the SPA fallback in `backend/internal/webui/spa.go`.
 
 ---
 
@@ -88,7 +88,7 @@ The monolith is organized into **15 domain modules** under `backend/internal/mod
 | :--- | :--- | :--- |
 | `iam` | `iam.sql` | Users, extended profiles, safe raster avatars, `email_visibility` privacy projection, Argon2id credentials, `force_password_change` gating, JWT access/refresh rotation with family revocation, roles, role assignments, and two-stage synchronous + async CSV bulk user import. |
 | `cohort` | `cohort.sql` | System- and category-scoped user cohorts (`cohort:view`, `cohort:manage`), bulk member management, cohort candidate search, and course Cohort Sync bindings reconciled via post-commit events and Redis worker fan-out. |
-| `course` | `course.sql` | Nested categories, courses with extended authoring settings (format, appearance, upload cap, completion flags, group mode), `course_tags`, safe raster cover images (`/api/v1/course-images/{filename}`), sections, manual/self/cohort-sync enrolments, and course-scoped enrolment candidate search. |
+| `course` | `course.sql` | Nested categories, courses with extended authoring settings (format, appearance, upload cap, completion flags, group mode), `course_tags`, safe raster cover images (`/api/v1/course-images/{filename}`), sections, manual/self/cohort-sync enrolments, course-scoped enrolment candidate search, and course groups (`course_groups`, `course_group_members`) with even round-robin auto-assign. Leaving a course, manually or through Cohort Sync, removes the user from its groups in the same transaction. |
 | `activity` | `activity.sql` | Canonical **Activity Registry** (11 active modules), per-user `user_starred_activity_modules`, section ordering, signed file resources, rich HTML/Markdown pages, inline `text_media` blocks, `folder` multi-file storage with streaming ZIP download, `book` two-level chapters/sub-chapters, safe inline course media (`/api/v1/course-media/{filename}`), and prerequisite enforcement hook. |
 | `assignment` | `assignment.sql` | Assignment configuration, student file/text submissions bounded by course `max_upload_bytes`, late tracking, teacher grading, and feedback. |
 | `quiz` | `quiz.sql` | Hierarchical **Question Bank Categories** (auto-default category, anti-cycle validation, non-cascading category deletion with atomic move), rich-text HTML questions, **Multi-Format Import & Export** (`modules/quiz/qformat`), timed exam attempts, idempotent autosave, exam WebSocket adapter (`/api/v1/ws/quiz-attempts/{attemptId}`), expiry sweeper, auto-grading/manual essay grading, and **Live Exam Proctoring** (`quiz:proctor`, multi-node Redis presence, `/api/v1/ws/quizzes/{quizId}/proctor`, force-submit, extend-time, and `quiz_proctor_actions` audit log). |
@@ -107,6 +107,7 @@ The monolith is organized into **15 domain modules** under `backend/internal/mod
 - **Explicit integration seams:** Cross-module reads and commands cross narrow Go interfaces wired in `backend/internal/api/` and `backend/internal/app/`:
   - **Course Upload Limit Enforcement:** `course` exposes `CourseMaxUploadBytes` through `api.CourseSections`, consumed by `activity` and `assignment`, clamped to the site upload ceiling.
   - **User Identity & Roster Projections:** `forum`, `choice`, `attendance`, `completion`, `gradebook`, `quiz` (including proctoring snapshots), and `cohort` resolve user profiles through `iam` directory interfaces (preserving `email_visibility`) and read active rosters through `course` interfaces.
+  - **Course Groups & `group_mode` Enforcement:** `course` owns groups and exposes `ListUserGroupIDs` and `ListGroupMemberIDs` through `api.CourseGroups`, consumed by `forum`, `gradebook`, `attendance`, and `assignment`; none of them reads `course_group_members`. Every staff list (participants, forum discussions, gradebook matrix and CSV export, attendance roll-call, summary and CSV export, assignment submissions) accepts `?group_id=`, and a group of another course is `400`. With `group_mode = separate`, participants without `course:enroll_manage` see only participants who share a group with them, and forum learners see discussions for everyone plus those of their own groups (`403` on any other group's discussion, read or reply). With `visible`, learners read every group's discussions but reply only within their own; learners must start discussions in one of their groups (`403 group_membership_required` without one). Groups are soft-deleted, so `forum_threads.group_id` keeps pointing at a deleted group, whose discussions stay visible to staff only.
   - **Activity Prerequisite Guard:** `completion.Service` implements `activity.PrerequisiteGuard`, blocking learner access (`403 prerequisite_not_met` with unmet prerequisite details) when course completion tracking is enabled and prerequisite activities remain incomplete, while permitting staff holding `activity:manage`.
   - **Section Deletion Guardrail (`DeleteSection`):** Before deleting a section, `course` invokes `api.SectionRecords.HasStudentRecords` inside its own transaction so `assignment`, `quiz`, `forum`, `choice`, and `attendance` each inspect only their own tables (`409 section_has_student_records`).
   - **Orphan Storage Key Reporting:** Modules holding storage objects (`iam`, `course`, `activity`, `assignment`, `theme`) implement `worker.KeyReporter` so scheduled orphan cleanup never performs cross-module SQL joins.
@@ -197,4 +198,4 @@ The frontend is a strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: 
 ## 9. Extensibility & Database Conventions
 
 - **Semantic Theming & Extension Slots:** All UI components consume semantic CSS tokens from `tokens.css` and expose `<ExtensionSlot name="..." context={...} />` at major layout anchors.
-- **Database Conventions:** UUIDv7 primary keys, UTC `TIMESTAMPTZ` timestamps, `metadata JSONB NOT NULL DEFAULT '{}'` on core entity tables, and **20 forward/backward SQL migrations** (`00001_init_iam.sql` through `00020_quiz_proctoring.sql`) in `backend/sql/migrations/` managed by `goose` and embedded in the release binary. See [DEPLOYMENT.md](./DEPLOYMENT.md) for single-server, Load Balancer, and Kubernetes deployment procedures.
+- **Database Conventions:** UUIDv7 primary keys, UTC `TIMESTAMPTZ` timestamps, `metadata JSONB NOT NULL DEFAULT '{}'` on core entity tables, and **21 forward/backward SQL migrations** (`00001_init_iam.sql` through `00021_course_groups.sql`) in `backend/sql/migrations/` managed by `goose` and embedded in the release binary. See [DEPLOYMENT.md](./DEPLOYMENT.md) for single-server, Load Balancer, and Kubernetes deployment procedures.

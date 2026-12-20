@@ -1286,6 +1286,11 @@ type AddCohortMembersResponse struct {
 	AlreadyMemberCount int                  `json:"already_member_count"`
 }
 
+// AddCourseGroupMembersRequest defines model for AddCourseGroupMembersRequest.
+type AddCourseGroupMembersRequest struct {
+	UserIds []openapi_types.UUID `json:"user_ids"`
+}
+
 // AnswerInput defines model for AnswerInput.
 type AnswerInput struct {
 	// AnswerPayload By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer.
@@ -1583,6 +1588,35 @@ type AttendanceSummary struct {
 
 // AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
 type AuthMethod string
+
+// AutoAssignCourseGroupsRequest defines model for AutoAssignCourseGroupsRequest.
+type AutoAssignCourseGroupsRequest struct {
+	// DryRun Return the plan without creating anything.
+	DryRun     *bool `json:"dry_run,omitempty"`
+	GroupCount int   `json:"group_count"`
+
+	// NamePrefix Put before each group's number. A trailing space is kept, so `Kelompok ` gives `Kelompok 1`.
+	NamePrefix string `json:"name_prefix"`
+
+	// OnlyUngrouped Leave out the students who already belong to a group.
+	OnlyUngrouped *bool `json:"only_ungrouped,omitempty"`
+}
+
+// AutoAssignCourseGroupsResult defines model for AutoAssignCourseGroupsResult.
+type AutoAssignCourseGroupsResult struct {
+	// AssignedCount Students placed in the new groups.
+	AssignedCount int                       `json:"assigned_count"`
+	DryRun        bool                      `json:"dry_run"`
+	Groups        []AutoAssignedCourseGroup `json:"groups"`
+}
+
+// AutoAssignedCourseGroup defines model for AutoAssignedCourseGroup.
+type AutoAssignedCourseGroup struct {
+	// Id Absent in a dry run.
+	Id      *openapi_types.UUID `json:"id,omitempty"`
+	Members []Participant       `json:"members"`
+	Name    string              `json:"name"`
+}
 
 // AvatarUploadResponse defines model for AvatarUploadResponse.
 type AvatarUploadResponse struct {
@@ -2053,6 +2087,49 @@ type CourseForceLanguage string
 // CourseFormat defines model for CourseFormat.
 type CourseFormat string
 
+// CourseGroup defines model for CourseGroup.
+type CourseGroup struct {
+	CourseId  openapi_types.UUID  `json:"course_id"`
+	CreatedAt time.Time           `json:"created_at"`
+	CreatedBy *openapi_types.UUID `json:"created_by,omitempty"`
+
+	// Description Sanitized HTML.
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// IdNumber Optional code, unique in the course regardless of case.
+	IdNumber *string `json:"id_number,omitempty"`
+
+	// IsMember Whether the caller belongs to the group.
+	IsMember    bool      `json:"is_member"`
+	MemberCount int64     `json:"member_count"`
+	Name        string    `json:"name"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// CourseGroupList defines model for CourseGroupList.
+type CourseGroupList struct {
+	// CanManage Whether the caller holds `course:enroll_manage` on the course.
+	CanManage bool            `json:"can_manage"`
+	GroupMode CourseGroupMode `json:"group_mode"`
+	Items     []CourseGroup   `json:"items"`
+}
+
+// CourseGroupMember defines model for CourseGroupMember.
+type CourseGroupMember struct {
+	AddedAt time.Time `json:"added_at"`
+
+	// RoleSlug Roles an enrolment can carry.
+	RoleSlug *CourseRole        `json:"role_slug,omitempty"`
+	User     *Participant       `json:"user,omitempty"`
+	UserId   openapi_types.UUID `json:"user_id"`
+}
+
+// CourseGroupMemberList defines model for CourseGroupMemberList.
+type CourseGroupMemberList struct {
+	Items []CourseGroupMember `json:"items"`
+}
+
 // CourseGroupMode defines model for CourseGroupMode.
 type CourseGroupMode string
 
@@ -2215,6 +2292,15 @@ type CreateCourseCohortSyncRequest struct {
 	RoleSlug *CourseRole `json:"role_slug,omitempty"`
 }
 
+// CreateCourseGroupRequest defines model for CreateCourseGroupRequest.
+type CreateCourseGroupRequest struct {
+	Description *string `json:"description,omitempty"`
+
+	// IdNumber Empty means no code.
+	IdNumber *string `json:"id_number,omitempty"`
+	Name     string  `json:"name"`
+}
+
 // CreateCourseRequest defines model for CreateCourseRequest.
 type CreateCourseRequest struct {
 	// AnnouncementsCount Defaults to 5.
@@ -2301,7 +2387,10 @@ type CreateForumRequest struct {
 // CreateForumThreadRequest defines model for CreateForumThreadRequest.
 type CreateForumThreadRequest struct {
 	BodyHtml string `json:"body_html"`
-	Title    string `json:"title"`
+
+	// GroupId Scopes the discussion to a group of the course (400 if it is not one). Staff may pick any group, or none for every participant. Participants may pick only their own groups (403 otherwise); while the course's `group_mode` is `separate` or `visible` they must post into one of them, which is chosen for them when they have only one (403 with code `group_membership_required` when they have none).
+	GroupId *openapi_types.UUID `json:"group_id,omitempty"`
+	Title   string              `json:"title"`
 }
 
 // CreateGradeCategoryRequest defines model for CreateGradeCategoryRequest.
@@ -2605,20 +2694,23 @@ type ForumPostList struct {
 
 // ForumThread defines model for ForumThread.
 type ForumThread struct {
-	Author         *ForumAuthor       `json:"author,omitempty"`
-	BodyHtml       string             `json:"body_html"`
-	CanDelete      bool               `json:"can_delete"`
-	CanEdit        bool               `json:"can_edit"`
-	CanReply       bool               `json:"can_reply"`
-	CreatedAt      time.Time          `json:"created_at"`
-	ForumId        openapi_types.UUID `json:"forum_id"`
-	Id             openapi_types.UUID `json:"id"`
-	LastActivityAt time.Time          `json:"last_activity_at"`
-	Locked         bool               `json:"locked"`
-	Pinned         bool               `json:"pinned"`
-	ReplyCount     int                `json:"reply_count"`
-	Title          string             `json:"title"`
-	UpdatedAt      time.Time          `json:"updated_at"`
+	Author    *ForumAuthor       `json:"author,omitempty"`
+	BodyHtml  string             `json:"body_html"`
+	CanDelete bool               `json:"can_delete"`
+	CanEdit   bool               `json:"can_edit"`
+	CanReply  bool               `json:"can_reply"`
+	CreatedAt time.Time          `json:"created_at"`
+	ForumId   openapi_types.UUID `json:"forum_id"`
+
+	// GroupId The group of the course the discussion belongs to. Absent for a discussion open to every participant.
+	GroupId        *openapi_types.UUID `json:"group_id,omitempty"`
+	Id             openapi_types.UUID  `json:"id"`
+	LastActivityAt time.Time           `json:"last_activity_at"`
+	Locked         bool                `json:"locked"`
+	Pinned         bool                `json:"pinned"`
+	ReplyCount     int                 `json:"reply_count"`
+	Title          string              `json:"title"`
+	UpdatedAt      time.Time           `json:"updated_at"`
 }
 
 // ForumThreadList defines model for ForumThreadList.
@@ -3759,6 +3851,15 @@ type UpdateCohortRequest struct {
 	Visible  *bool                     `json:"visible,omitempty"`
 }
 
+// UpdateCourseGroupRequest Omitted fields are left unchanged.
+type UpdateCourseGroupRequest struct {
+	Description *string `json:"description,omitempty"`
+
+	// IdNumber null or empty clears the code.
+	IdNumber nullable.Nullable[string] `json:"id_number,omitempty"`
+	Name     *string                   `json:"name,omitempty"`
+}
+
 // UpdateCourseRequest Omitted fields are left unchanged.
 type UpdateCourseRequest struct {
 	AnnouncementsCount *int                `json:"announcements_count,omitempty"`
@@ -4206,6 +4307,9 @@ type CohortId = openapi_types.UUID
 // CourseId defines model for CourseId.
 type CourseId = openapi_types.UUID
 
+// GroupFilter defines model for GroupFilter.
+type GroupFilter = openapi_types.UUID
+
 // PageLimit defines model for PageLimit.
 type PageLimit = int
 
@@ -4254,9 +4358,30 @@ type ListBackgroundJobsParams struct {
 
 // ListSubmissionsParams defines parameters for ListSubmissions.
 type ListSubmissionsParams struct {
-	Limit  *PageLimit        `form:"limit,omitempty" json:"limit,omitempty"`
-	Offset *PageOffset       `form:"offset,omitempty" json:"offset,omitempty"`
-	Status *SubmissionStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter      `form:"group_id,omitempty" json:"group_id,omitempty"`
+	Status  *SubmissionStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ListAttendanceSessionRecordsParams defines parameters for ListAttendanceSessionRecords.
+type ListAttendanceSessionRecordsParams struct {
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
+}
+
+// ExportAttendanceCsvParams defines parameters for ExportAttendanceCsv.
+type ExportAttendanceCsvParams struct {
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
+}
+
+// GetAttendanceSummaryParams defines parameters for GetAttendanceSummary.
+type GetAttendanceSummaryParams struct {
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
 }
 
 // LogoutParams defines parameters for Logout.
@@ -4336,6 +4461,18 @@ type SearchEnrollmentCandidatesParams struct {
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// GetCourseGradebookParams defines parameters for GetCourseGradebook.
+type GetCourseGradebookParams struct {
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
+}
+
+// ExportGradebookCsvParams defines parameters for ExportGradebookCsv.
+type ExportGradebookCsvParams struct {
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
+}
+
 // UploadCourseMediaMultipartBody defines body for UploadCourseMedia for multipart/form-data ContentType.
 type UploadCourseMediaMultipartBody struct {
 	File openapi_types.File `json:"file"`
@@ -4385,6 +4522,9 @@ type ExportQuestionsParams struct {
 type ListEnrollmentsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
 }
 
 // ListForumPostsParams defines parameters for ListForumPosts.
@@ -4397,6 +4537,9 @@ type ListForumPostsParams struct {
 type ListForumThreadsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
 }
 
 // ListInterestsParams defines parameters for ListInterests.
@@ -4557,6 +4700,18 @@ type CreateGradeCategoryJSONRequestBody = CreateGradeCategoryRequest
 
 // CreateGradeItemJSONRequestBody defines body for CreateGradeItem for application/json ContentType.
 type CreateGradeItemJSONRequestBody = CreateGradeItemRequest
+
+// CreateCourseGroupJSONRequestBody defines body for CreateCourseGroup for application/json ContentType.
+type CreateCourseGroupJSONRequestBody = CreateCourseGroupRequest
+
+// AutoAssignCourseGroupsJSONRequestBody defines body for AutoAssignCourseGroups for application/json ContentType.
+type AutoAssignCourseGroupsJSONRequestBody = AutoAssignCourseGroupsRequest
+
+// UpdateCourseGroupJSONRequestBody defines body for UpdateCourseGroup for application/json ContentType.
+type UpdateCourseGroupJSONRequestBody = UpdateCourseGroupRequest
+
+// AddCourseGroupMembersJSONRequestBody defines body for AddCourseGroupMembers for application/json ContentType.
+type AddCourseGroupMembersJSONRequestBody = AddCourseGroupMembersRequest
 
 // UploadCourseImageMultipartRequestBody defines body for UploadCourseImage for multipart/form-data ContentType.
 type UploadCourseImageMultipartRequestBody = UploadCourseImageRequest
@@ -4829,7 +4984,7 @@ type ServerInterface interface {
 	UpdateAttendanceSession(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
 	// ListAttendanceSessionRecords List roll-call roster and records for a session
 	// (GET /api/v1/attendance/sessions/{sessionId}/records)
-	ListAttendanceSessionRecords(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
+	ListAttendanceSessionRecords(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ListAttendanceSessionRecordsParams)
 	// PutAttendanceSessionRecords Save bulk attendance roll-call for a session
 	// (PUT /api/v1/attendance/sessions/{sessionId}/records)
 	PutAttendanceSessionRecords(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID)
@@ -4844,7 +4999,7 @@ type ServerInterface interface {
 	UpdateAttendance(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
 	// ExportAttendanceCsv Export attendance summary matrix as CSV
 	// (GET /api/v1/attendance/{activityId}/export)
-	ExportAttendanceCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	ExportAttendanceCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ExportAttendanceCsvParams)
 	// ListAttendanceSessions List sessions of an attendance activity
 	// (GET /api/v1/attendance/{activityId}/sessions)
 	ListAttendanceSessions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
@@ -4853,7 +5008,7 @@ type ServerInterface interface {
 	CreateAttendanceSession(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
 	// GetAttendanceSummary Get attendance summary and percentages
 	// (GET /api/v1/attendance/{activityId}/summary)
-	GetAttendanceSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	GetAttendanceSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params GetAttendanceSummaryParams)
 	// Login Log in
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -4970,13 +5125,37 @@ type ServerInterface interface {
 	CreateGradeItem(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
 	// GetCourseGradebook Grade matrix of a course
 	// (GET /api/v1/courses/{courseId}/gradebook)
-	GetCourseGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	GetCourseGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params GetCourseGradebookParams)
 	// ExportGradebookCsv Export the grade matrix as CSV
 	// (GET /api/v1/courses/{courseId}/gradebook/export.csv)
-	ExportGradebookCsv(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	ExportGradebookCsv(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ExportGradebookCsvParams)
 	// GetMyGradebook My grades in a course
 	// (GET /api/v1/courses/{courseId}/gradebook/me)
 	GetMyGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// ListCourseGroups List the groups of a course
+	// (GET /api/v1/courses/{courseId}/groups)
+	ListCourseGroups(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// CreateCourseGroup Create a group
+	// (POST /api/v1/courses/{courseId}/groups)
+	CreateCourseGroup(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// AutoAssignCourseGroups Create groups and share the students out among them
+	// (POST /api/v1/courses/{courseId}/groups/auto-assign)
+	AutoAssignCourseGroups(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// DeleteCourseGroup Delete a group
+	// (DELETE /api/v1/courses/{courseId}/groups/{groupId})
+	DeleteCourseGroup(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID)
+	// UpdateCourseGroup Rename a group or change its code or description
+	// (PATCH /api/v1/courses/{courseId}/groups/{groupId})
+	UpdateCourseGroup(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID)
+	// ListCourseGroupMembers List the members of a group
+	// (GET /api/v1/courses/{courseId}/groups/{groupId}/members)
+	ListCourseGroupMembers(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID)
+	// AddCourseGroupMembers Add participants to a group
+	// (POST /api/v1/courses/{courseId}/groups/{groupId}/members)
+	AddCourseGroupMembers(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID)
+	// RemoveCourseGroupMember Remove a member from a group
+	// (DELETE /api/v1/courses/{courseId}/groups/{groupId}/members/{userId})
+	RemoveCourseGroupMember(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID, userId openapi_types.UUID)
 	// DeleteCourseImage Remove a course cover image
 	// (DELETE /api/v1/courses/{courseId}/image)
 	DeleteCourseImage(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
@@ -5509,7 +5688,7 @@ func (_ Unimplemented) UpdateAttendanceSession(w http.ResponseWriter, r *http.Re
 
 // ListAttendanceSessionRecords List roll-call roster and records for a session
 // (GET /api/v1/attendance/sessions/{sessionId}/records)
-func (_ Unimplemented) ListAttendanceSessionRecords(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
+func (_ Unimplemented) ListAttendanceSessionRecords(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ListAttendanceSessionRecordsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5539,7 +5718,7 @@ func (_ Unimplemented) UpdateAttendance(w http.ResponseWriter, r *http.Request, 
 
 // ExportAttendanceCsv Export attendance summary matrix as CSV
 // (GET /api/v1/attendance/{activityId}/export)
-func (_ Unimplemented) ExportAttendanceCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+func (_ Unimplemented) ExportAttendanceCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ExportAttendanceCsvParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5557,7 +5736,7 @@ func (_ Unimplemented) CreateAttendanceSession(w http.ResponseWriter, r *http.Re
 
 // GetAttendanceSummary Get attendance summary and percentages
 // (GET /api/v1/attendance/{activityId}/summary)
-func (_ Unimplemented) GetAttendanceSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+func (_ Unimplemented) GetAttendanceSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params GetAttendanceSummaryParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -5791,19 +5970,67 @@ func (_ Unimplemented) CreateGradeItem(w http.ResponseWriter, r *http.Request, c
 
 // GetCourseGradebook Grade matrix of a course
 // (GET /api/v1/courses/{courseId}/gradebook)
-func (_ Unimplemented) GetCourseGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+func (_ Unimplemented) GetCourseGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params GetCourseGradebookParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // ExportGradebookCsv Export the grade matrix as CSV
 // (GET /api/v1/courses/{courseId}/gradebook/export.csv)
-func (_ Unimplemented) ExportGradebookCsv(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+func (_ Unimplemented) ExportGradebookCsv(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ExportGradebookCsvParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // GetMyGradebook My grades in a course
 // (GET /api/v1/courses/{courseId}/gradebook/me)
 func (_ Unimplemented) GetMyGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCourseGroups List the groups of a course
+// (GET /api/v1/courses/{courseId}/groups)
+func (_ Unimplemented) ListCourseGroups(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCourseGroup Create a group
+// (POST /api/v1/courses/{courseId}/groups)
+func (_ Unimplemented) CreateCourseGroup(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AutoAssignCourseGroups Create groups and share the students out among them
+// (POST /api/v1/courses/{courseId}/groups/auto-assign)
+func (_ Unimplemented) AutoAssignCourseGroups(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCourseGroup Delete a group
+// (DELETE /api/v1/courses/{courseId}/groups/{groupId})
+func (_ Unimplemented) DeleteCourseGroup(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCourseGroup Rename a group or change its code or description
+// (PATCH /api/v1/courses/{courseId}/groups/{groupId})
+func (_ Unimplemented) UpdateCourseGroup(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCourseGroupMembers List the members of a group
+// (GET /api/v1/courses/{courseId}/groups/{groupId}/members)
+func (_ Unimplemented) ListCourseGroupMembers(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddCourseGroupMembers Add participants to a group
+// (POST /api/v1/courses/{courseId}/groups/{groupId}/members)
+func (_ Unimplemented) AddCourseGroupMembers(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveCourseGroupMember Remove a member from a group
+// (DELETE /api/v1/courses/{courseId}/groups/{groupId}/members/{userId})
+func (_ Unimplemented) RemoveCourseGroupMember(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7221,6 +7448,19 @@ func (siw *ServerInterfaceWrapper) ListSubmissions(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "status" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -7425,8 +7665,24 @@ func (siw *ServerInterfaceWrapper) ListAttendanceSessionRecords(w http.ResponseW
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAttendanceSessionRecordsParams
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAttendanceSessionRecords(w, r, sessionId)
+		siw.Handler.ListAttendanceSessionRecords(w, r, sessionId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7555,8 +7811,24 @@ func (siw *ServerInterfaceWrapper) ExportAttendanceCsv(w http.ResponseWriter, r 
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportAttendanceCsvParams
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportAttendanceCsv(w, r, activityId)
+		siw.Handler.ExportAttendanceCsv(w, r, activityId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7633,8 +7905,24 @@ func (siw *ServerInterfaceWrapper) GetAttendanceSummary(w http.ResponseWriter, r
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAttendanceSummaryParams
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAttendanceSummary(w, r, activityId)
+		siw.Handler.GetAttendanceSummary(w, r, activityId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8927,8 +9215,24 @@ func (siw *ServerInterfaceWrapper) GetCourseGradebook(w http.ResponseWriter, r *
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCourseGradebookParams
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCourseGradebook(w, r, courseId)
+		siw.Handler.GetCourseGradebook(w, r, courseId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8953,8 +9257,24 @@ func (siw *ServerInterfaceWrapper) ExportGradebookCsv(w http.ResponseWriter, r *
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportGradebookCsvParams
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportGradebookCsv(w, r, courseId)
+		siw.Handler.ExportGradebookCsv(w, r, courseId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8981,6 +9301,268 @@ func (siw *ServerInterfaceWrapper) GetMyGradebook(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMyGradebook(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCourseGroups operation middleware
+func (siw *ServerInterfaceWrapper) ListCourseGroups(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCourseGroups(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCourseGroup operation middleware
+func (siw *ServerInterfaceWrapper) CreateCourseGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCourseGroup(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AutoAssignCourseGroups operation middleware
+func (siw *ServerInterfaceWrapper) AutoAssignCourseGroups(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AutoAssignCourseGroups(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCourseGroup operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCourseGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", chi.URLParam(r, "groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCourseGroup(w, r, courseId, groupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCourseGroup operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCourseGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", chi.URLParam(r, "groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCourseGroup(w, r, courseId, groupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCourseGroupMembers operation middleware
+func (siw *ServerInterfaceWrapper) ListCourseGroupMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", chi.URLParam(r, "groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCourseGroupMembers(w, r, courseId, groupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddCourseGroupMembers operation middleware
+func (siw *ServerInterfaceWrapper) AddCourseGroupMembers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", chi.URLParam(r, "groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddCourseGroupMembers(w, r, courseId, groupId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveCourseGroupMember operation middleware
+func (siw *ServerInterfaceWrapper) RemoveCourseGroupMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "groupId" -------------
+	var groupId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "groupId", chi.URLParam(r, "groupId"), &groupId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveCourseGroupMember(w, r, courseId, groupId, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9965,6 +10547,19 @@ func (siw *ServerInterfaceWrapper) ListEnrollments(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListEnrollments(w, r, id, params)
 	}))
@@ -10523,6 +11118,19 @@ func (siw *ServerInterfaceWrapper) ListForumThreads(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
 		}
 		return
 	}
@@ -12474,6 +13082,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/enrolments/candidates", wrapper.SearchEnrollmentCandidates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/groups", wrapper.ListCourseGroups)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/groups", wrapper.CreateCourseGroup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/groups/auto-assign", wrapper.AutoAssignCourseGroups)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/courses/{courseId}/groups/{groupId}", wrapper.DeleteCourseGroup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/courses/{courseId}/groups/{groupId}", wrapper.UpdateCourseGroup)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/groups/{groupId}/members", wrapper.ListCourseGroupMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/groups/{groupId}/members", wrapper.AddCourseGroupMembers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/courses/{courseId}/groups/{groupId}/members/{userId}", wrapper.RemoveCourseGroupMember)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/cohort-syncs", wrapper.ListCourseCohortSyncs)
@@ -16443,6 +17075,7 @@ func (response UpdateAttendanceSessiondefaultApplicationProblemPlusJSONResponse)
 
 type ListAttendanceSessionRecordsRequestObject struct {
 	SessionId openapi_types.UUID `json:"sessionId"`
+	Params    ListAttendanceSessionRecordsParams
 }
 
 type ListAttendanceSessionRecordsResponseObject interface {
@@ -17002,6 +17635,7 @@ func (response UpdateAttendancedefaultApplicationProblemPlusJSONResponse) VisitU
 
 type ExportAttendanceCsvRequestObject struct {
 	ActivityId openapi_types.UUID `json:"activityId"`
+	Params     ExportAttendanceCsvParams
 }
 
 type ExportAttendanceCsvResponseObject interface {
@@ -17342,6 +17976,7 @@ func (response CreateAttendanceSessiondefaultApplicationProblemPlusJSONResponse)
 
 type GetAttendanceSummaryRequestObject struct {
 	ActivityId openapi_types.UUID `json:"activityId"`
+	Params     GetAttendanceSummaryParams
 }
 
 type GetAttendanceSummaryResponseObject interface {
@@ -21310,6 +21945,7 @@ func (response CreateGradeItemdefaultApplicationProblemPlusJSONResponse) VisitCr
 
 type GetCourseGradebookRequestObject struct {
 	CourseId openapi_types.UUID `json:"courseId"`
+	Params   GetCourseGradebookParams
 }
 
 type GetCourseGradebookResponseObject interface {
@@ -21397,6 +22033,7 @@ func (response GetCourseGradebookdefaultApplicationProblemPlusJSONResponse) Visi
 
 type ExportGradebookCsvRequestObject struct {
 	CourseId openapi_types.UUID `json:"courseId"`
+	Params   ExportGradebookCsvParams
 }
 
 type ExportGradebookCsvResponseObject interface {
@@ -21588,6 +22225,876 @@ type GetMyGradebookdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMyGradebookdefaultApplicationProblemPlusJSONResponse) VisitGetMyGradebookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroupsRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+}
+
+type ListCourseGroupsResponseObject interface {
+	VisitListCourseGroupsResponse(w http.ResponseWriter) error
+}
+
+type ListCourseGroups200JSONResponse CourseGroupList
+
+func (response ListCourseGroups200JSONResponse) VisitListCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroups400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseGroups400ApplicationProblemPlusJSONResponse) VisitListCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroups401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseGroups401ApplicationProblemPlusJSONResponse) VisitListCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroups403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseGroups403ApplicationProblemPlusJSONResponse) VisitListCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroups404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseGroups404ApplicationProblemPlusJSONResponse) VisitListCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroupsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCourseGroupsdefaultApplicationProblemPlusJSONResponse) VisitListCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseGroupRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *CreateCourseGroupJSONRequestBody
+}
+
+type CreateCourseGroupResponseObject interface {
+	VisitCreateCourseGroupResponse(w http.ResponseWriter) error
+}
+
+type CreateCourseGroup201JSONResponse CourseGroup
+
+func (response CreateCourseGroup201JSONResponse) VisitCreateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseGroup400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseGroup400ApplicationProblemPlusJSONResponse) VisitCreateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseGroup401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseGroup401ApplicationProblemPlusJSONResponse) VisitCreateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseGroup403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseGroup403ApplicationProblemPlusJSONResponse) VisitCreateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseGroup404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseGroup404ApplicationProblemPlusJSONResponse) VisitCreateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseGroup409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCourseGroup409ApplicationProblemPlusJSONResponse) VisitCreateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCourseGroupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateCourseGroupdefaultApplicationProblemPlusJSONResponse) VisitCreateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AutoAssignCourseGroupsRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *AutoAssignCourseGroupsJSONRequestBody
+}
+
+type AutoAssignCourseGroupsResponseObject interface {
+	VisitAutoAssignCourseGroupsResponse(w http.ResponseWriter) error
+}
+
+type AutoAssignCourseGroups200JSONResponse AutoAssignCourseGroupsResult
+
+func (response AutoAssignCourseGroups200JSONResponse) VisitAutoAssignCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AutoAssignCourseGroups400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response AutoAssignCourseGroups400ApplicationProblemPlusJSONResponse) VisitAutoAssignCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AutoAssignCourseGroups401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AutoAssignCourseGroups401ApplicationProblemPlusJSONResponse) VisitAutoAssignCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AutoAssignCourseGroups403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AutoAssignCourseGroups403ApplicationProblemPlusJSONResponse) VisitAutoAssignCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AutoAssignCourseGroups404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AutoAssignCourseGroups404ApplicationProblemPlusJSONResponse) VisitAutoAssignCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AutoAssignCourseGroups409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AutoAssignCourseGroups409ApplicationProblemPlusJSONResponse) VisitAutoAssignCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AutoAssignCourseGroupsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response AutoAssignCourseGroupsdefaultApplicationProblemPlusJSONResponse) VisitAutoAssignCourseGroupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseGroupRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	GroupId  openapi_types.UUID `json:"groupId"`
+}
+
+type DeleteCourseGroupResponseObject interface {
+	VisitDeleteCourseGroupResponse(w http.ResponseWriter) error
+}
+
+type DeleteCourseGroup204Response struct {
+}
+
+func (response DeleteCourseGroup204Response) VisitDeleteCourseGroupResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCourseGroup400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseGroup400ApplicationProblemPlusJSONResponse) VisitDeleteCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseGroup401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseGroup401ApplicationProblemPlusJSONResponse) VisitDeleteCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseGroup403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseGroup403ApplicationProblemPlusJSONResponse) VisitDeleteCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseGroup404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCourseGroup404ApplicationProblemPlusJSONResponse) VisitDeleteCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCourseGroupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteCourseGroupdefaultApplicationProblemPlusJSONResponse) VisitDeleteCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCourseGroupRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	GroupId  openapi_types.UUID `json:"groupId"`
+	Body     *UpdateCourseGroupJSONRequestBody
+}
+
+type UpdateCourseGroupResponseObject interface {
+	VisitUpdateCourseGroupResponse(w http.ResponseWriter) error
+}
+
+type UpdateCourseGroup200JSONResponse CourseGroup
+
+func (response UpdateCourseGroup200JSONResponse) VisitUpdateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCourseGroup400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCourseGroup400ApplicationProblemPlusJSONResponse) VisitUpdateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCourseGroup401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCourseGroup401ApplicationProblemPlusJSONResponse) VisitUpdateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCourseGroup403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCourseGroup403ApplicationProblemPlusJSONResponse) VisitUpdateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCourseGroup404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCourseGroup404ApplicationProblemPlusJSONResponse) VisitUpdateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCourseGroup409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCourseGroup409ApplicationProblemPlusJSONResponse) VisitUpdateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCourseGroupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateCourseGroupdefaultApplicationProblemPlusJSONResponse) VisitUpdateCourseGroupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroupMembersRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	GroupId  openapi_types.UUID `json:"groupId"`
+}
+
+type ListCourseGroupMembersResponseObject interface {
+	VisitListCourseGroupMembersResponse(w http.ResponseWriter) error
+}
+
+type ListCourseGroupMembers200JSONResponse CourseGroupMemberList
+
+func (response ListCourseGroupMembers200JSONResponse) VisitListCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroupMembers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseGroupMembers400ApplicationProblemPlusJSONResponse) VisitListCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroupMembers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseGroupMembers401ApplicationProblemPlusJSONResponse) VisitListCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroupMembers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseGroupMembers403ApplicationProblemPlusJSONResponse) VisitListCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroupMembers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseGroupMembers404ApplicationProblemPlusJSONResponse) VisitListCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseGroupMembersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCourseGroupMembersdefaultApplicationProblemPlusJSONResponse) VisitListCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCourseGroupMembersRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	GroupId  openapi_types.UUID `json:"groupId"`
+	Body     *AddCourseGroupMembersJSONRequestBody
+}
+
+type AddCourseGroupMembersResponseObject interface {
+	VisitAddCourseGroupMembersResponse(w http.ResponseWriter) error
+}
+
+type AddCourseGroupMembers200JSONResponse CourseGroup
+
+func (response AddCourseGroupMembers200JSONResponse) VisitAddCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCourseGroupMembers400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response AddCourseGroupMembers400ApplicationProblemPlusJSONResponse) VisitAddCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCourseGroupMembers401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddCourseGroupMembers401ApplicationProblemPlusJSONResponse) VisitAddCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCourseGroupMembers403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AddCourseGroupMembers403ApplicationProblemPlusJSONResponse) VisitAddCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCourseGroupMembers404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddCourseGroupMembers404ApplicationProblemPlusJSONResponse) VisitAddCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddCourseGroupMembersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response AddCourseGroupMembersdefaultApplicationProblemPlusJSONResponse) VisitAddCourseGroupMembersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCourseGroupMemberRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	GroupId  openapi_types.UUID `json:"groupId"`
+	UserId   openapi_types.UUID `json:"userId"`
+}
+
+type RemoveCourseGroupMemberResponseObject interface {
+	VisitRemoveCourseGroupMemberResponse(w http.ResponseWriter) error
+}
+
+type RemoveCourseGroupMember204Response struct {
+}
+
+func (response RemoveCourseGroupMember204Response) VisitRemoveCourseGroupMemberResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveCourseGroupMember400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCourseGroupMember400ApplicationProblemPlusJSONResponse) VisitRemoveCourseGroupMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCourseGroupMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCourseGroupMember401ApplicationProblemPlusJSONResponse) VisitRemoveCourseGroupMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCourseGroupMember403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCourseGroupMember403ApplicationProblemPlusJSONResponse) VisitRemoveCourseGroupMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCourseGroupMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveCourseGroupMember404ApplicationProblemPlusJSONResponse) VisitRemoveCourseGroupMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCourseGroupMemberdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RemoveCourseGroupMemberdefaultApplicationProblemPlusJSONResponse) VisitRemoveCourseGroupMemberResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -32718,6 +34225,30 @@ type StrictServerInterface interface {
 	// GetMyGradebook My grades in a course
 	// (GET /api/v1/courses/{courseId}/gradebook/me)
 	GetMyGradebook(ctx context.Context, request GetMyGradebookRequestObject) (GetMyGradebookResponseObject, error)
+	// ListCourseGroups List the groups of a course
+	// (GET /api/v1/courses/{courseId}/groups)
+	ListCourseGroups(ctx context.Context, request ListCourseGroupsRequestObject) (ListCourseGroupsResponseObject, error)
+	// CreateCourseGroup Create a group
+	// (POST /api/v1/courses/{courseId}/groups)
+	CreateCourseGroup(ctx context.Context, request CreateCourseGroupRequestObject) (CreateCourseGroupResponseObject, error)
+	// AutoAssignCourseGroups Create groups and share the students out among them
+	// (POST /api/v1/courses/{courseId}/groups/auto-assign)
+	AutoAssignCourseGroups(ctx context.Context, request AutoAssignCourseGroupsRequestObject) (AutoAssignCourseGroupsResponseObject, error)
+	// DeleteCourseGroup Delete a group
+	// (DELETE /api/v1/courses/{courseId}/groups/{groupId})
+	DeleteCourseGroup(ctx context.Context, request DeleteCourseGroupRequestObject) (DeleteCourseGroupResponseObject, error)
+	// UpdateCourseGroup Rename a group or change its code or description
+	// (PATCH /api/v1/courses/{courseId}/groups/{groupId})
+	UpdateCourseGroup(ctx context.Context, request UpdateCourseGroupRequestObject) (UpdateCourseGroupResponseObject, error)
+	// ListCourseGroupMembers List the members of a group
+	// (GET /api/v1/courses/{courseId}/groups/{groupId}/members)
+	ListCourseGroupMembers(ctx context.Context, request ListCourseGroupMembersRequestObject) (ListCourseGroupMembersResponseObject, error)
+	// AddCourseGroupMembers Add participants to a group
+	// (POST /api/v1/courses/{courseId}/groups/{groupId}/members)
+	AddCourseGroupMembers(ctx context.Context, request AddCourseGroupMembersRequestObject) (AddCourseGroupMembersResponseObject, error)
+	// RemoveCourseGroupMember Remove a member from a group
+	// (DELETE /api/v1/courses/{courseId}/groups/{groupId}/members/{userId})
+	RemoveCourseGroupMember(ctx context.Context, request RemoveCourseGroupMemberRequestObject) (RemoveCourseGroupMemberResponseObject, error)
 	// DeleteCourseImage Remove a course cover image
 	// (DELETE /api/v1/courses/{courseId}/image)
 	DeleteCourseImage(ctx context.Context, request DeleteCourseImageRequestObject) (DeleteCourseImageResponseObject, error)
@@ -34111,10 +35642,11 @@ func (sh *strictHandler) UpdateAttendanceSession(w http.ResponseWriter, r *http.
 }
 
 // ListAttendanceSessionRecords operation middleware
-func (sh *strictHandler) ListAttendanceSessionRecords(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID) {
+func (sh *strictHandler) ListAttendanceSessionRecords(w http.ResponseWriter, r *http.Request, sessionId openapi_types.UUID, params ListAttendanceSessionRecordsParams) {
 	var request ListAttendanceSessionRecordsRequestObject
 
 	request.SessionId = sessionId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ListAttendanceSessionRecords(ctx, request.(ListAttendanceSessionRecordsRequestObject))
@@ -34265,10 +35797,11 @@ func (sh *strictHandler) UpdateAttendance(w http.ResponseWriter, r *http.Request
 }
 
 // ExportAttendanceCsv operation middleware
-func (sh *strictHandler) ExportAttendanceCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+func (sh *strictHandler) ExportAttendanceCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ExportAttendanceCsvParams) {
 	var request ExportAttendanceCsvRequestObject
 
 	request.ActivityId = activityId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ExportAttendanceCsv(ctx, request.(ExportAttendanceCsvRequestObject))
@@ -34350,10 +35883,11 @@ func (sh *strictHandler) CreateAttendanceSession(w http.ResponseWriter, r *http.
 }
 
 // GetAttendanceSummary operation middleware
-func (sh *strictHandler) GetAttendanceSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+func (sh *strictHandler) GetAttendanceSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params GetAttendanceSummaryParams) {
 	var request GetAttendanceSummaryRequestObject
 
 	request.ActivityId = activityId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetAttendanceSummary(ctx, request.(GetAttendanceSummaryRequestObject))
@@ -35450,10 +36984,11 @@ func (sh *strictHandler) CreateGradeItem(w http.ResponseWriter, r *http.Request,
 }
 
 // GetCourseGradebook operation middleware
-func (sh *strictHandler) GetCourseGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+func (sh *strictHandler) GetCourseGradebook(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params GetCourseGradebookParams) {
 	var request GetCourseGradebookRequestObject
 
 	request.CourseId = courseId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetCourseGradebook(ctx, request.(GetCourseGradebookRequestObject))
@@ -35476,10 +37011,11 @@ func (sh *strictHandler) GetCourseGradebook(w http.ResponseWriter, r *http.Reque
 }
 
 // ExportGradebookCsv operation middleware
-func (sh *strictHandler) ExportGradebookCsv(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+func (sh *strictHandler) ExportGradebookCsv(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ExportGradebookCsvParams) {
 	var request ExportGradebookCsvRequestObject
 
 	request.CourseId = courseId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ExportGradebookCsv(ctx, request.(ExportGradebookCsvRequestObject))
@@ -35520,6 +37056,248 @@ func (sh *strictHandler) GetMyGradebook(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyGradebookResponseObject); ok {
 		if err := validResponse.VisitGetMyGradebookResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCourseGroups operation middleware
+func (sh *strictHandler) ListCourseGroups(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request ListCourseGroupsRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCourseGroups(ctx, request.(ListCourseGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCourseGroups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCourseGroupsResponseObject); ok {
+		if err := validResponse.VisitListCourseGroupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCourseGroup operation middleware
+func (sh *strictHandler) CreateCourseGroup(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request CreateCourseGroupRequestObject
+
+	request.CourseId = courseId
+
+	var body CreateCourseGroupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCourseGroup(ctx, request.(CreateCourseGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCourseGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCourseGroupResponseObject); ok {
+		if err := validResponse.VisitCreateCourseGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AutoAssignCourseGroups operation middleware
+func (sh *strictHandler) AutoAssignCourseGroups(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request AutoAssignCourseGroupsRequestObject
+
+	request.CourseId = courseId
+
+	var body AutoAssignCourseGroupsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AutoAssignCourseGroups(ctx, request.(AutoAssignCourseGroupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AutoAssignCourseGroups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AutoAssignCourseGroupsResponseObject); ok {
+		if err := validResponse.VisitAutoAssignCourseGroupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCourseGroup operation middleware
+func (sh *strictHandler) DeleteCourseGroup(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID) {
+	var request DeleteCourseGroupRequestObject
+
+	request.CourseId = courseId
+	request.GroupId = groupId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCourseGroup(ctx, request.(DeleteCourseGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCourseGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCourseGroupResponseObject); ok {
+		if err := validResponse.VisitDeleteCourseGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCourseGroup operation middleware
+func (sh *strictHandler) UpdateCourseGroup(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID) {
+	var request UpdateCourseGroupRequestObject
+
+	request.CourseId = courseId
+	request.GroupId = groupId
+
+	var body UpdateCourseGroupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCourseGroup(ctx, request.(UpdateCourseGroupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCourseGroup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCourseGroupResponseObject); ok {
+		if err := validResponse.VisitUpdateCourseGroupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCourseGroupMembers operation middleware
+func (sh *strictHandler) ListCourseGroupMembers(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID) {
+	var request ListCourseGroupMembersRequestObject
+
+	request.CourseId = courseId
+	request.GroupId = groupId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCourseGroupMembers(ctx, request.(ListCourseGroupMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCourseGroupMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCourseGroupMembersResponseObject); ok {
+		if err := validResponse.VisitListCourseGroupMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddCourseGroupMembers operation middleware
+func (sh *strictHandler) AddCourseGroupMembers(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID) {
+	var request AddCourseGroupMembersRequestObject
+
+	request.CourseId = courseId
+	request.GroupId = groupId
+
+	var body AddCourseGroupMembersJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddCourseGroupMembers(ctx, request.(AddCourseGroupMembersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddCourseGroupMembers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddCourseGroupMembersResponseObject); ok {
+		if err := validResponse.VisitAddCourseGroupMembersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveCourseGroupMember operation middleware
+func (sh *strictHandler) RemoveCourseGroupMember(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, groupId openapi_types.UUID, userId openapi_types.UUID) {
+	var request RemoveCourseGroupMemberRequestObject
+
+	request.CourseId = courseId
+	request.GroupId = groupId
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveCourseGroupMember(ctx, request.(RemoveCourseGroupMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveCourseGroupMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveCourseGroupMemberResponseObject); ok {
+		if err := validResponse.VisitRemoveCourseGroupMemberResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

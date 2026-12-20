@@ -50,6 +50,9 @@ import {
   newAttendanceSessionRoute,
   takeAttendanceSessionRoute,
 } from '../utils/format.ts'
+import { CourseGroupFilter } from '../../courses/groups/components/CourseGroupFilter.tsx'
+import { useCourseGroupFilter } from '../../courses/groups/hooks.ts'
+import { pathWithGroupParam } from '../../courses/groups/utils.ts'
 
 export interface AttendanceViewProps {
   readonly courseId: string
@@ -388,7 +391,11 @@ export function AttendanceView({ courseId, activityId }: AttendanceViewProps) {
   const [exportError, setExportError] = useState<string | null>(null)
 
   const sessionsQuery = useAttendanceSessionsQuery(activityId)
-  const summaryQuery = useAttendanceSummaryQuery(activityId)
+  const managesSessions = sessionsQuery.data?.can_manage === true
+  const groupFilter = useCourseGroupFilter(courseId, managesSessions)
+  // Only managers narrow by group; the server refuses a group from anyone else.
+  const groupId = managesSessions ? groupFilter.groupId : undefined
+  const summaryQuery = useAttendanceSummaryQuery(activityId, true, groupId)
   const { remove } = useAttendanceSessionMutations(activityId)
 
   const slotContext = useMemo(() => ({ courseId, activityId }), [courseId, activityId])
@@ -416,7 +423,7 @@ export function AttendanceView({ courseId, activityId }: AttendanceViewProps) {
     setExporting(true)
     setExportError(null)
     try {
-      const file = await exportAttendanceCsv(activityId)
+      const file = await exportAttendanceCsv(activityId, groupId)
       saveFile(file.blob, file.filename ?? `attendance-${activityId}.csv`)
     } catch (cause: unknown) {
       setExportError(
@@ -543,7 +550,8 @@ export function AttendanceView({ courseId, activityId }: AttendanceViewProps) {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <CourseGroupFilter className="w-full sm:w-52" filter={groupFilter} />
           <Link
             to={newAttendanceSessionRoute(courseId, activityId)}
             state={returnTo}
@@ -644,7 +652,10 @@ export function AttendanceView({ courseId, activityId }: AttendanceViewProps) {
 
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
-                        to={takeAttendanceSessionRoute(courseId, activityId, session.id)}
+                        to={pathWithGroupParam(
+                          takeAttendanceSessionRoute(courseId, activityId, session.id),
+                          groupId,
+                        )}
                         state={returnTo}
                         className={buttonClassName('primary', 'sm')}
                       >

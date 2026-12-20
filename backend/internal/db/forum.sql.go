@@ -33,10 +33,25 @@ const countForumThreads = `-- name: CountForumThreads :one
 SELECT COUNT(*)
 FROM forum_threads
 WHERE activity_id = $1 AND deleted_at IS NULL
+  AND ($2::uuid IS NULL OR group_id = $2::uuid)
+  AND (NOT $3::bool OR group_id IS NULL
+       OR group_id = ANY($4::uuid[]))
 `
 
-func (q *Queries) CountForumThreads(ctx context.Context, activityID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countForumThreads, activityID)
+type CountForumThreadsParams struct {
+	ActivityID       uuid.UUID   `json:"activity_id"`
+	GroupID          *uuid.UUID  `json:"group_id"`
+	RestrictToGroups bool        `json:"restrict_to_groups"`
+	VisibleGroupIds  []uuid.UUID `json:"visible_group_ids"`
+}
+
+func (q *Queries) CountForumThreads(ctx context.Context, arg CountForumThreadsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countForumThreads,
+		arg.ActivityID,
+		arg.GroupID,
+		arg.RestrictToGroups,
+		arg.VisibleGroupIds,
+	)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -112,7 +127,8 @@ type CreateForumSettingsRow struct {
 
 // Queries of the forum module. They touch activity_forums, forum_threads and
 // forum_posts only: the activity row belongs to the activity module, people to
-// iam and enrolments to course, and each is asked through a Go interface.
+// iam, enrolments and groups to course, and each is asked through a Go
+// interface.
 func (q *Queries) CreateForumSettings(ctx context.Context, arg CreateForumSettingsParams) (CreateForumSettingsRow, error) {
 	row := q.db.QueryRow(ctx, createForumSettings, arg.ActivityID, arg.ForumType, arg.AllowStudentThreads)
 	var i CreateForumSettingsRow
@@ -127,36 +143,40 @@ func (q *Queries) CreateForumSettings(ctx context.Context, arg CreateForumSettin
 }
 
 const createForumThread = `-- name: CreateForumThread :one
-INSERT INTO forum_threads (id, activity_id, author_id, title, body_html, pinned, locked, last_activity_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
+INSERT INTO forum_threads (id, activity_id, author_id, title, body_html, pinned, locked, last_activity_at, group_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), $8)
 RETURNING id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at
+    last_activity_at, created_at, updated_at, group_id
 `
 
 type CreateForumThreadParams struct {
-	ID         uuid.UUID `json:"id"`
-	ActivityID uuid.UUID `json:"activity_id"`
-	AuthorID   uuid.UUID `json:"author_id"`
-	Title      string    `json:"title"`
-	BodyHtml   string    `json:"body_html"`
-	Pinned     bool      `json:"pinned"`
-	Locked     bool      `json:"locked"`
+	ID         uuid.UUID  `json:"id"`
+	ActivityID uuid.UUID  `json:"activity_id"`
+	AuthorID   uuid.UUID  `json:"author_id"`
+	Title      string     `json:"title"`
+	BodyHtml   string     `json:"body_html"`
+	Pinned     bool       `json:"pinned"`
+	Locked     bool       `json:"locked"`
+	GroupID    *uuid.UUID `json:"group_id"`
 }
 
 type CreateForumThreadRow struct {
-	ID             uuid.UUID `json:"id"`
-	ActivityID     uuid.UUID `json:"activity_id"`
-	AuthorID       uuid.UUID `json:"author_id"`
-	Title          string    `json:"title"`
-	BodyHtml       string    `json:"body_html"`
-	Pinned         bool      `json:"pinned"`
-	Locked         bool      `json:"locked"`
-	ReplyCount     int32     `json:"reply_count"`
-	LastActivityAt time.Time `json:"last_activity_at"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             uuid.UUID  `json:"id"`
+	ActivityID     uuid.UUID  `json:"activity_id"`
+	AuthorID       uuid.UUID  `json:"author_id"`
+	Title          string     `json:"title"`
+	BodyHtml       string     `json:"body_html"`
+	Pinned         bool       `json:"pinned"`
+	Locked         bool       `json:"locked"`
+	ReplyCount     int32      `json:"reply_count"`
+	LastActivityAt time.Time  `json:"last_activity_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	GroupID        *uuid.UUID `json:"group_id"`
 }
 
+// group_id is a group of the forum's course, which the service checked
+// through the course module.
 func (q *Queries) CreateForumThread(ctx context.Context, arg CreateForumThreadParams) (CreateForumThreadRow, error) {
 	row := q.db.QueryRow(ctx, createForumThread,
 		arg.ID,
@@ -166,6 +186,7 @@ func (q *Queries) CreateForumThread(ctx context.Context, arg CreateForumThreadPa
 		arg.BodyHtml,
 		arg.Pinned,
 		arg.Locked,
+		arg.GroupID,
 	)
 	var i CreateForumThreadRow
 	err := row.Scan(
@@ -180,6 +201,7 @@ func (q *Queries) CreateForumThread(ctx context.Context, arg CreateForumThreadPa
 		&i.LastActivityAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupID,
 	)
 	return i, err
 }
@@ -260,23 +282,24 @@ func (q *Queries) GetForumSettings(ctx context.Context, activityID uuid.UUID) (G
 
 const getForumThread = `-- name: GetForumThread :one
 SELECT id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at
+    last_activity_at, created_at, updated_at, group_id
 FROM forum_threads
 WHERE id = $1 AND deleted_at IS NULL
 `
 
 type GetForumThreadRow struct {
-	ID             uuid.UUID `json:"id"`
-	ActivityID     uuid.UUID `json:"activity_id"`
-	AuthorID       uuid.UUID `json:"author_id"`
-	Title          string    `json:"title"`
-	BodyHtml       string    `json:"body_html"`
-	Pinned         bool      `json:"pinned"`
-	Locked         bool      `json:"locked"`
-	ReplyCount     int32     `json:"reply_count"`
-	LastActivityAt time.Time `json:"last_activity_at"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             uuid.UUID  `json:"id"`
+	ActivityID     uuid.UUID  `json:"activity_id"`
+	AuthorID       uuid.UUID  `json:"author_id"`
+	Title          string     `json:"title"`
+	BodyHtml       string     `json:"body_html"`
+	Pinned         bool       `json:"pinned"`
+	Locked         bool       `json:"locked"`
+	ReplyCount     int32      `json:"reply_count"`
+	LastActivityAt time.Time  `json:"last_activity_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	GroupID        *uuid.UUID `json:"group_id"`
 }
 
 func (q *Queries) GetForumThread(ctx context.Context, id uuid.UUID) (GetForumThreadRow, error) {
@@ -294,6 +317,7 @@ func (q *Queries) GetForumThread(ctx context.Context, id uuid.UUID) (GetForumThr
 		&i.LastActivityAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupID,
 	)
 	return i, err
 }
@@ -360,35 +384,49 @@ func (q *Queries) ListForumPosts(ctx context.Context, arg ListForumPostsParams) 
 
 const listForumThreads = `-- name: ListForumThreads :many
 SELECT id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at
+    last_activity_at, created_at, updated_at, group_id
 FROM forum_threads
 WHERE activity_id = $1 AND deleted_at IS NULL
+  AND ($2::uuid IS NULL OR group_id = $2::uuid)
+  AND (NOT $3::bool OR group_id IS NULL
+       OR group_id = ANY($4::uuid[]))
 ORDER BY pinned DESC, last_activity_at DESC, id DESC
-LIMIT $3 OFFSET $2
+LIMIT $6 OFFSET $5
 `
 
 type ListForumThreadsParams struct {
-	ActivityID uuid.UUID `json:"activity_id"`
-	PageOffset int32     `json:"page_offset"`
-	PageLimit  int32     `json:"page_limit"`
+	ActivityID       uuid.UUID   `json:"activity_id"`
+	GroupID          *uuid.UUID  `json:"group_id"`
+	RestrictToGroups bool        `json:"restrict_to_groups"`
+	VisibleGroupIds  []uuid.UUID `json:"visible_group_ids"`
+	PageOffset       int32       `json:"page_offset"`
+	PageLimit        int32       `json:"page_limit"`
 }
 
 type ListForumThreadsRow struct {
-	ID             uuid.UUID `json:"id"`
-	ActivityID     uuid.UUID `json:"activity_id"`
-	AuthorID       uuid.UUID `json:"author_id"`
-	Title          string    `json:"title"`
-	BodyHtml       string    `json:"body_html"`
-	Pinned         bool      `json:"pinned"`
-	Locked         bool      `json:"locked"`
-	ReplyCount     int32     `json:"reply_count"`
-	LastActivityAt time.Time `json:"last_activity_at"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             uuid.UUID  `json:"id"`
+	ActivityID     uuid.UUID  `json:"activity_id"`
+	AuthorID       uuid.UUID  `json:"author_id"`
+	Title          string     `json:"title"`
+	BodyHtml       string     `json:"body_html"`
+	Pinned         bool       `json:"pinned"`
+	Locked         bool       `json:"locked"`
+	ReplyCount     int32      `json:"reply_count"`
+	LastActivityAt time.Time  `json:"last_activity_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	GroupID        *uuid.UUID `json:"group_id"`
 }
 
 func (q *Queries) ListForumThreads(ctx context.Context, arg ListForumThreadsParams) ([]ListForumThreadsRow, error) {
-	rows, err := q.db.Query(ctx, listForumThreads, arg.ActivityID, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listForumThreads,
+		arg.ActivityID,
+		arg.GroupID,
+		arg.RestrictToGroups,
+		arg.VisibleGroupIds,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -408,6 +446,7 @@ func (q *Queries) ListForumThreads(ctx context.Context, arg ListForumThreadsPara
 			&i.LastActivityAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.GroupID,
 		); err != nil {
 			return nil, err
 		}
@@ -421,24 +460,25 @@ func (q *Queries) ListForumThreads(ctx context.Context, arg ListForumThreadsPara
 
 const lockForumThread = `-- name: LockForumThread :one
 SELECT id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at
+    last_activity_at, created_at, updated_at, group_id
 FROM forum_threads
 WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE
 `
 
 type LockForumThreadRow struct {
-	ID             uuid.UUID `json:"id"`
-	ActivityID     uuid.UUID `json:"activity_id"`
-	AuthorID       uuid.UUID `json:"author_id"`
-	Title          string    `json:"title"`
-	BodyHtml       string    `json:"body_html"`
-	Pinned         bool      `json:"pinned"`
-	Locked         bool      `json:"locked"`
-	ReplyCount     int32     `json:"reply_count"`
-	LastActivityAt time.Time `json:"last_activity_at"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             uuid.UUID  `json:"id"`
+	ActivityID     uuid.UUID  `json:"activity_id"`
+	AuthorID       uuid.UUID  `json:"author_id"`
+	Title          string     `json:"title"`
+	BodyHtml       string     `json:"body_html"`
+	Pinned         bool       `json:"pinned"`
+	Locked         bool       `json:"locked"`
+	ReplyCount     int32      `json:"reply_count"`
+	LastActivityAt time.Time  `json:"last_activity_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	GroupID        *uuid.UUID `json:"group_id"`
 }
 
 func (q *Queries) LockForumThread(ctx context.Context, id uuid.UUID) (LockForumThreadRow, error) {
@@ -456,6 +496,7 @@ func (q *Queries) LockForumThread(ctx context.Context, id uuid.UUID) (LockForumT
 		&i.LastActivityAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupID,
 	)
 	return i, err
 }
@@ -586,7 +627,7 @@ SET title = $2,
     updated_at = NOW()
 WHERE id = $1 AND deleted_at IS NULL
 RETURNING id, activity_id, author_id, title, body_html, pinned, locked, reply_count,
-    last_activity_at, created_at, updated_at
+    last_activity_at, created_at, updated_at, group_id
 `
 
 type UpdateForumThreadParams struct {
@@ -598,17 +639,18 @@ type UpdateForumThreadParams struct {
 }
 
 type UpdateForumThreadRow struct {
-	ID             uuid.UUID `json:"id"`
-	ActivityID     uuid.UUID `json:"activity_id"`
-	AuthorID       uuid.UUID `json:"author_id"`
-	Title          string    `json:"title"`
-	BodyHtml       string    `json:"body_html"`
-	Pinned         bool      `json:"pinned"`
-	Locked         bool      `json:"locked"`
-	ReplyCount     int32     `json:"reply_count"`
-	LastActivityAt time.Time `json:"last_activity_at"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID             uuid.UUID  `json:"id"`
+	ActivityID     uuid.UUID  `json:"activity_id"`
+	AuthorID       uuid.UUID  `json:"author_id"`
+	Title          string     `json:"title"`
+	BodyHtml       string     `json:"body_html"`
+	Pinned         bool       `json:"pinned"`
+	Locked         bool       `json:"locked"`
+	ReplyCount     int32      `json:"reply_count"`
+	LastActivityAt time.Time  `json:"last_activity_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	GroupID        *uuid.UUID `json:"group_id"`
 }
 
 func (q *Queries) UpdateForumThread(ctx context.Context, arg UpdateForumThreadParams) (UpdateForumThreadRow, error) {
@@ -632,6 +674,7 @@ func (q *Queries) UpdateForumThread(ctx context.Context, arg UpdateForumThreadPa
 		&i.LastActivityAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.GroupID,
 	)
 	return i, err
 }

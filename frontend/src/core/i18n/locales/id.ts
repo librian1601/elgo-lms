@@ -4,6 +4,7 @@ import { cohortsIdMessages } from './cohorts.id.ts'
 import { completionIdMessages } from './completion.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
+import { groupsIdMessages } from './groups.id.ts'
 import { installerIdMessages } from './installer.id.ts'
 import { portalIdMessages } from './portal.id.ts'
 import { quizzesIdMessages } from './quizzes.id.ts'
@@ -18,6 +19,7 @@ export const idMessages = {
   ...cohortsIdMessages,
   ...completionIdMessages,
   ...portalIdMessages,
+  ...groupsIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',

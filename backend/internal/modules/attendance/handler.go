@@ -192,7 +192,7 @@ func (h *Handler) ListAttendanceSessionRecords(ctx context.Context, request gene
 	if err != nil {
 		return nil, err
 	}
-	found, err := h.service.ListSessionRecords(ctx, actorID, request.SessionId)
+	found, err := h.service.ListSessionRecords(ctx, actorID, request.SessionId, request.Params.GroupId)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +247,7 @@ func (h *Handler) GetAttendanceSummary(ctx context.Context, request generated.Ge
 	if err != nil {
 		return nil, err
 	}
-	summary, err := h.service.GetSummary(ctx, userID, request.ActivityId)
+	summary, err := h.service.GetSummary(ctx, userID, request.ActivityId, request.Params.GroupId)
 	if err != nil {
 		return nil, err
 	}
@@ -288,7 +288,7 @@ func (h *Handler) ExportAttendanceCsv(ctx context.Context, request generated.Exp
 	if err != nil {
 		return nil, err
 	}
-	export, err := h.service.ExportCSV(ctx, actorID, request.ActivityId)
+	export, err := h.service.ExportCSV(ctx, actorID, request.ActivityId, request.Params.GroupId)
 	if err != nil {
 		return nil, err
 	}

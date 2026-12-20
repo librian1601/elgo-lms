@@ -245,17 +245,31 @@ func (s *Service) MySubmission(ctx context.Context, userID, assignmentID uuid.UU
 	return detail, nil
 }
 
-// ListSubmissions returns a page of the submissions, oldest first, for a grader.
-func (s *Service) ListSubmissions(ctx context.Context, graderID, assignmentID uuid.UUID, status string, page Page) (SubmissionPage, error) {
+// ListSubmissions returns a page of the submissions, oldest first, for a
+// grader. groupID keeps the submissions of the members of one group of the
+// course.
+func (s *Service) ListSubmissions(ctx context.Context, graderID, assignmentID uuid.UUID, status string, groupID *uuid.UUID, page Page) (SubmissionPage, error) {
 	switch status {
 	case "", StatusSubmitted, StatusGraded:
 	default:
 		return SubmissionPage{}, apperr.Invalid("status", "must be submitted or graded")
 	}
-	if _, err := s.privileged(ctx, graderID, assignmentID, CapGrade); err != nil {
+	found, err := s.privileged(ctx, graderID, assignmentID, CapGrade)
+	if err != nil {
 		return SubmissionPage{}, fmt.Errorf("assignment.ListSubmissions: %w", err)
 	}
-	submissions, total, err := s.store.ListSubmissions(ctx, assignmentID, status, page)
+	filter := SubmissionFilter{Status: status}
+	if groupID != nil {
+		members, groupErr := s.groups.ListGroupMemberIDs(ctx, found.Activity.CourseID, *groupID)
+		if errors.Is(groupErr, apperr.ErrNotFound) {
+			return SubmissionPage{}, apperr.Invalid("group_id", "is not a group of this course")
+		}
+		if groupErr != nil {
+			return SubmissionPage{}, fmt.Errorf("assignment.ListSubmissions: %w", groupErr)
+		}
+		filter.OnlyUsers, filter.UserIDs = true, members
+	}
+	submissions, total, err := s.store.ListSubmissions(ctx, assignmentID, filter, page)
 	if err != nil {
 		return SubmissionPage{}, fmt.Errorf("assignment.ListSubmissions: %w", err)
 	}

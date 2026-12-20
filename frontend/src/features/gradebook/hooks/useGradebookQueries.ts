@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useViewerId } from '../../activities/hooks/useActivityQueries.ts'
 import * as api from '../api.ts'
 import type {
@@ -15,12 +15,15 @@ export const gradebookKeys = {
   mine: (courseId: string) => ['gradebook', courseId, 'mine'] as const,
 }
 
-export function useGradebookQuery(courseId: string) {
+/** The whole matrix, or the students of one group. */
+export function useGradebookQuery(courseId: string, groupId?: string) {
   const viewer = useViewerId()
   return useQuery({
-    queryKey: [...gradebookKeys.matrix(courseId), viewer],
-    queryFn: ({ signal }) => api.getGradebook(courseId, signal),
+    queryKey: [...gradebookKeys.matrix(courseId), viewer, groupId ?? null],
+    queryFn: ({ signal }) => api.getGradebook(courseId, signal, groupId),
     enabled: viewer !== null,
+    // A changed group filter keeps the table on screen until the next one arrives.
+    placeholderData: keepPreviousData,
     // Grades arrive from assignments and quizzes while the page is open.
     refetchOnWindowFocus: 'always',
     retry: false,

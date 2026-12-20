@@ -3,6 +3,7 @@ package attendance
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -55,6 +56,13 @@ type Roster interface {
 	ActivelyEnrolled(ctx context.Context, courseID, userID uuid.UUID) (bool, error)
 }
 
+// Groups answers for the course module about the members of its groups.
+type Groups interface {
+	// ListGroupMemberIDs returns the members of a live group of the course,
+	// apperr.ErrNotFound when the group is not one of it.
+	ListGroupMemberIDs(ctx context.Context, courseID, groupID uuid.UUID) ([]uuid.UUID, error)
+}
+
 // Directory answers for iam. It omits emails the caller of ctx may not see.
 type Directory interface {
 	People(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Person, error)
@@ -70,6 +78,7 @@ type Dependencies struct {
 	Store      Store
 	Activities Activities
 	Roster     Roster
+	Groups     Groups
 	Directory  Directory
 	Publisher  Publisher
 	Logger     *slog.Logger
@@ -80,6 +89,7 @@ type Service struct {
 	store      Store
 	activities Activities
 	roster     Roster
+	groups     Groups
 	directory  Directory
 	publisher  Publisher
 	logger     *slog.Logger
@@ -92,6 +102,7 @@ func NewService(deps Dependencies) *Service {
 		store:      deps.Store,
 		activities: deps.Activities,
 		roster:     deps.Roster,
+		groups:     deps.Groups,
 		directory:  deps.Directory,
 		publisher:  deps.Publisher,
 		logger:     deps.Logger,
@@ -405,8 +416,9 @@ func (s *Service) DeleteSession(ctx context.Context, actorID, sessionID uuid.UUI
 // ---- roll-call & self-mark ----
 
 // ListSessionRecords returns the full roll-call roster and existing records
-// for a session. Requires activity:manage.
-func (s *Service) ListSessionRecords(ctx context.Context, actorID, sessionID uuid.UUID) (SessionRecordsView, error) {
+// for a session, or the part of one group of the course. Requires
+// activity:manage.
+func (s *Service) ListSessionRecords(ctx context.Context, actorID, sessionID uuid.UUID, groupID *uuid.UUID) (SessionRecordsView, error) {
 	sess, ac, err := s.openSession(ctx, actorID, sessionID)
 	if err != nil {
 		return SessionRecordsView{}, fmt.Errorf("attendance.ListSessionRecords: %w", err)
@@ -414,7 +426,31 @@ func (s *Service) ListSessionRecords(ctx context.Context, actorID, sessionID uui
 	if !ac.manage {
 		return SessionRecordsView{}, fmt.Errorf("attendance.ListSessionRecords: %w", apperr.ErrForbidden)
 	}
-	return s.buildSessionRecordsView(ctx, sess, ac.activity.CourseID)
+	members, err := s.groupMembers(ctx, ac.activity.CourseID, groupID)
+	if err != nil {
+		return SessionRecordsView{}, fmt.Errorf("attendance.ListSessionRecords: %w", err)
+	}
+	return s.buildSessionRecordsView(ctx, sess, ac.activity.CourseID, members)
+}
+
+// groupMembers returns the members of a group of the course as a set, and nil
+// when there is no group to filter by.
+func (s *Service) groupMembers(ctx context.Context, courseID uuid.UUID, groupID *uuid.UUID) (map[uuid.UUID]bool, error) {
+	if groupID == nil {
+		return nil, nil
+	}
+	ids, err := s.groups.ListGroupMemberIDs(ctx, courseID, *groupID)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return nil, apperr.Invalid("group_id", "is not a group of this course")
+	}
+	if err != nil {
+		return nil, err
+	}
+	members := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		members[id] = true
+	}
+	return members, nil
 }
 
 // PutSessionRecords saves bulk attendance records for a session inside a
@@ -488,7 +524,7 @@ func (s *Service) PutSessionRecords(ctx context.Context, actorID, sessionID uuid
 		ActivityID: ac.activity.ID, CourseID: ac.activity.CourseID,
 		SessionID: sess.ID, ActorID: actorID, Count: len(validated), OccurredAt: now,
 	})
-	return s.buildSessionRecordsView(ctx, sess, ac.activity.CourseID)
+	return s.buildSessionRecordsView(ctx, sess, ac.activity.CourseID, nil)
 }
 
 // SelfMark records an actively enrolled student's own attendance during an
@@ -542,22 +578,30 @@ func (s *Service) SelfMark(ctx context.Context, userID, sessionID uuid.UUID, cod
 // ---- summary & export ----
 
 // GetSummary computes per-student attendance counts and percentages. Staff see
-// all enrolled students; regular participants see only themselves.
-func (s *Service) GetSummary(ctx context.Context, userID, activityID uuid.UUID) (Summary, error) {
+// all enrolled students, or the members of one group; regular participants
+// see only themselves and may not filter.
+func (s *Service) GetSummary(ctx context.Context, userID, activityID uuid.UUID, groupID *uuid.UUID) (Summary, error) {
 	ac, err := s.read(ctx, userID, activityID)
 	if err != nil {
 		return Summary{}, fmt.Errorf("attendance.GetSummary: %w", err)
+	}
+	if groupID != nil && !ac.manage {
+		return Summary{}, fmt.Errorf("attendance.GetSummary: group filter: %w", apperr.ErrForbidden)
 	}
 	sessions, err := s.store.ListSessions(ctx, activityID)
 	if err != nil {
 		return Summary{}, fmt.Errorf("attendance.GetSummary: %w", err)
 	}
 	if ac.manage {
+		members, groupErr := s.groupMembers(ctx, ac.activity.CourseID, groupID)
+		if groupErr != nil {
+			return Summary{}, fmt.Errorf("attendance.GetSummary: %w", groupErr)
+		}
 		records, recErr := s.store.ListActivityRecords(ctx, activityID)
 		if recErr != nil {
 			return Summary{}, fmt.Errorf("attendance.GetSummary: %w", recErr)
 		}
-		students, sumErr := s.summarizeCourse(ctx, ac.activity.CourseID, len(sessions), records)
+		students, sumErr := s.summarizeCourse(ctx, ac.activity.CourseID, len(sessions), records, members)
 		if sumErr != nil {
 			return Summary{}, fmt.Errorf("attendance.GetSummary: %w", sumErr)
 		}
@@ -580,15 +624,20 @@ func (s *Service) GetSummary(ctx context.Context, userID, activityID uuid.UUID) 
 	}, nil
 }
 
-// ExportCSV renders the attendance summary matrix as UTF-8 BOM CSV with
-// formula-safe escaping. Requires activity:manage.
-func (s *Service) ExportCSV(ctx context.Context, actorID, activityID uuid.UUID) (CSVExport, error) {
+// ExportCSV renders the attendance summary matrix, or the part of one group of
+// the course, as UTF-8 BOM CSV with formula-safe escaping. Requires
+// activity:manage.
+func (s *Service) ExportCSV(ctx context.Context, actorID, activityID uuid.UUID, groupID *uuid.UUID) (CSVExport, error) {
 	ac, err := s.read(ctx, actorID, activityID)
 	if err != nil {
 		return CSVExport{}, fmt.Errorf("attendance.ExportCSV: %w", err)
 	}
 	if !ac.manage {
 		return CSVExport{}, fmt.Errorf("attendance.ExportCSV: %w", apperr.ErrForbidden)
+	}
+	members, err := s.groupMembers(ctx, ac.activity.CourseID, groupID)
+	if err != nil {
+		return CSVExport{}, fmt.Errorf("attendance.ExportCSV: %w", err)
 	}
 	sessions, err := s.store.ListSessions(ctx, activityID)
 	if err != nil {
@@ -598,7 +647,7 @@ func (s *Service) ExportCSV(ctx context.Context, actorID, activityID uuid.UUID) 
 	if err != nil {
 		return CSVExport{}, fmt.Errorf("attendance.ExportCSV: %w", err)
 	}
-	students, err := s.summarizeCourse(ctx, ac.activity.CourseID, len(sessions), records)
+	students, err := s.summarizeCourse(ctx, ac.activity.CourseID, len(sessions), records, members)
 	if err != nil {
 		return CSVExport{}, fmt.Errorf("attendance.ExportCSV: %w", err)
 	}
@@ -643,7 +692,9 @@ func (s *Service) sessionView(sess Session, manage bool, now time.Time) SessionV
 	return v
 }
 
-func (s *Service) buildSessionRecordsView(ctx context.Context, sess Session, courseID uuid.UUID) (SessionRecordsView, error) {
+// buildSessionRecordsView lists the active students and everyone with a record
+// in the session, only those in members when it is not nil.
+func (s *Service) buildSessionRecordsView(ctx context.Context, sess Session, courseID uuid.UUID, members map[uuid.UUID]bool) (SessionRecordsView, error) {
 	studentIDs, err := s.roster.ActiveStudents(ctx, courseID)
 	if err != nil {
 		return SessionRecordsView{}, fmt.Errorf("attendance.buildSessionRecordsView: %w", err)
@@ -651,6 +702,10 @@ func (s *Service) buildSessionRecordsView(ctx context.Context, sess Session, cou
 	records, err := s.store.ListSessionRecords(ctx, sess.ID)
 	if err != nil {
 		return SessionRecordsView{}, fmt.Errorf("attendance.buildSessionRecordsView: %w", err)
+	}
+	if members != nil {
+		studentIDs = slices.DeleteFunc(studentIDs, func(id uuid.UUID) bool { return !members[id] })
+		records = slices.DeleteFunc(records, func(rec Record) bool { return !members[rec.UserID] })
 	}
 	byUser := make(map[uuid.UUID]Record, len(records))
 	allSet := make(map[uuid.UUID]struct{}, len(studentIDs)+len(records))
@@ -713,10 +768,16 @@ func (s *Service) buildSessionRecordsView(ctx context.Context, sess Session, cou
 	return SessionRecordsView{Session: sv, Items: items}, nil
 }
 
-func (s *Service) summarizeCourse(ctx context.Context, courseID uuid.UUID, totalSessions int, records []Record) ([]StudentSummary, error) {
+// summarizeCourse summarizes the active students and everyone with a record,
+// only those in members when it is not nil.
+func (s *Service) summarizeCourse(ctx context.Context, courseID uuid.UUID, totalSessions int, records []Record, members map[uuid.UUID]bool) ([]StudentSummary, error) {
 	studentIDs, err := s.roster.ActiveStudents(ctx, courseID)
 	if err != nil {
 		return nil, err
+	}
+	if members != nil {
+		studentIDs = slices.DeleteFunc(studentIDs, func(id uuid.UUID) bool { return !members[id] })
+		records = slices.DeleteFunc(slices.Clone(records), func(rec Record) bool { return !members[rec.UserID] })
 	}
 	recordsByUser := make(map[uuid.UUID][]Record)
 	allSet := make(map[uuid.UUID]struct{}, len(studentIDs))

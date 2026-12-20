@@ -445,11 +445,21 @@ WHERE course_id = @course_id AND id = ANY(@section_ids::uuid[]);
 -- Enrollments -----------------------------------------------------------------
 
 -- name: ListEnrollments :many
+-- group_id keeps the members of one group. restrict_to_groups keeps the users
+-- who share one of visible_group_ids, for callers who see their own groups only.
 SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
        e.enrolled_by, e.created_at, e.updated_at
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = @course_id
+  AND (sqlc.narg(group_id)::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM course_group_members gm
+      WHERE gm.group_id = sqlc.narg(group_id)::uuid AND gm.user_id = e.user_id
+  ))
+  AND (NOT @restrict_to_groups::bool OR EXISTS (
+      SELECT 1 FROM course_group_members gm
+      WHERE gm.group_id = ANY(@visible_group_ids::uuid[]) AND gm.user_id = e.user_id
+  ))
 ORDER BY e.created_at, e.id
 LIMIT @page_limit OFFSET @page_offset;
 
@@ -457,7 +467,15 @@ LIMIT @page_limit OFFSET @page_offset;
 SELECT COUNT(*)
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
-WHERE e.course_id = @course_id;
+WHERE e.course_id = @course_id
+  AND (sqlc.narg(group_id)::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM course_group_members gm
+      WHERE gm.group_id = sqlc.narg(group_id)::uuid AND gm.user_id = e.user_id
+  ))
+  AND (NOT @restrict_to_groups::bool OR EXISTS (
+      SELECT 1 FROM course_group_members gm
+      WHERE gm.group_id = ANY(@visible_group_ids::uuid[]) AND gm.user_id = e.user_id
+  ));
 
 -- name: GetEnrollment :one
 SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
@@ -544,3 +562,122 @@ RETURNING id, course_id, user_id, role_slug, status, enrol_method, cohort_sync_i
 SELECT image_storage_key::text AS storage_key
 FROM courses
 WHERE image_storage_key IS NOT NULL;
+
+-- ---- groups ----
+
+-- name: ListCourseGroups :many
+-- The live groups of a live course with their member counts, in one pass.
+-- only_mine keeps the groups viewer_id belongs to.
+SELECT g.id, g.course_id, g.name, g.id_number, g.description, g.created_by, g.created_at, g.updated_at,
+       COUNT(m.user_id)::bigint AS member_count,
+       COALESCE(BOOL_OR(m.user_id = @viewer_id::uuid), FALSE)::boolean AS is_member
+FROM course_groups g
+JOIN courses c ON c.id = g.course_id AND c.deleted_at IS NULL
+LEFT JOIN course_group_members m ON m.group_id = g.id
+WHERE g.course_id = @course_id AND g.deleted_at IS NULL
+GROUP BY g.id
+HAVING NOT @only_mine::bool OR COALESCE(BOOL_OR(m.user_id = @viewer_id::uuid), FALSE)
+ORDER BY LOWER(g.name), g.id;
+
+-- name: GetCourseGroup :one
+SELECT g.id, g.course_id, g.name, g.id_number, g.description, g.created_by, g.created_at, g.updated_at,
+       (SELECT COUNT(*) FROM course_group_members m WHERE m.group_id = g.id)::bigint AS member_count,
+       EXISTS (
+           SELECT 1 FROM course_group_members m WHERE m.group_id = g.id AND m.user_id = @viewer_id::uuid
+       ) AS is_member
+FROM course_groups g
+JOIN courses c ON c.id = g.course_id AND c.deleted_at IS NULL
+WHERE g.id = @id AND g.course_id = @course_id AND g.deleted_at IS NULL;
+
+-- name: LockCourseGroup :one
+-- Serializes the membership changes of one group until commit.
+SELECT g.id
+FROM course_groups g
+WHERE g.id = @id AND g.course_id = @course_id AND g.deleted_at IS NULL
+FOR UPDATE;
+
+-- name: CreateCourseGroup :one
+INSERT INTO course_groups (id, course_id, name, id_number, description, created_by)
+VALUES (@id, @course_id, @name, sqlc.narg(id_number), @description, sqlc.narg(created_by))
+RETURNING id, course_id, name, id_number, description, created_by, created_at, updated_at;
+
+-- name: UpdateCourseGroup :one
+UPDATE course_groups
+SET name = @name,
+    id_number = sqlc.narg(id_number),
+    description = @description,
+    updated_at = NOW()
+WHERE id = @id AND course_id = @course_id AND deleted_at IS NULL
+RETURNING id, course_id, name, id_number, description, created_by, created_at, updated_at;
+
+-- name: SoftDeleteCourseGroup :execrows
+UPDATE course_groups
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = @id AND course_id = @course_id AND deleted_at IS NULL;
+
+-- name: ClearCourseGroupMembers :exec
+DELETE FROM course_group_members
+WHERE group_id = @group_id;
+
+-- name: ListCourseGroupNames :many
+-- Lower-cased names of the live groups, which auto-assign must not reuse.
+SELECT LOWER(name)::text AS name
+FROM course_groups
+WHERE course_id = @course_id AND deleted_at IS NULL;
+
+-- name: ListCourseGroupMembers :many
+-- With the course role of each member; empty when the enrolment is gone.
+SELECT m.user_id, m.added_at, COALESCE(e.role_slug, '')::text AS role_slug
+FROM course_group_members m
+JOIN course_groups g ON g.id = m.group_id
+LEFT JOIN enrollments e ON e.course_id = g.course_id AND e.user_id = m.user_id
+WHERE m.group_id = @group_id
+ORDER BY m.added_at, m.user_id;
+
+-- name: AddCourseGroupMembers :execrows
+-- Idempotent: users already in the group are left as they are.
+INSERT INTO course_group_members (group_id, user_id)
+SELECT @group_id::uuid, member_id
+FROM unnest(@user_ids::uuid[]) AS member_id
+ON CONFLICT (group_id, user_id) DO NOTHING;
+
+-- name: RemoveCourseGroupMember :execrows
+DELETE FROM course_group_members
+WHERE group_id = @group_id AND user_id = @user_id;
+
+-- name: RemoveUserFromCourseGroups :exec
+-- On unenrolment the user leaves every group of the course, deleted ones
+-- included, so that no membership outlives the enrolment.
+DELETE FROM course_group_members m
+USING course_groups g
+WHERE m.group_id = g.id AND g.course_id = @course_id AND m.user_id = @user_id;
+
+-- name: ListUserCourseGroupIDs :many
+SELECT g.id
+FROM course_groups g
+JOIN course_group_members m ON m.group_id = g.id
+WHERE g.course_id = @course_id AND g.deleted_at IS NULL AND m.user_id = @user_id
+ORDER BY g.id;
+
+-- name: ListCourseGroupMemberIDs :many
+-- The members of a live group of a live course, oldest membership first.
+SELECT m.user_id
+FROM course_group_members m
+JOIN course_groups g ON g.id = m.group_id AND g.deleted_at IS NULL
+JOIN courses c ON c.id = g.course_id AND c.deleted_at IS NULL
+WHERE g.id = @group_id AND g.course_id = @course_id
+ORDER BY m.added_at, m.user_id;
+
+-- name: ListGroupedUserIDs :many
+-- Users who belong to at least one live group of the course.
+SELECT DISTINCT m.user_id
+FROM course_group_members m
+JOIN course_groups g ON g.id = m.group_id
+WHERE g.course_id = @course_id AND g.deleted_at IS NULL;
+
+-- name: ListActivelyEnrolledAmong :many
+-- Which of user_ids hold an active enrolment in the course, in any role.
+SELECT e.user_id
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = @course_id AND e.status = 'active' AND e.user_id = ANY(@user_ids::uuid[]);

@@ -47,6 +47,11 @@ export interface PageParams {
   readonly offset: number
 }
 
+export interface ListEnrollmentsParams extends PageParams {
+  /** Keeps the members of one group. */
+  readonly groupId?: string
+}
+
 export interface ListCoursesParams extends PageParams {
   readonly categoryId?: string
   readonly status?: CourseStatus
@@ -227,13 +232,18 @@ export function reorderSections(
 
 export function listEnrollments(
   courseId: string,
-  params: PageParams,
+  params: ListEnrollmentsParams,
   signal?: AbortSignal,
 ): Promise<EnrollmentList> {
-  return apiRequest<EnrollmentList>(
-    `${coursePath(courseId)}/enrollments?${pageQuery(params).toString()}`,
-    { auth: true, signal, validate: isEnrollmentList },
-  )
+  const query = pageQuery(params)
+  if (params.groupId !== undefined && params.groupId !== '') {
+    query.set('group_id', params.groupId)
+  }
+  return apiRequest<EnrollmentList>(`${coursePath(courseId)}/enrollments?${query.toString()}`, {
+    auth: true,
+    signal,
+    validate: isEnrollmentList,
+  })
 }
 
 /**

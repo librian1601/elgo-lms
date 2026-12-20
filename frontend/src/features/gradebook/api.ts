@@ -1,4 +1,5 @@
 import { apiDownload, apiRequest } from '../../api/client.ts'
+import { pathWithGroupId } from '../courses/groups/utils.ts'
 import type { ApiRequestOptions, DownloadedFile } from '../../api/client.ts'
 import { isEmptyPayload } from '../../api/types.ts'
 import {
@@ -53,16 +54,22 @@ async function remove(path: string): Promise<void> {
   })
 }
 
-export function getGradebook(courseId: string, signal?: AbortSignal): Promise<GradebookMatrix> {
-  return read(`${coursePath(courseId)}/gradebook`, isGradebookMatrix, signal)
+export function getGradebook(
+  courseId: string,
+  signal?: AbortSignal,
+  groupId?: string,
+): Promise<GradebookMatrix> {
+  return read(pathWithGroupId(`${coursePath(courseId)}/gradebook`, groupId), isGradebookMatrix, signal)
 }
 
 export function getMyGradebook(courseId: string, signal?: AbortSignal): Promise<StudentGradebook> {
   return read(`${coursePath(courseId)}/gradebook/me`, isStudentGradebook, signal)
 }
 
-export function exportGradebook(courseId: string): Promise<DownloadedFile> {
-  return apiDownload(`${coursePath(courseId)}/gradebook/export.csv`, { accept: 'text/csv' })
+export function exportGradebook(courseId: string, groupId?: string): Promise<DownloadedFile> {
+  return apiDownload(pathWithGroupId(`${coursePath(courseId)}/gradebook/export.csv`, groupId), {
+    accept: 'text/csv',
+  })
 }
 
 export function createCategory(

@@ -19,7 +19,7 @@ type Querier interface {
 	// LockThread serializes the writes to a thread until commit.
 	LockThread(ctx context.Context, id uuid.UUID) (Thread, error)
 	// ListThreads returns pinned threads first, then the latest activity.
-	ListThreads(ctx context.Context, forumID uuid.UUID, page Page) ([]Thread, int64, error)
+	ListThreads(ctx context.Context, forumID uuid.UUID, filter ThreadFilter, page Page) ([]Thread, int64, error)
 	UpdateThread(ctx context.Context, thread Thread) (Thread, error)
 	DeleteThread(ctx context.Context, id uuid.UUID) error
 	// RefreshThreadStats recounts the replies and the latest activity.
@@ -60,6 +60,17 @@ type Enrolments interface {
 	ActivelyEnrolled(ctx context.Context, courseID, userID uuid.UUID) (bool, error)
 }
 
+// Groups answers for the course module about the groups of a course, so that
+// no query of this module reads its tables.
+type Groups interface {
+	// GroupMode returns GroupModeNone, GroupModeSeparate or GroupModeVisible.
+	GroupMode(ctx context.Context, courseID uuid.UUID) (string, error)
+	// ListUserGroupIDs lists the live groups of the course the user is in.
+	ListUserGroupIDs(ctx context.Context, courseID, userID uuid.UUID) ([]uuid.UUID, error)
+	// GroupExists reports whether the group is a live group of the course.
+	GroupExists(ctx context.Context, courseID, groupID uuid.UUID) (bool, error)
+}
+
 // Directory answers for iam. It leaves out the emails the caller of ctx may not
 // see.
 type Directory interface {
@@ -82,6 +93,7 @@ type Dependencies struct {
 	Store      Store
 	Activities Activities
 	Enrolments Enrolments
+	Groups     Groups
 	Directory  Directory
 	Publisher  Publisher
 	Tickets    Tickets
@@ -93,6 +105,7 @@ type Service struct {
 	store      Store
 	activities Activities
 	enrolments Enrolments
+	groups     Groups
 	directory  Directory
 	publisher  Publisher
 	tickets    Tickets
@@ -104,7 +117,7 @@ type Service struct {
 func NewService(deps Dependencies) *Service {
 	return &Service{
 		store: deps.Store, activities: deps.Activities, enrolments: deps.Enrolments,
-		directory: deps.Directory, publisher: deps.Publisher, tickets: deps.Tickets,
+		groups: deps.Groups, directory: deps.Directory, publisher: deps.Publisher, tickets: deps.Tickets,
 		logger: deps.Logger, now: time.Now,
 	}
 }
@@ -134,8 +147,78 @@ func (s *Service) read(ctx context.Context, userID, forumID uuid.UUID) (reading,
 		if m.enrolled, err = s.enrolments.ActivelyEnrolled(ctx, activity.CourseID, userID); err != nil {
 			return reading{}, err
 		}
+		if m.groupMode, err = s.groups.GroupMode(ctx, activity.CourseID); err != nil {
+			return reading{}, err
+		}
+		if m.groupMode != GroupModeNone {
+			if m.groups, err = s.memberGroups(ctx, activity.CourseID, userID); err != nil {
+				return reading{}, err
+			}
+		}
 	}
 	return reading{activity: activity, settings: settings, member: m}, nil
+}
+
+func (s *Service) memberGroups(ctx context.Context, courseID, userID uuid.UUID) (map[uuid.UUID]bool, error) {
+	ids, err := s.groups.ListUserGroupIDs(ctx, courseID, userID)
+	if err != nil {
+		return nil, err
+	}
+	groups := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		groups[id] = true
+	}
+	return groups, nil
+}
+
+// checkGroup refuses a group that is not a live group of the forum's course.
+func (s *Service) checkGroup(ctx context.Context, r reading, groupID uuid.UUID) error {
+	exists, err := s.groups.GroupExists(ctx, r.activity.CourseID, groupID)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return apperr.Invalid("group_id", "is not a group of this course")
+	}
+	return nil
+}
+
+// threadGroup decides the group of a new discussion. Staff pick any group of
+// the course, or none. Participants pick one of their own groups; while groups
+// are in use they must, and their only group is chosen for them.
+func (s *Service) threadGroup(ctx context.Context, r reading, requested *uuid.UUID) (*uuid.UUID, error) {
+	m := r.member
+	if requested != nil {
+		if err := s.checkGroup(ctx, r, *requested); err != nil {
+			return nil, err
+		}
+		if m.manage {
+			return requested, nil
+		}
+		groups := m.groups
+		if groups == nil {
+			var err error
+			if groups, err = s.memberGroups(ctx, r.activity.CourseID, m.userID); err != nil {
+				return nil, err
+			}
+		}
+		if !groups[*requested] {
+			return nil, fmt.Errorf("not a member of the group: %w", apperr.ErrForbidden)
+		}
+		return requested, nil
+	}
+	if !m.grouped() {
+		return nil, nil
+	}
+	switch len(m.groups) {
+	case 0:
+		return nil, apperr.Forbidden(CodeGroupMembershipRequired, "you must belong to a group of this course to start a discussion")
+	case 1:
+		for id := range m.groups {
+			return &id, nil
+		}
+	}
+	return nil, apperr.Invalid("group_id", "is required: choose one of your groups")
 }
 
 func view(activity Activity, settings Settings, m member) Forum {
@@ -204,8 +287,9 @@ func (s *Service) UpdateForum(ctx context.Context, actorID, forumID uuid.UUID, c
 
 // ---- threads ----
 
-// ListThreads returns a page of the discussions of a forum.
-func (s *Service) ListThreads(ctx context.Context, userID, forumID uuid.UUID, page Page) (ThreadList, error) {
+// ListThreads returns a page of the discussions of a forum that the user may
+// see, or of one group of its course.
+func (s *Service) ListThreads(ctx context.Context, userID, forumID uuid.UUID, groupID *uuid.UUID, page Page) (ThreadList, error) {
 	page, err := page.normalize()
 	if err != nil {
 		return ThreadList{}, err
@@ -214,7 +298,15 @@ func (s *Service) ListThreads(ctx context.Context, userID, forumID uuid.UUID, pa
 	if err != nil {
 		return ThreadList{}, fmt.Errorf("forum.ListThreads: %w", err)
 	}
-	threads, total, err := s.store.ListThreads(ctx, forumID, page)
+	if groupID != nil {
+		if err = s.checkGroup(ctx, r, *groupID); err != nil {
+			return ThreadList{}, fmt.Errorf("forum.ListThreads: %w", err)
+		}
+		if !r.member.canSee(groupID) {
+			return ThreadList{}, fmt.Errorf("forum.ListThreads: group of others: %w", apperr.ErrForbidden)
+		}
+	}
+	threads, total, err := s.store.ListThreads(ctx, forumID, r.member.listFilter(groupID), page)
 	if err != nil {
 		return ThreadList{}, fmt.Errorf("forum.ListThreads: %w", err)
 	}
@@ -225,7 +317,8 @@ func (s *Service) ListThreads(ctx context.Context, userID, forumID uuid.UUID, pa
 	return ThreadList{Items: views, Total: total, Page: page}, nil
 }
 
-// openThread loads a thread for someone who may read its forum.
+// openThread loads a thread for someone who may read its forum and the group
+// it belongs to.
 func (s *Service) openThread(ctx context.Context, userID, threadID uuid.UUID) (Thread, reading, error) {
 	thread, err := s.store.GetThread(ctx, threadID)
 	if err != nil {
@@ -234,6 +327,9 @@ func (s *Service) openThread(ctx context.Context, userID, threadID uuid.UUID) (T
 	r, err := s.read(ctx, userID, thread.ActivityID)
 	if err != nil {
 		return Thread{}, reading{}, err
+	}
+	if !r.member.canSee(thread.GroupID) {
+		return Thread{}, reading{}, fmt.Errorf("discussion of another group: %w", apperr.ErrForbidden)
 	}
 	return thread, r, nil
 }
@@ -265,12 +361,16 @@ func (s *Service) CreateThread(ctx context.Context, actorID, forumID uuid.UUID, 
 	if !r.member.canCreateThread(r.settings) {
 		return ThreadView{}, fmt.Errorf("forum.CreateThread: %w", apperr.ErrForbidden)
 	}
+	groupID, err := s.threadGroup(ctx, r, input.GroupID)
+	if err != nil {
+		return ThreadView{}, fmt.Errorf("forum.CreateThread: %w", err)
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return ThreadView{}, fmt.Errorf("forum.CreateThread: %w", err)
 	}
 	thread, err := s.store.CreateThread(ctx, Thread{
-		ID: id, ActivityID: forumID, AuthorID: actorID, Title: title, BodyHTML: body,
+		ID: id, ActivityID: forumID, AuthorID: actorID, Title: title, BodyHTML: body, GroupID: groupID,
 	})
 	if err != nil {
 		return ThreadView{}, fmt.Errorf("forum.CreateThread: %w", err)

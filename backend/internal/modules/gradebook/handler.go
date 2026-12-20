@@ -52,7 +52,7 @@ func (h *Handler) GetCourseGradebook(ctx context.Context, request generated.GetC
 	if err != nil {
 		return nil, err
 	}
-	matrix, err := h.service.Matrix(ctx, userID, request.CourseId)
+	matrix, err := h.service.Matrix(ctx, userID, request.CourseId, request.Params.GroupId)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func (h *Handler) ExportGradebookCsv(ctx context.Context, request generated.Expo
 	if err != nil {
 		return nil, err
 	}
-	export, err := h.service.Export(ctx, userID, request.CourseId)
+	export, err := h.service.Export(ctx, userID, request.CourseId, request.Params.GroupId)
 	if err != nil {
 		return nil, err
 	}

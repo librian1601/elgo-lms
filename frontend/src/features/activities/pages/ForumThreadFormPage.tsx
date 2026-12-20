@@ -2,13 +2,15 @@ import { useCallback, useState } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
-import { Input } from '../../../components/ui/index.ts'
+import { Input, Select } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { useCourseQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { hasChanges } from '../../courses/utils/changes.ts'
 import { courseCrumb } from '../../courses/utils/routes.ts'
+import { useCourseGroupsQuery } from '../../courses/groups/hooks.ts'
+import { threadGroupChoice } from '../../courses/groups/utils.ts'
 import { uploadCourseMedia } from '../api.ts'
 import { isRichHtmlBlank } from '../forum/threadTree.ts'
 import type { Forum, ForumThread } from '../forum/types.ts'
@@ -54,6 +56,17 @@ function ThreadFormBody({
   const { create, update } = useForumThreadMutations(forum.activity.id)
   const [draft, setDraft] = useState<ThreadDraft>(initial)
   const isEditing = existingThread !== undefined
+  // A discussion's group is chosen once, when it starts.
+  const groupsQuery = useCourseGroupsQuery(forum.activity.course_id, !isEditing)
+  const groupChoice = threadGroupChoice(
+    groupsQuery.data?.items ?? [],
+    forum.can_manage,
+    groupsQuery.data?.group_mode ?? 'none',
+  )
+  const [pickedGroup, setPickedGroup] = useState<string | null>(null)
+  const groupId = pickedGroup ?? groupChoice.defaultValue
+  const offersGroups =
+    !isEditing && groupsQuery.data !== undefined && groupChoice.options.some((o) => o.value !== '')
 
   const handleImageUpload = useCallback(
     async (file: File): Promise<{ readonly url: string }> => {
@@ -88,6 +101,7 @@ function ThreadFormBody({
     const created = await create.mutateAsync({
       title: trimmedTitle,
       body_html: draft.bodyHtml,
+      ...(groupId !== '' ? { group_id: groupId } : {}),
     })
     return forumThreadRoute(forum.activity.course_id, forum.activity.id, created.id)
   }
@@ -112,11 +126,35 @@ function ThreadFormBody({
         isEditing ? t('common.saveChanges') : t('activity.forum.threadSubmitCreate')
       }
       errorByStatus={{ 403: t('activity.forum.threadForbidden') }}
-      errorByCode={{ thread_locked: t('activity.forum.threadLockedError') }}
+      errorByCode={{
+        thread_locked: t('activity.forum.threadLockedError'),
+        group_membership_required: t('groups.thread.membershipRequired'),
+      }}
       onSubmit={submit}
     >
       {(errors) => (
         <div className="space-y-5">
+          {!isEditing && groupChoice.blocked && (
+            <p role="alert" className="text-sm text-danger">
+              {t('groups.thread.membershipRequired')}
+            </p>
+          )}
+          {offersGroups && (
+            <Select
+              label={t('groups.thread.groupLabel')}
+              hint={
+                forum.can_manage ? t('groups.thread.groupHintManager') : t('groups.thread.groupHint')
+              }
+              name="group_id"
+              value={groupId}
+              onChange={(event) => setPickedGroup(event.target.value)}
+              options={groupChoice.options.map((option) => ({
+                value: option.value,
+                label: option.label ?? t('groups.thread.everyone'),
+              }))}
+              error={errors['group_id']}
+            />
+          )}
           <Input
             label={t('activity.forum.threadTitleLabel')}
             name="title"

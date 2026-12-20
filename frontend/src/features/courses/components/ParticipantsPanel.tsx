@@ -17,6 +17,8 @@ import {
 import { useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { CourseCohortSyncsSection } from '../../cohorts/components/CourseCohortSyncsSection.tsx'
+import { CourseGroupFilter } from '../groups/components/CourseGroupFilter.tsx'
+import { useCourseGroupFilter } from '../groups/hooks.ts'
 import {
   PARTICIPANTS_PAGE_SIZE,
   useEnrollmentMutations,
@@ -48,9 +50,11 @@ export function ParticipantsPanel({
   const { t, locale, formatDate, formatNumber } = useI18n()
   const currentUserId = useAuthStore((state) => state.user?.id)
   const [page, setPage] = usePageParam()
+  const groupFilter = useCourseGroupFilter(courseId)
   const query = useEnrollmentsQuery(courseId, {
     limit: PARTICIPANTS_PAGE_SIZE,
     offset: (page - 1) * PARTICIPANTS_PAGE_SIZE,
+    ...(groupFilter.groupId !== undefined ? { groupId: groupFilter.groupId } : {}),
   })
   const { remove } = useEnrollmentMutations(courseId)
   // Carries ?tab=participants&page=…, so saving lands back on this page of the list.
@@ -75,12 +79,15 @@ export function ParticipantsPanel({
   return (
     <div className="space-y-4">
       <h2 className="sr-only">{t('course.tabParticipants')}</h2>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-text-muted tabular-nums">
-          {query.data !== undefined
-            ? t('course.participants.count', { count: formatNumber(query.data.total) })
-            : ''}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end gap-4">
+          <CourseGroupFilter filter={groupFilter} />
+          <p className="text-sm text-text-muted tabular-nums sm:pb-2">
+            {query.data !== undefined
+              ? t('course.participants.count', { count: formatNumber(query.data.total) })
+              : ''}
+          </p>
+        </div>
         <Link
           to={newParticipantRoute(courseId)}
           state={returnTo}
@@ -115,7 +122,13 @@ export function ParticipantsPanel({
           ) : items.length === 0 ? (
             <TableEmpty
               colSpan={6}
-              message={page > 1 ? t('catalog.emptyPage') : t('course.participants.empty')}
+              message={
+                page > 1
+                  ? t('catalog.emptyPage')
+                  : groupFilter.groupId !== undefined
+                    ? t('groups.filter.emptyGroup')
+                    : t('course.participants.empty')
+              }
             />
           ) : (
             items.map((enrollment) => {

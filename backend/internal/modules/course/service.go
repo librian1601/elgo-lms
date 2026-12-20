@@ -64,7 +64,7 @@ type Querier interface {
 	// works inside InTx only.
 	HasStudentRecords(ctx context.Context, sectionID uuid.UUID) (bool, error)
 
-	ListEnrollments(ctx context.Context, courseID uuid.UUID, page Page) ([]Enrollment, int64, error)
+	ListEnrollments(ctx context.Context, courseID uuid.UUID, filter GroupFilter, page Page) ([]Enrollment, int64, error)
 	GetEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) (Enrollment, error)
 	GetEnrollmentByUser(ctx context.Context, courseID, userID uuid.UUID) (Enrollment, error)
 	ListEnrolledUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
@@ -75,6 +75,38 @@ type Querier interface {
 	ListEnrollmentsByCohortSync(ctx context.Context, courseID, cohortSyncID uuid.UUID) ([]Enrollment, error)
 	ListEnrollmentsByCohortSyncAndUsers(ctx context.Context, courseID, cohortSyncID uuid.UUID, userIDs []uuid.UUID) ([]Enrollment, error)
 	ReassignCohortSyncEnrollment(ctx context.Context, courseID, enrollmentID, newCohortSyncID uuid.UUID, roleSlug string) (Enrollment, error)
+
+	// ListActiveStudentIDs lists the students with an active enrolment, oldest
+	// enrolment first.
+	ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
+	// ListActivelyEnrolledAmong returns which of userIDs hold an active
+	// enrolment in the course, in any role.
+	ListActivelyEnrolledAmong(ctx context.Context, courseID uuid.UUID, userIDs []uuid.UUID) ([]uuid.UUID, error)
+
+	// ListGroups returns the live groups of a course, ordered by name, with
+	// IsMember set for viewerID; onlyMine keeps the groups viewerID is in.
+	ListGroups(ctx context.Context, courseID, viewerID uuid.UUID, onlyMine bool) ([]Group, error)
+	// GetGroup returns apperr.ErrNotFound unless the group is a live group of
+	// the course.
+	GetGroup(ctx context.Context, courseID, groupID, viewerID uuid.UUID) (Group, error)
+	// LockGroup serializes the membership changes of a live group until commit.
+	LockGroup(ctx context.Context, courseID, groupID uuid.UUID) error
+	CreateGroup(ctx context.Context, group Group) (Group, error)
+	UpdateGroup(ctx context.Context, group Group) (Group, error)
+	SoftDeleteGroup(ctx context.Context, courseID, groupID uuid.UUID) error
+	ClearGroupMembers(ctx context.Context, groupID uuid.UUID) error
+	// ListGroupNames returns the lower-cased names of the live groups.
+	ListGroupNames(ctx context.Context, courseID uuid.UUID) ([]string, error)
+	ListGroupMembers(ctx context.Context, groupID uuid.UUID) ([]GroupMember, error)
+	// AddGroupMembers is idempotent.
+	AddGroupMembers(ctx context.Context, groupID uuid.UUID, userIDs []uuid.UUID) error
+	// RemoveGroupMember returns apperr.ErrNotFound if the user is not a member.
+	RemoveGroupMember(ctx context.Context, groupID, userID uuid.UUID) error
+	// RemoveUserFromGroups takes the user out of every group of the course.
+	RemoveUserFromGroups(ctx context.Context, courseID, userID uuid.UUID) error
+	ListUserGroupIDs(ctx context.Context, courseID, userID uuid.UUID) ([]uuid.UUID, error)
+	// ListGroupedUserIDs returns the users in at least one live group.
+	ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 
 	// GrantCourseRole and RevokeCourseRole work inside InTx only.
 	GrantCourseRole(ctx context.Context, userID, courseID uuid.UUID, roleSlug string) error
