@@ -237,6 +237,23 @@ func (q *Queries) DeleteSourceGradeItems(ctx context.Context, arg DeleteSourceGr
 	return result.RowsAffected(), nil
 }
 
+const deleteUserGradeEntrySources = `-- name: DeleteUserGradeEntrySources :exec
+DELETE FROM grade_entry_sources
+WHERE grade_item_id = $1 AND user_id = $2
+`
+
+type DeleteUserGradeEntrySourcesParams struct {
+	GradeItemID uuid.UUID `json:"grade_item_id"`
+	UserID      uuid.UUID `json:"user_id"`
+}
+
+// Clears a user's prior per-attempt source records for an item before storing
+// an authoritative aggregated grade (e.g. quiz grading_method).
+func (q *Queries) DeleteUserGradeEntrySources(ctx context.Context, arg DeleteUserGradeEntrySourcesParams) error {
+	_, err := q.db.Exec(ctx, deleteUserGradeEntrySources, arg.GradeItemID, arg.UserID)
+	return err
+}
+
 const findSourceGradeItem = `-- name: FindSourceGradeItem :one
 SELECT id, course_id, category_id, source_type, source_id, title, max_score, weight,
        is_hidden, position, created_at, updated_at
@@ -355,6 +372,28 @@ func (q *Queries) GetGradeItem(ctx context.Context, id uuid.UUID) (GetGradeItemR
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const getLatestGradeEntrySourceTime = `-- name: GetLatestGradeEntrySourceTime :one
+SELECT graded_at
+FROM grade_entry_sources
+WHERE grade_item_id = $1 AND user_id = $2
+ORDER BY graded_at DESC
+LIMIT 1
+`
+
+type GetLatestGradeEntrySourceTimeParams struct {
+	GradeItemID uuid.UUID `json:"grade_item_id"`
+	UserID      uuid.UUID `json:"user_id"`
+}
+
+// Returns the newest graded_at among a user's stored source records for one
+// item so replaced aggregate grades can reject stale out-of-order events.
+func (q *Queries) GetLatestGradeEntrySourceTime(ctx context.Context, arg GetLatestGradeEntrySourceTimeParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, getLatestGradeEntrySourceTime, arg.GradeItemID, arg.UserID)
+	var graded_at time.Time
+	err := row.Scan(&graded_at)
+	return graded_at, err
 }
 
 const listCourseGradeEntries = `-- name: ListCourseGradeEntries :many

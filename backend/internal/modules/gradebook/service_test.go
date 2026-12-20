@@ -141,6 +141,30 @@ func TestRecordGradeQuizTakesTheBestAttempt(t *testing.T) {
 	wantScore(t, "the student", f.rawScore(t, item.ID, f.student), 7)
 }
 
+func TestRecordGradeReplaceSources(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	quizID, first, second := f.newActivity(), uuid.New(), uuid.New()
+
+	g1 := f.grade(SourceQuiz, quizID, first, f.student, 100, 100, at(10))
+	g1.ReplaceSources = true
+	f.record(t, g1)
+	item := f.itemOf(t, SourceQuiz, quizID)
+	wantScore(t, "initial aggregate", f.rawScore(t, item.ID, f.student), 100)
+
+	// Switching grading_method (e.g. highest -> average/last) replaces prior source rows even when score lowers.
+	g2 := f.grade(SourceQuiz, quizID, second, f.student, 62.5, 100, at(20))
+	g2.ReplaceSources = true
+	f.record(t, g2)
+	wantScore(t, "replaced lower aggregate", f.rawScore(t, item.ID, f.student), 62.5)
+
+	// A stale out-of-order aggregate event (earlier graded_at) must be ignored.
+	stale := f.grade(SourceQuiz, quizID, first, f.student, 95, 100, at(15))
+	stale.ReplaceSources = true
+	f.record(t, stale)
+	wantScore(t, "stale aggregate ignored", f.rawScore(t, item.ID, f.student), 62.5)
+}
+
 func TestRecordGradeScalesToTheItem(t *testing.T) {
 	t.Parallel()
 	f := newFixture()

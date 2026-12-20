@@ -257,6 +257,34 @@ func (f *fakeStore) RescaleEntries(_ context.Context, itemID uuid.UUID, oldMax, 
 
 func (f *fakeStore) LockEntrySlot(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 
+func (f *fakeStore) LatestUserSourceTime(_ context.Context, itemID, userID uuid.UUID) (time.Time, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var latest time.Time
+	found := false
+	for key, s := range f.sources {
+		if key[0] != itemID || s.UserID != userID {
+			continue
+		}
+		if !found || s.GradedAt.After(latest) {
+			latest = s.GradedAt
+			found = true
+		}
+	}
+	return latest, found, nil
+}
+
+func (f *fakeStore) DeleteUserSources(_ context.Context, itemID, userID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for key, s := range f.sources {
+		if key[0] == itemID && s.UserID == userID {
+			delete(f.sources, key)
+		}
+	}
+	return nil
+}
+
 func (f *fakeStore) RecordSource(_ context.Context, record SourceRecord) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

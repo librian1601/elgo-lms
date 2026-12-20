@@ -572,6 +572,7 @@ type Quiz struct {
 	MaxScore         float64    `json:"max_score"`
 	Metadata         []byte     `json:"metadata"`
 	UpdatedAt        time.Time  `json:"updated_at"`
+	GradingMethod    string     `json:"grading_method"`
 }
 
 type QuizAttempt struct {

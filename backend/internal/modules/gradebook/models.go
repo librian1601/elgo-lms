@@ -125,6 +125,11 @@ type Grade struct {
 	Score    float64
 	MaxScore float64
 	GradedAt time.Time
+	// ReplaceSources marks an authoritative aggregated score (such as a quiz's
+	// grading_method aggregate) that replaces any prior per-attempt source rows
+	// for (grade_item_id, user_id) when its GradedAt is not older than the
+	// newest stored source record.
+	ReplaceSources bool
 }
 
 // Course is what this module needs to know about a course.

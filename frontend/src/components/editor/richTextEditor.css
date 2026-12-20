@@ -21,6 +21,15 @@
     font-feature-settings: 'liga' 0;
   }
 
+  .rte-content--compact {
+    min-height: 4.25rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .rte-content--compact img {
+    max-height: 10rem;
+  }
+
   .rte-content[aria-disabled='true'] {
     cursor: not-allowed;
     color: var(--color-text-muted);

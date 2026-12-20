@@ -5385,6 +5385,11 @@ export interface components {
          * @enum {string}
          */
         ShowResultsMode: "immediately" | "after_close" | "never";
+        /**
+         * @description How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
+         * @enum {string}
+         */
+        QuizGradingMethod: "highest" | "average" | "first" | "last";
         Quiz: {
             /**
              * Format: uuid
@@ -5399,7 +5404,7 @@ export interface components {
             summary: string;
             position: number;
             is_visible: boolean;
-            /** @description Untrusted markdown. Sanitize before rendering. */
+            /** @description Sanitized HTML (or legacy Markdown) instructions shown to participants. */
             instructions: string;
             /** @description Absent for no time limit. */
             time_limit_seconds?: number;
@@ -5412,6 +5417,7 @@ export interface components {
             close_at?: string;
             /** @description 0 for unlimited attempts, else the number a participant may make. */
             max_attempts: number;
+            grading_method: components["schemas"]["QuizGradingMethod"];
             /** @description Shuffled questions stay on their page. */
             shuffle_questions: boolean;
             shuffle_options: boolean;
@@ -5490,6 +5496,7 @@ export interface components {
              * @default 1
              */
             max_attempts: number;
+            grading_method?: components["schemas"]["QuizGradingMethod"];
             /** @default false */
             shuffle_questions: boolean;
             /** @default false */
@@ -5514,6 +5521,7 @@ export interface components {
             close_at?: string | null;
             /** @description 0 for unlimited attempts. */
             max_attempts?: number;
+            grading_method?: components["schemas"]["QuizGradingMethod"];
             shuffle_questions?: boolean;
             shuffle_options?: boolean;
             show_results_mode?: components["schemas"]["ShowResultsMode"];
@@ -9873,7 +9881,8 @@ export interface operations {
     listQuestions: {
         parameters: {
             query?: {
-                limit?: components["parameters"]["PageLimit"];
+                /** @description Maximum number of questions to return (up to 500 for Show all mode). */
+                limit?: number;
                 offset?: components["parameters"]["PageOffset"];
                 kind?: components["schemas"]["QuestionKind"];
                 /** @description Only questions carrying this tag. Tags are compared in lower case. */

@@ -32,10 +32,12 @@ type QuizSubmitted struct {
 func (QuizSubmitted) EventName() string { return EventQuizSubmitted }
 
 // QuizGraded is published after an attempt was graded completely: at
-// submission when every answer grades itself, or when a grader has graded the
-// last essay, and again on every later change of a grade. Delivery is
-// asynchronous and unordered: of two grades for one AttemptID, the one with the
-// later GradedAt holds.
+// submission when every answer grades itself, when a grader has graded the
+// last essay, on every later change of a grade, or when a quiz's
+// grading_method changes and re-aggregates participant grades.
+// When Aggregated is true, Score (on the scale of MaxScore) is the
+// authoritative final quiz score for UserID across all non-preview graded
+// attempts, and GradedAt orders asynchronous delivery.
 type QuizGraded struct {
 	CourseID   uuid.UUID
 	ActivityID uuid.UUID
@@ -43,12 +45,16 @@ type QuizGraded struct {
 	// UserID is the student who was graded.
 	UserID uuid.UUID
 	Title  string
-	// Score is on the scale of MaxScore, the quiz's when the attempt started.
+	// Score is on the scale of MaxScore.
 	Score    float64
 	MaxScore float64
 	// GradedBy is nil when the attempt graded itself.
 	GradedBy *uuid.UUID
 	GradedAt time.Time
+	// Aggregated signals that Score already reflects the quiz's grading_method
+	// across all non-preview graded attempts of UserID, so downstream consumers
+	// should replace rather than MAX over prior per-attempt records.
+	Aggregated bool
 }
 
 // EventName implements eventbus.Event.

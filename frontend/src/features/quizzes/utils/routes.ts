@@ -21,6 +21,11 @@ export function editQuestionRoute(courseId: string, questionId: string): string 
   return `${courseRoute(courseId)}/questions/${encodeURIComponent(questionId)}/edit`
 }
 
+/** Exam-style standalone preview of one bank question (opened in a new tab). */
+export function previewQuestionRoute(courseId: string, questionId: string): string {
+  return `${courseRoute(courseId)}/questions/${encodeURIComponent(questionId)}/preview`
+}
+
 export function newQuestionCategoryRoute(courseId: string, parentId?: string): string {
   const base = `${courseRoute(courseId)}/question-categories/new`
   if (parentId !== undefined && parentId !== '') {

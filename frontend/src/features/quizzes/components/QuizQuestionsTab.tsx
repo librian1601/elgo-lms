@@ -27,6 +27,7 @@ import {
 } from '../utils/quizSlots.ts'
 import { newQuestionForQuizRoute } from '../utils/routes.ts'
 import { QuestionPickerDialog } from './QuestionPickerDialog.tsx'
+import { QuestionPreviewButton } from './QuestionPreviewButton.tsx'
 import { RandomQuestionsDialog } from './RandomQuestionsDialog.tsx'
 import { RepaginateDialog } from './RepaginateDialog.tsx'
 
@@ -426,44 +427,52 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
                           )
                         }
                       />
-                      {!locked && (
-                        <div className="flex gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={t('quiz.editor.moveUpAria', { number })}
-                            title={t('quiz.editor.moveUp')}
-                            disabled={index === 0 || busy}
-                            onClick={() =>
-                              void saveInline(moveSlot(inputs, index, -1), t('quiz.editor.savedNotice'))
-                            }
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            aria-label={t('quiz.editor.moveDownAria', { number })}
-                            title={t('quiz.editor.moveDown')}
-                            disabled={index === slots.length - 1 || busy}
-                            onClick={() =>
-                              void saveInline(moveSlot(inputs, index, 1), t('quiz.editor.savedNotice'))
-                            }
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            variant="ghost-danger"
-                            size="sm"
-                            aria-label={t('quiz.editor.removeAria', { number })}
-                            title={t('quiz.editor.remove')}
-                            disabled={busy}
-                            onClick={() => setOpen({ kind: 'remove', indexes: new Set([index]) })}
-                          >
-                            <X className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Button>
-                        </div>
-                      )}
+                      <div className="flex gap-1">
+                        {slot.slot_type === 'fixed' && slot.question_id !== undefined && (
+                          <QuestionPreviewButton
+                            courseId={courseId}
+                            questionId={slot.question_id}
+                          />
+                        )}
+                        {!locked && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={t('quiz.editor.moveUpAria', { number })}
+                              title={t('quiz.editor.moveUp')}
+                              disabled={index === 0 || busy}
+                              onClick={() =>
+                                void saveInline(moveSlot(inputs, index, -1), t('quiz.editor.savedNotice'))
+                              }
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              aria-label={t('quiz.editor.moveDownAria', { number })}
+                              title={t('quiz.editor.moveDown')}
+                              disabled={index === slots.length - 1 || busy}
+                              onClick={() =>
+                                void saveInline(moveSlot(inputs, index, 1), t('quiz.editor.savedNotice'))
+                              }
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost-danger"
+                              size="sm"
+                              aria-label={t('quiz.editor.removeAria', { number })}
+                              title={t('quiz.editor.remove')}
+                              disabled={busy}
+                              onClick={() => setOpen({ kind: 'remove', indexes: new Set([index]) })}
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </li>
                   )
                 })}

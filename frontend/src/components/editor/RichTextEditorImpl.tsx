@@ -36,6 +36,7 @@ export function RichTextEditorImpl({
   placeholder,
   onImageUpload,
   imageMaxBytes,
+  compact,
 }: RichTextSurfaceProps) {
   // The editor reads its content and extensions once, when it is created;
   // later values reach it through the effects below.
@@ -83,10 +84,10 @@ export function RichTextEditorImpl({
         ...(disabled ? { 'aria-disabled': 'true' } : {}),
         ...(placeholder !== '' ? { 'aria-placeholder': placeholder } : {}),
         // safe-content: authors see the typography readers will see.
-        class: 'safe-content rte-content',
+        class: compact ? 'safe-content rte-content rte-content--compact' : 'safe-content rte-content',
       },
     }),
-    [id, labelledBy, describedBy, invalid, disabled, placeholder],
+    [id, labelledBy, describedBy, invalid, disabled, placeholder, compact],
   )
 
   const editor = useEditor({
@@ -141,6 +142,7 @@ export function RichTextEditorImpl({
         disabled={disabled}
         onImageUpload={onImageUpload}
         imageMaxBytes={imageMaxBytes}
+        compact={compact}
       />
       <EditorContent editor={editor} />
     </div>

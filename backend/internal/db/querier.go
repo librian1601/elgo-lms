@@ -168,6 +168,9 @@ type Querier interface {
 	DeleteSourceGradeItems(ctx context.Context, arg DeleteSourceGradeItemsParams) (int64, error)
 	DeleteSyncsByCohort(ctx context.Context, cohortID uuid.UUID) ([]DeleteSyncsByCohortRow, error)
 	DeleteUserChoiceResponses(ctx context.Context, arg DeleteUserChoiceResponsesParams) error
+	// Clears a user's prior per-attempt source records for an item before storing
+	// an authoritative aggregated grade (e.g. quiz grading_method).
+	DeleteUserGradeEntrySources(ctx context.Context, arg DeleteUserGradeEntrySourcesParams) error
 	DeleteUserInterests(ctx context.Context, userID uuid.UUID) error
 	// closed_only keeps a running preview.
 	DeleteUserPreviewAttempts(ctx context.Context, arg DeleteUserPreviewAttemptsParams) (int64, error)
@@ -223,6 +226,9 @@ type Querier interface {
 	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
 	GetInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
 	GetLanguagePack(ctx context.Context, code string) (GetLanguagePackRow, error)
+	// Returns the newest graded_at among a user's stored source records for one
+	// item so replaced aggregate grades can reject stale out-of-order events.
+	GetLatestGradeEntrySourceTime(ctx context.Context, arg GetLatestGradeEntrySourceTimeParams) (time.Time, error)
 	// Served by idx_quiz_attempts_user_quiz.
 	GetLatestPreviewAttempt(ctx context.Context, arg GetLatestPreviewAttemptParams) (GetLatestPreviewAttemptRow, error)
 	// Served by uq_quiz_attempts_active_user.
@@ -372,6 +378,12 @@ type Querier interface {
 	ListGradeCategories(ctx context.Context, courseID uuid.UUID) ([]ListGradeCategoriesRow, error)
 	// Items -----------------------------------------------------------------------
 	ListGradeItems(ctx context.Context, courseID uuid.UUID) ([]ListGradeItemsRow, error)
+	// Every real graded attempt of a quiz across all participants, ordered by user
+	// and attempt_number, for re-aggregating grades when grading_method changes.
+	ListGradedQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]ListGradedQuizAttemptsRow, error)
+	// Real graded attempts of one user in one quiz, ordered by attempt_number,
+	// for computing the quiz's aggregate score under grading_method.
+	ListGradedUserAttempts(ctx context.Context, arg ListGradedUserAttemptsParams) ([]ListGradedUserAttemptsRow, error)
 	// Users who belong to at least one live group of the course.
 	ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Dynamic Language Packs (owned by modules/site)

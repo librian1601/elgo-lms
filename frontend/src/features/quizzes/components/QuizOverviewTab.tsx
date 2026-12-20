@@ -1,19 +1,29 @@
-import { Eye, Play, RotateCcw } from 'lucide-react'
+import { Eye, Play, Plus, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import { Button, cn } from '../../../components/ui/index.ts'
+import { Link, useNavigate } from 'react-router'
+import { Button, buttonClassName, cn } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { useI18n } from '../../../core/i18n/index.ts'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { formatDateTime, formatScore } from '../../activities/utils/format.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useQuizPreviewMutations } from '../hooks/useQuizQueries.ts'
 import { forgetLocalAttempt } from '../offline/examDb.ts'
-import type { QuizDetail } from '../types.ts'
+import type { QuizDetail, QuizGradingMethod } from '../types.ts'
 import { attemptRoute, formatDuration, getResultsModeLabel } from '../utils/format.ts'
+import { hasRichTextContent } from '../utils/questionCategories.ts'
+import { quizTabRoute } from '../utils/routes.ts'
 import { QuizTakerPanel } from './QuizTakerPanel.tsx'
 import type { QuizWindow } from './QuizTakerPanel.tsx'
+
+const GRADING_METHOD_KEYS: Readonly<Record<QuizGradingMethod, TranslationKey>> = {
+  highest: 'quiz.gradingMethod.highest',
+  average: 'quiz.gradingMethod.average',
+  first: 'quiz.gradingMethod.first',
+  last: 'quiz.gradingMethod.last',
+}
 
 function Fact({
   label,
@@ -68,6 +78,12 @@ function QuizFacts({ quiz, status }: { readonly quiz: QuizDetail; readonly statu
             : t('quiz.view.attemptsTimes', { count: formatNumber(quiz.max_attempts) })
         }
       />
+      {quiz.max_attempts !== 1 && (
+        <Fact
+          label={t('quiz.view.factGradingMethod')}
+          value={t(GRADING_METHOD_KEYS[quiz.grading_method])}
+        />
+      )}
       <Fact label={t('quiz.view.factMaxScore')} value={formatScore(quiz.max_score, locale)} mono />
       <Fact
         label={t('quiz.view.factQuestions')}
@@ -165,7 +181,15 @@ function QuizPreviewPanel({
       </div>
       {error !== null && <ErrorNotice message={error} />}
       <div className="flex flex-wrap gap-2">
-        {running ? (
+        {empty ? (
+          <Link
+            to={quizTabRoute(courseId, quiz.id, 'questions')}
+            className={buttonClassName('primary', 'md')}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('quiz.preview.addQuestions')}</span>
+          </Link>
+        ) : running ? (
           <>
             <Button variant="primary" loading={start.isPending && !discard.isPending} disabled={pending} onClick={() => void open()}>
               <Play className="h-4 w-4" aria-hidden="true" />
@@ -177,7 +201,7 @@ function QuizPreviewPanel({
             </Button>
           </>
         ) : (
-          <Button variant="primary" loading={pending} disabled={empty || pending} onClick={() => void open()}>
+          <Button variant="primary" loading={pending} disabled={pending} onClick={() => void open()}>
             <Eye className="h-4 w-4" aria-hidden="true" />
             <span>{t('quiz.preview.start')}</span>
           </Button>
@@ -217,7 +241,7 @@ export function QuizOverviewTab({
         <h2 id="instructions-heading" className="font-display text-xl font-semibold text-foreground">
           {t('quiz.view.instructionsTitle')}
         </h2>
-        {quiz.instructions.trim() === '' ? (
+        {!hasRichTextContent(quiz.instructions) ? (
           <p className="text-sm text-text-muted">{t('quiz.view.noInstructions')}</p>
         ) : (
           <SafeContent content={quiz.instructions} format="markdown" />

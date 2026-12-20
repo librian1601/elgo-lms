@@ -82,16 +82,35 @@ func checkWindow(settings Settings, now time.Time) error {
 }
 
 // normalizeSettings checks the settings an author chose. Times are kept in UTC
-// at the precision of the database.
+// at the precision of the database, and instructions HTML is sanitized while
+// preserving legacy plain-text and Markdown instructions.
 func normalizeSettings(settings Settings) (Settings, error) {
 	if err := prose("instructions", settings.Instructions, maxInstructionsLen); err != nil {
 		return Settings{}, err
+	}
+	if settings.Instructions != "" {
+		cleaned := sanitize.HTML(settings.Instructions)
+		if sanitize.IsBlank(cleaned) {
+			cleaned = ""
+		}
+		if utf8.RuneCountInString(cleaned) > maxInstructionsLen {
+			return Settings{}, apperr.Invalid("instructions", "is too long")
+		}
+		settings.Instructions = cleaned
 	}
 	if limit := settings.TimeLimitSeconds; limit != nil && (*limit < 1 || *limit > maxTimeLimit) {
 		return Settings{}, apperr.Invalid("time_limit_seconds", "must be between 1 second and 365 days")
 	}
 	if settings.MaxAttempts < UnlimitedAttempts || settings.MaxAttempts > maxAttemptsLimit {
 		return Settings{}, apperr.Invalid("max_attempts", "must be 0 for unlimited, or between 1 and 100")
+	}
+	if settings.GradingMethod == "" {
+		settings.GradingMethod = GradingMethodHighest
+	}
+	switch settings.GradingMethod {
+	case GradingMethodHighest, GradingMethodAverage, GradingMethodFirst, GradingMethodLast:
+	default:
+		return Settings{}, apperr.Invalid("grading_method", "must be highest, average, first or last")
 	}
 	switch settings.ShowResultsMode {
 	case ResultsImmediately, ResultsAfterClose, ResultsNever:

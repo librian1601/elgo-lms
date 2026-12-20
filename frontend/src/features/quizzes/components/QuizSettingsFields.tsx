@@ -1,27 +1,49 @@
-import { Checkbox, Input, Select, Textarea } from '../../../components/ui/index.ts'
+import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
+import type { RichTextEditorProps } from '../../../components/editor/RichTextEditor.tsx'
+import { Checkbox, Input, Select } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
-import { isShowResultsMode } from '../guards.ts'
-import type { ShowResultsMode } from '../types.ts'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
+import { isQuizGradingMethod, isShowResultsMode } from '../guards.ts'
+import type { QuizGradingMethod, ShowResultsMode } from '../types.ts'
 import { getResultsModeLabel } from '../utils/format.ts'
 import { UNLIMITED_ATTEMPTS } from '../utils/quizDraft.ts'
 import type { QuizSettingsDraft } from '../utils/quizDraft.ts'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const RESULTS_MODES: readonly ShowResultsMode[] = ['immediately', 'after_close', 'never']
+const GRADING_METHODS: readonly QuizGradingMethod[] = ['highest', 'average', 'first', 'last']
+const GRADING_METHOD_KEYS: Readonly<Record<QuizGradingMethod, TranslationKey>> = {
+  highest: 'quiz.gradingMethod.highest',
+  average: 'quiz.gradingMethod.average',
+  first: 'quiz.gradingMethod.first',
+  last: 'quiz.gradingMethod.last',
+}
 const ATTEMPT_CHOICES: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 export interface QuizSettingsFieldsProps {
   readonly value: QuizSettingsDraft
   readonly onChange: (changes: Partial<QuizSettingsDraft>) => void
   readonly errors: Readonly<Record<string, string>>
+  readonly onImageUpload?: RichTextEditorProps['onImageUpload']
+  readonly imageMaxBytes?: number
 }
 
 /** The exam rules of a quiz, for creating and for editing. */
-export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFieldsProps) {
+export function QuizSettingsFields({
+  value,
+  onChange,
+  errors,
+  onImageUpload,
+  imageMaxBytes,
+}: QuizSettingsFieldsProps) {
   const { t, locale, formatNumber } = useI18n()
   const resultsOptions = RESULTS_MODES.map((mode) => ({
     value: mode,
     label: getResultsModeLabel(mode, locale),
+  }))
+  const gradingMethodOptions = GRADING_METHODS.map((method) => ({
+    value: method,
+    label: t(GRADING_METHOD_KEYS[method]),
   }))
   // Unlimited, the common counts, and whatever the quiz has now.
   const counts = new Set(ATTEMPT_CHOICES)
@@ -38,17 +60,17 @@ export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFiel
         label: t('quiz.view.attemptsTimes', { count: formatNumber(count) }),
       })),
   ]
+  const showGradingMethod = current === UNLIMITED_ATTEMPTS || current > 1
 
   return (
     <>
-      <Textarea
+      <RichTextEditor
         label={t('quiz.settings.instructions')}
-        name="instructions"
-        rows={6}
         value={value.instructions}
-        onChange={(event) => onChange({ instructions: event.target.value })}
+        onChange={(instructions) => onChange({ instructions })}
         error={errors['instructions']}
-        maxLength={100000}
+        onImageUpload={onImageUpload}
+        imageMaxBytes={imageMaxBytes}
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
@@ -70,6 +92,22 @@ export function QuizSettingsFields({ value, onChange, errors }: QuizSettingsFiel
           onChange={(event) => onChange({ maxAttempts: event.target.value })}
           error={errors['max_attempts']}
         />
+        {showGradingMethod && (
+          <Select
+            label={t('quiz.settings.gradingMethod')}
+            hint={t('quiz.settings.gradingMethodHint')}
+            name="grading_method"
+            value={value.gradingMethod}
+            options={gradingMethodOptions}
+            onChange={(event) => {
+              const method = event.target.value
+              if (isQuizGradingMethod(method)) {
+                onChange({ gradingMethod: method })
+              }
+            }}
+            error={errors['grading_method']}
+          />
+        )}
         <Input
           label={t('quiz.settings.openAt')}
           name="open_at"

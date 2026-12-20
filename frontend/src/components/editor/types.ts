@@ -21,6 +21,8 @@ export interface RichTextEditorProps {
   readonly onImageUpload?: RichTextImageUploadHandler
   /** Optional course-level byte cap (clamped to 2 MiB max by the server). */
   readonly imageMaxBytes?: number
+  /** Compact height and streamlined inline/media toolbar (e.g. MCQ options). */
+  readonly compact?: boolean
 }
 
 /** What the field hands to the editor it loads lazily. */
@@ -35,4 +37,5 @@ export interface RichTextSurfaceProps {
   readonly placeholder: string
   readonly onImageUpload?: RichTextImageUploadHandler
   readonly imageMaxBytes?: number
+  readonly compact: boolean
 }
