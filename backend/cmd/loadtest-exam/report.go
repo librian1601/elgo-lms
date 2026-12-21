@@ -183,7 +183,7 @@ func (r *report) print(out io.Writer) error {
 	p := func(format string, args ...any) { w.printf(format+"\n", args...) }
 	c := r.Config
 	p("")
-	p("== elgo-lms exam load test (M4-06) ==")
+	p("== elgo-lms exam load test ==")
 	p("students=%d (ws=%d, http=%d) questions=%d waves=%d server pool_max_conns=%s cpus=%d %s",
 		c.Students, c.WSStudents, c.HTTPStudents, c.Questions, c.Waves, c.PoolMaxConns, c.CPUs, c.GoVersion)
 	p("seeding (users, enrolments, logins; not measured): %s", r.Seeding.Round(time.Millisecond))

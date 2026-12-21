@@ -1,6 +1,6 @@
-# LOADTEST_M4.md — Exam engine load test (M4-06)
+# LOADTEST_M4.md — Exam engine load test
 
-The M4 exam engine was load-tested with 1,000 students who start, autosave and submit the same quiz at the same moment. It passed: every attempt was graded correctly and no answer was lost. One bottleneck was found and fixed with migration `00008`.
+The realtime exam engine (introduced in v0.4.0) was load-tested with 1,000 students who start, autosave and submit the same quiz at the same moment. It passed: every attempt was graded correctly and no answer was lost. One bottleneck was found and fixed with migration `00008`.
 
 | Criterion (1,000 students, 10 questions) | Result |
 |---|---|
@@ -27,7 +27,7 @@ make loadtest-exam LOADTEST_ARGS="-pool-max-conns=16 -report-json=/tmp/run.json"
 
 **Prerequisites:**
 
-- PostgreSQL and Redis are running under DBngin.
+- PostgreSQL and Redis are running locally (for example via DBngin, Homebrew or native packages).
 - `goose` is in `PATH`.
 - `backend/.env` (or the repo-root `.env`) has `DATABASE_URL` and `REDIS_*`. The role in `DATABASE_URL` must be allowed to `CREATE DATABASE`.
 
@@ -180,7 +180,7 @@ Doubling the pool saved about 8% of total time; 32 connections added almost noth
 
 ### 6.2 `IsSessionActive` partial index — migration `00008` (applied)
 
-**Problem.** Every authenticated HTTP request runs `IsSessionActive` (M1-05). It checks `family_id = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()`.
+**Problem.** Every authenticated HTTP request runs `IsSessionActive`. It checks `family_id = $1 AND user_id = $2 AND revoked_at IS NULL AND expires_at > now()`.
 
 - With fresh sessions (one token per family) this is free, so the first runs could not see it.
 - With realistic history, each family holds about 97 rotated tokens. A day of 15-minute refreshes leaves 96 revoked tokens plus 1 live one.
@@ -245,7 +245,7 @@ The new index is 80 kB, against 11 MB for the full `family_id` index it replaces
 - Exam-server RSS peaked at 421 MiB.
 - 3× the students gave 5× the time. This is queueing on the saturated host, still with 0 lock waits.
 
-The items below are **not fixed**; they are outside M4-06's scope and recorded as follow-ups.
+The items below are **not fixed**; they were outside the scope of this load test and remain open follow-ups.
 
 1. **RBAC cache falls back to Postgres when the host is saturated.**
    - `platform/rbac` gives each Redis read 250 ms (`cacheTimeout`, `internal/platform/rbac/checker.go:20`), then reads scopes from Postgres and logs a WARN.
@@ -272,4 +272,4 @@ redis-cli -n 15 DBSIZE                                                          
 pgrep -fl 'elgo-server|loadtest-exam'                                                            # expect nothing
 ```
 
-After the M4-06 runs, all three checks were clean. The row counts in `elgo_lms_dev` were unchanged from before the work (1 user, 10 refresh tokens, 1 role assignment, no courses, quizzes or attempts).
+After the load-test runs, all three checks were clean. The row counts in `elgo_lms_dev` were unchanged from before the work (1 user, 10 refresh tokens, 1 role assignment, no courses, quizzes or attempts).
