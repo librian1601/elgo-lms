@@ -60,6 +60,7 @@ func (h *Handler) PreviewQuestionImport(ctx context.Context, request generated.P
 			Messages:       item.Messages,
 			MediaCount:     &mediaCount,
 			OptionsPreview: optPreviews,
+			OptionWeights:  listOf(item.OptionWeights),
 		}
 	}
 	bundledMediaCount := report.BundledMediaCount
@@ -112,6 +113,7 @@ func (h *Handler) ImportQuestions(ctx context.Context, request generated.ImportQ
 			Messages:       item.Messages,
 			MediaCount:     &mediaCount,
 			OptionsPreview: optPreviews,
+			OptionWeights:  listOf(item.OptionWeights),
 		}
 	}
 	cats := make([]generated.QuestionCategory, len(report.CreatedCategories))
@@ -240,6 +242,15 @@ func readQuestionImportMultipart(body *multipart.Reader) (ImportQuestionsInput, 
 			}
 			lower := strings.ToLower(strings.TrimSpace(val))
 			input.UseFileCategories = lower == "true" || lower == "1" || lower == "yes"
+		case "mcq_mapping":
+			val, readErr := readFormValue(part)
+			if readErr != nil {
+				return ImportQuestionsInput{}, questionUploadError(readErr)
+			}
+			input.MCQMapping = strings.ToLower(strings.TrimSpace(val))
+			if !qformat.ValidMCQMapping(input.MCQMapping) {
+				return ImportQuestionsInput{}, apperr.Invalid("mcq_mapping", "must be standard, weighted_desc or weighted_asc")
+			}
 		}
 	}
 

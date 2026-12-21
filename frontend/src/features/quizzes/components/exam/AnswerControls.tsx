@@ -241,10 +241,13 @@ function Essay({ question, answer, disabled, onChange }: AnswerControlsProps) {
   )
 }
 
-/** The answer controls for each of the five kinds of question. */
+/** The answer controls for each kind of question. */
 export function AnswerControls(props: AnswerControlsProps) {
   switch (props.question.kind) {
+    // A weighted question is answered as a single choice; its weights never
+    // reach the attempt.
     case 'mcq':
+    case 'weighted_mcq':
       return <SingleChoice {...props} />
     case 'multi_select':
       return <MultipleChoice {...props} />

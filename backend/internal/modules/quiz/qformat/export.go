@@ -35,8 +35,8 @@ func Export(format string, questions []ExportQuestion, opts ExportOptions) (Expo
 }
 
 // exportAiken exports single-choice MCQ questions in Aiken format. Non-MCQ
-// questions (and MCQs with >26 options) are skipped cleanly and counted in
-// SkippedCount without failing the export.
+// questions, weighted_mcq included, and MCQs with >26 options are skipped
+// cleanly and counted in SkippedCount without failing the export.
 func exportAiken(questions []ExportQuestion) ExportResult {
 	var (
 		buf      bytes.Buffer
@@ -90,8 +90,9 @@ func exportAiken(questions []ExportQuestion) ExportResult {
 	}
 }
 
-// exportGIFT exports all 5 question types in valid GIFT syntax with $CATEGORY:
-// headers and properly escaped control characters.
+// exportGIFT exports every question type in valid GIFT syntax with $CATEGORY:
+// headers and properly escaped control characters. A weighted_mcq writes each
+// option's weight as a percentage of the highest one.
 func exportGIFT(questions []ExportQuestion) ExportResult {
 	var (
 		buf          bytes.Buffer
@@ -158,6 +159,20 @@ func exportGIFT(questions []ExportQuestion) ExportResult {
 				} else if partial && negWeight < 0 {
 					buf.WriteString("%")
 					buf.WriteString(strconv.FormatFloat(negWeight, 'f', -1, 64))
+					buf.WriteString("%")
+				}
+				buf.WriteString(escapeGIFT(opt.Text))
+				buf.WriteByte('\n')
+			}
+
+		case KindWeightedMCQ:
+			buf.WriteByte('\n')
+			highest := maxOptionWeight(q.Options)
+			for _, opt := range q.Options {
+				buf.WriteString("  ~")
+				if w := optionWeightOf(opt); w > 0 {
+					buf.WriteString("%")
+					buf.WriteString(percentOfMax(w, highest))
 					buf.WriteString("%")
 				}
 				buf.WriteString(escapeGIFT(opt.Text))
@@ -291,6 +306,25 @@ func exportXHTML(questions []ExportQuestion, opts ExportOptions) ExportResult {
 				if opts.IncludeAnswers && correctSet[opt.ID] {
 					cls = ` class="correct"`
 					mark = " [Correct]"
+				}
+				safeOpt := toXHTMLVoidTags(sanitize.HTML(opt.Text))
+				buf.WriteString("      <li" + cls + ">" + html.EscapeString(letter+". ") + safeOpt + html.EscapeString(mark) + "</li>\n")
+			}
+			buf.WriteString("    </ul>\n")
+
+		case KindWeightedMCQ:
+			highest := maxOptionWeight(q.Options)
+			buf.WriteString("    <ul class=\"options\">\n")
+			for idx, opt := range q.Options {
+				letter := optionLabel(idx)
+				cls := ""
+				mark := ""
+				if opts.IncludeAnswers {
+					w := optionWeightOf(opt)
+					mark = " [Weight " + formatWeight(w) + "]"
+					if highest > 0 && w >= highest {
+						cls = ` class="correct"`
+					}
 				}
 				safeOpt := toXHTMLVoidTags(sanitize.HTML(opt.Text))
 				buf.WriteString("      <li" + cls + ">" + html.EscapeString(letter+". ") + safeOpt + html.EscapeString(mark) + "</li>\n")

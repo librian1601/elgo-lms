@@ -2,6 +2,7 @@ package qformat
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -284,6 +285,24 @@ func parseGIFTBlock(itemNo int, block, category string) ParsedItem {
 			ErrCodeInvalidQuestion, "GIFT choice question has no correct option")
 	}
 
+	// Several choices earning credit make a weighted single choice, unless
+	// their percentages add up to 100% as a multiple answer's do. A question
+	// with only plain '=' answers stays as before.
+	if giftWeightedSingle(choices) {
+		weighted := make([]Option, len(options))
+		for i, option := range options {
+			weighted[i] = Option{ID: option.ID, Text: option.Text, Weight: floatPtr(weightFromPercent(choices[i].percent(), 1))}
+		}
+		return finalizeItem(itemNo, Question{
+			Kind:          KindWeightedMCQ,
+			Prompt:        prompt,
+			Options:       weighted,
+			Explanation:   explanation,
+			DefaultPoints: 1,
+			CategoryPath:  category,
+		}, warnings)
+	}
+
 	// Single choice vs multi-select: multi_select if >1 correct option OR weighted
 	// partial positive choices (<100%).
 	isMulti := correctCount > 1 || (hasWeighted && hasPartialPositive(choices))
@@ -330,6 +349,50 @@ func (c giftChoice) isCorrect() bool {
 	}
 	return c.prefix == '='
 }
+
+// percent is the credit of the choice: its %n% weight, else 100 for '=' and 0
+// for '~'.
+func (c giftChoice) percent() float64 {
+	if c.hasWeight {
+		return c.weight
+	}
+	if c.prefix == '=' {
+		return 100
+	}
+	return 0
+}
+
+// giftWeightedSingle reports whether choices form a weighted single choice:
+// at least two of them earn credit, one through an explicit %n%, and the
+// credit is not a multiple answer's set of percentages adding up to 100.
+func giftWeightedSingle(choices []giftChoice) bool {
+	var (
+		positive int
+		explicit bool
+		plain    bool
+		sum      float64
+	)
+	for _, ch := range choices {
+		pct := ch.percent()
+		if pct <= 0 {
+			continue
+		}
+		positive++
+		sum += pct
+		if ch.hasWeight {
+			explicit = true
+		} else {
+			plain = true
+		}
+	}
+	if positive < 2 || !explicit {
+		return false
+	}
+	return plain || math.Abs(sum-100) > giftPercentTolerance
+}
+
+// giftPercentTolerance absorbs rounding such as 3 × 33.33333%.
+const giftPercentTolerance = 0.5
 
 func hasPartialPositive(choices []giftChoice) bool {
 	for _, ch := range choices {

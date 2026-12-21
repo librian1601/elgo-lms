@@ -42,6 +42,7 @@ const QUESTION_KINDS: ReadonlySet<string> = new Set<QuestionKind>([
   'true_false',
   'short_answer',
   'essay',
+  'weighted_mcq',
 ])
 
 const ATTEMPT_STATUSES: ReadonlySet<string> = new Set<AttemptStatus>([
@@ -128,6 +129,10 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string')
 }
 
+function isNumberArray(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'number')
+}
+
 function optional(value: unknown, check: (item: unknown) => boolean): boolean {
   return value === undefined || check(value)
 }
@@ -137,7 +142,12 @@ const isNumber = (value: unknown): boolean => typeof value === 'number'
 const isBoolean = (value: unknown): boolean => typeof value === 'boolean'
 
 function isOption(value: unknown): value is QuestionOption {
-  return isRecord(value) && typeof value['id'] === 'string' && typeof value['text'] === 'string'
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['text'] === 'string' &&
+    optional(value['weight'], isNumber)
+  )
 }
 
 function isOptionList(value: unknown): boolean {
@@ -165,7 +175,8 @@ function isQuestionPayload(value: unknown): boolean {
     optional(value['case_sensitive'], isBoolean) &&
     optional(value['guidance'], isString) &&
     optional(value['rubric'], isString) &&
-    optional(value['explanation'], isString)
+    optional(value['explanation'], isString) &&
+    optional(value['lock_option_order'], isBoolean)
   )
 }
 
@@ -213,7 +224,8 @@ function isQuestionImportPreviewItem(value: unknown): value is QuestionImportPre
     optional(value['error_code'], isString) &&
     isStringArray(value['messages']) &&
     optional(value['media_count'], isNumber) &&
-    optional(value['options_preview'], isStringArray)
+    optional(value['options_preview'], isStringArray) &&
+    optional(value['option_weights'], isNumberArray)
   )
 }
 
@@ -247,7 +259,8 @@ function isQuestionImportExecuteItem(value: unknown): value is QuestionImportExe
     optional(value['error_code'], isString) &&
     isStringArray(value['messages']) &&
     optional(value['media_count'], isNumber) &&
-    optional(value['options_preview'], isStringArray)
+    optional(value['options_preview'], isStringArray) &&
+    optional(value['option_weights'], isNumberArray)
   )
 }
 

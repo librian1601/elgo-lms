@@ -30,6 +30,7 @@ import {
   questionCategorySelectOptions,
 } from '../utils/questionCategories.ts'
 import { correctOptionIdSet } from '../utils/questionImport.ts'
+import { weightsById } from '../utils/weightedOptions.ts'
 import {
   editQuestionRoute,
   exportQuestionsRoute,
@@ -43,6 +44,7 @@ import { QuestionPreviewButton } from './QuestionPreviewButton.tsx'
 const PAGE_SIZE = 20
 const QUESTION_KINDS: readonly QuestionKind[] = [
   'mcq',
+  'weighted_mcq',
   'multi_select',
   'true_false',
   'short_answer',
@@ -504,6 +506,9 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
                             <QuestionOptionsPreview
                               options={options}
                               correctIds={correctOptionIdSet(question)}
+                              {...(question.kind === 'weighted_mcq'
+                                ? { weights: weightsById(question.payload.options) }
+                                : {})}
                             />
                           )}
                           {(catName !== undefined || question.tags.length > 0) && (
