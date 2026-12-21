@@ -50,6 +50,7 @@ export function useMyCoursesQuery(params: PageParams) {
   return useQuery({
     queryKey: [...courseKeys.mine, viewer, params],
     queryFn: ({ signal }) => api.listMyCourses(params, signal),
+    enabled: viewer !== 'anonymous',
     placeholderData: keepPreviousData,
     retry: false,
   })
