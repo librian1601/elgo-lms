@@ -1,10 +1,11 @@
 import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
 import type { RichTextEditorProps } from '../../../components/editor/RichTextEditor.tsx'
-import { Checkbox, Input, Select } from '../../../components/ui/index.ts'
+import { Checkbox, Input, RadioGroup, Select } from '../../../components/ui/index.ts'
+import type { RadioOption } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { isQuizGradingMethod, isShowResultsMode } from '../guards.ts'
-import type { QuizGradingMethod, ShowResultsMode } from '../types.ts'
+import type { ExamMode, QuizGradingMethod, ShowResultsMode } from '../types.ts'
 import { getResultsModeLabel } from '../utils/format.ts'
 import { UNLIMITED_ATTEMPTS } from '../utils/quizDraft.ts'
 import type { QuizSettingsDraft } from '../utils/quizDraft.ts'
@@ -61,6 +62,14 @@ export function QuizSettingsFields({
       })),
   ]
   const showGradingMethod = current === UNLIMITED_ATTEMPTS || current > 1
+  const examModeOptions: readonly RadioOption<ExamMode>[] = [
+    {
+      value: 'standard',
+      label: t('quiz.examMode.standard'),
+      hint: t('quiz.examMode.standardHint'),
+    },
+    { value: 'strict', label: t('quiz.examMode.strict'), hint: t('quiz.examMode.strictHint') },
+  ]
 
   return (
     <>
@@ -151,6 +160,18 @@ export function QuizSettingsFields({
           error={errors['show_results_mode']}
         />
       </div>
+      <RadioGroup
+        legend={t('quiz.settings.examMode')}
+        name="exam_mode"
+        value={value.examMode}
+        options={examModeOptions}
+        onChange={(examMode) => onChange({ examMode })}
+      />
+      {errors['exam_mode'] !== undefined && (
+        <p role="alert" className="-mt-2 text-xs text-danger">
+          {errors['exam_mode']}
+        </p>
+      )}
       <div className="space-y-2">
         <Checkbox
           label={t('quiz.settings.shuffleQuestions')}

@@ -5386,6 +5386,11 @@ export interface components {
          */
         ShowResultsMode: "immediately" | "after_close" | "never";
         /**
+         * @description The exam page type of a quiz. `standard` keeps the usual navigation back to the quiz and course. `strict` hides that navigation and asks the browser to stay in fullscreen while an attempt is in progress; previews are exempt. Defaults to `standard`.
+         * @enum {string}
+         */
+        ExamMode: "standard" | "strict";
+        /**
          * @description How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
          * @enum {string}
          */
@@ -5418,6 +5423,7 @@ export interface components {
             /** @description 0 for unlimited attempts, else the number a participant may make. */
             max_attempts: number;
             grading_method: components["schemas"]["QuizGradingMethod"];
+            exam_mode: components["schemas"]["ExamMode"];
             /** @description Shuffled questions stay on their page. */
             shuffle_questions: boolean;
             shuffle_options: boolean;
@@ -5497,6 +5503,7 @@ export interface components {
              */
             max_attempts: number;
             grading_method?: components["schemas"]["QuizGradingMethod"];
+            exam_mode?: components["schemas"]["ExamMode"];
             /** @default false */
             shuffle_questions: boolean;
             /** @default false */
@@ -5522,6 +5529,7 @@ export interface components {
             /** @description 0 for unlimited attempts. */
             max_attempts?: number;
             grading_method?: components["schemas"]["QuizGradingMethod"];
+            exam_mode?: components["schemas"]["ExamMode"];
             shuffle_questions?: boolean;
             shuffle_options?: boolean;
             show_results_mode?: components["schemas"]["ShowResultsMode"];
@@ -5659,6 +5667,7 @@ export interface components {
         Attempt: components["schemas"]["AttemptSummary"] & {
             /** Format: date-time */
             server_time: string;
+            exam_mode: components["schemas"]["ExamMode"];
             /**
              * Format: int64
              * @description Time left at `server_time`, for an open attempt with a deadline.

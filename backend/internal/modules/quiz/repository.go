@@ -577,6 +577,7 @@ func (s queries) CreateQuiz(ctx context.Context, settings Settings) (Settings, e
 		ActivityID: settings.ActivityID, Instructions: settings.Instructions,
 		TimeLimitSeconds: settings.TimeLimitSeconds, OpenAt: settings.OpenAt, CloseAt: settings.CloseAt,
 		MaxAttempts: settings.MaxAttempts, GradingMethod: settings.GradingMethod,
+		ExamMode:         settings.ExamMode,
 		ShuffleQuestions: settings.ShuffleQuestions, ShuffleOptions: settings.ShuffleOptions,
 		ShowResultsMode: settings.ShowResultsMode, MaxScore: settings.MaxScore,
 	})
@@ -603,6 +604,7 @@ func (s queries) UpdateQuiz(ctx context.Context, settings Settings) (Settings, e
 		ActivityID: settings.ActivityID, Instructions: settings.Instructions,
 		TimeLimitSeconds: settings.TimeLimitSeconds, OpenAt: settings.OpenAt, CloseAt: settings.CloseAt,
 		MaxAttempts: settings.MaxAttempts, GradingMethod: settings.GradingMethod,
+		ExamMode:         settings.ExamMode,
 		ShuffleQuestions: settings.ShuffleQuestions, ShuffleOptions: settings.ShuffleOptions,
 		ShowResultsMode: settings.ShowResultsMode, MaxScore: settings.MaxScore,
 	})
