@@ -35,6 +35,7 @@ import type {
   QuestionExportFormat,
   QuestionImportExecuteResponse,
   QuestionImportFormat,
+  QuestionImportMcqMapping,
   QuestionImportPreviewResponse,
   QuestionKind,
   QuestionList,
@@ -164,6 +165,7 @@ export interface QuestionImportUploadParams {
   readonly format: QuestionImportFormat
   readonly categoryId?: string
   readonly useFileCategories?: boolean
+  readonly mcqMapping?: QuestionImportMcqMapping
 }
 
 function buildQuestionImportForm(params: QuestionImportUploadParams): FormData {
@@ -175,6 +177,9 @@ function buildQuestionImportForm(params: QuestionImportUploadParams): FormData {
   }
   if (params.useFileCategories === true) {
     form.append('use_file_categories', 'true')
+  }
+  if (params.mcqMapping !== undefined) {
+    form.append('mcq_mapping', params.mcqMapping)
   }
   return form
 }

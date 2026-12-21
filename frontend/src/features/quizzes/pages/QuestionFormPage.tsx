@@ -35,6 +35,7 @@ import {
   toUpdateQuestion,
 } from '../utils/questionDraft.ts'
 import type { QuestionDraft } from '../utils/questionDraft.ts'
+import { weightedKindChanges } from '../utils/weightedOptions.ts'
 import { appendSlots, fixedSlotInput, orderedSlots, toSlotInputs } from '../utils/quizSlots.ts'
 import {
   editQuestionRoute,
@@ -45,6 +46,7 @@ import {
 
 const QUESTION_KINDS: readonly QuestionKind[] = [
   'mcq',
+  'weighted_mcq',
   'multi_select',
   'true_false',
   'short_answer',
@@ -196,7 +198,7 @@ function QuestionForm({
                 name="kind"
                 value={draft.kind}
                 options={kindOptions}
-                onChange={(kind) => change({ kind })}
+                onChange={(kind) => change({ kind, ...weightedKindChanges(draft, kind) })}
               />
             ) : (
               <p className="text-sm text-text-muted">

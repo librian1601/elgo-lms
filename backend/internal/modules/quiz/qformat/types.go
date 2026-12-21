@@ -25,6 +25,7 @@ const (
 	KindTrueFalse   = "true_false"
 	KindShortAnswer = "short_answer"
 	KindEssay       = "essay"
+	KindWeightedMCQ = "weighted_mcq"
 
 	ScoringAllOrNothing = "all_or_nothing"
 	ScoringPartial      = "partial"
@@ -94,10 +95,12 @@ func IsFileError(err error) (*FileError, bool) {
 	return nil, false
 }
 
-// Option is one choice of an mcq or multi_select question.
+// Option is one choice of an mcq, multi_select or weighted_mcq question.
 type Option struct {
 	ID   string
 	Text string
+	// Weight is set on every option of a weighted_mcq and on no other kind.
+	Weight *float64
 }
 
 // Question is the normalized intermediate representation of one bank question.
@@ -114,8 +117,10 @@ type Question struct {
 	Guidance         *string
 	Rubric           *string
 	Explanation      *string
-	DefaultPoints    float64
-	Tags             []string
+	// LockOptionOrder keeps the authored order of a weighted_mcq's options.
+	LockOptionOrder *bool
+	DefaultPoints   float64
+	Tags            []string
 	// CategoryPath is an optional category name or slash-separated path carried
 	// by formats such as GIFT ($CATEGORY:) or ELGO/Moodle XML.
 	CategoryPath string

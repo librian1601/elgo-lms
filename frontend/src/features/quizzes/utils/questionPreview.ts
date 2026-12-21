@@ -1,4 +1,5 @@
 import type { AnswerPayload, AttemptQuestion, Question } from '../types.ts'
+import { maxOptionWeight } from './weightedOptions.ts'
 
 export type PreviewEvaluationStatus = 'unanswered' | 'correct' | 'partial' | 'incorrect' | 'manual'
 
@@ -39,7 +40,10 @@ export function toPreviewAttemptQuestion(question: Question): AttemptQuestion {
     kind: question.kind,
     prompt: question.prompt,
     points: question.default_points,
-    ...(question.payload.options !== undefined ? { options: question.payload.options } : {}),
+    // Exam controls get the options as a student does, without weights.
+    ...(question.payload.options !== undefined
+      ? { options: question.payload.options.map((option) => ({ id: option.id, text: option.text })) }
+      : {}),
     ...(question.payload.guidance !== undefined ? { guidance: question.payload.guidance } : {}),
     answer_key: question.payload,
     page_number: 1,
@@ -116,6 +120,20 @@ export function evaluatePreviewAnswer(
         return caseSensitive ? raw === clean : raw.toLowerCase() === clean.toLowerCase()
       })
       return { status: ok ? 'correct' : 'incorrect', earnedPoints: ok ? maxPoints : 0, maxPoints }
+    }
+
+    case 'weighted_mcq': {
+      const options = key.options ?? []
+      const highest = maxOptionWeight(options)
+      const chosen = options.find((option) => option.id === answer?.option_id)
+      if (chosen?.weight === undefined || highest <= 0) {
+        return { status: 'incorrect', earnedPoints: 0, maxPoints }
+      }
+      const earned = round2((maxPoints * chosen.weight) / highest)
+      if (chosen.weight >= highest) {
+        return { status: 'correct', earnedPoints: earned, maxPoints }
+      }
+      return { status: earned > 0 ? 'partial' : 'incorrect', earnedPoints: earned, maxPoints }
     }
 
     case 'essay':

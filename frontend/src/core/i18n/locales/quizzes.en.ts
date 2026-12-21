@@ -173,6 +173,21 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.payload.optionPreviewLabel': 'Option {letter} preview:',
   'quiz.payload.removeOptionAria': 'Remove option {letter}',
   'quiz.payload.addOption': 'Add option',
+  'quiz.payload.weightsLegend': 'Options and weights',
+  'quiz.payload.weightsHint':
+    "Students choose one option and earn the question's points × its weight ÷ the highest weight.",
+  'quiz.payload.weightLabel': 'Weight',
+  'quiz.payload.weightAria': 'Weight of option {letter}',
+  'quiz.payload.presetDesc': 'Sort descending ({max}→1)',
+  'quiz.payload.presetAsc': 'Sort ascending (1→{max})',
+  'quiz.payload.presetHint': 'Fills in the weights by option order.',
+  'quiz.payload.lockOptionOrder': "Lock option order (ignore the quiz's option shuffle)",
+  'quiz.payload.lockOptionOrderHint':
+    'The options always appear in the order above, for example on an attitude scale.',
+  'quiz.weight.points': '{weight} pts',
+  'quiz.weight.best': 'Highest weight',
+  'quiz.weight.chosen': 'Chosen',
+  'quiz.weight.listAria': 'Options and their weights',
   'quiz.payload.scoringLabel': 'Scoring method',
   'quiz.payload.scoringAllOrNothing': 'All or nothing',
   'quiz.payload.scoringPartial': 'Partial credit (correct adds, wrong deducts)',
@@ -486,13 +501,13 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.import.formatLegend': 'File format',
   'quiz.import.format.elgo_xml.label': 'ELGO XML / Moodle XML',
   'quiz.import.format.elgo_xml.hint':
-    'Full support for all 5 question types, points, tags, explanations, rubrics, and categories. Directly compatible with Moodle XML (.xml).',
+    'Full support for all 6 question types (weighted multiple choice included), points, tags, explanations, rubrics, and categories. Directly compatible with Moodle XML; a single-answer question with several positive fractions becomes weighted (.xml).',
   'quiz.import.format.gift.label': 'GIFT',
   'quiz.import.format.gift.hint':
-    'Compact text format for MCQ, multi-select, true/false, short answer, essay, feedback, and $CATEGORY: directives (.gift, .txt).',
+    'Compact text format for MCQ, weighted choice (~%100%… ~%80%…), multi-select, true/false, short answer, essay, feedback, and $CATEGORY: directives (.gift, .txt).',
   'quiz.import.format.aiken.label': 'Aiken',
   'quiz.import.format.aiken.hint':
-    'Simple plain-text format for single-answer multiple choice questions (A.–Z. options and ANSWER: X) (.txt).',
+    'Simple plain-text format for single-answer multiple choice questions (A.–Z. options and ANSWER: X), or weighted with ANSWER: A=5, B=4, … (.txt).',
   'quiz.import.format.blackboard.label': 'Blackboard',
   'quiz.import.format.blackboard.hint':
     'Supports Blackboard tab-delimited text (MC, MA, TF, SR, FIB, ESS), Blackboard Pool XML, and Blackboard ZIP packages (.txt, .xml, .dat, .zip).',
@@ -505,6 +520,18 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.import.useFileCategoriesLabel': 'Use categories from file when available',
   'quiz.import.useFileCategoriesHint':
     'Reads $CATEGORY: directives (GIFT) or <question type="category"> (ELGO/Moodle XML) and creates missing categories automatically.',
+  'quiz.import.mcqMappingLegend': 'Multiple choice mapping',
+  'quiz.import.mcqMapping.standard.label': 'Standard (right/wrong)',
+  'quiz.import.mcqMapping.standard.hint': 'Multiple choice questions keep their one right answer.',
+  'quiz.import.mcqMapping.weighted_desc.label': 'Weighted descending (option 1 highest → 1)',
+  'quiz.import.mcqMapping.weighted_desc.hint':
+    "Each multiple choice question becomes weighted: the first option weighs N, the last 1. The file's right answer is ignored.",
+  'quiz.import.mcqMapping.weighted_asc.label': 'Weighted ascending (option 1 = 1 → highest)',
+  'quiz.import.mcqMapping.weighted_asc.hint':
+    "The reverse: the first option weighs 1, the last N. The file's right answer is ignored.",
+  'quiz.import.mcqMappingNote':
+    'Points still at 1 become the highest weight. Questions the file already weights are kept.',
+  'quiz.import.weightSummary': 'Weights: {weights}',
   'quiz.import.fileLabel': 'Question bank file',
   'quiz.import.filePrompt': 'Drag a file here or choose one from your device (max 5 MiB, max 500 items).',
   'quiz.import.fileChoose': 'Choose file',
@@ -687,6 +714,8 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.questionsTab.maxScore': 'Maximum score',
   'quiz.questionsTab.maxScoreInvalid': 'Enter a score above 0, such as 100.',
   'quiz.questionsTab.totals': '{count} questions · {points} points in total',
+  'quiz.questionsTab.weightedShuffleOff':
+    'This quiz has weighted multiple choice questions, but option shuffling is off: their options always appear in question bank order.',
   'quiz.questionsTab.repaginate': 'Repaginate',
   'quiz.questionsTab.selectMany': 'Select multiple',
   'quiz.questionsTab.selectAll': 'Select all',

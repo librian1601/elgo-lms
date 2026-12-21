@@ -10,6 +10,8 @@ import type {
 } from '../types.ts'
 import { parsePoints } from './format.ts'
 import { hasRichTextContent } from './questionCategories.ts'
+import { checkWeightedOptions, weightInputsOf } from './weightedOptions.ts'
+import type { WeightedOptionsProblem } from './weightedOptions.ts'
 
 function isEnLocale(locale?: SiteLocale): boolean {
   if (locale !== undefined) {
@@ -42,6 +44,10 @@ export interface QuestionDraft {
   readonly guidance: string
   readonly rubric: string
   readonly explanation: string
+  /** weighted_mcq: the weight typed for each option, by option id. */
+  readonly weights: Readonly<Record<string, string>>
+  /** weighted_mcq: keep the authored order even when the quiz shuffles options. */
+  readonly lockOptionOrder: boolean
 }
 
 export const MAX_OPTIONS = 50
@@ -84,6 +90,8 @@ export const EMPTY_QUESTION_DRAFT: QuestionDraft = {
   guidance: '',
   rubric: '',
   explanation: '',
+  weights: {},
+  lockOptionOrder: false,
 }
 
 export function draftFromQuestion(question: Question): QuestionDraft {
@@ -107,6 +115,8 @@ export function draftFromQuestion(question: Question): QuestionDraft {
     guidance: payload.guidance ?? '',
     rubric: payload.rubric ?? '',
     explanation: payload.explanation ?? '',
+    weights: weightInputsOf(payload.options),
+    lockOptionOrder: payload.lock_option_order ?? false,
   }
 }
 
@@ -133,6 +143,21 @@ function parseTags(input: string): string[] {
 /** The options that carry visible text or an inline image; blank HTML rows are dropped. */
 function filledOptions(draft: QuestionDraft): OptionDraft[] {
   return draft.options.filter((option) => hasRichTextContent(option.text))
+}
+
+const WEIGHT_PROBLEM_MESSAGES: Readonly<
+  Record<WeightedOptionsProblem, { readonly en: string; readonly id: string }>
+> = {
+  too_few: { en: 'Enter at least two answer options.', id: 'Tulis paling sedikit dua opsi jawaban.' },
+  missing_weight: { en: 'Give every option a weight.', id: 'Isi bobot setiap opsi.' },
+  invalid_weight: {
+    en: 'Weights are numbers from 0 to 1000, with at most four decimal places.',
+    id: 'Bobot berupa angka 0 sampai 1000, paling banyak empat desimal.',
+  },
+  all_zero: {
+    en: 'At least one option needs a weight above 0.',
+    id: 'Paling sedikit satu opsi harus berbobot di atas 0.',
+  },
 }
 
 function toPayload(draft: QuestionDraft, locale?: SiteLocale): QuestionPayload {
@@ -176,6 +201,18 @@ function toPayload(draft: QuestionDraft, locale?: SiteLocale): QuestionPayload {
         )
       }
       return { options, correct_option_ids: correct, scoring: draft.scoring, ...explanationField }
+    }
+    case 'weighted_mcq': {
+      const checked = checkWeightedOptions(draft.options, draft.weights)
+      if (!checked.ok) {
+        const message = WEIGHT_PROBLEM_MESSAGES[checked.problem]
+        throw invalidField('payload.options', isEn ? message.en : message.id)
+      }
+      return {
+        options: checked.options,
+        lock_option_order: draft.lockOptionOrder,
+        ...explanationField,
+      }
     }
     case 'true_false':
       if (draft.correctAnswer === null) {

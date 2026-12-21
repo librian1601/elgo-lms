@@ -1,4 +1,15 @@
-import { ArrowDown, ArrowUp, Dices, FilePlus2, Library, ListChecks, Plus, Rows3, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Dices,
+  FilePlus2,
+  Info,
+  Library,
+  ListChecks,
+  Plus,
+  Rows3,
+  X,
+} from 'lucide-react'
 import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
@@ -26,6 +37,8 @@ import {
   totalPoints,
 } from '../utils/quizSlots.ts'
 import { newQuestionForQuizRoute } from '../utils/routes.ts'
+import { hasWeightedQuestion, weightsById } from '../utils/weightedOptions.ts'
+import { QuestionOptionsPreview } from './QuestionOptionsPreview.tsx'
 import { QuestionPickerDialog } from './QuestionPickerDialog.tsx'
 import { QuestionPreviewButton } from './QuestionPreviewButton.tsx'
 import { RandomQuestionsDialog } from './RandomQuestionsDialog.tsx'
@@ -170,6 +183,13 @@ function SlotSummary({ slot }: { readonly slot: QuizQuestion }) {
         className="line-clamp-2 text-sm [&_img]:max-h-16"
       />
       <p className="text-xs text-text-muted">{getQuestionKindLabel(slot.question.kind, locale)}</p>
+      {slot.question.kind === 'weighted_mcq' && slot.question.payload.options !== undefined && (
+        <QuestionOptionsPreview
+          options={slot.question.payload.options}
+          weights={weightsById(slot.question.payload.options)}
+          className="mt-1"
+        />
+      )}
     </div>
   )
 }
@@ -326,6 +346,13 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
       </div>
 
       <ExtensionSlot name="quiz.questions.toolbar" context={{ quizId: quiz.id, courseId }} />
+
+      {!quiz.shuffle_options && hasWeightedQuestion(slots) && (
+        <p className="flex items-start gap-2 text-sm text-text-muted">
+          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t('quiz.questionsTab.weightedShuffleOff')}</span>
+        </p>
+      )}
 
       {locked && (
         <p

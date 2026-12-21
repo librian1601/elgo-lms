@@ -1,12 +1,26 @@
-import { Plus, X } from 'lucide-react'
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, Plus, X } from 'lucide-react'
 import { useId } from 'react'
 import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
 import type { RichTextEditorProps } from '../../../components/editor/RichTextEditor.tsx'
-import { Button, Checkbox, cn, RadioGroup, Select, Textarea } from '../../../components/ui/index.ts'
+import {
+  Button,
+  Checkbox,
+  cn,
+  Input,
+  RadioGroup,
+  Select,
+  Textarea,
+} from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { optionLetter } from '../utils/format.ts'
 import { MAX_OPTIONS, nextOptionId } from '../utils/questionDraft.ts'
 import type { OptionDraft, QuestionDraft } from '../utils/questionDraft.ts'
+import {
+  parseWeight,
+  pointsFollowPreset,
+  presetWeightInputs,
+} from '../utils/weightedOptions.ts'
+import type { WeightPresetDirection } from '../utils/weightedOptions.ts'
 
 export interface QuestionPayloadFieldsProps {
   readonly draft: QuestionDraft
@@ -160,6 +174,159 @@ function OptionsEditor({
   )
 }
 
+/**
+ * The options of a weighted question, each with its weight, the presets that
+ * weigh them by position, and the order lock.
+ */
+function WeightedOptionsEditor({
+  draft,
+  onChange,
+  errors,
+  onImageUpload,
+  imageMaxBytes,
+}: QuestionPayloadFieldsProps) {
+  const { t } = useI18n()
+  const id = useId()
+  const error = errors['payload.options']
+  const n = draft.options.length
+  let highest = 0
+  for (const option of draft.options) {
+    highest = Math.max(highest, parseWeight(draft.weights[option.id] ?? '') ?? 0)
+  }
+
+  const setOptions = (options: readonly OptionDraft[]) => {
+    const ids = new Set(options.map((option) => option.id))
+    onChange({
+      options,
+      weights: Object.fromEntries(
+        Object.entries(draft.weights).filter(([optionId]) => ids.has(optionId)),
+      ),
+    })
+  }
+
+  const applyPreset = (direction: WeightPresetDirection) => {
+    const points = pointsFollowPreset(draft.points, n)
+    onChange({
+      weights: presetWeightInputs(draft.options, direction),
+      ...(points !== null ? { points } : {}),
+    })
+  }
+
+  return (
+    <fieldset
+      className="space-y-3"
+      aria-describedby={error !== undefined ? `${id}-error` : `${id}-hint`}
+    >
+      <legend className="text-sm font-medium text-foreground">
+        {t('quiz.payload.weightsLegend')}
+      </legend>
+      <p id={`${id}-hint`} className="text-xs text-text-muted">
+        {t('quiz.payload.weightsHint')}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" size="sm" onClick={() => applyPreset('desc')} disabled={n < 2}>
+          <ArrowDownWideNarrow className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{t('quiz.payload.presetDesc', { max: String(n) })}</span>
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => applyPreset('asc')} disabled={n < 2}>
+          <ArrowUpNarrowWide className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{t('quiz.payload.presetAsc', { max: String(n) })}</span>
+        </Button>
+        <span className="text-xs text-text-muted">{t('quiz.payload.presetHint')}</span>
+      </div>
+      <ol className="divide-y divide-border border-y border-border">
+        {draft.options.map((option, index) => {
+          const letter = optionLetter(index)
+          const raw = draft.weights[option.id] ?? ''
+          const weight = parseWeight(raw)
+          const best = weight !== null && highest > 0 && weight >= highest
+          const optionLabelId = `${id}-option-${option.id}-label`
+          return (
+            <li
+              key={option.id}
+              className={cn(
+                'flex items-start gap-2.5 py-3 transition-colors',
+                best && 'border-s-2 border-primary ps-2.5',
+              )}
+            >
+              <span
+                id={optionLabelId}
+                aria-label={t('quiz.payload.optionTextAria', { letter })}
+                className={cn(
+                  'mt-2 w-5 shrink-0 font-mono text-sm',
+                  best ? 'font-semibold text-primary' : 'text-text-muted',
+                )}
+              >
+                {letter}
+              </span>
+              <div className="min-w-0 flex-1">
+                <RichTextEditor
+                  compact
+                  aria-labelledby={optionLabelId}
+                  value={option.text}
+                  placeholder={t('quiz.payload.optionPlaceholder', { letter })}
+                  onChange={(html) =>
+                    setOptions(
+                      draft.options.map((item) =>
+                        item.id === option.id ? { ...item, text: html } : item,
+                      ),
+                    )
+                  }
+                  onImageUpload={onImageUpload}
+                  imageMaxBytes={imageMaxBytes}
+                />
+              </div>
+              <div className="w-20 shrink-0">
+                <Input
+                  mono
+                  inputMode="decimal"
+                  autoComplete="off"
+                  aria-label={t('quiz.payload.weightAria', { letter })}
+                  placeholder={t('quiz.payload.weightLabel')}
+                  value={raw}
+                  aria-invalid={raw.trim() !== '' && weight === null ? true : undefined}
+                  onChange={(event) =>
+                    onChange({ weights: { ...draft.weights, [option.id]: event.target.value } })
+                  }
+                />
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-1 shrink-0 px-2"
+                aria-label={t('quiz.payload.removeOptionAria', { letter })}
+                disabled={draft.options.length <= 2}
+                onClick={() => setOptions(draft.options.filter((item) => item.id !== option.id))}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            </li>
+          )
+        })}
+      </ol>
+      <FieldError id={`${id}-error`} message={error} />
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-ms-2.5"
+        disabled={draft.options.length >= MAX_OPTIONS}
+        onClick={() =>
+          setOptions([...draft.options, { id: nextOptionId(draft.options), text: '' }])
+        }
+      >
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>{t('quiz.payload.addOption')}</span>
+      </Button>
+      <Checkbox
+        label={t('quiz.payload.lockOptionOrder')}
+        hint={t('quiz.payload.lockOptionOrderHint')}
+        checked={draft.lockOptionOrder}
+        onChange={(event) => onChange({ lockOptionOrder: event.target.checked })}
+      />
+    </fieldset>
+  )
+}
+
 /** The answer key and extras of each kind of question. */
 export function QuestionPayloadFields(props: QuestionPayloadFieldsProps) {
   const { t } = useI18n()
@@ -174,6 +341,8 @@ export function QuestionPayloadFields(props: QuestionPayloadFieldsProps) {
   switch (draft.kind) {
     case 'mcq':
       return <OptionsEditor {...props} />
+    case 'weighted_mcq':
+      return <WeightedOptionsEditor {...props} />
     case 'multi_select':
       return (
         <>
