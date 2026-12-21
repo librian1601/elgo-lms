@@ -66,7 +66,7 @@ const (
 	ForceLanguageEN   = "en"
 )
 
-// Group mode options (stored in Phase 2; group management ships later).
+// Group mode options (courses.group_mode).
 const (
 	GroupModeNone     = "none"
 	GroupModeSeparate = "separate"

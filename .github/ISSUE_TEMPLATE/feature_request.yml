@@ -1,0 +1,59 @@
+name: Feature request
+description: Suggest a new capability or an improvement to elgo-lms.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. Describe the problem first: a clear problem helps more than a finished design.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what makes it hard today? Who is affected (students, teachers, administrators, operators)?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How could elgo-lms solve it? Screens, API endpoints, settings or workflows you have in mind.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and workarounds
+      description: Other approaches you considered, and how you work around the problem today. Mention how other LMSs handle it if relevant.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Courses, enrolment and groups
+        - Activities and resources
+        - Quiz, question bank and exams
+        - Gradebook and completion
+        - Accounts, roles and permissions
+        - Languages and translations
+        - Theme and appearance
+        - Administration and operations
+        - Deployment and scaling
+        - API and integrations
+        - Other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to implement this myself (see CONTRIBUTING.md).
+        - label: I searched existing issues and this is not a duplicate.
+          required: true

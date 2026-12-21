@@ -55,7 +55,7 @@ build-release:
 	cd backend && go build -tags embed_ui -trimpath -o ../bin/elgo-lms ./cmd/server
 	@echo "Built bin/elgo-lms with the web interface embedded."
 
-# M4-06 exam load test: 1,000 students against a throwaway elgo_lms_loadtest
+# Exam load test: 1,000 students against a throwaway elgo_lms_loadtest
 # database that is created, migrated and dropped (see docs/LOADTEST_M4.md).
 # Pass flags through LOADTEST_ARGS, e.g. make loadtest-exam LOADTEST_ARGS="-students=3000".
 LOADTEST_ARGS ?=

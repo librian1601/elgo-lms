@@ -1,0 +1,34 @@
+# Keep the Docker build context to the sources the Dockerfile needs. Host
+# dependencies and build output must not reach the image: frontend/node_modules
+# from macOS or Windows would replace the Linux packages installed by npm ci.
+.git
+.github
+**/.DS_Store
+.idea
+.vscode
+
+# Secrets and local state.
+.env
+.env.*
+**/.env
+**/.env.*
+elgo.yaml
+**/elgo.yaml
+data
+backend/data
+deploy/k8s/secret.yaml
+deploy/k8s/configmap.yaml
+
+# Host dependencies and build output.
+frontend/node_modules
+frontend/dist
+bin
+backend/bin
+backend/tmp
+backend/internal/webui/dist/*
+!backend/internal/webui/dist/.gitkeep
+
+# Not needed to build the image.
+docs
+deploy
+*.md

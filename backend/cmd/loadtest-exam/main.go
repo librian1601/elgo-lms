@@ -1,4 +1,4 @@
-// Command loadtest-exam is the M4-06 load test of the live exam engine: a
+// Command loadtest-exam is the load test of the live exam engine: a
 // class of simulated students rushes one quiz at the same moment, autosaves
 // over HTTP and the exam WebSocket, and submits in the last second. Afterwards
 // it checks in PostgreSQL that every attempt was graded, that no answer was
