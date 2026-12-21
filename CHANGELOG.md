@@ -1,0 +1,137 @@
+# Changelog
+
+All notable changes to `elgo-lms` are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Each version links to its Git tag.
+
+## [Unreleased]
+
+### Added
+- `CONTRIBUTING.md`, `SECURITY.md`, this changelog, GitHub issue forms and a pull request template.
+- `.dockerignore`, so host `node_modules`, build output, local uploads and secrets stay out of Docker builds.
+- `engines.node` (`>=22.12.0`) in `frontend/package.json`, matching CI and the Dockerfile.
+
+### Changed
+- README rewritten for v1.8.1, with Docker and local development quick starts.
+- Kubernetes manifests and the deployment guide reference v1.8.1 and a placeholder registry image, since no prebuilt image is published.
+- `frontend/package-lock.json` resolves every package from the public npm registry.
+- `api/openapi.yaml` reports API version `1.8.1`.
+- `frontend/README.md` describes the frontend instead of the Vite template.
+- `.gitignore` also ignores `deploy/k8s/secret.yaml` and `deploy/k8s/configmap.yaml` copied from the example templates.
+
+## [1.8.1] - 2026-12-20
+
+### Added
+- Quiz **grading methods**: `highest` (default), `average`, `first` or `last` graded attempt, applied to the gradebook and completion; changing the method re-grades existing participants. `max_attempts = 0` allows unlimited attempts.
+- Standalone exam-style **question preview** page.
+- Question picker: **show all** (up to 500 questions) and **check all**.
+- Rich-text (WYSIWYG) editing of quiz instructions and multiple-choice options, sanitized on save.
+
+## [1.8.0] - 2026-12-20
+
+### Added
+- **Dynamic language packs**: add any BCP-47 language from the admin area without rebuilding, with right-to-left support, ETag-cached bundles, and enable, disable, replace or merge actions.
+- Language pack **full and delta JSON export**, an AI-ready translation prompt, and `{placeholder}` validation on import.
+- **Four-tab quiz authoring** (quiz, settings, questions, results), teacher **preview mode**, **repaginate**, and **random question slots** drawn from a category per attempt.
+- Paged exam runner for quizzes that span several pages.
+
+### Fixed
+- Blackboard and ExamView ZIP imports keep embedded images as course media and render rich option text.
+
+## [1.7.0] - 2026-12-20
+
+### Added
+- **Course groups** with even round-robin auto-assign and `group_mode` (`none`, `separate`, `visible`) enforced in participants and forums, plus group filters for the gradebook, attendance, assignments and quiz results.
+- EXIF and GPS metadata stripping on every image upload.
+- User preferred language applied across the interface.
+- elgo-lms brand icon and favicon.
+- Optional `DEV_HOST` and `DEV_ALLOWED_HOSTS` for the Vite development server.
+
+### Changed
+- Mobile navigation controls consolidated into a slide-over drawer; the desktop theme toggle moved into the profile menu.
+
+### Fixed
+- Intermittent failure in the realtime connection reaper test.
+
+## [1.6.0] - 2026-12-14
+
+### Added
+- **Question bank categories** with bulk move, safe non-cascading deletion and rich-text questions.
+- **Multi-format question import and export**: Aiken, Blackboard, GIFT, ELGO XML and Moodle XML, Missing Word, and printable XHTML, with a dry-run preview before every import.
+- **Activity completion** rules, **prerequisites** with cycle detection and a learner access guard, and teacher completion reports.
+- **Background worker** on Redis Streams for CSV user import, cohort sync and orphaned-file cleanup.
+- **Live exam proctoring**: dashboard, multi-node presence, extend-time and force-submit actions with an audit log.
+- **Kubernetes and HA readiness**: `/healthz` and `/readyz` probes, graceful draining, Redis cluster heartbeats, `elgo-lms migrate` subcommand, optional Prometheus metrics, the `/admin/system` cluster view, and manifests in `deploy/k8s/` and `deploy/loadbalancer/`.
+- Web installer **deployment profiles** (Standalone, Load Balancer, Kubernetes) with a host recommendation assistant and beginner guides.
+
+## [1.5.0] - 2026-12-13
+
+### Added
+- Course authoring: cover images, tags, course format, appearance, upload limits, completion and group settings.
+- **Activity registry** with 11 modules, personal starred modules and an activity chooser.
+- Resources: text and media blocks, folders with ZIP download, and books with chapters; safe inline course images.
+- **Realtime forums** and dynamic home-page announcements and agenda.
+- **Choice** (polls) and **attendance** activities.
+
+### Changed
+- WebSocket connection quotas are isolated per feature (exam, forum, proctoring); forum posting and attendance self-marking are rate limited.
+
+## [1.4.0] - 2026-12-13
+
+### Added
+- Rich-text editor with server-side HTML sanitization.
+- Global edit mode for course pages.
+- Extended user profiles, avatars, self-service profile page and forced password change.
+- **CSV bulk user import** with dry-run preview and one-time credential export.
+- **Cohorts**, cohort sync enrolment, CSV cohort import and candidate search.
+
+## [1.3.0] - 2026-12-12
+
+### Added
+- Licensed under **AGPL-3.0**, with a source code link in the web interface.
+- `TRUSTED_PROXIES` for real client IPs behind reverse proxies.
+- **S3-compatible storage** driver, configurable from the web installer.
+- GitHub Actions CI and release workflows (cross-compiled archives with `SHA256SUMS.txt`), systemd, Caddy and Nginx templates, and a production deployment guide.
+
+### Fixed
+- Slow WebSocket consumers are disconnected immediately instead of lingering.
+
+## [1.2.0] - 2026-12-12
+
+### Added
+- **Web installer** at `/install` with two-phase boot (Setup Mode, then Live Mode without a restart) and embedded migrations.
+- Single-binary release build with the web interface embedded (`make build-release`).
+
+### Changed
+- Create and edit forms moved from dialogs to dedicated pages with unsaved-changes protection.
+
+## [1.1.0] - 2026-12-11
+
+### Added
+- Refreshed campus interface: semantic design tokens, top navigation bar, contextual sidebar, administration hub, course covers and a dashboard.
+- Interface translations in Bahasa Indonesia and English, with the site language managed from Site Administration.
+- Lazy-loaded routes.
+
+## [1.0.0] - 2026-12-09
+
+First stable release.
+
+### Added
+- Identity and **context-based RBAC** (`System → Category → Course → Activity`) with Argon2id passwords, JWT access tokens and rotating refresh tokens.
+- Course categories, courses, sections, and manual and key-based self-enrolment.
+- File resources with signed download URLs, Markdown pages and **assignments** with grading.
+- **Realtime exam engine**: question bank, offline-first exam runner, WebSocket timer and autosave, auto-grading, essay grading and an expiry sweeper, load-tested with 1,000 concurrent students.
+- **Weighted gradebook** with CSV export, and theme customization.
+- Login and enrolment rate limiting.
+
+Pre-release development versions `0.1.0` to `0.5.0` are tagged in Git and are not listed here.
+
+[Unreleased]: https://github.com/librian1601/elgo-lms/compare/v1.8.1...HEAD
+[1.8.1]: https://github.com/librian1601/elgo-lms/compare/v1.8.0...v1.8.1
+[1.8.0]: https://github.com/librian1601/elgo-lms/compare/v1.7.0...v1.8.0
+[1.7.0]: https://github.com/librian1601/elgo-lms/compare/v1.6.0...v1.7.0
+[1.6.0]: https://github.com/librian1601/elgo-lms/compare/v1.5.0...v1.6.0
+[1.5.0]: https://github.com/librian1601/elgo-lms/compare/v1.4.0...v1.5.0
+[1.4.0]: https://github.com/librian1601/elgo-lms/compare/v1.3.0...v1.4.0
+[1.3.0]: https://github.com/librian1601/elgo-lms/compare/v1.2.0-web-installer...v1.3.0
+[1.2.0]: https://github.com/librian1601/elgo-lms/compare/v1.1.0-ui-refresh...v1.2.0-web-installer
+[1.1.0]: https://github.com/librian1601/elgo-lms/compare/v1.0.0-phase1...v1.1.0-ui-refresh
+[1.0.0]: https://github.com/librian1601/elgo-lms/releases/tag/v1.0.0-phase1

@@ -65,7 +65,7 @@ SQL
 2. Download the release archive (`linux_amd64` or `linux_arm64`) and verify its SHA-256 checksum:
 
    ```bash
-   VERSION="v0.1.0"
+   VERSION="v1.8.1"
    ARCH="amd64" # or arm64
    curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
    curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/SHA256SUMS.txt"
@@ -326,7 +326,7 @@ Back up these three assets regularly (store encrypted copies off-server):
 3. Download and verify the new release archive:
 
    ```bash
-   VERSION="v0.2.0"
+   VERSION="v1.8.1" # the release you are upgrading to
    ARCH="amd64"
    curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
    curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/SHA256SUMS.txt"
@@ -414,14 +414,20 @@ Internet (HTTPS :443)
 You can either customize [`deploy/k8s/configmap.example.yaml`](../deploy/k8s/configmap.example.yaml) and [`deploy/k8s/secret.example.yaml`](../deploy/k8s/secret.example.yaml) by hand, **or** run a temporary Setup Mode instance and select the **Kubernetes (Multi-Pod)** profile in the Web Installer (`/install`) to test connections, initialize PostgreSQL, and download ready-to-apply `configmap.yaml` and `secret.yaml` manifests (with `AUTO_MIGRATE="false"`, `TRUSTED_PROXIES`, `DRAIN_DELAY`, and fresh 256-bit `JWT_SECRET` + `STORAGE_SIGNING_SECRET` already populated). Keep `secret.yaml` out of Git—apply it directly or migrate its values into your cluster's secret manager.
 
 ```bash
-# 1. Build and push the release image (or pull a tagged release image)
+# 1. Build the image from a checkout of the release tag and push it to your
+#    registry (no prebuilt image is published). Then set the same image in
+#    deploy/k8s/deployment.yaml and deploy/k8s/migration-job.yaml.
+git checkout v1.8.1
 docker build \
-  --build-arg VERSION=v1.6.0 \
+  --build-arg VERSION=v1.8.1 \
   --build-arg COMMIT="$(git rev-parse --short HEAD)" \
   --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  -t ghcr.io/librian1601/elgo-lms:v1.6.0 .
+  -t registry.example.edu/elgo-lms:v1.8.1 .
+docker push registry.example.edu/elgo-lms:v1.8.1
 
 # 2. Create namespace, ConfigMap, and Secret (customize from *.example.yaml first)
+cp deploy/k8s/configmap.example.yaml deploy/k8s/configmap.yaml   # then edit
+cp deploy/k8s/secret.example.yaml deploy/k8s/secret.yaml         # then edit (ignored by Git)
 kubectl apply -f deploy/k8s/namespace.yaml
 kubectl apply -f deploy/k8s/configmap.yaml
 kubectl apply -f deploy/k8s/secret.yaml
