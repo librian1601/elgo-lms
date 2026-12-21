@@ -817,6 +817,48 @@ export const quizzesIdMessages = {
   'quiz.questionPreview.guidanceTitle': 'Panduan peserta',
   'quiz.questionPreview.rubricTitle': 'Rubrik penilaian (khusus pengajar)',
   'quiz.questionPreview.noKeyDetails': 'Tidak ada pembahasan atau rubrik tambahan untuk soal ini.',
+
+  // Exam page type (standard vs strict fullscreen)
+  'quiz.settings.examMode': 'Tipe ujian',
+  'quiz.examMode.standard': 'Kuis biasa',
+  'quiz.examMode.standardHint': 'Peserta dapat kembali ke halaman kuis dan kelas kapan saja.',
+  'quiz.examMode.strict': 'Ujian ketat (layar penuh)',
+  'quiz.examMode.strictHint':
+    'Navigasi keluar disembunyikan dan layar penuh diwajibkan selama ujian berlangsung.',
+  'quiz.view.factExamMode': 'Tipe ujian',
+  'quiz.taker.strictNotice':
+    'Ujian ini berjalan dalam mode layar penuh. Tombol kembali disembunyikan sampai ujian dikumpulkan.',
+  'quiz.taker.confirmStrictBody': 'Layar akan beralih ke mode penuh begitu ujian dimulai.',
+  'exam.fullscreen.title': 'Ujian ini berjalan dalam layar penuh',
+  'exam.fullscreen.body':
+    'Soal disembunyikan sampai layar penuh aktif kembali. Waktu dan penyimpanan jawaban tetap berjalan.',
+  'exam.fullscreen.enter': 'Masuk Layar Penuh & Lanjutkan Ujian',
+  'exam.fullscreen.unsupported':
+    'Layar penuh tidak tersedia di browser ini. Anda tetap dapat melanjutkan ujian; tetap di halaman ini sampai ujian dikumpulkan.',
+  'exam.preview.strictNote':
+    'Pratinjau ujian ketat: peserta wajib memakai layar penuh dan tidak melihat tombol kembali. Pratinjau tidak dikunci.',
+
+  // "Ragu-ragu" marks
+  'exam.flag.toggle': 'Ragu-ragu',
+  'exam.flag.toggleAria': 'Ragu-ragu, soal {number}',
+  'exam.flag.markTitle': 'Tandai soal ini ragu-ragu untuk diperiksa lagi',
+  'exam.flag.unmarkTitle': 'Hapus tanda ragu-ragu',
+  'exam.nav.markFlagged': 'ditandai ragu-ragu',
+  'exam.nav.legendFlagged': 'Ragu-ragu',
+  'exam.nav.legendFlaggedAnswered': 'Ragu-ragu, sudah dijawab',
+  'exam.submitDialog.flaggedWarning': 'Masih ada {count} soal ditandai ragu-ragu: No. {numbers}',
+  'exam.submitDialog.reviewFlagged': 'Periksa Soal Ragu-ragu',
+  'exam.submitDialog.submitAnyway': 'Tetap Kumpulkan',
+
+  // Images inside rendered content (components/ui/SafeContent)
+  'content.image.loading': 'Memuat gambar…',
+  'content.image.failed': 'Gambar gagal dimuat.',
+  'content.image.retry': 'Muat ulang gambar',
+  // Leaving a strict exam
+  'exam.leaveBlocked.title': 'Ujian belum dikumpulkan',
+  'exam.leaveBlocked.body':
+    'Ini ujian ketat: Anda tidak dapat meninggalkan halaman ujian sebelum ujian dikumpulkan. Waktu dan penyimpanan jawaban tetap berjalan.',
+  'exam.leaveBlocked.back': 'Kembali ke Ujian',
 } as const
 
 export type QuizzesTranslationKey = keyof typeof quizzesIdMessages

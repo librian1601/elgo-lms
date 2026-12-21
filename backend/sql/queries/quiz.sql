@@ -251,32 +251,32 @@ WHERE id = @id AND course_id = @course_id AND deleted_at IS NULL;
 -- name: CreateQuiz :one
 INSERT INTO quizzes (
     activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-    grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score
+    grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score
 )
 VALUES (
     @activity_id, @instructions, @time_limit_seconds, @open_at, @close_at, @max_attempts,
-    @grading_method, @shuffle_questions, @shuffle_options, @show_results_mode, @max_score
+    @grading_method, @exam_mode, @shuffle_questions, @shuffle_options, @show_results_mode, @max_score
 )
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
+          grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
 
 -- name: GetQuiz :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = @activity_id;
 
 -- name: LockQuizForShare :one
 -- Keeps the settings and the question list still while an attempt starts.
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = @activity_id
 FOR SHARE;
 
 -- name: LockQuizForUpdate :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = @activity_id
 FOR NO KEY UPDATE;
@@ -289,6 +289,7 @@ SET instructions = @instructions,
     close_at = @close_at,
     max_attempts = @max_attempts,
     grading_method = @grading_method,
+    exam_mode = @exam_mode,
     shuffle_questions = @shuffle_questions,
     shuffle_options = @shuffle_options,
     show_results_mode = @show_results_mode,
@@ -296,7 +297,7 @@ SET instructions = @instructions,
     updated_at = NOW()
 WHERE activity_id = @activity_id
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          grading_method, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
+          grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
 
 -- name: ListQuizQuestions :many
 -- Fixed slots name a question; random slots name a category instead.

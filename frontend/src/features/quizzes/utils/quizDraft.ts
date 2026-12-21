@@ -2,6 +2,7 @@ import type { SiteLocale } from '../../../core/i18n/index.ts'
 import { invalidField, parseDecimal, toLocalInput } from '../../activities/utils/format.ts'
 import type {
   CreateQuizRequest,
+  ExamMode,
   QuizDetail,
   QuizGradingMethod,
   ShowResultsMode,
@@ -24,6 +25,7 @@ export interface QuizSettingsDraft {
   readonly closeAt: string
   readonly maxAttempts: string
   readonly gradingMethod: QuizGradingMethod
+  readonly examMode: ExamMode
   readonly showResultsMode: ShowResultsMode
   readonly maxScore: string
   readonly shuffleQuestions: boolean
@@ -37,6 +39,7 @@ export const EMPTY_QUIZ_SETTINGS: QuizSettingsDraft = {
   closeAt: '',
   maxAttempts: '1',
   gradingMethod: 'highest',
+  examMode: 'standard',
   showResultsMode: 'immediately',
   maxScore: '100',
   shuffleQuestions: false,
@@ -54,6 +57,7 @@ export function settingsFromQuiz(quiz: QuizDetail): QuizSettingsDraft {
     closeAt: toLocalInput(quiz.close_at),
     maxAttempts: String(quiz.max_attempts),
     gradingMethod: quiz.grading_method,
+    examMode: quiz.exam_mode,
     showResultsMode: quiz.show_results_mode,
     maxScore: String(quiz.max_score),
     shuffleQuestions: quiz.shuffle_questions,
@@ -139,6 +143,7 @@ export function toCreateQuiz(
     instructions: draft.instructions,
     max_attempts: parseMaxAttempts(draft.maxAttempts, locale),
     grading_method: draft.gradingMethod,
+    exam_mode: draft.examMode,
     shuffle_questions: draft.shuffleQuestions,
     shuffle_options: draft.shuffleOptions,
     show_results_mode: draft.showResultsMode,
@@ -182,6 +187,7 @@ export function toUpdateQuiz(
     instructions: draft.instructions,
     max_attempts: parseMaxAttempts(draft.maxAttempts, locale),
     grading_method: draft.gradingMethod,
+    exam_mode: draft.examMode,
     shuffle_questions: draft.shuffleQuestions,
     shuffle_options: draft.shuffleOptions,
     show_results_mode: draft.showResultsMode,

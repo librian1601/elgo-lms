@@ -1,6 +1,13 @@
 import { cn } from './cn.ts'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'ghost-danger' | 'danger'
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'ghost'
+  | 'ghost-danger'
+  | 'danger'
+  /** A pressed toggle that asks for attention, such as a "ragu-ragu" mark. */
+  | 'warning'
 export type ButtonSize = 'sm' | 'md'
 
 const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
@@ -12,6 +19,8 @@ const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
   'ghost-danger':
     'border border-transparent bg-transparent text-danger hover:bg-danger-soft hover:text-danger-foreground',
   danger: 'border border-danger bg-danger text-primary-foreground hover:opacity-90',
+  warning:
+    'border border-warning bg-warning-soft text-warning-foreground hover:border-warning-foreground',
 }
 
 const SIZE_CLASSES: Readonly<Record<ButtonSize, string>> = {

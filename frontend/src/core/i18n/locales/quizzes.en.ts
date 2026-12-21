@@ -818,4 +818,46 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.questionPreview.guidanceTitle': 'Student guidance',
   'quiz.questionPreview.rubricTitle': 'Grading rubric (instructors only)',
   'quiz.questionPreview.noKeyDetails': 'No additional explanation or rubric has been written for this question.',
+
+  // Exam page type (standard vs strict fullscreen)
+  'quiz.settings.examMode': 'Exam type',
+  'quiz.examMode.standard': 'Standard quiz',
+  'quiz.examMode.standardHint': 'Participants can go back to the quiz and course at any time.',
+  'quiz.examMode.strict': 'Strict exam (fullscreen)',
+  'quiz.examMode.strictHint':
+    'Exit navigation is hidden and fullscreen is required while the exam is in progress.',
+  'quiz.view.factExamMode': 'Exam type',
+  'quiz.taker.strictNotice':
+    'This exam runs in fullscreen. The way back stays hidden until you submit.',
+  'quiz.taker.confirmStrictBody': 'The screen switches to fullscreen as soon as the exam starts.',
+  'exam.fullscreen.title': 'This exam runs in fullscreen',
+  'exam.fullscreen.body':
+    'The questions stay hidden until fullscreen is back on. The timer and answer saving keep running.',
+  'exam.fullscreen.enter': 'Enter Fullscreen & Continue Exam',
+  'exam.fullscreen.unsupported':
+    'Fullscreen is not available in this browser. You can carry on with the exam; stay on this page until you submit.',
+  'exam.preview.strictNote':
+    'Strict exam preview: participants must stay in fullscreen and see no way back. Previews are not locked.',
+
+  // "Ragu-ragu" (unsure) marks
+  'exam.flag.toggle': 'Unsure',
+  'exam.flag.toggleAria': 'Unsure, question {number}',
+  'exam.flag.markTitle': 'Mark this question as unsure to check it again',
+  'exam.flag.unmarkTitle': 'Remove the unsure mark',
+  'exam.nav.markFlagged': 'marked unsure',
+  'exam.nav.legendFlagged': 'Unsure',
+  'exam.nav.legendFlaggedAnswered': 'Unsure, answered',
+  'exam.submitDialog.flaggedWarning': 'Still marked unsure ({count}): No. {numbers}',
+  'exam.submitDialog.reviewFlagged': 'Review Unsure Questions',
+  'exam.submitDialog.submitAnyway': 'Submit Anyway',
+
+  // Images inside rendered content (components/ui/SafeContent)
+  'content.image.loading': 'Loading image…',
+  'content.image.failed': 'The image could not load.',
+  'content.image.retry': 'Reload image',
+  // Leaving a strict exam
+  'exam.leaveBlocked.title': 'The exam is not submitted yet',
+  'exam.leaveBlocked.body':
+    'This is a strict exam: you cannot leave the exam page until you submit it. The timer and answer saving keep running.',
+  'exam.leaveBlocked.back': 'Back to Exam',
 }

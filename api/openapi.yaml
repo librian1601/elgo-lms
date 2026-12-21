@@ -12963,6 +12963,20 @@ components:
         - ShowResultsAfterClose
         - ShowResultsNever
 
+    ExamMode:
+      type: string
+      description: >-
+        The exam page type of a quiz. `standard` keeps the usual navigation
+        back to the quiz and course. `strict` hides that navigation and asks
+        the browser to stay in fullscreen while an attempt is in progress;
+        previews are exempt. Defaults to `standard`.
+      enum:
+        - standard
+        - strict
+      x-enum-varnames:
+        - ExamModeStandard
+        - ExamModeStrict
+
     QuizGradingMethod:
       type: string
       description: >-
@@ -12993,6 +13007,7 @@ components:
         - instructions
         - max_attempts
         - grading_method
+        - exam_mode
         - shuffle_questions
         - shuffle_options
         - show_results_mode
@@ -13038,6 +13053,8 @@ components:
           description: 0 for unlimited attempts, else the number a participant may make.
         grading_method:
           $ref: "#/components/schemas/QuizGradingMethod"
+        exam_mode:
+          $ref: "#/components/schemas/ExamMode"
         shuffle_questions:
           type: boolean
           description: Shuffled questions stay on their page.
@@ -13193,6 +13210,8 @@ components:
           description: 0 for unlimited attempts.
         grading_method:
           $ref: "#/components/schemas/QuizGradingMethod"
+        exam_mode:
+          $ref: "#/components/schemas/ExamMode"
         shuffle_questions:
           type: boolean
           default: false
@@ -13245,6 +13264,8 @@ components:
           description: 0 for unlimited attempts.
         grading_method:
           $ref: "#/components/schemas/QuizGradingMethod"
+        exam_mode:
+          $ref: "#/components/schemas/ExamMode"
         shuffle_questions:
           type: boolean
         shuffle_options:
@@ -13532,12 +13553,15 @@ components:
           required:
             - server_time
             - results_visible
+            - exam_mode
             - questions
             - responses
           properties:
             server_time:
               type: string
               format: date-time
+            exam_mode:
+              $ref: "#/components/schemas/ExamMode"
             remaining_ms:
               type: integer
               format: int64

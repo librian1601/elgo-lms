@@ -11,7 +11,7 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useQuizPreviewMutations } from '../hooks/useQuizQueries.ts'
 import { forgetLocalAttempt } from '../offline/examDb.ts'
-import type { QuizDetail, QuizGradingMethod } from '../types.ts'
+import type { ExamMode, QuizDetail, QuizGradingMethod } from '../types.ts'
 import { attemptRoute, formatDuration, getResultsModeLabel } from '../utils/format.ts'
 import { hasRichTextContent } from '../utils/questionCategories.ts'
 import { quizTabRoute } from '../utils/routes.ts'
@@ -23,6 +23,11 @@ const GRADING_METHOD_KEYS: Readonly<Record<QuizGradingMethod, TranslationKey>> =
   average: 'quiz.gradingMethod.average',
   first: 'quiz.gradingMethod.first',
   last: 'quiz.gradingMethod.last',
+}
+
+const EXAM_MODE_KEYS: Readonly<Record<ExamMode, TranslationKey>> = {
+  standard: 'quiz.examMode.standard',
+  strict: 'quiz.examMode.strict',
 }
 
 function Fact({
@@ -84,6 +89,7 @@ function QuizFacts({ quiz, status }: { readonly quiz: QuizDetail; readonly statu
           value={t(GRADING_METHOD_KEYS[quiz.grading_method])}
         />
       )}
+      <Fact label={t('quiz.view.factExamMode')} value={t(EXAM_MODE_KEYS[quiz.exam_mode])} />
       <Fact label={t('quiz.view.factMaxScore')} value={formatScore(quiz.max_score, locale)} mono />
       <Fact
         label={t('quiz.view.factQuestions')}
