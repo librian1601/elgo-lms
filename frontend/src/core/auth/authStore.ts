@@ -1,6 +1,12 @@
 import { create } from 'zustand'
 import type { MeResponse } from '../../api/types.ts'
+import { clearLastCourse } from '../../features/courses/utils/lastCourse.ts'
 import { resetEditMode } from '../editmode/editModeStore.ts'
+
+function clearPerAccountBrowserState(): void {
+  resetEditMode()
+  clearLastCourse()
+}
 
 export type AuthStatus = 'booting' | 'authenticated' | 'unauthenticated'
 
@@ -53,6 +59,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setSession: (accessToken, expiresIn, user, refreshedAt = Date.now()) => {
+    const previousUserId = get().user?.id ?? null
+    if (previousUserId !== null && previousUserId !== user.id) {
+      clearPerAccountBrowserState()
+    }
     set({
       status: 'authenticated',
       accessToken,
@@ -64,6 +74,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setUser: (user) => {
+    const previousUserId = get().user?.id ?? null
+    if (previousUserId !== null && previousUserId !== user.id) {
+      clearPerAccountBrowserState()
+    }
     set({
       status: 'authenticated',
       user,
@@ -78,7 +92,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   clearSession: (notice) => {
-    resetEditMode()
+    clearPerAccountBrowserState()
     set({
       status: 'unauthenticated',
       accessToken: null,

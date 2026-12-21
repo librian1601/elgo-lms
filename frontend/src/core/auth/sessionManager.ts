@@ -9,9 +9,22 @@ import {
   toApiError,
 } from '../../api/types.ts'
 import type { LoginRequest, MeResponse, SessionResponse } from '../../api/types.ts'
+import { clearLastCourse } from '../../features/courses/utils/lastCourse.ts'
+import { resetEditMode } from '../editmode/editModeStore.ts'
 import { preloadLocaleDictionary } from '../i18n/translator.ts'
 import { reportSetupRequired } from '../setup/setupMode.ts'
 import { useAuthStore } from './authStore.ts'
+
+/**
+ * Purges per-account client state and all cached TanStack Query entries when
+ * signing out or switching to a different account, while keeping global
+ * non-user browser preferences (theme mode, public theme/site caches, UI layout).
+ */
+function clearPerAccountCaches(): void {
+  resetEditMode()
+  clearLastCourse()
+  queryClient.clear()
+}
 
 /**
  * Codes with which the server refuses an account that may not sign in. They
@@ -173,11 +186,17 @@ export function ensureAuthChannel(): void {
     }
 
     if (message.type === 'session_logged_in') {
+      const previousUserId = store.user?.id ?? null
       store.setAccessToken(message.accessToken, message.expiresIn, message.refreshedAt)
       void fetchMeWithToken(message.accessToken)
         .then(async (me) => {
           if (me.preferred_language !== undefined) {
             await preloadLocaleDictionary(me.preferred_language).catch(() => undefined)
+          }
+          if (previousUserId !== me.id) {
+            clearPerAccountCaches()
+          } else {
+            queryClient.clear()
           }
           useAuthStore.getState().setSession(
             message.accessToken,
@@ -312,6 +331,10 @@ export function bootstrapAuth(): Promise<void> {
         await preloadLocaleDictionary(me.preferred_language).catch(() => undefined)
       }
       const refreshed = useAuthStore.getState()
+      const previousUserId = refreshed.user?.id ?? null
+      if (previousUserId !== null && previousUserId !== me.id) {
+        clearPerAccountCaches()
+      }
       const expiresInSeconds =
         refreshed.expiresAt !== null
           ? Math.max(0, Math.round((refreshed.expiresAt - Date.now()) / 1000))
@@ -322,6 +345,7 @@ export function bootstrapAuth(): Promise<void> {
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
         useAuthStore.getState().clearSession()
+        queryClient.clear()
       } else {
         // Backend unreachable or 5xx during cold boot: allow login view without crashing.
         // A backend in Setup Mode sends the router to the web installer.
@@ -368,12 +392,20 @@ export async function loginWithCredentials(input: LoginRequest): Promise<MeRespo
 export async function adoptSession(session: SessionResponse): Promise<MeResponse> {
   ensureAuthChannel()
   const startedAt = Date.now()
+  const previousUserId = useAuthStore.getState().user?.id ?? null
   const me = await fetchMeWithToken(session.access_token)
   if (me.preferred_language !== undefined) {
     await preloadLocaleDictionary(me.preferred_language).catch(() => undefined)
   }
+  // Clear prior account caches BEFORE committing the new session so components
+  // mounting or re-rendering for the new user never glimpse the previous user's
+  // TanStack Query data (even with keepPreviousData) or per-user localStorage state.
+  if (previousUserId !== me.id) {
+    clearPerAccountCaches()
+  } else {
+    queryClient.clear()
+  }
   useAuthStore.getState().setSession(session.access_token, session.expires_in, me, startedAt)
-  queryClient.clear()
   broadcast({
     type: 'session_logged_in',
     accessToken: session.access_token,
