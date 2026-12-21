@@ -159,4 +159,11 @@
     height: auto;
     border-radius: var(--radius-sm);
   }
+
+  /* Formulas and diagrams (ExamView equations) are often dark ink on a
+     transparent background: in the dark theme they sit on paper to stay
+     readable. Opaque images cover the backdrop and look the same. */
+  [data-theme="dark"] .safe-content img {
+    background-color: var(--color-text);
+  }
 }

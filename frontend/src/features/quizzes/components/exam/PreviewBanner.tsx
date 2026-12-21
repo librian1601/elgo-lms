@@ -11,10 +11,12 @@ export interface PreviewBannerProps {
   readonly quizId: string
   readonly attemptId: string
   readonly backTo: string
+  /** The quiz is a strict exam: say what participants get that the preview does not. */
+  readonly strict?: boolean
 }
 
 /** Tells a teacher the exam on screen is a preview, with the ways out of it. */
-export function PreviewBanner({ quizId, attemptId, backTo }: PreviewBannerProps) {
+export function PreviewBanner({ quizId, attemptId, backTo, strict = false }: PreviewBannerProps) {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
   const { discard } = useQuizPreviewMutations(quizId)
@@ -50,6 +52,7 @@ export function PreviewBanner({ quizId, attemptId, backTo }: PreviewBannerProps)
           </Button>
         </div>
       </div>
+      {strict && <p className="ps-6.5">{t('exam.preview.strictNote')}</p>}
       {error !== null && (
         <p role="alert" className="text-danger">
           {error}

@@ -573,6 +573,7 @@ type Quiz struct {
 	Metadata         []byte     `json:"metadata"`
 	UpdatedAt        time.Time  `json:"updated_at"`
 	GradingMethod    string     `json:"grading_method"`
+	ExamMode         string     `json:"exam_mode"`
 }
 
 type QuizAttempt struct {

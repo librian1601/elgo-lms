@@ -52,6 +52,14 @@ const (
 	GradingMethodLast    = "last"
 )
 
+// Exam page types. A standard exam keeps the way back to the quiz and the
+// course; a strict exam hides it and asks the browser to stay in fullscreen
+// while an attempt runs. Previews are never locked in.
+const (
+	ExamModeStandard = "standard"
+	ExamModeStrict   = "strict"
+)
+
 // Attempt states. An attempt goes from in_progress straight to grading, when
 // answered essays wait for a grader, or to graded. submitted and auto_submitted
 // are valid in the schema but not used: SubmitReason tells how it ended.
@@ -294,8 +302,10 @@ type Settings struct {
 	OpenAt           *time.Time
 	CloseAt          *time.Time
 	// MaxAttempts is UnlimitedAttempts (0) or a limit of 1 to 100.
-	MaxAttempts      int32
-	GradingMethod    string
+	MaxAttempts   int32
+	GradingMethod string
+	// ExamMode is ExamModeStandard or ExamModeStrict.
+	ExamMode         string
 	ShuffleQuestions bool
 	ShuffleOptions   bool
 	ShowResultsMode  string
@@ -371,6 +381,7 @@ type NewQuiz struct {
 	CloseAt          *time.Time
 	MaxAttempts      *int32
 	GradingMethod    *string
+	ExamMode         *string
 	ShuffleQuestions bool
 	ShuffleOptions   bool
 	ShowResultsMode  *string
@@ -393,6 +404,7 @@ type QuizChanges struct {
 	CloseAt          Optional[time.Time]
 	MaxAttempts      *int32
 	GradingMethod    *string
+	ExamMode         *string
 	ShuffleQuestions *bool
 	ShuffleOptions   *bool
 	ShowResultsMode  *string
@@ -535,7 +547,10 @@ type AttemptView struct {
 	// RemainingMS is set for open attempts with a deadline.
 	RemainingMS    *int64
 	ResultsVisible bool
-	Questions      []AttemptQuestion
+	// ExamMode is the quiz's exam page type as it is now, so that the exam
+	// page knows it without loading the quiz.
+	ExamMode  string
+	Questions []AttemptQuestion
 	// Responses carry no grades unless ResultsVisible.
 	Responses []Response
 }

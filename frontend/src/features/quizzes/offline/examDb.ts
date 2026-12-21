@@ -5,6 +5,11 @@
  *   answer keys), so that a reload or a dropped connection resumes at once.
  * - answers: one record per (attemptId, questionId), written before anything
  *   is sent, holding the answer, its seq and how much of it the server has.
+ * - flags (since version 2): one record per attemptId with the questions the
+ *   participant marked "ragu-ragu". They never leave the device.
+ *
+ * Version 2 only adds the flags store: the upgrade keeps the snapshots and the
+ * answers of an exam in progress as they are.
  *
  * Nothing here is a credential: tokens and tickets are never stored. Records are
  * checked when read, since another version of the app may have written them.
@@ -12,11 +17,15 @@
 import { isRecord } from '../../../api/types.ts'
 import { isAnswerPayload, isAttempt } from '../guards.ts'
 import type { AnswerPayload, Attempt } from '../types.ts'
+import { parseFlagRecord } from '../utils/examFlags.ts'
+import type { FlagRecord } from '../utils/examFlags.ts'
+import { MemoryExamStore } from './memoryExamStore.ts'
 
 export const EXAM_DB_NAME = 'elgo-lms-exam-v1'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const SNAPSHOTS = 'snapshots'
 const ANSWERS = 'answers'
+const FLAGS = 'flags'
 const BY_ATTEMPT = 'byAttempt'
 
 export type AnswerStatus = 'pending' | 'syncing' | 'synced'
@@ -49,6 +58,8 @@ export interface AttemptSnapshot {
 export interface StoredAttempt {
   readonly snapshot: AttemptSnapshot | null
   readonly answers: readonly AnswerRecord[]
+  /** Question ids marked "ragu-ragu". */
+  readonly flags: readonly string[]
 }
 
 export interface ExamStore {
@@ -57,7 +68,9 @@ export interface ExamStore {
   load(attemptId: string): Promise<StoredAttempt>
   saveSnapshot(snapshot: AttemptSnapshot): Promise<void>
   saveAnswers(records: readonly AnswerRecord[]): Promise<void>
-  /** Forgets everything about an attempt that is over. */
+  /** Replaces the "ragu-ragu" marks of an attempt. */
+  saveFlags(attemptId: string, questionIds: readonly string[]): Promise<void>
+  /** Forgets everything about an attempt that is over, its marks included. */
   clear(attemptId: string): Promise<void>
 }
 
@@ -91,14 +104,25 @@ function parseAnswerRecord(value: unknown): AnswerRecord | null {
   }
 }
 
+/** Snapshots written before quizzes had an exam mode are of standard exams. */
+function withExamMode(attempt: unknown): unknown {
+  if (isRecord(attempt) && attempt['exam_mode'] === undefined) {
+    return { ...attempt, exam_mode: 'standard' }
+  }
+  return attempt
+}
+
 function parseSnapshot(value: unknown): AttemptSnapshot | null {
+  if (!isRecord(value)) {
+    return null
+  }
+  const attempt = withExamMode(value['attempt'])
   if (
-    !isRecord(value) ||
     typeof value['attemptId'] !== 'string' ||
     typeof value['quizId'] !== 'string' ||
     typeof value['offsetMs'] !== 'number' ||
     typeof value['storedAt'] !== 'number' ||
-    !isAttempt(value['attempt'])
+    !isAttempt(attempt)
   ) {
     return null
   }
@@ -107,7 +131,7 @@ function parseSnapshot(value: unknown): AttemptSnapshot | null {
     attemptId: value['attemptId'],
     quizId: value['quizId'],
     quizTitle: typeof title === 'string' ? title : null,
-    attempt: value['attempt'],
+    attempt,
     offsetMs: value['offsetMs'],
     storedAt: value['storedAt'],
   }
@@ -140,6 +164,7 @@ function openDatabase(): Promise<IDBDatabase> {
       return
     }
     const request = indexedDB.open(EXAM_DB_NAME, DB_VERSION)
+    // Each store is created only when missing: an upgrade never drops data.
     request.onupgradeneeded = () => {
       const db = request.result
       if (!db.objectStoreNames.contains(SNAPSHOTS)) {
@@ -150,6 +175,9 @@ function openDatabase(): Promise<IDBDatabase> {
           BY_ATTEMPT,
           'attemptId',
         )
+      }
+      if (!db.objectStoreNames.contains(FLAGS)) {
+        db.createObjectStore(FLAGS, { keyPath: 'attemptId' })
       }
     }
     request.onsuccess = () => {
@@ -180,14 +208,16 @@ class IndexedDbExamStore implements ExamStore {
   }
 
   async load(attemptId: string): Promise<StoredAttempt> {
-    const transaction = this.db.transaction([SNAPSHOTS, ANSWERS], 'readonly')
-    const [snapshot, answers] = await Promise.all([
+    const transaction = this.db.transaction([SNAPSHOTS, ANSWERS, FLAGS], 'readonly')
+    const [snapshot, answers, flags] = await Promise.all([
       settle(transaction.objectStore(SNAPSHOTS).get(attemptId)),
       settle(transaction.objectStore(ANSWERS).index(BY_ATTEMPT).getAll(IDBKeyRange.only(attemptId))),
+      settle(transaction.objectStore(FLAGS).get(attemptId)),
     ])
     return {
       snapshot: parseSnapshot(snapshot),
       answers: answers.map(parseAnswerRecord).filter((record) => record !== null),
+      flags: [...parseFlagRecord(flags, attemptId)],
     }
   }
 
@@ -209,50 +239,26 @@ class IndexedDbExamStore implements ExamStore {
     await completion(transaction)
   }
 
+  async saveFlags(attemptId: string, questionIds: readonly string[]): Promise<void> {
+    const transaction = this.db.transaction(FLAGS, 'readwrite')
+    const store = transaction.objectStore(FLAGS)
+    if (questionIds.length === 0) {
+      store.delete(attemptId)
+    } else {
+      const record: FlagRecord = { attemptId, questionIds: [...questionIds], updatedAt: Date.now() }
+      store.put(record)
+    }
+    await completion(transaction)
+  }
+
   async clear(attemptId: string): Promise<void> {
-    const transaction = this.db.transaction([SNAPSHOTS, ANSWERS], 'readwrite')
+    const transaction = this.db.transaction([SNAPSHOTS, ANSWERS, FLAGS], 'readwrite')
     transaction.objectStore(SNAPSHOTS).delete(attemptId)
+    transaction.objectStore(FLAGS).delete(attemptId)
     transaction
       .objectStore(ANSWERS)
       .delete(IDBKeyRange.bound([attemptId, ''], [attemptId, '￿']))
     await completion(transaction)
-  }
-}
-
-/** Keeps answers for the life of the page when the browser offers no IndexedDB. */
-class MemoryExamStore implements ExamStore {
-  readonly persistent = false
-  private readonly snapshots = new Map<string, AttemptSnapshot>()
-  private readonly answers = new Map<string, Map<string, AnswerRecord>>()
-
-  load(attemptId: string): Promise<StoredAttempt> {
-    return Promise.resolve({
-      snapshot: this.snapshots.get(attemptId) ?? null,
-      answers: [...(this.answers.get(attemptId)?.values() ?? [])],
-    })
-  }
-
-  saveSnapshot(snapshot: AttemptSnapshot): Promise<void> {
-    this.snapshots.set(snapshot.attemptId, snapshot)
-    return Promise.resolve()
-  }
-
-  saveAnswers(records: readonly AnswerRecord[]): Promise<void> {
-    for (const record of records) {
-      let byQuestion = this.answers.get(record.attemptId)
-      if (byQuestion === undefined) {
-        byQuestion = new Map()
-        this.answers.set(record.attemptId, byQuestion)
-      }
-      byQuestion.set(record.questionId, record)
-    }
-    return Promise.resolve()
-  }
-
-  clear(attemptId: string): Promise<void> {
-    this.snapshots.delete(attemptId)
-    this.answers.delete(attemptId)
-    return Promise.resolve()
   }
 }
 

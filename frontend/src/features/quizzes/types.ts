@@ -29,6 +29,7 @@ export type UpdateQuestionRequest = Schemas['UpdateQuestionRequest']
 // Quizzes
 export type ShowResultsMode = Schemas['ShowResultsMode']
 export type QuizGradingMethod = Schemas['QuizGradingMethod']
+export type ExamMode = Schemas['ExamMode']
 export type Quiz = Schemas['Quiz']
 export type QuizQuestion = Schemas['QuizQuestion']
 export type QuizSlotType = Schemas['QuizSlotType']

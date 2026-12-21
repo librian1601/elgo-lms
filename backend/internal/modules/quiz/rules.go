@@ -112,6 +112,14 @@ func normalizeSettings(settings Settings) (Settings, error) {
 	default:
 		return Settings{}, apperr.Invalid("grading_method", "must be highest, average, first or last")
 	}
+	if settings.ExamMode == "" {
+		settings.ExamMode = ExamModeStandard
+	}
+	switch settings.ExamMode {
+	case ExamModeStandard, ExamModeStrict:
+	default:
+		return Settings{}, apperr.Invalid("exam_mode", "must be standard or strict")
+	}
 	switch settings.ShowResultsMode {
 	case ResultsImmediately, ResultsAfterClose, ResultsNever:
 	default:
