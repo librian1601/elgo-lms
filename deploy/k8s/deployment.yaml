@@ -44,7 +44,9 @@ spec:
                 topologyKey: kubernetes.io/hostname
       containers:
         - name: elgo-lms
-          image: ghcr.io/librian1601/elgo-lms:v1.6.0
+          # No prebuilt image is published: build one from the repository
+          # Dockerfile (docs/DEPLOYMENT.md, section 10) and push it to your registry.
+          image: registry.example.edu/elgo-lms:v1.8.1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

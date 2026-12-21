@@ -20,27 +20,7 @@ data/
 *.out
 frontend/node_modules/
 frontend/dist/
-
-# Local tooling and editor assistant configs (untracked)
-CLAUDE.md
-CLAUDE.local.md
-AGENTS.md
-GEMINI.md
-skills-lock.json
-.clinerules
-.claude/
-.agent/
-.agents/
-.antigravity/
-.gemini/
-.cursor/
-.cursorrules
-.windsurf/
-.windsurfrules
-.mcp.json
-
-# Local planning and working notes in docs/ (untracked)
-docs/BACKLOG.md
-docs/PROJECT_SPEC.md
-docs/STYLE_GO.md
-docs/STYLE_TS.md
+# Kubernetes manifests rendered by the web installer or copied from the
+# *.example.yaml templates: they hold real credentials.
+deploy/k8s/secret.yaml
+deploy/k8s/configmap.yaml

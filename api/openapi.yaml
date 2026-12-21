@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: elgo-lms API
-  version: 0.1.0
+  version: 1.8.1
   description: Contract-first REST API specification for elgo-lms.
 
 servers:

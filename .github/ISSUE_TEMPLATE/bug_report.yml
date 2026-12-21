@@ -1,0 +1,103 @@
+name: Bug report
+description: Something in elgo-lms does not work as documented.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. **Do not report security vulnerabilities here**: follow SECURITY.md and use private vulnerability reporting instead.
+        Remove passwords, tokens, `elgo.yaml` secrets and personal data from everything you paste.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `elgo-lms --version`, or the Git commit if you run from source.
+      placeholder: elgo-lms v1.8.1 (commit abc1234, built 2026-12-20T00:00:00Z)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Deployment
+      options:
+        - Standalone (release binary)
+        - Standalone (Docker)
+        - Load Balancer (multi-node)
+        - Kubernetes
+        - Local development (make dev-backend / dev-frontend)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Web installer (/install)
+        - Accounts, roles and permissions
+        - Courses, enrolment and groups
+        - Activities and resources
+        - Quiz, question bank and exam runner
+        - Live proctoring
+        - Forum, choice or attendance
+        - Gradebook and completion
+        - Languages and translations
+        - Theme and appearance
+        - Administration and cluster view (/admin/system)
+        - Deployment, packaging or CI
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem, starting from a fresh page or course if possible.
+      placeholder: |
+        1. Sign in as a teacher
+        2. Open ...
+        3. Click ...
+        4. See error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and error responses
+      description: Relevant server log lines (journalctl, kubectl logs) and the API problem response or browser console error.
+      render: shell
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system or Kubernetes version, PostgreSQL and Redis versions, storage driver (local or S3), reverse proxy, browser.
+      placeholder: |
+        OS: Ubuntu 24.04
+        PostgreSQL: 16.4, Redis: 7.4
+        Storage: local
+        Proxy: Caddy 2
+        Browser: Firefox 140
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I removed secrets and personal data from this report.
+          required: true
