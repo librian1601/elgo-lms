@@ -39,6 +39,9 @@ func gradeAnswer(question Question, points float64, answer Answer) grade {
 		}
 		return right(exact)
 
+	case KindWeightedMCQ:
+		return gradeWeighted(key.Options, points, answer)
+
 	case KindTrueFalse:
 		return right(answer.Value != nil && key.CorrectAnswer != nil && *answer.Value == *key.CorrectAnswer)
 
@@ -53,6 +56,23 @@ func gradeAnswer(question Question, points float64, answer Answer) grade {
 	}
 	no := false
 	return grade{Points: 0, Correct: &no}
+}
+
+// gradeWeighted scores a weighted_mcq: points × the chosen weight / the highest
+// weight, to the cent. Only a highest-weight choice counts as correct; no
+// answer, or an option that is gone, scores 0.
+func gradeWeighted(options []Option, points float64, answer Answer) grade {
+	no := false
+	highest := maxWeight(options)
+	if answer.OptionID == nil || highest <= 0 {
+		return grade{Points: 0, Correct: &no}
+	}
+	weight, ok := optionWeight(options, *answer.OptionID)
+	if !ok {
+		return grade{Points: 0, Correct: &no}
+	}
+	best := weight >= highest
+	return grade{Points: round2(points * weight / highest), Correct: &best}
 }
 
 // multiSelectFraction returns (right choices − wrong choices) / correct options,

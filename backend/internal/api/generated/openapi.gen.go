@@ -913,6 +913,27 @@ func (e QuestionImportFormat) Valid() bool {
 	}
 }
 
+// Defines values for QuestionImportMcqMapping.
+const (
+	QuestionImportMcqMappingStandard     QuestionImportMcqMapping = "standard"
+	QuestionImportMcqMappingWeightedAsc  QuestionImportMcqMapping = "weighted_asc"
+	QuestionImportMcqMappingWeightedDesc QuestionImportMcqMapping = "weighted_desc"
+)
+
+// Valid indicates whether the value is a known member of the QuestionImportMcqMapping enum.
+func (e QuestionImportMcqMapping) Valid() bool {
+	switch e {
+	case QuestionImportMcqMappingStandard:
+		return true
+	case QuestionImportMcqMappingWeightedAsc:
+		return true
+	case QuestionImportMcqMappingWeightedDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuestionImportPreviewStatus.
 const (
 	QuestionImportPreviewError   QuestionImportPreviewStatus = "error"
@@ -941,6 +962,7 @@ const (
 	QuestionKindMultiSelect QuestionKind = "multi_select"
 	QuestionKindShortAnswer QuestionKind = "short_answer"
 	QuestionKindTrueFalse   QuestionKind = "true_false"
+	QuestionKindWeightedMcq QuestionKind = "weighted_mcq"
 )
 
 // Valid indicates whether the value is a known member of the QuestionKind enum.
@@ -955,6 +977,8 @@ func (e QuestionKind) Valid() bool {
 	case QuestionKindShortAnswer:
 		return true
 	case QuestionKindTrueFalse:
+		return true
+	case QuestionKindWeightedMcq:
 		return true
 	default:
 		return false
@@ -1350,7 +1374,7 @@ type AddCourseGroupMembersRequest struct {
 
 // AnswerInput defines model for AnswerInput.
 type AnswerInput struct {
-	// AnswerPayload By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer.
+	// AnswerPayload By kind: `mcq` and `weighted_mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer.
 	AnswerPayload AnswerPayload      `json:"answer_payload"`
 	QuestionId    openapi_types.UUID `json:"question_id"`
 
@@ -1358,7 +1382,7 @@ type AnswerInput struct {
 	Seq int64 `json:"seq"`
 }
 
-// AnswerPayload By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer.
+// AnswerPayload By kind: `mcq` and `weighted_mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer.
 type AnswerPayload struct {
 	OptionId  *string   `json:"option_id,omitempty"`
 	OptionIds *[]string `json:"option_ids,omitempty"`
@@ -1488,15 +1512,23 @@ type AttemptList struct {
 	Total  int64            `json:"total"`
 }
 
+// AttemptOption An option as shown to a quiz taker. It never carries a weight or whether it is correct; those come only in `answer_key`.
+type AttemptOption struct {
+	Id string `json:"id"`
+
+	// Text Untrusted markdown. Sanitize before rendering.
+	Text string `json:"text"`
+}
+
 // AttemptQuestion defines model for AttemptQuestion.
 type AttemptQuestion struct {
-	// AnswerKey The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt.
+	// AnswerKey The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. `weighted_mcq`: `options` (2 to 50), each with a `weight` from 0 to 1000 and at least one above 0, and optional `lock_option_order` (default false) that keeps the authored order when the quiz shuffles options. Answer keys, weights and rubrics never reach a student during an attempt.
 	AnswerKey *QuestionPayload `json:"answer_key,omitempty"`
 	Guidance  *string          `json:"guidance,omitempty"`
 	Kind      QuestionKind     `json:"kind"`
 
 	// Options In the order fixed for this attempt.
-	Options *[]QuestionOption `json:"options,omitempty"`
+	Options *[]AttemptOption `json:"options,omitempty"`
 
 	// PageNumber The page the question is shown on. Always sent; attempts started before pages are on page 1.
 	PageNumber *int    `json:"page_number,omitempty"`
@@ -1509,7 +1541,7 @@ type AttemptQuestion struct {
 
 // AttemptResponse defines model for AttemptResponse.
 type AttemptResponse struct {
-	// AnswerPayload By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer.
+	// AnswerPayload By kind: `mcq` and `weighted_mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer.
 	AnswerPayload AnswerPayload       `json:"answer_payload"`
 	AnsweredAt    time.Time           `json:"answered_at"`
 	Feedback      *string             `json:"feedback,omitempty"`
@@ -2526,7 +2558,7 @@ type CreateQuestionRequest struct {
 	DefaultPoints *float64     `json:"default_points,omitempty"`
 	Kind          QuestionKind `json:"kind"`
 
-	// Payload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt.
+	// Payload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. `weighted_mcq`: `options` (2 to 50), each with a `weight` from 0 to 1000 and at least one above 0, and optional `lock_option_order` (default false) that keeps the authored order when the quiz shuffles options. Answer keys, weights and rubrics never reach a student during an attempt.
 	Payload QuestionPayload `json:"payload"`
 	Prompt  string          `json:"prompt"`
 
@@ -3277,7 +3309,7 @@ type Question struct {
 	Id            openapi_types.UUID  `json:"id"`
 	Kind          QuestionKind        `json:"kind"`
 
-	// Payload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt.
+	// Payload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. `weighted_mcq`: `options` (2 to 50), each with a `weight` from 0 to 1000 and at least one above 0, and optional `lock_option_order` (default false) that keeps the authored order when the quiz shuffles options. Answer keys, weights and rubrics never reach a student during an attempt.
 	Payload QuestionPayload `json:"payload"`
 
 	// Prompt Sanitized HTML (or legacy plain text / markdown). Sanitize before rendering.
@@ -3320,7 +3352,10 @@ type QuestionImportExecuteItem struct {
 	MediaCount *int     `json:"media_count,omitempty"`
 	Messages   []string `json:"messages"`
 
-	// OptionsPreview Sanitized option HTML/text for mcq and multi_select items.
+	// OptionWeights The weight of each option of a weighted_mcq item, in the order of options_preview.
+	OptionWeights *[]float64 `json:"option_weights,omitempty"`
+
+	// OptionsPreview Sanitized option HTML/text for mcq, multi_select and weighted_mcq items.
 	OptionsPreview *[]string                   `json:"options_preview,omitempty"`
 	PromptPreview  string                      `json:"prompt_preview"`
 	QuestionId     *openapi_types.UUID         `json:"question_id,omitempty"`
@@ -3348,6 +3383,9 @@ type QuestionImportExecuteStatus string
 // QuestionImportFormat defines model for QuestionImportFormat.
 type QuestionImportFormat string
 
+// QuestionImportMcqMapping How single-choice questions of the file are imported, in every format. `standard` keeps them as `mcq`. `weighted_desc` turns each into a `weighted_mcq` weighted N for the first option down to 1 for the last; `weighted_asc` weights them 1 up to N. A mapped question whose default points are 1 gets N. Other kinds, and questions the file already weights, are left as they are.
+type QuestionImportMcqMapping string
+
 // QuestionImportPreviewItem defines model for QuestionImportPreviewItem.
 type QuestionImportPreviewItem struct {
 	ErrorCode  *string `json:"error_code,omitempty"`
@@ -3358,7 +3396,10 @@ type QuestionImportPreviewItem struct {
 	MediaCount *int     `json:"media_count,omitempty"`
 	Messages   []string `json:"messages"`
 
-	// OptionsPreview Sanitized option previews for mcq and multi_select items.
+	// OptionWeights The weight of each option of a weighted_mcq item, in the order of options_preview.
+	OptionWeights *[]float64 `json:"option_weights,omitempty"`
+
+	// OptionsPreview Sanitized option previews for mcq, multi_select and weighted_mcq items.
 	OptionsPreview *[]string                   `json:"options_preview,omitempty"`
 	PromptPreview  string                      `json:"prompt_preview"`
 	Status         QuestionImportPreviewStatus `json:"status"`
@@ -3390,6 +3431,9 @@ type QuestionImportUploadRequest struct {
 	File   openapi_types.File   `json:"file"`
 	Format QuestionImportFormat `json:"format"`
 
+	// McqMapping How single-choice questions of the file are imported, in every format. `standard` keeps them as `mcq`. `weighted_desc` turns each into a `weighted_mcq` weighted N for the first option down to 1 for the last; `weighted_asc` weights them 1 up to N. A mapped question whose default points are 1 gets N. Other kinds, and questions the file already weights, are left as they are.
+	McqMapping *QuestionImportMcqMapping `json:"mcq_mapping,omitempty"`
+
 	// UseFileCategories When true, categories declared inside GIFT or ELGO/Moodle XML files are resolved or created under the chosen category.
 	UseFileCategories *bool `json:"use_file_categories,omitempty"`
 }
@@ -3412,9 +3456,12 @@ type QuestionOption struct {
 
 	// Text Untrusted markdown. Sanitize before rendering.
 	Text string `json:"text"`
+
+	// Weight Required on every option of a `weighted_mcq` question and refused on any other kind. The chosen option scores points × weight / the highest weight. Only staff, and students once results are shown, receive it.
+	Weight *float64 `json:"weight,omitempty"`
 }
 
-// QuestionPayload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt.
+// QuestionPayload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. `weighted_mcq`: `options` (2 to 50), each with a `weight` from 0 to 1000 and at least one above 0, and optional `lock_option_order` (default false) that keeps the authored order when the quiz shuffles options. Answer keys, weights and rubrics never reach a student during an attempt.
 type QuestionPayload struct {
 	AcceptedAnswers  *[]string `json:"accepted_answers,omitempty"`
 	CaseSensitive    *bool     `json:"case_sensitive,omitempty"`
@@ -3426,8 +3473,11 @@ type QuestionPayload struct {
 	Explanation *string `json:"explanation,omitempty"`
 
 	// Guidance Optional rich-text HTML or plain text guidance shown to students on essay questions (sanitized server-side).
-	Guidance *string           `json:"guidance,omitempty"`
-	Options  *[]QuestionOption `json:"options,omitempty"`
+	Guidance *string `json:"guidance,omitempty"`
+
+	// LockOptionOrder `weighted_mcq` only. When true the options keep their authored order even if the quiz shuffles options.
+	LockOptionOrder *bool             `json:"lock_option_order,omitempty"`
+	Options         *[]QuestionOption `json:"options,omitempty"`
 
 	// Rubric Optional rich-text HTML or plain text grading rubric shown to graders on essay questions (sanitized server-side).
 	Rubric *string `json:"rubric,omitempty"`
@@ -4240,7 +4290,7 @@ type UpdateQuestionRequest struct {
 	CategoryId    *openapi_types.UUID `json:"category_id,omitempty"`
 	DefaultPoints *float64            `json:"default_points,omitempty"`
 
-	// Payload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt.
+	// Payload The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. `weighted_mcq`: `options` (2 to 50), each with a `weight` from 0 to 1000 and at least one above 0, and optional `lock_option_order` (default false) that keeps the authored order when the quiz shuffles options. Answer keys, weights and rubrics never reach a student during an attempt.
 	Payload *QuestionPayload `json:"payload,omitempty"`
 	Prompt  *string          `json:"prompt,omitempty"`
 	Tags    *[]string        `json:"tags,omitempty"`

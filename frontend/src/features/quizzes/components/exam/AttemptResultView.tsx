@@ -142,7 +142,11 @@ export function AttemptResultView({ attempt, quiz, title, lock, backTo }: Attemp
                       <>
                         <dt className="text-text-muted">{t('quiz.review.answerKey')}</dt>
                         <dd className="min-w-0">
-                          <AnswerKeyText question={question} answerKey={question.answer_key} />
+                          <AnswerKeyText
+                            question={question}
+                            answerKey={question.answer_key}
+                            answer={response?.answer_payload}
+                          />
                         </dd>
                       </>
                     )}

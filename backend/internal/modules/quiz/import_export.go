@@ -42,7 +42,9 @@ type ImportQuestionsInput struct {
 	Format            string
 	CategoryID        *uuid.UUID
 	UseFileCategories bool
-	Raw               []byte
+	// MCQMapping is a qformat.MCQMapping*; empty means standard.
+	MCQMapping string
+	Raw        []byte
 }
 
 // ImportPreviewItem describes one parsed item in a dry-run preview.
@@ -56,6 +58,8 @@ type ImportPreviewItem struct {
 	Messages       []string
 	MediaCount     int
 	OptionsPreview []string
+	// OptionWeights follows OptionsPreview for a weighted_mcq.
+	OptionWeights []float64
 }
 
 // ImportPreviewReport is the zero-write dry-run result of PreviewQuestionImport.
@@ -82,6 +86,8 @@ type ImportExecuteItem struct {
 	Messages       []string
 	MediaCount     int
 	OptionsPreview []string
+	// OptionWeights follows OptionsPreview for a weighted_mcq.
+	OptionWeights []float64
 }
 
 // ImportExecuteReport is the execution summary returned by ImportQuestions.
@@ -197,6 +203,9 @@ func (s *Service) PreviewQuestionImport(ctx context.Context, actorID, courseID u
 			Messages:       nonNilStrings(item.messages),
 			MediaCount:     len(item.parsed.MediaKeys),
 			OptionsPreview: optPreviews,
+		}
+		if item.question != nil {
+			report.Items[i].OptionWeights = optionWeights(item.question.Payload.Options)
 		}
 	}
 	return report, nil
@@ -389,6 +398,7 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 				}
 				execItem.OptionsPreview = opts
 			}
+			execItem.OptionWeights = optionWeights(persisted.Payload.Options)
 			report.CreatedCount++
 			report.Items[i] = execItem
 		}
@@ -578,6 +588,9 @@ func parseImportUpload(input ImportQuestionsInput, resolver qformat.MediaResolve
 		return qformat.ParseResult{}, apperr.InvalidCode(qformat.ErrCodeInvalidFormat,
 			"unsupported import format", map[string]string{"format": "must be aiken, blackboard, gift, elgo_xml or missing_word"})
 	}
+	if !qformat.ValidMCQMapping(input.MCQMapping) {
+		return qformat.ParseResult{}, apperr.Invalid("mcq_mapping", "must be standard, weighted_desc or weighted_asc")
+	}
 	parsed, err := qformat.ParseWithMedia(input.Format, input.Raw, resolver)
 	if err != nil {
 		if fe, ok := qformat.IsFileError(err); ok {
@@ -585,7 +598,22 @@ func parseImportUpload(input ImportQuestionsInput, resolver qformat.MediaResolve
 		}
 		return qformat.ParseResult{}, err
 	}
-	return parsed, nil
+	return qformat.ApplyMCQMapping(parsed, input.MCQMapping), nil
+}
+
+// optionWeights lists the option weights of a weighted question in order, or
+// nil when its options carry none.
+func optionWeights(options []Option) []float64 {
+	if !slices.ContainsFunc(options, func(option Option) bool { return option.Weight != nil }) {
+		return nil
+	}
+	weights := make([]float64, len(options))
+	for i, option := range options {
+		if option.Weight != nil {
+			weights[i] = *option.Weight
+		}
+	}
+	return weights
 }
 
 func collectNeededMediaKeys(plan []validatedImportItem) []string {
@@ -611,7 +639,7 @@ func rewriteQuestionMedia(q Question, replacer *strings.Replacer) Question {
 	if len(q.Payload.Options) > 0 {
 		opts := make([]Option, len(q.Payload.Options))
 		for i, opt := range q.Payload.Options {
-			opts[i] = Option{ID: opt.ID, Text: replacer.Replace(opt.Text)}
+			opts[i] = Option{ID: opt.ID, Text: replacer.Replace(opt.Text), Weight: opt.Weight}
 		}
 		q.Payload.Options = opts
 	}
@@ -954,7 +982,7 @@ func buildCategoryPathMap(categories []QuestionCategory) map[uuid.UUID]string {
 func fromFormatQuestion(courseID, actorID uuid.UUID, q qformat.Question) Question {
 	opts := make([]Option, len(q.Options))
 	for i, o := range q.Options {
-		opts[i] = Option{ID: o.ID, Text: o.Text}
+		opts[i] = Option{ID: o.ID, Text: o.Text, Weight: o.Weight}
 	}
 	var optSlice []Option
 	if len(opts) > 0 {
@@ -975,6 +1003,7 @@ func fromFormatQuestion(courseID, actorID uuid.UUID, q qformat.Question) Questio
 			Guidance:         q.Guidance,
 			Rubric:           q.Rubric,
 			Explanation:      q.Explanation,
+			LockOptionOrder:  q.LockOptionOrder,
 		},
 		DefaultPoints: q.DefaultPoints,
 		Tags:          q.Tags,
@@ -985,7 +1014,7 @@ func fromFormatQuestion(courseID, actorID uuid.UUID, q qformat.Question) Questio
 func toFormatQuestion(q Question) qformat.Question {
 	opts := make([]qformat.Option, len(q.Payload.Options))
 	for i, o := range q.Payload.Options {
-		opts[i] = qformat.Option{ID: o.ID, Text: o.Text}
+		opts[i] = qformat.Option{ID: o.ID, Text: o.Text, Weight: o.Weight}
 	}
 	return qformat.Question{
 		Kind:             q.Kind,
@@ -1000,6 +1029,7 @@ func toFormatQuestion(q Question) qformat.Question {
 		Guidance:         q.Payload.Guidance,
 		Rubric:           q.Payload.Rubric,
 		Explanation:      q.Payload.Explanation,
+		LockOptionOrder:  q.Payload.LockOptionOrder,
 		DefaultPoints:    q.DefaultPoints,
 		Tags:             q.Tags,
 	}

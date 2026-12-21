@@ -236,7 +236,11 @@ function QuestionPreviewBody({
             ) : (
               <div className="space-y-5">
                 {question.kind !== 'essay' && (
-                  <AnswerKeyText question={attemptQuestion} answerKey={question.payload} />
+                  <AnswerKeyText
+                    question={attemptQuestion}
+                    answerKey={question.payload}
+                    answer={answer}
+                  />
                 )}
 
                 {hasExplanation && (

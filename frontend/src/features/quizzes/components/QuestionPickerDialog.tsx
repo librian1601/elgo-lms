@@ -21,6 +21,7 @@ const PAGE_SIZE = 10
 const SHOW_ALL_LIMIT = 500
 const QUESTION_KINDS: readonly QuestionKind[] = [
   'mcq',
+  'weighted_mcq',
   'multi_select',
   'true_false',
   'short_answer',

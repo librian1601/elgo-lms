@@ -2,6 +2,7 @@ package quiz
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,6 +22,7 @@ const (
 	maxGuidanceLen     = 20000
 	maxShortAnswerLen  = 500
 	maxEssayLen        = 50000
+	maxOptionWeight    = 1000
 )
 
 var optionID = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -33,6 +35,7 @@ var payloadFields = map[string][]string{
 	KindTrueFalse:   {"correct_answer", "explanation"},
 	KindShortAnswer: {"accepted_answers", "case_sensitive", "explanation"},
 	KindEssay:       {"guidance", "rubric", "explanation"},
+	KindWeightedMCQ: {"options", "lock_option_order", "explanation"},
 }
 
 func validKind(kind string) bool {
@@ -52,6 +55,7 @@ func (p Payload) present() map[string]bool {
 		"guidance":           p.Guidance != nil,
 		"rubric":             p.Rubric != nil,
 		"explanation":        p.Explanation != nil,
+		"lock_option_order":  p.LockOptionOrder != nil,
 	}
 }
 
@@ -81,7 +85,7 @@ func invalidPayload(field, reason string) error {
 func normalizePayload(kind string, p Payload) (Payload, error) {
 	allowed, ok := payloadFields[kind]
 	if !ok {
-		return Payload{}, apperr.Invalid("kind", "must be mcq, multi_select, true_false, short_answer or essay")
+		return Payload{}, apperr.Invalid("kind", "must be mcq, multi_select, true_false, short_answer, essay or weighted_mcq")
 	}
 	for field, set := range p.present() {
 		if set && !slices.Contains(allowed, field) {
@@ -96,7 +100,7 @@ func normalizePayload(kind string, p Payload) (Payload, error) {
 
 	switch kind {
 	case KindMCQ:
-		options, optErr := normalizeOptions(p.Options)
+		options, optErr := normalizeOptions(p.Options, false)
 		if optErr != nil {
 			return Payload{}, optErr
 		}
@@ -106,7 +110,7 @@ func normalizePayload(kind string, p Payload) (Payload, error) {
 		return Payload{Options: options, CorrectOptionID: p.CorrectOptionID, Explanation: explanation}, nil
 
 	case KindMultiSelect:
-		options, optErr := normalizeOptions(p.Options)
+		options, optErr := normalizeOptions(p.Options, false)
 		if optErr != nil {
 			return Payload{}, optErr
 		}
@@ -156,6 +160,17 @@ func normalizePayload(kind string, p Payload) (Payload, error) {
 		caseSensitive := p.CaseSensitive != nil && *p.CaseSensitive
 		return Payload{AcceptedAnswers: accepted, CaseSensitive: &caseSensitive, Explanation: explanation}, nil
 
+	case KindWeightedMCQ:
+		options, optErr := normalizeOptions(p.Options, true)
+		if optErr != nil {
+			return Payload{}, optErr
+		}
+		if maxWeight(options) <= 0 {
+			return Payload{}, invalidPayload("options", "at least one option needs a weight above 0")
+		}
+		locked := p.LockOptionOrder != nil && *p.LockOptionOrder
+		return Payload{Options: options, LockOptionOrder: &locked, Explanation: explanation}, nil
+
 	default: // KindEssay
 		guidance, gErr := sanitizeOptionalPayloadHTML("guidance", p.Guidance, maxGuidanceLen)
 		if gErr != nil {
@@ -169,7 +184,9 @@ func normalizePayload(kind string, p Payload) (Payload, error) {
 	}
 }
 
-func normalizeOptions(options []Option) ([]Option, error) {
+// normalizeOptions checks and sanitizes the options of a choice question.
+// weighted options must each carry a weight; unweighted ones must carry none.
+func normalizeOptions(options []Option, weighted bool) ([]Option, error) {
 	if len(options) < minOptions || len(options) > maxOptions {
 		return nil, invalidPayload("options", fmt.Sprintf("needs %d to %d options", minOptions, maxOptions))
 	}
@@ -194,9 +211,51 @@ func normalizeOptions(options []Option) ([]Option, error) {
 			return nil, invalidPayload("options", fmt.Sprintf("must be at most %d characters", maxOptionTextLen))
 		}
 		option.Text = cleaned
+		weight, err := normalizeWeight(option.Weight, weighted)
+		if err != nil {
+			return nil, err
+		}
+		option.Weight = weight
 		normalized[i] = option
 	}
 	return normalized, nil
+}
+
+func normalizeWeight(weight *float64, weighted bool) (*float64, error) {
+	if !weighted {
+		if weight != nil {
+			return nil, invalidPayload("options", "weights apply only to weighted_mcq")
+		}
+		return nil, nil
+	}
+	if weight == nil {
+		return nil, invalidPayload("options", "every option needs a weight")
+	}
+	w := *weight
+	if math.IsNaN(w) || math.IsInf(w, 0) || w < 0 || w > maxOptionWeight {
+		return nil, invalidPayload("options", fmt.Sprintf("weights must be from 0 to %d", maxOptionWeight))
+	}
+	return &w, nil
+}
+
+// maxWeight returns the highest option weight, 0 when none is set.
+func maxWeight(options []Option) float64 {
+	highest := 0.0
+	for _, option := range options {
+		if option.Weight != nil && *option.Weight > highest {
+			highest = *option.Weight
+		}
+	}
+	return highest
+}
+
+// optionWeight returns the weight of the option with the given id.
+func optionWeight(options []Option, id string) (float64, bool) {
+	i := slices.IndexFunc(options, func(option Option) bool { return option.ID == id })
+	if i < 0 || options[i].Weight == nil {
+		return 0, false
+	}
+	return *options[i].Weight, true
 }
 
 func hasOption(options []Option, id string) bool {
@@ -211,11 +270,16 @@ func squash(s string) string {
 
 // answerKey returns the parts of a payload that give the answer away: what a
 // student may see only with the results. The rubric is for graders.
-func answerKey(p Payload, withRubric bool) *Payload {
+func answerKey(kind string, p Payload, withRubric bool) *Payload {
 	key := Payload{
 		CorrectOptionID: p.CorrectOptionID, CorrectOptionIDs: p.CorrectOptionIDs, Scoring: p.Scoring,
 		CorrectAnswer: p.CorrectAnswer, AcceptedAnswers: p.AcceptedAnswers, CaseSensitive: p.CaseSensitive,
 		Explanation: p.Explanation,
+	}
+	if kind == KindWeightedMCQ {
+		// The weights are the key of a weighted question: they come back as
+		// options in the authored order, beside the attempt's own options.
+		key.Options = slices.Clone(p.Options)
 	}
 	if withRubric {
 		key.Rubric = p.Rubric
@@ -228,13 +292,26 @@ func answerKey(p Payload, withRubric bool) *Payload {
 func attemptQuestion(question Question, slot Slot, reveal, staff bool) AttemptQuestion {
 	view := AttemptQuestion{
 		QuestionID: question.ID, Kind: question.Kind, Prompt: question.Prompt, Points: slot.Points,
-		Options: orderOptions(question.Payload.Options, slot.Options), Guidance: question.Payload.Guidance,
+		Options: withoutWeights(orderOptions(question.Payload.Options, slot.Options)), Guidance: question.Payload.Guidance,
 		PageNumber: slot.page(),
 	}
 	if reveal {
-		view.AnswerKey = answerKey(question.Payload, staff)
+		view.AnswerKey = answerKey(question.Kind, question.Payload, staff)
 	}
 	return view
+}
+
+// withoutWeights copies options without their weights, which give the answer
+// away and leave only in an answer key.
+func withoutWeights(options []Option) []Option {
+	if options == nil {
+		return nil
+	}
+	stripped := make([]Option, len(options))
+	for i, option := range options {
+		stripped[i] = Option{ID: option.ID, Text: option.Text}
+	}
+	return stripped
 }
 
 // orderOptions puts the options in the order fixed for an attempt. Options added
@@ -267,9 +344,9 @@ func normalizeAnswer(question Question, a Answer) (Answer, error) {
 	options := question.Payload.Options
 
 	switch question.Kind {
-	case KindMCQ:
+	case KindMCQ, KindWeightedMCQ:
 		if a.OptionIDs != nil || a.Value != nil || a.Text != nil {
-			return Answer{}, invalid("an mcq answer is an option_id")
+			return Answer{}, invalid("an " + question.Kind + " answer is an option_id")
 		}
 		if a.OptionID == nil || !hasOption(options, *a.OptionID) {
 			return Answer{}, invalid("option_id is not an option of the question")
