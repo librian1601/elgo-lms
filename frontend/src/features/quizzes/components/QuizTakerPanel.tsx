@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react'
+import { Maximize, Play } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
@@ -26,6 +26,7 @@ import {
   getAttemptStatusMeta,
   isFinalStatus,
 } from '../utils/format.ts'
+import { enterFullscreen, exitFullscreen } from '../utils/fullscreen.ts'
 
 export type QuizWindow = 'upcoming' | 'open' | 'closed'
 
@@ -56,6 +57,8 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
   const used = attempts.length
   const unlimited = quiz.max_attempts === 0
   const left = Math.max(0, quiz.max_attempts - used)
+  // A strict exam asks for fullscreen from the very click that opens it.
+  const strict = quiz.exam_mode === 'strict'
 
   const startErrorsByStatus: Readonly<Record<number, string>> = {
     403: t('quiz.taker.err403'),
@@ -92,8 +95,14 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
     return isFinalStatus(attempt.status) ? t('quiz.taker.scoreHidden') : '–'
   }
 
-  /** The server resumes an open attempt rather than starting another. */
+  /**
+   * The server resumes an open attempt rather than starting another. Runs
+   * from a click: for a strict exam, fullscreen is asked for before anything
+   * is awaited, while the click still counts as a user gesture. A refusal is
+   * harmless: the exam page asks again.
+   */
   const enter = async () => {
+    const fullscreen = strict ? enterFullscreen() : null
     try {
       const attempt = await start.mutateAsync()
       await navigate(attemptRoute(courseId, quiz.id, attempt.id))
@@ -102,6 +111,11 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
         // Offline: the exam page carries on from what this device saved.
         await navigate(attemptRoute(courseId, quiz.id, running.id))
         return
+      }
+      // No exam to show: do not leave the quiz page in fullscreen.
+      if (fullscreen !== null) {
+        await fullscreen
+        await exitFullscreen()
       }
       throw cause
     }
@@ -136,6 +150,16 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
       </div>
 
       {error !== null && <ErrorNotice message={error} />}
+
+      {strict && (running !== undefined || blocker === null) && (
+        <p
+          role="note"
+          className="flex max-w-prose items-start gap-2.5 border-s-2 border-accent bg-accent-soft px-4 py-3 text-sm text-accent-foreground"
+        >
+          <Maximize className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t('quiz.taker.strictNotice')}</span>
+        </p>
+      )}
 
       {running !== undefined ? (
         <Button variant="primary" loading={start.isPending} onClick={() => void resume()}>
@@ -225,6 +249,7 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
                 })
               : t('quiz.taker.confirmUntimedBody')}
           </p>
+          {strict && <p>{t('quiz.taker.confirmStrictBody')}</p>}
           <p className="text-text-muted">
             {unlimited
               ? t('quiz.taker.confirmAttemptNoteUnlimited', { next: formatNumber(used + 1) })

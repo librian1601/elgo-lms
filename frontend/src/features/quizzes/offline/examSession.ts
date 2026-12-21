@@ -13,10 +13,15 @@
  *      whose seq is above the confirmed one.
  * A generic `error` frame never drops an answer: what was in flight goes back to
  * the queue and is retried over HTTP, whose answer is per question.
+ *
+ * "Ragu-ragu" marks are local only: kept in IndexedDB next to the answers, so
+ * that they survive a reload or a lost connection, and forgotten with them
+ * when the attempt is over.
  */
 import { ApiError } from '../../../api/types.ts'
 import * as api from '../api.ts'
 import type { AnswerInput, AnswerPayload, Attempt } from '../types.ts'
+import { pruneFlags, sameFlags, toggleFlag } from '../utils/examFlags.ts'
 import { isFinalStatus } from '../utils/format.ts'
 import { openExamStore } from './examDb.ts'
 import type { AnswerRecord, AnswerStatus, ExamStore, StoredAttempt } from './examDb.ts'
@@ -45,6 +50,8 @@ export interface ExamState {
   readonly quizTitle: string | null
   /** The local answers by question id. */
   readonly answers: ReadonlyMap<string, AnswerRecord>
+  /** Question ids the participant marked "ragu-ragu", kept on this device only. */
+  readonly flagged: ReadonlySet<string>
   readonly socket: SocketState
   /** False while the browser is offline or requests fail to reach the server. */
   readonly online: boolean
@@ -107,6 +114,7 @@ const INITIAL_STATE: ExamState = {
   attempt: null,
   quizTitle: null,
   answers: new Map(),
+  flagged: new Set(),
   socket: 'idle',
   online: true,
   unsynced: 0,
@@ -172,6 +180,7 @@ export class ExamSession {
 
   private store: ExamStore | null = null
   private records = new Map<string, AnswerRecord>()
+  private flags: ReadonlySet<string> = new Set()
   private readonly inflight = new Map<string, InFlight>()
   private socket: ExamSocket | null = null
   private running = false
@@ -296,6 +305,19 @@ export class ExamSession {
     this.scheduleFlush()
   }
 
+  /** Marks a question "ragu-ragu", or takes the mark away. */
+  toggleFlag(questionId: string): void {
+    const attempt = this.state.attempt
+    if (
+      !this.canAnswer() ||
+      attempt === null ||
+      !attempt.questions.some((question) => question.question_id === questionId)
+    ) {
+      return
+    }
+    this.setFlags(toggleFlag(this.flags, questionId))
+  }
+
   /**
    * Sends every answer still on this device, then submits. Throws
    * SubmitBlockedError, leaving the exam open, if answers could not be sent.
@@ -348,7 +370,7 @@ export class ExamSession {
       return
     }
     this.store = store
-    let cached: StoredAttempt = { snapshot: null, answers: [] }
+    let cached: StoredAttempt = { snapshot: null, answers: [], flags: [] }
     try {
       cached = await store.load(this.attemptId)
     } catch {
@@ -358,6 +380,8 @@ export class ExamSession {
       return
     }
     this.records = new Map(cached.answers.map((record) => [record.questionId, record]))
+    this.flags = new Set(cached.flags)
+    this.state = { ...this.state, flagged: this.flags }
     const snapshot = cached.snapshot
     if (snapshot !== null && !isFinalStatus(snapshot.attempt.status)) {
       this.clock.seedFromOffset(snapshot.offsetMs, SNAPSHOT_UNCERTAINTY_MS)
@@ -463,6 +487,11 @@ export class ExamSession {
     }
     this.records = next
     this.persist(changed)
+    // Marks of questions the attempt no longer has are dropped.
+    const kept = pruneFlags(this.flags, attempt.questions)
+    if (!sameFlags(kept, this.flags)) {
+      this.setFlags(kept)
+    }
   }
 
   private beginActive(): void {
@@ -521,6 +550,23 @@ export class ExamSession {
       .catch(() => {
         // Out of quota or storage revoked: answers still go to the server.
         this.update({ persistent: false })
+      })
+  }
+
+  /** Keeps new marks in memory and on disk, then tells the screen. */
+  private setFlags(flags: ReadonlySet<string>): void {
+    this.flags = flags
+    this.update({ flagged: flags })
+    const store = this.store
+    if (store === null) {
+      return
+    }
+    const ids = [...flags]
+    this.writeChain = this.writeChain
+      .then(() => store.saveFlags(this.attemptId, ids))
+      .catch(() => {
+        // The marks only help the participant: the exam goes on without them,
+        // and the answers' own warning stays about the answers.
       })
   }
 
@@ -990,6 +1036,7 @@ export class ExamSession {
     this.socket = null
     this.inflight.clear()
     this.records = new Map()
+    this.flags = new Set()
     try {
       await this.writeChain
       await this.store?.clear(this.attemptId)
@@ -999,6 +1046,7 @@ export class ExamSession {
     this.update({
       phase: 'final',
       attempt,
+      flagged: this.flags,
       submitting: false,
       fromCache: false,
       deadlineMs: null,

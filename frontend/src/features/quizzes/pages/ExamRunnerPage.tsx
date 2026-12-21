@@ -1,7 +1,8 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Send, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useBlocker, useParams, useSearchParams } from 'react-router'
+import type { BlockerFunction } from 'react-router'
 import { ApiError } from '../../../api/types.ts'
 import { Button, buttonClassName, cn, StatusIndicator } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
@@ -12,18 +13,34 @@ import { toFormError } from '../../courses/utils/format.ts'
 import { AnswerControls } from '../components/exam/AnswerControls.tsx'
 import { AttemptResultView } from '../components/exam/AttemptResultView.tsx'
 import { ExamTimer } from '../components/exam/ExamTimer.tsx'
+import { FlagToggle } from '../components/exam/FlagToggle.tsx'
+import {
+  FullscreenOverlay,
+  FullscreenUnsupportedNotice,
+} from '../components/exam/FullscreenGate.tsx'
+import { LeaveBlockedDialog } from '../components/exam/LeaveBlockedDialog.tsx'
 import { LockNotice } from '../components/exam/LockNotice.tsx'
 import { NavigatorLegend, QuestionNavigator } from '../components/exam/QuestionNavigator.tsx'
 import type { NavigatorItem } from '../components/exam/QuestionNavigator.tsx'
 import { SubmitExamDialog } from '../components/exam/SubmitExamDialog.tsx'
 import { PreviewBanner } from '../components/exam/PreviewBanner.tsx'
 import { SyncStatus } from '../components/exam/SyncStatus.tsx'
+import { useIsFullscreen } from '../hooks/useFullscreen.ts'
 import { useQuizQuery } from '../hooks/useQuizQueries.ts'
 import type { AnswerRecord } from '../offline/examDb.ts'
 import type { ExamSession, ExamState } from '../offline/examSession.ts'
 import { useExamSession } from '../offline/useExamSession.ts'
 import type { Attempt, AttemptQuestion } from '../types.ts'
+import { blocksExamExit, leavesExamPage } from '../utils/examExit.ts'
+import { firstFlaggedIndex, flaggedNumbers } from '../utils/examFlags.ts'
 import { getQuestionKindLabel, isAnswered } from '../utils/format.ts'
+import {
+  enterFullscreen,
+  exitFullscreen,
+  fullscreenGate,
+  fullscreenSupported,
+  isStrictExam,
+} from '../utils/fullscreen.ts'
 import { hasRichTextContent } from '../utils/questionCategories.ts'
 import { attemptPage, attemptPages } from '../utils/quizSlots.ts'
 
@@ -102,11 +119,24 @@ interface QuestionCardProps {
   readonly total: number
   readonly record: AnswerRecord | undefined
   readonly locked: boolean
+  readonly flagged: boolean
+  /** Shows the "ragu-ragu" toggle in the card, for pages of several questions. */
+  readonly flagInCard: boolean
   readonly headingRef?: (node: HTMLHeadingElement | null) => void
 }
 
 /** One question of the exam with its answer, and whether the answer is saved. */
-function QuestionCard({ session, question, index, total, record, locked, headingRef }: QuestionCardProps) {
+function QuestionCard({
+  session,
+  question,
+  index,
+  total,
+  record,
+  locked,
+  flagged,
+  flagInCard,
+  headingRef,
+}: QuestionCardProps) {
   const { t, locale, formatNumber } = useI18n()
   const headingId = `question-heading-${index + 1}`
   return (
@@ -150,8 +180,18 @@ function QuestionCard({ session, question, index, total, record, locked, heading
         onChange={(answer) => session.setAnswer(question.question_id, answer)}
       />
 
-      <div className="min-h-5 pt-1" aria-live="polite">
-        <AnswerState record={record} />
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="min-h-5" aria-live="polite">
+          <AnswerState record={record} />
+        </div>
+        {flagInCard && (
+          <FlagToggle
+            number={index + 1}
+            flagged={flagged}
+            disabled={locked}
+            onToggle={() => session.toggleFlag(question.question_id)}
+          />
+        )}
       </div>
     </section>
   )
@@ -194,8 +234,13 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
       questions.map((item) => ({
         questionId: item.question_id,
         mark: markOf(state.answers.get(item.question_id)),
+        flagged: state.flagged.has(item.question_id),
       })),
-    [questions, state.answers],
+    [questions, state.answers, state.flagged],
+  )
+  const unsureNumbers = useMemo(
+    () => flaggedNumbers(questions, state.flagged),
+    [questions, state.flagged],
   )
   const unansweredNumbers = items.flatMap((item, index) =>
     item.mark === 'unanswered' ? [index + 1] : [],
@@ -204,9 +249,29 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
   const progressPct = total > 0 ? Math.round((answered / total) * 100) : 0
   const locked = state.lock !== null || state.submitting
 
-  // Answers on this device but not on the server would wait for the next visit.
+  // A strict exam keeps the participant on the exam page and in fullscreen.
+  // A teacher's preview is never locked in.
+  const strict = isStrictExam(attempt)
+  const fullscreen = useIsFullscreen()
+  const [supported] = useState(() => fullscreenSupported())
+  const [refused, setRefused] = useState(false)
+  const gate = fullscreenGate({ strict, active: true, supported, fullscreen, refused })
+  const covered = gate === 'required'
+  const requestFullscreen = () => {
+    // Called straight from the click: browsers grant fullscreen only to a gesture.
+    void enterFullscreen().then((entered) => {
+      if (!entered) {
+        // Never lock a participant out for good: warn and let them go on.
+        setRefused(true)
+      }
+    })
+  }
+
+  // Answers on this device but not on the server would wait for the next visit,
+  // and a strict exam is not to be left while it runs.
+  const guardLeave = state.unsynced > 0 || strict
   useEffect(() => {
-    if (state.unsynced === 0) {
+    if (!guardLeave) {
       return
     }
     const warn = (event: BeforeUnloadEvent) => {
@@ -214,7 +279,7 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [state.unsynced])
+  }, [guardLeave])
 
   /** Shows a question: on its page when paged, scrolled to unless it opens the page. */
   const goTo = (index: number, toTop = !paged) => {
@@ -249,21 +314,34 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
     }
   }
 
+  const reviewFlagged = () => {
+    setConfirming(false)
+    const first = firstFlaggedIndex(questions, state.flagged)
+    if (first >= 0) {
+      goTo(first)
+    }
+  }
+
   const record = question === undefined ? undefined : state.answers.get(question.question_id)
 
   return (
     <div className="min-h-svh bg-bg text-foreground">
-      <SkipLink />
-      <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur-xs">
+      {!covered && <SkipLink />}
+      <header
+        inert={covered}
+        className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur-xs"
+      >
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:gap-6 sm:px-6">
-          <Link
-            to={backTo}
-            aria-label={t('exam.exitAria')}
-            title={t('exam.exitTitle')}
-            className={buttonClassName('ghost', 'sm', '-ms-2 shrink-0 px-2')}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          </Link>
+          {!strict && (
+            <Link
+              to={backTo}
+              aria-label={t('exam.exitAria')}
+              title={t('exam.exitTitle')}
+              className={buttonClassName('ghost', 'sm', '-ms-2 shrink-0 px-2')}
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          )}
           <div className="min-w-0 flex-1 space-y-0.5">
             <h1
               className="truncate font-display text-lg leading-snug font-medium text-foreground sm:text-xl"
@@ -322,12 +400,19 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
 
       <main
         id="exam-main"
+        inert={covered}
         className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:py-10"
       >
         <div className="min-w-0 max-w-3xl space-y-6">
           {attempt.is_preview === true && (
-            <PreviewBanner quizId={attempt.quiz_id} attemptId={attempt.id} backTo={backTo} />
+            <PreviewBanner
+              quizId={attempt.quiz_id}
+              attemptId={attempt.id}
+              backTo={backTo}
+              strict={attempt.exam_mode === 'strict'}
+            />
           )}
+          {gate === 'unsupported' && <FullscreenUnsupportedNotice />}
           {state.lock !== null && <LockNotice reason={state.lock} />}
           {state.timeExtended !== null && state.lock === null && (
             <div
@@ -392,6 +477,8 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
                   total={total}
                   record={state.answers.get(item.question_id)}
                   locked={locked}
+                  flagged={state.flagged.has(item.question_id)}
+                  flagInCard
                   headingRef={(node) => {
                     if (node === null) {
                       headings.current.delete(index)
@@ -431,6 +518,8 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
                   total={total}
                   record={record}
                   locked={locked}
+                  flagged={state.flagged.has(question.question_id)}
+                  flagInCard={false}
                   headingRef={(node) => {
                     headingRef.current = node
                   }}
@@ -443,16 +532,25 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
               >
                 <Button disabled={activeIndex === 0} onClick={() => goTo(activeIndex - 1)}>
                   <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                  <span>{t('common.previous')}</span>
+                  <span className="sr-only sm:not-sr-only">{t('common.previous')}</span>
                 </Button>
+                {question !== undefined && (
+                  <FlagToggle
+                    number={activeIndex + 1}
+                    flagged={state.flagged.has(question.question_id)}
+                    disabled={locked}
+                    onToggle={() => session.toggleFlag(question.question_id)}
+                  />
+                )}
                 {activeIndex < total - 1 ? (
                   <Button onClick={() => goTo(activeIndex + 1)}>
-                    <span>{t('common.next')}</span>
+                    <span className="sr-only sm:not-sr-only">{t('common.next')}</span>
                     <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 ) : (
                   <Button variant="primary" disabled={locked} onClick={() => setConfirming(true)}>
-                    {t('exam.finishAndSubmit')}
+                    <span className="sm:hidden">{t('exam.submitShort')}</span>
+                    <span className="hidden sm:inline">{t('exam.finishAndSubmit')}</span>
                   </Button>
                 )}
               </nav>
@@ -500,11 +598,20 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
           total={total}
           answered={answered}
           unansweredNumbers={unansweredNumbers}
+          flaggedNumbers={unsureNumbers}
           unsynced={state.unsynced}
           rejected={state.rejected}
           online={state.online}
           onSubmit={() => session.submit()}
           onClose={() => setConfirming(false)}
+          onReviewFlagged={reviewFlagged}
+        />
+      )}
+
+      {covered && (
+        <FullscreenOverlay
+          onEnter={requestFullscreen}
+          timer={<ExamTimer deadlineMs={state.deadlineMs} serverNow={session.serverNow} />}
         />
       )}
     </div>
@@ -531,6 +638,36 @@ function ExamRunner({ courseId, quizId, attemptId }: ExamRunnerProps) {
       session.setQuizTitle(quizTitle)
     }
   }, [quizTitle, session])
+
+  // The exam is over: leave fullscreen, so the result and the way back are usable.
+  useEffect(() => {
+    if (state.phase === 'final') {
+      void exitFullscreen()
+    }
+  }, [state.phase])
+
+  // A participant's strict attempt holds every in-app way off the exam page
+  // (Back, Alt+Left, a swipe back) until it is over. The only page-wide
+  // blocker: the router supports one at a time.
+  const holdExit = blocksExamExit({
+    examMode: state.attempt?.exam_mode,
+    status: state.attempt?.status,
+    isPreview: state.attempt?.is_preview === true,
+    locked: state.lock !== null,
+  })
+  const shouldBlock = useCallback<BlockerFunction>(
+    ({ currentLocation, nextLocation }) => holdExit && leavesExamPage(currentLocation, nextLocation),
+    [holdExit],
+  )
+  const blocker = useBlocker(shouldBlock)
+  // Over while the notice is up: let the participant go next time they try.
+  useEffect(() => {
+    if (!holdExit && blocker.state === 'blocked') {
+      blocker.reset()
+    }
+  }, [holdExit, blocker])
+  const leaveNotice =
+    blocker.state === 'blocked' ? <LeaveBlockedDialog onStay={() => blocker.reset?.()} /> : null
 
   const fallbackExamTitle = t('exam.defaultTitle')
   useEffect(() => {
@@ -562,14 +699,17 @@ function ExamRunner({ courseId, quizId, attemptId }: ExamRunnerProps) {
 
   if (state.phase === 'active' && state.attempt !== null) {
     return (
-      <ActiveExam
-        session={session}
-        state={state}
-        attempt={state.attempt}
-        title={title}
-        instructions={quiz.data?.instructions}
-        backTo={backTo}
-      />
+      <>
+        <ActiveExam
+          session={session}
+          state={state}
+          attempt={state.attempt}
+          title={title}
+          instructions={quiz.data?.instructions}
+          backTo={backTo}
+        />
+        {leaveNotice}
+      </>
     )
   }
 

@@ -544,6 +544,7 @@ func (s *Service) CreateQuiz(ctx context.Context, actorID, courseID, sectionID u
 		OpenAt: input.OpenAt, CloseAt: input.CloseAt,
 		MaxAttempts:      valueOr(input.MaxAttempts, DefaultMaxAttempts),
 		GradingMethod:    valueOr(input.GradingMethod, GradingMethodHighest),
+		ExamMode:         valueOr(input.ExamMode, ExamModeStandard),
 		ShuffleQuestions: input.ShuffleQuestions, ShuffleOptions: input.ShuffleOptions,
 		ShowResultsMode: valueOr(input.ShowResultsMode, ResultsAfterClose),
 		MaxScore:        valueOr(input.MaxScore, DefaultMaxScore),
@@ -718,6 +719,7 @@ func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, cha
 		apply(&settings.Instructions, changes.Instructions)
 		apply(&settings.MaxAttempts, changes.MaxAttempts)
 		apply(&settings.GradingMethod, changes.GradingMethod)
+		apply(&settings.ExamMode, changes.ExamMode)
 		apply(&settings.ShuffleQuestions, changes.ShuffleQuestions)
 		apply(&settings.ShuffleOptions, changes.ShuffleOptions)
 		apply(&settings.ShowResultsMode, changes.ShowResultsMode)

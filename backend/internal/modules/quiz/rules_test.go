@@ -149,6 +149,8 @@ func TestNormalizeSettings(t *testing.T) {
 		{name: "101 attempts", edit: func(s *Settings) { s.MaxAttempts = 101 }, field: "max_attempts"},
 		{name: "unknown mode", edit: func(s *Settings) { s.ShowResultsMode = "later" }, field: "show_results_mode"},
 		{name: "unknown grading method", edit: func(s *Settings) { s.GradingMethod = "median" }, field: "grading_method"},
+		{name: "unknown exam mode", edit: func(s *Settings) { s.ExamMode = "kiosk" }, field: "exam_mode"},
+		{name: "exam mode in capitals", edit: func(s *Settings) { s.ExamMode = "STRICT" }, field: "exam_mode"},
 		{name: "zero max score", edit: func(s *Settings) { s.MaxScore = 0 }, field: "max_score"},
 		{name: "close before open", edit: func(s *Settings) {
 			s.OpenAt, s.CloseAt = ptr(start), ptr(start.Add(-time.Minute))
@@ -209,6 +211,30 @@ func TestNormalizeSettingsSanitizesInstructionsAndGradingMethods(t *testing.T) {
 	})
 	if err != nil || legacy.Instructions != md {
 		t.Errorf("legacy markdown = %q, err %v", legacy.Instructions, err)
+	}
+}
+
+func TestNormalizeSettingsExamMode(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		mode string
+		want string
+	}{
+		{name: "omitted defaults to standard", mode: "", want: ExamModeStandard},
+		{name: "standard", mode: ExamModeStandard, want: ExamModeStandard},
+		{name: "strict", mode: ExamModeStrict, want: ExamModeStrict},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := normalizeSettings(Settings{
+				MaxAttempts: 1, ExamMode: tt.mode, ShowResultsMode: ResultsAfterClose, MaxScore: 100,
+			})
+			if err != nil || got.ExamMode != tt.want {
+				t.Errorf("normalizeSettings(exam_mode %q) = %q, %v; want %q", tt.mode, got.ExamMode, err, tt.want)
+			}
+		})
 	}
 }
 

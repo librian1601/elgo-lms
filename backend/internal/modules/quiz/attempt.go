@@ -354,7 +354,9 @@ func (s *Service) GetAttempt(ctx context.Context, userID, attemptID uuid.UUID) (
 func (s *Service) view(ctx context.Context, found Quiz, attempt Attempt, staff bool) (AttemptView, error) {
 	now := s.clock()
 	reveal := staff || resultsVisible(found.Settings.ShowResultsMode, found.Settings.CloseAt, attempt.Status, now)
-	view := AttemptView{Attempt: attempt, ServerTime: now, ResultsVisible: reveal}
+	view := AttemptView{
+		Attempt: attempt, ServerTime: now, ResultsVisible: reveal, ExamMode: found.Settings.ExamMode,
+	}
 	if isOpen(attempt, now) && attempt.DeadlineAt != nil {
 		remaining := max(attempt.DeadlineAt.Sub(now), 0).Milliseconds()
 		view.RemainingMS = &remaining

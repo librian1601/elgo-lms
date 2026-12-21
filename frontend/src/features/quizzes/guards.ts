@@ -7,6 +7,7 @@ import type {
   AttemptResponse,
   AttemptStatus,
   AttemptSummary,
+  ExamMode,
   ForceSubmitResult,
   MoveQuestionsResponse,
   Question,
@@ -66,6 +67,8 @@ const GRADING_METHODS: ReadonlySet<string> = new Set<QuizGradingMethod>([
   'last',
 ])
 
+const EXAM_MODES: ReadonlySet<string> = new Set<ExamMode>(['standard', 'strict'])
+
 const IMPORT_FORMATS: ReadonlySet<string> = new Set<QuestionImportFormat>([
   'aiken',
   'blackboard',
@@ -115,6 +118,10 @@ export function isShowResultsMode(value: unknown): value is ShowResultsMode {
 
 export function isQuizGradingMethod(value: unknown): value is QuizGradingMethod {
   return typeof value === 'string' && GRADING_METHODS.has(value)
+}
+
+export function isExamMode(value: unknown): value is ExamMode {
+  return typeof value === 'string' && EXAM_MODES.has(value)
 }
 
 function isStringArray(value: unknown): value is string[] {
@@ -348,6 +355,7 @@ export function isQuizDetail(value: unknown): value is QuizDetail {
     optional(value['close_at'], isString) &&
     typeof value['max_attempts'] === 'number' &&
     isQuizGradingMethod(value['grading_method']) &&
+    isExamMode(value['exam_mode']) &&
     typeof value['shuffle_questions'] === 'boolean' &&
     typeof value['shuffle_options'] === 'boolean' &&
     isShowResultsMode(value['show_results_mode']) &&
@@ -414,6 +422,7 @@ export function isAttempt(value: unknown): value is Attempt {
     typeof record['server_time'] === 'string' &&
     optional(record['remaining_ms'], isNumber) &&
     typeof record['results_visible'] === 'boolean' &&
+    isExamMode(record['exam_mode']) &&
     Array.isArray(questions) &&
     questions.every(isAttemptQuestion) &&
     Array.isArray(responses) &&

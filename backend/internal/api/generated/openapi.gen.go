@@ -646,6 +646,24 @@ func (e EnrollmentStatus) Valid() bool {
 	}
 }
 
+// Defines values for ExamMode.
+const (
+	ExamModeStandard ExamMode = "standard"
+	ExamModeStrict   ExamMode = "strict"
+)
+
+// Valid indicates whether the value is a known member of the ExamMode enum.
+func (e ExamMode) Valid() bool {
+	switch e {
+	case ExamModeStandard:
+		return true
+	case ExamModeStrict:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ForumType.
 const (
 	ForumTypeAnnouncements ForumType = "announcements"
@@ -1429,9 +1447,12 @@ type Attempt struct {
 	AttemptNumber int `json:"attempt_number"`
 
 	// DeadlineAt Authoritative. Absent when the attempt has no time limit.
-	DeadlineAt *time.Time         `json:"deadline_at,omitempty"`
-	GradedAt   *time.Time         `json:"graded_at,omitempty"`
-	Id         openapi_types.UUID `json:"id"`
+	DeadlineAt *time.Time `json:"deadline_at,omitempty"`
+
+	// ExamMode The exam page type of a quiz. `standard` keeps the usual navigation back to the quiz and course. `strict` hides that navigation and asks the browser to stay in fullscreen while an attempt is in progress; previews are exempt. Defaults to `standard`.
+	ExamMode ExamMode           `json:"exam_mode"`
+	GradedAt *time.Time         `json:"graded_at,omitempty"`
+	Id       openapi_types.UUID `json:"id"`
 
 	// IsPreview A teacher's preview, which no gradebook or result list sees.
 	IsPreview *bool              `json:"is_preview,omitempty"`
@@ -2518,6 +2539,9 @@ type CreateQuizRequest struct {
 	// CloseAt Must not be before `open_at`.
 	CloseAt *time.Time `json:"close_at,omitempty"`
 
+	// ExamMode The exam page type of a quiz. `standard` keeps the usual navigation back to the quiz and course. `strict` hides that navigation and asks the browser to stay in fullscreen while an attempt is in progress; previews are exempt. Defaults to `standard`.
+	ExamMode *ExamMode `json:"exam_mode,omitempty"`
+
 	// GradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
 	GradingMethod *QuizGradingMethod `json:"grading_method,omitempty"`
 	Instructions  *string            `json:"instructions,omitempty"`
@@ -2676,6 +2700,9 @@ type EnrollmentList struct {
 
 // EnrollmentStatus defines model for EnrollmentStatus.
 type EnrollmentStatus string
+
+// ExamMode The exam page type of a quiz. `standard` keeps the usual navigation back to the quiz and course. `strict` hides that navigation and asks the browser to stay in fullscreen while an attempt is in progress; previews are exempt. Defaults to `standard`.
+type ExamMode string
 
 // FolderFile defines model for FolderFile.
 type FolderFile struct {
@@ -3416,6 +3443,9 @@ type Quiz struct {
 	CourseId  openapi_types.UUID `json:"course_id"`
 	CreatedAt time.Time          `json:"created_at"`
 
+	// ExamMode The exam page type of a quiz. `standard` keeps the usual navigation back to the quiz and course. `strict` hides that navigation and asks the browser to stay in fullscreen while an attempt is in progress; previews are exempt. Defaults to `standard`.
+	ExamMode ExamMode `json:"exam_mode"`
+
 	// GradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
 	GradingMethod QuizGradingMethod `json:"grading_method"`
 
@@ -3477,6 +3507,9 @@ type QuizDetail struct {
 	CloseAt   *time.Time         `json:"close_at,omitempty"`
 	CourseId  openapi_types.UUID `json:"course_id"`
 	CreatedAt time.Time          `json:"created_at"`
+
+	// ExamMode The exam page type of a quiz. `standard` keeps the usual navigation back to the quiz and course. `strict` hides that navigation and asks the browser to stay in fullscreen while an attempt is in progress; previews are exempt. Defaults to `standard`.
+	ExamMode ExamMode `json:"exam_mode"`
 
 	// GradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
 	GradingMethod QuizGradingMethod `json:"grading_method"`
@@ -4216,6 +4249,9 @@ type UpdateQuestionRequest struct {
 // UpdateQuizRequest Omitted fields are left unchanged. `time_limit_seconds`, `open_at` and `close_at` are removed with null.
 type UpdateQuizRequest struct {
 	CloseAt nullable.Nullable[time.Time] `json:"close_at,omitempty"`
+
+	// ExamMode The exam page type of a quiz. `standard` keeps the usual navigation back to the quiz and course. `strict` hides that navigation and asks the browser to stay in fullscreen while an attempt is in progress; previews are exempt. Defaults to `standard`.
+	ExamMode *ExamMode `json:"exam_mode,omitempty"`
 
 	// GradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
 	GradingMethod *QuizGradingMethod `json:"grading_method,omitempty"`
