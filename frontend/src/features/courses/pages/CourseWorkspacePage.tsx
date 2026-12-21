@@ -33,7 +33,7 @@ import type { CourseDetail, CourseStatus } from '../types.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
 import { looksLikeHtml } from '../utils/courseDraft.ts'
 import { formatDate, toFormError } from '../utils/format.ts'
-import { recordLastVisitedCourse } from '../utils/lastCourse.ts'
+import { recordLastCourse } from '../utils/lastCourse.ts'
 
 const FIRST_PARTICIPANTS_PAGE = { limit: PARTICIPANTS_PAGE_SIZE, offset: 0 }
 
@@ -106,6 +106,7 @@ function Unavailable({ error, onRetry }: { readonly error: Error; readonly onRet
 function Workspace({ course }: { readonly course: CourseDetail }) {
   const { t, locale } = useI18n()
   const [params] = useSearchParams()
+  const currentUserId = useAuthStore((state) => state.user?.id ?? null)
   const categoriesQuery = useCategoriesQuery(useHasCapability('category:manage'))
   const categories = useMemo(
     () => buildCategoryTree(categoriesQuery.data?.items ?? []),
@@ -116,10 +117,13 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
   // Register contextual Course Index in AppShell sidebar.
   useCourseIndexSidebar({ course })
 
-  // Remember last opened course for Dashboard Bento's "Continue Last Course" shortcut.
+  // Remember last opened course scoped strictly to the signed-in user.
   useEffect(() => {
-    recordLastVisitedCourse({ id: course.id, code: course.code, title: course.title })
-  }, [course.code, course.id, course.title])
+    if (currentUserId === null) {
+      return
+    }
+    recordLastCourse(currentUserId, { id: course.id, code: course.code, title: course.title })
+  }, [course.code, course.id, course.title, currentUserId])
 
   // The server answers this only for people who may manage the course.
   const manageCheck = useEnrollmentsQuery(course.id, FIRST_PARTICIPANTS_PAGE)

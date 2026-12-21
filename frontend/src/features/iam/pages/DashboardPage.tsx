@@ -16,7 +16,7 @@ import { useCategoryNames } from '../../courses/hooks/useCategoryNames.ts'
 import { useCanCreateCourse } from '../../courses/hooks/useCoursePermissions.ts'
 import { useCategoriesQuery, useMyCoursesQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { toFormError } from '../../courses/utils/format.ts'
-import { readLastVisitedCourse } from '../../courses/utils/lastCourse.ts'
+import { readLastCourse } from '../../courses/utils/lastCourse.ts'
 import { COURSE_CREATE_ROUTE } from '../../courses/utils/routes.ts'
 import {
   formatCapabilityLabel,
@@ -55,7 +55,11 @@ export function DashboardPage() {
   const categoryNames = useCategoryNames(categoriesQuery.data?.items)
 
   const [greetingKey] = useState(() => greetingKeyForHour(new Date().getHours()))
-  const [lastVisited] = useState(() => readLastVisitedCourse())
+  const userId = user?.id ?? null
+  const lastVisited = useMemo(
+    () => (userId !== null ? readLastCourse(userId) : null),
+    [userId],
+  )
 
   const capabilityGroups = useMemo(
     () => groupCapabilitiesByDomain(user?.capabilities ?? []),
@@ -79,14 +83,15 @@ export function DashboardPage() {
   const totalCourses = coursesQuery.data?.total ?? 0
   const activePreviewCourses = allMyCourses.slice(0, 3)
 
-  // Prefer the last visited course if still accessible, otherwise the first active enrolled course.
+  // Only show the "Continue last course" shortcut when the user has active
+  // courses; prefer their own last visited course if it is still in their list.
+  const firstCourse = allMyCourses[0]
   const continueTarget =
-    (lastVisited !== null && allMyCourses.some((course) => course.id === lastVisited.id)
-      ? lastVisited
-      : null) ??
-    (allMyCourses[0] !== undefined
-      ? { id: allMyCourses[0].id, code: allMyCourses[0].code, title: allMyCourses[0].title }
-      : lastVisited)
+    firstCourse === undefined
+      ? null
+      : (lastVisited !== null && allMyCourses.some((course) => course.id === lastVisited.id)
+          ? lastVisited
+          : { id: firstCourse.id, code: firstCourse.code, title: firstCourse.title })
 
   const primaryRole = user.roles[0]?.role_name ?? t('nav.memberRoleFallback')
 
