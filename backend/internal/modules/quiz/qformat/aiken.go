@@ -3,6 +3,7 @@ package qformat
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/sanitize"
@@ -10,7 +11,12 @@ import (
 
 var (
 	aikenOptionRe = regexp.MustCompile(`^([A-Z])[.)]\s+(.+)$`)
-	aikenAnswerRe = regexp.MustCompile(`(?i)^ANSWER\s*:\s*([A-Z])\s*$`)
+	aikenAnswerRe = regexp.MustCompile(`(?i)^ANS(?:WER)?\s*:\s*([A-Z])\s*$`)
+	// aikenWeightedRe spots a weighted answer line (ANSWER: A=3, B=5, …); its
+	// pairs are read by aikenWeightRe and checked by parseAikenWeights.
+	aikenWeightedRe = regexp.MustCompile(`(?i)^ANS(?:WER)?\s*:\s*([A-Z]\s*=.*)$`)
+	aikenWeightRe   = regexp.MustCompile(`(?i)([A-Z])\s*=\s*(\d+(?:\.\d+)?)`)
+	aikenWeightSep  = regexp.MustCompile(`^[\s,;]*$`)
 )
 
 // parseAiken parses standard Aiken MCQ format:
@@ -19,6 +25,10 @@ var (
 //	A. First choice
 //	B. Second choice
 //	ANSWER: A
+//
+// ANS: is accepted for ANSWER:. A weighted answer line such as
+// "ANSWER: A=3, B=5, C=1" (pairs split by spaces, commas or semicolons, in any
+// case) makes the question a weighted_mcq worth its highest weight.
 func parseAiken(raw []byte) (ParseResult, error) {
 	text, err := normalizeTextInput(raw)
 	if err != nil {
@@ -43,7 +53,7 @@ func parseAiken(raw []byte) (ParseResult, error) {
 			continue
 		}
 		cur = append(cur, line)
-		if aikenAnswerRe.MatchString(line) {
+		if aikenAnswerRe.MatchString(line) || aikenWeightedRe.MatchString(line) {
 			flush()
 		}
 	}
@@ -64,12 +74,17 @@ func parseAikenBlock(itemNo int, block []string) ParsedItem {
 		seenLetters = map[string]bool{}
 		letterToID  = map[string]string{}
 		answerKey   string
+		weightsLine string
 		inOptions   bool
 	)
 
 	for _, line := range block {
 		if m := aikenAnswerRe.FindStringSubmatch(line); m != nil {
 			answerKey = strings.ToUpper(m[1])
+			continue
+		}
+		if m := aikenWeightedRe.FindStringSubmatch(line); m != nil {
+			weightsLine = m[1]
 			continue
 		}
 		if m := aikenOptionRe.FindStringSubmatch(line); m != nil {
@@ -108,6 +123,9 @@ func parseAikenBlock(itemNo int, block []string) ParsedItem {
 		return errorItem(itemNo, KindMCQ, cleanedPrompt, "",
 			ErrCodeInvalidQuestion, "Aiken question needs at least 2 options")
 	}
+	if weightsLine != "" {
+		return parseAikenWeights(itemNo, cleanedPrompt, options, letterToID, weightsLine, warnings)
+	}
 	if answerKey == "" {
 		return errorItem(itemNo, KindMCQ, cleanedPrompt, "",
 			ErrCodeInvalidQuestion, "missing ANSWER: line")
@@ -124,5 +142,62 @@ func parseAikenBlock(itemNo int, block []string) ParsedItem {
 		Options:         options,
 		CorrectOptionID: strPtr(correctID),
 		DefaultPoints:   1,
+	}, warnings)
+}
+
+// parseAikenWeights reads "A=3, B=5, …" into the weights of the options: every
+// option needs exactly one weight. The question is worth its highest weight.
+func parseAikenWeights(
+	itemNo int,
+	prompt string,
+	options []Option,
+	letterToID map[string]string,
+	line string,
+	warnings []string,
+) ParsedItem {
+	fail := func(msg string) ParsedItem {
+		return errorItem(itemNo, KindWeightedMCQ, prompt, "", ErrCodeInvalidQuestion, msg)
+	}
+	if !aikenWeightSep.MatchString(aikenWeightRe.ReplaceAllString(line, "")) {
+		return fail("weighted ANSWER line must list pairs such as A=5, B=4")
+	}
+	weights := make(map[string]float64, len(options))
+	for _, m := range aikenWeightRe.FindAllStringSubmatch(line, -1) {
+		letter := strings.ToUpper(m[1])
+		id, ok := letterToID[letter]
+		if !ok {
+			return fail(fmt.Sprintf("ANSWER weight %s does not match any option letter", letter))
+		}
+		if _, dup := weights[id]; dup {
+			return fail(fmt.Sprintf("ANSWER gives option %s more than one weight", letter))
+		}
+		w, err := strconv.ParseFloat(m[2], 64)
+		if err != nil {
+			return fail(fmt.Sprintf("ANSWER weight of option %s is not a number", letter))
+		}
+		weights[id] = w
+	}
+	idToLetter := make(map[string]string, len(letterToID))
+	for letter, id := range letterToID {
+		idToLetter[id] = letter
+	}
+	weighted := make([]Option, len(options))
+	highest := 0.0
+	for i, option := range options {
+		w, ok := weights[option.ID]
+		if !ok {
+			return fail(fmt.Sprintf("ANSWER has no weight for option %s", idToLetter[option.ID]))
+		}
+		highest = max(highest, w)
+		weighted[i] = Option{ID: option.ID, Text: option.Text, Weight: floatPtr(w)}
+	}
+	if highest <= 0 {
+		return fail("weighted ANSWER needs at least one weight above 0")
+	}
+	return finalizeItem(itemNo, Question{
+		Kind:          KindWeightedMCQ,
+		Prompt:        prompt,
+		Options:       weighted,
+		DefaultPoints: highest,
 	}, warnings)
 }

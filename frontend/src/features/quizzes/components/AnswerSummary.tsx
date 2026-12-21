@@ -1,21 +1,22 @@
-import { StatusIndicator } from '../../../components/ui/index.ts'
+import { cn, StatusIndicator } from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type {
   AnswerPayload,
+  AttemptOption,
   AttemptQuestion,
   AttemptResponse,
-  QuestionOption,
   QuestionPayload,
 } from '../types.ts'
 import { isAnswered, optionLetter } from '../utils/format.ts'
+import { weightedOptionViews } from '../utils/weightedOptions.ts'
 
 function OptionLine({
   options,
   id,
 }: {
-  readonly options: readonly QuestionOption[]
+  readonly options: readonly AttemptOption[]
   readonly id: string
 }) {
   const { t } = useI18n()
@@ -38,7 +39,7 @@ function OptionList({
   options,
   ids,
 }: {
-  readonly options: readonly QuestionOption[]
+  readonly options: readonly AttemptOption[]
   readonly ids: readonly string[]
 }) {
   // In the order the student saw the options.
@@ -48,6 +49,64 @@ function OptionList({
       {chosen.map((option) => (
         <li key={option.id}>
           <OptionLine options={options} id={option.id} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * Every option of a weighted question with its weight, in the order shown,
+ * marking the chosen option and the highest-weight ones.
+ */
+function WeightedOptionList({
+  options,
+  answerKey,
+  chosenId,
+}: {
+  readonly options: readonly AttemptOption[]
+  readonly answerKey: QuestionPayload
+  readonly chosenId: string | undefined
+}) {
+  const { t, formatNumber } = useI18n()
+  const views = weightedOptionViews(options, answerKey, chosenId)
+  return (
+    <ul aria-label={t('quiz.weight.listAria')} className="space-y-1.5">
+      {views.map((view) => (
+        <li
+          key={view.id}
+          className={cn(
+            'flex items-start gap-2 rounded-sm px-2 py-1',
+            view.chosen && 'bg-surface-muted',
+            view.best && 'border-s-2 border-success ps-1.5',
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'w-5 shrink-0 pt-0.5 font-mono text-sm',
+              view.best ? 'font-semibold text-success-foreground' : 'text-text-muted',
+            )}
+          >
+            {optionLetter(view.index)}
+          </span>
+          <SafeContent content={view.text} format="markdown" className="min-w-0 flex-1 text-base" />
+          <span className="flex shrink-0 flex-col items-end gap-0.5 pt-0.5 text-xs">
+            {view.weight !== null && (
+              <span
+                className={cn(
+                  'font-mono tabular-nums',
+                  view.best ? 'font-semibold text-success-foreground' : 'text-text-muted',
+                )}
+              >
+                {t('quiz.weight.points', { weight: formatNumber(view.weight) })}
+              </span>
+            )}
+            {view.best && <span className="text-success-foreground">{t('quiz.weight.best')}</span>}
+            {view.chosen && (
+              <span className="font-medium text-foreground">{t('quiz.weight.chosen')}</span>
+            )}
+          </span>
         </li>
       ))}
     </ul>
@@ -69,6 +128,7 @@ export function AnswerText({
   const options = question.options ?? []
   switch (question.kind) {
     case 'mcq':
+    case 'weighted_mcq':
       return answer.option_id !== undefined ? (
         <OptionLine options={options} id={answer.option_id} />
       ) : null
@@ -86,13 +146,19 @@ export function AnswerText({
   }
 }
 
-/** The answer key of a question, as far as the server revealed it. */
+/**
+ * The answer key of a question, as far as the server revealed it. For a
+ * weighted question it lists every option's weight; answer marks the option
+ * chosen.
+ */
 export function AnswerKeyText({
   question,
   answerKey,
+  answer,
 }: {
   readonly question: AttemptQuestion
   readonly answerKey: QuestionPayload
+  readonly answer?: AnswerPayload | undefined
 }) {
   const { t } = useI18n()
   const options = question.options ?? []
@@ -101,6 +167,10 @@ export function AnswerKeyText({
       return answerKey.correct_option_id !== undefined ? (
         <OptionLine options={options} id={answerKey.correct_option_id} />
       ) : null
+    case 'weighted_mcq':
+      return (
+        <WeightedOptionList options={options} answerKey={answerKey} chosenId={answer?.option_id} />
+      )
     case 'multi_select':
       return (
         <div className="space-y-1.5">

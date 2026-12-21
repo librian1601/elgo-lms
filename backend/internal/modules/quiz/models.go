@@ -28,6 +28,9 @@ const (
 	KindTrueFalse   = "true_false"
 	KindShortAnswer = "short_answer"
 	KindEssay       = "essay"
+	// KindWeightedMCQ is a single choice whose every option scores: the chosen
+	// one earns points × its weight / the highest weight (TKP style).
+	KindWeightedMCQ = "weighted_mcq"
 )
 
 // Scoring rules of multi_select questions.
@@ -173,6 +176,9 @@ func (c ActivityChanges) empty() bool {
 type Option struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
+	// Weight is set on every option of a weighted_mcq and on no other kind. It
+	// gives the answer away, so it leaves only in an answer key.
+	Weight *float64 `json:"weight,omitempty"`
 }
 
 // Payload is questions.payload. Which fields a question has depends on its kind;
@@ -192,6 +198,9 @@ type Payload struct {
 	Guidance    *string `json:"guidance,omitempty"`
 	Rubric      *string `json:"rubric,omitempty"`
 	Explanation *string `json:"explanation,omitempty"`
+	// LockOptionOrder keeps the authored option order of a weighted_mcq even
+	// when the quiz shuffles options.
+	LockOptionOrder *bool `json:"lock_option_order,omitempty"`
 }
 
 // QuestionCategory is a node in a course's hierarchical question bank tree.

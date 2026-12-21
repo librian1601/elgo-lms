@@ -34,6 +34,7 @@ import type {
   QuestionImportExecuteResponse,
   QuestionImportExecuteStatus,
   QuestionImportFormat,
+  QuestionImportMcqMapping,
   QuestionImportPreviewResponse,
   QuestionImportPreviewStatus,
 } from '../types.ts'
@@ -48,7 +49,9 @@ import {
   formatExampleSnippet,
   formatSupportsFileCategories,
   importableItemCount,
+  importPreviewOptions,
   QUESTION_IMPORT_FORMATS,
+  QUESTION_IMPORT_MCQ_MAPPINGS,
   validateQuestionImportFile,
 } from '../utils/questionImport.ts'
 import { QUESTIONS_TAB } from '../utils/routes.ts'
@@ -150,6 +153,7 @@ function QuestionImportBody({
   const [format, setFormat] = useState<QuestionImportFormat>('elgo_xml')
   const [categoryId, setCategoryId] = useState(defaultCategoryId)
   const [useFileCategories, setUseFileCategories] = useState(true)
+  const [mcqMapping, setMcqMapping] = useState<QuestionImportMcqMapping>('standard')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const [serverError, setServerError] = useState<string | null>(null)
@@ -168,6 +172,13 @@ function QuestionImportBody({
       hint: t(`quiz.import.format.${value}.hint`),
     }),
   )
+
+  const mappingOptions: readonly RadioOption<QuestionImportMcqMapping>[] =
+    QUESTION_IMPORT_MCQ_MAPPINGS.map((value) => ({
+      value,
+      label: t(`quiz.import.mcqMapping.${value}.label`),
+      hint: t(`quiz.import.mcqMapping.${value}.hint`),
+    }))
 
   const supportsFileCats = formatSupportsFileCategories(format)
   const accept = acceptForImportFormat(format)
@@ -228,6 +239,7 @@ function QuestionImportBody({
         format,
         ...(categoryId !== '' ? { categoryId } : {}),
         useFileCategories: supportsFileCats && useFileCategories,
+        mcqMapping,
       })
       setPreview(data)
     } catch (err) {
@@ -247,6 +259,7 @@ function QuestionImportBody({
         format,
         ...(categoryId !== '' ? { categoryId } : {}),
         useFileCategories: supportsFileCats && useFileCategories,
+        mcqMapping,
       })
       setResult(data)
     } catch (err) {
@@ -262,6 +275,33 @@ function QuestionImportBody({
 
   const renderKind = (rawKind: string): string =>
     isQuestionKind(rawKind) ? getQuestionKindLabel(rawKind, locale) : rawKind || '—'
+
+  /** The options of a preview or result row, with a weight summary for a weighted item. */
+  const renderOptions = (
+    item: {
+      readonly item_number: number
+      readonly options_preview?: readonly string[]
+      readonly option_weights?: readonly number[]
+    },
+    prefix: string,
+  ) => {
+    const { options, weights } = importPreviewOptions(item, prefix)
+    if (options.length === 0) {
+      return null
+    }
+    return (
+      <>
+        <QuestionOptionsPreview options={options} {...(weights !== undefined ? { weights } : {})} />
+        {weights !== undefined && (
+          <p className="mt-1 font-mono text-xs text-text-muted tabular-nums">
+            {t('quiz.import.weightSummary', {
+              weights: [...weights.values()].map((weight) => formatNumber(weight)).join(' · '),
+            })}
+          </p>
+        )}
+      </>
+    )
+  }
 
   const importableCount = preview !== null ? importableItemCount(preview) : 0
   const returnBankUrl =
@@ -373,14 +413,7 @@ function QuestionImportBody({
                             </span>
                           )}
                         </div>
-                        {item.options_preview !== undefined && item.options_preview.length > 0 && (
-                          <QuestionOptionsPreview
-                            options={item.options_preview.map((text, optIdx) => ({
-                              id: `res-${item.item_number}-${optIdx}`,
-                              text,
-                            }))}
-                          />
-                        )}
+                        {renderOptions(item, 'res')}
                       </td>
                       <td className="py-2.5 pe-3 align-top text-xs text-text-muted">
                         {item.target_category}
@@ -450,6 +483,22 @@ function QuestionImportBody({
                   className="sm:max-w-md"
                 />
               )}
+
+              <div className="space-y-1.5">
+                <RadioGroup
+                  legend={t('quiz.import.mcqMappingLegend')}
+                  name="import-mcq-mapping"
+                  value={mcqMapping}
+                  options={mappingOptions}
+                  onChange={(next) => {
+                    setMcqMapping(next)
+                    clearPreviewState()
+                  }}
+                />
+                {mcqMapping !== 'standard' && (
+                  <p className="text-xs text-text-muted">{t('quiz.import.mcqMappingNote')}</p>
+                )}
+              </div>
 
               {supportsFileCats && (
                 <Checkbox
@@ -620,15 +669,7 @@ function QuestionImportBody({
                                 </span>
                               )}
                             </div>
-                            {item.options_preview !== undefined &&
-                              item.options_preview.length > 0 && (
-                                <QuestionOptionsPreview
-                                  options={item.options_preview.map((text, optIdx) => ({
-                                    id: `prev-${item.item_number}-${optIdx}`,
-                                    text,
-                                  }))}
-                                />
-                              )}
+                            {renderOptions(item, 'prev')}
                           </td>
                           <td className="py-2.5 pe-3 align-top text-xs text-text-muted">
                             {item.target_category}

@@ -171,6 +171,21 @@ export const quizzesIdMessages = {
   'quiz.payload.optionPreviewLabel': 'Pratinjau opsi {letter}:',
   'quiz.payload.removeOptionAria': 'Hapus opsi {letter}',
   'quiz.payload.addOption': 'Tambah opsi',
+  'quiz.payload.weightsLegend': 'Opsi dan bobot',
+  'quiz.payload.weightsHint':
+    'Peserta memilih satu opsi dan mendapat poin soal × bobot pilihannya ÷ bobot tertinggi.',
+  'quiz.payload.weightLabel': 'Bobot',
+  'quiz.payload.weightAria': 'Bobot opsi {letter}',
+  'quiz.payload.presetDesc': 'Urutkan Turun ({max}→1)',
+  'quiz.payload.presetAsc': 'Urutkan Naik (1→{max})',
+  'quiz.payload.presetHint': 'Mengisi bobot menurut urutan opsi.',
+  'quiz.payload.lockOptionOrder': 'Kunci urutan pilihan (abaikan acak pilihan kuis)',
+  'quiz.payload.lockOptionOrderHint':
+    'Opsi selalu tampil sesuai urutan di atas, misalnya untuk skala sikap.',
+  'quiz.weight.points': '{weight} poin',
+  'quiz.weight.best': 'Bobot tertinggi',
+  'quiz.weight.chosen': 'Dipilih',
+  'quiz.weight.listAria': 'Opsi dan bobotnya',
   'quiz.payload.scoringLabel': 'Cara penilaian',
   'quiz.payload.scoringAllOrNothing': 'Semua atau tidak sama sekali',
   'quiz.payload.scoringPartial': 'Sebagian (benar menambah, salah mengurangi)',
@@ -485,13 +500,13 @@ export const quizzesIdMessages = {
   'quiz.import.formatLegend': 'Format berkas',
   'quiz.import.format.elgo_xml.label': 'ELGO XML / Moodle XML',
   'quiz.import.format.elgo_xml.hint':
-    'Mendukung penuh seluruh 5 tipe soal, poin, tag, pembahasan, rubrik, dan kategori. Kompatibel langsung dengan ekspor Moodle XML (.xml).',
+    'Mendukung penuh seluruh 6 tipe soal (termasuk pilihan ganda berbobot), poin, tag, pembahasan, rubrik, dan kategori. Kompatibel langsung dengan ekspor Moodle XML; pilihan tunggal dengan beberapa fraksi positif menjadi soal berbobot (.xml).',
   'quiz.import.format.gift.label': 'GIFT',
   'quiz.import.format.gift.hint':
-    'Format teks ringkas untuk pilihan ganda, multi-pilih, benar/salah, isian singkat, esai, umpan balik, dan direktif $CATEGORY: (.gift, .txt).',
+    'Format teks ringkas untuk pilihan ganda, pilihan berbobot (~%100%… ~%80%…), multi-pilih, benar/salah, isian singkat, esai, umpan balik, dan direktif $CATEGORY: (.gift, .txt).',
   'quiz.import.format.aiken.label': 'Aiken',
   'quiz.import.format.aiken.hint':
-    'Format teks sederhana khusus soal pilihan ganda tunggal (opsi A.–Z. dan baris ANSWER: X) (.txt).',
+    'Format teks sederhana khusus soal pilihan ganda tunggal (opsi A.–Z. dan baris ANSWER: X), atau berbobot dengan ANSWER: A=5, B=4, … (.txt).',
   'quiz.import.format.blackboard.label': 'Blackboard',
   'quiz.import.format.blackboard.hint':
     'Mendukung teks tab-delimited (MC, MA, TF, SR, FIB, ESS), Blackboard Pool XML, serta paket ZIP Blackboard (.txt, .xml, .dat, .zip).',
@@ -504,6 +519,18 @@ export const quizzesIdMessages = {
   'quiz.import.useFileCategoriesLabel': 'Gunakan kategori dari file bila tersedia',
   'quiz.import.useFileCategoriesHint':
     'Membaca direktif $CATEGORY: (GIFT) atau <question type="category"> (ELGO/Moodle XML) dan membuat kategori baru secara otomatis bila belum ada.',
+  'quiz.import.mcqMappingLegend': 'Pemetaan Pilihan Ganda',
+  'quiz.import.mcqMapping.standard.label': 'Standar (Benar/Salah)',
+  'quiz.import.mcqMapping.standard.hint': 'Pilihan ganda diimpor apa adanya dengan satu jawaban benar.',
+  'quiz.import.mcqMapping.weighted_desc.label': 'Berbobot Menurun (Opsi 1 tertinggi → 1)',
+  'quiz.import.mcqMapping.weighted_desc.hint':
+    'Setiap pilihan ganda menjadi soal berbobot: opsi pertama bernilai N, opsi terakhir 1. Jawaban benar dari berkas diabaikan.',
+  'quiz.import.mcqMapping.weighted_asc.label': 'Berbobot Naik (Opsi 1 = 1 → tertinggi)',
+  'quiz.import.mcqMapping.weighted_asc.hint':
+    'Kebalikannya: opsi pertama bernilai 1, opsi terakhir N. Jawaban benar dari berkas diabaikan.',
+  'quiz.import.mcqMappingNote':
+    'Poin soal yang masih 1 menjadi bobot tertinggi. Soal yang sudah berbobot di berkas tidak diubah.',
+  'quiz.import.weightSummary': 'Bobot: {weights}',
   'quiz.import.fileLabel': 'Berkas bank soal',
   'quiz.import.filePrompt': 'Seret berkas ke sini atau pilih dari perangkat (maks 5 MiB, maks 500 soal).',
   'quiz.import.fileChoose': 'Pilih berkas',
@@ -686,6 +713,8 @@ export const quizzesIdMessages = {
   'quiz.questionsTab.maxScore': 'Nilai maksimal',
   'quiz.questionsTab.maxScoreInvalid': 'Isi nilai di atas 0, misalnya 100.',
   'quiz.questionsTab.totals': '{count} soal · total {points} poin',
+  'quiz.questionsTab.weightedShuffleOff':
+    'Kuis ini berisi soal pilihan ganda berbobot, tetapi acak pilihan nonaktif: opsinya selalu tampil sesuai urutan di Bank Soal.',
   'quiz.questionsTab.repaginate': 'Atur halaman',
   'quiz.questionsTab.selectMany': 'Pilih banyak',
   'quiz.questionsTab.selectAll': 'Pilih semua',

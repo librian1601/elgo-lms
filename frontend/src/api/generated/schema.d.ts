@@ -1745,7 +1745,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a multi-format question bank import (dry-run)
-         * @description Requires `quiz:manage` on the course. Parses and sanitizes the uploaded question file (up to 5 MiB and 500 items) in `aiken`, `blackboard`, `gift`, `elgo_xml` (with Moodle XML compatibility), or `missing_word` format without writing anything to the database.
+         * @description Requires `quiz:manage` on the course. Parses and sanitizes the uploaded question file (up to 5 MiB and 500 items) in `aiken`, `blackboard`, `gift`, `elgo_xml` (with Moodle XML compatibility), or `missing_word` format without writing anything to the database. `mcq_mapping` may turn single-choice questions into `weighted_mcq`.
          */
         post: operations["previewQuestionImport"];
         delete?: never;
@@ -1787,7 +1787,7 @@ export interface paths {
         };
         /**
          * Export course question bank in a selected format
-         * @description Requires `quiz:manage` on the course. Exports questions in `aiken` (single-answer MCQ only; non-MCQ items skipped), `gift`, `elgo_xml`, or print-ready `xhtml` (with optional answer key).
+         * @description Requires `quiz:manage` on the course. Exports questions in `aiken` (single-answer MCQ only; other kinds, `weighted_mcq` included, are skipped and counted in `X-Export-Skipped-Count`), `gift` (weights as percentages of the highest), lossless `elgo_xml`, or print-ready `xhtml` (with optional answer key and weights).
          */
         get: operations["exportQuestions"];
         put?: never;
@@ -5170,7 +5170,7 @@ export interface components {
             submitted_at?: string;
         };
         /** @enum {string} */
-        QuestionKind: "mcq" | "multi_select" | "true_false" | "short_answer" | "essay";
+        QuestionKind: "mcq" | "multi_select" | "true_false" | "short_answer" | "essay" | "weighted_mcq";
         /**
          * @description `all_or_nothing` awards the points only for exactly the correct set. `partial` awards points × (right choices − wrong choices) / correct options, never below 0.
          * @enum {string}
@@ -5181,8 +5181,19 @@ export interface components {
             id: string;
             /** @description Untrusted markdown. Sanitize before rendering. */
             text: string;
+            /**
+             * Format: double
+             * @description Required on every option of a `weighted_mcq` question and refused on any other kind. The chosen option scores points × weight / the highest weight. Only staff, and students once results are shown, receive it.
+             */
+            weight?: number;
         };
-        /** @description The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. Answer keys and rubrics never reach a student during an attempt. */
+        /** @description An option as shown to a quiz taker. It never carries a weight or whether it is correct; those come only in `answer_key`. */
+        AttemptOption: {
+            id: string;
+            /** @description Untrusted markdown. Sanitize before rendering. */
+            text: string;
+        };
+        /** @description The fields depend on the kind, and fields of another kind are refused. `mcq`: `options` (2 to 50) and `correct_option_id`. `multi_select`: `options`, `correct_option_ids` (at least one) and `scoring` (default `all_or_nothing`). `true_false`: `correct_answer`. `short_answer`: `accepted_answers` (1 to 50) and `case_sensitive` (default false); surrounding white space is ignored and inner runs count as one space. `essay`: optional `guidance`, shown to students, and `rubric`, shown to graders only. `weighted_mcq`: `options` (2 to 50), each with a `weight` from 0 to 1000 and at least one above 0, and optional `lock_option_order` (default false) that keeps the authored order when the quiz shuffles options. Answer keys, weights and rubrics never reach a student during an attempt. */
         QuestionPayload: {
             options?: components["schemas"]["QuestionOption"][];
             correct_option_id?: string;
@@ -5197,6 +5208,8 @@ export interface components {
             rubric?: string;
             /** @description Optional rich-text HTML feedback/explanation shown after results are revealed (sanitized server-side). */
             explanation?: string;
+            /** @description `weighted_mcq` only. When true the options keep their authored order even if the quiz shuffles options. */
+            lock_option_order?: boolean;
         };
         QuestionCategory: {
             /** Format: uuid */
@@ -5270,7 +5283,14 @@ export interface components {
              * @default false
              */
             use_file_categories: boolean;
+            mcq_mapping?: components["schemas"]["QuestionImportMcqMapping"];
         };
+        /**
+         * @description How single-choice questions of the file are imported, in every format. `standard` keeps them as `mcq`. `weighted_desc` turns each into a `weighted_mcq` weighted N for the first option down to 1 for the last; `weighted_asc` weights them 1 up to N. A mapped question whose default points are 1 gets N. Other kinds, and questions the file already weights, are left as they are.
+         * @default standard
+         * @enum {string}
+         */
+        QuestionImportMcqMapping: "standard" | "weighted_desc" | "weighted_asc";
         /** @enum {string} */
         QuestionImportPreviewStatus: "valid" | "warning" | "error";
         QuestionImportPreviewItem: {
@@ -5282,8 +5302,10 @@ export interface components {
             error_code?: string;
             /** @description Number of validated bundled images referenced by this question. */
             media_count?: number;
-            /** @description Sanitized option previews for mcq and multi_select items. */
+            /** @description Sanitized option previews for mcq, multi_select and weighted_mcq items. */
             options_preview?: string[];
+            /** @description The weight of each option of a weighted_mcq item, in the order of options_preview. */
+            option_weights?: number[];
             messages: string[];
         };
         QuestionImportPreviewResponse: {
@@ -5310,8 +5332,10 @@ export interface components {
             error_code?: string;
             /** @description Number of imported course media images referenced by this question. */
             media_count?: number;
-            /** @description Sanitized option HTML/text for mcq and multi_select items. */
+            /** @description Sanitized option HTML/text for mcq, multi_select and weighted_mcq items. */
             options_preview?: string[];
+            /** @description The weight of each option of a weighted_mcq item, in the order of options_preview. */
+            option_weights?: number[];
             messages: string[];
         };
         QuestionImportExecuteResponse: {
@@ -5631,13 +5655,13 @@ export interface components {
             /** Format: double */
             points: number;
             /** @description In the order fixed for this attempt. */
-            options?: components["schemas"]["QuestionOption"][];
+            options?: components["schemas"]["AttemptOption"][];
             guidance?: string;
             answer_key?: components["schemas"]["QuestionPayload"];
             /** @description The page the question is shown on. Always sent; attempts started before pages are on page 1. */
             page_number?: number;
         };
-        /** @description By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer. */
+        /** @description By kind: `mcq` and `weighted_mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer. */
         AnswerPayload: {
             option_id?: string;
             option_ids?: string[];

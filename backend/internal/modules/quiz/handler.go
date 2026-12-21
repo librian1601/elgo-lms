@@ -679,12 +679,12 @@ func payloadFrom(p generated.QuestionPayload) Payload {
 		CorrectAnswer: p.CorrectAnswer, AcceptedAnswers: present(p.AcceptedAnswers),
 		CaseSensitive: p.CaseSensitive, Guidance: p.Guidance, Rubric: p.Rubric,
 		Explanation: p.Explanation,
-		Scoring:     (*string)(p.Scoring),
+		Scoring:     (*string)(p.Scoring), LockOptionOrder: p.LockOptionOrder,
 	}
 	if p.Options != nil {
 		payload.Options = make([]Option, len(*p.Options))
 		for i, option := range *p.Options {
-			payload.Options[i] = Option{ID: option.Id, Text: option.Text}
+			payload.Options[i] = Option{ID: option.Id, Text: option.Text, Weight: option.Weight}
 		}
 	}
 	return payload
@@ -696,7 +696,7 @@ func payloadResponse(p Payload) generated.QuestionPayload {
 		CorrectOptionIds: listOf(p.CorrectOptionIDs), Scoring: (*generated.MultiSelectScoring)(p.Scoring),
 		CorrectAnswer: p.CorrectAnswer, AcceptedAnswers: listOf(p.AcceptedAnswers),
 		CaseSensitive: p.CaseSensitive, Guidance: p.Guidance, Rubric: p.Rubric,
-		Explanation: p.Explanation,
+		Explanation: p.Explanation, LockOptionOrder: p.LockOptionOrder,
 	}
 }
 
@@ -721,7 +721,20 @@ func optionsResponse(options []Option) *[]generated.QuestionOption {
 	}
 	converted := make([]generated.QuestionOption, len(options))
 	for i, option := range options {
-		converted[i] = generated.QuestionOption{Id: option.ID, Text: option.Text}
+		converted[i] = generated.QuestionOption{Id: option.ID, Text: option.Text, Weight: option.Weight}
+	}
+	return &converted
+}
+
+// attemptOptionsResponse renders the options a quiz taker sees. The schema has
+// no weight, so an option cannot give its weight away here.
+func attemptOptionsResponse(options []Option) *[]generated.AttemptOption {
+	if options == nil {
+		return nil
+	}
+	converted := make([]generated.AttemptOption, len(options))
+	for i, option := range options {
+		converted[i] = generated.AttemptOption{Id: option.ID, Text: option.Text}
 	}
 	return &converted
 }
@@ -860,7 +873,7 @@ func attemptResponse(view AttemptView) generated.Attempt {
 	for i, question := range view.Questions {
 		converted := generated.AttemptQuestion{
 			QuestionId: question.QuestionID, Kind: generated.QuestionKind(question.Kind),
-			Prompt: question.Prompt, Points: question.Points, Options: optionsResponse(question.Options),
+			Prompt: question.Prompt, Points: question.Points, Options: attemptOptionsResponse(question.Options),
 			Guidance: question.Guidance, PageNumber: intOf(&question.PageNumber),
 		}
 		if question.AnswerKey != nil {

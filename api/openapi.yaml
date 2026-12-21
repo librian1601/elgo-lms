@@ -3971,7 +3971,8 @@ paths:
         Requires `quiz:manage` on the course. Parses and sanitizes the uploaded
         question file (up to 5 MiB and 500 items) in `aiken`, `blackboard`,
         `gift`, `elgo_xml` (with Moodle XML compatibility), or `missing_word`
-        format without writing anything to the database.
+        format without writing anything to the database. `mcq_mapping` may
+        turn single-choice questions into `weighted_mcq`.
       security:
         - bearerAuth: []
       requestBody:
@@ -4057,8 +4058,10 @@ paths:
       summary: Export course question bank in a selected format
       description: >-
         Requires `quiz:manage` on the course. Exports questions in `aiken`
-        (single-answer MCQ only; non-MCQ items skipped), `gift`, `elgo_xml`,
-        or print-ready `xhtml` (with optional answer key).
+        (single-answer MCQ only; other kinds, `weighted_mcq` included, are
+        skipped and counted in `X-Export-Skipped-Count`), `gift` (weights as
+        percentages of the highest), lossless `elgo_xml`, or print-ready
+        `xhtml` (with optional answer key and weights).
       security:
         - bearerAuth: []
       parameters:
@@ -12388,12 +12391,14 @@ components:
         - true_false
         - short_answer
         - essay
+        - weighted_mcq
       x-enum-varnames:
         - QuestionKindMcq
         - QuestionKindMultiSelect
         - QuestionKindTrueFalse
         - QuestionKindShortAnswer
         - QuestionKindEssay
+        - QuestionKindWeightedMcq
 
     MultiSelectScoring:
       type: string
@@ -12426,6 +12431,35 @@ components:
           minLength: 1
           maxLength: 2000
           description: Untrusted markdown. Sanitize before rendering.
+        weight:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1000
+          description: >-
+            Required on every option of a `weighted_mcq` question and refused
+            on any other kind. The chosen option scores points × weight / the
+            highest weight. Only staff, and students once results are shown,
+            receive it.
+
+    AttemptOption:
+      type: object
+      additionalProperties: false
+      description: >-
+        An option as shown to a quiz taker. It never carries a weight or
+        whether it is correct; those come only in `answer_key`.
+      required:
+        - id
+        - text
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_-]+$"
+        text:
+          type: string
+          description: Untrusted markdown. Sanitize before rendering.
 
     QuestionPayload:
       type: object
@@ -12440,8 +12474,12 @@ components:
         (default false); surrounding white space is ignored and inner runs
         count as one space.
         `essay`: optional `guidance`, shown to students, and `rubric`, shown
-        to graders only. Answer keys and rubrics never reach a student during
-        an attempt.
+        to graders only.
+        `weighted_mcq`: `options` (2 to 50), each with a `weight` from 0 to
+        1000 and at least one above 0, and optional `lock_option_order`
+        (default false) that keeps the authored order when the quiz shuffles
+        options. Answer keys, weights and rubrics never reach a student
+        during an attempt.
       properties:
         options:
           type: array
@@ -12479,6 +12517,11 @@ components:
           type: string
           maxLength: 20000
           description: Optional rich-text HTML feedback/explanation shown after results are revealed (sanitized server-side).
+        lock_option_order:
+          type: boolean
+          description: >-
+            `weighted_mcq` only. When true the options keep their authored
+            order even if the quiz shuffles options.
 
     QuestionCategory:
       type: object
@@ -12654,6 +12697,27 @@ components:
           type: boolean
           default: false
           description: When true, categories declared inside GIFT or ELGO/Moodle XML files are resolved or created under the chosen category.
+        mcq_mapping:
+          $ref: "#/components/schemas/QuestionImportMcqMapping"
+
+    QuestionImportMcqMapping:
+      type: string
+      default: standard
+      description: >-
+        How single-choice questions of the file are imported, in every format.
+        `standard` keeps them as `mcq`. `weighted_desc` turns each into a
+        `weighted_mcq` weighted N for the first option down to 1 for the last;
+        `weighted_asc` weights them 1 up to N. A mapped question whose default
+        points are 1 gets N. Other kinds, and questions the file already
+        weights, are left as they are.
+      enum:
+        - standard
+        - weighted_desc
+        - weighted_asc
+      x-enum-varnames:
+        - QuestionImportMcqMappingStandard
+        - QuestionImportMcqMappingWeightedDesc
+        - QuestionImportMcqMappingWeightedAsc
 
     QuestionImportPreviewStatus:
       type: string
@@ -12694,9 +12758,15 @@ components:
           description: Number of validated bundled images referenced by this question.
         options_preview:
           type: array
-          description: Sanitized option previews for mcq and multi_select items.
+          description: Sanitized option previews for mcq, multi_select and weighted_mcq items.
           items:
             type: string
+        option_weights:
+          type: array
+          description: The weight of each option of a weighted_mcq item, in the order of options_preview.
+          items:
+            type: number
+            format: double
         messages:
           type: array
           items:
@@ -12778,9 +12848,15 @@ components:
           description: Number of imported course media images referenced by this question.
         options_preview:
           type: array
-          description: Sanitized option HTML/text for mcq and multi_select items.
+          description: Sanitized option HTML/text for mcq, multi_select and weighted_mcq items.
           items:
             type: string
+        option_weights:
+          type: array
+          description: The weight of each option of a weighted_mcq item, in the order of options_preview.
+          items:
+            type: number
+            format: double
         messages:
           type: array
           items:
@@ -13478,7 +13554,7 @@ components:
           type: array
           description: In the order fixed for this attempt.
           items:
-            $ref: "#/components/schemas/QuestionOption"
+            $ref: "#/components/schemas/AttemptOption"
         guidance:
           type: string
         answer_key:
@@ -13494,7 +13570,7 @@ components:
       type: object
       additionalProperties: false
       description: >-
-        By kind: `mcq` `option_id`; `multi_select` `option_ids`; `true_false`
+        By kind: `mcq` and `weighted_mcq` `option_id`; `multi_select` `option_ids`; `true_false`
         `value`; `short_answer` (at most 500 characters) and `essay` (at most
         50000) `text`. An empty object clears the answer.
       properties:

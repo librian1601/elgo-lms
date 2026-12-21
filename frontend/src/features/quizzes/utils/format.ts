@@ -26,6 +26,7 @@ const QUESTION_KIND_LABELS_ID: Readonly<Record<QuestionKind, string>> = {
   true_false: 'Benar atau salah',
   short_answer: 'Isian singkat',
   essay: 'Esai',
+  weighted_mcq: 'Pilihan ganda berbobot (TKP)',
 }
 
 const QUESTION_KIND_LABELS_EN: Readonly<Record<QuestionKind, string>> = {
@@ -34,6 +35,7 @@ const QUESTION_KIND_LABELS_EN: Readonly<Record<QuestionKind, string>> = {
   true_false: 'True or false',
   short_answer: 'Short answer',
   essay: 'Essay',
+  weighted_mcq: 'Weighted multiple choice',
 }
 
 export const QUESTION_KIND_LABELS = QUESTION_KIND_LABELS_ID
@@ -50,6 +52,7 @@ const QUESTION_KIND_HINTS_ID: Readonly<Record<QuestionKind, string>> = {
   true_false: 'Pernyataan yang benar atau salah.',
   short_answer: 'Jawaban pendek, dicocokkan otomatis.',
   essay: 'Jawaban panjang, dinilai pengajar.',
+  weighted_mcq: 'Setiap opsi punya bobot; skor sesuai bobot pilihan.',
 }
 
 const QUESTION_KIND_HINTS_EN: Readonly<Record<QuestionKind, string>> = {
@@ -58,6 +61,7 @@ const QUESTION_KIND_HINTS_EN: Readonly<Record<QuestionKind, string>> = {
   true_false: 'A statement that is either true or false.',
   short_answer: 'Short text response, automatically matched.',
   essay: 'Long written response, graded by instructor.',
+  weighted_mcq: 'Every option has a weight; the score follows the chosen one.',
 }
 
 export const QUESTION_KIND_HINTS = QUESTION_KIND_HINTS_ID

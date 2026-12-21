@@ -1,7 +1,9 @@
 import type {
+  AttemptOption,
   Question,
   QuestionExportFormat,
   QuestionImportFormat,
+  QuestionImportMcqMapping,
   QuestionImportPreviewResponse,
 } from '../types.ts'
 
@@ -20,6 +22,13 @@ export const QUESTION_EXPORT_FORMATS: readonly QuestionExportFormat[] = [
   'gift',
   'aiken',
   'xhtml',
+]
+
+/** Standard first: it keeps the file's right answers. */
+export const QUESTION_IMPORT_MCQ_MAPPINGS: readonly QuestionImportMcqMapping[] = [
+  'standard',
+  'weighted_desc',
+  'weighted_asc',
 ]
 
 export type QuestionImportFileError = 'empty' | 'too_large' | 'invalid_extension'
@@ -76,6 +85,12 @@ export function formatExampleSnippet(format: QuestionImportFormat): string {
         'B. Jakarta',
         'C. Surabaya',
         'ANSWER: B',
+        '',
+        'Rekan kerja meminta bantuan saat Anda sibuk. Sikap Anda?',
+        'A. Menolak dengan sopan',
+        'B. Membantu setelah tugas selesai',
+        'C. Mengabaikan',
+        'ANSWER: A=3, B=5, C=1',
       ].join('\n')
     case 'blackboard':
       return [
@@ -155,4 +170,27 @@ export function correctOptionIdSet(question: Question): ReadonlySet<string> {
     return new Set(question.payload.correct_option_ids)
   }
   return new Set()
+}
+
+/** One import preview row's options, keyed for display, with their weights when the item is weighted. */
+export function importPreviewOptions(
+  item: {
+    readonly item_number: number
+    readonly options_preview?: readonly string[]
+    readonly option_weights?: readonly number[]
+  },
+  prefix: string,
+): { readonly options: AttemptOption[]; readonly weights?: ReadonlyMap<string, number> } {
+  const options = (item.options_preview ?? []).map((text, index) => ({
+    id: `${prefix}-${item.item_number}-${index}`,
+    text,
+  }))
+  const weights = item.option_weights
+  if (weights === undefined || weights.length !== options.length) {
+    return { options }
+  }
+  return {
+    options,
+    weights: new Map(options.map((option, index) => [option.id, weights[index] ?? 0])),
+  }
 }

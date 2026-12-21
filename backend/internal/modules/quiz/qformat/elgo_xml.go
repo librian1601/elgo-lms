@@ -35,6 +35,7 @@ type xmlAnswer struct {
 	ID       string       `xml:"id,attr"`
 	Fraction string       `xml:"fraction,attr"`
 	Correct  string       `xml:"correct,attr"`
+	Weight   string       `xml:"weight,attr"`
 	Text     string       `xml:"text"`
 	Raw      string       `xml:",chardata"`
 	Feedback xmlTextField `xml:"feedback"`
@@ -72,6 +73,7 @@ type xmlQuestion struct {
 	UseCase         string       `xml:"usecase"`
 	CaseSensitive   string       `xml:"case_sensitive"`
 	CorrectAnswer   string       `xml:"correct_answer"`
+	LockOptionOrder string       `xml:"lock_option_order"`
 	GeneralFeedback xmlTextField `xml:"generalfeedback"`
 	Explanation     xmlTextField `xml:"explanation"`
 	Guidance        xmlTextField `xml:"guidance"`
@@ -158,6 +160,19 @@ func convertXMLQuestion(itemNo int, qType string, q xmlQuestion, category string
 			return errorItem(itemNo, qType, rawPrompt, category, ErrCodeInvalidQuestion, "question prompt is blank")
 		}
 		return convertXMLChoice(itemNo, qType, q, prompt, warnings, explanation, points, tags, category)
+
+	case KindWeightedMCQ:
+		if sanitize.IsBlank(prompt) {
+			return errorItem(itemNo, KindWeightedMCQ, rawPrompt, category, ErrCodeInvalidQuestion, "question prompt is blank")
+		}
+		return convertXMLWeighted(itemNo, q, Question{
+			Kind:          KindWeightedMCQ,
+			Prompt:        prompt,
+			Explanation:   explanation,
+			DefaultPoints: points,
+			Tags:          tags,
+			CategoryPath:  category,
+		}, warnings)
 
 	case KindTrueFalse, "truefalse":
 		if sanitize.IsBlank(prompt) {
@@ -292,6 +307,7 @@ func convertXMLChoice(
 	}
 	var (
 		options     []Option
+		percents    []float64
 		correctIDs  []string
 		hasNegative bool
 	)
@@ -307,6 +323,11 @@ func convertXMLChoice(
 		}
 		options = append(options, Option{ID: id, Text: txt})
 		frac, err := strconv.ParseFloat(strings.TrimSpace(a.Fraction), 64)
+		if err != nil {
+			percents = append(percents, 0)
+		} else {
+			percents = append(percents, frac)
+		}
 		isRight := strings.EqualFold(strings.TrimSpace(a.Correct), "true") ||
 			strings.TrimSpace(a.Correct) == "1" ||
 			(err == nil && frac > 0)
@@ -323,6 +344,25 @@ func convertXMLChoice(
 				}
 			}
 		}
+	}
+
+	// A Moodle single-answer multichoice where several answers earn credit is
+	// a weighted single choice: each weighs its fraction of the points.
+	single := strings.EqualFold(strings.TrimSpace(q.Single), "true") || strings.TrimSpace(q.Single) == "1"
+	if single && qType != KindMultiSelect && countPositive(percents) >= 2 {
+		weighted := make([]Option, len(options))
+		for i, option := range options {
+			weighted[i] = Option{ID: option.ID, Text: option.Text, Weight: floatPtr(weightFromPercent(percents[i], points))}
+		}
+		return finalizeItem(itemNo, Question{
+			Kind:          KindWeightedMCQ,
+			Prompt:        prompt,
+			Options:       weighted,
+			Explanation:   explanation,
+			DefaultPoints: points,
+			Tags:          tags,
+			CategoryPath:  category,
+		}, warnings)
 	}
 
 	isMulti := qType == KindMultiSelect ||
@@ -378,6 +418,60 @@ func convertXMLChoice(
 		Tags:            tags,
 		CategoryPath:    category,
 	}, warnings)
+}
+
+func countPositive(values []float64) int {
+	n := 0
+	for _, v := range values {
+		if v > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+// convertXMLWeighted reads a native <question type="weighted_mcq">: every
+// option carries a weight attribute, and <lock_option_order> is optional.
+func convertXMLWeighted(itemNo int, q xmlQuestion, base Question, warnings []string) ParsedItem {
+	fail := func(msg string) ParsedItem {
+		return errorItem(itemNo, KindWeightedMCQ, base.Prompt, base.CategoryPath, ErrCodeInvalidQuestion, msg)
+	}
+	rawChoices := q.Options
+	if len(rawChoices) == 0 {
+		rawChoices = q.Answers
+	}
+	var options []Option
+	for _, a := range rawChoices {
+		txt, w := cleanOptionText(a.textValue())
+		warnings = append(warnings, w...)
+		if txt == "" {
+			continue
+		}
+		id := strings.TrimSpace(a.ID)
+		if id == "" {
+			id = fmt.Sprintf("o%d", len(options)+1)
+		}
+		weight, err := strconv.ParseFloat(strings.TrimSpace(a.Weight), 64)
+		if err != nil {
+			return fail(fmt.Sprintf("option %s needs a numeric weight attribute", id))
+		}
+		options = append(options, Option{ID: id, Text: txt, Weight: floatPtr(weight)})
+	}
+	if len(options) < 2 {
+		return fail("weighted question needs at least 2 options")
+	}
+	if maxOptionWeight(options) <= 0 {
+		return fail("weighted question needs at least one weight above 0")
+	}
+	if lock := strings.TrimSpace(q.LockOptionOrder); lock != "" {
+		parsed, ok := parseBoolAnswer(lock)
+		if !ok {
+			return fail("lock_option_order must be true or false")
+		}
+		base.LockOptionOrder = boolPtr(parsed)
+	}
+	base.Options = options
+	return finalizeItem(itemNo, base, warnings)
 }
 
 // MarshalElgoXML formats questions into the native <elgoquiz version="1"> XML.
@@ -460,6 +554,24 @@ func marshalElgoXML(questions []ExportQuestion) []byte {
 				} else {
 					buf.WriteString(`" correct="false">`)
 				}
+				writeXMLEscaped(&buf, opt.Text)
+				buf.WriteString("</option>\n")
+			}
+			buf.WriteString("    </options>\n")
+
+		case KindWeightedMCQ:
+			lock := "false"
+			if q.LockOptionOrder != nil && *q.LockOptionOrder {
+				lock = "true"
+			}
+			buf.WriteString("    <lock_option_order>" + lock + "</lock_option_order>\n")
+			buf.WriteString("    <options>\n")
+			for _, opt := range q.Options {
+				buf.WriteString(`      <option id="`)
+				writeXMLEscaped(&buf, opt.ID)
+				buf.WriteString(`" weight="`)
+				buf.WriteString(formatWeight(optionWeightOf(opt)))
+				buf.WriteString(`">`)
 				writeXMLEscaped(&buf, opt.Text)
 				buf.WriteString("</option>\n")
 			}
