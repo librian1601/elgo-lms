@@ -13,6 +13,11 @@ const (
 	EventUserCreated  = "iam.user_created"
 	EventRoleAssigned = "iam.role_assigned"
 	EventRoleRevoked  = "iam.role_revoked"
+
+	EventEmailVerified         = "iam.email_verified"
+	EventRegistrationApproved  = "iam.registration_approved"
+	EventRegistrationRejected  = "iam.registration_rejected"
+	EventVerificationRequested = "iam.verification_requested"
 )
 
 // UserCreated is published after an account was created. ActorID is nil for
@@ -51,3 +56,42 @@ type RoleRevoked struct{ RoleChange }
 
 // EventName implements eventbus.Event.
 func (RoleRevoked) EventName() string { return EventRoleRevoked }
+
+// EmailVerified is published after the owner of an address confirmed it. The
+// account can sign in unless ApprovalStatus is still pending.
+type EmailVerified struct {
+	UserID         uuid.UUID
+	ApprovalStatus string
+	OccurredAt     time.Time
+}
+
+// EventName implements eventbus.Event.
+func (EmailVerified) EventName() string { return EventEmailVerified }
+
+// RegistrationDecision describes what an administrator decided about a
+// registration.
+type RegistrationDecision struct {
+	UserID     uuid.UUID
+	ActorID    uuid.UUID
+	OccurredAt time.Time
+}
+
+// RegistrationApproved is published after a registration was approved.
+type RegistrationApproved struct{ RegistrationDecision }
+
+// EventName implements eventbus.Event.
+func (RegistrationApproved) EventName() string { return EventRegistrationApproved }
+
+// RegistrationRejected is published after a registration was rejected.
+type RegistrationRejected struct{ RegistrationDecision }
+
+// EventName implements eventbus.Event.
+func (RegistrationRejected) EventName() string { return EventRegistrationRejected }
+
+// VerificationRequested is published whenever someone asks for another
+// verification email, whether or not Email belongs to an account. It changes
+// nothing itself: Service.SendRequestedVerification handles it.
+type VerificationRequested struct{ Email string }
+
+// EventName implements eventbus.Event.
+func (VerificationRequested) EventName() string { return EventVerificationRequested }

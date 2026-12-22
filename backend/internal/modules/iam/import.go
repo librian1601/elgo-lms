@@ -961,6 +961,7 @@ func (s *Service) commitImportBatches(ctx context.Context, actorID uuid.UUID, it
 
 func (s *Service) commitImportBatch(ctx context.Context, actorID uuid.UUID, batch []preparedImportUser, result *ImportResult) error {
 	users := make([]User, len(batch))
+	verifiedAt := s.now().UTC()
 	for i, item := range batch {
 		users[i] = User{
 			ID:                  item.userID,
@@ -973,6 +974,8 @@ func (s *Service) commitImportBatch(ctx context.Context, actorID uuid.UUID, batc
 			Suspended:           false,
 			ForcePasswordChange: item.row.generatePassword,
 			EmailVisibility:     EmailVisibleToCourseParticipants,
+			EmailVerifiedAt:     &verifiedAt,
+			ApprovalStatus:      ApprovalApproved,
 		}
 	}
 

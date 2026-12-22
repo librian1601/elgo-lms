@@ -1,10 +1,12 @@
 -- Queries owned by modules/iam: users, user_profiles, interest_tags,
--- user_interests, refresh_tokens, roles, capabilities, role_capabilities and
--- role_assignments.
+-- user_interests, refresh_tokens, email_verification_tokens, roles,
+-- capabilities, role_capabilities, role_assignments, smtp_settings and
+-- auth_settings.
 
 -- name: GetUserByID :one
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 FROM users
 WHERE id = @id AND deleted_at IS NULL;
@@ -15,6 +17,7 @@ WHERE id = @id AND deleted_at IS NULL;
 -- account never does, even when a later account took its username or email.
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 FROM users
 WHERE (LOWER(email) = LOWER(@login::text) OR LOWER(username) = LOWER(@login::text))
@@ -24,6 +27,7 @@ WHERE (LOWER(email) = LOWER(@login::text) OR LOWER(username) = LOWER(@login::tex
 -- Serializes every change to a user's sessions until the transaction ends.
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 FROM users
 WHERE id = @id AND deleted_at IS NULL
@@ -32,6 +36,7 @@ FOR NO KEY UPDATE;
 -- name: ListUsers :many
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 FROM users
 WHERE deleted_at IS NULL
@@ -41,6 +46,7 @@ WHERE deleted_at IS NULL
       OR username ILIKE @search_pattern::text
       OR full_name ILIKE @search_pattern::text
   )
+  AND (@approval_status::text = '' OR approval_status = @approval_status::text)
 ORDER BY created_at DESC, id DESC
 LIMIT @page_limit OFFSET @page_offset;
 
@@ -53,20 +59,29 @@ WHERE deleted_at IS NULL
       OR email ILIKE @search_pattern::text
       OR username ILIKE @search_pattern::text
       OR full_name ILIKE @search_pattern::text
-  );
+  )
+  AND (@approval_status::text = '' OR approval_status = @approval_status::text);
+
+-- name: CountPendingApprovals :one
+SELECT COUNT(*)
+FROM users
+WHERE deleted_at IS NULL AND approval_status = 'pending';
 
 -- name: CreateUser :one
 -- full_name and is_active are derived by the database.
 INSERT INTO users (
     id, email, username, first_name, last_name, password_hash, auth_method,
-    suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description
+    suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+    email_verified_at, approval_status
 )
 VALUES (
     @id, @email, @username, @first_name, @last_name, @password_hash, @auth_method,
-    @suspended, @force_password_change, @email_visibility, @avatar_storage_key, @avatar_description
+    @suspended, @force_password_change, @email_visibility, @avatar_storage_key, @avatar_description,
+    @email_verified_at, @approval_status
 )
 RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at;
 
 -- name: UpdateUser :one
@@ -85,7 +100,53 @@ SET email = @email,
 WHERE id = @id AND deleted_at IS NULL
 RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at;
+
+-- name: MarkUserEmailVerified :one
+UPDATE users
+SET email_verified_at = COALESCE(email_verified_at, @verified_at::timestamptz), updated_at = NOW()
+WHERE id = @id AND deleted_at IS NULL
+RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
+       created_at, updated_at;
+
+-- name: SetUserApproval :one
+UPDATE users
+SET approval_status = @approval_status,
+    approved_by = @approved_by,
+    approved_at = @approved_at,
+    rejection_reason = @rejection_reason,
+    updated_at = NOW()
+WHERE id = @id AND deleted_at IS NULL
+RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
+       created_at, updated_at;
+
+-- name: DeleteUnverifiedUser :execrows
+-- Takes back a registration whose verification email could not be sent, so that
+-- its username and email are free for another try.
+DELETE FROM users
+WHERE id = @id AND email_verified_at IS NULL AND auth_method = 'email';
+
+-- name: CreateEmailVerificationToken :exec
+INSERT INTO email_verification_tokens (id, user_id, token_hash, expires_at)
+VALUES (@id, @user_id, @token_hash, @expires_at);
+
+-- name: UseEmailVerificationToken :one
+-- Checks and spends the token in one statement: of two requests with the same
+-- token, the second waits for the first and then matches no row.
+UPDATE email_verification_tokens
+SET used_at = @now::timestamptz
+WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > @now::timestamptz
+RETURNING user_id;
+
+-- name: CancelEmailVerificationTokens :exec
+UPDATE email_verification_tokens
+SET used_at = NOW()
+WHERE user_id = @user_id AND used_at IS NULL;
 
 -- name: AvatarInUse :one
 -- Whether a picture belongs to an account that is not deleted.
@@ -116,6 +177,8 @@ FROM refresh_tokens rt
 JOIN users u ON u.id = rt.user_id
     AND NOT u.suspended
     AND u.auth_method <> 'nologin'
+    AND u.approval_status = 'approved'
+    AND u.email_verified_at IS NOT NULL
     AND u.deleted_at IS NULL
 WHERE rt.family_id = @family_id
   AND rt.user_id = @user_id
@@ -197,6 +260,7 @@ WHERE id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
 
 -- name: SearchActiveUserSummaries :many
 -- Searches active (non-suspended, non-deleted) accounts outside exclude_ids.
+-- Registrations that are not verified and approved yet are not offered.
 -- When see_all_emails is false, email matching is restricted to accounts that
 -- opted into public email visibility ('everyone') or the viewer's own account,
 -- preventing email-enumeration probing.
@@ -204,6 +268,8 @@ SELECT id, email, username, full_name, is_active, email_visibility, avatar_stora
 FROM users
 WHERE deleted_at IS NULL
   AND NOT suspended
+  AND approval_status = 'approved'
+  AND email_verified_at IS NOT NULL
   AND NOT (id = ANY(@exclude_ids::uuid[]))
   AND (
       username ILIKE @search_pattern::text
@@ -221,6 +287,8 @@ SELECT COUNT(*)
 FROM users
 WHERE deleted_at IS NULL
   AND NOT suspended
+  AND approval_status = 'approved'
+  AND email_verified_at IS NOT NULL
   AND NOT (id = ANY(@exclude_ids::uuid[]))
   AND (
       username ILIKE @search_pattern::text
@@ -387,10 +455,11 @@ WHERE LOWER(email) = ANY(@emails_lower::text[]) AND deleted_at IS NULL;
 -- name: BulkCreateUsers :many
 -- Inserts a batch of imported users in one round trip. ON CONFLICT DO NOTHING
 -- skips any row that raced against a concurrent create on username or email,
--- returning only the IDs that were actually inserted.
+-- returning only the IDs that were actually inserted. The administrator vouches
+-- for the addresses; approval_status defaults to approved.
 INSERT INTO users (
     id, email, username, first_name, last_name, password_hash,
-    auth_method, suspended, force_password_change, email_visibility
+    auth_method, suspended, force_password_change, email_visibility, email_verified_at
 )
 SELECT
     unnest(@ids::uuid[]),
@@ -402,7 +471,8 @@ SELECT
     'manual',
     FALSE,
     unnest(@force_password_changes::boolean[]),
-    'course_participants'
+    'course_participants',
+    NOW()
 ON CONFLICT DO NOTHING
 RETURNING id;
 
@@ -499,3 +569,44 @@ WHERE id = @id AND deleted_at IS NOT NULL;
 SELECT id, avatar_storage_key::text AS storage_key
 FROM users
 WHERE id = ANY(@ids::uuid[]) AND avatar_storage_key IS NOT NULL;
+
+-- Settings --------------------------------------------------------------------
+-- One row each, made by migration 00031.
+
+-- name: GetSMTPSettings :one
+SELECT enabled, host, port, encryption, username, password_encrypted, from_name, from_address, updated_at
+FROM smtp_settings
+WHERE id = 1;
+
+-- name: LockSMTPSettings :one
+SELECT enabled, host, port, encryption, username, password_encrypted, from_name, from_address, updated_at
+FROM smtp_settings
+WHERE id = 1
+FOR UPDATE;
+
+-- name: UpdateSMTPSettings :one
+UPDATE smtp_settings
+SET enabled = @enabled,
+    host = @host,
+    port = @port,
+    encryption = @encryption,
+    username = @username,
+    password_encrypted = @password_encrypted,
+    from_name = @from_name,
+    from_address = @from_address,
+    updated_at = NOW()
+WHERE id = 1
+RETURNING enabled, host, port, encryption, username, password_encrypted, from_name, from_address, updated_at;
+
+-- name: GetAuthSettings :one
+SELECT registration_mode, allowed_email_domains, updated_at
+FROM auth_settings
+WHERE id = 1;
+
+-- name: UpdateAuthSettings :one
+UPDATE auth_settings
+SET registration_mode = @registration_mode,
+    allowed_email_domains = @allowed_email_domains::text[],
+    updated_at = NOW()
+WHERE id = 1
+RETURNING registration_mode, allowed_email_domains, updated_at;

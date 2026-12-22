@@ -39,6 +39,8 @@ var (
 	emptyHTML = regexp.MustCompile(`^(?:\s|<p>(?:\s|<br\s*/?>)*</p>)*$`)
 )
 
+const errAuthMethod = "must be manual, email or nologin; other methods are not configured"
+
 // validText reports whether PostgreSQL can store s.
 func validText(s string) bool {
 	return s != "" && utf8.ValidString(s) && !strings.ContainsRune(s, 0)
@@ -99,10 +101,10 @@ func (f fieldErrors) authMethod(method string) string {
 	switch method {
 	case "":
 		return AuthManual
-	case AuthManual, AuthNoLogin:
+	case AuthManual, AuthNoLogin, AuthEmail:
 		return method
 	default:
-		f.add("auth_method", "must be manual or nologin; other methods are not configured")
+		f.add("auth_method", errAuthMethod)
 		return method
 	}
 }

@@ -28,7 +28,7 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.authWebservice': 'Web services authentication',
   'userForm.notConfigured': '{method} (not configured)',
   'userForm.authHint':
-    'Other methods are not configured on this server. “No login” keeps the account from signing in at all.',
+    'Manual and self-registration accounts sign in with a password. “No login” keeps the account from signing in at all.',
   'userForm.cannotChangeOwnAuth': 'You cannot change how your own account signs in.',
   'userForm.suspended': 'Suspended account',
   'userForm.suspendedHint':
@@ -38,7 +38,7 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.generatePasswordHint':
     'The password is shown once after the account is created, and the user must change it on first sign-in.',
   'userForm.notifyUser': 'Email the password to the user',
-  'userForm.notifyUserHint': 'Email delivery (SMTP) is not active yet, so no email is sent.',
+  'userForm.notifyUserHint': 'Sending passwords by email is not supported yet, so no email is sent.',
   'userForm.password': 'Password',
   'userForm.newPassword': 'New password',
   'userForm.passwordNotNeeded': 'An account with no login needs no password.',
@@ -90,7 +90,7 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.copied': 'Copied',
   'userForm.copyFailed': 'Could not copy automatically. Select the text above and copy it.',
   'userForm.smtpInactive':
-    'No email was sent because email delivery (SMTP) is not active. Give this password to the user through a secure channel.',
+    'No email was sent because sending passwords by email is not supported yet. Give this password to the user through a secure channel.',
   'userForm.done': 'Done',
   'userForm.firstNamePhonetic': 'First name (phonetic)',
   'userForm.lastNamePhonetic': 'Last name (phonetic)',

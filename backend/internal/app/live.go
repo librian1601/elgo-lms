@@ -36,10 +36,12 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/mailer"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/secretbox"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
@@ -381,6 +383,17 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Logger:     logger,
 	})
 	iamService.SetLocaleValidator(siteService)
+	secrets, err := secretbox.New(cfg.JWTSecret)
+	if err != nil {
+		return nil, err
+	}
+	iamService.SetMail(iam.Mail{
+		Box:            secrets,
+		NewSender:      func(c mailer.Config) mailer.Sender { return mailer.NewSMTPSender(c) },
+		Site:           api.NewMailSite(themeService, siteService),
+		FrontendOrigin: cfg.FrontendOrigin,
+	})
+	iamService.Subscribe(bus)
 	courseService.SetLocaleValidator(siteService)
 
 	workerEngine := worker.New(worker.NewRepository(pool), redisClient, logger, worker.Options{

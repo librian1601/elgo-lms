@@ -115,8 +115,12 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// 196 before the 5 protected operations of quiz sub-tests: create, update,
 	// delete and reorder them, and export the attempts as CSV.
 	// 201 before the 1 protected operation of the question bank: bulk delete.
-	if protected != 202 {
-		t.Errorf("protected routes = %d, want 202", protected)
+	// 202 before the 7 protected operations of SMTP and self-registration: read,
+	// change and test the SMTP settings, read and change the registration
+	// settings, and approve and reject a registration (the 4 of /api/v1/auth are
+	// public).
+	if protected != 209 {
+		t.Errorf("protected routes = %d, want 209", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

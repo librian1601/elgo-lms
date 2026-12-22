@@ -59,6 +59,8 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/auth/login", echo)
 	limited.Post("/api/v1/courses/{id}/enrol", echo)
 	limited.Post("/api/v1/auth/refresh", echo)
+	limited.Post("/api/v1/auth/register", echo)
+	limited.Post("/api/v1/auth/resend-verification", echo)
 	limited.Get("/api/v1/courses/{courseId}/enrolments/candidates", echo)
 	limited.Get("/api/v1/cohorts/{id}/candidates", echo)
 	limited.Post("/api/v1/forums/{id}/threads", echo)
@@ -308,5 +310,65 @@ func TestRateLimitAttendanceSelfMark(t *testing.T) {
 	otherSessionPath := "/api/v1/attendance/sessions/" + uuid.NewString() + "/self-mark"
 	if rec := post(t, handler, otherSessionPath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
 		t.Fatalf("other session self-mark = %d", rec.Code)
+	}
+}
+
+func TestRateLimitRegistration(t *testing.T) {
+	t.Parallel()
+	limits, counter := testLimits(4, 0)
+	handler := limitedRouter(limits, uuid.New())
+	const register, resend = "/api/v1/auth/register", "/api/v1/auth/resend-verification"
+
+	// Per address, whatever is registered.
+	for i := range 5 {
+		body := `{"username":"user` + strings.Repeat("x", i) + `"}`
+		want := http.StatusOK
+		if i == 4 {
+			want = http.StatusTooManyRequests
+		}
+		if rec := post(t, handler, register, "192.0.2.1:1000", body); rec.Code != want {
+			t.Errorf("registration %d = %d, want %d", i+1, rec.Code, want)
+		}
+	}
+	if rec := post(t, handler, register, "192.0.2.2:1000", "{}"); rec.Code != http.StatusOK {
+		t.Errorf("another address = %d, want 200", rec.Code)
+	}
+
+	// Per recipient from any address, and the handler still gets the body.
+	const body = `{"email":"a@example.test"}`
+	for i := range resendsPerAddress {
+		address := "198.51.100." + string(rune('1'+i)) + ":1000"
+		if rec := post(t, handler, resend, address, body); rec.Code != http.StatusOK || rec.Body.String() != body {
+			t.Errorf("resend %d = %d %q", i+1, rec.Code, rec.Body)
+		}
+	}
+	if rec := post(t, handler, resend, "198.51.100.9:1000", `{"email":" A@Example.TEST"}`); rec.Code != http.StatusTooManyRequests {
+		t.Errorf("resend past the limit = %d, want 429", rec.Code)
+	}
+	// Per address, half as many as registrations.
+	for i, want := range []int{http.StatusOK, http.StatusOK, http.StatusTooManyRequests} {
+		other := `{"email":"` + strings.Repeat("b", i+1) + `@example.test"}`
+		if rec := post(t, handler, resend, "203.0.113.1:1000", other); rec.Code != want {
+			t.Errorf("resend %d from one address = %d, want %d", i+1, rec.Code, want)
+		}
+	}
+	for key := range counter.counts {
+		if strings.Contains(key, "example.test") || strings.Contains(key, "192.0.2") {
+			t.Errorf("counter %q shows who it counts", key)
+		}
+	}
+
+	// Turned off with the limit of logins.
+	off, counter := testLimits(0, 0)
+	handler = limitedRouter(off, uuid.New())
+	for range 10 {
+		for _, path := range []string{register, resend} {
+			if rec := post(t, handler, path, "192.0.2.1:1000", body); rec.Code != http.StatusOK {
+				t.Fatalf("%s = %d without limits", path, rec.Code)
+			}
+		}
+	}
+	if len(counter.counts) != 0 {
+		t.Errorf("counted %v without limits", counter.counts)
 	}
 }

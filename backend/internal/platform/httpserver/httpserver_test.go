@@ -134,6 +134,8 @@ func TestResponseErrorHandler(t *testing.T) {
 		{apperr.ErrRateLimited, http.StatusTooManyRequests, "rate_limited"},
 		{apperr.Unauthorized("account_suspended", "suspended"), http.StatusUnauthorized, "account_suspended"},
 		{apperr.Forbidden("password_change_required", "change it"), http.StatusForbidden, "password_change_required"},
+		{apperr.ErrUnavailable, http.StatusServiceUnavailable, "unavailable"},
+		{apperr.Unavailable("smtp_not_configured", "no mail server"), http.StatusServiceUnavailable, "smtp_not_configured"},
 		{errors.New("pq: relation users does not exist"), http.StatusInternalServerError, "internal"},
 	}
 

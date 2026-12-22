@@ -26,7 +26,7 @@ export const accountsIdMessages = {
   'userForm.authWebservice': 'Autentikasi layanan web',
   'userForm.notConfigured': '{method} (belum dikonfigurasi)',
   'userForm.authHint':
-    'Metode lain belum dikonfigurasi di server ini. “Tanpa login” mencegah akun masuk sama sekali.',
+    'Akun manual dan pendaftaran mandiri masuk dengan kata sandi. “Tanpa login” mencegah akun masuk sama sekali.',
   'userForm.cannotChangeOwnAuth': 'Anda tidak dapat mengubah metode masuk akun sendiri.',
   'userForm.suspended': 'Akun ditangguhkan',
   'userForm.suspendedHint':
@@ -37,7 +37,7 @@ export const accountsIdMessages = {
     'Kata sandi ditampilkan satu kali setelah akun dibuat, dan pengguna wajib menggantinya saat pertama masuk.',
   'userForm.notifyUser': 'Kirim kata sandi ke pengguna lewat email',
   'userForm.notifyUserHint':
-    'Pengiriman email (SMTP) belum aktif, jadi belum ada email yang terkirim.',
+    'Mengirim kata sandi lewat email belum didukung, jadi email tidak akan terkirim.',
   'userForm.password': 'Kata sandi',
   'userForm.newPassword': 'Kata sandi baru',
   'userForm.passwordNotNeeded': 'Akun tanpa login tidak memerlukan kata sandi.',
@@ -91,7 +91,7 @@ export const accountsIdMessages = {
   'userForm.copied': 'Tersalin',
   'userForm.copyFailed': 'Gagal menyalin otomatis. Pilih teks di atas lalu salin secara manual.',
   'userForm.smtpInactive':
-    'Belum ada email yang dikirim karena pengiriman email (SMTP) belum aktif. Sampaikan kata sandi ini kepada pengguna melalui jalur yang aman.',
+    'Tidak ada email yang dikirim karena mengirim kata sandi lewat email belum didukung. Sampaikan kata sandi ini kepada pengguna melalui jalur yang aman.',
   'userForm.done': 'Selesai',
   'userForm.firstNamePhonetic': 'Nama depan (fonetik)',
   'userForm.lastNamePhonetic': 'Nama belakang (fonetik)',

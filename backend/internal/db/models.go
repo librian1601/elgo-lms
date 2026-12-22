@@ -185,6 +185,14 @@ type AttendanceSession struct {
 	DeletedAt     *time.Time `json:"deleted_at"`
 }
 
+type AuthSetting struct {
+	ID                  int16     `json:"id"`
+	RegistrationMode    string    `json:"registration_mode"`
+	AllowedEmailDomains []string  `json:"allowed_email_domains"`
+	Metadata            []byte    `json:"metadata"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
 type BackgroundJob struct {
 	ID           uuid.UUID  `json:"id"`
 	JobType      string     `json:"job_type"`
@@ -367,6 +375,15 @@ type CourseTagAssignment struct {
 	TagID     uuid.UUID `json:"tag_id"`
 	Position  int16     `json:"position"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type EmailVerificationToken struct {
+	ID        uuid.UUID  `json:"id"`
+	UserID    uuid.UUID  `json:"user_id"`
+	TokenHash string     `json:"token_hash"`
+	ExpiresAt time.Time  `json:"expires_at"`
+	UsedAt    *time.Time `json:"used_at"`
+	CreatedAt time.Time  `json:"created_at"`
 }
 
 type Enrollment struct {
@@ -696,6 +713,20 @@ type RoleCapability struct {
 	CapabilityID uuid.UUID `json:"capability_id"`
 }
 
+type SmtpSetting struct {
+	ID                int16     `json:"id"`
+	Enabled           bool      `json:"enabled"`
+	Host              string    `json:"host"`
+	Port              int32     `json:"port"`
+	Encryption        string    `json:"encryption"`
+	Username          string    `json:"username"`
+	PasswordEncrypted []byte    `json:"password_encrypted"`
+	FromName          string    `json:"from_name"`
+	FromAddress       string    `json:"from_address"`
+	Metadata          []byte    `json:"metadata"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
 type TrashSetting struct {
 	ID                 bool       `json:"id"`
 	TrashRetentionDays int32      `json:"trash_retention_days"`
@@ -724,6 +755,11 @@ type User struct {
 	AvatarDescription   *string    `json:"avatar_description"`
 	FullName            string     `json:"full_name"`
 	IsActive            bool       `json:"is_active"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
+	ApprovedBy          *uuid.UUID `json:"approved_by"`
+	ApprovedAt          *time.Time `json:"approved_at"`
+	RejectionReason     string     `json:"rejection_reason"`
 }
 
 type UserInterest struct {

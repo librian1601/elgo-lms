@@ -3,6 +3,7 @@ import {
   FolderKanban,
   FolderTree,
   Globe,
+  Mail,
   Megaphone,
   Palette,
   Server,
@@ -10,6 +11,7 @@ import {
   SwatchBook,
   Trash2,
   UserCog,
+  UserPlus,
   Users,
   UsersRound,
 } from 'lucide-react'
@@ -21,8 +23,10 @@ import { CATEGORIES_ROUTE } from '../../courses/utils/routes.ts'
 import { USERS_ROUTE } from '../../iam/utils/routes.ts'
 import { ADMIN_PORTAL_ROUTE } from '../../portal/utils/routes.ts'
 import {
+  AUTH_SETTINGS_ROUTE,
   GENERAL_LANGUAGE_ROUTE,
   LANGUAGES_ROUTE,
+  SMTP_ROUTE,
   SYSTEM_STATUS_ROUTE,
   THEME_ROUTE,
   TRASH_ROUTE,
@@ -97,6 +101,14 @@ export const ADMIN_NAV: readonly AdminNavSection[] = [
         icon: Megaphone,
         anyOf: ['system:manage'],
       },
+      {
+        id: 'smtp',
+        path: SMTP_ROUTE,
+        labelKey: 'admin.navSmtp',
+        descriptionKey: 'admin.page.smtp.description',
+        icon: Mail,
+        anyOf: ['system:manage'],
+      },
     ],
   },
   {
@@ -138,6 +150,14 @@ export const ADMIN_NAV: readonly AdminNavSection[] = [
         descriptionKey: 'admin.page.cohorts.description',
         icon: UsersRound,
         anyOf: ['cohort:view', 'cohort:manage'],
+      },
+      {
+        id: 'auth',
+        path: AUTH_SETTINGS_ROUTE,
+        labelKey: 'admin.navAuth',
+        descriptionKey: 'admin.page.auth.description',
+        icon: UserPlus,
+        anyOf: ['system:manage'],
       },
     ],
   },

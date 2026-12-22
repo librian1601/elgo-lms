@@ -10,6 +10,7 @@ import {
   isRoleAssignment,
   isRoleList,
   isSessionResponse,
+  isUserApprovalResponse,
   isUserDetail,
   isUserList,
 } from '../../api/types.ts'
@@ -18,6 +19,7 @@ import {
   isUserImportPreviewResponse,
 } from './utils/csvImport.ts'
 import type {
+  ApprovalStatus,
   AssignRoleRequest,
   AvatarUploadResponse,
   ChangePasswordRequest,
@@ -30,6 +32,7 @@ import type {
   SessionResponse,
   UpdateAccountProfileRequest,
   UpdateUserRequest,
+  UserApprovalResponse,
   UserDetail,
   UserImportExecuteResponse,
   UserImportPreviewResponse,
@@ -38,6 +41,7 @@ import type {
 
 export interface ListUsersParams {
   readonly search?: string
+  readonly approvalStatus?: ApprovalStatus
   readonly limit: number
   readonly offset: number
 }
@@ -61,6 +65,9 @@ export async function listUsersApi(
   const trimmedSearch = params.search?.trim()
   if (trimmedSearch !== undefined && trimmedSearch.length > 0) {
     searchParams.set('search', trimmedSearch)
+  }
+  if (params.approvalStatus !== undefined) {
+    searchParams.set('approval_status', params.approvalStatus)
   }
 
   return apiRequest<UserList>(`/api/v1/users?${searchParams.toString()}`, {
@@ -106,6 +113,28 @@ export async function deleteUserApi(id: string): Promise<void> {
     auth: true,
     acceptedStatuses: [204],
     validate: isEmptyPayload,
+  })
+}
+
+/** With `verifyEmail` the administrator also vouches for an unconfirmed address. */
+export async function approveUserApi(
+  id: string,
+  verifyEmail: boolean,
+): Promise<UserApprovalResponse> {
+  return apiRequest<UserApprovalResponse>(`/api/v1/users/${encodeURIComponent(id)}/approve`, {
+    method: 'POST',
+    auth: true,
+    jsonBody: { verify_email: verifyEmail },
+    validate: isUserApprovalResponse,
+  })
+}
+
+export async function rejectUserApi(id: string, reason: string): Promise<UserApprovalResponse> {
+  return apiRequest<UserApprovalResponse>(`/api/v1/users/${encodeURIComponent(id)}/reject`, {
+    method: 'POST',
+    auth: true,
+    jsonBody: reason === '' ? {} : { reason },
+    validate: isUserApprovalResponse,
   })
 }
 
