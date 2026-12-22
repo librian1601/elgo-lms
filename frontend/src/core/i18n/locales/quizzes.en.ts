@@ -74,12 +74,14 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.bank.deleteQuestion': 'Delete question',
   'quiz.bank.deleteForbidden': 'You do not have permission to edit this course’s question bank.',
   'quiz.bank.deleteInUse':
-    'This question is currently used in a quiz. Remove it from that quiz first.',
+    'An active quiz still uses this question. Remove it from that quiz first. If the quiz has been attempted and its questions are locked, the question can only be deleted once the quiz is deleted.',
+  'quiz.bank.deleteRandomPool':
+    'The random slots of an active quiz still need this question, because its category has no questions to spare. Add other questions to the category or remove some random slots first.',
   'quiz.bank.deleteNote':
     'The question will be hidden from the bank. Existing exam attempts using it remain intact.',
   'quiz.bank.imageOnlyPrompt': '[Image prompt]',
   'quiz.bank.optionsPreviewAria': 'Answer options preview',
-  'quiz.bank.selectAllPage': 'Select all questions on this page',
+  'quiz.bank.selectAllPage': 'Select all visible questions',
   'quiz.bank.selectQuestionAria': 'Select question',
   'quiz.bank.selectedCount': '{count} selected',
   'quiz.bank.clearSelection': 'Clear selection',
@@ -89,6 +91,31 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.bank.moving': 'Moving…',
   'quiz.bank.movedNotice': 'Moved {count} questions to "{category}".',
   'quiz.bank.includeSubcategories': 'Include subcategories',
+  'quiz.bank.bulkActionsAria': 'Actions for the selected questions',
+  'quiz.bank.selectionTooLarge':
+    'At most {max} questions can be moved or deleted at once. Select fewer questions first.',
+  'quiz.bank.bulkDelete': 'Delete selected',
+  'quiz.bank.bulkDeleteTitle': 'Delete selected questions',
+  'quiz.bank.bulkDeleteConfirm': 'Delete {count} questions',
+  'quiz.bank.bulkDeleteCount': '{count} questions will be deleted from the question bank.',
+  'quiz.bank.bulkDeleteNote':
+    'Questions that active quizzes still use are skipped and stay in the bank. Attempts that used a deleted question remain intact.',
+  'quiz.bank.bulkDeleteOutdated':
+    'Some selected questions are no longer in this question bank. Close this dialog, clear the selection, and select again from the updated list.',
+  'quiz.bank.bulkDeleted': 'Deleted {deleted} questions.',
+  'quiz.bank.bulkDeletedPartly':
+    'Deleted {deleted} questions and skipped {skipped} that active quizzes still use.',
+  'quiz.bank.bulkDeletedNone':
+    'No questions were deleted. Skipped {skipped} that active quizzes still use.',
+  'quiz.bank.skippedInUseCount': '{count} listed directly in an active quiz.',
+  'quiz.bank.skippedRandomPoolCount':
+    '{count} needed to keep the random slots of active quizzes filled.',
+  'quiz.bank.skippedInUse': 'Not deleted: listed in an active quiz.',
+  'quiz.bank.skippedRandomPool': 'Not deleted: needed by the random slots of an active quiz.',
+  'quiz.bank.showAll': 'Show all',
+  'quiz.bank.showPaginated': 'Show paginated',
+  'quiz.bank.showAllCapNote':
+    'Showing the first {shown} of {total} questions. Choose a more specific category or use the filters to manage the rest.',
 
   // Question Bank Categories
   'quiz.categories.title': 'Question Categories',

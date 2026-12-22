@@ -72,12 +72,14 @@ export const quizzesIdMessages = {
   'quiz.bank.deleteQuestion': 'Hapus soal',
   'quiz.bank.deleteForbidden': 'Anda tidak berwenang mengubah bank soal kelas ini.',
   'quiz.bank.deleteInUse':
-    'Soal ini masih dipakai sebuah kuis. Keluarkan dulu dari daftar soal kuis tersebut.',
+    'Soal ini masih dipakai kuis aktif. Keluarkan dulu dari daftar soal kuis tersebut. Jika daftar soalnya terkunci karena kuis sudah dikerjakan, soal baru bisa dihapus setelah kuisnya dihapus.',
+  'quiz.bank.deleteRandomPool':
+    'Slot acak pada kuis aktif masih membutuhkan soal ini karena jumlah soal di kategorinya sudah pas. Tambahkan soal lain ke kategori itu atau kurangi slot acaknya dulu.',
   'quiz.bank.deleteNote':
     'Soal disembunyikan dari bank soal. Percobaan ujian yang sudah memakainya tetap utuh.',
   'quiz.bank.imageOnlyPrompt': '[Soal bergambar]',
   'quiz.bank.optionsPreviewAria': 'Pratinjau opsi jawaban',
-  'quiz.bank.selectAllPage': 'Pilih semua soal di halaman ini',
+  'quiz.bank.selectAllPage': 'Pilih semua soal yang tampil',
   'quiz.bank.selectQuestionAria': 'Pilih soal',
   'quiz.bank.selectedCount': '{count} soal dipilih',
   'quiz.bank.clearSelection': 'Batal pilih',
@@ -87,6 +89,31 @@ export const quizzesIdMessages = {
   'quiz.bank.moving': 'Memindahkan…',
   'quiz.bank.movedNotice': '{count} soal berhasil dipindahkan ke kategori "{category}".',
   'quiz.bank.includeSubcategories': 'Sertakan subkategori',
+  'quiz.bank.bulkActionsAria': 'Tindakan untuk soal terpilih',
+  'quiz.bank.selectionTooLarge':
+    'Paling banyak {max} soal dapat dipindahkan atau dihapus sekaligus. Kurangi pilihan terlebih dahulu.',
+  'quiz.bank.bulkDelete': 'Hapus terpilih',
+  'quiz.bank.bulkDeleteTitle': 'Hapus soal terpilih',
+  'quiz.bank.bulkDeleteConfirm': 'Hapus {count} soal',
+  'quiz.bank.bulkDeleteCount': '{count} soal akan dihapus dari bank soal.',
+  'quiz.bank.bulkDeleteNote':
+    'Soal yang masih digunakan kuis aktif akan dilewati dan tetap ada di bank soal. Percobaan yang sudah memakai soal terhapus tetap utuh.',
+  'quiz.bank.bulkDeleteOutdated':
+    'Sebagian soal terpilih sudah tidak ada di bank soal ini. Tutup dialog, batalkan pilihan, lalu pilih ulang dari daftar terbaru.',
+  'quiz.bank.bulkDeleted': '{deleted} soal berhasil dihapus.',
+  'quiz.bank.bulkDeletedPartly':
+    '{deleted} soal dihapus, {skipped} soal dilewati karena masih digunakan pada kuis aktif.',
+  'quiz.bank.bulkDeletedNone':
+    'Tidak ada soal yang dihapus. {skipped} soal dilewati karena masih digunakan pada kuis aktif.',
+  'quiz.bank.skippedInUseCount': '{count} soal terdaftar langsung di kuis aktif.',
+  'quiz.bank.skippedRandomPoolCount':
+    '{count} soal dibutuhkan agar slot acak kuis aktif tetap terpenuhi.',
+  'quiz.bank.skippedInUse': 'Tidak dihapus: terdaftar di kuis aktif.',
+  'quiz.bank.skippedRandomPool': 'Tidak dihapus: dibutuhkan slot acak kuis aktif.',
+  'quiz.bank.showAll': 'Tampilkan semua',
+  'quiz.bank.showPaginated': 'Tampilkan per halaman',
+  'quiz.bank.showAllCapNote':
+    'Menampilkan {shown} soal pertama dari {total}. Pilih kategori lebih spesifik atau gunakan penyaring untuk mengelola sisanya.',
 
   // Question Bank Categories
   'quiz.categories.title': 'Kategori Soal',

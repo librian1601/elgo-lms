@@ -14,6 +14,7 @@ const (
 	EventQuestionCategoryUpdated = "quiz.question_category_updated"
 	EventQuestionCategoryDeleted = "quiz.question_category_deleted"
 	EventQuestionsMoved          = "quiz.questions_moved"
+	EventQuestionsDeleted        = "quiz.questions_deleted"
 	EventQuestionsImported       = "quiz.questions_imported"
 	EventProctorAction           = "quiz.proctor_action"
 )
@@ -103,6 +104,17 @@ type QuestionsMoved struct {
 
 // EventName implements eventbus.Event.
 func (QuestionsMoved) EventName() string { return EventQuestionsMoved }
+
+// QuestionsDeleted is published after questions are deleted from the bank, one
+// or many at a time.
+type QuestionsDeleted struct {
+	CourseID    uuid.UUID
+	QuestionIDs []uuid.UUID
+	ActorID     uuid.UUID
+}
+
+// EventName implements eventbus.Event.
+func (QuestionsDeleted) EventName() string { return EventQuestionsDeleted }
 
 // QuestionsImported is published after a multi-format question bank import commits.
 type QuestionsImported struct {
