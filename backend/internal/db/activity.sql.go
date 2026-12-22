@@ -60,6 +60,20 @@ func (q *Queries) CloseFolderFileGap(ctx context.Context, arg CloseFolderFileGap
 	return err
 }
 
+const countDeletedActivities = `-- name: CountDeletedActivities :one
+SELECT COUNT(*)
+FROM activities
+WHERE deleted_at IS NOT NULL
+  AND ($1::text = '' OR title ILIKE $1::text)
+`
+
+func (q *Queries) CountDeletedActivities(ctx context.Context, searchPattern string) (int64, error) {
+	row := q.db.QueryRow(ctx, countDeletedActivities, searchPattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createActivity = `-- name: CreateActivity :one
 INSERT INTO activities (id, course_id, section_id, kind, title, summary, position, is_visible, created_by)
 VALUES (
@@ -614,6 +628,45 @@ func (q *Queries) GetCourseMediaByFilename(ctx context.Context, filename string)
 	return i, err
 }
 
+const getDeletedActivity = `-- name: GetDeletedActivity :one
+SELECT id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
+FROM activities
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+type GetDeletedActivityRow struct {
+	ID        uuid.UUID `json:"id"`
+	CourseID  uuid.UUID `json:"course_id"`
+	SectionID uuid.UUID `json:"section_id"`
+	Kind      string    `json:"kind"`
+	Title     string    `json:"title"`
+	Summary   string    `json:"summary"`
+	Position  int32     `json:"position"`
+	IsVisible bool      `json:"is_visible"`
+	CreatedBy uuid.UUID `json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) GetDeletedActivity(ctx context.Context, id uuid.UUID) (GetDeletedActivityRow, error) {
+	row := q.db.QueryRow(ctx, getDeletedActivity, id)
+	var i GetDeletedActivityRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.SectionID,
+		&i.Kind,
+		&i.Title,
+		&i.Summary,
+		&i.Position,
+		&i.IsVisible,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getFolderFile = `-- name: GetFolderFile :one
 SELECT id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at
 FROM activity_folder_files
@@ -665,6 +718,72 @@ func (q *Queries) HasActiveSectionActivities(ctx context.Context, sectionID uuid
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
+}
+
+const listActivitiesDeletedBefore = `-- name: ListActivitiesDeletedBefore :many
+SELECT id
+FROM activities
+WHERE deleted_at IS NOT NULL AND deleted_at < $1::timestamptz
+ORDER BY deleted_at, id
+LIMIT $2
+`
+
+type ListActivitiesDeletedBeforeParams struct {
+	Before    time.Time `json:"before"`
+	PageLimit int32     `json:"page_limit"`
+}
+
+// Oldest first, the order purges go in.
+func (q *Queries) ListActivitiesDeletedBefore(ctx context.Context, arg ListActivitiesDeletedBeforeParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActivitiesDeletedBefore, arg.Before, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActivityAuthors = `-- name: ListActivityAuthors :many
+SELECT created_by AS user_id
+FROM activities
+WHERE created_by = ANY($1::uuid[])
+UNION
+SELECT uploaded_by AS user_id
+FROM course_media
+WHERE uploaded_by = ANY($1::uuid[])
+`
+
+// Which of user_ids created an activity or uploaded course media, deleted
+// activities included: both keep them from being purged (ON DELETE RESTRICT).
+func (q *Queries) ListActivityAuthors(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActivityAuthors, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listBookChapters = `-- name: ListBookChapters :many
@@ -832,6 +951,62 @@ func (q *Queries) ListCourseTextMedia(ctx context.Context, courseID uuid.UUID) (
 	return items, nil
 }
 
+const listDeletedActivities = `-- name: ListDeletedActivities :many
+
+SELECT id, course_id, section_id, kind, title, deleted_at::timestamptz AS deleted_at
+FROM activities
+WHERE deleted_at IS NOT NULL
+  AND ($1::text = '' OR title ILIKE $1::text)
+ORDER BY deleted_at DESC, id DESC
+LIMIT $3 OFFSET $2
+`
+
+type ListDeletedActivitiesParams struct {
+	SearchPattern string `json:"search_pattern"`
+	PageOffset    int32  `json:"page_offset"`
+	PageLimit     int32  `json:"page_limit"`
+}
+
+type ListDeletedActivitiesRow struct {
+	ID        uuid.UUID `json:"id"`
+	CourseID  uuid.UUID `json:"course_id"`
+	SectionID uuid.UUID `json:"section_id"`
+	Kind      string    `json:"kind"`
+	Title     string    `json:"title"`
+	DeletedAt time.Time `json:"deleted_at"`
+}
+
+// Recycle bin -----------------------------------------------------------------
+// For modules/trash, through activity.Repository. Unlike every query above,
+// these read and change deleted activities. Whether the section and course of
+// one are live is asked of the course module.
+func (q *Queries) ListDeletedActivities(ctx context.Context, arg ListDeletedActivitiesParams) ([]ListDeletedActivitiesRow, error) {
+	rows, err := q.db.Query(ctx, listDeletedActivities, arg.SearchPattern, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDeletedActivitiesRow{}
+	for rows.Next() {
+		var i ListDeletedActivitiesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.SectionID,
+			&i.Kind,
+			&i.Title,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFolderFiles = `-- name: ListFolderFiles :many
 SELECT id, activity_id, storage_key, original_filename, content_type, size_bytes, position, created_at
 FROM activity_folder_files
@@ -904,6 +1079,146 @@ func (q *Queries) ListReferencedActivityStorageKeys(ctx context.Context) ([]stri
 			return nil, err
 		}
 		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScopeActivities = `-- name: ListScopeActivities :many
+SELECT id, course_id, section_id, kind
+FROM activities
+WHERE id = ANY($1::uuid[])
+   OR section_id = ANY($2::uuid[])
+   OR course_id = ANY($3::uuid[])
+`
+
+type ListScopeActivitiesParams struct {
+	ActivityIds []uuid.UUID `json:"activity_ids"`
+	SectionIds  []uuid.UUID `json:"section_ids"`
+	CourseIds   []uuid.UUID `json:"course_ids"`
+}
+
+type ListScopeActivitiesRow struct {
+	ID        uuid.UUID `json:"id"`
+	CourseID  uuid.UUID `json:"course_id"`
+	SectionID uuid.UUID `json:"section_id"`
+	Kind      string    `json:"kind"`
+}
+
+// Every activity, deleted or not, named or inside the sections or courses.
+func (q *Queries) ListScopeActivities(ctx context.Context, arg ListScopeActivitiesParams) ([]ListScopeActivitiesRow, error) {
+	rows, err := q.db.Query(ctx, listScopeActivities, arg.ActivityIds, arg.SectionIds, arg.CourseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListScopeActivitiesRow{}
+	for rows.Next() {
+		var i ListScopeActivitiesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.SectionID,
+			&i.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScopeActivityFiles = `-- name: ListScopeActivityFiles :many
+SELECT a.id AS activity_id, a.course_id, a.section_id,
+       r.storage_key::text AS storage_key, r.file_size::bigint AS size_bytes
+FROM activity_resources r
+JOIN activities a ON a.id = r.activity_id
+WHERE r.storage_key IS NOT NULL
+  AND (a.id = ANY($1::uuid[])
+       OR a.section_id = ANY($2::uuid[])
+       OR a.course_id = ANY($3::uuid[]))
+UNION ALL
+SELECT a.id AS activity_id, a.course_id, a.section_id,
+       f.storage_key::text AS storage_key, f.size_bytes::bigint AS size_bytes
+FROM activity_folder_files f
+JOIN activities a ON a.id = f.activity_id
+WHERE a.id = ANY($1::uuid[])
+   OR a.section_id = ANY($2::uuid[])
+   OR a.course_id = ANY($3::uuid[])
+`
+
+type ListScopeActivityFilesParams struct {
+	ActivityIds []uuid.UUID `json:"activity_ids"`
+	SectionIds  []uuid.UUID `json:"section_ids"`
+	CourseIds   []uuid.UUID `json:"course_ids"`
+}
+
+type ListScopeActivityFilesRow struct {
+	ActivityID uuid.UUID `json:"activity_id"`
+	CourseID   uuid.UUID `json:"course_id"`
+	SectionID  uuid.UUID `json:"section_id"`
+	StorageKey string    `json:"storage_key"`
+	SizeBytes  int64     `json:"size_bytes"`
+}
+
+// The stored files of those activities: file resources and folder files.
+func (q *Queries) ListScopeActivityFiles(ctx context.Context, arg ListScopeActivityFilesParams) ([]ListScopeActivityFilesRow, error) {
+	rows, err := q.db.Query(ctx, listScopeActivityFiles, arg.ActivityIds, arg.SectionIds, arg.CourseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListScopeActivityFilesRow{}
+	for rows.Next() {
+		var i ListScopeActivityFilesRow
+		if err := rows.Scan(
+			&i.ActivityID,
+			&i.CourseID,
+			&i.SectionID,
+			&i.StorageKey,
+			&i.SizeBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScopeCourseMediaFiles = `-- name: ListScopeCourseMediaFiles :many
+SELECT course_id, storage_key, size_bytes
+FROM course_media
+WHERE course_id = ANY($1::uuid[])
+`
+
+type ListScopeCourseMediaFilesRow struct {
+	CourseID   uuid.UUID `json:"course_id"`
+	StorageKey string    `json:"storage_key"`
+	SizeBytes  int64     `json:"size_bytes"`
+}
+
+// The inline images of the courses, which belong to no activity.
+func (q *Queries) ListScopeCourseMediaFiles(ctx context.Context, courseIds []uuid.UUID) ([]ListScopeCourseMediaFilesRow, error) {
+	rows, err := q.db.Query(ctx, listScopeCourseMediaFiles, courseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListScopeCourseMediaFilesRow{}
+	for rows.Next() {
+		var i ListScopeCourseMediaFilesRow
+		if err := rows.Scan(&i.CourseID, &i.StorageKey, &i.SizeBytes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1072,6 +1387,46 @@ func (q *Queries) LockBookChapter(ctx context.Context, arg LockBookChapterParams
 	return i, err
 }
 
+const lockDeletedActivity = `-- name: LockDeletedActivity :one
+SELECT id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
+FROM activities
+WHERE id = $1 AND deleted_at IS NOT NULL
+FOR UPDATE
+`
+
+type LockDeletedActivityRow struct {
+	ID        uuid.UUID `json:"id"`
+	CourseID  uuid.UUID `json:"course_id"`
+	SectionID uuid.UUID `json:"section_id"`
+	Kind      string    `json:"kind"`
+	Title     string    `json:"title"`
+	Summary   string    `json:"summary"`
+	Position  int32     `json:"position"`
+	IsVisible bool      `json:"is_visible"`
+	CreatedBy uuid.UUID `json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) LockDeletedActivity(ctx context.Context, id uuid.UUID) (LockDeletedActivityRow, error) {
+	row := q.db.QueryRow(ctx, lockDeletedActivity, id)
+	var i LockDeletedActivityRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.SectionID,
+		&i.Kind,
+		&i.Title,
+		&i.Summary,
+		&i.Position,
+		&i.IsVisible,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const lockSectionActivities = `-- name: LockSectionActivities :exec
 
 SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
@@ -1088,6 +1443,21 @@ SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 func (q *Queries) LockSectionActivities(ctx context.Context, lockName string) error {
 	_, err := q.db.Exec(ctx, lockSectionActivities, lockName)
 	return err
+}
+
+const purgeActivity = `-- name: PurgeActivity :execrows
+DELETE FROM activities
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+// Its details, submissions, attempts, threads, responses and records go with it,
+// by ON DELETE CASCADE.
+func (q *Queries) PurgeActivity(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeActivity, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const reorderActivities = `-- name: ReorderActivities :execrows
@@ -1146,6 +1516,58 @@ func (q *Queries) ReorderFolderFiles(ctx context.Context, arg ReorderFolderFiles
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const restoreActivity = `-- name: RestoreActivity :one
+UPDATE activities
+SET deleted_at = NULL,
+    updated_at = NOW(),
+    position = (
+        SELECT COALESCE(MAX(a.position) + 1, 0) FROM activities a
+        WHERE a.section_id = $1 AND a.deleted_at IS NULL
+    )
+WHERE activities.id = $2 AND activities.section_id = $1 AND activities.deleted_at IS NOT NULL
+RETURNING id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
+`
+
+type RestoreActivityParams struct {
+	SectionID uuid.UUID `json:"section_id"`
+	ID        uuid.UUID `json:"id"`
+}
+
+type RestoreActivityRow struct {
+	ID        uuid.UUID `json:"id"`
+	CourseID  uuid.UUID `json:"course_id"`
+	SectionID uuid.UUID `json:"section_id"`
+	Kind      string    `json:"kind"`
+	Title     string    `json:"title"`
+	Summary   string    `json:"summary"`
+	Position  int32     `json:"position"`
+	IsVisible bool      `json:"is_visible"`
+	CreatedBy uuid.UUID `json:"created_by"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// Appends the activity after the live ones of its section. The caller holds
+// LockSectionActivities, so positions cannot collide.
+func (q *Queries) RestoreActivity(ctx context.Context, arg RestoreActivityParams) (RestoreActivityRow, error) {
+	row := q.db.QueryRow(ctx, restoreActivity, arg.SectionID, arg.ID)
+	var i RestoreActivityRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.SectionID,
+		&i.Kind,
+		&i.Title,
+		&i.Summary,
+		&i.Position,
+		&i.IsVisible,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const softDeleteActivity = `-- name: SoftDeleteActivity :execrows

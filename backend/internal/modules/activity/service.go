@@ -51,6 +51,14 @@ type Querier interface {
 	CloseActivityGap(ctx context.Context, sectionID uuid.UUID, removedPosition int32) error
 	ReorderActivities(ctx context.Context, sectionID uuid.UUID, activityIDs []uuid.UUID) error
 
+	// GetDeletedActivity and LockDeletedActivity return apperr.ErrNotFound
+	// unless the activity exists and is deleted.
+	GetDeletedActivity(ctx context.Context, id uuid.UUID) (Activity, error)
+	LockDeletedActivity(ctx context.Context, id uuid.UUID) (Activity, error)
+	// RestoreActivity undeletes the activity at the end of its section. The
+	// caller holds LockSection.
+	RestoreActivity(ctx context.Context, id, sectionID uuid.UUID) (Activity, error)
+
 	ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error)
 	StarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error
 	UnstarActivityModule(ctx context.Context, userID uuid.UUID, moduleType string) error

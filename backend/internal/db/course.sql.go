@@ -49,6 +49,25 @@ func (q *Queries) AddCourseTag(ctx context.Context, arg AddCourseTagParams) erro
 	return err
 }
 
+const categorySlugTaken = `-- name: CategorySlugTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM categories o
+    WHERE o.deleted_at IS NULL AND o.id <> $1::uuid AND LOWER(o.slug) = LOWER($2::text)
+)::boolean
+`
+
+type CategorySlugTakenParams struct {
+	ID   uuid.UUID `json:"id"`
+	Slug string    `json:"slug"`
+}
+
+func (q *Queries) CategorySlugTaken(ctx context.Context, arg CategorySlugTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, categorySlugTaken, arg.ID, arg.Slug)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const clearCourseGroupMembers = `-- name: ClearCourseGroupMembers :exec
 DELETE FROM course_group_members
 WHERE group_id = $1
@@ -162,6 +181,62 @@ func (q *Queries) CountCourses(ctx context.Context, arg CountCoursesParams) (int
 	return count, err
 }
 
+const countDeletedCategories = `-- name: CountDeletedCategories :one
+SELECT COUNT(*)
+FROM categories c
+WHERE c.deleted_at IS NOT NULL
+  AND (
+      $1::text = ''
+      OR c.name ILIKE $1::text
+      OR c.slug ILIKE $1::text
+  )
+`
+
+func (q *Queries) CountDeletedCategories(ctx context.Context, searchPattern string) (int64, error) {
+	row := q.db.QueryRow(ctx, countDeletedCategories, searchPattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countDeletedCourses = `-- name: CountDeletedCourses :one
+SELECT COUNT(*)
+FROM courses c
+WHERE c.deleted_at IS NOT NULL
+  AND (
+      $1::text = ''
+      OR c.title ILIKE $1::text
+      OR c.code ILIKE $1::text
+  )
+`
+
+func (q *Queries) CountDeletedCourses(ctx context.Context, searchPattern string) (int64, error) {
+	row := q.db.QueryRow(ctx, countDeletedCourses, searchPattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countDeletedSections = `-- name: CountDeletedSections :one
+SELECT COUNT(*)
+FROM course_sections s
+JOIN courses c ON c.id = s.course_id
+WHERE s.deleted_at IS NOT NULL
+  AND (
+      $1::text = ''
+      OR s.title ILIKE $1::text
+      OR c.title ILIKE $1::text
+      OR c.code ILIKE $1::text
+  )
+`
+
+func (q *Queries) CountDeletedSections(ctx context.Context, searchPattern string) (int64, error) {
+	row := q.db.QueryRow(ctx, countDeletedSections, searchPattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countEnrollments = `-- name: CountEnrollments :one
 SELECT COUNT(*)
 FROM enrollments e
@@ -237,6 +312,38 @@ func (q *Queries) CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (i
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const courseIdentityTaken = `-- name: CourseIdentityTaken :one
+SELECT
+    EXISTS (
+        SELECT 1 FROM courses o
+        WHERE o.deleted_at IS NULL AND o.id <> $1::uuid AND UPPER(o.code) = UPPER($2::text)
+    )::boolean AS code_taken,
+    EXISTS (
+        SELECT 1 FROM courses o
+        WHERE o.deleted_at IS NULL AND o.id <> $1::uuid
+          AND $3::text <> '' AND LOWER(o.id_number) = LOWER($3::text)
+    )::boolean AS id_number_taken
+`
+
+type CourseIdentityTakenParams struct {
+	ID       uuid.UUID `json:"id"`
+	Code     string    `json:"code"`
+	IDNumber string    `json:"id_number"`
+}
+
+type CourseIdentityTakenRow struct {
+	CodeTaken     bool `json:"code_taken"`
+	IDNumberTaken bool `json:"id_number_taken"`
+}
+
+// Whether a live course other than id already holds the code or the ID number.
+func (q *Queries) CourseIdentityTaken(ctx context.Context, arg CourseIdentityTakenParams) (CourseIdentityTakenRow, error) {
+	row := q.db.QueryRow(ctx, courseIdentityTaken, arg.ID, arg.Code, arg.IDNumber)
+	var i CourseIdentityTakenRow
+	err := row.Scan(&i.CodeTaken, &i.IDNumberTaken)
+	return i, err
 }
 
 const createCategory = `-- name: CreateCategory :one
@@ -960,6 +1067,19 @@ func (q *Queries) GetCourseGroup(ctx context.Context, arg GetCourseGroupParams) 
 	return i, err
 }
 
+const getDeletedSectionCourseID = `-- name: GetDeletedSectionCourseID :one
+SELECT course_id
+FROM course_sections
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+func (q *Queries) GetDeletedSectionCourseID(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getDeletedSectionCourseID, id)
+	var course_id uuid.UUID
+	err := row.Scan(&course_id)
+	return course_id, err
+}
+
 const getEnrollment = `-- name: GetEnrollment :one
 SELECT e.id, e.course_id, e.user_id, e.role_slug, e.status, e.enrol_method, e.cohort_sync_id,
        e.enrolled_by, e.created_at, e.updated_at
@@ -1210,6 +1330,39 @@ func (q *Queries) ListCategories(ctx context.Context) ([]ListCategoriesRow, erro
 	return items, nil
 }
 
+const listCategoriesDeletedBefore = `-- name: ListCategoriesDeletedBefore :many
+SELECT id
+FROM categories
+WHERE deleted_at IS NOT NULL AND deleted_at < $1::timestamptz
+ORDER BY deleted_at, id
+LIMIT $2
+`
+
+type ListCategoriesDeletedBeforeParams struct {
+	Before    time.Time `json:"before"`
+	PageLimit int32     `json:"page_limit"`
+}
+
+func (q *Queries) ListCategoriesDeletedBefore(ctx context.Context, arg ListCategoriesDeletedBeforeParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listCategoriesDeletedBefore, arg.Before, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCategoryAncestorIDs = `-- name: ListCategoryAncestorIDs :many
 WITH RECURSIVE chain AS (
     SELECT start.id, start.parent_id, 0 AS depth
@@ -1288,6 +1441,34 @@ func (q *Queries) ListCategorySubtreeIDs(ctx context.Context, arg ListCategorySu
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCourseCreators = `-- name: ListCourseCreators :many
+SELECT DISTINCT created_by
+FROM courses
+WHERE created_by = ANY($1::uuid[])
+`
+
+// Which of user_ids created a course, deleted ones included: courses.created_by
+// keeps them from being purged (ON DELETE RESTRICT).
+func (q *Queries) ListCourseCreators(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listCourseCreators, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var created_by uuid.UUID
+		if err := rows.Scan(&created_by); err != nil {
+			return nil, err
+		}
+		items = append(items, created_by)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -1450,6 +1631,38 @@ func (q *Queries) ListCourseGroups(ctx context.Context, arg ListCourseGroupsPara
 			&i.MemberCount,
 			&i.IsMember,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCourseImageFiles = `-- name: ListCourseImageFiles :many
+SELECT id, image_storage_key::text AS storage_key
+FROM courses
+WHERE id = ANY($1::uuid[]) AND image_storage_key IS NOT NULL
+`
+
+type ListCourseImageFilesRow struct {
+	ID         uuid.UUID `json:"id"`
+	StorageKey string    `json:"storage_key"`
+}
+
+// The cover images of the courses, deleted ones included.
+func (q *Queries) ListCourseImageFiles(ctx context.Context, ids []uuid.UUID) ([]ListCourseImageFilesRow, error) {
+	rows, err := q.db.Query(ctx, listCourseImageFiles, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCourseImageFilesRow{}
+	for rows.Next() {
+		var i ListCourseImageFilesRow
+		if err := rows.Scan(&i.ID, &i.StorageKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1667,6 +1880,251 @@ func (q *Queries) ListCourses(ctx context.Context, arg ListCoursesParams) ([]Lis
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCoursesDeletedBefore = `-- name: ListCoursesDeletedBefore :many
+SELECT id
+FROM courses
+WHERE deleted_at IS NOT NULL AND deleted_at < $1::timestamptz
+ORDER BY deleted_at, id
+LIMIT $2
+`
+
+type ListCoursesDeletedBeforeParams struct {
+	Before    time.Time `json:"before"`
+	PageLimit int32     `json:"page_limit"`
+}
+
+// Oldest first, the order purges go in.
+func (q *Queries) ListCoursesDeletedBefore(ctx context.Context, arg ListCoursesDeletedBeforeParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listCoursesDeletedBefore, arg.Before, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDeletedCategories = `-- name: ListDeletedCategories :many
+SELECT c.id, c.parent_id, c.name, c.slug, c.deleted_at::timestamptz AS deleted_at,
+       p.name AS parent_name,
+       (c.parent_id IS NULL OR p.deleted_at IS NULL)::boolean AS parent_live,
+       EXISTS (
+           SELECT 1 FROM categories o
+           WHERE o.deleted_at IS NULL AND o.id <> c.id AND LOWER(o.slug) = LOWER(c.slug)
+       )::boolean AS slug_taken,
+       (
+           EXISTS (SELECT 1 FROM categories k WHERE k.parent_id = c.id)
+           OR EXISTS (SELECT 1 FROM courses k WHERE k.category_id = c.id)
+       )::boolean AS in_use
+FROM categories c
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE c.deleted_at IS NOT NULL
+  AND (
+      $1::text = ''
+      OR c.name ILIKE $1::text
+      OR c.slug ILIKE $1::text
+  )
+ORDER BY c.deleted_at DESC, c.id DESC
+LIMIT $3 OFFSET $2
+`
+
+type ListDeletedCategoriesParams struct {
+	SearchPattern string `json:"search_pattern"`
+	PageOffset    int32  `json:"page_offset"`
+	PageLimit     int32  `json:"page_limit"`
+}
+
+type ListDeletedCategoriesRow struct {
+	ID         uuid.UUID  `json:"id"`
+	ParentID   *uuid.UUID `json:"parent_id"`
+	Name       string     `json:"name"`
+	Slug       string     `json:"slug"`
+	DeletedAt  time.Time  `json:"deleted_at"`
+	ParentName *string    `json:"parent_name"`
+	ParentLive bool       `json:"parent_live"`
+	SlugTaken  bool       `json:"slug_taken"`
+	InUse      bool       `json:"in_use"`
+}
+
+// in_use: subcategories or courses still point at the category, deleted ones
+// included, so it cannot be purged before them.
+func (q *Queries) ListDeletedCategories(ctx context.Context, arg ListDeletedCategoriesParams) ([]ListDeletedCategoriesRow, error) {
+	rows, err := q.db.Query(ctx, listDeletedCategories, arg.SearchPattern, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDeletedCategoriesRow{}
+	for rows.Next() {
+		var i ListDeletedCategoriesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ParentID,
+			&i.Name,
+			&i.Slug,
+			&i.DeletedAt,
+			&i.ParentName,
+			&i.ParentLive,
+			&i.SlugTaken,
+			&i.InUse,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDeletedCourses = `-- name: ListDeletedCourses :many
+
+SELECT c.id, c.category_id, c.code, c.title, c.deleted_at::timestamptz AS deleted_at,
+       cat.name AS category_name,
+       (cat.deleted_at IS NULL)::boolean AS category_live,
+       EXISTS (
+           SELECT 1 FROM courses o
+           WHERE o.deleted_at IS NULL AND o.id <> c.id
+             AND (UPPER(o.code) = UPPER(c.code)
+                  OR (COALESCE(c.id_number, '') <> '' AND LOWER(o.id_number) = LOWER(c.id_number)))
+       )::boolean AS code_taken
+FROM courses c
+JOIN categories cat ON cat.id = c.category_id
+WHERE c.deleted_at IS NOT NULL
+  AND (
+      $1::text = ''
+      OR c.title ILIKE $1::text
+      OR c.code ILIKE $1::text
+  )
+ORDER BY c.deleted_at DESC, c.id DESC
+LIMIT $3 OFFSET $2
+`
+
+type ListDeletedCoursesParams struct {
+	SearchPattern string `json:"search_pattern"`
+	PageOffset    int32  `json:"page_offset"`
+	PageLimit     int32  `json:"page_limit"`
+}
+
+type ListDeletedCoursesRow struct {
+	ID           uuid.UUID `json:"id"`
+	CategoryID   uuid.UUID `json:"category_id"`
+	Code         string    `json:"code"`
+	Title        string    `json:"title"`
+	DeletedAt    time.Time `json:"deleted_at"`
+	CategoryName string    `json:"category_name"`
+	CategoryLive bool      `json:"category_live"`
+	CodeTaken    bool      `json:"code_taken"`
+}
+
+// Recycle bin -----------------------------------------------------------------
+// For modules/trash, through course.Repository. Unlike every query above, these
+// read and change deleted rows: they list the categories, courses and sections
+// an administrator deleted, bring them back, or remove them for good. Purges
+// run inside the recycle bin's transaction.
+// code_taken: a live course now holds the code, or the ID number, which only a
+// live course may hold.
+func (q *Queries) ListDeletedCourses(ctx context.Context, arg ListDeletedCoursesParams) ([]ListDeletedCoursesRow, error) {
+	rows, err := q.db.Query(ctx, listDeletedCourses, arg.SearchPattern, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDeletedCoursesRow{}
+	for rows.Next() {
+		var i ListDeletedCoursesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CategoryID,
+			&i.Code,
+			&i.Title,
+			&i.DeletedAt,
+			&i.CategoryName,
+			&i.CategoryLive,
+			&i.CodeTaken,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDeletedSections = `-- name: ListDeletedSections :many
+SELECT s.id, s.course_id, s.title, s.deleted_at::timestamptz AS deleted_at,
+       c.code AS course_code, c.title AS course_title,
+       (c.deleted_at IS NULL)::boolean AS course_live
+FROM course_sections s
+JOIN courses c ON c.id = s.course_id
+WHERE s.deleted_at IS NOT NULL
+  AND (
+      $1::text = ''
+      OR s.title ILIKE $1::text
+      OR c.title ILIKE $1::text
+      OR c.code ILIKE $1::text
+  )
+ORDER BY s.deleted_at DESC, s.id DESC
+LIMIT $3 OFFSET $2
+`
+
+type ListDeletedSectionsParams struct {
+	SearchPattern string `json:"search_pattern"`
+	PageOffset    int32  `json:"page_offset"`
+	PageLimit     int32  `json:"page_limit"`
+}
+
+type ListDeletedSectionsRow struct {
+	ID          uuid.UUID `json:"id"`
+	CourseID    uuid.UUID `json:"course_id"`
+	Title       string    `json:"title"`
+	DeletedAt   time.Time `json:"deleted_at"`
+	CourseCode  string    `json:"course_code"`
+	CourseTitle string    `json:"course_title"`
+	CourseLive  bool      `json:"course_live"`
+}
+
+func (q *Queries) ListDeletedSections(ctx context.Context, arg ListDeletedSectionsParams) ([]ListDeletedSectionsRow, error) {
+	rows, err := q.db.Query(ctx, listDeletedSections, arg.SearchPattern, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDeletedSectionsRow{}
+	for rows.Next() {
+		var i ListDeletedSectionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.Title,
+			&i.DeletedAt,
+			&i.CourseCode,
+			&i.CourseTitle,
+			&i.CourseLive,
 		); err != nil {
 			return nil, err
 		}
@@ -2084,6 +2542,55 @@ func (q *Queries) ListReferencedCourseImageStorageKeys(ctx context.Context) ([]s
 	return items, nil
 }
 
+const listSectionLabels = `-- name: ListSectionLabels :many
+SELECT s.id, s.title, (s.deleted_at IS NULL)::boolean AS section_live,
+       c.id AS course_id, c.code AS course_code, c.title AS course_title,
+       (c.deleted_at IS NULL)::boolean AS course_live
+FROM course_sections s
+JOIN courses c ON c.id = s.course_id
+WHERE s.id = ANY($1::uuid[])
+`
+
+type ListSectionLabelsRow struct {
+	ID          uuid.UUID `json:"id"`
+	Title       string    `json:"title"`
+	SectionLive bool      `json:"section_live"`
+	CourseID    uuid.UUID `json:"course_id"`
+	CourseCode  string    `json:"course_code"`
+	CourseTitle string    `json:"course_title"`
+	CourseLive  bool      `json:"course_live"`
+}
+
+// What the recycle bin shows of the section and course of deleted activities,
+// whether or not those are deleted themselves.
+func (q *Queries) ListSectionLabels(ctx context.Context, ids []uuid.UUID) ([]ListSectionLabelsRow, error) {
+	rows, err := q.db.Query(ctx, listSectionLabels, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSectionLabelsRow{}
+	for rows.Next() {
+		var i ListSectionLabelsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.SectionLive,
+			&i.CourseID,
+			&i.CourseCode,
+			&i.CourseTitle,
+			&i.CourseLive,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSections = `-- name: ListSections :many
 
 SELECT s.id, s.course_id, s.title, s.summary, s.position, s.is_visible, s.created_at, s.updated_at
@@ -2127,6 +2634,39 @@ func (q *Queries) ListSections(ctx context.Context, courseID uuid.UUID) ([]ListS
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSectionsDeletedBefore = `-- name: ListSectionsDeletedBefore :many
+SELECT id
+FROM course_sections
+WHERE deleted_at IS NOT NULL AND deleted_at < $1::timestamptz
+ORDER BY deleted_at, id
+LIMIT $2
+`
+
+type ListSectionsDeletedBeforeParams struct {
+	Before    time.Time `json:"before"`
+	PageLimit int32     `json:"page_limit"`
+}
+
+func (q *Queries) ListSectionsDeletedBefore(ctx context.Context, arg ListSectionsDeletedBeforeParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listSectionsDeletedBefore, arg.Before, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -2359,6 +2899,123 @@ func (q *Queries) LockCourseGroup(ctx context.Context, arg LockCourseGroupParams
 	return id, err
 }
 
+const lockDeletedCategory = `-- name: LockDeletedCategory :one
+SELECT id, parent_id, name, slug
+FROM categories
+WHERE id = $1 AND deleted_at IS NOT NULL
+FOR UPDATE
+`
+
+type LockDeletedCategoryRow struct {
+	ID       uuid.UUID  `json:"id"`
+	ParentID *uuid.UUID `json:"parent_id"`
+	Name     string     `json:"name"`
+	Slug     string     `json:"slug"`
+}
+
+func (q *Queries) LockDeletedCategory(ctx context.Context, id uuid.UUID) (LockDeletedCategoryRow, error) {
+	row := q.db.QueryRow(ctx, lockDeletedCategory, id)
+	var i LockDeletedCategoryRow
+	err := row.Scan(
+		&i.ID,
+		&i.ParentID,
+		&i.Name,
+		&i.Slug,
+	)
+	return i, err
+}
+
+const lockDeletedCourse = `-- name: LockDeletedCourse :one
+SELECT id, category_id, code, id_number, title
+FROM courses
+WHERE id = $1 AND deleted_at IS NOT NULL
+FOR UPDATE
+`
+
+type LockDeletedCourseRow struct {
+	ID         uuid.UUID `json:"id"`
+	CategoryID uuid.UUID `json:"category_id"`
+	Code       string    `json:"code"`
+	IDNumber   *string   `json:"id_number"`
+	Title      string    `json:"title"`
+}
+
+func (q *Queries) LockDeletedCourse(ctx context.Context, id uuid.UUID) (LockDeletedCourseRow, error) {
+	row := q.db.QueryRow(ctx, lockDeletedCourse, id)
+	var i LockDeletedCourseRow
+	err := row.Scan(
+		&i.ID,
+		&i.CategoryID,
+		&i.Code,
+		&i.IDNumber,
+		&i.Title,
+	)
+	return i, err
+}
+
+const lockDeletedSection = `-- name: LockDeletedSection :one
+SELECT id, course_id, title
+FROM course_sections
+WHERE id = $1 AND deleted_at IS NOT NULL
+FOR UPDATE
+`
+
+type LockDeletedSectionRow struct {
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+	Title    string    `json:"title"`
+}
+
+func (q *Queries) LockDeletedSection(ctx context.Context, id uuid.UUID) (LockDeletedSectionRow, error) {
+	row := q.db.QueryRow(ctx, lockDeletedSection, id)
+	var i LockDeletedSectionRow
+	err := row.Scan(&i.ID, &i.CourseID, &i.Title)
+	return i, err
+}
+
+const purgeCategory = `-- name: PurgeCategory :execrows
+DELETE FROM categories
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+// Fails with a foreign key violation while subcategories, courses or cohorts
+// still point at the category (ON DELETE RESTRICT).
+func (q *Queries) PurgeCategory(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeCategory, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeCourse = `-- name: PurgeCourse :execrows
+DELETE FROM courses
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+// Everything of the course goes with it, by ON DELETE CASCADE.
+func (q *Queries) PurgeCourse(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeCourse, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const purgeSection = `-- name: PurgeSection :execrows
+DELETE FROM course_sections
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+// The deleted activities still in the section go with it, by ON DELETE CASCADE.
+func (q *Queries) PurgeSection(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeSection, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const reassignCohortSyncEnrollment = `-- name: ReassignCohortSyncEnrollment :one
 UPDATE enrollments
 SET cohort_sync_id = $1::uuid,
@@ -2464,6 +3121,61 @@ type ReorderSectionsParams struct {
 // One statement, so the new order appears atomically.
 func (q *Queries) ReorderSections(ctx context.Context, arg ReorderSectionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, reorderSections, arg.SectionIds, arg.CourseID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreCategory = `-- name: RestoreCategory :execrows
+UPDATE categories
+SET deleted_at = NULL, updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+func (q *Queries) RestoreCategory(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreCategory, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreCourse = `-- name: RestoreCourse :execrows
+UPDATE courses
+SET deleted_at = NULL, updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+func (q *Queries) RestoreCourse(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreCourse, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreSection = `-- name: RestoreSection :execrows
+UPDATE course_sections
+SET deleted_at = NULL,
+    updated_at = NOW(),
+    position = (
+        SELECT COALESCE(MAX(s.position) + 1, 0) FROM course_sections s
+        WHERE s.course_id = $1 AND s.deleted_at IS NULL
+    )
+WHERE course_sections.id = $2 AND course_sections.course_id = $1
+  AND course_sections.deleted_at IS NOT NULL
+`
+
+type RestoreSectionParams struct {
+	CourseID uuid.UUID `json:"course_id"`
+	ID       uuid.UUID `json:"id"`
+}
+
+// Appends the section after the live ones. The caller holds LockCourse, so
+// positions cannot collide.
+func (q *Queries) RestoreSection(ctx context.Context, arg RestoreSectionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreSection, arg.CourseID, arg.ID)
 	if err != nil {
 		return 0, err
 	}

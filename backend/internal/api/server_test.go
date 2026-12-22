@@ -26,6 +26,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
@@ -52,7 +53,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
 		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), forum.NewHandler(nil),
 		choice.NewHandler(nil), attendance.NewHandler(nil), completion.NewHandler(nil),
-		worker.NewHandler(nil, nil), nil),
+		worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
 	registered := map[string]bool{}
@@ -109,8 +110,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// discard a preview, repaginate, and attempt stats.
 	// 185 before the 4 protected operations of dynamic language packs: list,
 	// upsert, patch, and delete under /api/v1/admin/languages (bundle is optional).
-	if protected != 189 {
-		t.Errorf("protected routes = %d, want 189", protected)
+	// 189 before the 7 protected operations of the recycle bin: list, restore,
+	// purge, empty, read and change the retention, and start a storage cleanup.
+	if protected != 196 {
+		t.Errorf("protected routes = %d, want 196", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

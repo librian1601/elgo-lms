@@ -161,6 +161,25 @@ func (q *Queries) CountActiveUserSummaries(ctx context.Context, arg CountActiveU
 	return count, err
 }
 
+const countDeletedUsers = `-- name: CountDeletedUsers :one
+SELECT COUNT(*)
+FROM users u
+WHERE u.deleted_at IS NOT NULL
+  AND (
+      $1::text = ''
+      OR u.email ILIKE $1::text
+      OR u.username ILIKE $1::text
+      OR u.full_name ILIKE $1::text
+  )
+`
+
+func (q *Queries) CountDeletedUsers(ctx context.Context, searchPattern string) (int64, error) {
+	row := q.db.QueryRow(ctx, countDeletedUsers, searchPattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUserSummariesInSet = `-- name: CountUserSummariesInSet :one
 SELECT COUNT(*)
 FROM users
@@ -718,6 +737,77 @@ func (q *Queries) GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams
 	return result.RowsAffected(), nil
 }
 
+const listDeletedUsers = `-- name: ListDeletedUsers :many
+
+SELECT u.id, u.email, u.username, u.full_name, u.deleted_at::timestamptz AS deleted_at,
+       EXISTS (
+           SELECT 1 FROM users o WHERE o.deleted_at IS NULL AND LOWER(o.email) = LOWER(u.email)
+       )::boolean AS email_taken,
+       EXISTS (
+           SELECT 1 FROM users o WHERE o.deleted_at IS NULL AND LOWER(o.username) = LOWER(u.username)
+       )::boolean AS username_taken
+FROM users u
+WHERE u.deleted_at IS NOT NULL
+  AND (
+      $1::text = ''
+      OR u.email ILIKE $1::text
+      OR u.username ILIKE $1::text
+      OR u.full_name ILIKE $1::text
+  )
+ORDER BY u.deleted_at DESC, u.id DESC
+LIMIT $3 OFFSET $2
+`
+
+type ListDeletedUsersParams struct {
+	SearchPattern string `json:"search_pattern"`
+	PageOffset    int32  `json:"page_offset"`
+	PageLimit     int32  `json:"page_limit"`
+}
+
+type ListDeletedUsersRow struct {
+	ID            uuid.UUID `json:"id"`
+	Email         string    `json:"email"`
+	Username      string    `json:"username"`
+	FullName      string    `json:"full_name"`
+	DeletedAt     time.Time `json:"deleted_at"`
+	EmailTaken    bool      `json:"email_taken"`
+	UsernameTaken bool      `json:"username_taken"`
+}
+
+// Recycle bin -----------------------------------------------------------------
+// For modules/trash, through iam.Repository. Unlike every query above, these
+// read and change deleted accounts. A restored account keeps the sessions it
+// lost on deletion revoked.
+// email_taken and username_taken: a live account now holds the name, so the
+// account cannot come back as it was.
+func (q *Queries) ListDeletedUsers(ctx context.Context, arg ListDeletedUsersParams) ([]ListDeletedUsersRow, error) {
+	rows, err := q.db.Query(ctx, listDeletedUsers, arg.SearchPattern, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDeletedUsersRow{}
+	for rows.Next() {
+		var i ListDeletedUsersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Username,
+			&i.FullName,
+			&i.DeletedAt,
+			&i.EmailTaken,
+			&i.UsernameTaken,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExistingEmailsLower = `-- name: ListExistingEmailsLower :many
 SELECT LOWER(email)::text AS email
 FROM users
@@ -830,6 +920,37 @@ func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 			&i.Description,
 			&i.IsSystem,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserAvatarFiles = `-- name: ListUserAvatarFiles :many
+SELECT id, avatar_storage_key::text AS storage_key
+FROM users
+WHERE id = ANY($1::uuid[]) AND avatar_storage_key IS NOT NULL
+`
+
+type ListUserAvatarFilesRow struct {
+	ID         uuid.UUID `json:"id"`
+	StorageKey string    `json:"storage_key"`
+}
+
+func (q *Queries) ListUserAvatarFiles(ctx context.Context, ids []uuid.UUID) ([]ListUserAvatarFilesRow, error) {
+	rows, err := q.db.Query(ctx, listUserAvatarFiles, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserAvatarFilesRow{}
+	for rows.Next() {
+		var i ListUserAvatarFilesRow
+		if err := rows.Scan(&i.ID, &i.StorageKey); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1107,6 +1228,60 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 	return items, nil
 }
 
+const listUsersDeletedBefore = `-- name: ListUsersDeletedBefore :many
+SELECT id
+FROM users
+WHERE deleted_at IS NOT NULL AND deleted_at < $1::timestamptz
+ORDER BY deleted_at, id
+LIMIT $2
+`
+
+type ListUsersDeletedBeforeParams struct {
+	Before    time.Time `json:"before"`
+	PageLimit int32     `json:"page_limit"`
+}
+
+// Oldest first, the order purges go in.
+func (q *Queries) ListUsersDeletedBefore(ctx context.Context, arg ListUsersDeletedBeforeParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listUsersDeletedBefore, arg.Before, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockDeletedUser = `-- name: LockDeletedUser :one
+SELECT id, email, username
+FROM users
+WHERE id = $1 AND deleted_at IS NOT NULL
+FOR UPDATE
+`
+
+type LockDeletedUserRow struct {
+	ID       uuid.UUID `json:"id"`
+	Email    string    `json:"email"`
+	Username string    `json:"username"`
+}
+
+func (q *Queries) LockDeletedUser(ctx context.Context, id uuid.UUID) (LockDeletedUserRow, error) {
+	row := q.db.QueryRow(ctx, lockDeletedUser, id)
+	var i LockDeletedUserRow
+	err := row.Scan(&i.ID, &i.Email, &i.Username)
+	return i, err
+}
+
 const lockInstallation = `-- name: LockInstallation :exec
 SELECT pg_advisory_xact_lock(7308330022516387443)
 `
@@ -1183,6 +1358,35 @@ type MarkRefreshTokenReplacedParams struct {
 func (q *Queries) MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error {
 	_, err := q.db.Exec(ctx, markRefreshTokenReplaced, arg.ReplacedByID, arg.ID)
 	return err
+}
+
+const purgeUser = `-- name: PurgeUser :execrows
+DELETE FROM users
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+// Fails with a foreign key violation while courses, activities, course media or
+// bank questions still name the account as their author (ON DELETE RESTRICT).
+func (q *Queries) PurgeUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreUser = `-- name: RestoreUser :execrows
+UPDATE users
+SET deleted_at = NULL, updated_at = NOW()
+WHERE id = $1 AND deleted_at IS NOT NULL
+`
+
+func (q *Queries) RestoreUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreUser, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const revokeRefreshTokenFamily = `-- name: RevokeRefreshTokenFamily :exec
@@ -1609,4 +1813,34 @@ func (q *Queries) UpsertUserProfile(ctx context.Context, arg UpsertUserProfilePa
 		arg.Address,
 	)
 	return err
+}
+
+const userNamesTaken = `-- name: UserNamesTaken :one
+SELECT
+    EXISTS (
+        SELECT 1 FROM users o
+        WHERE o.deleted_at IS NULL AND o.id <> $1::uuid AND LOWER(o.email) = LOWER($2::text)
+    )::boolean AS email_taken,
+    EXISTS (
+        SELECT 1 FROM users o
+        WHERE o.deleted_at IS NULL AND o.id <> $1::uuid AND LOWER(o.username) = LOWER($3::text)
+    )::boolean AS username_taken
+`
+
+type UserNamesTakenParams struct {
+	ID       uuid.UUID `json:"id"`
+	Email    string    `json:"email"`
+	Username string    `json:"username"`
+}
+
+type UserNamesTakenRow struct {
+	EmailTaken    bool `json:"email_taken"`
+	UsernameTaken bool `json:"username_taken"`
+}
+
+func (q *Queries) UserNamesTaken(ctx context.Context, arg UserNamesTakenParams) (UserNamesTakenRow, error) {
+	row := q.db.QueryRow(ctx, userNamesTaken, arg.ID, arg.Email, arg.Username)
+	var i UserNamesTakenRow
+	err := row.Scan(&i.EmailTaken, &i.UsernameTaken)
+	return i, err
 }

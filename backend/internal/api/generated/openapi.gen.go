@@ -1186,6 +1186,105 @@ func (e ThemeRadiusPreset) Valid() bool {
 	}
 }
 
+// Defines values for TrashEntityType.
+const (
+	TrashEntityActivity TrashEntityType = "activity"
+	TrashEntityCategory TrashEntityType = "category"
+	TrashEntityCourse   TrashEntityType = "course"
+	TrashEntitySection  TrashEntityType = "section"
+	TrashEntityUser     TrashEntityType = "user"
+)
+
+// Valid indicates whether the value is a known member of the TrashEntityType enum.
+func (e TrashEntityType) Valid() bool {
+	switch e {
+	case TrashEntityActivity:
+		return true
+	case TrashEntityCategory:
+		return true
+	case TrashEntityCourse:
+		return true
+	case TrashEntitySection:
+		return true
+	case TrashEntityUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrashPurgeBlocker.
+const (
+	TrashPurgeEntityInUse TrashPurgeBlocker = "entity_in_use"
+)
+
+// Valid indicates whether the value is a known member of the TrashPurgeBlocker enum.
+func (e TrashPurgeBlocker) Valid() bool {
+	switch e {
+	case TrashPurgeEntityInUse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrashRestoreBlocker.
+const (
+	TrashRestoreCodeConflict     TrashRestoreBlocker = "code_conflict"
+	TrashRestoreEmailConflict    TrashRestoreBlocker = "email_conflict"
+	TrashRestoreParentDeleted    TrashRestoreBlocker = "parent_deleted"
+	TrashRestoreSlugConflict     TrashRestoreBlocker = "slug_conflict"
+	TrashRestoreUsernameConflict TrashRestoreBlocker = "username_conflict"
+)
+
+// Valid indicates whether the value is a known member of the TrashRestoreBlocker enum.
+func (e TrashRestoreBlocker) Valid() bool {
+	switch e {
+	case TrashRestoreCodeConflict:
+		return true
+	case TrashRestoreEmailConflict:
+		return true
+	case TrashRestoreParentDeleted:
+		return true
+	case TrashRestoreSlugConflict:
+		return true
+	case TrashRestoreUsernameConflict:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrashTypeFilter.
+const (
+	TrashFilterActivity TrashTypeFilter = "activity"
+	TrashFilterAll      TrashTypeFilter = "all"
+	TrashFilterCategory TrashTypeFilter = "category"
+	TrashFilterCourse   TrashTypeFilter = "course"
+	TrashFilterSection  TrashTypeFilter = "section"
+	TrashFilterUser     TrashTypeFilter = "user"
+)
+
+// Valid indicates whether the value is a known member of the TrashTypeFilter enum.
+func (e TrashTypeFilter) Valid() bool {
+	switch e {
+	case TrashFilterActivity:
+		return true
+	case TrashFilterAll:
+		return true
+	case TrashFilterCategory:
+		return true
+	case TrashFilterCourse:
+		return true
+	case TrashFilterSection:
+		return true
+	case TrashFilterUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UserImportPreviewStatus.
 const (
 	Error UserImportPreviewStatus = "error"
@@ -2701,6 +2800,23 @@ type DependencyStatus string
 // EmailVisibility Who may see the account's email address.
 type EmailVisibility string
 
+// EmptyTrashRequest defines model for EmptyTrashRequest.
+type EmptyTrashRequest struct {
+	EntityType *TrashTypeFilter `json:"entity_type,omitempty"`
+
+	// OlderThanDays Purge only what was deleted more than this many days ago; 0 or absent purges everything.
+	OlderThanDays *int `json:"older_than_days,omitempty"`
+}
+
+// EmptyTrashResult defines model for EmptyTrashResult.
+type EmptyTrashResult struct {
+	// Errors The first 50 items that were skipped, and why.
+	Errors       []TrashPurgeFailure `json:"errors"`
+	FreedBytes   int64               `json:"freed_bytes"`
+	PurgedCount  int                 `json:"purged_count"`
+	SkippedCount int                 `json:"skipped_count"`
+}
+
 // EnrolMethod defines model for EnrolMethod.
 type EnrolMethod string
 
@@ -4033,6 +4149,92 @@ type ThemePalette struct {
 // ThemeRadiusPreset Curated border radius scale mapped to semantic CSS tokens.
 type ThemeRadiusPreset string
 
+// TrashCounts defines model for TrashCounts.
+type TrashCounts struct {
+	Activity int64 `json:"activity"`
+	All      int64 `json:"all"`
+	Category int64 `json:"category"`
+	Course   int64 `json:"course"`
+	Section  int64 `json:"section"`
+	User     int64 `json:"user"`
+}
+
+// TrashEntityType defines model for TrashEntityType.
+type TrashEntityType string
+
+// TrashItem defines model for TrashItem.
+type TrashItem struct {
+	CanPurge   bool            `json:"can_purge"`
+	CanRestore bool            `json:"can_restore"`
+	DeletedAt  time.Time       `json:"deleted_at"`
+	EntityType TrashEntityType `json:"entity_type"`
+
+	// EstimatedBytes Recorded size of the stored files a purge of this item deletes (file resources, folder files, course media and submissions); cover images and pictures count as 0.
+	EstimatedBytes int64              `json:"estimated_bytes"`
+	Id             openapi_types.UUID `json:"id"`
+
+	// ParentLabel Where the item was: the category of a course, the course of a section, the course and section of an activity, the parent of a category.
+	ParentLabel *string `json:"parent_label,omitempty"`
+
+	// PurgeBlocker Why a purge would be refused now.
+	PurgeBlocker *TrashPurgeBlocker `json:"purge_blocker,omitempty"`
+
+	// RestoreBlocker The conflict a restore would meet now.
+	RestoreBlocker *TrashRestoreBlocker `json:"restore_blocker,omitempty"`
+
+	// Subtitle Course code, course of a section, activity kind, category slug, or the email and username of an account.
+	Subtitle string `json:"subtitle"`
+
+	// Title Course, section or activity title, category name, or the full name of an account.
+	Title string `json:"title"`
+}
+
+// TrashList defines model for TrashList.
+type TrashList struct {
+	Counts TrashCounts `json:"counts"`
+	Items  []TrashItem `json:"items"`
+	Limit  int         `json:"limit"`
+	Offset int         `json:"offset"`
+
+	// ReclaimableBytes Recorded size of the distinct stored files that purging the whole recycle bin deletes, whatever the filter.
+	ReclaimableBytes int64 `json:"reclaimable_bytes"`
+	Total            int64 `json:"total"`
+}
+
+// TrashPurgeBlocker Why a purge would be refused now.
+type TrashPurgeBlocker string
+
+// TrashPurgeFailure defines model for TrashPurgeFailure.
+type TrashPurgeFailure struct {
+	// Code `entity_in_use`, or `purge_failed` for an unexpected error.
+	Code       string             `json:"code"`
+	EntityType TrashEntityType    `json:"entity_type"`
+	Id         openapi_types.UUID `json:"id"`
+	Message    string             `json:"message"`
+	Title      string             `json:"title"`
+}
+
+// TrashPurgeResult defines model for TrashPurgeResult.
+type TrashPurgeResult struct {
+	DeletedFiles int                `json:"deleted_files"`
+	EntityType   TrashEntityType    `json:"entity_type"`
+	FreedBytes   int64              `json:"freed_bytes"`
+	Id           openapi_types.UUID `json:"id"`
+}
+
+// TrashRestoreBlocker The conflict a restore would meet now.
+type TrashRestoreBlocker string
+
+// TrashSettings defines model for TrashSettings.
+type TrashSettings struct {
+	// RetentionDays Days before automatic purging; 0 is off.
+	RetentionDays int        `json:"retention_days"`
+	UpdatedAt     *time.Time `json:"updated_at,omitempty"`
+}
+
+// TrashTypeFilter defines model for TrashTypeFilter.
+type TrashTypeFilter string
+
 // UpdateAccountProfileRequest defines model for UpdateAccountProfileRequest.
 type UpdateAccountProfileRequest struct {
 	Address           *string `json:"address,omitempty"`
@@ -4348,6 +4550,11 @@ type UpdateThemeRequest struct {
 
 	// RadiusPreset Curated border radius scale mapped to semantic CSS tokens.
 	RadiusPreset ThemeRadiusPreset `json:"radius_preset"`
+}
+
+// UpdateTrashSettingsRequest defines model for UpdateTrashSettingsRequest.
+type UpdateTrashSettingsRequest struct {
+	RetentionDays int `json:"retention_days"`
 }
 
 // UpdateUserRequest defines model for UpdateUserRequest.
@@ -4680,6 +4887,16 @@ type ListBackgroundJobsParams struct {
 	JobType *string              `form:"job_type,omitempty" json:"job_type,omitempty"`
 }
 
+// ListTrashParams defines parameters for ListTrash.
+type ListTrashParams struct {
+	Type *TrashTypeFilter `form:"type,omitempty" json:"type,omitempty"`
+
+	// Q Matches, without regard to case, the title or code of courses, the title of sections (and of their course), the title of activities, the name or slug of categories and the name, email or username of accounts.
+	Q      *string    `form:"q,omitempty" json:"q,omitempty"`
+	Limit  *PageLimit `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int       `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListSubmissionsParams defines parameters for ListSubmissions.
 type ListSubmissionsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -4982,6 +5199,12 @@ type UpdateLanguagePackJSONRequestBody = PatchLanguagePackRequest
 
 // UpsertLanguagePackJSONRequestBody defines body for UpsertLanguagePack for application/json ContentType.
 type UpsertLanguagePackJSONRequestBody = UpsertLanguagePackRequest
+
+// EmptyTrashJSONRequestBody defines body for EmptyTrash for application/json ContentType.
+type EmptyTrashJSONRequestBody = EmptyTrashRequest
+
+// UpdateTrashSettingsJSONRequestBody defines body for UpdateTrashSettings for application/json ContentType.
+type UpdateTrashSettingsJSONRequestBody = UpdateTrashSettingsRequest
 
 // UpdateAssignmentJSONRequestBody defines body for UpdateAssignment for application/json ContentType.
 type UpdateAssignmentJSONRequestBody = UpdateAssignmentRequest
@@ -5315,6 +5538,27 @@ type ServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale)
+	// StartStorageCleanup Start an orphan storage cleanup now
+	// (POST /api/v1/admin/storage/cleanup)
+	StartStorageCleanup(w http.ResponseWriter, r *http.Request)
+	// ListTrash List the recycle bin
+	// (GET /api/v1/admin/trash)
+	ListTrash(w http.ResponseWriter, r *http.Request, params ListTrashParams)
+	// EmptyTrash Purge the recycle bin
+	// (POST /api/v1/admin/trash/empty)
+	EmptyTrash(w http.ResponseWriter, r *http.Request)
+	// GetTrashSettings Read the recycle bin retention
+	// (GET /api/v1/admin/trash/settings)
+	GetTrashSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateTrashSettings Change the recycle bin retention
+	// (PUT /api/v1/admin/trash/settings)
+	UpdateTrashSettings(w http.ResponseWriter, r *http.Request)
+	// PurgeTrashItem Purge one item of the recycle bin for good
+	// (DELETE /api/v1/admin/trash/{entityType}/{id})
+	PurgeTrashItem(w http.ResponseWriter, r *http.Request, entityType TrashEntityType, id openapi_types.UUID)
+	// RestoreTrashItem Restore one item of the recycle bin
+	// (POST /api/v1/admin/trash/{entityType}/{id}/restore)
+	RestoreTrashItem(w http.ResponseWriter, r *http.Request, entityType TrashEntityType, id openapi_types.UUID)
 	// GetAssignment Get an assignment
 	// (GET /api/v1/assignments/{id})
 	GetAssignment(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -6028,6 +6272,48 @@ func (_ Unimplemented) UpdateLanguagePack(w http.ResponseWriter, r *http.Request
 // UpsertLanguagePack Create, replace, or merge a custom language pack
 // (PUT /api/v1/admin/languages/{code})
 func (_ Unimplemented) UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartStorageCleanup Start an orphan storage cleanup now
+// (POST /api/v1/admin/storage/cleanup)
+func (_ Unimplemented) StartStorageCleanup(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTrash List the recycle bin
+// (GET /api/v1/admin/trash)
+func (_ Unimplemented) ListTrash(w http.ResponseWriter, r *http.Request, params ListTrashParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EmptyTrash Purge the recycle bin
+// (POST /api/v1/admin/trash/empty)
+func (_ Unimplemented) EmptyTrash(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTrashSettings Read the recycle bin retention
+// (GET /api/v1/admin/trash/settings)
+func (_ Unimplemented) GetTrashSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateTrashSettings Change the recycle bin retention
+// (PUT /api/v1/admin/trash/settings)
+func (_ Unimplemented) UpdateTrashSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PurgeTrashItem Purge one item of the recycle bin for good
+// (DELETE /api/v1/admin/trash/{entityType}/{id})
+func (_ Unimplemented) PurgeTrashItem(w http.ResponseWriter, r *http.Request, entityType TrashEntityType, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreTrashItem Restore one item of the recycle bin
+// (POST /api/v1/admin/trash/{entityType}/{id}/restore)
+func (_ Unimplemented) RestoreTrashItem(w http.ResponseWriter, r *http.Request, entityType TrashEntityType, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7864,6 +8150,204 @@ func (siw *ServerInterfaceWrapper) UpsertLanguagePack(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpsertLanguagePack(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartStorageCleanup operation middleware
+func (siw *ServerInterfaceWrapper) StartStorageCleanup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartStorageCleanup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTrash operation middleware
+func (siw *ServerInterfaceWrapper) ListTrash(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTrashParams
+
+	// ------------- Optional query parameter "type" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "type", r.URL.Query(), &params.Type, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "type"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "type", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrash(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EmptyTrash operation middleware
+func (siw *ServerInterfaceWrapper) EmptyTrash(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EmptyTrash(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTrashSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetTrashSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTrashSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateTrashSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTrashSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateTrashSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PurgeTrashItem operation middleware
+func (siw *ServerInterfaceWrapper) PurgeTrashItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "entityType" -------------
+	var entityType TrashEntityType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entityType", chi.URLParam(r, "entityType"), &entityType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entityType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PurgeTrashItem(w, r, entityType, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreTrashItem operation middleware
+func (siw *ServerInterfaceWrapper) RestoreTrashItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "entityType" -------------
+	var entityType TrashEntityType
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entityType", chi.URLParam(r, "entityType"), &entityType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entityType", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreTrashItem(w, r, entityType, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14199,6 +14683,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/admin/jobs", wrapper.ListBackgroundJobs)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/trash", wrapper.ListTrash)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/trash/settings", wrapper.GetTrashSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/admin/trash/settings", wrapper.UpdateTrashSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/trash/empty", wrapper.EmptyTrash)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/admin/trash/{entityType}/{id}", wrapper.PurgeTrashItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/trash/{entityType}/{id}/restore", wrapper.RestoreTrashItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/storage/cleanup", wrapper.StartStorageCleanup)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/activities/{activityId}/completion-rule", wrapper.SetActivityCompletionRule)
 	})
 	r.Group(func(r chi.Router) {
@@ -17241,6 +17746,657 @@ type UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStorageCleanupRequestObject struct {
+}
+
+type StartStorageCleanupResponseObject interface {
+	VisitStartStorageCleanupResponse(w http.ResponseWriter) error
+}
+
+type StartStorageCleanup202JSONResponse BackgroundJob
+
+func (response StartStorageCleanup202JSONResponse) VisitStartStorageCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStorageCleanup401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StartStorageCleanup401ApplicationProblemPlusJSONResponse) VisitStartStorageCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStorageCleanup403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StartStorageCleanup403ApplicationProblemPlusJSONResponse) VisitStartStorageCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStorageCleanup409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response StartStorageCleanup409ApplicationProblemPlusJSONResponse) VisitStartStorageCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStorageCleanupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response StartStorageCleanupdefaultApplicationProblemPlusJSONResponse) VisitStartStorageCleanupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrashRequestObject struct {
+	Params ListTrashParams
+}
+
+type ListTrashResponseObject interface {
+	VisitListTrashResponse(w http.ResponseWriter) error
+}
+
+type ListTrash200JSONResponse TrashList
+
+func (response ListTrash200JSONResponse) VisitListTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrash400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListTrash400ApplicationProblemPlusJSONResponse) VisitListTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrash401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListTrash401ApplicationProblemPlusJSONResponse) VisitListTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrash403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListTrash403ApplicationProblemPlusJSONResponse) VisitListTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrashdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListTrashdefaultApplicationProblemPlusJSONResponse) VisitListTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EmptyTrashRequestObject struct {
+	Body *EmptyTrashJSONRequestBody
+}
+
+type EmptyTrashResponseObject interface {
+	VisitEmptyTrashResponse(w http.ResponseWriter) error
+}
+
+type EmptyTrash200JSONResponse EmptyTrashResult
+
+func (response EmptyTrash200JSONResponse) VisitEmptyTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EmptyTrash400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response EmptyTrash400ApplicationProblemPlusJSONResponse) VisitEmptyTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EmptyTrash401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response EmptyTrash401ApplicationProblemPlusJSONResponse) VisitEmptyTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EmptyTrash403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response EmptyTrash403ApplicationProblemPlusJSONResponse) VisitEmptyTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EmptyTrashdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response EmptyTrashdefaultApplicationProblemPlusJSONResponse) VisitEmptyTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrashSettingsRequestObject struct {
+}
+
+type GetTrashSettingsResponseObject interface {
+	VisitGetTrashSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetTrashSettings200JSONResponse TrashSettings
+
+func (response GetTrashSettings200JSONResponse) VisitGetTrashSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrashSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTrashSettings401ApplicationProblemPlusJSONResponse) VisitGetTrashSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrashSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTrashSettings403ApplicationProblemPlusJSONResponse) VisitGetTrashSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrashSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetTrashSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetTrashSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTrashSettingsRequestObject struct {
+	Body *UpdateTrashSettingsJSONRequestBody
+}
+
+type UpdateTrashSettingsResponseObject interface {
+	VisitUpdateTrashSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateTrashSettings200JSONResponse TrashSettings
+
+func (response UpdateTrashSettings200JSONResponse) VisitUpdateTrashSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTrashSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTrashSettings400ApplicationProblemPlusJSONResponse) VisitUpdateTrashSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTrashSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTrashSettings401ApplicationProblemPlusJSONResponse) VisitUpdateTrashSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTrashSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTrashSettings403ApplicationProblemPlusJSONResponse) VisitUpdateTrashSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTrashSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateTrashSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateTrashSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeTrashItemRequestObject struct {
+	EntityType TrashEntityType    `json:"entityType"`
+	Id         openapi_types.UUID `json:"id"`
+}
+
+type PurgeTrashItemResponseObject interface {
+	VisitPurgeTrashItemResponse(w http.ResponseWriter) error
+}
+
+type PurgeTrashItem200JSONResponse TrashPurgeResult
+
+func (response PurgeTrashItem200JSONResponse) VisitPurgeTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeTrashItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PurgeTrashItem400ApplicationProblemPlusJSONResponse) VisitPurgeTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeTrashItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PurgeTrashItem401ApplicationProblemPlusJSONResponse) VisitPurgeTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeTrashItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PurgeTrashItem403ApplicationProblemPlusJSONResponse) VisitPurgeTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeTrashItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PurgeTrashItem404ApplicationProblemPlusJSONResponse) VisitPurgeTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeTrashItem409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PurgeTrashItem409ApplicationProblemPlusJSONResponse) VisitPurgeTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PurgeTrashItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response PurgeTrashItemdefaultApplicationProblemPlusJSONResponse) VisitPurgeTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreTrashItemRequestObject struct {
+	EntityType TrashEntityType    `json:"entityType"`
+	Id         openapi_types.UUID `json:"id"`
+}
+
+type RestoreTrashItemResponseObject interface {
+	VisitRestoreTrashItemResponse(w http.ResponseWriter) error
+}
+
+type RestoreTrashItem204Response struct {
+}
+
+func (response RestoreTrashItem204Response) VisitRestoreTrashItemResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RestoreTrashItem400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreTrashItem400ApplicationProblemPlusJSONResponse) VisitRestoreTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreTrashItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreTrashItem401ApplicationProblemPlusJSONResponse) VisitRestoreTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreTrashItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreTrashItem403ApplicationProblemPlusJSONResponse) VisitRestoreTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreTrashItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreTrashItem404ApplicationProblemPlusJSONResponse) VisitRestoreTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreTrashItem409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreTrashItem409ApplicationProblemPlusJSONResponse) VisitRestoreTrashItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreTrashItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RestoreTrashItemdefaultApplicationProblemPlusJSONResponse) VisitRestoreTrashItemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -35766,6 +36922,27 @@ type StrictServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(ctx context.Context, request UpsertLanguagePackRequestObject) (UpsertLanguagePackResponseObject, error)
+	// StartStorageCleanup Start an orphan storage cleanup now
+	// (POST /api/v1/admin/storage/cleanup)
+	StartStorageCleanup(ctx context.Context, request StartStorageCleanupRequestObject) (StartStorageCleanupResponseObject, error)
+	// ListTrash List the recycle bin
+	// (GET /api/v1/admin/trash)
+	ListTrash(ctx context.Context, request ListTrashRequestObject) (ListTrashResponseObject, error)
+	// EmptyTrash Purge the recycle bin
+	// (POST /api/v1/admin/trash/empty)
+	EmptyTrash(ctx context.Context, request EmptyTrashRequestObject) (EmptyTrashResponseObject, error)
+	// GetTrashSettings Read the recycle bin retention
+	// (GET /api/v1/admin/trash/settings)
+	GetTrashSettings(ctx context.Context, request GetTrashSettingsRequestObject) (GetTrashSettingsResponseObject, error)
+	// UpdateTrashSettings Change the recycle bin retention
+	// (PUT /api/v1/admin/trash/settings)
+	UpdateTrashSettings(ctx context.Context, request UpdateTrashSettingsRequestObject) (UpdateTrashSettingsResponseObject, error)
+	// PurgeTrashItem Purge one item of the recycle bin for good
+	// (DELETE /api/v1/admin/trash/{entityType}/{id})
+	PurgeTrashItem(ctx context.Context, request PurgeTrashItemRequestObject) (PurgeTrashItemResponseObject, error)
+	// RestoreTrashItem Restore one item of the recycle bin
+	// (POST /api/v1/admin/trash/{entityType}/{id}/restore)
+	RestoreTrashItem(ctx context.Context, request RestoreTrashItemRequestObject) (RestoreTrashItemResponseObject, error)
 	// GetAssignment Get an assignment
 	// (GET /api/v1/assignments/{id})
 	GetAssignment(ctx context.Context, request GetAssignmentRequestObject) (GetAssignmentResponseObject, error)
@@ -37219,6 +38396,199 @@ func (sh *strictHandler) UpsertLanguagePack(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpsertLanguagePackResponseObject); ok {
 		if err := validResponse.VisitUpsertLanguagePackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartStorageCleanup operation middleware
+func (sh *strictHandler) StartStorageCleanup(w http.ResponseWriter, r *http.Request) {
+	var request StartStorageCleanupRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartStorageCleanup(ctx, request.(StartStorageCleanupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartStorageCleanup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartStorageCleanupResponseObject); ok {
+		if err := validResponse.VisitStartStorageCleanupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTrash operation middleware
+func (sh *strictHandler) ListTrash(w http.ResponseWriter, r *http.Request, params ListTrashParams) {
+	var request ListTrashRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTrash(ctx, request.(ListTrashRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTrash")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTrashResponseObject); ok {
+		if err := validResponse.VisitListTrashResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EmptyTrash operation middleware
+func (sh *strictHandler) EmptyTrash(w http.ResponseWriter, r *http.Request) {
+	var request EmptyTrashRequestObject
+
+	var body EmptyTrashJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EmptyTrash(ctx, request.(EmptyTrashRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EmptyTrash")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EmptyTrashResponseObject); ok {
+		if err := validResponse.VisitEmptyTrashResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTrashSettings operation middleware
+func (sh *strictHandler) GetTrashSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetTrashSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTrashSettings(ctx, request.(GetTrashSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTrashSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTrashSettingsResponseObject); ok {
+		if err := validResponse.VisitGetTrashSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateTrashSettings operation middleware
+func (sh *strictHandler) UpdateTrashSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateTrashSettingsRequestObject
+
+	var body UpdateTrashSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateTrashSettings(ctx, request.(UpdateTrashSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateTrashSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateTrashSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateTrashSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PurgeTrashItem operation middleware
+func (sh *strictHandler) PurgeTrashItem(w http.ResponseWriter, r *http.Request, entityType TrashEntityType, id openapi_types.UUID) {
+	var request PurgeTrashItemRequestObject
+
+	request.EntityType = entityType
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PurgeTrashItem(ctx, request.(PurgeTrashItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PurgeTrashItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PurgeTrashItemResponseObject); ok {
+		if err := validResponse.VisitPurgeTrashItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreTrashItem operation middleware
+func (sh *strictHandler) RestoreTrashItem(w http.ResponseWriter, r *http.Request, entityType TrashEntityType, id openapi_types.UUID) {
+	var request RestoreTrashItemRequestObject
+
+	request.EntityType = entityType
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreTrashItem(ctx, request.(RestoreTrashItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreTrashItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreTrashItemResponseObject); ok {
+		if err := validResponse.VisitRestoreTrashItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

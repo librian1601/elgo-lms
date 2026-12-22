@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router'
 import { useHasAnyCapability, useHasCapability } from '../../../core/auth/index.ts'
 import { RequireCapability } from '../../../core/router/RequireCapability.tsx'
+import { TrashShortcutCard } from '../trash/TrashShortcutCard.tsx'
 import { GeneralSettingsPage } from './GeneralSettingsPage.tsx'
 
 /**
@@ -14,7 +15,12 @@ export function AdminIndexPage() {
   const canManageCategories = useHasCapability('category:manage')
 
   if (canManageSystem) {
-    return <GeneralSettingsPage />
+    return (
+      <div className="space-y-8">
+        <GeneralSettingsPage />
+        <TrashShortcutCard />
+      </div>
+    )
   }
   if (canManageUsersOrRoles) {
     return <Navigate to="/admin/users" replace />

@@ -678,6 +678,15 @@ type RoleCapability struct {
 	CapabilityID uuid.UUID `json:"capability_id"`
 }
 
+type TrashSetting struct {
+	ID                 bool       `json:"id"`
+	TrashRetentionDays int32      `json:"trash_retention_days"`
+	Metadata           []byte     `json:"metadata"`
+	UpdatedBy          *uuid.UUID `json:"updated_by"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+}
+
 type User struct {
 	ID                  uuid.UUID  `json:"id"`
 	Email               string     `json:"email"`

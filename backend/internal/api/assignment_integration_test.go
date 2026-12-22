@@ -513,9 +513,10 @@ func (it *integration) courseSectionIDs(t *testing.T, token string, courseID uui
 }
 
 // Sections are soft deleted, so a section whose deleted activities still keep
-// student work can be deleted: the submissions, files and grades of
-// assignments and the attempts and grades of quizzes stay in the database,
-// under the deleted section and its deleted activities.
+// student work can be deleted: the submissions and files of assignments and
+// the attempts of quizzes stay in the database, under the deleted section and
+// its deleted activities. The gradebook drops the columns of deleted
+// activities; a restore from the recycle bin announces the grades again.
 func TestIntegrationDeleteSectionKeepsStudentWork(t *testing.T) {
 	t.Parallel()
 	it := newIntegration(t, nil)
@@ -578,13 +579,14 @@ func TestIntegrationDeleteSectionKeepsStudentWork(t *testing.T) {
 		method: http.MethodPost, path: sectionActivities(c.course.Id, c.week.Id), token: c.teacher.token, body: pageRequest("Late"),
 	})
 
+	eventually(t, "the gradebook to drop the deleted columns", func() bool {
+		return gradeEntries(essay.Id) == 0 && gradeEntries(exam.Id) == 0
+	})
 	for what, n := range map[string]int{
 		"submissions": it.countRows(t,
 			"SELECT COUNT(*) FROM assignment_submissions WHERE assignment_id = $1 AND storage_key IS NOT NULL", essay.Id),
 		"attempts": it.countRows(t,
 			"SELECT COUNT(*) FROM quiz_attempts WHERE quiz_id = $1 AND status <> 'in_progress'", exam.Id),
-		"essay grades": gradeEntries(essay.Id),
-		"quiz grades":  gradeEntries(exam.Id),
 		"activities": it.countRows(t,
 			"SELECT COUNT(*) FROM activities WHERE id = ANY($1) AND deleted_at IS NOT NULL",
 			[]uuid.UUID{essay.Id, exam.Id}),

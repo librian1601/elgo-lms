@@ -371,6 +371,49 @@ func (q *Queries) GradeSubmission(ctx context.Context, arg GradeSubmissionParams
 	return i, err
 }
 
+const listGradedSubmissions = `-- name: ListGradedSubmissions :many
+SELECT id, user_id, score::numeric AS score, graded_by, graded_at::timestamptz AS graded_at
+FROM assignment_submissions
+WHERE assignment_id = $1 AND status = 'graded'
+ORDER BY graded_at, id
+`
+
+type ListGradedSubmissionsRow struct {
+	ID       uuid.UUID  `json:"id"`
+	UserID   uuid.UUID  `json:"user_id"`
+	Score    float64    `json:"score"`
+	GradedBy *uuid.UUID `json:"graded_by"`
+	GradedAt time.Time  `json:"graded_at"`
+}
+
+// The grades of an assignment, announced again when it comes back from the
+// recycle bin: deleting it took its column out of the gradebook.
+func (q *Queries) ListGradedSubmissions(ctx context.Context, assignmentID uuid.UUID) ([]ListGradedSubmissionsRow, error) {
+	rows, err := q.db.Query(ctx, listGradedSubmissions, assignmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListGradedSubmissionsRow{}
+	for rows.Next() {
+		var i ListGradedSubmissionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Score,
+			&i.GradedBy,
+			&i.GradedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReferencedSubmissionStorageKeys = `-- name: ListReferencedSubmissionStorageKeys :many
 SELECT storage_key::text AS storage_key
 FROM assignment_submissions
@@ -390,6 +433,54 @@ func (q *Queries) ListReferencedSubmissionStorageKeys(ctx context.Context) ([]st
 			return nil, err
 		}
 		items = append(items, storage_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScopeSubmissionFiles = `-- name: ListScopeSubmissionFiles :many
+
+SELECT assignment_id, user_id, storage_key::text AS storage_key, file_size::bigint AS size_bytes
+FROM assignment_submissions
+WHERE storage_key IS NOT NULL
+  AND (assignment_id = ANY($1::uuid[]) OR user_id = ANY($2::uuid[]))
+`
+
+type ListScopeSubmissionFilesParams struct {
+	AssignmentIds []uuid.UUID `json:"assignment_ids"`
+	UserIds       []uuid.UUID `json:"user_ids"`
+}
+
+type ListScopeSubmissionFilesRow struct {
+	AssignmentID uuid.UUID `json:"assignment_id"`
+	UserID       uuid.UUID `json:"user_id"`
+	StorageKey   string    `json:"storage_key"`
+	SizeBytes    int64     `json:"size_bytes"`
+}
+
+// Recycle bin -----------------------------------------------------------------
+// For modules/trash: the submitted files that go when the assignments, or the
+// accounts of their students, are purged (ON DELETE CASCADE).
+func (q *Queries) ListScopeSubmissionFiles(ctx context.Context, arg ListScopeSubmissionFilesParams) ([]ListScopeSubmissionFilesRow, error) {
+	rows, err := q.db.Query(ctx, listScopeSubmissionFiles, arg.AssignmentIds, arg.UserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListScopeSubmissionFilesRow{}
+	for rows.Next() {
+		var i ListScopeSubmissionFilesRow
+		if err := rows.Scan(
+			&i.AssignmentID,
+			&i.UserID,
+			&i.StorageKey,
+			&i.SizeBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

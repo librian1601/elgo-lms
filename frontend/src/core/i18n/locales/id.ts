@@ -9,6 +9,7 @@ import { installerIdMessages } from './installer.id.ts'
 import { languagesIdMessages } from './languages.id.ts'
 import { portalIdMessages } from './portal.id.ts'
 import { quizzesIdMessages } from './quizzes.id.ts'
+import { trashIdMessages } from './trash.id.ts'
 
 export const idMessages = {
   ...coursesIdMessages,
@@ -22,6 +23,7 @@ export const idMessages = {
   ...completionIdMessages,
   ...portalIdMessages,
   ...groupsIdMessages,
+  ...trashIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',

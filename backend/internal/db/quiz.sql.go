@@ -1757,6 +1757,34 @@ func (q *Queries) ListProctorActionsByQuiz(ctx context.Context, arg ListProctorA
 	return items, nil
 }
 
+const listQuestionAuthors = `-- name: ListQuestionAuthors :many
+SELECT DISTINCT created_by
+FROM questions
+WHERE created_by = ANY($1::uuid[])
+`
+
+// Which of user_ids wrote a bank question, deleted ones included:
+// questions.created_by keeps them from being purged (ON DELETE RESTRICT).
+func (q *Queries) ListQuestionAuthors(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listQuestionAuthors, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var created_by uuid.UUID
+		if err := rows.Scan(&created_by); err != nil {
+			return nil, err
+		}
+		items = append(items, created_by)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listQuestionCategoriesWithCounts = `-- name: ListQuestionCategoriesWithCounts :many
 SELECT
     qc.id,
@@ -2699,6 +2727,34 @@ func (q *Queries) LockQuizForUpdate(ctx context.Context, activityID uuid.UUID) (
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const purgeCourseQuestionCategories = `-- name: PurgeCourseQuestionCategories :exec
+DELETE FROM question_categories
+WHERE course_id = $1
+`
+
+func (q *Queries) PurgeCourseQuestionCategories(ctx context.Context, courseID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, purgeCourseQuestionCategories, courseID)
+	return err
+}
+
+const purgeCourseQuestions = `-- name: PurgeCourseQuestions :exec
+
+DELETE FROM questions
+WHERE course_id = $1
+`
+
+// Recycle bin -----------------------------------------------------------------
+// For modules/trash, inside the transaction that purges a course, before the
+// course row goes. The cascade from courses would remove both tables as well,
+// but in an order PostgreSQL picks: questions.category_id is ON DELETE RESTRICT,
+// checked at once, so the categories must not go before their questions. The
+// deferred question_id and random_category_id of quiz_questions and
+// quiz_responses are checked at COMMIT, after the cascade removed those rows.
+func (q *Queries) PurgeCourseQuestions(ctx context.Context, courseID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, purgeCourseQuestions, courseID)
+	return err
 }
 
 const quizAttemptStats = `-- name: QuizAttemptStats :one
