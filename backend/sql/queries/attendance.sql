@@ -86,10 +86,3 @@ VALUES ($1, $2, $3, $4, '', $5, $6, TRUE)
 ON CONFLICT (session_id, user_id) DO NOTHING
 RETURNING id, session_id, user_id, status, remarks, marked_by, marked_at, self_marked;
 
--- name: HaveAttendanceRecords :one
-SELECT EXISTS (
-    SELECT 1
-    FROM attendance_records r
-    JOIN attendance_sessions s ON s.id = r.session_id
-    WHERE s.activity_id = ANY(sqlc.arg(activity_ids)::uuid[]) AND s.deleted_at IS NULL
-);

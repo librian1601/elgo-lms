@@ -608,10 +608,19 @@ export const quizzesIdMessages = {
   'quiz.export.includeAnswersHint':
     'Nonaktifkan untuk mencetak lembar soal siswa tanpa kunci jawaban; aktifkan untuk lembar kunci jawaban pengajar.',
   'quiz.export.aikenNote':
-    'Catatan format Aiken: hanya soal pilihan ganda tunggal (MCQ) yang akan diekspor. Tipe soal lain (multi-pilih, benar/salah, isian singkat, esai) akan dilewati secara otomatis.',
+    'Catatan format Aiken: hanya soal pilihan ganda tunggal (MCQ) yang akan diekspor. Tipe soal lain (pilihan ganda berbobot/TKP, multi-pilih, benar/salah, isian singkat, esai) akan dilewati secara otomatis.',
   'quiz.export.downloadAction': 'Unduh berkas',
   'quiz.export.downloading': 'Menyiapkan berkas…',
   'quiz.export.downloadedNotice': 'Berkas "{filename}" berhasil diunduh.',
+  'quiz.export.skippedNotice':
+    '{count} soal yang bukan pilihan ganda standar dilewati dan tidak ada di dalam berkas.',
+  'quiz.export.emptyTitle': 'Tidak ada berkas yang diunduh',
+  'quiz.export.emptyScope': 'Belum ada soal pada cakupan kategori ini untuk diekspor.',
+  'quiz.export.emptyAiken':
+    'Tidak ada soal pilihan ganda standar (satu jawaban benar) untuk diekspor ke Aiken. {count} soal pada cakupan ini dilewati karena jenisnya, misalnya pilihan ganda berbobot (TKP), tidak didukung Aiken.',
+  'quiz.export.emptyAikenSuggestion':
+    'Pilih ELGO XML atau GIFT untuk mengekspor semua jenis soal.',
+  'quiz.export.useFormat': 'Gunakan {format}',
   'quiz.export.forbidden': 'Anda tidak berwenang mengekspor bank soal kelas ini.',
 
   // Exam Runner — Live Time Extension

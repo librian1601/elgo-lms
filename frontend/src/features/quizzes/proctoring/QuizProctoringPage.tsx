@@ -285,7 +285,7 @@ export function QuizProctoringPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8">
       <div className="space-y-3">
         <Link to={backPath} className={buttonClassName('ghost', 'sm', '-ms-2')}>
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -396,16 +396,20 @@ export function QuizProctoringPage() {
         </div>
       </div>
 
-      {/* Realtime Participant Table */}
+      {/* Realtime Participant Table: compact so that every action fits a
+          1280px laptop with the course sidebar open; narrower screens scroll it
+          sideways inside the table wrapper. */}
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell>{t('quiz.proctor.colParticipant')}</TableHeaderCell>
-            <TableHeaderCell>{t('quiz.proctor.colConnection')}</TableHeaderCell>
-            <TableHeaderCell>{t('quiz.proctor.colProgress')}</TableHeaderCell>
-            <TableHeaderCell>{t('quiz.proctor.colLastSaved')}</TableHeaderCell>
-            <TableHeaderCell>{t('quiz.proctor.colRemaining')}</TableHeaderCell>
-            <TableHeaderCell className="text-end">{t('quiz.proctor.colActions')}</TableHeaderCell>
+            <TableHeaderCell compact>{t('quiz.proctor.colParticipant')}</TableHeaderCell>
+            <TableHeaderCell compact>{t('quiz.proctor.colConnection')}</TableHeaderCell>
+            <TableHeaderCell compact>{t('quiz.proctor.colProgress')}</TableHeaderCell>
+            <TableHeaderCell compact>{t('quiz.proctor.colLastSaved')}</TableHeaderCell>
+            <TableHeaderCell compact>{t('quiz.proctor.colRemaining')}</TableHeaderCell>
+            <TableHeaderCell compact className="text-end">
+              {t('quiz.proctor.colActions')}
+            </TableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -433,8 +437,8 @@ export function QuizProctoringPage() {
 
               return (
                 <TableRow key={row.attempt_id} data-attempt-id={row.attempt_id}>
-                  <TableCell>
-                    <div className="max-w-60 min-w-36">
+                  <TableCell compact>
+                    <div className="max-w-48 min-w-32">
                       <p className="truncate font-medium text-foreground" title={name}>
                         {name}
                       </p>
@@ -447,8 +451,8 @@ export function QuizProctoringPage() {
                     </div>
                   </TableCell>
 
-                  <TableCell>
-                    <div className="flex min-w-36 flex-col gap-1">
+                  <TableCell compact>
+                    <div className="flex min-w-32 flex-col gap-1">
                       {active ? (
                         <StatusIndicator
                           label={
@@ -500,15 +504,15 @@ export function QuizProctoringPage() {
                     </div>
                   </TableCell>
 
-                  <TableCell>
-                    <div className="min-w-28 space-y-1.5">
+                  <TableCell compact>
+                    <div className="min-w-24 space-y-1.5">
                       <span className="block font-mono text-xs text-foreground tabular-nums">
                         {t('quiz.proctor.progressRatio', {
                           answered: formatNumber(row.answered_count),
                           total: formatNumber(row.total_questions),
                         })}
                       </span>
-                      <div className="h-1.5 w-28 overflow-hidden rounded-full bg-surface-muted">
+                      <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-muted">
                         <div
                           className={cn(
                             'h-full transition-all duration-300',
@@ -520,15 +524,17 @@ export function QuizProctoringPage() {
                     </div>
                   </TableCell>
 
-                  <TableCell className="whitespace-nowrap">
-                    <span className="font-mono text-xs text-text-muted tabular-nums">
-                      {row.last_saved_at !== undefined
-                        ? formatTimeOnly(row.last_saved_at, locale, siteSettings)
-                        : t('quiz.proctor.neverSaved')}
-                    </span>
+                  <TableCell compact className="whitespace-nowrap">
+                    {row.last_saved_at !== undefined ? (
+                      <span className="font-mono text-xs text-text-muted tabular-nums">
+                        {formatTimeOnly(row.last_saved_at, locale, siteSettings)}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-text-muted">{t('quiz.proctor.neverSaved')}</span>
+                    )}
                   </TableCell>
 
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell compact className="whitespace-nowrap">
                     {!active ? (
                       <span className="text-xs text-text-muted">
                         {row.submitted_at !== undefined
@@ -556,8 +562,10 @@ export function QuizProctoringPage() {
                     )}
                   </TableCell>
 
-                  <TableCell className="text-end whitespace-nowrap">
-                    <div className="inline-flex items-center justify-end gap-1.5">
+                  <TableCell compact className="text-end whitespace-nowrap">
+                    {/* Stacked, one width: the column stays as narrow as its
+                        longest label instead of the sum of both. */}
+                    <div className="ms-auto flex w-max flex-col items-stretch gap-1.5">
                       {active && row.deadline_at !== undefined && (
                         <Button
                           variant="secondary"

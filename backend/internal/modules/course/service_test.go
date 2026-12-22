@@ -243,28 +243,41 @@ func TestDeleteSectionWithActivities(t *testing.T) {
 	}
 }
 
-func TestDeleteSectionWithStudentRecords(t *testing.T) {
+// The row of a deleted section stays, for the deleted activities that still
+// point at it, but no reader or writer finds it again.
+func TestDeleteSectionIsSoft(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	courseID := f.store.addCourse(Course{})
-	ids := addSections(t, f, courseID, "one", "two")
-	// Its activities were deleted, but their submissions or attempts remain.
-	f.store.records[ids[0]] = true
+	ids := addSections(t, f, courseID, "one", "two", "three")
 
-	err := f.service.DeleteSection(t.Context(), uuid.New(), courseID, ids[0])
-	var conflict *apperr.ConflictError
-	if !errors.As(err, &conflict) || conflict.Code != CodeSectionHasStudentRecords {
-		t.Fatalf("DeleteSection = %v, want %s", err, CodeSectionHasStudentRecords)
+	if err := f.service.DeleteSection(t.Context(), uuid.New(), courseID, ids[0]); err != nil {
+		t.Fatalf("DeleteSection: %v", err)
 	}
-	if got := sectionOrder(t, f, courseID); !slices.Equal(got, ids) {
-		t.Errorf("order = %v, want both sections", got)
+	if _, kept := f.store.sections[ids[0]]; !kept || !f.store.deleted[ids[0]] {
+		t.Fatal("the section row was not kept as deleted")
+	}
+	if _, err := f.store.GetSection(t.Context(), courseID, ids[0]); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("GetSection of a deleted section = %v, want not found", err)
+	}
+	if err := f.service.DeleteSection(t.Context(), uuid.New(), courseID, ids[0]); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("second DeleteSection = %v, want not found", err)
 	}
 
-	// Activities still in the section are reported first.
-	f.store.occupied[ids[0]] = true
-	err = f.service.DeleteSection(t.Context(), uuid.New(), courseID, ids[0])
-	if !errors.As(err, &conflict) || conflict.Code != CodeSectionNotEmpty {
-		t.Fatalf("DeleteSection = %v, want %s", err, CodeSectionNotEmpty)
+	// The live sections stay gapless, a new one goes after them, and a
+	// reorder names the live sections only.
+	added := addSections(t, f, courseID, "four")
+	want := []uuid.UUID{ids[1], ids[2], added[0]}
+	if got := sectionOrder(t, f, courseID); !slices.Equal(got, want) {
+		t.Errorf("order = %v, want %v", got, want)
+	}
+	reversed := []uuid.UUID{added[0], ids[2], ids[1]}
+	if _, err := f.service.ReorderSections(t.Context(), uuid.New(), courseID, reversed); err != nil {
+		t.Fatalf("ReorderSections without the deleted section: %v", err)
+	}
+	withDeleted := append([]uuid.UUID{ids[0]}, reversed...)
+	if _, err := f.service.ReorderSections(t.Context(), uuid.New(), courseID, withDeleted); !errors.Is(err, apperr.ErrValidation) {
+		t.Errorf("ReorderSections naming the deleted section = %v, want validation", err)
 	}
 }
 

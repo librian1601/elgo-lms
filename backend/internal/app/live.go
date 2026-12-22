@@ -217,9 +217,9 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	forumRepository := forum.NewRepository(pool, api.NewForumActivityWriter(activityRepository))
 	choiceRepository := choice.NewRepository(pool, api.NewChoiceActivityWriter(activityRepository))
 	attendanceRepository := attendance.NewRepository(pool, api.NewAttendanceActivityWriter(activityRepository))
-	courseRepository := course.NewRepository(pool, iamRepository, activityRepository,
-		api.NewSectionRecords(activityRepository, assignmentRepository, quizRepository,
-			forumRepository, choiceRepository, attendanceRepository))
+	courseRepository := course.NewRepository(pool, iamRepository, activityRepository)
+	// Adding an activity asks the course module whether its section is live.
+	activityRepository.SetSectionGuard(courseRepository)
 	resolver := activity.NewContextResolver(activityRepository, course.NewContextResolver(courseRepository))
 	checker := rbac.NewChecker(iamRepository, rbac.NewRedisCache(redisClient), resolver, logger)
 	tokens := iam.NewTokenIssuer(cfg.JWTSecret, cfg.JWTAccessTTL)

@@ -8,9 +8,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -22,7 +24,6 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
-	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 )
 
@@ -366,8 +367,11 @@ func TestIntegrationAssignments(t *testing.T) {
 	it.expect(t, http.StatusNotFound, call{method: http.MethodGet, path: assignmentPath(created.Id), token: c.teacher.token})
 	list.token = c.teacher.token
 	it.expect(t, http.StatusNotFound, list)
-	// Nor once it is deleted, because it keeps the student's submission.
-	wantCode(t, it.expect(t, http.StatusConflict, removeSection), course.CodeSectionHasStudentRecords)
+	// Once it is deleted the section can go; the submission stays.
+	it.expect(t, http.StatusNoContent, removeSection)
+	if n := it.countRows(t, "SELECT COUNT(*) FROM assignment_submissions WHERE assignment_id = $1", created.Id); n == 0 {
+		t.Error("deleting the section removed the student's submission")
+	}
 }
 
 func TestIntegrationDeleteSectionGuard(t *testing.T) {
@@ -422,11 +426,96 @@ func TestIntegrationDeleteSectionGuard(t *testing.T) {
 	if result := <-deleted; result.status != http.StatusConflict {
 		t.Errorf("delete = %d %s, want 409", result.status, result.body)
 	}
+
+	// An activity that is being added when a deletion of its section is in
+	// progress waits for it, and then finds the section gone. The section row
+	// stays, so its foreign key alone would have let the activity in.
+	last := it.section(t, c.admin.token, c.course.Id, "Week 3")
+	added := make(chan reply, 1)
+	err = db.WithTx(t.Context(), it.pool, func(tx pgx.Tx) error {
+		// What DeleteSection does, held open: lock the course row, then delete.
+		if _, txErr := tx.Exec(t.Context(), "SELECT id FROM courses WHERE id = $1 FOR UPDATE", c.course.Id); txErr != nil {
+			return txErr
+		}
+		if _, txErr := tx.Exec(t.Context(),
+			"UPDATE course_sections SET deleted_at = NOW() WHERE id = $1", last.Id); txErr != nil {
+			return txErr
+		}
+		wg.Go(func() {
+			result, sendErr := it.send(context.WithoutCancel(t.Context()), call{
+				method: http.MethodPost, path: sectionActivities(c.course.Id, last.Id), token: c.teacher.token,
+				body: pageRequest("Racing the deletion"),
+			})
+			if sendErr != nil {
+				t.Errorf("add: %v", sendErr)
+			}
+			added <- result
+		})
+		return it.awaitLockWait(t.Context(), "ShareLockCourse")
+	})
+	wg.Wait()
+	if err != nil {
+		t.Fatalf("transaction: %v", err)
+	}
+	if result := <-added; result.status != http.StatusNotFound {
+		t.Errorf("add = %d %s, want 404", result.status, result.body)
+	}
+	if n := it.countRows(t, "SELECT COUNT(*) FROM activities WHERE section_id = $1", last.Id); n != 0 {
+		t.Errorf("activities in the deleted section = %d, want 0", n)
+	}
 }
 
-// Deleting a section deletes the activities deleted from it earlier for good,
-// so it is refused while they keep student work: the submissions, grades and
-// files of assignments and the attempts of quizzes.
+// awaitLockWait returns once a statement of the named sqlc query waits for a
+// row lock, or an error after a few seconds.
+func (it *integration) awaitLockWait(ctx context.Context, queryName string) error {
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var waiting int
+		err := it.pool.QueryRow(ctx, `
+			SELECT COUNT(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'
+			  AND query LIKE '%name: ' || $1::text || ' %'`, queryName).Scan(&waiting)
+		if err != nil {
+			return err
+		}
+		if waiting > 0 {
+			return nil
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return fmt.Errorf("no %s statement waited for a lock", queryName)
+}
+
+// countRows runs a COUNT query.
+func (it *integration) countRows(t *testing.T, query string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := it.pool.QueryRow(t.Context(), query, args...).Scan(&n); err != nil {
+		t.Fatalf("count: %v", err)
+	}
+	return n
+}
+
+// courseSectionIDs lists the live sections of a course, checking that their
+// positions have no gap.
+func (it *integration) courseSectionIDs(t *testing.T, token string, courseID uuid.UUID) []uuid.UUID {
+	t.Helper()
+	detail := decode[generated.CourseDetail](t, it.expect(t, http.StatusOK,
+		call{method: http.MethodGet, path: coursePath(courseID), token: token}))
+	ids := make([]uuid.UUID, len(detail.Sections))
+	for i, section := range detail.Sections {
+		if section.Position != i {
+			t.Errorf("section %d has position %d", i, section.Position)
+		}
+		ids[i] = section.Id
+	}
+	return ids
+}
+
+// Sections are soft deleted, so a section whose deleted activities still keep
+// student work can be deleted: the submissions, files and grades of
+// assignments and the attempts and grades of quizzes stay in the database,
+// under the deleted section and its deleted activities.
 func TestIntegrationDeleteSectionKeepsStudentWork(t *testing.T) {
 	t.Parallel()
 	it := newIntegration(t, nil)
@@ -438,44 +527,76 @@ func TestIntegrationDeleteSectionKeepsStudentWork(t *testing.T) {
 		t.Helper()
 		it.expect(t, http.StatusNoContent, call{method: http.MethodDelete, path: activityPath(id), token: c.teacher.token})
 	}
-	count := func(query string, id uuid.UUID) int {
+	gradeEntries := func(sourceID uuid.UUID) int {
+		return it.countRows(t, `SELECT COUNT(*) FROM grade_entries AS e
+			JOIN grade_items AS i ON i.id = e.grade_item_id
+			WHERE i.source_id = $1 AND e.user_id = $2`, sourceID, c.student.ID)
+	}
+	sectionKept := func(sectionID uuid.UUID) {
 		t.Helper()
-		var n int
-		if err := it.pool.QueryRow(t.Context(), query, id).Scan(&n); err != nil {
-			t.Fatalf("count: %v", err)
+		var deleted bool
+		if err := it.pool.QueryRow(t.Context(),
+			"SELECT deleted_at IS NOT NULL FROM course_sections WHERE id = $1", sectionID).Scan(&deleted); err != nil || !deleted {
+			t.Errorf("section row: deleted = %v, err = %v; want a soft-deleted row", deleted, err)
 		}
-		return n
 	}
 
-	// An assignment with a submission, deleted from its section.
+	// An assignment with a graded submission and its file, deleted from its
+	// section.
 	essay := it.newAssignment(t, c, generated.CreateAssignmentRequest{Title: "Essay"})
-	it.handIn(t, http.StatusOK, c.student.token, essay.Id,
-		handIn{text: "My essay", filename: "essay.txt", content: []byte("Bab 1")})
+	submitted := decode[generated.Submission](t, it.handIn(t, http.StatusOK, c.student.token, essay.Id,
+		handIn{text: "My essay", filename: "essay.txt", content: []byte("Bab 1")}))
+	it.expect(t, http.StatusOK, call{
+		method: http.MethodPut, path: assignmentPath(essay.Id, "submissions", submitted.Id.String(), "grade"),
+		token: c.teacher.token, body: gradeBody(80, nil, &submitted.SubmittedAt),
+	})
+	eventually(t, "the essay grade", func() bool { return gradeEntries(essay.Id) == 1 })
 	deleteActivity(essay.Id)
-	wantCode(t, it.expect(t, http.StatusConflict, remove(c.week.Id)), course.CodeSectionHasStudentRecords)
-	if n := count("SELECT COUNT(*) FROM assignment_submissions WHERE assignment_id = $1", essay.Id); n != 1 {
-		t.Errorf("submissions = %d after the refused deletion, want 1", n)
-	}
 
-	// A quiz with an attempt, deleted from another section.
+	// A quiz with a finished attempt, deleted from another section.
 	quizWeek := c
 	quizWeek.week = it.section(t, c.admin.token, c.course.Id, "Week 2")
+	lastWeek := it.section(t, c.admin.token, c.course.Id, "Week 3")
 	exam := it.newQuiz(t, quizWeek, generated.CreateQuizRequest{Title: "Exam"})
 	question := it.newQuestion(t, c.teacher.token, c.course.Id, trueFalse("True?", true))
 	it.setQuestions(t, c.teacher.token, exam.Id, http.StatusOK, entry{id: question.Id})
-	it.startAttempt(t, c.student.token, exam.Id, http.StatusCreated)
+	attempt := decode[generated.Attempt](t, it.startAttempt(t, c.student.token, exam.Id, http.StatusCreated))
+	it.submitAttempt(t, c.student.token, attempt.Id)
+	eventually(t, "the quiz grade", func() bool { return gradeEntries(exam.Id) == 1 })
 	deleteActivity(exam.Id)
-	wantCode(t, it.expect(t, http.StatusConflict, remove(quizWeek.week.Id)), course.CodeSectionHasStudentRecords)
-	if n := count("SELECT COUNT(*) FROM quiz_attempts WHERE quiz_id = $1", exam.Id); n != 1 {
-		t.Errorf("attempts = %d after the refused deletion, want 1", n)
-	}
 
-	// Deleted activities without student work do not hold their section.
-	unused := c
-	unused.week = it.section(t, c.admin.token, c.course.Id, "Week 3")
-	deleteActivity(it.newAssignment(t, unused, generated.CreateAssignmentRequest{Title: "Unused"}).Id)
-	deleteActivity(it.newQuiz(t, unused, generated.CreateQuizRequest{Title: "Unused quiz"}).Id)
-	it.expect(t, http.StatusNoContent, remove(unused.week.Id))
+	for _, sectionID := range []uuid.UUID{c.week.Id, quizWeek.week.Id} {
+		it.expect(t, http.StatusNoContent, remove(sectionID))
+		sectionKept(sectionID)
+		it.expect(t, http.StatusNotFound, remove(sectionID))
+	}
+	if got := it.courseSectionIDs(t, c.teacher.token, c.course.Id); !slices.Equal(got, []uuid.UUID{lastWeek.Id}) {
+		t.Errorf("sections = %v, want only %s", got, lastWeek.Id)
+	}
+	// Nothing can be added to a deleted section.
+	it.expect(t, http.StatusNotFound, call{
+		method: http.MethodPost, path: sectionActivities(c.course.Id, c.week.Id), token: c.teacher.token, body: pageRequest("Late"),
+	})
+
+	for what, n := range map[string]int{
+		"submissions": it.countRows(t,
+			"SELECT COUNT(*) FROM assignment_submissions WHERE assignment_id = $1 AND storage_key IS NOT NULL", essay.Id),
+		"attempts": it.countRows(t,
+			"SELECT COUNT(*) FROM quiz_attempts WHERE quiz_id = $1 AND status <> 'in_progress'", exam.Id),
+		"essay grades": gradeEntries(essay.Id),
+		"quiz grades":  gradeEntries(exam.Id),
+		"activities": it.countRows(t,
+			"SELECT COUNT(*) FROM activities WHERE id = ANY($1) AND deleted_at IS NOT NULL",
+			[]uuid.UUID{essay.Id, exam.Id}),
+	} {
+		want := 1
+		if what == "activities" {
+			want = 2
+		}
+		if n != want {
+			t.Errorf("%s = %d after deleting their sections, want %d", what, n, want)
+		}
+	}
 }
 
 // An assignment is never left without its activity, nor the reverse.

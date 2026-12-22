@@ -251,8 +251,24 @@ func TestIntegrationWeightedMCQImport(t *testing.T) {
 
 	// Export: ELGO XML round-trips into another course, Aiken skips all three.
 	exportPath := coursePath(c.course.Id, "questions", "export")
-	aikenOut := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: exportPath + "?format=aiken", token: c.teacher.token})
+	// The page reads the counts across origins, and gets an empty body: the
+	// export holds no standard multiple choice question.
+	aikenOut := it.expect(t, http.StatusOK, call{
+		method: http.MethodGet, path: exportPath + "?format=aiken", token: c.teacher.token, origin: frontendOrigin,
+	})
 	assertSafeExportHeaders(t, aikenOut, "text/plain", "0", "3")
+	if len(aikenOut.body) != 0 {
+		t.Errorf("Aiken export of weighted questions = %q, want empty", aikenOut.body)
+	}
+	exposed := strings.Split(aikenOut.header.Get("Access-Control-Expose-Headers"), ",")
+	for i := range exposed {
+		exposed[i] = http.CanonicalHeaderKey(strings.TrimSpace(exposed[i]))
+	}
+	for _, header := range []string{"X-Export-Exported-Count", "X-Export-Skipped-Count"} {
+		if !slices.Contains(exposed, header) {
+			t.Errorf("Access-Control-Expose-Headers = %v, want %s", exposed, header)
+		}
+	}
 	giftOut := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: exportPath + "?format=gift", token: c.teacher.token})
 	assertSafeExportHeaders(t, giftOut, "text/plain", "3", "0")
 	if !strings.Contains(string(giftOut.body), "~%100%Membantu") || !strings.Contains(string(giftOut.body), "~%25%Melapor") {

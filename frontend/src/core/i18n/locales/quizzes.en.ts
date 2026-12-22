@@ -609,10 +609,18 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.export.includeAnswersHint':
     'Turn off to print a student question sheet without answers; turn on for an instructor answer key.',
   'quiz.export.aikenNote':
-    'Aiken format note: only single-answer multiple choice (MCQ) questions are exported. Other question types (multi-select, true/false, short answer, essay) are skipped automatically.',
+    'Aiken format note: only single-answer multiple choice (MCQ) questions are exported. Other question types (weighted multiple choice, multi-select, true/false, short answer, essay) are skipped automatically.',
   'quiz.export.downloadAction': 'Download file',
   'quiz.export.downloading': 'Preparing file…',
   'quiz.export.downloadedNotice': 'Downloaded "{filename}".',
+  'quiz.export.skippedNotice':
+    'Questions left out of the file because they are not standard multiple choice: {count}.',
+  'quiz.export.emptyTitle': 'No file was downloaded',
+  'quiz.export.emptyScope': 'This category scope has no questions to export yet.',
+  'quiz.export.emptyAiken':
+    'There are no standard multiple choice questions (one correct answer) to export to Aiken. Questions in this scope that Aiken cannot hold, such as weighted multiple choice: {count}.',
+  'quiz.export.emptyAikenSuggestion': 'Choose ELGO XML or GIFT to export every question type.',
+  'quiz.export.useFormat': 'Use {format}',
   'quiz.export.forbidden': 'You do not have permission to export this course’s question bank.',
 
   // Exam Runner — Live Time Extension

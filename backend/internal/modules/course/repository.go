@@ -28,19 +28,11 @@ type RoleBinder interface {
 }
 
 // SectionActivityChecker asks the module that owns the activities whether a
-// section still holds any. It reads inside the transaction that deletes the
-// section, after the course row was locked.
+// section still holds any that were not deleted, hidden ones included. It reads
+// inside the transaction that deletes the section, after the course row was
+// locked.
 type SectionActivityChecker interface {
 	HasActiveActivities(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) (bool, error)
-}
-
-// StudentRecords asks the modules that keep student work, such as assignment
-// submissions and quiz attempts, whether any activity of a section still has
-// some, activities deleted from it included: deleting the section would delete
-// that work with them. It reads inside the transaction that deletes the
-// section, after the course row was locked.
-type StudentRecords interface {
-	HasStudentRecords(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) (bool, error)
 }
 
 // Repository persists the course tables. It translates driver errors into apperr
@@ -50,7 +42,6 @@ type Repository struct {
 	pool       *pgxpool.Pool
 	roles      RoleBinder
 	activities SectionActivityChecker
-	records    StudentRecords
 }
 
 var (
@@ -59,9 +50,9 @@ var (
 )
 
 // NewRepository creates a Repository on pool.
-func NewRepository(pool *pgxpool.Pool, roles RoleBinder, activities SectionActivityChecker, records StudentRecords) *Repository {
+func NewRepository(pool *pgxpool.Pool, roles RoleBinder, activities SectionActivityChecker) *Repository {
 	return &Repository{
-		queries: queries{q: sqlcdb.New(pool)}, pool: pool, roles: roles, activities: activities, records: records,
+		queries: queries{q: sqlcdb.New(pool)}, pool: pool, roles: roles, activities: activities,
 	}
 }
 
@@ -70,7 +61,7 @@ func NewRepository(pool *pgxpool.Pool, roles RoleBinder, activities SectionActiv
 // with a busy pool that deadlocks.
 func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
 	return db.WithTx(ctx, r.pool, func(tx pgx.Tx) error {
-		return fn(queries{q: sqlcdb.New(tx), tx: tx, roles: r.roles, activities: r.activities, records: r.records})
+		return fn(queries{q: sqlcdb.New(tx), tx: tx, roles: r.roles, activities: r.activities})
 	})
 }
 
@@ -89,9 +80,21 @@ func (r *Repository) HasActiveActivities(context.Context, uuid.UUID) (bool, erro
 	return false, errors.New("course.HasActiveActivities: requires a transaction")
 }
 
-// HasStudentRecords is only available inside InTx.
-func (r *Repository) HasStudentRecords(context.Context, uuid.UUID) (bool, error) {
-	return false, errors.New("course.HasStudentRecords: requires a transaction")
+// LockLiveSection is for the activity module, in the transaction that adds an
+// activity to a section. It waits for a change of the course in progress, such
+// as DeleteSection, which holds the course row until it commits, and then
+// returns apperr.ErrNotFound unless the course and the section are still live.
+// The share lock it leaves on the course row keeps the next DeleteSection
+// waiting until the activity is committed, when that one sees it and refuses.
+// The section is read by a later statement than the lock, so that its snapshot
+// includes what the change committed.
+func (r *Repository) LockLiveSection(ctx context.Context, tx pgx.Tx, courseID, sectionID uuid.UUID) error {
+	q := sqlcdb.New(tx)
+	if _, err := q.ShareLockCourse(ctx, courseID); err != nil {
+		return translate("LockLiveSection", err)
+	}
+	_, err := q.GetSection(ctx, sqlcdb.GetSectionParams{ID: sectionID, CourseID: courseID})
+	return translate("LockLiveSection", err)
 }
 
 // queries implements Querier on either the pool or a transaction.
@@ -100,17 +103,11 @@ type queries struct {
 	tx         pgx.Tx
 	roles      RoleBinder
 	activities SectionActivityChecker
-	records    StudentRecords
 }
 
 func (s queries) HasActiveActivities(ctx context.Context, sectionID uuid.UUID) (bool, error) {
 	found, err := s.activities.HasActiveActivities(ctx, s.tx, sectionID)
 	return found, translate("HasActiveActivities", err)
-}
-
-func (s queries) HasStudentRecords(ctx context.Context, sectionID uuid.UUID) (bool, error) {
-	found, err := s.records.HasStudentRecords(ctx, s.tx, sectionID)
-	return found, translate("HasStudentRecords", err)
 }
 
 func (s queries) GrantCourseRole(ctx context.Context, userID, courseID uuid.UUID, roleSlug string) error {
@@ -515,9 +512,9 @@ func (s queries) UpdateSection(ctx context.Context, section Section) (Section, e
 	return Section(row), translate("UpdateSection", err)
 }
 
-func (s queries) DeleteSection(ctx context.Context, courseID, sectionID uuid.UUID) error {
-	affected, err := s.q.DeleteSection(ctx, sqlcdb.DeleteSectionParams{ID: sectionID, CourseID: courseID})
-	return affectedOne("DeleteSection", affected, err)
+func (s queries) SoftDeleteSection(ctx context.Context, courseID, sectionID uuid.UUID) error {
+	affected, err := s.q.SoftDeleteSection(ctx, sqlcdb.SoftDeleteSectionParams{ID: sectionID, CourseID: courseID})
+	return affectedOne("SoftDeleteSection", affected, err)
 }
 
 func (s queries) CloseSectionGap(ctx context.Context, courseID uuid.UUID, removedPosition int32) error {

@@ -18,6 +18,14 @@ import (
 
 const corsMaxAgeSeconds = 300
 
+// exposedHeaders are the response headers, beyond the CORS-safelisted ones,
+// that the SPA reads when it is served from another origin than the API: the
+// question bank export reports how many questions its format left out, which
+// tells the page why an Aiken file came out empty.
+var exposedHeaders = []string{
+	"ETag", middleware.RequestIDHeader, "X-Export-Exported-Count", "X-Export-Skipped-Count",
+}
+
 // NewRouter returns a router with request IDs, trusted-proxy-aware access
 // logging, panic recovery and CORS for frontendOrigin.
 func NewRouter(logger *slog.Logger, frontendOrigin string, trustedProxies ...netip.Prefix) *chi.Mux {
@@ -37,7 +45,7 @@ func NewRouter(logger *slog.Logger, frontendOrigin string, trustedProxies ...net
 			AllowedHeaders: []string{
 				"Accept", "Authorization", "Content-Type", "If-None-Match", "X-Setup-Token", middleware.RequestIDHeader,
 			},
-			ExposedHeaders: []string{"ETag", middleware.RequestIDHeader},
+			ExposedHeaders: exposedHeaders,
 			// Lets the SPA send the refresh cookie. Safe only because the
 			// origin is a single explicit value, never a wildcard.
 			AllowCredentials: true,
