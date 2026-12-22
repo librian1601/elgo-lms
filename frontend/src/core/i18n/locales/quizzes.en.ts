@@ -940,6 +940,11 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.sections.outsideNote': 'The points of these questions still count toward the total.',
   'quiz.sections.outsideShort': 'Other questions',
   'quiz.sections.totalMax': 'Total maximum score',
+  'quiz.sections.mixLabel': 'Combine all sub-tests into one list',
+  'quiz.sections.mixHint':
+    'During the exam, the questions and their navigator appear as one list without sub-test names. With Shuffle question order on, questions from all sub-tests are mixed. Results still show the score of each sub-test.',
+  'quiz.sections.mixNeedsShuffle':
+    'Questions still follow the order of the sub-tests. Turn on Shuffle question order to mix them across sub-tests.',
   'quiz.sections.deleteTitle': 'Delete sub-test {title}?',
   'quiz.sections.deleteBody': 'Its {count} questions stay in the quiz, outside any sub-test.',
   'quiz.sections.deleteBodyEmpty': 'This sub-test has no questions.',

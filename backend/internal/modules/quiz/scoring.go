@@ -51,10 +51,19 @@ func groupBySection(listed []QuizQuestion, sections []Section) []QuizQuestion {
 	return grouped
 }
 
+// shuffleSlots shuffles slots among themselves, whatever their sub-tests and
+// pages. The pages keep their order and sizes: a question takes the page of the
+// place it lands on, and its sub-test goes with it.
+func shuffleSlots(slots []Slot, shuffle shuffleFunc) error {
+	return shuffle(len(slots), func(i, j int) {
+		slots[i], slots[j] = slots[j], slots[i]
+		slots[i].PageNumber, slots[j].PageNumber = slots[j].PageNumber, slots[i].PageNumber
+	})
+}
+
 // shuffleWithinSections shuffles the slots of each sub-test that asks for it
 // among themselves, or of all of them when the quiz shuffles its questions.
-// slots must be grouped by sub-test. The pages keep their sizes: a question
-// takes the page of the place it lands on.
+// slots must be grouped by sub-test.
 func shuffleWithinSections(slots []Slot, sections []Section, all bool, shuffle shuffleFunc) error {
 	ranks := sectionRanks(sections)
 	for start := 0; start < len(slots); {
@@ -67,10 +76,7 @@ func shuffleWithinSections(slots []Slot, sections []Section, all bool, shuffle s
 		if len(group) < 2 || (!all && (rank == len(sections) || !sections[rank].ShuffleQuestions)) {
 			continue
 		}
-		if err := shuffle(len(group), func(i, j int) {
-			group[i], group[j] = group[j], group[i]
-			group[i].PageNumber, group[j].PageNumber = group[j].PageNumber, group[i].PageNumber
-		}); err != nil {
+		if err := shuffleSlots(group, shuffle); err != nil {
 			return err
 		}
 	}

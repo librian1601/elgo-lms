@@ -22,6 +22,8 @@ export interface QuestionNavigatorProps {
   readonly onSelect: (index: number) => void
   /** A grid beside the question, or a scrolling strip under the header. */
   readonly layout: 'grid' | 'strip'
+  /** Shows the sub-tests as one run of numbers, without their names. */
+  readonly mixed: boolean
 }
 
 /** The colours of a number: a "ragu-ragu" mark wins over the answer state. */
@@ -68,8 +70,18 @@ function GroupHeading({
   )
 }
 
+const GRID = 'grid grid-cols-5 gap-2'
+/** The grid of an exam with sub-tests is long: it scrolls on its own. */
+const GRID_SCROLL = '-m-1 max-h-[55svh] overflow-y-auto overscroll-y-contain p-1'
+
 /** Numbered buttons for every question, marked by state and grouped by sub-test. */
-export function QuestionNavigator({ items, activeIndex, onSelect, layout }: QuestionNavigatorProps) {
+export function QuestionNavigator({
+  items,
+  activeIndex,
+  onSelect,
+  layout,
+  mixed,
+}: QuestionNavigatorProps) {
   const { t } = useI18n()
   const activeRef = useRef<HTMLButtonElement>(null)
 
@@ -80,18 +92,19 @@ export function QuestionNavigator({ items, activeIndex, onSelect, layout }: Ques
     rejected: t('exam.nav.markRejected'),
   }
 
-  const groups = groupNavigatorItems(items)
+  const groups = groupNavigatorItems(items, mixed)
   const sectioned = groups.some((group) => group.sectionId !== null)
+  const scrolls = sectioned || mixed
 
   // Keep the current number in sight as the student moves on: in the strip,
   // and in the grid of an exam with sub-tests, which scrolls on its own.
   useEffect(() => {
     if (layout === 'strip') {
       activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' })
-    } else if (sectioned) {
+    } else if (scrolls) {
       activeRef.current?.scrollIntoView({ block: 'nearest' })
     }
-  }, [activeIndex, layout, sectioned])
+  }, [activeIndex, layout, scrolls])
 
   const numbers = (entries: readonly Indexed<NavigatorItem>[], className: string) => (
     <ol className={className}>
@@ -144,16 +157,12 @@ export function QuestionNavigator({ items, activeIndex, onSelect, layout }: Ques
   if (!sectioned) {
     return numbers(
       items.map((item, index) => ({ item, index })),
-      layout === 'grid' ? 'grid grid-cols-5 gap-2' : cn(strip, 'gap-2'),
+      layout === 'grid' ? cn(GRID, scrolls && GRID_SCROLL) : cn(strip, 'gap-2'),
     )
   }
   return (
     <div
-      className={
-        layout === 'grid'
-          ? '-m-1 max-h-[55svh] space-y-5 overflow-y-auto overscroll-y-contain p-1'
-          : cn(strip, 'gap-5')
-      }
+      className={layout === 'grid' ? cn(GRID_SCROLL, 'space-y-5') : cn(strip, 'gap-5')}
     >
       {groups.map((group) => (
         <div
@@ -161,7 +170,7 @@ export function QuestionNavigator({ items, activeIndex, onSelect, layout }: Ques
           className={layout === 'grid' ? 'space-y-2' : 'flex items-center gap-2.5'}
         >
           <GroupHeading group={group} layout={layout} />
-          {numbers(group.items, layout === 'grid' ? 'grid grid-cols-5 gap-2' : 'flex gap-2')}
+          {numbers(group.items, layout === 'grid' ? GRID : 'flex gap-2')}
         </div>
       ))}
     </div>

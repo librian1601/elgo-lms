@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../../courses/components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useQuizMutations, useQuizSectionMutations } from '../hooks/useQuizQueries.ts'
-import type { QuizDetail, QuizSection, QuizSlotInput } from '../types.ts'
+import type { QuizDetail, QuizSection, QuizSlotInput, UpdateQuizRequest } from '../types.ts'
 import { parsePoints } from '../utils/format.ts'
 import {
   groupSlotsBySection,
@@ -34,6 +34,7 @@ import {
 } from '../utils/quizSlots.ts'
 import { newQuestionForQuizRoute } from '../utils/routes.ts'
 import { hasWeightedQuestion } from '../utils/weightedOptions.ts'
+import { MixSectionsField } from './MixSectionsField.tsx'
 import { QuestionPickerDialog } from './QuestionPickerDialog.tsx'
 import { QuizSectionBlock } from './QuizSectionBlock.tsx'
 import type { SectionActions } from './QuizSectionBlock.tsx'
@@ -203,6 +204,12 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
     )
   }
 
+  /** Saves a setting of the exam at once. */
+  const saveSetting = (changes: UpdateQuizRequest) => {
+    setError(null)
+    update.mutate(changes, { onError: (cause) => setError(errorMessage(cause)) })
+  }
+
   const toggle = (index: number) => {
     setSelected((current) => {
       const next = new Set(current)
@@ -279,6 +286,15 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
     },
   ]
 
+  const shuffleToggle = (
+    <Checkbox
+      label={t('quiz.settings.shuffleQuestions')}
+      checked={quiz.shuffle_questions}
+      disabled={update.isPending}
+      onChange={(event) => saveSetting({ shuffle_questions: event.target.checked })}
+    />
+  )
+
   return (
     <section aria-labelledby="quiz-questions-heading" className="space-y-5">
       <h2 id="quiz-questions-heading" className="sr-only">
@@ -302,20 +318,7 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="pe-2">
-            <Checkbox
-              label={t('quiz.settings.shuffleQuestions')}
-              checked={quiz.shuffle_questions}
-              disabled={update.isPending}
-              onChange={(event) => {
-                setError(null)
-                update.mutate(
-                  { shuffle_questions: event.target.checked },
-                  { onError: (cause) => setError(errorMessage(cause)) },
-                )
-              }}
-            />
-          </div>
+          {!sectioned && <div className="pe-2">{shuffleToggle}</div>}
           <Button
             disabled={locked || busy || slots.length === 0}
             onClick={() => setOpen({ kind: 'repaginate' })}
@@ -358,6 +361,20 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
             />
           )}
         </div>
+        {/* How the exam orders the sub-tests: the shuffle and the mix work together. */}
+        {sectioned && (
+          <div className="flex w-full flex-wrap items-start gap-x-8 gap-y-3 border-t border-border pt-4">
+            {shuffleToggle}
+            <div className="max-w-prose min-w-0 flex-1 basis-80">
+              <MixSectionsField
+                checked={quiz.mix_sections}
+                shuffled={quiz.shuffle_questions}
+                disabled={update.isPending}
+                onChange={(mixed) => saveSetting({ mix_sections: mixed })}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       <ExtensionSlot name="quiz.questions.toolbar" context={{ quizId: quiz.id, courseId }} />

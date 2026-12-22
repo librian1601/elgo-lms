@@ -45,8 +45,9 @@ func (s *Service) taker(ctx context.Context, userID, quizID uuid.UUID) (Quiz, er
 // StartAttempt resumes the user's open attempt, or starts a new one: within the
 // quiz's window, below max_attempts (unless unlimited) and with at least one
 // question. The order of the questions and of their options, the questions
-// drawn for random slots, their pages, points and the deadline are fixed now.
-// started reports whether the attempt is new.
+// drawn for random slots, their pages, points and sub-tests, whether these are
+// mixed, and the deadline are fixed now. started reports whether the attempt is
+// new.
 func (s *Service) StartAttempt(ctx context.Context, userID, quizID uuid.UUID) (view AttemptView, started bool, err error) {
 	found, err := s.taker(ctx, userID, quizID)
 	if err != nil {
@@ -116,7 +117,8 @@ func (s *Service) StartAttempt(ctx context.Context, userID, quizID uuid.UUID) (v
 		attempt, txErr = q.CreateAttempt(ctx, Attempt{
 			ID: id, QuizID: quizID, UserID: userID, Number: last + 1, StartedAt: now,
 			DeadlineAt: deadline(now, settings.TimeLimitSeconds, settings.CloseAt),
-			Slots:      slots, Sections: sections, MaxScore: attemptMaxScore(sections, slots, settings.MaxScore),
+			Slots:      slots, Sections: sections, MixSections: settings.MixSections,
+			MaxScore: attemptMaxScore(sections, slots, settings.MaxScore),
 		})
 		started = txErr == nil
 		return txErr
@@ -200,7 +202,8 @@ func (s *Service) StartPreview(ctx context.Context, userID, quizID uuid.UUID) (v
 			ID: id, QuizID: quizID, UserID: userID, Number: last + 1, StartedAt: now,
 			// The closing time would end a preview of a closed quiz at once.
 			DeadlineAt: deadline(now, settings.TimeLimitSeconds, nil),
-			Slots:      slots, Sections: sections, MaxScore: attemptMaxScore(sections, slots, settings.MaxScore),
+			Slots:      slots, Sections: sections, MixSections: settings.MixSections,
+			MaxScore:  attemptMaxScore(sections, slots, settings.MaxScore),
 			IsPreview: true,
 		})
 		started = txErr == nil
@@ -355,9 +358,20 @@ func (s *Service) GetAttempt(ctx context.Context, userID, attemptID uuid.UUID) (
 	return view, nil
 }
 
+// withoutResults leaves out of an attempt what its participant may not see
+// until the results are visible: the scores and, when the attempt mixes them,
+// the sub-tests.
+func withoutResults(attempt Attempt) Attempt {
+	attempt.Score, attempt.SectionScores = nil, nil
+	if attempt.MixSections {
+		attempt.Sections = nil
+	}
+	return attempt
+}
+
 // view prepares an attempt for one reader. Without staff rights, and until the
 // quiz shows results, the answer keys, grades, score and sub-test scores are
-// left out.
+// left out, and so are the sub-tests of an attempt that mixes them.
 func (s *Service) view(ctx context.Context, found Quiz, attempt Attempt, staff bool) (AttemptView, error) {
 	now := s.clock()
 	reveal := staff || resultsVisible(found.Settings.ShowResultsMode, found.Settings.CloseAt, attempt.Status, now)
@@ -367,6 +381,9 @@ func (s *Service) view(ctx context.Context, found Quiz, attempt Attempt, staff b
 	if isOpen(attempt, now) && attempt.DeadlineAt != nil {
 		remaining := max(attempt.DeadlineAt.Sub(now), 0).Milliseconds()
 		view.RemainingMS = &remaining
+	}
+	if !reveal {
+		view.Attempt = withoutResults(attempt)
 	}
 
 	ids := make([]uuid.UUID, len(attempt.Slots))
@@ -384,7 +401,7 @@ func (s *Service) view(ctx context.Context, found Quiz, attempt Attempt, staff b
 			continue
 		}
 		shown := attemptQuestion(question, slot, reveal, staff)
-		for _, section := range attempt.Sections {
+		for _, section := range view.Attempt.Sections {
 			if slot.SectionID != nil && *slot.SectionID == section.ID {
 				shown.SectionID, shown.SectionTitle = slot.SectionID, section.Title
 			}
@@ -396,7 +413,6 @@ func (s *Service) view(ctx context.Context, found Quiz, attempt Attempt, staff b
 		return AttemptView{}, err
 	}
 	if !reveal {
-		view.Attempt.Score, view.Attempt.SectionScores = nil, nil
 		for i := range view.Responses {
 			response := &view.Responses[i]
 			response.IsCorrect, response.PointsAwarded, response.Feedback = nil, nil, ""

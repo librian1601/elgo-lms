@@ -251,32 +251,32 @@ WHERE id = @id AND course_id = @course_id AND deleted_at IS NULL;
 -- name: CreateQuiz :one
 INSERT INTO quizzes (
     activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-    grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score
+    grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score
 )
 VALUES (
     @activity_id, @instructions, @time_limit_seconds, @open_at, @close_at, @max_attempts,
-    @grading_method, @exam_mode, @shuffle_questions, @shuffle_options, @show_results_mode, @max_score
+    @grading_method, @exam_mode, @shuffle_questions, @shuffle_options, @mix_sections, @show_results_mode, @max_score
 )
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
+          grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at;
 
 -- name: GetQuiz :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = @activity_id;
 
 -- name: LockQuizForShare :one
 -- Keeps the settings and the question list still while an attempt starts.
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = @activity_id
 FOR SHARE;
 
 -- name: LockQuizForUpdate :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = @activity_id
 FOR NO KEY UPDATE;
@@ -292,12 +292,13 @@ SET instructions = @instructions,
     exam_mode = @exam_mode,
     shuffle_questions = @shuffle_questions,
     shuffle_options = @shuffle_options,
+    mix_sections = @mix_sections,
     show_results_mode = @show_results_mode,
     max_score = @max_score,
     updated_at = NOW()
 WHERE activity_id = @activity_id
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
+          grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at;
 
 -- name: ListQuizQuestions :many
 -- Fixed slots name a question; random slots name a category instead.
@@ -388,7 +389,7 @@ SET max_score = @max_score,
     updated_at = NOW()
 WHERE activity_id = @activity_id
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at;
+          grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at;
 
 -- name: ListQuizzesUsingQuestionCategories :many
 -- Live and deleted quizzes with a random slot drawing from one of the
@@ -424,7 +425,7 @@ SELECT pg_advisory_xact_lock(hashtextextended(@lock_name::text, 0));
 -- Served by uq_quiz_attempts_active_user.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id AND user_id = @user_id AND status = 'in_progress';
 
@@ -444,7 +445,7 @@ WHERE quiz_id = @quiz_id AND user_id = @user_id AND NOT is_preview;
 -- Served by idx_quiz_attempts_user_quiz.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id AND user_id = @user_id AND is_preview
 ORDER BY attempt_number DESC
@@ -464,20 +465,20 @@ WHERE quiz_id = @quiz_id AND is_preview;
 -- name: CreateAttempt :one
 INSERT INTO quiz_attempts (
     id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, question_order, max_score,
-    is_preview, section_snapshot
+    is_preview, section_snapshot, mix_sections
 )
 VALUES (
     @id, @quiz_id, @user_id, @attempt_number, 'in_progress', @started_at, @deadline_at,
-    @question_order, @max_score, @is_preview, @section_snapshot
+    @question_order, @max_score, @is_preview, @section_snapshot, @mix_sections
 )
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
           question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-          section_snapshot, section_scores;
+          section_snapshot, section_scores, mix_sections;
 
 -- name: GetAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE id = @id;
 
@@ -486,7 +487,7 @@ WHERE id = @id;
 -- attempt is being closed, which takes the row lock below.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE id = @id
 FOR SHARE;
@@ -494,7 +495,7 @@ FOR SHARE;
 -- name: LockAttemptForUpdate :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE id = @id
 FOR NO KEY UPDATE;
@@ -506,7 +507,7 @@ FOR NO KEY UPDATE;
 -- idx_quiz_attempts_deadline_in_progress.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE status = 'in_progress' AND deadline_at IS NOT NULL AND deadline_at < @cutoff
   AND id <> ALL(COALESCE(@exclude_ids::uuid[], '{}'::uuid[]))
@@ -529,7 +530,7 @@ ORDER BY id;
 -- Real attempts only. Served by idx_quiz_attempts_user_quiz.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id AND user_id = @user_id AND NOT is_preview
 ORDER BY attempt_number;
@@ -563,7 +564,7 @@ ORDER BY user_id ASC, attempt_number ASC, id ASC;
 -- course module named.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id
   AND NOT is_preview
@@ -633,7 +634,7 @@ SET status = @status,
 WHERE id = @id AND status = 'in_progress'
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
           question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-          section_snapshot, section_scores;
+          section_snapshot, section_scores, mix_sections;
 
 -- name: GradeAttempt :one
 UPDATE quiz_attempts
@@ -645,7 +646,7 @@ SET status = 'graded',
 WHERE id = @id AND status IN ('grading', 'graded')
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
           question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-          section_snapshot, section_scores;
+          section_snapshot, section_scores, mix_sections;
 
 -- Responses -------------------------------------------------------------------
 
@@ -714,7 +715,7 @@ RETURNING id, attempt_id, question_id, seq, answer_payload, is_correct, points_a
 -- first. Previews never reach proctoring.
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = @quiz_id AND NOT is_preview
 ORDER BY (status = 'in_progress') DESC, started_at DESC, id DESC;
@@ -741,7 +742,7 @@ SET deadline_at = @deadline_at::timestamptz,
 WHERE id = @id AND status = 'in_progress'
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
           question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-          section_snapshot, section_scores;
+          section_snapshot, section_scores, mix_sections;
 
 -- name: CreateProctorAction :one
 INSERT INTO quiz_proctor_actions (

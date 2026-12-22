@@ -560,6 +560,7 @@ func (s *Service) CreateQuiz(ctx context.Context, actorID, courseID, sectionID u
 		GradingMethod:    valueOr(input.GradingMethod, GradingMethodHighest),
 		ExamMode:         valueOr(input.ExamMode, ExamModeStandard),
 		ShuffleQuestions: input.ShuffleQuestions, ShuffleOptions: input.ShuffleOptions,
+		MixSections:     input.MixSections,
 		ShowResultsMode: valueOr(input.ShowResultsMode, ResultsAfterClose),
 		MaxScore:        valueOr(input.MaxScore, DefaultMaxScore),
 	})
@@ -640,7 +641,7 @@ func (s *Service) detail(ctx context.Context, userID uuid.UUID, found Quiz) (Qui
 	now := s.clock()
 	for i, attempt := range detail.MyAttempts {
 		if !staff && !resultsVisible(found.Settings.ShowResultsMode, found.Settings.CloseAt, attempt.Status, now) {
-			detail.MyAttempts[i].Score, detail.MyAttempts[i].SectionScores = nil, nil
+			detail.MyAttempts[i] = withoutResults(attempt)
 		}
 	}
 
@@ -707,9 +708,9 @@ func (s *Service) authorDetail(ctx context.Context, userID uuid.UUID, found Quiz
 	return nil
 }
 
-// UpdateQuiz changes a quiz. Running attempts keep the deadline, points and
-// maximum score they started with. The maximum score of a quiz with sub-tests
-// does not change here.
+// UpdateQuiz changes a quiz. Running attempts keep the deadline, points,
+// maximum score and way of showing sub-tests they started with. The maximum
+// score of a quiz with sub-tests does not change here.
 func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, changes QuizChanges) (QuizDetail, error) {
 	current, err := s.privileged(ctx, actorID, quizID, CapManage)
 	if err != nil {
@@ -742,6 +743,7 @@ func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, cha
 		apply(&settings.ExamMode, changes.ExamMode)
 		apply(&settings.ShuffleQuestions, changes.ShuffleQuestions)
 		apply(&settings.ShuffleOptions, changes.ShuffleOptions)
+		apply(&settings.MixSections, changes.MixSections)
 		apply(&settings.ShowResultsMode, changes.ShowResultsMode)
 		if changes.MaxScore != nil {
 			sections, listErr := q.ListSections(ctx, quizID)

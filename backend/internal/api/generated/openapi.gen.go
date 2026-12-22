@@ -1581,6 +1581,9 @@ type Attempt struct {
 	IsPreview *bool   `json:"is_preview,omitempty"`
 	MaxScore  float64 `json:"max_score"`
 
+	// MixSections Whether the exam shows the sub-tests as one list: the `mix_sections` of the quiz when the attempt started.
+	MixSections bool `json:"mix_sections"`
+
 	// Passed Whether every sub-test with a passing score was passed. Null without such a sub-test, and whenever `section_scores` is empty.
 	Passed    nullable.Nullable[bool] `json:"passed"`
 	Questions []AttemptQuestion       `json:"questions"`
@@ -1599,7 +1602,7 @@ type Attempt struct {
 	// SectionScores Once graded, and for participants only if the results are visible; empty otherwise and without sub-tests. Adds up to `score`.
 	SectionScores []AttemptSectionScore `json:"section_scores"`
 
-	// Sections The sub-tests as they were when the attempt started, in order; empty without sub-tests. Sub-tests without questions are left out.
+	// Sections The sub-tests as they were when the attempt started, in order; empty without sub-tests. Sub-tests without questions are left out. Also empty for participants of an attempt that mixes its sub-tests, until the results are visible.
 	Sections   []AttemptSection `json:"sections"`
 	ServerTime time.Time        `json:"server_time"`
 	StartedAt  time.Time        `json:"started_at"`
@@ -1646,10 +1649,10 @@ type AttemptQuestion struct {
 	Prompt     string             `json:"prompt"`
 	QuestionId openapi_types.UUID `json:"question_id"`
 
-	// SectionId The sub-test of the question in this attempt; null for none.
+	// SectionId The sub-test of the question in this attempt; null for none. Absent for participants of an attempt with `mix_sections`, until the results are visible.
 	SectionId nullable.Nullable[openapi_types.UUID] `json:"section_id,omitempty"`
 
-	// SectionTitle The title of that sub-test when the attempt started.
+	// SectionTitle The title of that sub-test when the attempt started. Absent without a `section_id`.
 	SectionTitle *string `json:"section_title,omitempty"`
 }
 
@@ -1726,7 +1729,7 @@ type AttemptSummary struct {
 	// SectionScores Once graded, and for participants only if the results are visible; empty otherwise and without sub-tests. Adds up to `score`.
 	SectionScores []AttemptSectionScore `json:"section_scores"`
 
-	// Sections The sub-tests as they were when the attempt started, in order; empty without sub-tests. Sub-tests without questions are left out.
+	// Sections The sub-tests as they were when the attempt started, in order; empty without sub-tests. Sub-tests without questions are left out. Also empty for participants of an attempt that mixes its sub-tests, until the results are visible.
 	Sections  []AttemptSection `json:"sections"`
 	StartedAt time.Time        `json:"started_at"`
 	Status    AttemptStatus    `json:"status"`
@@ -2737,8 +2740,11 @@ type CreateQuizRequest struct {
 	MaxAttempts *int `json:"max_attempts,omitempty"`
 
 	// MaxScore Above 0, at most 9999.99, with two decimals. Defaults to 100.
-	MaxScore *float64   `json:"max_score,omitempty"`
-	OpenAt   *time.Time `json:"open_at,omitempty"`
+	MaxScore *float64 `json:"max_score,omitempty"`
+
+	// MixSections Shows the sub-tests of the quiz as one list during attempts.
+	MixSections *bool      `json:"mix_sections,omitempty"`
+	OpenAt      *time.Time `json:"open_at,omitempty"`
 
 	// ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
 	ShowResultsMode  *ShowResultsMode `json:"show_results_mode,omitempty"`
@@ -3692,7 +3698,10 @@ type Quiz struct {
 	MaxAttempts int `json:"max_attempts"`
 
 	// MaxScore Attempt scores are on this scale: the points earned divided by `total_points`, times `max_score`, rounded to two decimals. In a quiz with sub-tests it is the sum of their `effective_max_score` and of the points of the slots outside of them, kept by the server; the attempt score is the sum of the sub-test scores.
-	MaxScore      float64            `json:"max_score"`
+	MaxScore float64 `json:"max_score"`
+
+	// MixSections Whether attempts show the sub-tests as one list, without their names. The questions keep the order of the sub-tests unless `shuffle_questions` mixes them. Scores, maximums and passing scores stay per sub-test. Has no effect without sub-tests.
+	MixSections   bool               `json:"mix_sections"`
 	OpenAt        *time.Time         `json:"open_at,omitempty"`
 	Position      int                `json:"position"`
 	QuestionCount int                `json:"question_count"`
@@ -3702,7 +3711,7 @@ type Quiz struct {
 	ShowResultsMode ShowResultsMode `json:"show_results_mode"`
 	ShuffleOptions  bool            `json:"shuffle_options"`
 
-	// ShuffleQuestions Shuffled questions stay on their page. In a quiz with sub-tests they stay in their sub-test instead, and the pages keep their sizes.
+	// ShuffleQuestions Shuffled questions stay on their page. In a quiz with sub-tests they stay in their sub-test instead, or move across all of them with `mix_sections`, and the pages keep their sizes.
 	ShuffleQuestions bool   `json:"shuffle_questions"`
 	Summary          string `json:"summary"`
 
@@ -3757,7 +3766,10 @@ type QuizDetail struct {
 	MaxAttempts int `json:"max_attempts"`
 
 	// MaxScore Attempt scores are on this scale: the points earned divided by `total_points`, times `max_score`, rounded to two decimals. In a quiz with sub-tests it is the sum of their `effective_max_score` and of the points of the slots outside of them, kept by the server; the attempt score is the sum of the sub-test scores.
-	MaxScore       float64          `json:"max_score"`
+	MaxScore float64 `json:"max_score"`
+
+	// MixSections Whether attempts show the sub-tests as one list, without their names. The questions keep the order of the sub-tests unless `shuffle_questions` mixes them. Scores, maximums and passing scores stay per sub-test. Has no effect without sub-tests.
+	MixSections    bool             `json:"mix_sections"`
 	MyAttempts     []AttemptSummary `json:"my_attempts"`
 	OpenAt         *time.Time       `json:"open_at,omitempty"`
 	Position       int              `json:"position"`
@@ -3778,7 +3790,7 @@ type QuizDetail struct {
 	ShowResultsMode ShowResultsMode `json:"show_results_mode"`
 	ShuffleOptions  bool            `json:"shuffle_options"`
 
-	// ShuffleQuestions Shuffled questions stay on their page. In a quiz with sub-tests they stay in their sub-test instead, and the pages keep their sizes.
+	// ShuffleQuestions Shuffled questions stay on their page. In a quiz with sub-tests they stay in their sub-test instead, or move across all of them with `mix_sections`, and the pages keep their sizes.
 	ShuffleQuestions bool   `json:"shuffle_questions"`
 	Summary          string `json:"summary"`
 
@@ -4622,8 +4634,11 @@ type UpdateQuizRequest struct {
 	MaxAttempts *int `json:"max_attempts,omitempty"`
 
 	// MaxScore Has no effect on a quiz with sub-tests, whose maximum is their sum.
-	MaxScore *float64                     `json:"max_score,omitempty"`
-	OpenAt   nullable.Nullable[time.Time] `json:"open_at,omitempty"`
+	MaxScore *float64 `json:"max_score,omitempty"`
+
+	// MixSections Attempts already started keep the mode they started with.
+	MixSections *bool                        `json:"mix_sections,omitempty"`
+	OpenAt      nullable.Nullable[time.Time] `json:"open_at,omitempty"`
 
 	// ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
 	ShowResultsMode  *ShowResultsMode       `json:"show_results_mode,omitempty"`
