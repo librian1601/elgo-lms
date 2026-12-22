@@ -695,3 +695,231 @@ SELECT e.user_id
 FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = @course_id AND e.status = 'active' AND e.user_id = ANY(@user_ids::uuid[]);
+
+-- Recycle bin -----------------------------------------------------------------
+-- For modules/trash, through course.Repository. Unlike every query above, these
+-- read and change deleted rows: they list the categories, courses and sections
+-- an administrator deleted, bring them back, or remove them for good. Purges
+-- run inside the recycle bin's transaction.
+
+-- name: ListDeletedCourses :many
+-- code_taken: a live course now holds the code, or the ID number, which only a
+-- live course may hold.
+SELECT c.id, c.category_id, c.code, c.title, c.deleted_at::timestamptz AS deleted_at,
+       cat.name AS category_name,
+       (cat.deleted_at IS NULL)::boolean AS category_live,
+       EXISTS (
+           SELECT 1 FROM courses o
+           WHERE o.deleted_at IS NULL AND o.id <> c.id
+             AND (UPPER(o.code) = UPPER(c.code)
+                  OR (COALESCE(c.id_number, '') <> '' AND LOWER(o.id_number) = LOWER(c.id_number)))
+       )::boolean AS code_taken
+FROM courses c
+JOIN categories cat ON cat.id = c.category_id
+WHERE c.deleted_at IS NOT NULL
+  AND (
+      @search_pattern::text = ''
+      OR c.title ILIKE @search_pattern::text
+      OR c.code ILIKE @search_pattern::text
+  )
+ORDER BY c.deleted_at DESC, c.id DESC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountDeletedCourses :one
+SELECT COUNT(*)
+FROM courses c
+WHERE c.deleted_at IS NOT NULL
+  AND (
+      @search_pattern::text = ''
+      OR c.title ILIKE @search_pattern::text
+      OR c.code ILIKE @search_pattern::text
+  );
+
+-- name: ListCoursesDeletedBefore :many
+-- Oldest first, the order purges go in.
+SELECT id
+FROM courses
+WHERE deleted_at IS NOT NULL AND deleted_at < @before::timestamptz
+ORDER BY deleted_at, id
+LIMIT @page_limit;
+
+-- name: LockDeletedCourse :one
+SELECT id, category_id, code, id_number, title
+FROM courses
+WHERE id = @id AND deleted_at IS NOT NULL
+FOR UPDATE;
+
+-- name: CourseIdentityTaken :one
+-- Whether a live course other than id already holds the code or the ID number.
+SELECT
+    EXISTS (
+        SELECT 1 FROM courses o
+        WHERE o.deleted_at IS NULL AND o.id <> @id::uuid AND UPPER(o.code) = UPPER(@code::text)
+    )::boolean AS code_taken,
+    EXISTS (
+        SELECT 1 FROM courses o
+        WHERE o.deleted_at IS NULL AND o.id <> @id::uuid
+          AND @id_number::text <> '' AND LOWER(o.id_number) = LOWER(@id_number::text)
+    )::boolean AS id_number_taken;
+
+-- name: RestoreCourse :execrows
+UPDATE courses
+SET deleted_at = NULL, updated_at = NOW()
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: PurgeCourse :execrows
+-- Everything of the course goes with it, by ON DELETE CASCADE.
+DELETE FROM courses
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: ListDeletedSections :many
+SELECT s.id, s.course_id, s.title, s.deleted_at::timestamptz AS deleted_at,
+       c.code AS course_code, c.title AS course_title,
+       (c.deleted_at IS NULL)::boolean AS course_live
+FROM course_sections s
+JOIN courses c ON c.id = s.course_id
+WHERE s.deleted_at IS NOT NULL
+  AND (
+      @search_pattern::text = ''
+      OR s.title ILIKE @search_pattern::text
+      OR c.title ILIKE @search_pattern::text
+      OR c.code ILIKE @search_pattern::text
+  )
+ORDER BY s.deleted_at DESC, s.id DESC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountDeletedSections :one
+SELECT COUNT(*)
+FROM course_sections s
+JOIN courses c ON c.id = s.course_id
+WHERE s.deleted_at IS NOT NULL
+  AND (
+      @search_pattern::text = ''
+      OR s.title ILIKE @search_pattern::text
+      OR c.title ILIKE @search_pattern::text
+      OR c.code ILIKE @search_pattern::text
+  );
+
+-- name: ListSectionsDeletedBefore :many
+SELECT id
+FROM course_sections
+WHERE deleted_at IS NOT NULL AND deleted_at < @before::timestamptz
+ORDER BY deleted_at, id
+LIMIT @page_limit;
+
+-- name: GetDeletedSectionCourseID :one
+SELECT course_id
+FROM course_sections
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: LockDeletedSection :one
+SELECT id, course_id, title
+FROM course_sections
+WHERE id = @id AND deleted_at IS NOT NULL
+FOR UPDATE;
+
+-- name: RestoreSection :execrows
+-- Appends the section after the live ones. The caller holds LockCourse, so
+-- positions cannot collide.
+UPDATE course_sections
+SET deleted_at = NULL,
+    updated_at = NOW(),
+    position = (
+        SELECT COALESCE(MAX(s.position) + 1, 0) FROM course_sections s
+        WHERE s.course_id = @course_id AND s.deleted_at IS NULL
+    )
+WHERE course_sections.id = @id AND course_sections.course_id = @course_id
+  AND course_sections.deleted_at IS NOT NULL;
+
+-- name: PurgeSection :execrows
+-- The deleted activities still in the section go with it, by ON DELETE CASCADE.
+DELETE FROM course_sections
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: ListDeletedCategories :many
+-- in_use: subcategories or courses still point at the category, deleted ones
+-- included, so it cannot be purged before them.
+SELECT c.id, c.parent_id, c.name, c.slug, c.deleted_at::timestamptz AS deleted_at,
+       p.name AS parent_name,
+       (c.parent_id IS NULL OR p.deleted_at IS NULL)::boolean AS parent_live,
+       EXISTS (
+           SELECT 1 FROM categories o
+           WHERE o.deleted_at IS NULL AND o.id <> c.id AND LOWER(o.slug) = LOWER(c.slug)
+       )::boolean AS slug_taken,
+       (
+           EXISTS (SELECT 1 FROM categories k WHERE k.parent_id = c.id)
+           OR EXISTS (SELECT 1 FROM courses k WHERE k.category_id = c.id)
+       )::boolean AS in_use
+FROM categories c
+LEFT JOIN categories p ON p.id = c.parent_id
+WHERE c.deleted_at IS NOT NULL
+  AND (
+      @search_pattern::text = ''
+      OR c.name ILIKE @search_pattern::text
+      OR c.slug ILIKE @search_pattern::text
+  )
+ORDER BY c.deleted_at DESC, c.id DESC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountDeletedCategories :one
+SELECT COUNT(*)
+FROM categories c
+WHERE c.deleted_at IS NOT NULL
+  AND (
+      @search_pattern::text = ''
+      OR c.name ILIKE @search_pattern::text
+      OR c.slug ILIKE @search_pattern::text
+  );
+
+-- name: ListCategoriesDeletedBefore :many
+SELECT id
+FROM categories
+WHERE deleted_at IS NOT NULL AND deleted_at < @before::timestamptz
+ORDER BY deleted_at, id
+LIMIT @page_limit;
+
+-- name: LockDeletedCategory :one
+SELECT id, parent_id, name, slug
+FROM categories
+WHERE id = @id AND deleted_at IS NOT NULL
+FOR UPDATE;
+
+-- name: CategorySlugTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM categories o
+    WHERE o.deleted_at IS NULL AND o.id <> @id::uuid AND LOWER(o.slug) = LOWER(@slug::text)
+)::boolean;
+
+-- name: RestoreCategory :execrows
+UPDATE categories
+SET deleted_at = NULL, updated_at = NOW()
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: PurgeCategory :execrows
+-- Fails with a foreign key violation while subcategories, courses or cohorts
+-- still point at the category (ON DELETE RESTRICT).
+DELETE FROM categories
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: ListSectionLabels :many
+-- What the recycle bin shows of the section and course of deleted activities,
+-- whether or not those are deleted themselves.
+SELECT s.id, s.title, (s.deleted_at IS NULL)::boolean AS section_live,
+       c.id AS course_id, c.code AS course_code, c.title AS course_title,
+       (c.deleted_at IS NULL)::boolean AS course_live
+FROM course_sections s
+JOIN courses c ON c.id = s.course_id
+WHERE s.id = ANY(@ids::uuid[]);
+
+-- name: ListCourseImageFiles :many
+-- The cover images of the courses, deleted ones included.
+SELECT id, image_storage_key::text AS storage_key
+FROM courses
+WHERE id = ANY(@ids::uuid[]) AND image_storage_key IS NOT NULL;
+
+-- name: ListCourseCreators :many
+-- Which of user_ids created a course, deleted ones included: courses.created_by
+-- keeps them from being purged (ON DELETE RESTRICT).
+SELECT DISTINCT created_by
+FROM courses
+WHERE created_by = ANY(@user_ids::uuid[]);

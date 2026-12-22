@@ -683,3 +683,26 @@ FROM quiz_proctor_actions
 WHERE quiz_id = @quiz_id
 ORDER BY created_at DESC, id DESC
 LIMIT @page_limit;
+
+-- Recycle bin -----------------------------------------------------------------
+-- For modules/trash, inside the transaction that purges a course, before the
+-- course row goes. The cascade from courses would remove both tables as well,
+-- but in an order PostgreSQL picks: questions.category_id is ON DELETE RESTRICT,
+-- checked at once, so the categories must not go before their questions. The
+-- deferred question_id and random_category_id of quiz_questions and
+-- quiz_responses are checked at COMMIT, after the cascade removed those rows.
+
+-- name: PurgeCourseQuestions :exec
+DELETE FROM questions
+WHERE course_id = @course_id;
+
+-- name: PurgeCourseQuestionCategories :exec
+DELETE FROM question_categories
+WHERE course_id = @course_id;
+
+-- name: ListQuestionAuthors :many
+-- Which of user_ids wrote a bank question, deleted ones included:
+-- questions.created_by keeps them from being purged (ON DELETE RESTRICT).
+SELECT DISTINCT created_by
+FROM questions
+WHERE created_by = ANY(@user_ids::uuid[]);

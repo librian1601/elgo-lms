@@ -132,6 +132,48 @@ func (h *Handler) ListBackgroundJobs(ctx context.Context, request generated.List
 	}, nil
 }
 
+// CodeStorageCleanupUnavailable is the conflict of starting a cleanup on a
+// storage driver that cannot list its objects.
+const CodeStorageCleanupUnavailable = "storage_cleanup_unavailable"
+
+// StartStorageCleanup implements generated.StrictServerInterface. It queues an
+// orphan storage cleanup, or returns the one still queued or running.
+func (h *Handler) StartStorageCleanup(ctx context.Context, _ generated.StartStorageCleanupRequestObject) (generated.StartStorageCleanupResponseObject, error) {
+	actorID, err := callerID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	allowed, err := h.authorizer.Can(ctx, actorID, CapSystemManage, rbac.ContextSystem, nil)
+	if err != nil {
+		return nil, err
+	}
+	if !allowed {
+		return nil, apperr.ErrForbidden
+	}
+	if !h.engine.HasHandler(JobTypeStorageOrphanCleanup) {
+		return nil, apperr.Conflict(CodeStorageCleanupUnavailable, "the storage driver cannot list its objects")
+	}
+	// One sweep at a time is enough: return the one that will run anyway.
+	for _, status := range []string{StatusRunning, StatusQueued} {
+		pending, listErr := h.engine.ListJobs(ctx, status, JobTypeStorageOrphanCleanup, 1, 0)
+		if listErr != nil {
+			return nil, listErr
+		}
+		if len(pending.Items) > 0 {
+			return generated.StartStorageCleanup202JSONResponse(jobResponse(pending.Items[0])), nil
+		}
+	}
+	job, err := h.engine.Enqueue(ctx, EnqueueOptions{
+		JobType:     JobTypeStorageOrphanCleanup,
+		CreatedBy:   &actorID,
+		MaxAttempts: 1,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return generated.StartStorageCleanup202JSONResponse(jobResponse(job)), nil
+}
+
 func jobResponse(job Job) generated.BackgroundJob {
 	out := generated.BackgroundJob{
 		Id:           job.ID,

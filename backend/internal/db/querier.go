@@ -29,6 +29,7 @@ type Querier interface {
 	// returning only the IDs that were actually inserted.
 	BulkCreateUsers(ctx context.Context, arg BulkCreateUsersParams) ([]uuid.UUID, error)
 	BulkMoveQuestions(ctx context.Context, arg BulkMoveQuestionsParams) (int64, error)
+	CategorySlugTaken(ctx context.Context, arg CategorySlugTakenParams) (bool, error)
 	// The open attempt whose deadline passed longest ago, skipping those another
 	// worker or request holds and those in exclude_ids, which the sweeper failed to
 	// close a moment ago. The predicate matches the partial index
@@ -51,6 +52,11 @@ type Querier interface {
 	CountChoiceResponsesByOptionExcludingUser(ctx context.Context, arg CountChoiceResponsesByOptionExcludingUserParams) ([]CountChoiceResponsesByOptionExcludingUserRow, error)
 	CountCohorts(ctx context.Context, arg CountCohortsParams) (int64, error)
 	CountCourses(ctx context.Context, arg CountCoursesParams) (int64, error)
+	CountDeletedActivities(ctx context.Context, searchPattern string) (int64, error)
+	CountDeletedCategories(ctx context.Context, searchPattern string) (int64, error)
+	CountDeletedCourses(ctx context.Context, searchPattern string) (int64, error)
+	CountDeletedSections(ctx context.Context, searchPattern string) (int64, error)
+	CountDeletedUsers(ctx context.Context, searchPattern string) (int64, error)
 	CountEnrollments(ctx context.Context, arg CountEnrollmentsParams) (int64, error)
 	CountForumPosts(ctx context.Context, threadID uuid.UUID) (int64, error)
 	CountForumThreads(ctx context.Context, arg CountForumThreadsParams) (int64, error)
@@ -68,6 +74,8 @@ type Querier interface {
 	CountUserAttempts(ctx context.Context, arg CountUserAttemptsParams) (int32, error)
 	CountUserSummariesInSet(ctx context.Context, arg CountUserSummariesInSetParams) (int64, error)
 	CountUsers(ctx context.Context, searchPattern string) (int64, error)
+	// Whether a live course other than id already holds the code or the ID number.
+	CourseIdentityTaken(ctx context.Context, arg CourseIdentityTakenParams) (CourseIdentityTakenRow, error)
 	// Appends. The caller holds LockSectionActivities, so positions cannot collide.
 	CreateActivity(ctx context.Context, arg CreateActivityParams) (CreateActivityRow, error)
 	CreateActivityChoice(ctx context.Context, arg CreateActivityChoiceParams) (ActivityChoice, error)
@@ -208,6 +216,8 @@ type Querier interface {
 	GetCourseGroup(ctx context.Context, arg GetCourseGroupParams) (GetCourseGroupRow, error)
 	GetCourseMediaByFilename(ctx context.Context, filename string) (GetCourseMediaByFilenameRow, error)
 	GetDefaultQuestionCategory(ctx context.Context, courseID uuid.UUID) (GetDefaultQuestionCategoryRow, error)
+	GetDeletedActivity(ctx context.Context, id uuid.UUID) (GetDeletedActivityRow, error)
+	GetDeletedSectionCourseID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error)
 	GetEnrollmentByUser(ctx context.Context, arg GetEnrollmentByUserParams) (GetEnrollmentByUserRow, error)
 	GetFolderFile(ctx context.Context, arg GetFolderFileParams) (GetFolderFileRow, error)
@@ -251,6 +261,12 @@ type Querier interface {
 	// overwrite another module's row (such as the theme's 'active_theme').
 	GetSiteSettings(ctx context.Context) (InstitutionSetting, error)
 	GetSubmissionByUser(ctx context.Context, arg GetSubmissionByUserParams) (GetSubmissionByUserRow, error)
+	// Queries owned by modules/trash: its single trash_settings row.
+	//
+	// The deleted rows themselves belong to the modules that own their tables
+	// (course, activity, iam, assignment, quiz), which serve the recycle bin
+	// through their repositories; this module never reads them.
+	GetTrashSettings(ctx context.Context) (GetTrashSettingsRow, error)
 	// Queries owned by modules/iam: users, user_profiles, interest_tags,
 	// user_interests, refresh_tokens, roles, capabilities, role_capabilities and
 	// role_assignments.
@@ -283,7 +299,12 @@ type Querier interface {
 	ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Which of user_ids hold an active enrolment in the course, in any role.
 	ListActivelyEnrolledAmong(ctx context.Context, arg ListActivelyEnrolledAmongParams) ([]uuid.UUID, error)
+	// Oldest first, the order purges go in.
+	ListActivitiesDeletedBefore(ctx context.Context, arg ListActivitiesDeletedBeforeParams) ([]uuid.UUID, error)
 	ListActivityAttendanceRecords(ctx context.Context, activityID uuid.UUID) ([]AttendanceRecord, error)
+	// Which of user_ids created an activity or uploaded course media, deleted
+	// activities included: both keep them from being purged (ON DELETE RESTRICT).
+	ListActivityAuthors(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error)
 	ListActivityPrerequisites(ctx context.Context, activityID uuid.UUID) ([]uuid.UUID, error)
 	// Proctoring ------------------------------------------------------------------
 	// Lists every real attempt of a quiz for the live proctoring snapshot, active
@@ -308,6 +329,7 @@ type Querier interface {
 	// a course row before a category row.
 	// Categories ------------------------------------------------------------------
 	ListCategories(ctx context.Context) ([]ListCategoriesRow, error)
+	ListCategoriesDeletedBefore(ctx context.Context, arg ListCategoriesDeletedBeforeParams) ([]uuid.UUID, error)
 	// Nearest first, without the category itself. The depth bound stops a cycle from
 	// looping forever.
 	ListCategoryAncestorIDs(ctx context.Context, arg ListCategoryAncestorIDsParams) ([]uuid.UUID, error)
@@ -324,6 +346,9 @@ type Querier interface {
 	ListCourseActivities(ctx context.Context, courseID uuid.UUID) ([]ListCourseActivitiesRow, error)
 	// Course Cohort Syncs ---------------------------------------------------------
 	ListCourseCohortSyncs(ctx context.Context, courseID uuid.UUID) ([]ListCourseCohortSyncsRow, error)
+	// Which of user_ids created a course, deleted ones included: courses.created_by
+	// keeps them from being purged (ON DELETE RESTRICT).
+	ListCourseCreators(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error)
 	ListCourseGradeEntries(ctx context.Context, courseID uuid.UUID) ([]ListCourseGradeEntriesRow, error)
 	// The members of a live group of a live course, oldest membership first.
 	ListCourseGroupMemberIDs(ctx context.Context, arg ListCourseGroupMemberIDsParams) ([]uuid.UUID, error)
@@ -335,6 +360,8 @@ type Querier interface {
 	// The live groups of a live course with their member counts, in one pass.
 	// only_mine keeps the groups viewer_id belongs to.
 	ListCourseGroups(ctx context.Context, arg ListCourseGroupsParams) ([]ListCourseGroupsRow, error)
+	// The cover images of the courses, deleted ones included.
+	ListCourseImageFiles(ctx context.Context, ids []uuid.UUID) ([]ListCourseImageFilesRow, error)
 	ListCourseResources(ctx context.Context, courseID uuid.UUID) ([]ActivityResource, error)
 	// Course Tags -----------------------------------------------------------------
 	ListCourseTags(ctx context.Context, courseID uuid.UUID) ([]string, error)
@@ -344,6 +371,32 @@ type Querier interface {
 	// course:edit covering it (even when draft, private or hidden); or if it is
 	// visible and the viewer has scoped course:read or an active/completed enrolment.
 	ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error)
+	// Oldest first, the order purges go in.
+	ListCoursesDeletedBefore(ctx context.Context, arg ListCoursesDeletedBeforeParams) ([]uuid.UUID, error)
+	// Recycle bin -----------------------------------------------------------------
+	// For modules/trash, through activity.Repository. Unlike every query above,
+	// these read and change deleted activities. Whether the section and course of
+	// one are live is asked of the course module.
+	ListDeletedActivities(ctx context.Context, arg ListDeletedActivitiesParams) ([]ListDeletedActivitiesRow, error)
+	// in_use: subcategories or courses still point at the category, deleted ones
+	// included, so it cannot be purged before them.
+	ListDeletedCategories(ctx context.Context, arg ListDeletedCategoriesParams) ([]ListDeletedCategoriesRow, error)
+	// Recycle bin -----------------------------------------------------------------
+	// For modules/trash, through course.Repository. Unlike every query above, these
+	// read and change deleted rows: they list the categories, courses and sections
+	// an administrator deleted, bring them back, or remove them for good. Purges
+	// run inside the recycle bin's transaction.
+	// code_taken: a live course now holds the code, or the ID number, which only a
+	// live course may hold.
+	ListDeletedCourses(ctx context.Context, arg ListDeletedCoursesParams) ([]ListDeletedCoursesRow, error)
+	ListDeletedSections(ctx context.Context, arg ListDeletedSectionsParams) ([]ListDeletedSectionsRow, error)
+	// Recycle bin -----------------------------------------------------------------
+	// For modules/trash, through iam.Repository. Unlike every query above, these
+	// read and change deleted accounts. A restored account keeps the sessions it
+	// lost on deletion revoked.
+	// email_taken and username_taken: a live account now holds the name, so the
+	// account cannot come back as it was.
+	ListDeletedUsers(ctx context.Context, arg ListDeletedUsersParams) ([]ListDeletedUsersRow, error)
 	ListEnabledLanguagePacks(ctx context.Context) ([]ListEnabledLanguagePacksRow, error)
 	ListEnrolledUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Enrollments -----------------------------------------------------------------
@@ -377,6 +430,9 @@ type Querier interface {
 	// Every real graded attempt of a quiz across all participants, ordered by user
 	// and attempt_number, for re-aggregating grades when grading_method changes.
 	ListGradedQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]ListGradedQuizAttemptsRow, error)
+	// The grades of an assignment, announced again when it comes back from the
+	// recycle bin: deleting it took its column out of the gradebook.
+	ListGradedSubmissions(ctx context.Context, assignmentID uuid.UUID) ([]ListGradedSubmissionsRow, error)
 	// Real graded attempts of one user in one quiz, ordered by attempt_number,
 	// for computing the quiz's aggregate score under grading_method.
 	ListGradedUserAttempts(ctx context.Context, arg ListGradedUserAttemptsParams) ([]ListGradedUserAttemptsRow, error)
@@ -396,6 +452,9 @@ type Querier interface {
 	ListPortalAnnouncements(ctx context.Context, arg ListPortalAnnouncementsParams) ([]ListPortalAnnouncementsRow, error)
 	ListPrerequisitesByActivities(ctx context.Context, activityIds []uuid.UUID) ([]ActivityPrerequisite, error)
 	ListProctorActionsByQuiz(ctx context.Context, arg ListProctorActionsByQuizParams) ([]QuizProctorAction, error)
+	// Which of user_ids wrote a bank question, deleted ones included:
+	// questions.created_by keeps them from being purged (ON DELETE RESTRICT).
+	ListQuestionAuthors(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error)
 	ListQuestionCategoriesWithCounts(ctx context.Context, courseID uuid.UUID) ([]ListQuestionCategoriesWithCountsRow, error)
 	// Walks from start up to the root in the same course (including start); depth < 16 bounds cycles.
 	ListQuestionCategoryAncestorIDs(ctx context.Context, arg ListQuestionCategoryAncestorIDsParams) ([]uuid.UUID, error)
@@ -422,9 +481,23 @@ type Querier interface {
 	// Served by uq_quiz_responses_attempt_question.
 	ListResponses(ctx context.Context, attemptID uuid.UUID) ([]ListResponsesRow, error)
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
+	// Every activity, deleted or not, named or inside the sections or courses.
+	ListScopeActivities(ctx context.Context, arg ListScopeActivitiesParams) ([]ListScopeActivitiesRow, error)
+	// The stored files of those activities: file resources and folder files.
+	ListScopeActivityFiles(ctx context.Context, arg ListScopeActivityFilesParams) ([]ListScopeActivityFilesRow, error)
+	// The inline images of the courses, which belong to no activity.
+	ListScopeCourseMediaFiles(ctx context.Context, courseIds []uuid.UUID) ([]ListScopeCourseMediaFilesRow, error)
+	// Recycle bin -----------------------------------------------------------------
+	// For modules/trash: the submitted files that go when the assignments, or the
+	// accounts of their students, are purged (ON DELETE CASCADE).
+	ListScopeSubmissionFiles(ctx context.Context, arg ListScopeSubmissionFilesParams) ([]ListScopeSubmissionFilesRow, error)
 	ListSectionActivities(ctx context.Context, sectionID uuid.UUID) ([]ListSectionActivitiesRow, error)
+	// What the recycle bin shows of the section and course of deleted activities,
+	// whether or not those are deleted themselves.
+	ListSectionLabels(ctx context.Context, ids []uuid.UUID) ([]ListSectionLabelsRow, error)
 	// Sections --------------------------------------------------------------------
 	ListSections(ctx context.Context, courseID uuid.UUID) ([]ListSectionsRow, error)
+	ListSectionsDeletedBefore(ctx context.Context, arg ListSectionsDeletedBeforeParams) ([]uuid.UUID, error)
 	ListSessionAttendanceRecords(ctx context.Context, sessionID uuid.UUID) ([]AttendanceRecord, error)
 	ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error)
 	// Oldest first. An empty status lists every submission. filter_users keeps
@@ -434,6 +507,7 @@ type Querier interface {
 	ListUserActivityAttendanceRecords(ctx context.Context, arg ListUserActivityAttendanceRecordsParams) ([]AttendanceRecord, error)
 	// Real attempts only. Served by idx_quiz_attempts_user_quiz.
 	ListUserAttempts(ctx context.Context, arg ListUserAttemptsParams) ([]ListUserAttemptsRow, error)
+	ListUserAvatarFiles(ctx context.Context, ids []uuid.UUID) ([]ListUserAvatarFilesRow, error)
 	// The contexts in which a user holds a capability. Suspended and deleted users
 	// hold none.
 	ListUserCapabilityScopes(ctx context.Context, arg ListUserCapabilityScopesParams) ([]ListUserCapabilityScopesRow, error)
@@ -446,6 +520,8 @@ type Querier interface {
 	ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]ListUserSummariesRow, error)
 	ListUserSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
+	// Oldest first, the order purges go in.
+	ListUsersDeletedBefore(ctx context.Context, arg ListUsersDeletedBeforeParams) ([]uuid.UUID, error)
 	LockActivity(ctx context.Context, id uuid.UUID) (LockActivityRow, error)
 	LockActivityChoice(ctx context.Context, activityID uuid.UUID) (ActivityChoice, error)
 	LockActivityCompletion(ctx context.Context, arg LockActivityCompletionParams) (ActivityCompletion, error)
@@ -485,6 +561,11 @@ type Querier interface {
 	// The live questions of a course among ids. FOR SHARE keeps them from being
 	// deleted, or soft-deleted, until the quiz that lists them is committed.
 	LockCourseQuestionsForShare(ctx context.Context, arg LockCourseQuestionsForShareParams) ([]LockCourseQuestionsForShareRow, error)
+	LockDeletedActivity(ctx context.Context, id uuid.UUID) (LockDeletedActivityRow, error)
+	LockDeletedCategory(ctx context.Context, id uuid.UUID) (LockDeletedCategoryRow, error)
+	LockDeletedCourse(ctx context.Context, id uuid.UUID) (LockDeletedCourseRow, error)
+	LockDeletedSection(ctx context.Context, id uuid.UUID) (LockDeletedSectionRow, error)
+	LockDeletedUser(ctx context.Context, id uuid.UUID) (LockDeletedUserRow, error)
 	LockForumThread(ctx context.Context, id uuid.UUID) (LockForumThreadRow, error)
 	// Entries ---------------------------------------------------------------------
 	// Serializes the source records of one user for one item, including the first,
@@ -534,6 +615,28 @@ type Querier interface {
 	MarkBackgroundJobRetry(ctx context.Context, arg MarkBackgroundJobRetryParams) (BackgroundJob, error)
 	MarkBackgroundJobRunning(ctx context.Context, id uuid.UUID) (BackgroundJob, error)
 	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
+	// Its details, submissions, attempts, threads, responses and records go with it,
+	// by ON DELETE CASCADE.
+	PurgeActivity(ctx context.Context, id uuid.UUID) (int64, error)
+	// Fails with a foreign key violation while subcategories, courses or cohorts
+	// still point at the category (ON DELETE RESTRICT).
+	PurgeCategory(ctx context.Context, id uuid.UUID) (int64, error)
+	// Everything of the course goes with it, by ON DELETE CASCADE.
+	PurgeCourse(ctx context.Context, id uuid.UUID) (int64, error)
+	PurgeCourseQuestionCategories(ctx context.Context, courseID uuid.UUID) error
+	// Recycle bin -----------------------------------------------------------------
+	// For modules/trash, inside the transaction that purges a course, before the
+	// course row goes. The cascade from courses would remove both tables as well,
+	// but in an order PostgreSQL picks: questions.category_id is ON DELETE RESTRICT,
+	// checked at once, so the categories must not go before their questions. The
+	// deferred question_id and random_category_id of quiz_questions and
+	// quiz_responses are checked at COMMIT, after the cascade removed those rows.
+	PurgeCourseQuestions(ctx context.Context, courseID uuid.UUID) error
+	// The deleted activities still in the section go with it, by ON DELETE CASCADE.
+	PurgeSection(ctx context.Context, id uuid.UUID) (int64, error)
+	// Fails with a foreign key violation while courses, activities, course media or
+	// bank questions still name the account as their author (ON DELETE RESTRICT).
+	PurgeUser(ctx context.Context, id uuid.UUID) (int64, error)
 	// The results of the real attempts of a quiz. Scores are put on the scale of
 	// scale_max (the quiz's max_score now), since each attempt kept the one it
 	// started with. The averages are 0 while graded_attempts is 0.
@@ -572,6 +675,15 @@ type Querier interface {
 	// it under LockGradeItemForUpdate.
 	// CAST(...) rather than ::numeric: sqlc mangles `@a::numeric / @b::numeric`.
 	RescaleGradeEntries(ctx context.Context, arg RescaleGradeEntriesParams) error
+	// Appends the activity after the live ones of its section. The caller holds
+	// LockSectionActivities, so positions cannot collide.
+	RestoreActivity(ctx context.Context, arg RestoreActivityParams) (RestoreActivityRow, error)
+	RestoreCategory(ctx context.Context, id uuid.UUID) (int64, error)
+	RestoreCourse(ctx context.Context, id uuid.UUID) (int64, error)
+	// Appends the section after the live ones. The caller holds LockCourse, so
+	// positions cannot collide.
+	RestoreSection(ctx context.Context, arg RestoreSectionParams) (int64, error)
+	RestoreUser(ctx context.Context, id uuid.UUID) (int64, error)
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
@@ -648,6 +760,7 @@ type Querier interface {
 	UpdateQuestionCategory(ctx context.Context, arg UpdateQuestionCategoryParams) (UpdateQuestionCategoryRow, error)
 	UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQuizRow, error)
 	UpdateSection(ctx context.Context, arg UpdateSectionParams) (UpdateSectionRow, error)
+	UpdateTrashSettings(ctx context.Context, arg UpdateTrashSettingsParams) (UpdateTrashSettingsRow, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
 	UpsertActivityCompletion(ctx context.Context, arg UpsertActivityCompletionParams) (ActivityCompletion, error)
 	UpsertActivityCompletionRule(ctx context.Context, arg UpsertActivityCompletionRuleParams) (ActivityCompletionRule, error)
@@ -659,6 +772,7 @@ type Querier interface {
 	UpsertLanguagePack(ctx context.Context, arg UpsertLanguagePackParams) (UpsertLanguagePackRow, error)
 	UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (InstitutionSetting, error)
 	UpsertUserProfile(ctx context.Context, arg UpsertUserProfileParams) error
+	UserNamesTaken(ctx context.Context, arg UserNamesTakenParams) (UserNamesTakenRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

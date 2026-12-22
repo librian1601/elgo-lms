@@ -150,3 +150,21 @@ WHERE assignment_id = @assignment_id
 SELECT storage_key::text AS storage_key
 FROM assignment_submissions
 WHERE storage_key IS NOT NULL;
+
+-- Recycle bin -----------------------------------------------------------------
+
+-- name: ListScopeSubmissionFiles :many
+-- For modules/trash: the submitted files that go when the assignments, or the
+-- accounts of their students, are purged (ON DELETE CASCADE).
+SELECT assignment_id, user_id, storage_key::text AS storage_key, file_size::bigint AS size_bytes
+FROM assignment_submissions
+WHERE storage_key IS NOT NULL
+  AND (assignment_id = ANY(@assignment_ids::uuid[]) OR user_id = ANY(@user_ids::uuid[]));
+
+-- name: ListGradedSubmissions :many
+-- The grades of an assignment, announced again when it comes back from the
+-- recycle bin: deleting it took its column out of the gradebook.
+SELECT id, user_id, score::numeric AS score, graded_by, graded_at::timestamptz AS graded_at
+FROM assignment_submissions
+WHERE assignment_id = @assignment_id AND status = 'graded'
+ORDER BY graded_at, id;

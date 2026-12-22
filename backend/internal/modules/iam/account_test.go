@@ -393,15 +393,24 @@ func TestAvatars(t *testing.T) {
 		t.Errorf("deleting no picture: %v", err)
 	}
 
-	// A deleted account's picture goes too.
-	if _, err := f.service.SetAvatar(ctx, f.userID, f.userID, bytes.NewReader(picture)); err != nil {
-		t.Fatalf("SetAvatar: %v", err)
+	// A deleted account's picture is no longer served, but stays stored for the
+	// recycle bin, which brings it back with the account or deletes it on purge.
+	kept, setErr := f.service.SetAvatar(ctx, f.userID, f.userID, bytes.NewReader(picture))
+	if setErr != nil {
+		t.Fatalf("SetAvatar: %v", setErr)
 	}
-	if err := f.service.DeleteUser(ctx, f.adminID, f.userID); err != nil {
-		t.Fatalf("DeleteUser: %v", err)
+	keptName := strings.TrimPrefix(kept.URL, AvatarURLPrefix)
+	if _, openErr := f.service.OpenAvatar(ctx, keptName); openErr != nil {
+		t.Fatalf("OpenAvatar before deletion: %v", openErr)
 	}
-	if keys := f.files.keys(); len(keys) != 0 {
-		t.Errorf("the deleted account's picture was kept: %v", keys)
+	if deleteErr := f.service.DeleteUser(ctx, f.adminID, f.userID); deleteErr != nil {
+		t.Fatalf("DeleteUser: %v", deleteErr)
+	}
+	if keys := f.files.keys(); len(keys) != 1 {
+		t.Errorf("the deleted account's picture = %v, want it kept for the recycle bin", keys)
+	}
+	if _, openErr := f.service.OpenAvatar(ctx, keptName); !errors.Is(openErr, apperr.ErrNotFound) {
+		t.Errorf("a deleted account's picture is served: %v", openErr)
 	}
 }
 

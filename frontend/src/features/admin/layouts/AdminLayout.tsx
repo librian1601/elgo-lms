@@ -1,4 +1,14 @@
-import { Activity, FolderTree, Globe, Languages, Megaphone, Palette, Users, UsersRound } from 'lucide-react'
+import {
+  Activity,
+  FolderTree,
+  Globe,
+  Languages,
+  Megaphone,
+  Palette,
+  Trash2,
+  Users,
+  UsersRound,
+} from 'lucide-react'
 import { useMemo } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useContextualSidebar } from '../../../components/layout/contextualSidebarContext.ts'
@@ -134,6 +144,17 @@ export function AdminLayout() {
               >
                 <FolderTree className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{t('admin.navCategories')}</span>
+              </NavLink>
+            )}
+
+            {canManageSystem && (
+              <NavLink
+                to="/admin/trash"
+                onClick={onNavigate}
+                className={({ isActive }) => itemClass(isActive)}
+              >
+                <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{t('admin.navTrash')}</span>
               </NavLink>
             )}
 
