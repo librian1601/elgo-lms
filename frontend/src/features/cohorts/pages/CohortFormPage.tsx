@@ -6,13 +6,13 @@ import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.ts
 import { Checkbox, Input, RadioGroup, Select } from '../../../components/ui/index.ts'
 import { useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { useAdminParentCrumbs } from '../../admin/navigation/useAdminNav.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
 import { useCategoriesQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { buildCategoryTree } from '../../courses/utils/categoryTree.ts'
 import type { CategoryNode } from '../../courses/utils/categoryTree.ts'
-import { ADMIN_ROUTE } from '../../iam/utils/routes.ts'
 import { useCohortMutations, useCohortQuery } from '../hooks/useCohortQueries.ts'
 import type { Cohort, CohortScope } from '../types.ts'
 import {
@@ -220,10 +220,7 @@ function CohortEditor({ cohortId }: { readonly cohortId: string | undefined }) {
   }
 
   const title = creating ? t('cohorts.form.createTitle') : t('cohorts.form.editTitle')
-  const crumbs: readonly FormPageCrumb[] = [
-    { label: t('admin.hubTitle'), to: ADMIN_ROUTE },
-    { label: t('cohorts.title'), to: COHORTS_ROUTE },
-  ]
+  const crumbs = useAdminParentCrumbs()
 
   if (taken !== null) {
     return (

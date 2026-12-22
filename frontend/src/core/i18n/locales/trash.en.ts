@@ -3,11 +3,6 @@ import type { TrashTranslationDictionary } from './trash.id.ts'
 export const trashEnMessages: TrashTranslationDictionary = {
   'admin.navTrash': 'Trash & Storage',
 
-  'admin.trash.shortcutTitle': 'Trash & Storage',
-  'admin.trash.shortcutBody':
-    'Restore deleted courses, sections, activities, categories and accounts, purge them for good to free space, and clean up orphaned files.',
-  'admin.trash.shortcutAction': 'Open Trash & Storage',
-
   'admin.trash.title': 'Trash & Storage',
   'admin.trash.subtitle':
     'Deleted items wait here with their files. Restore them after a mistake, or purge them for good to free storage space.',

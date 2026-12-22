@@ -21,6 +21,7 @@ import type { SelectOption } from '../../../components/ui/index.ts'
 import { useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
+import { useAdminParentCrumbs } from '../../admin/navigation/useAdminNav.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
@@ -33,7 +34,7 @@ import {
   useRolesQuery,
   useUserDetailQuery,
 } from '../hooks/useIamQueries.ts'
-import { ADMIN_ROUTE, USERS_ROUTE } from '../utils/routes.ts'
+import { USERS_ROUTE } from '../utils/routes.ts'
 
 const SCOPE_KEYS: Readonly<Record<ContextType, TranslationKey>> = {
   system: 'users.rolesDialog.scopeSystem',
@@ -331,10 +332,7 @@ function UserRolesLoader({ userId }: { readonly userId: string }) {
   const { t } = useI18n()
   const query = useUserDetailQuery(userId, userId !== '')
   const title = t('users.rolesDialog.title')
-  const crumbs: readonly FormPageCrumb[] = [
-    { label: t('admin.hubTitle'), to: ADMIN_ROUTE },
-    { label: t('users.title'), to: USERS_ROUTE },
-  ]
+  const crumbs = useAdminParentCrumbs()
 
   // Once read, the page stays: a failed reload is reported above the table.
   if (query.data === undefined) {

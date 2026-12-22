@@ -1,6 +1,5 @@
 /** Paths of the user administration screens, with every id encoded. */
 
-export const ADMIN_ROUTE = '/admin'
 export const USERS_ROUTE = '/admin/users'
 export const NEW_USER_ROUTE = `${USERS_ROUTE}/new`
 export const IMPORT_USERS_ROUTE = `${USERS_ROUTE}/import`

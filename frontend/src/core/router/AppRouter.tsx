@@ -6,6 +6,7 @@ import { ADMIN_HUB_CAPABILITIES } from '../auth/index.ts'
 import { useI18n } from '../i18n/index.ts'
 import type { TranslationKey } from '../i18n/index.ts'
 import { INSTALL_PATH, SetupModeGuard } from '../setup/index.ts'
+import { ADMIN_NAV, sectionCapabilities } from '../../features/admin/navigation/adminNav.ts'
 import {
   ACCOUNT_PROFILE_ROUTE,
   CHANGE_PASSWORD_ROUTE,
@@ -216,6 +217,16 @@ const AdminLayout = lazy(async () => {
 const AdminIndexPage = lazy(async () => {
   const module = await import('../../features/admin/pages/AdminIndexPage.tsx')
   return { default: module.AdminIndexPage }
+})
+
+const AdminSectionPage = lazy(async () => {
+  const module = await import('../../features/admin/pages/AdminSectionPage.tsx')
+  return { default: module.AdminSectionPage }
+})
+
+const AdminTabbedPage = lazy(async () => {
+  const module = await import('../../features/admin/layouts/AdminTabbedPage.tsx')
+  return { default: module.AdminTabbedPage }
 })
 
 const GeneralSettingsPage = lazy(async () => {
@@ -759,41 +770,57 @@ const router = createBrowserRouter(
                 </Suspense>
               }
             />
+            {/* The sidebar's sections, each a landing page that lists its pages */}
+            {ADMIN_NAV.map((section) => (
+              <Route
+                key={section.id}
+                path={section.path}
+                element={
+                  <RequireAnyCapability capabilities={sectionCapabilities(section)}>
+                    <Suspense fallback={<WorkspaceFallback />}>
+                      <AdminSectionPage sectionId={section.id} />
+                    </Suspense>
+                  </RequireAnyCapability>
+                }
+              />
+            ))}
+            {/* General & Language: one page in two tabs */}
             <Route
-              path="general"
               element={
                 <RequireCapability capability="system:manage">
                   <Suspense fallback={<WorkspaceFallback />}>
-                    <GeneralSettingsPage />
+                    <AdminTabbedPage />
                   </Suspense>
-                </RequireCapability>
-              }
-            />
-            <Route
-              path="languages"
-              element={
-                <RequireCapability capability="system:manage">
-                  <Outlet />
                 </RequireCapability>
               }
             >
               <Route
-                index
+                path="general/language"
+                element={
+                  <Suspense fallback={<WorkspaceFallback />}>
+                    <GeneralSettingsPage />
+                  </Suspense>
+                }
+              />
+              <Route
+                path="languages"
                 element={
                   <Suspense fallback={<WorkspaceFallback labelKey="admin.languages.loading" />}>
                     <LanguagesPage />
                   </Suspense>
                 }
               />
-              <Route
-                path="import"
-                element={
+            </Route>
+            <Route
+              path="languages/import"
+              element={
+                <RequireCapability capability="system:manage">
                   <Suspense fallback={<FormFallback />}>
                     <LanguageImportPage />
                   </Suspense>
-                }
-              />
-            </Route>
+                </RequireCapability>
+              }
+            />
             <Route
               path="theme"
               element={

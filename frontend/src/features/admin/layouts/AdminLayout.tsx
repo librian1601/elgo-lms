@@ -1,55 +1,83 @@
-import {
-  Activity,
-  FolderTree,
-  Globe,
-  Languages,
-  Megaphone,
-  Palette,
-  Trash2,
-  Users,
-  UsersRound,
-} from 'lucide-react'
 import { useMemo } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
+import { Breadcrumbs } from '../../../components/layout/Breadcrumbs.tsx'
 import { useContextualSidebar } from '../../../components/layout/contextualSidebarContext.ts'
 import type { ContextualSidebarConfig } from '../../../components/layout/contextualSidebarContext.ts'
 import { cn } from '../../../components/ui/index.ts'
-import {
-  ADMIN_HUB_CAPABILITIES,
-  useAuthStore,
-  useHasAnyCapability,
-  useHasCapability,
-} from '../../../core/auth/index.ts'
+import { useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
+import { canOpenAdminPage, resolveAdminTrail } from '../navigation/adminNav.ts'
+import type { AdminNavSection, AdminTrail } from '../navigation/adminNav.ts'
+import { useAdminNav } from '../navigation/useAdminNav.ts'
+
+interface SectionLinkProps {
+  readonly section: AdminNavSection
+  /** The page shown is the section's landing page, or one of the pages in it. */
+  readonly active: boolean
+  readonly current: boolean
+  readonly onNavigate: () => void
+}
+
+function SectionLink({ section, active, current, onNavigate }: SectionLinkProps) {
+  const { t } = useI18n()
+  const Icon = section.icon
+  return (
+    <Link
+      to={section.path}
+      onClick={onNavigate}
+      aria-current={current ? 'page' : active ? 'true' : undefined}
+      className={cn(
+        'flex items-center gap-3 rounded-sm px-3 py-2.5 text-sm transition-colors',
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        active
+          ? 'bg-surface-muted font-medium text-foreground'
+          : 'text-text-muted hover:bg-surface-muted hover:text-foreground',
+      )}
+    >
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>{t(section.labelKey)}</span>
+    </Link>
+  )
+}
+
+/**
+ * The trail above a page. A section's landing page needs none, and a screen
+ * below a page, such as a form, shows its own next to its Back link.
+ */
+function PageTrail({ trail }: { readonly trail: AdminTrail }) {
+  const { t } = useI18n()
+  const last = trail.crumbs.length - 1
+  return (
+    <Breadcrumbs
+      items={trail.crumbs.map((crumb, index) =>
+        index === last
+          ? { label: t(crumb.labelKey) }
+          : { label: t(crumb.labelKey), to: crumb.path },
+      )}
+    />
+  )
+}
 
 export function AdminLayout() {
-  const location = useLocation()
+  const { pathname } = useLocation()
   const user = useAuthStore((state) => state.user)
   const { mode } = useTheme()
   const { t } = useI18n()
 
-  const canManageSystem = useHasCapability('system:manage')
-  const canReadUsers = useHasCapability('user:read')
-  const canManageUsersOrRoles = useHasAnyCapability(['user:manage', 'role:assign'])
-  const canViewCohorts = useHasAnyCapability(['cohort:view', 'cohort:manage'])
-  const canManageCategories = useHasCapability('category:manage')
-  const canAccessAdmin = useHasAnyCapability(ADMIN_HUB_CAPABILITIES)
-
-  // Show Users & Roles inside Site Admin for any admin holding user:read (or direct user/role managers).
-  const showUsersSection = canManageUsersOrRoles || (canAccessAdmin && canReadUsers)
-  const isGeneralRoute = location.pathname === '/admin' || location.pathname === '/admin/general'
+  const sections = useAdminNav()
+  const trail = useMemo(() => resolveAdminTrail(pathname), [pathname])
 
   const slotContext = useMemo(
     () => ({
       section: 'site-administration',
-      pathname: location.pathname,
+      pathname,
       userId: user?.id ?? null,
       capabilities: user?.capabilities ?? [],
       themeMode: mode,
     }),
-    [location.pathname, mode, user?.capabilities, user?.id],
+    [mode, pathname, user?.capabilities, user?.id],
   )
 
   const sidebarConfig = useMemo<ContextualSidebarConfig>(
@@ -58,139 +86,44 @@ export function AdminLayout() {
       title: t('admin.hubTitle'),
       subtitle: t('admin.hubSubtitle'),
       ariaLabel: t('admin.hubTitle'),
-      render: ({ onNavigate }) => {
-        const itemClass = (active: boolean): string =>
-          cn(
-            'flex items-center gap-2.5 rounded-sm px-3 py-2 text-sm transition-colors',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-            active
-              ? 'bg-surface-muted font-medium text-foreground'
-              : 'text-text-muted hover:bg-surface-muted hover:text-foreground',
-          )
-
-        return (
-          <nav aria-label={t('admin.hubTitle')} className="space-y-1">
-            {canManageSystem && (
-              <NavLink
-                to="/admin/general"
-                onClick={onNavigate}
-                className={() => itemClass(isGeneralRoute)}
-              >
-                <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('admin.navGeneral')}</span>
-              </NavLink>
-            )}
-
-            {canManageSystem && (
-              <NavLink
-                to="/admin/languages"
-                onClick={onNavigate}
-                className={({ isActive }) => itemClass(isActive)}
-              >
-                <Languages className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('admin.navLanguages')}</span>
-              </NavLink>
-            )}
-
-            {canManageSystem && (
-              <NavLink
-                to="/admin/theme"
-                onClick={onNavigate}
-                className={({ isActive }) => itemClass(isActive)}
-              >
-                <Palette className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('admin.navTheme')}</span>
-              </NavLink>
-            )}
-
-            {canManageSystem && (
-              <NavLink
-                to="/admin/portal"
-                onClick={onNavigate}
-                className={({ isActive }) => itemClass(isActive)}
-              >
-                <Megaphone className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('portal.admin.nav')}</span>
-              </NavLink>
-            )}
-
-            {showUsersSection && (
-              <NavLink
-                to="/admin/users"
-                onClick={onNavigate}
-                className={({ isActive }) => itemClass(isActive)}
-              >
-                <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('admin.navUsers')}</span>
-              </NavLink>
-            )}
-
-            {canViewCohorts && (
-              <NavLink
-                to="/admin/cohorts"
-                onClick={onNavigate}
-                className={({ isActive }) => itemClass(isActive)}
-              >
-                <UsersRound className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('admin.navCohorts')}</span>
-              </NavLink>
-            )}
-
-            {canManageCategories && (
-              <NavLink
-                to="/admin/categories"
-                onClick={onNavigate}
-                className={({ isActive }) => itemClass(isActive)}
-              >
-                <FolderTree className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('admin.navCategories')}</span>
-              </NavLink>
-            )}
-
-            {canManageSystem && (
-              <NavLink
-                to="/admin/trash"
-                onClick={onNavigate}
-                className={({ isActive }) => itemClass(isActive)}
-              >
-                <Trash2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('admin.navTrash')}</span>
-              </NavLink>
-            )}
-
-            {canAccessAdmin && (
-              <NavLink
-                to="/admin/system"
-                onClick={onNavigate}
-                className={({ isActive }) => itemClass(isActive)}
-              >
-                <Activity className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t('admin.navSystem')}</span>
-              </NavLink>
-            )}
-
-            <ExtensionSlot
-              name="admin.sidebar.items"
-              context={slotContext}
-              className="mt-3 space-y-1 border-t border-border pt-3"
-            />
-          </nav>
-        )
-      },
+      render: ({ onNavigate }) => (
+        <nav aria-label={t('admin.hubTitle')} className="space-y-1.5">
+          {sections.map((section) => {
+            const active = trail?.section.id === section.id
+            return (
+              <SectionLink
+                key={section.id}
+                section={section}
+                active={active}
+                current={active && trail.page === null}
+                onNavigate={onNavigate}
+              />
+            )
+          })}
+          <ExtensionSlot
+            name="admin.sidebar.items"
+            context={slotContext}
+            className="mt-3 space-y-1 border-t border-border pt-3"
+          />
+        </nav>
+      ),
     }),
-    [
-      canAccessAdmin,
-      canManageCategories,
-      canManageSystem,
-      canViewCohorts,
-      isGeneralRoute,
-      showUsersSection,
-      slotContext,
-      t,
-    ],
+    [sections, slotContext, t, trail],
   )
 
-  useContextualSidebar(canAccessAdmin ? sidebarConfig : null)
+  useContextualSidebar(sections.length > 0 ? sidebarConfig : null)
 
-  return <Outlet />
+  const page = trail?.page ?? null
+  const showTrail =
+    trail !== null &&
+    trail.isExact &&
+    page !== null &&
+    canOpenAdminPage(page, user?.capabilities ?? [])
+
+  return (
+    <div className="space-y-5">
+      {showTrail && <PageTrail trail={trail} />}
+      <Outlet />
+    </div>
+  )
 }

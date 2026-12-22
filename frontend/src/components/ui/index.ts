@@ -24,6 +24,8 @@ export {
 } from './Table.tsx'
 export type { TableCellProps, TableEmptyProps, TableHeaderCellProps, TableProps } from './Table.tsx'
 export { cn } from './cn.ts'
+export { LinkTabs } from './LinkTabs.tsx'
+export type { LinkTab, LinkTabsProps } from './LinkTabs.tsx'
 export { FileInput } from './FileInput.tsx'
 export type { FileInputProps } from './FileInput.tsx'
 export { RadioGroup } from './RadioGroup.tsx'
