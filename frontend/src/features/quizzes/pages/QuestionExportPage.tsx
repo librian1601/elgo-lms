@@ -1,4 +1,4 @@
-import { CheckCircle2, Download, Info } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Download, Info } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { useFormPageNavigation } from '../../../components/layout/formPageNavigation.ts'
@@ -21,8 +21,17 @@ import {
   flattenQuestionCategories,
   questionCategorySelectOptions,
 } from '../utils/questionCategories.ts'
+import { EXPORT_SKIPPED_HEADER, questionExportOutcome } from '../utils/questionExport.ts'
 import { fallbackExportFilename, QUESTION_EXPORT_FORMATS } from '../utils/questionImport.ts'
 import { QUESTIONS_TAB } from '../utils/routes.ts'
+
+/** The formats that hold every question kind, offered when Aiken has nothing to export. */
+const COMPLETE_FORMATS: readonly QuestionExportFormat[] = ['elgo_xml', 'gift']
+
+/** A finished export, for the notice under the form. */
+type ExportResult =
+  | { readonly kind: 'saved'; readonly filename: string; readonly skipped: number }
+  | { readonly kind: 'empty'; readonly format: QuestionExportFormat; readonly skipped: number }
 
 interface ExportBodyProps {
   readonly courseId: string
@@ -37,7 +46,7 @@ function QuestionExportBody({
   initialCategoryId,
   breadcrumbs,
 }: ExportBodyProps) {
-  const { t, locale } = useI18n()
+  const { t, locale, formatNumber } = useI18n()
   const bankUrl = courseRoute(courseId, QUESTIONS_TAB)
   const navigation = useFormPageNavigation(bankUrl)
 
@@ -47,7 +56,7 @@ function QuestionExportBody({
   const [includeAnswers, setIncludeAnswers] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [downloadedName, setDownloadedName] = useState<string | null>(null)
+  const [result, setResult] = useState<ExportResult | null>(null)
 
   const categoryOptions = useMemo(() => {
     const nodes = flattenQuestionCategories(categories)
@@ -67,7 +76,7 @@ function QuestionExportBody({
 
   const handleDownload = async () => {
     setError(null)
-    setDownloadedName(null)
+    setResult(null)
     setDownloading(true)
     try {
       const file = await exportQuestions(courseId, {
@@ -76,9 +85,19 @@ function QuestionExportBody({
         ...(categoryId !== '' && includeSubcategories ? { include_subcategories: true } : {}),
         ...(format === 'xhtml' && includeAnswers ? { include_answers: true } : {}),
       })
+      const outcome = questionExportOutcome(file.blob.size, file.headers.get(EXPORT_SKIPPED_HEADER))
+      if (outcome.kind === 'empty') {
+        // A 0-byte file only puzzles whoever opens it: explain instead.
+        setResult({ kind: 'empty', format, skipped: outcome.skipped })
+        return
+      }
       const filename = file.filename ?? fallbackExportFilename(format, includeAnswers)
       saveFile(file.blob, filename)
-      setDownloadedName(filename)
+      setResult({
+        kind: 'saved',
+        filename,
+        skipped: outcome.kind === 'partial' ? outcome.skipped : 0,
+      })
     } catch (cause) {
       setError(
         toFormError(cause, { 403: t('quiz.export.forbidden') }, undefined, locale).message,
@@ -101,13 +120,56 @@ function QuestionExportBody({
     >
       <div className="space-y-6">
         {error !== null && <ErrorNotice message={error} />}
-        {downloadedName !== null && (
+        {result?.kind === 'saved' && (
+          <div role="status" className="space-y-2">
+            <div className="flex items-center gap-2.5 rounded-sm border border-success/40 bg-success/10 px-4 py-3 text-sm text-success-foreground">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t('quiz.export.downloadedNotice', { filename: result.filename })}</span>
+            </div>
+            {result.skipped > 0 && (
+              <p className="flex items-start gap-2.5 px-4 text-xs text-text-muted">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  {t('quiz.export.skippedNotice', { count: formatNumber(result.skipped) })}
+                </span>
+              </p>
+            )}
+          </div>
+        )}
+        {result?.kind === 'empty' && (
           <div
             role="status"
-            className="flex items-center gap-2.5 rounded-sm border border-success/40 bg-success/10 px-4 py-3 text-sm text-success-foreground"
+            className="flex items-start gap-2.5 rounded-sm border border-warning bg-warning-soft px-4 py-3 text-sm text-warning-foreground"
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t('quiz.export.downloadedNotice', { filename: downloadedName })}</span>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 space-y-1.5">
+              <p className="font-semibold">{t('quiz.export.emptyTitle')}</p>
+              {result.format === 'aiken' && result.skipped > 0 ? (
+                <>
+                  <p>{t('quiz.export.emptyAiken', { count: formatNumber(result.skipped) })}</p>
+                  <p>{t('quiz.export.emptyAikenSuggestion')}</p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {COMPLETE_FORMATS.map((suggested) => (
+                      <Button
+                        key={suggested}
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                          setFormat(suggested)
+                          setResult(null)
+                        }}
+                      >
+                        {t('quiz.export.useFormat', {
+                          format: t(`quiz.export.format.${suggested}.label`),
+                        })}
+                      </Button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p>{t('quiz.export.emptyScope')}</p>
+              )}
+            </div>
           </div>
         )}
 
@@ -119,7 +181,7 @@ function QuestionExportBody({
             options={formatOptions}
             onChange={(value) => {
               setFormat(value)
-              setDownloadedName(null)
+              setResult(null)
             }}
           />
 
@@ -137,7 +199,7 @@ function QuestionExportBody({
               checked={includeAnswers}
               onChange={(event) => {
                 setIncludeAnswers(event.target.checked)
-                setDownloadedName(null)
+                setResult(null)
               }}
             />
           )}
@@ -149,7 +211,7 @@ function QuestionExportBody({
             options={categoryOptions}
             onChange={(event) => {
               setCategoryId(event.target.value)
-              setDownloadedName(null)
+              setResult(null)
             }}
             className="sm:max-w-md"
           />
@@ -160,7 +222,7 @@ function QuestionExportBody({
               checked={includeSubcategories}
               onChange={(event) => {
                 setIncludeSubcategories(event.target.checked)
-                setDownloadedName(null)
+                setResult(null)
               }}
             />
           )}

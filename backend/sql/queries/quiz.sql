@@ -365,13 +365,6 @@ ORDER BY id;
 -- idx_quiz_attempts_quiz_status.
 SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = @quiz_id AND NOT is_preview);
 
--- name: QuizzesHaveAttempts :one
--- Whether any of the quizzes, deleted ones included, has an attempt. Asked
--- before their section is deleted, which would delete the attempts with it.
--- Served by idx_quiz_attempts_quiz_status.
--- Previews are no student records.
-SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = ANY(@quiz_ids::uuid[]) AND NOT is_preview);
-
 -- Attempts --------------------------------------------------------------------
 
 -- name: LockAttemptSlot :exec

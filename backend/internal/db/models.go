@@ -342,15 +342,16 @@ type CourseMedium struct {
 }
 
 type CourseSection struct {
-	ID        uuid.UUID `json:"id"`
-	CourseID  uuid.UUID `json:"course_id"`
-	Title     string    `json:"title"`
-	Summary   string    `json:"summary"`
-	Position  int32     `json:"position"`
-	IsVisible bool      `json:"is_visible"`
-	Metadata  []byte    `json:"metadata"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        uuid.UUID  `json:"id"`
+	CourseID  uuid.UUID  `json:"course_id"`
+	Title     string     `json:"title"`
+	Summary   string     `json:"summary"`
+	Position  int32      `json:"position"`
+	IsVisible bool       `json:"is_visible"`
+	Metadata  []byte     `json:"metadata"`
+	CreatedAt time.Time  `json:"created_at"`
+	UpdatedAt time.Time  `json:"updated_at"`
+	DeletedAt *time.Time `json:"deleted_at"`
 }
 
 type CourseTag struct {

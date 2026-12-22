@@ -210,8 +210,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	forumRepo := forum.NewRepository(pool, NewForumActivityWriter(activityRepo))
 	choiceRepo := choice.NewRepository(pool, NewChoiceActivityWriter(activityRepo))
 	attendanceRepo := attendance.NewRepository(pool, NewAttendanceActivityWriter(activityRepo))
-	courseRepo := course.NewRepository(pool, repo, activityRepo,
-		NewSectionRecords(activityRepo, assignmentRepo, quizRepo, forumRepo, choiceRepo, attendanceRepo))
+	courseRepo := course.NewRepository(pool, repo, activityRepo)
+	activityRepo.SetSectionGuard(courseRepo)
 	if resolver == nil {
 		resolver = activity.NewContextResolver(activityRepo, course.NewContextResolver(courseRepo))
 	}
@@ -611,6 +611,7 @@ type call struct {
 	method, path string
 	token        string // Bearer access token
 	refresh      string // refresh token cookie
+	origin       string // Origin header, for a cross-origin request
 	body         any
 }
 
@@ -646,6 +647,9 @@ func (it *integration) send(ctx context.Context, c call) (result reply, err erro
 	}
 	if c.refresh != "" {
 		req.AddCookie(&http.Cookie{Name: refreshCookie, Value: c.refresh})
+	}
+	if c.origin != "" {
+		req.Header.Set("Origin", c.origin)
 	}
 
 	res, err := it.server.Client().Do(req)
@@ -1145,6 +1149,83 @@ func TestIntegrationUserCRUD(t *testing.T) {
 	}
 
 	it.expect(t, http.StatusNotFound, call{method: http.MethodGet, path: userPath(uuid.New()), token: admin})
+}
+
+// A deleted account frees its username and email: a new account can take
+// them, in any letter case, and sign in with them, while the deleted account
+// never signs in again. Live accounts still hold theirs.
+func TestIntegrationDeletedAccountFreesCredentials(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	admin := it.login(t, it.createAccount(t, "system_admin").Username).access
+
+	request := newUserRequest("First Holder")
+	first := decode[generated.UserDetail](t, it.createViaAPI(t, http.StatusCreated, admin, request))
+	firstSession := it.login(t, request.Username)
+
+	reuse := newUserRequest("Second Holder")
+	reuse.Email, reuse.Username = strings.ToUpper(request.Email), request.Username
+	secondPassword := integrationPassword + "-second"
+	reuse.Password = &secondPassword
+	// Taken while the first account is live.
+	it.createViaAPI(t, http.StatusConflict, admin, reuse)
+
+	importCSV := []byte(csvBOM + "role,email,username,firstname,lastname,password\n" +
+		"student," + request.Email + "," + request.Username + ",Imported,Holder,ExplicitPass99!\n")
+	importStatus := func() generated.UserImportPreviewRow {
+		t.Helper()
+		preview := decode[generated.UserImportPreviewResponse](t,
+			it.uploadCSV(t, http.StatusOK, userImportPreviewPath, admin, "users.csv", importCSV))
+		if len(preview.Rows) != 1 {
+			t.Fatalf("preview rows = %+v", preview.Rows)
+		}
+		return preview.Rows[0]
+	}
+	if row := importStatus(); row.ErrorCode == nil || *row.ErrorCode != iam.ImportErrAlreadyExists {
+		t.Errorf("import of a live account's names = %+v, want %s", row, iam.ImportErrAlreadyExists)
+	}
+
+	it.expect(t, http.StatusNoContent, call{method: http.MethodDelete, path: userPath(first.Id), token: admin})
+	if row := importStatus(); row.Status != generated.Valid {
+		t.Errorf("import of a deleted account's names = %+v, want valid", row)
+	}
+
+	second := decode[generated.UserDetail](t, it.createViaAPI(t, http.StatusCreated, admin, reuse))
+	if second.Id == first.Id || second.Username != request.Username || !strings.EqualFold(second.Email, request.Email) {
+		t.Fatalf("second = %+v", second)
+	}
+	// Both rows remain; only the first is deleted.
+	var deleted, live int
+	if err := it.pool.QueryRow(t.Context(), `
+		SELECT COUNT(*) FILTER (WHERE deleted_at IS NOT NULL), COUNT(*) FILTER (WHERE deleted_at IS NULL)
+		FROM users WHERE LOWER(username) = LOWER($1)`, request.Username).Scan(&deleted, &live); err != nil {
+		t.Fatalf("count: %v", err)
+	}
+	if deleted != 1 || live != 1 {
+		t.Errorf("accounts named %s: %d deleted, %d live; want 1 and 1", request.Username, deleted, live)
+	}
+
+	// The new account signs in with either name; the old password and the
+	// old session lead nowhere.
+	for _, login := range []string{request.Username, strings.ToUpper(request.Email)} {
+		session := decode[generated.SessionResponse](t, it.expect(t, http.StatusOK, loginCall(login, secondPassword)))
+		if session.User.Id != second.Id {
+			t.Errorf("login %s signed in as %s, want %s", login, session.User.Id, second.Id)
+		}
+		it.expect(t, http.StatusUnauthorized, loginCall(login, integrationPassword))
+	}
+	it.expect(t, http.StatusUnauthorized, meCall(firstSession.access))
+	it.expect(t, http.StatusUnauthorized, refreshCall(firstSession.refresh))
+
+	// The names are held again while the second account is live.
+	third := newUserRequest("Third Holder")
+	third.Email, third.Username = request.Email, strings.ToUpper(request.Username)
+	it.createViaAPI(t, http.StatusConflict, admin, third)
+	other := decode[generated.UserDetail](t, it.createViaAPI(t, http.StatusCreated, admin, newUserRequest("Other Holder")))
+	it.expect(t, http.StatusConflict, call{
+		method: http.MethodPatch, path: userPath(other.Id), token: admin,
+		body: generated.UpdateUserRequest{Email: &request.Email},
+	})
 }
 
 func TestIntegrationUserSearchAndPagination(t *testing.T) {

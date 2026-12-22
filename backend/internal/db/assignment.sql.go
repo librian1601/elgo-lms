@@ -12,22 +12,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const assignmentsHaveSubmissions = `-- name: AssignmentsHaveSubmissions :one
-SELECT EXISTS (
-    SELECT 1 FROM assignment_submissions WHERE assignment_id = ANY($1::uuid[])
-)
-`
-
-// Whether any of the assignments, deleted ones included, has a submission.
-// Asked before their section is deleted, which would delete the submissions and
-// leave their files behind. Served by uq_assignment_submissions_user.
-func (q *Queries) AssignmentsHaveSubmissions(ctx context.Context, assignmentIds []uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, assignmentsHaveSubmissions, assignmentIds)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const countSubmissions = `-- name: CountSubmissions :one
 SELECT COUNT(*)
 FROM assignment_submissions

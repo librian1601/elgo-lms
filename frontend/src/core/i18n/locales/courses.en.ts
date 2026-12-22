@@ -292,13 +292,10 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.sections.deleteConfirm': 'Delete section',
   'course.sections.deleteForbidden': 'You do not have permission to edit course materials.',
   'course.sections.deleteNotEmpty':
-    'This section cannot be deleted while it still contains materials or assignments.',
-  'course.sections.deleteHasRecords':
-    'This section cannot be deleted because previously removed assignments or quizzes still retain student submissions, grades, or quiz attempts.',
+    'This section still has materials or activities, hidden ones included. Delete them first.',
   'course.sections.deleteBodyPrefix': 'Remove',
-  'course.sections.deleteBodyMid': 'from the syllabus? This action cannot be undone.',
-  'course.sections.deleteBodyWarning':
-    'Previously deleted items in this section will be permanently removed. Sections retaining student submissions, grades, or quiz attempts cannot be deleted.',
+  'course.sections.deleteBodyMid': 'from the syllabus?',
+  'course.sections.deleteBodyWarning': 'Student grades and past work are kept.',
   'course.sectionDialog.createTitle': 'Add section',
   'course.sectionDialog.editTitle': 'Edit section',
   'course.sectionDialog.createSubmit': 'Add section',

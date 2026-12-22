@@ -22,7 +22,7 @@ export {
   TableHeaderCell,
   TableRow,
 } from './Table.tsx'
-export type { TableCellProps, TableEmptyProps, TableProps } from './Table.tsx'
+export type { TableCellProps, TableEmptyProps, TableHeaderCellProps, TableProps } from './Table.tsx'
 export { cn } from './cn.ts'
 export { FileInput } from './FileInput.tsx'
 export type { FileInputProps } from './FileInput.tsx'

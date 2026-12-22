@@ -39,6 +39,9 @@ type fakeStore struct {
 	// commitApplies keeps the rows despite commitErr, like a lost acknowledgement.
 	commitApplies bool
 	getErr        error // returned by GetActivity
+	// liveSectionErr is returned by LockLiveSection, as when the section was
+	// deleted after the service checked it.
+	liveSectionErr error
 }
 
 func newFakeStore() *fakeStore {
@@ -137,6 +140,10 @@ func (f *fakeStore) GetResource(_ context.Context, id uuid.UUID) (Resource, erro
 func (f *fakeStore) GetPage(_ context.Context, id uuid.UUID) (Page, error) { return get(f.pages, id) }
 
 func (f *fakeStore) LockSection(context.Context, uuid.UUID) error { return nil }
+
+func (f *fakeStore) LockLiveSection(context.Context, uuid.UUID, uuid.UUID) error {
+	return f.liveSectionErr
+}
 
 func (f *fakeStore) CreateActivity(ctx context.Context, activity Activity) (Activity, error) {
 	existing, err := f.ListSectionActivities(ctx, activity.SectionID)

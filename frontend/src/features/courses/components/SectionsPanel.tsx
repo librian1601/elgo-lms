@@ -342,10 +342,7 @@ export function SectionsPanel({
           confirmLabel={t('course.sections.deleteConfirm')}
           pendingLabel={t('common.deleting')}
           errorByStatus={{ 403: t('course.sections.deleteForbidden') }}
-          errorByCode={{
-            section_not_empty: t('course.sections.deleteNotEmpty'),
-            section_has_student_records: t('course.sections.deleteHasRecords'),
-          }}
+          errorByCode={{ section_not_empty: t('course.sections.deleteNotEmpty') }}
           onConfirm={() => remove.mutateAsync(deleting.id)}
           onClose={() => setDeleting(null)}
         >

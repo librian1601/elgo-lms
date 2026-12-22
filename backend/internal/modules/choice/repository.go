@@ -49,16 +49,6 @@ func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
 	})
 }
 
-// HaveResponses reports whether any of activityIDs already has a response.
-// Called by the course module's section deletion guardrail inside its tx.
-func (r *Repository) HaveResponses(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) (bool, error) {
-	exists, err := r.queries.WithTx(tx).HaveChoiceResponses(ctx, activityIDs)
-	if err != nil {
-		return false, fmt.Errorf("choice.HaveResponses: %w", err)
-	}
-	return exists, nil
-}
-
 // CreateChoice inserts the activity row, activity_choices row, and initial
 // choice_options in a single transaction.
 func (r *Repository) CreateChoice(ctx context.Context, activity Activity, settings Settings, options []Option) (Activity, Settings, []Option, error) {

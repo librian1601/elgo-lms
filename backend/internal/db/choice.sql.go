@@ -244,21 +244,6 @@ func (q *Queries) GetActivityChoice(ctx context.Context, activityID uuid.UUID) (
 	return i, err
 }
 
-const haveChoiceResponses = `-- name: HaveChoiceResponses :one
-SELECT EXISTS (
-    SELECT 1
-    FROM choice_responses
-    WHERE activity_id = ANY($1::uuid[])
-)
-`
-
-func (q *Queries) HaveChoiceResponses(ctx context.Context, activityIds []uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, haveChoiceResponses, activityIds)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const listChoiceOptions = `-- name: ListChoiceOptions :many
 SELECT id, activity_id, label, max_answers, position, created_at
 FROM choice_options

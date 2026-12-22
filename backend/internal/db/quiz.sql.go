@@ -2775,21 +2775,6 @@ func (q *Queries) QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, 
 	return exists, err
 }
 
-const quizzesHaveAttempts = `-- name: QuizzesHaveAttempts :one
-SELECT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id = ANY($1::uuid[]) AND NOT is_preview)
-`
-
-// Whether any of the quizzes, deleted ones included, has an attempt. Asked
-// before their section is deleted, which would delete the attempts with it.
-// Served by idx_quiz_attempts_quiz_status.
-// Previews are no student records.
-func (q *Queries) QuizzesHaveAttempts(ctx context.Context, quizIds []uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, quizzesHaveAttempts, quizIds)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const reassignQuestionCategoryQuestions = `-- name: ReassignQuestionCategoryQuestions :execrows
 UPDATE questions
 SET category_id = $1, updated_at = NOW()
