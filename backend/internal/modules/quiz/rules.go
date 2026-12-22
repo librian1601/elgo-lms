@@ -303,7 +303,8 @@ func cryptoShuffle(n int, swap func(i, j int)) error {
 // points, and the order of their options. listed is in the quiz's order, with
 // the question drawn for each random slot filled in; questions missing from
 // byID are skipped. Shuffled questions stay on their page, or with sections in
-// their sub-test, whose order is fixed. A question that locks its option order
+// their sub-test, whose order is fixed, unless the quiz mixes them: then its
+// shuffle runs across the whole list. A question that locks its option order
 // keeps it even when the quiz shuffles options.
 func buildSlots(listed []QuizQuestion, byID map[uuid.UUID]Question, settings Settings, sections []Section, shuffle shuffleFunc) ([]Slot, error) {
 	slots := make([]Slot, 0, len(listed))
@@ -330,6 +331,10 @@ func buildSlots(listed []QuizQuestion, byID map[uuid.UUID]Question, settings Set
 		slots = append(slots, slot)
 	}
 	switch {
+	case len(sections) > 0 && settings.MixSections && settings.ShuffleQuestions:
+		if err := shuffleSlots(slots, shuffle); err != nil {
+			return nil, err
+		}
 	case len(sections) > 0:
 		if err := shuffleWithinSections(slots, sections, settings.ShuffleQuestions, shuffle); err != nil {
 			return nil, err

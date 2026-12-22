@@ -110,7 +110,14 @@ function parseAnswerRecord(value: unknown): AnswerRecord | null {
  */
 function withLaterFields(attempt: unknown): unknown {
   return isRecord(attempt)
-    ? { exam_mode: 'standard', sections: [], section_scores: [], passed: null, ...attempt }
+    ? {
+        exam_mode: 'standard',
+        mix_sections: false,
+        sections: [],
+        section_scores: [],
+        passed: null,
+        ...attempt,
+      }
     : attempt
 }
 

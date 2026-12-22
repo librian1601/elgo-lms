@@ -30,6 +30,8 @@ export interface QuizSettingsDraft {
   readonly maxScore: string
   readonly shuffleQuestions: boolean
   readonly shuffleOptions: boolean
+  /** Only matters to a quiz with sub-tests. */
+  readonly mixSections: boolean
 }
 
 export const EMPTY_QUIZ_SETTINGS: QuizSettingsDraft = {
@@ -44,6 +46,7 @@ export const EMPTY_QUIZ_SETTINGS: QuizSettingsDraft = {
   maxScore: '100',
   shuffleQuestions: false,
   shuffleOptions: false,
+  mixSections: false,
 }
 
 export function settingsFromQuiz(quiz: QuizDetail): QuizSettingsDraft {
@@ -62,6 +65,7 @@ export function settingsFromQuiz(quiz: QuizDetail): QuizSettingsDraft {
     maxScore: String(quiz.max_score),
     shuffleQuestions: quiz.shuffle_questions,
     shuffleOptions: quiz.shuffle_options,
+    mixSections: quiz.mix_sections,
   }
 }
 
@@ -146,6 +150,7 @@ export function toCreateQuiz(
     exam_mode: draft.examMode,
     shuffle_questions: draft.shuffleQuestions,
     shuffle_options: draft.shuffleOptions,
+    mix_sections: draft.mixSections,
     show_results_mode: draft.showResultsMode,
     max_score: parseMaxScore(draft.maxScore, locale),
     ...(timeLimit !== null ? { time_limit_seconds: timeLimit } : {}),
@@ -190,6 +195,7 @@ export function toUpdateQuiz(
     exam_mode: draft.examMode,
     shuffle_questions: draft.shuffleQuestions,
     shuffle_options: draft.shuffleOptions,
+    mix_sections: draft.mixSections,
     show_results_mode: draft.showResultsMode,
     max_score: parseMaxScore(draft.maxScore, locale),
     ...(timeLimit !== undefined ? { time_limit_seconds: timeLimit } : {}),

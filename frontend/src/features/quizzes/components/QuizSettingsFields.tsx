@@ -9,6 +9,7 @@ import type { ExamMode, QuizGradingMethod, ShowResultsMode } from '../types.ts'
 import { getResultsModeLabel } from '../utils/format.ts'
 import { UNLIMITED_ATTEMPTS } from '../utils/quizDraft.ts'
 import type { QuizSettingsDraft } from '../utils/quizDraft.ts'
+import { MixSectionsField } from './MixSectionsField.tsx'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const RESULTS_MODES: readonly ShowResultsMode[] = ['immediately', 'after_close', 'never']
@@ -25,8 +26,8 @@ export interface QuizSettingsFieldsProps {
   readonly value: QuizSettingsDraft
   readonly onChange: (changes: Partial<QuizSettingsDraft>) => void
   readonly errors: Readonly<Record<string, string>>
-  /** For a quiz with sub-tests, whose scores add up to its maximum. */
-  readonly maxScoreFromSections?: boolean
+  /** Whether the quiz has sub-tests: their scores add up to its maximum, and they can be mixed. */
+  readonly hasSections?: boolean
   readonly onImageUpload?: RichTextEditorProps['onImageUpload']
   readonly imageMaxBytes?: number
 }
@@ -36,7 +37,7 @@ export function QuizSettingsFields({
   value,
   onChange,
   errors,
-  maxScoreFromSections = false,
+  hasSections = false,
   onImageUpload,
   imageMaxBytes,
 }: QuizSettingsFieldsProps) {
@@ -145,8 +146,8 @@ export function QuizSettingsFields({
           mono
           value={value.maxScore}
           onChange={(event) => onChange({ maxScore: event.target.value })}
-          disabled={maxScoreFromSections}
-          hint={maxScoreFromSections ? t('quiz.settings.maxScoreFromSections') : undefined}
+          disabled={hasSections}
+          hint={hasSections ? t('quiz.settings.maxScoreFromSections') : undefined}
           error={errors['max_score']}
           autoComplete="off"
           required
@@ -184,6 +185,13 @@ export function QuizSettingsFields({
           checked={value.shuffleQuestions}
           onChange={(event) => onChange({ shuffleQuestions: event.target.checked })}
         />
+        {hasSections && (
+          <MixSectionsField
+            checked={value.mixSections}
+            shuffled={value.shuffleQuestions}
+            onChange={(mixSections) => onChange({ mixSections })}
+          />
+        )}
         <Checkbox
           label={t('quiz.settings.shuffleOptions')}
           checked={value.shuffleOptions}
