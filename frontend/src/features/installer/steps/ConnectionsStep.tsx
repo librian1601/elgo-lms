@@ -442,7 +442,7 @@ export function ConnectionsStep({
                     mono
                     value={redis.addr}
                     onChange={(event) => onRedisChange({ addr: event.target.value })}
-                    placeholder="127.0.0.1:6379"
+                    placeholder={t('install.redis.addrPlaceholder')}
                     error={fieldErrors['redis.addr']}
                     autoComplete="off"
                     spellCheck={false}

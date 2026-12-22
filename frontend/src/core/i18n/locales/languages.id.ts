@@ -75,23 +75,24 @@ export const languagesIdMessages = {
   'admin.languages.import.errNoValidKeys':
     'Tidak ada key terjemahan valid yang tersisa untuk diimpor.',
   'admin.languages.import.errInvalidCode':
-    'Kode bahasa harus huruf kecil BCP-47 (2–3 huruf, opsional subtag regional seperti ja, ar, atau zh-cn).',
+    'Kode bahasa harus huruf kecil BCP-47 (2–3 huruf dengan subtag regional opsional: ar, ja, zh-cn).',
   'admin.languages.import.errBuiltinCode':
     'Kode bawaan "id" dan "en" tidak dapat ditimpa. Gunakan kode bahasa lain.',
   'admin.languages.import.errNameRequired': 'Nama bahasa (Inggris/umum) wajib diisi.',
   'admin.languages.import.errNativeNameRequired': 'Nama asli bahasa wajib diisi.',
-  'admin.languages.import.errInvalidBcp47': 'Tag BCP-47 tidak valid (contoh: ja-JP, ar-SA, ms-MY).',
+  'admin.languages.import.errInvalidBcp47': 'Tag BCP-47 tidak valid (format: id-ID, en-US, ar-SA).',
   'admin.languages.import.saveError': 'Gagal menyimpan paket bahasa.',
 
   'admin.languages.import.metaSection': 'Metadata & mode impor',
   'admin.languages.import.codeLabel': 'Kode bahasa (BCP-47 lowercase)',
-  'admin.languages.import.codeHint': 'Contoh: ja, ar, ms, su, zh-cn. Bahasa Arab/Ibrani/Persia/Urdu otomatis RTL.',
+  'admin.languages.import.codePlaceholder': 'ar, ja, zh-cn',
+  'admin.languages.import.codeHint': 'Kode ISO/BCP-47 (ar, ja, zh-cn). Bahasa Arab, Ibrani, Persia, dan Urdu otomatis RTL.',
   'admin.languages.import.nameLabel': 'Nama bahasa (umum)',
-  'admin.languages.import.namePlaceholder': 'Contoh: Arabic, Japanese, Sundanese',
+  'admin.languages.import.namePlaceholder': 'Masukkan nama bahasa…',
   'admin.languages.import.nativeNameLabel': 'Nama asli bahasa',
-  'admin.languages.import.nativeNamePlaceholder': 'Contoh: العربية, 日本語, Basa Sunda',
+  'admin.languages.import.nativeNamePlaceholder': 'Masukkan nama asli bahasa…',
   'admin.languages.import.bcp47Label': 'Tag BCP-47 (Intl format tanggal/angka)',
-  'admin.languages.import.bcp47Placeholder': 'Contoh: ar-SA, ja-JP, id-ID',
+  'admin.languages.import.bcp47Placeholder': 'ar-SA, ja-JP, id-ID',
   'admin.languages.import.dirLabel': 'Arah teks antarmuka',
   'admin.languages.import.dirLtr': 'Kiri ke kanan (LTR)',
   'admin.languages.import.dirRtl': 'Kanan ke kiri (RTL)',
@@ -113,7 +114,7 @@ export const languagesIdMessages = {
   'admin.languages.import.placeholderWarningTitle':
     'Ditemukan {count} key dengan placeholder {variabel} yang hilang atau berubah',
   'admin.languages.import.placeholderWarningBody':
-    'AI terkadang menerjemahkan nama variabel di dalam kurung kurawal (misal {total} menjadi {jumlah}). Periksa daftar di bawah atau centang opsi lewati agar tampilan tidak rusak.',
+    'AI terkadang ikut menerjemahkan nama variabel di dalam tanda kurung kurawal ({...}). Periksa daftar di bawah atau centang opsi lewati agar tampilan tidak rusak.',
   'admin.languages.import.skipBrokenLabel':
     'Lewati key dengan placeholder rusak saat impor (disarankan — key tersebut akan jatuh aman ke teks bawaan)',
   'admin.languages.import.colKey': 'Key',

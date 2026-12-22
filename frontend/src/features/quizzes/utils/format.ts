@@ -26,7 +26,7 @@ const QUESTION_KIND_LABELS_ID: Readonly<Record<QuestionKind, string>> = {
   true_false: 'Benar atau salah',
   short_answer: 'Isian singkat',
   essay: 'Esai',
-  weighted_mcq: 'Pilihan ganda berbobot (TKP)',
+  weighted_mcq: 'Pilihan ganda berbobot',
 }
 
 const QUESTION_KIND_LABELS_EN: Readonly<Record<QuestionKind, string>> = {

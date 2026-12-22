@@ -120,7 +120,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.field.fileHint': 'Maximum 25 MB.',
   'activity.field.title': 'Title',
   'activity.field.url': 'Link URL',
-  'activity.field.urlPlaceholder': 'https://example.edu/reading…',
+  'activity.field.urlPlaceholder': 'https://...',
   'activity.field.summary': 'Summary (optional)',
   'activity.field.body': 'Page content',
   'activity.field.bodyPlaceholder': 'Write the page content here…',
@@ -279,7 +279,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.module.quiz.info':
     'The Quiz / Exam module lets instructors build timed evaluations using questions from the course Question Bank, configure attempt limits, question shuffling, and control when results are revealed.',
   'activity.module.quiz.tips':
-    'Ideal for weekly formative checks, midterm/final exams, or self-paced practice quizzes. Populate your Question Bank before publishing an exam schedule.',
+    'Ideal for periodic formative checks, computer-based exams, or self-paced practice quizzes. Populate your Question Bank before publishing an exam schedule.',
 
   'activity.module.file.name': 'File',
   'activity.module.file.description':
@@ -633,7 +633,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.attendance.sessionFormEditTitle': 'Edit attendance session',
   'activity.attendance.sessionFormDesc': 'For attendance activity “{activity}”.',
   'activity.attendance.sessionTitleLabel': 'Session title (optional)',
-  'activity.attendance.sessionTitlePlaceholder': 'e.g., Week 1 — Introduction',
+  'activity.attendance.sessionTitlePlaceholder': 'Enter session title…',
   'activity.attendance.sessionDescLabel': 'Session notes (optional)',
   'activity.attendance.sessionDescPlaceholder': 'Room, agenda, or brief session note…',
   'activity.attendance.startsAtLabel': 'Starts at',

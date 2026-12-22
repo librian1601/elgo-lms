@@ -31,7 +31,7 @@ export const trashIdMessages = {
 
   'admin.trash.cleanupTitle': 'File yatim di penyimpanan',
   'admin.trash.cleanupHint':
-    'Menghapus file yang tidak lagi dirujuk data mana pun, misalnya sisa unggahan yang gagal. File item di sampah tetap aman, begitu pula file yang baru diunggah.',
+    'Menghapus berkas yatim yang tidak lagi dirujuk data mana pun, termasuk sisa unggahan yang gagal. Berkas item di sampah dan berkas yang baru diunggah tetap aman.',
   'admin.trash.cleanupAction': 'Bersihkan File Yatim Sekarang',
   'admin.trash.cleanupQueued': 'Menunggu giliran di antrean…',
   'admin.trash.cleanupRunning': 'Sedang membersihkan…',
@@ -91,7 +91,7 @@ export const trashIdMessages = {
   'admin.trash.error.emailConflict': 'Email akun ini sudah dipakai akun aktif lain.',
   'admin.trash.error.usernameConflict': 'Username akun ini sudah dipakai akun aktif lain.',
   'admin.trash.error.entityInUse':
-    'Masih dipakai data lain (misalnya kursus, aktivitas, atau soal yang dibuatnya), sehingga belum dapat dihapus permanen.',
+    'Masih terhubung dengan data lain (kelas, aktivitas, atau soal terkait), sehingga belum dapat dihapus permanen.',
   'admin.trash.error.purgeFailed': 'Terjadi kesalahan saat menghapus permanen item ini.',
   'admin.trash.error.notFound': 'Item ini sudah tidak ada di sampah.',
   'admin.trash.error.cleanupUnavailable':

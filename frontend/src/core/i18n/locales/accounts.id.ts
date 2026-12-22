@@ -104,7 +104,7 @@ export const accountsIdMessages = {
   'userForm.interestRemove': 'Hapus minat {name}',
   'userForm.interestSuggestions': 'Saran minat',
   'userForm.idNumber': 'Nomor ID',
-  'userForm.idNumberHint': 'Misalnya NIM atau NIP. Hanya administrator yang dapat mengubahnya.',
+  'userForm.idNumberHint': 'Nomor induk atau identitas anggota. Hanya administrator yang dapat mengubahnya.',
   'userForm.institution': 'Institusi',
   'userForm.department': 'Departemen',
   'userForm.phone': 'Telepon',
@@ -148,7 +148,7 @@ export const accountsIdMessages = {
   'users.import.formatTitle': 'Format berkas CSV',
   'users.import.formatDescription':
     'Kolom wajib: username, firstname, lastname, email, password, role; kolom opsional: cohort (dicocokkan dengan kode ID cohort aktif, tidak peka huruf besar/kecil, dan otomatis menyinkronkan ke kelas terkait). Urutan kolom bebas, UTF-8 dengan atau tanpa BOM. Biarkan kolom password kosong untuk kata sandi acak otomatis. Maksimal 2 MB dan 1.000 baris data.',
-  'users.import.downloadTemplate': 'Unduh contoh template CSV',
+  'users.import.downloadTemplate': 'Unduh template CSV',
   'users.import.dropzoneLabel': 'Berkas CSV pengguna',
   'users.import.dropzonePrompt': 'Seret berkas .csv ke sini, atau pilih dari perangkat Anda.',
   'users.import.dropzoneChoose': 'Pilih berkas CSV',

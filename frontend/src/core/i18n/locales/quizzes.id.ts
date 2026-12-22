@@ -58,7 +58,7 @@ export const quizzesIdMessages = {
   'quiz.bank.filterKindAria': 'Saring jenis soal',
   'quiz.bank.allKinds': 'Semua jenis',
   'quiz.bank.filterTagAria': 'Saring tag',
-  'quiz.bank.tagPlaceholder': 'Tag, misalnya uts…',
+  'quiz.bank.tagPlaceholder': 'Saring menurut tag…',
   'quiz.bank.forbidden': 'Bank soal hanya terbuka untuk pengajar kelas ini.',
   'quiz.bank.colQuestion': 'Soal',
   'quiz.bank.colKind': 'Jenis',
@@ -104,7 +104,7 @@ export const quizzesIdMessages = {
   'quiz.categories.createSubmit': 'Simpan kategori',
   'quiz.categories.sectionDetails': 'Detail kategori',
   'quiz.categories.nameLabel': 'Nama kategori',
-  'quiz.categories.namePlaceholder': 'Misalnya: Aljabar Linear',
+  'quiz.categories.namePlaceholder': 'Masukkan nama kategori…',
   'quiz.categories.nameRequired': 'Tulis nama kategori soal.',
   'quiz.categories.parentLabel': 'Kategori induk',
   'quiz.categories.parentRoot': 'Tingkat teratas (tanpa induk)',
@@ -153,7 +153,7 @@ export const quizzesIdMessages = {
     'Ditampilkan kepada peserta hanya saat hasil ujian dibuka; tidak terlihat saat ujian berlangsung.',
   'quiz.questionDialog.defaultPointsLabel': 'Poin bawaan',
   'quiz.questionDialog.tagsLabel': 'Tag (opsional)',
-  'quiz.questionDialog.tagsHint': 'Pisahkan dengan koma, misalnya: aljabar, uts.',
+  'quiz.questionDialog.tagsHint': 'Pisahkan beberapa tag dengan tanda koma.',
   'quiz.questionDialog.sectionQuestion': 'Pertanyaan',
   'quiz.questionDialog.sectionAnswer': 'Jawaban',
   'quiz.questionDialog.sectionScoring': 'Poin, pembahasan & tag',
@@ -181,7 +181,7 @@ export const quizzesIdMessages = {
   'quiz.payload.presetHint': 'Mengisi bobot menurut urutan opsi.',
   'quiz.payload.lockOptionOrder': 'Kunci urutan pilihan (abaikan acak pilihan kuis)',
   'quiz.payload.lockOptionOrderHint':
-    'Opsi selalu tampil sesuai urutan di atas, misalnya untuk skala sikap.',
+    'Opsi selalu tampil sesuai urutan di atas meskipun pengacakan opsi aktif.',
   'quiz.weight.points': '{weight} poin',
   'quiz.weight.best': 'Bobot tertinggi',
   'quiz.weight.chosen': 'Dipilih',
@@ -608,7 +608,7 @@ export const quizzesIdMessages = {
   'quiz.export.includeAnswersHint':
     'Nonaktifkan untuk mencetak lembar soal siswa tanpa kunci jawaban; aktifkan untuk lembar kunci jawaban pengajar.',
   'quiz.export.aikenNote':
-    'Catatan format Aiken: hanya soal pilihan ganda tunggal (MCQ) yang akan diekspor. Tipe soal lain (pilihan ganda berbobot/TKP, multi-pilih, benar/salah, isian singkat, esai) akan dilewati secara otomatis.',
+    'Catatan format Aiken: hanya soal pilihan ganda tunggal (MCQ) yang akan diekspor. Tipe soal lain (pilihan ganda berbobot, multi-pilih, benar/salah, isian singkat, esai) akan dilewati secara otomatis.',
   'quiz.export.downloadAction': 'Unduh berkas',
   'quiz.export.downloading': 'Menyiapkan berkas…',
   'quiz.export.downloadedNotice': 'Berkas "{filename}" berhasil diunduh.',
@@ -617,7 +617,7 @@ export const quizzesIdMessages = {
   'quiz.export.emptyTitle': 'Tidak ada berkas yang diunduh',
   'quiz.export.emptyScope': 'Belum ada soal pada cakupan kategori ini untuk diekspor.',
   'quiz.export.emptyAiken':
-    'Tidak ada soal pilihan ganda standar (satu jawaban benar) untuk diekspor ke Aiken. {count} soal pada cakupan ini dilewati karena jenisnya, misalnya pilihan ganda berbobot (TKP), tidak didukung Aiken.',
+    'Tidak ada soal pilihan ganda standar (satu jawaban benar) untuk diekspor ke Aiken. {count} soal pada cakupan ini dilewati karena jenis soalnya tidak didukung format Aiken.',
   'quiz.export.emptyAikenSuggestion':
     'Pilih ELGO XML atau GIFT untuk mengekspor semua jenis soal.',
   'quiz.export.useFormat': 'Gunakan {format}',
@@ -691,7 +691,7 @@ export const quizzesIdMessages = {
   'quiz.proctor.extendDialog.minutesInvalid': 'Masukkan jumlah menit antara 1 hingga 120.',
   'quiz.proctor.extendDialog.presetMinutes': '+{minutes} mnt',
   'quiz.proctor.extendDialog.reasonLabel': 'Alasan (opsional)',
-  'quiz.proctor.extendDialog.reasonPlaceholder': 'Contoh: kendala jaringan atau perangkat di ruang ujian',
+  'quiz.proctor.extendDialog.reasonPlaceholder': 'Masukkan alasan penambahan waktu…',
   'quiz.proctor.extendDialog.confirm': 'Tambahkan Waktu',
   'quiz.proctor.extendDialog.pending': 'Menambahkan waktu…',
   'quiz.proctor.extendDialog.errClosed': 'Percobaan ini sudah selesai atau ditutup.',
@@ -700,7 +700,7 @@ export const quizzesIdMessages = {
   'quiz.proctor.forceDialog.desc':
     'Percobaan milik {name} akan langsung dikunci di semua tab dan seluruh jawaban tersimpan akan dinilai otomatis.',
   'quiz.proctor.forceDialog.reasonLabel': 'Alasan (opsional)',
-  'quiz.proctor.forceDialog.reasonPlaceholder': 'Contoh: sesi berakhir atau pelanggaran tata tertib',
+  'quiz.proctor.forceDialog.reasonPlaceholder': 'Masukkan alasan mengakhiri ujian…',
   'quiz.proctor.forceDialog.confirm': 'Paksa Kumpulkan',
   'quiz.proctor.forceDialog.pending': 'Mengumpulkan paksa…',
   'quiz.proctor.forceDialog.errClosed': 'Percobaan ini sudah selesai sebelumnya.',
@@ -720,7 +720,7 @@ export const quizzesIdMessages = {
     'Kuis, daftar soalnya, dan semua percobaan peserta ikut terhapus. Soal di Bank Soal tetap ada.',
   'quiz.settingsTab.deleteAction': 'Hapus kuis ini',
   'quiz.questionsTab.maxScore': 'Nilai maksimal',
-  'quiz.questionsTab.maxScoreInvalid': 'Isi nilai di atas 0, misalnya 100.',
+  'quiz.questionsTab.maxScoreInvalid': 'Isi nilai maksimal lebih dari 0.',
   'quiz.questionsTab.totals': '{count} soal · total {points} poin',
   'quiz.questionsTab.weightedShuffleOff':
     'Kuis ini berisi soal pilihan ganda berbobot, tetapi acak pilihan nonaktif: opsinya selalu tampil sesuai urutan di Bank Soal.',
@@ -907,7 +907,7 @@ export const quizzesIdMessages = {
   'quiz.sections.editDesc':
     'Perubahan berlaku untuk percobaan baru. Percobaan yang sudah ada tetap memakai aturan saat dimulai.',
   'quiz.sections.titleLabel': 'Judul sub-tes',
-  'quiz.sections.titlePlaceholder': 'Contoh: TWK — Tes Wawasan Kebangsaan',
+  'quiz.sections.titlePlaceholder': 'Masukkan judul bagian atau sub-tes…',
   'quiz.sections.maxScoreLabel': 'Nilai maksimal (opsional)',
   'quiz.sections.maxScoreHint': 'Kosongkan untuk memakai jumlah poin soalnya.',
   'quiz.sections.maxScoreHintPoints':

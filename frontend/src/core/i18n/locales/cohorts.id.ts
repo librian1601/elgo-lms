@@ -47,10 +47,10 @@ export const cohortsIdMessages = {
   'cohorts.form.sectionIdentity': 'Identitas cohort',
   'cohorts.form.sectionScope': 'Cakupan & visibilitas',
   'cohorts.form.nameLabel': 'Nama cohort',
-  'cohorts.form.namePlaceholder': 'Angkatan 2026 — IPA 1',
+  'cohorts.form.namePlaceholder': 'Masukkan nama cohort…',
   'cohorts.form.nameRequired': 'Nama cohort wajib diisi.',
   'cohorts.form.idNumberLabel': 'Kode ID (opsional)',
-  'cohorts.form.idNumberPlaceholder': '2026-ipa-1',
+  'cohorts.form.idNumberPlaceholder': 'Masukkan kode ID unik…',
   'cohorts.form.idNumberHint':
     'Unik di antara cohort aktif (tidak peka huruf besar/kecil). Digunakan untuk mencocokkan kolom cohort pada impor CSV.',
   'cohorts.form.descriptionLabel': 'Deskripsi (opsional)',

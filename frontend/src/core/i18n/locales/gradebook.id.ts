@@ -111,7 +111,7 @@ export const gradebookIdMessages = {
   'gradebook.settings.totalWeightZeroHint':
     '. Tanpa kategori berbobot, nilai akhir dihitung dari bobot item.',
   'gradebook.settings.newCategoryLabel': 'Kategori baru',
-  'gradebook.settings.newCategoryPlaceholder': 'Misalnya Tugas…',
+  'gradebook.settings.newCategoryPlaceholder': 'Masukkan nama kategori…',
   'gradebook.settings.adding': 'Menambah…',
   'gradebook.settings.add': 'Tambah',
   'gradebook.settings.itemsTitle': 'Item nilai',
@@ -133,8 +133,8 @@ export const gradebookIdMessages = {
   'gradebook.settings.deleteItemConfirmBtn': 'Hapus item',
   'gradebook.settings.newItemLabel': 'Item manual baru',
   'gradebook.settings.newItemHint':
-    'Untuk nilai di luar tugas dan kuis, misalnya partisipasi atau ujian lisan.',
-  'gradebook.settings.newItemPlaceholder': 'Misalnya Partisipasi…',
+    'Untuk komponen nilai manual di luar tugas dan kuis.',
+  'gradebook.settings.newItemPlaceholder': 'Masukkan nama item nilai…',
   'gradebook.settings.addItem': 'Tambah item',
 } as const
 

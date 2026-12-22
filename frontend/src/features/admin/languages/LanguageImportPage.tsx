@@ -520,7 +520,7 @@ export function LanguageImportPage() {
                   mono
                   required
                   value={code}
-                  placeholder="ja, ar, ms, su, zh-cn"
+                  placeholder={t('admin.languages.import.codePlaceholder')}
                   hint={t('admin.languages.import.codeHint')}
                   error={fieldErrors['code']}
                   maxLength={8}

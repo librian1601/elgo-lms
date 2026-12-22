@@ -58,6 +58,7 @@ export const installerIdMessages = {
   'install.redis.useEnvHint':
     'Server sudah memiliki alamat Redis. Nilainya tidak pernah ditampilkan dan tidak ditulis ulang ke elgo.yaml.',
   'install.redis.addr': 'Alamat (host:port)',
+  'install.redis.addrPlaceholder': 'host:port',
   'install.redis.db': 'Nomor DB',
   'install.redis.password': 'Kata sandi',
   'install.redis.passwordHint': 'Kosongkan bila Redis tidak memakai kata sandi.',
@@ -72,22 +73,21 @@ export const installerIdMessages = {
   'install.storage.localDirHint':
     'Relatif terhadap folder kerja server; dibuat otomatis bila belum ada.',
   'install.storage.s3Endpoint': 'Endpoint S3 (opsional)',
-  'install.storage.s3EndpointPlaceholder':
-    'mis. https://s3.kampus.ac.id atau https://<account>.r2.cloudflarestorage.com',
+  'install.storage.s3EndpointPlaceholder': 'https://...',
   'install.storage.s3EndpointHint':
     'Kosongkan untuk AWS S3 standar; wajib diisi untuk MinIO, Cloudflare R2, atau DigitalOcean Spaces.',
   'install.storage.s3Region': 'Region',
   'install.storage.s3RegionHint':
-    'Contoh: us-east-1 (AWS/MinIO), ap-southeast-1 (AWS Singapura), atau auto (Cloudflare R2).',
+    'Kode region layanan penyimpanan (us-east-1, ap-southeast-1, atau auto untuk R2).',
   'install.storage.s3Bucket': 'Nama bucket',
-  'install.storage.s3BucketPlaceholder': 'mis. elgo-uploads',
+  'install.storage.s3BucketPlaceholder': 'Masukkan nama bucket…',
   'install.storage.s3AccessKeyId': 'Access Key ID',
   'install.storage.s3SecretAccessKey': 'Secret Access Key',
   'install.storage.s3CredentialsHint':
     'Kredensial hanya disimpan di memori halaman ini dan tidak pernah ditampilkan di ringkasan.',
   'install.storage.s3Prefix': 'Prefix folder (opsional)',
   'install.storage.s3PrefixHint':
-    'Subfolder di dalam bucket, misalnya campus/uploads. Tanpa awalan titik atau “..”.',
+    'Subfolder opsional di dalam bucket tanpa awalan titik atau “..”.',
   'install.storage.s3ForcePathStyle': 'Gunakan URL path-style (Force Path Style)',
   'install.storage.s3ForcePathStyleHint':
     'Aktifkan untuk MinIO dan sebagian layanan kompatibel S3 lokal.',
@@ -129,7 +129,7 @@ export const installerIdMessages = {
   'install.institution.subtitle':
     'Nama, alamat, dan wajah portal Anda. Semuanya dapat disempurnakan kembali di Studio Tema.',
   'install.institution.name': 'Nama institusi atau aplikasi',
-  'install.institution.namePlaceholder': 'mis. Universitas Nusantara',
+  'install.institution.namePlaceholder': 'Masukkan nama institusi atau organisasi…',
   'install.institution.appUrl': 'Alamat publik portal (opsional)',
   'install.institution.appUrlHint':
     'Origin alamat ini menjadi asal browser yang diizinkan server. Biarkan bila portal diakses lewat alamat yang sedang Anda buka.',
@@ -220,7 +220,7 @@ export const installerIdMessages = {
   'install.cluster.trustedProxiesLabel': 'Trusted Proxies (IP atau CIDR)',
   'install.cluster.trustedProxiesPlaceholder': '10.0.0.0/8, 172.16.0.0/12',
   'install.cluster.trustedProxiesHint':
-    'Pisahkan dengan koma atau baris baru (mis. 127.0.0.1/32, ::1/128 untuk proxy lokal, atau CIDR jaringan internal Nginx/HAProxy/Ingress).',
+    'Pisahkan alamat IP atau CIDR dengan koma atau baris baru (127.0.0.1/32, ::1/128, atau CIDR jaringan internal reverse proxy).',
   'install.cluster.drainDelayLabel': 'Jeda graceful drain (detik)',
   'install.cluster.drainDelayHint':
     'Waktu tunggu setelah /readyz mengembalikan 503 saat shutdown agar load balancer berhenti mengirim trafik baru (0–60 detik).',
@@ -252,6 +252,7 @@ export const installerIdMessages = {
   'install.assistant.tier.vps_dedicated': 'VPS / Dedicated Server',
   'install.assistant.tier.k8s_cluster': 'Sudah memiliki klaster Kubernetes',
   'install.assistant.usersLabel': 'Perkiraan peserta ujian bersamaan',
+  'install.assistant.usersPlaceholder': 'Jumlah…',
   'install.assistant.usersHint':
     'Jumlah siswa yang mengerjakan kuis atau ujian pada waktu bersamaan saat puncak.',
   'install.assistant.preset200': '≤ 200',
@@ -298,7 +299,7 @@ export const installerIdMessages = {
   'install.assistant.tip.lb_alternative_for_large_scale':
     'Belum memiliki klaster Kubernetes? Profil Load Balancer dengan beberapa VPS berukuran besar juga tetap dapat digunakan.',
   'install.assistant.tip.prepare_s3_and_proxy':
-    'Siapkan bucket penyimpanan S3 (mis. MinIO, Cloudflare R2, atau AWS S3) serta alamat CIDR proxy/load balancer Anda di bawah ini.',
+    'Siapkan bucket penyimpanan kompatibel S3 (MinIO, Cloudflare R2, atau AWS S3) serta alamat CIDR proxy/load balancer Anda di bawah ini.',
   'install.assistant.tip.standalone_simple_ops':
     'Anda tetap dapat beralih ke Load Balancer atau Kubernetes kapan saja di kemudian hari bila jumlah siswa berkembang.',
   'install.assistant.guidance.local_lan_standalone':
@@ -335,7 +336,7 @@ export const installerIdMessages = {
   'install.guide.s3Intro':
     'Penyimpanan S3 menyimpan berkas unggahan (materi, tugas, logo) di tempat terpusat agar semua server membaca berkas yang sama.',
   'install.guide.s3Aws':
-    'AWS S3: kosongkan kolom Endpoint, isi Region (mis. ap-southeast-1), nama Bucket, dan Access/Secret Key. Force Path Style tidak perlu dicentang.',
+    'AWS S3: kosongkan kolom Endpoint, isi Region AWS, nama Bucket, dan Access/Secret Key. Force Path Style tidak perlu dicentang.',
   'install.guide.s3R2':
     'Cloudflare R2: isi Endpoint https://<account-id>.r2.cloudflarestorage.com, isi Region dengan “auto”, lalu masukkan Bucket dan API Token S3.',
   'install.guide.s3Minio':
@@ -389,7 +390,7 @@ export const installerIdMessages = {
   'install.validation.trustedProxiesRequired':
     'Masukkan minimal satu alamat IP atau CIDR proxy untuk profil multi-node.',
   'install.validation.trustedProxiesInvalid':
-    'Alamat IP/CIDR tidak valid: “{value}”. Contoh valid: 10.0.0.0/8 atau 127.0.0.1/32.',
+    'Alamat IP/CIDR tidak valid: “{value}”. Gunakan format CIDR (10.0.0.0/8 atau 127.0.0.1/32).',
   'install.validation.trustedProxiesTooMany': 'Maksimal 64 entri IP/CIDR.',
   'install.validation.drainDelay': 'Masukkan angka bulat antara 0 hingga 60 detik.',
   'install.validation.k8sNamespace':
@@ -416,7 +417,7 @@ export const installerIdMessages = {
   'install.validation.host': 'Gunakan nama host atau alamat IP.',
   'install.validation.port': 'Gunakan port antara 1 dan 65535.',
   'install.validation.identifier': 'Maksimal 63 karakter.',
-  'install.validation.redisAddr': 'Gunakan format host:port, misalnya 127.0.0.1:6379.',
+  'install.validation.redisAddr': 'Gunakan format host:port (127.0.0.1:6379).',
   'install.validation.redisDb': 'Gunakan angka 0 sampai 255.',
   'install.validation.tooLong': 'Maksimal {max} karakter.',
   'install.validation.url': 'Gunakan alamat http:// atau https:// yang lengkap.',
