@@ -39,12 +39,18 @@ export function TableRow({ className, children, ...props }: HTMLAttributes<HTMLT
   )
 }
 
-export function TableHeaderCell({ className, children, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
+export interface TableHeaderCellProps extends ThHTMLAttributes<HTMLTableCellElement> {
+  /** Narrower side padding, for wide tables that must fit a laptop screen. */
+  readonly compact?: boolean
+}
+
+export function TableHeaderCell({ compact = false, className, children, ...props }: TableHeaderCellProps) {
   return (
     <th
       scope="col"
       className={cn(
-        'px-4 py-2.5 text-xs font-semibold text-text-muted',
+        'py-2.5 text-xs font-semibold text-text-muted',
+        compact ? 'px-3' : 'px-4',
         className,
       )}
       {...props}
@@ -56,13 +62,16 @@ export function TableHeaderCell({ className, children, ...props }: ThHTMLAttribu
 
 export interface TableCellProps extends TdHTMLAttributes<HTMLTableCellElement> {
   readonly mono?: boolean
+  /** Narrower side padding, for wide tables that must fit a laptop screen. */
+  readonly compact?: boolean
 }
 
-export function TableCell({ mono = false, className, children, ...props }: TableCellProps) {
+export function TableCell({ mono = false, compact = false, className, children, ...props }: TableCellProps) {
   return (
     <td
       className={cn(
-        'px-4 py-3 align-middle text-sm text-foreground',
+        'py-3 align-middle text-sm text-foreground',
+        compact ? 'px-3' : 'px-4',
         mono && 'font-mono text-xs tabular-nums',
         className,
       )}

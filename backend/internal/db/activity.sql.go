@@ -964,36 +964,6 @@ func (q *Queries) ListSectionActivities(ctx context.Context, sectionID uuid.UUID
 	return items, nil
 }
 
-const listSectionActivityIDs = `-- name: ListSectionActivityIDs :many
-SELECT id
-FROM activities
-WHERE section_id = $1
-ORDER BY id
-`
-
-// Every activity of a section, deleted ones included: deleting the section
-// removes them for good, with the student work kept by other modules. Served by
-// idx_activities_section_id.
-func (q *Queries) ListSectionActivityIDs(ctx context.Context, sectionID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listSectionActivityIDs, sectionID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listStarredActivityModules = `-- name: ListStarredActivityModules :many
 SELECT module_type
 FROM user_starred_activity_modules

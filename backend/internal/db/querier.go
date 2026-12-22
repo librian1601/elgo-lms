@@ -17,10 +17,6 @@ type Querier interface {
 	AddCourseGroupMembers(ctx context.Context, arg AddCourseGroupMembersParams) (int64, error)
 	AddCourseTag(ctx context.Context, arg AddCourseTagParams) error
 	AddUserInterest(ctx context.Context, arg AddUserInterestParams) error
-	// Whether any of the assignments, deleted ones included, has a submission.
-	// Asked before their section is deleted, which would delete the submissions and
-	// leave their files behind. Served by uq_assignment_submissions_user.
-	AssignmentsHaveSubmissions(ctx context.Context, assignmentIds []uuid.UUID) (bool, error)
 	// Writes what the grader decided, for many answers of one attempt at once. A
 	// NULL in is_correct (an unanswered essay) is passed as the text 'null'.
 	AutoGradeResponses(ctx context.Context, arg AutoGradeResponsesParams) error
@@ -164,7 +160,6 @@ type Querier interface {
 	DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID) (int64, error)
 	DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
-	DeleteSection(ctx context.Context, arg DeleteSectionParams) (int64, error)
 	DeleteSourceGradeItems(ctx context.Context, arg DeleteSourceGradeItemsParams) (int64, error)
 	DeleteSyncsByCohort(ctx context.Context, cohortID uuid.UUID) ([]DeleteSyncsByCohortRow, error)
 	DeleteUserChoiceResponses(ctx context.Context, arg DeleteUserChoiceResponsesParams) error
@@ -184,7 +179,6 @@ type Querier interface {
 	// Atomically extends the deadline of an active in-progress attempt.
 	ExtendAttemptDeadline(ctx context.Context, arg ExtendAttemptDeadlineParams) (ExtendAttemptDeadlineRow, error)
 	FindSourceGradeItem(ctx context.Context, arg FindSourceGradeItemParams) (FindSourceGradeItemRow, error)
-	ForumThreadsExist(ctx context.Context, activityIds []uuid.UUID) (bool, error)
 	GetActivity(ctx context.Context, id uuid.UUID) (GetActivityRow, error)
 	GetActivityChoice(ctx context.Context, activityID uuid.UUID) (ActivityChoice, error)
 	GetActivityCompletion(ctx context.Context, arg GetActivityCompletionParams) (ActivityCompletion, error)
@@ -261,7 +255,9 @@ type Querier interface {
 	// user_interests, refresh_tokens, roles, capabilities, role_capabilities and
 	// role_assignments.
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
-	// Usernames cannot contain '@', so at most one row matches.
+	// Usernames cannot contain '@', and usernames and emails are unique among
+	// accounts that are not deleted, so at most one row matches. A deleted
+	// account never does, even when a later account took its username or email.
 	GetUserByLogin(ctx context.Context, login string) (GetUserByLoginRow, error)
 	GetUserPreferredLanguage(ctx context.Context, userID uuid.UUID) (string, error)
 	GetUserProfile(ctx context.Context, userID uuid.UUID) (GetUserProfileRow, error)
@@ -272,8 +268,6 @@ type Querier interface {
 	GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams) (int64, error)
 	// Asked by modules/course before it deletes a section.
 	HasActiveSectionActivities(ctx context.Context, sectionID uuid.UUID) (bool, error)
-	HaveAttendanceRecords(ctx context.Context, activityIds []uuid.UUID) (bool, error)
-	HaveChoiceResponses(ctx context.Context, activityIds []uuid.UUID) (bool, error)
 	HealthCheck(ctx context.Context) (int32, error)
 	InsertActivityPrerequisite(ctx context.Context, arg InsertActivityPrerequisiteParams) error
 	// Gives every unanswered question of a closed attempt a row to grade.
@@ -306,8 +300,8 @@ type Querier interface {
 	// Queries owned by modules/course: categories, courses, course_sections and
 	// enrollments.
 	//
-	// Soft-deleted categories and courses are invisible to every query. Sections and
-	// enrollments have no deleted_at: reads join their course, and writes run only
+	// Soft-deleted categories, courses and sections are invisible to every query.
+	// Enrollments have no deleted_at: reads join their course, and writes run only
 	// after LockCourse, which skips deleted courses.
 	//
 	// Lock order inside a transaction: category tree (advisory) before category rows;
@@ -358,9 +352,11 @@ type Querier interface {
 	ListEnrollments(ctx context.Context, arg ListEnrollmentsParams) ([]ListEnrollmentsRow, error)
 	ListEnrollmentsByCohortSync(ctx context.Context, arg ListEnrollmentsByCohortSyncParams) ([]ListEnrollmentsByCohortSyncRow, error)
 	ListEnrollmentsByCohortSyncAndUsers(ctx context.Context, arg ListEnrollmentsByCohortSyncAndUsersParams) ([]ListEnrollmentsByCohortSyncAndUsersRow, error)
-	// Includes soft-deleted accounts because uq_users_email_lower is globally unique.
+	// Held by accounts that are not deleted: a deleted account frees its email
+	// (uq_users_email_lower_active).
 	ListExistingEmailsLower(ctx context.Context, emailsLower []string) ([]string, error)
-	// Includes soft-deleted accounts because users.username is globally unique.
+	// Lower-cased usernames held by accounts that are not deleted: a deleted
+	// account frees its username (uq_users_username_active).
 	ListExistingUsernames(ctx context.Context, usernames []string) ([]string, error)
 	ListFolderFiles(ctx context.Context, activityID uuid.UUID) ([]ListFolderFilesRow, error)
 	// Deleted posts that still have live replies stay in the list, so that the
@@ -427,10 +423,6 @@ type Querier interface {
 	ListResponses(ctx context.Context, attemptID uuid.UUID) ([]ListResponsesRow, error)
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
 	ListSectionActivities(ctx context.Context, sectionID uuid.UUID) ([]ListSectionActivitiesRow, error)
-	// Every activity of a section, deleted ones included: deleting the section
-	// removes them for good, with the student work kept by other modules. Served by
-	// idx_activities_section_id.
-	ListSectionActivityIDs(ctx context.Context, sectionID uuid.UUID) ([]uuid.UUID, error)
 	// Sections --------------------------------------------------------------------
 	ListSections(ctx context.Context, courseID uuid.UUID) ([]ListSectionsRow, error)
 	ListSessionAttendanceRecords(ctx context.Context, sessionID uuid.UUID) ([]AttendanceRecord, error)
@@ -549,11 +541,6 @@ type Querier interface {
 	// Previews do not count: they never hold back an edit. Served by
 	// idx_quiz_attempts_quiz_status.
 	QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error)
-	// Whether any of the quizzes, deleted ones included, has an attempt. Asked
-	// before their section is deleted, which would delete the attempts with it.
-	// Served by idx_quiz_attempts_quiz_status.
-	// Previews are no student records.
-	QuizzesHaveAttempts(ctx context.Context, quizIds []uuid.UUID) (bool, error)
 	ReassignCohortSyncEnrollment(ctx context.Context, arg ReassignCohortSyncEnrollmentParams) (ReassignCohortSyncEnrollmentRow, error)
 	ReassignQuestionCategoryQuestions(ctx context.Context, arg ReassignQuestionCategoryQuestionsParams) (int64, error)
 	// Recounts the live replies of a thread after one was added or removed. The
@@ -609,6 +596,11 @@ type Querier interface {
 	ServerVersion(ctx context.Context) (ServerVersionRow, error)
 	// Sets or clears the teacher's override and feedback. Leaves raw_score alone.
 	SetGradeEntryOverride(ctx context.Context, arg SetGradeEntryOverrideParams) (SetGradeEntryOverrideRow, error)
+	// For modules/activity, in the transaction that adds an activity: waits for a
+	// change of the course in progress, which holds LockCourse, and keeps the next
+	// one waiting until commit. Read the section in a later statement, whose
+	// snapshot sees what the change committed.
+	ShareLockCourse(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	SoftDeleteActivity(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteAttendanceSession(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteCategory(ctx context.Context, id uuid.UUID) (int64, error)
@@ -621,6 +613,9 @@ type Querier interface {
 	SoftDeletePortalAnnouncement(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteQuestion(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteQuestionCategory(ctx context.Context, arg SoftDeleteQuestionCategoryParams) (int64, error)
+	// The row stays, with the deleted activities that still point at it and the
+	// student work kept under them.
+	SoftDeleteSection(ctx context.Context, arg SoftDeleteSectionParams) (int64, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	StarActivityModule(ctx context.Context, arg StarActivityModuleParams) error
 	// Whether any account, even a deactivated or deleted one, holds system_admin in

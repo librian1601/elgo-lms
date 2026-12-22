@@ -577,7 +577,7 @@ SELECT id, email, username, first_name, last_name, full_name, password_hash, aut
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
        created_at, updated_at
 FROM users
-WHERE (LOWER(email) = LOWER($1::text) OR username = LOWER($1::text))
+WHERE (LOWER(email) = LOWER($1::text) OR LOWER(username) = LOWER($1::text))
   AND deleted_at IS NULL
 `
 
@@ -599,7 +599,9 @@ type GetUserByLoginRow struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 }
 
-// Usernames cannot contain '@', so at most one row matches.
+// Usernames cannot contain '@', and usernames and emails are unique among
+// accounts that are not deleted, so at most one row matches. A deleted
+// account never does, even when a later account took its username or email.
 func (q *Queries) GetUserByLogin(ctx context.Context, login string) (GetUserByLoginRow, error) {
 	row := q.db.QueryRow(ctx, getUserByLogin, login)
 	var i GetUserByLoginRow
@@ -719,10 +721,11 @@ func (q *Queries) GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams
 const listExistingEmailsLower = `-- name: ListExistingEmailsLower :many
 SELECT LOWER(email)::text AS email
 FROM users
-WHERE LOWER(email) = ANY($1::text[])
+WHERE LOWER(email) = ANY($1::text[]) AND deleted_at IS NULL
 `
 
-// Includes soft-deleted accounts because uq_users_email_lower is globally unique.
+// Held by accounts that are not deleted: a deleted account frees its email
+// (uq_users_email_lower_active).
 func (q *Queries) ListExistingEmailsLower(ctx context.Context, emailsLower []string) ([]string, error) {
 	rows, err := q.db.Query(ctx, listExistingEmailsLower, emailsLower)
 	if err != nil {
@@ -744,12 +747,13 @@ func (q *Queries) ListExistingEmailsLower(ctx context.Context, emailsLower []str
 }
 
 const listExistingUsernames = `-- name: ListExistingUsernames :many
-SELECT username
+SELECT LOWER(username)::text AS username
 FROM users
-WHERE username = ANY($1::text[])
+WHERE LOWER(username) = ANY($1::text[]) AND deleted_at IS NULL
 `
 
-// Includes soft-deleted accounts because users.username is globally unique.
+// Lower-cased usernames held by accounts that are not deleted: a deleted
+// account frees its username (uq_users_username_active).
 func (q *Queries) ListExistingUsernames(ctx context.Context, usernames []string) ([]string, error) {
 	rows, err := q.db.Query(ctx, listExistingUsernames, usernames)
 	if err != nil {

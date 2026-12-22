@@ -103,14 +103,6 @@ func (r *Repository) UpdateActivity(context.Context, uuid.UUID, ActivityChanges)
 	return Activity{}, errors.New("quiz.UpdateActivity: requires a transaction")
 }
 
-// HaveAttempts reports whether any of the quizzes, deleted ones included, has
-// an attempt. It is for other modules, which ask inside their own transaction
-// and must not read the attempts themselves.
-func (r *Repository) HaveAttempts(ctx context.Context, tx pgx.Tx, quizIDs []uuid.UUID) (bool, error) {
-	found, err := sqlcdb.New(tx).QuizzesHaveAttempts(ctx, quizIDs)
-	return found, translate("HaveAttempts", err)
-}
-
 // queries implements Querier on either the pool or a transaction.
 type queries struct {
 	q          *sqlcdb.Queries

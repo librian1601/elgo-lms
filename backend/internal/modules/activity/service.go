@@ -36,6 +36,10 @@ type Querier interface {
 
 	// LockSection serializes the ordering of a section's activities until commit.
 	LockSection(ctx context.Context, sectionID uuid.UUID) error
+	// LockLiveSection returns apperr.ErrNotFound unless the section of the
+	// course is live, and keeps it from being deleted until commit. It works
+	// inside InTx only.
+	LockLiveSection(ctx context.Context, courseID, sectionID uuid.UUID) error
 	// CreateActivity appends the activity after the others of its section.
 	CreateActivity(ctx context.Context, activity Activity) (Activity, error)
 	CreateResource(ctx context.Context, resource Resource) (Resource, error)
@@ -588,9 +592,14 @@ func (s *Service) CreateActivity(ctx context.Context, actorID, courseID, section
 	return detail, nil
 }
 
-// insert writes an activity and its detail inside a transaction.
+// insert writes an activity and its detail inside a transaction. The section
+// was checked before the transaction began, so it is checked again under lock:
+// it may have been deleted since.
 func insert(ctx context.Context, q Querier, activity Activity, resource *Resource, page *Page, textMedia *TextMedia) (Detail, error) {
 	if err := q.LockSection(ctx, activity.SectionID); err != nil {
+		return Detail{}, err
+	}
+	if err := q.LockLiveSection(ctx, activity.CourseID, activity.SectionID); err != nil {
 		return Detail{}, err
 	}
 	created, err := q.CreateActivity(ctx, activity)

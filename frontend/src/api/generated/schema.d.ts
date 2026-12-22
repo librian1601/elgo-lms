@@ -139,7 +139,7 @@ export interface paths {
         put?: never;
         /**
          * Create a user
-         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`. With `generate_password` the server makes a random password, returns it once as `generated_password`, and requires it to be changed at the first sign-in. No email is sent yet (`email_notified` is false): email delivery is not configured.
+         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`. With `generate_password` the server makes a random password, returns it once as `generated_password`, and requires it to be changed at the first sign-in. No email is sent yet (`email_notified` is false): email delivery is not configured. The username and email must not belong to another account that is not deleted, in any letter case (409); a deleted account frees both.
          */
         post: operations["createUser"];
         delete?: never;
@@ -895,7 +895,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a section
-         * @description Requires `course:edit`. Later sections move up. A section that still holds activities is not deleted (409, code `section_not_empty`), nor one whose deleted activities still hold student work, assignment submissions or quiz attempts (409, code `section_has_student_records`). Deleting a section permanently removes the activities deleted from it earlier.
+         * @description Requires `course:edit`. Later sections move up. A section that still holds activities, hidden ones included, is not deleted (409, code `section_not_empty`). The section is soft deleted: activities deleted from it earlier stay in the database with their student work, such as quiz attempts, assignment submissions and grades.
          */
         delete: operations["deleteSection"];
         options?: never;

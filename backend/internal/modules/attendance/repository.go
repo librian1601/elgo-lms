@@ -48,16 +48,6 @@ func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
 	})
 }
 
-// HaveRecords reports whether any live session of activityIDs already has an
-// attendance record. Called by the course module's section deletion guardrail.
-func (r *Repository) HaveRecords(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) (bool, error) {
-	exists, err := r.queries.WithTx(tx).HaveAttendanceRecords(ctx, activityIDs)
-	if err != nil {
-		return false, fmt.Errorf("attendance.HaveRecords: %w", err)
-	}
-	return exists, nil
-}
-
 // CreateAttendance creates the attendance activity row in a transaction.
 func (r *Repository) CreateAttendance(ctx context.Context, activity Activity) (Activity, error) {
 	var created Activity

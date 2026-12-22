@@ -154,22 +154,6 @@ func (q *Queries) GetSessionUserAttendanceRecord(ctx context.Context, arg GetSes
 	return i, err
 }
 
-const haveAttendanceRecords = `-- name: HaveAttendanceRecords :one
-SELECT EXISTS (
-    SELECT 1
-    FROM attendance_records r
-    JOIN attendance_sessions s ON s.id = r.session_id
-    WHERE s.activity_id = ANY($1::uuid[]) AND s.deleted_at IS NULL
-)
-`
-
-func (q *Queries) HaveAttendanceRecords(ctx context.Context, activityIds []uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, haveAttendanceRecords, activityIds)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const listActivityAttendanceRecords = `-- name: ListActivityAttendanceRecords :many
 SELECT r.id, r.session_id, r.user_id, r.status, r.remarks, r.marked_by, r.marked_at, r.self_marked
 FROM attendance_records r

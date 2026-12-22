@@ -62,7 +62,7 @@ func (q *Queries) ClearCourseGroupMembers(ctx context.Context, groupID uuid.UUID
 const closeSectionGap = `-- name: CloseSectionGap :exec
 UPDATE course_sections
 SET position = position - 1, updated_at = NOW()
-WHERE course_id = $1 AND position > $2
+WHERE course_id = $1 AND deleted_at IS NULL AND position > $2
 `
 
 type CloseSectionGapParams struct {
@@ -566,7 +566,8 @@ const createSection = `-- name: CreateSection :one
 INSERT INTO course_sections (id, course_id, title, summary, position, is_visible)
 VALUES (
     $1, $2, $3, $4,
-    (SELECT COALESCE(MAX(s.position) + 1, 0) FROM course_sections s WHERE s.course_id = $2),
+    (SELECT COALESCE(MAX(s.position) + 1, 0) FROM course_sections s
+     WHERE s.course_id = $2 AND s.deleted_at IS NULL),
     $5
 )
 RETURNING id, course_id, title, summary, position, is_visible, created_at, updated_at
@@ -636,24 +637,6 @@ type DeleteEnrollmentParams struct {
 
 func (q *Queries) DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteEnrollment, arg.ID, arg.CourseID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const deleteSection = `-- name: DeleteSection :execrows
-DELETE FROM course_sections
-WHERE id = $1 AND course_id = $2
-`
-
-type DeleteSectionParams struct {
-	ID       uuid.UUID `json:"id"`
-	CourseID uuid.UUID `json:"course_id"`
-}
-
-func (q *Queries) DeleteSection(ctx context.Context, arg DeleteSectionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteSection, arg.ID, arg.CourseID)
 	if err != nil {
 		return 0, err
 	}
@@ -1069,7 +1052,7 @@ const getSection = `-- name: GetSection :one
 SELECT s.id, s.course_id, s.title, s.summary, s.position, s.is_visible, s.created_at, s.updated_at
 FROM course_sections s
 JOIN courses c ON c.id = s.course_id AND c.deleted_at IS NULL
-WHERE s.id = $1 AND s.course_id = $2
+WHERE s.id = $1 AND s.course_id = $2 AND s.deleted_at IS NULL
 `
 
 type GetSectionParams struct {
@@ -1190,8 +1173,8 @@ type ListCategoriesRow struct {
 // Queries owned by modules/course: categories, courses, course_sections and
 // enrollments.
 //
-// Soft-deleted categories and courses are invisible to every query. Sections and
-// enrollments have no deleted_at: reads join their course, and writes run only
+// Soft-deleted categories, courses and sections are invisible to every query.
+// Enrollments have no deleted_at: reads join their course, and writes run only
 // after LockCourse, which skips deleted courses.
 //
 // Lock order inside a transaction: category tree (advisory) before category rows;
@@ -2106,7 +2089,7 @@ const listSections = `-- name: ListSections :many
 SELECT s.id, s.course_id, s.title, s.summary, s.position, s.is_visible, s.created_at, s.updated_at
 FROM course_sections s
 JOIN courses c ON c.id = s.course_id AND c.deleted_at IS NULL
-WHERE s.course_id = $1
+WHERE s.course_id = $1 AND s.deleted_at IS NULL
 ORDER BY s.position, s.id
 `
 
@@ -2470,7 +2453,7 @@ func (q *Queries) RemoveUserFromCourseGroups(ctx context.Context, arg RemoveUser
 const reorderSections = `-- name: ReorderSections :execrows
 UPDATE course_sections
 SET position = array_position($1::uuid[], id) - 1, updated_at = NOW()
-WHERE course_id = $2 AND id = ANY($1::uuid[])
+WHERE course_id = $2 AND deleted_at IS NULL AND id = ANY($1::uuid[])
 `
 
 type ReorderSectionsParams struct {
@@ -2528,6 +2511,24 @@ func (q *Queries) SearchCourseTags(ctx context.Context, arg SearchCourseTagsPara
 	return items, nil
 }
 
+const shareLockCourse = `-- name: ShareLockCourse :one
+SELECT id
+FROM courses
+WHERE id = $1 AND deleted_at IS NULL
+FOR KEY SHARE
+`
+
+// For modules/activity, in the transaction that adds an activity: waits for a
+// change of the course in progress, which holds LockCourse, and keeps the next
+// one waiting until commit. Read the section in a later statement, whose
+// snapshot sees what the change committed.
+func (q *Queries) ShareLockCourse(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, shareLockCourse, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const softDeleteCategory = `-- name: SoftDeleteCategory :execrows
 UPDATE categories
 SET deleted_at = NOW(), updated_at = NOW()
@@ -2569,6 +2570,27 @@ type SoftDeleteCourseGroupParams struct {
 
 func (q *Queries) SoftDeleteCourseGroup(ctx context.Context, arg SoftDeleteCourseGroupParams) (int64, error) {
 	result, err := q.db.Exec(ctx, softDeleteCourseGroup, arg.ID, arg.CourseID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const softDeleteSection = `-- name: SoftDeleteSection :execrows
+UPDATE course_sections
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = $1 AND course_id = $2 AND deleted_at IS NULL
+`
+
+type SoftDeleteSectionParams struct {
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+// The row stays, with the deleted activities that still point at it and the
+// student work kept under them.
+func (q *Queries) SoftDeleteSection(ctx context.Context, arg SoftDeleteSectionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteSection, arg.ID, arg.CourseID)
 	if err != nil {
 		return 0, err
 	}
@@ -2916,7 +2938,7 @@ SET title = $1,
     summary = $2,
     is_visible = $3,
     updated_at = NOW()
-WHERE id = $4 AND course_id = $5
+WHERE id = $4 AND course_id = $5 AND deleted_at IS NULL
 RETURNING id, course_id, title, summary, position, is_visible, created_at, updated_at
 `
 
