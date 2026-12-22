@@ -1,11 +1,6 @@
 export const trashIdMessages = {
   'admin.navTrash': 'Sampah & Penyimpanan',
 
-  'admin.trash.shortcutTitle': 'Sampah & Penyimpanan',
-  'admin.trash.shortcutBody':
-    'Pulihkan kursus, bagian, aktivitas, kategori, dan akun yang terhapus, hapus permanen untuk membebaskan ruang, dan bersihkan file yatim.',
-  'admin.trash.shortcutAction': 'Buka Sampah & Penyimpanan',
-
   'admin.trash.title': 'Sampah & Penyimpanan',
   'admin.trash.subtitle':
     'Item yang dihapus menunggu di sini beserta filenya. Pulihkan bila keliru, atau hapus permanen untuk membebaskan ruang penyimpanan.',

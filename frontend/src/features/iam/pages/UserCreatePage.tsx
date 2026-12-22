@@ -5,6 +5,7 @@ import { Select } from '../../../components/ui/index.ts'
 import type { SelectOption } from '../../../components/ui/index.ts'
 import { useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { useAdminParentCrumbs } from '../../admin/navigation/useAdminNav.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
 import { uploadUserAvatarApi } from '../api.ts'
@@ -20,7 +21,7 @@ import {
 } from '../components/UserFormSections.tsx'
 import { useCreateUserMutation, useRolesQuery } from '../hooks/useIamQueries.ts'
 import { useUserDraft } from '../hooks/useUserDraft.ts'
-import { ADMIN_ROUTE, editUserRoute, USERS_ROUTE } from '../utils/routes.ts'
+import { editUserRoute, USERS_ROUTE } from '../utils/routes.ts'
 import { createRequest, emptyDraft, isDraftDirty } from '../utils/userDraft.ts'
 
 /** The server's reason a picture was refused, as plainly as it gives one. */
@@ -53,8 +54,7 @@ export function UserCreatePage() {
   )
 
   const breadcrumbs: readonly FormPageCrumb[] = [
-    { label: t('admin.hubTitle'), to: ADMIN_ROUTE },
-    { label: t('users.title'), to: USERS_ROUTE },
+    ...useAdminParentCrumbs(),
     { label: t('users.create.title') },
   ]
 

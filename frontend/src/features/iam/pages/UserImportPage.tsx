@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
-  ChevronRight,
   Download,
   FileSpreadsheet,
   Loader2,
@@ -18,6 +17,7 @@ import type {
   UserImportExecuteResponse,
   UserImportPreviewResponse,
 } from '../../../api/types.ts'
+import { Breadcrumbs } from '../../../components/layout/Breadcrumbs.tsx'
 import { useFormPageNavigation } from '../../../components/layout/formPageNavigation.ts'
 import { useUnsavedChangesGuard } from '../../../components/layout/useUnsavedChangesGuard.ts'
 import {
@@ -33,6 +33,7 @@ import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
+import { useAdminParentCrumbs } from '../../admin/navigation/useAdminNav.ts'
 import { cohortKeys } from '../../cohorts/hooks/useCohortQueries.ts'
 import { useBackgroundJobQuery } from '../../completion/hooks/useCompletionQueries.ts'
 import { ImportPreviewTable, ImportResultsTable } from '../components/ImportRowsTable.tsx'
@@ -50,7 +51,7 @@ import {
   reportDateStamp,
   validateCsvUploadFile,
 } from '../utils/csvImport.ts'
-import { ADMIN_ROUTE, USERS_ROUTE } from '../utils/routes.ts'
+import { USERS_ROUTE } from '../utils/routes.ts'
 
 const SERVER_ERROR_KEYS: Readonly<Record<string, TranslationKey>> = {
   missing_file: 'users.import.errMissingFile',
@@ -132,6 +133,7 @@ export function UserImportPage() {
   const user = useAuthStore((state) => state.user)
   const queryClient = useQueryClient()
   const navigation = useFormPageNavigation(USERS_ROUTE)
+  const parentCrumbs = useAdminParentCrumbs()
 
   const previewMutation = usePreviewUserImportMutation()
   const executeMutation = useExecuteUserImportMutation()
@@ -359,39 +361,7 @@ export function UserImportPage() {
             <span>{t('formPage.back')}</span>
           </Link>
           <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
-          <nav aria-label={t('formPage.breadcrumbAria')} className="min-w-0">
-            <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-text-muted">
-              <li className="flex items-center gap-1.5">
-                <Link
-                  to={ADMIN_ROUTE}
-                  className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  {t('admin.hubTitle')}
-                </Link>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <ChevronRight
-                  className="h-3.5 w-3.5 shrink-0 text-text-muted rtl:rotate-180"
-                  aria-hidden="true"
-                />
-                <Link
-                  to={USERS_ROUTE}
-                  className="rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                >
-                  {t('users.title')}
-                </Link>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <ChevronRight
-                  className="h-3.5 w-3.5 shrink-0 text-text-muted rtl:rotate-180"
-                  aria-hidden="true"
-                />
-                <span aria-current="page" className="text-foreground">
-                  {t('users.import.title')}
-                </span>
-              </li>
-            </ol>
-          </nav>
+          <Breadcrumbs items={[...parentCrumbs, { label: t('users.import.title') }]} />
         </div>
 
         <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

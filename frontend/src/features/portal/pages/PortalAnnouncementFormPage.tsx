@@ -5,9 +5,9 @@ import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { Checkbox, Input } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { useAdminParentCrumbs } from '../../admin/navigation/useAdminNav.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
-import { ADMIN_ROUTE } from '../../iam/utils/routes.ts'
 import {
   usePortalAnnouncementMutations,
   usePortalAnnouncementQuery,
@@ -152,10 +152,7 @@ function AnnouncementEditor({ announcementId }: { readonly announcementId: strin
   const title = creating
     ? t('portal.announcementForm.createTitle')
     : t('portal.announcementForm.editTitle')
-  const crumbs: readonly FormPageCrumb[] = [
-    { label: t('admin.hubTitle'), to: ADMIN_ROUTE },
-    { label: t('portal.admin.title'), to: ADMIN_PORTAL_ANNOUNCEMENTS_ROUTE },
-  ]
+  const crumbs = useAdminParentCrumbs(ADMIN_PORTAL_ANNOUNCEMENTS_ROUTE)
 
   if (taken !== null) {
     return (
