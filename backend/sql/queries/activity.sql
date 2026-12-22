@@ -269,3 +269,104 @@ FROM activity_folder_files
 UNION
 SELECT storage_key::text AS storage_key
 FROM course_media;
+
+-- Recycle bin -----------------------------------------------------------------
+-- For modules/trash, through activity.Repository. Unlike every query above,
+-- these read and change deleted activities. Whether the section and course of
+-- one are live is asked of the course module.
+
+-- name: ListDeletedActivities :many
+SELECT id, course_id, section_id, kind, title, deleted_at::timestamptz AS deleted_at
+FROM activities
+WHERE deleted_at IS NOT NULL
+  AND (@search_pattern::text = '' OR title ILIKE @search_pattern::text)
+ORDER BY deleted_at DESC, id DESC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountDeletedActivities :one
+SELECT COUNT(*)
+FROM activities
+WHERE deleted_at IS NOT NULL
+  AND (@search_pattern::text = '' OR title ILIKE @search_pattern::text);
+
+-- name: ListActivitiesDeletedBefore :many
+-- Oldest first, the order purges go in.
+SELECT id
+FROM activities
+WHERE deleted_at IS NOT NULL AND deleted_at < @before::timestamptz
+ORDER BY deleted_at, id
+LIMIT @page_limit;
+
+-- name: GetDeletedActivity :one
+SELECT id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
+FROM activities
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: LockDeletedActivity :one
+SELECT id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at
+FROM activities
+WHERE id = @id AND deleted_at IS NOT NULL
+FOR UPDATE;
+
+-- name: RestoreActivity :one
+-- Appends the activity after the live ones of its section. The caller holds
+-- LockSectionActivities, so positions cannot collide.
+UPDATE activities
+SET deleted_at = NULL,
+    updated_at = NOW(),
+    position = (
+        SELECT COALESCE(MAX(a.position) + 1, 0) FROM activities a
+        WHERE a.section_id = @section_id AND a.deleted_at IS NULL
+    )
+WHERE activities.id = @id AND activities.section_id = @section_id AND activities.deleted_at IS NOT NULL
+RETURNING id, course_id, section_id, kind, title, summary, position, is_visible, created_by, created_at, updated_at;
+
+-- name: PurgeActivity :execrows
+-- Its details, submissions, attempts, threads, responses and records go with it,
+-- by ON DELETE CASCADE.
+DELETE FROM activities
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: ListScopeActivities :many
+-- Every activity, deleted or not, named or inside the sections or courses.
+SELECT id, course_id, section_id, kind
+FROM activities
+WHERE id = ANY(@activity_ids::uuid[])
+   OR section_id = ANY(@section_ids::uuid[])
+   OR course_id = ANY(@course_ids::uuid[]);
+
+-- name: ListScopeActivityFiles :many
+-- The stored files of those activities: file resources and folder files.
+SELECT a.id AS activity_id, a.course_id, a.section_id,
+       r.storage_key::text AS storage_key, r.file_size::bigint AS size_bytes
+FROM activity_resources r
+JOIN activities a ON a.id = r.activity_id
+WHERE r.storage_key IS NOT NULL
+  AND (a.id = ANY(@activity_ids::uuid[])
+       OR a.section_id = ANY(@section_ids::uuid[])
+       OR a.course_id = ANY(@course_ids::uuid[]))
+UNION ALL
+SELECT a.id AS activity_id, a.course_id, a.section_id,
+       f.storage_key::text AS storage_key, f.size_bytes::bigint AS size_bytes
+FROM activity_folder_files f
+JOIN activities a ON a.id = f.activity_id
+WHERE a.id = ANY(@activity_ids::uuid[])
+   OR a.section_id = ANY(@section_ids::uuid[])
+   OR a.course_id = ANY(@course_ids::uuid[]);
+
+-- name: ListScopeCourseMediaFiles :many
+-- The inline images of the courses, which belong to no activity.
+SELECT course_id, storage_key, size_bytes
+FROM course_media
+WHERE course_id = ANY(@course_ids::uuid[]);
+
+-- name: ListActivityAuthors :many
+-- Which of user_ids created an activity or uploaded course media, deleted
+-- activities included: both keep them from being purged (ON DELETE RESTRICT).
+SELECT created_by AS user_id
+FROM activities
+WHERE created_by = ANY(@user_ids::uuid[])
+UNION
+SELECT uploaded_by AS user_id
+FROM course_media
+WHERE uploaded_by = ANY(@user_ids::uuid[]);

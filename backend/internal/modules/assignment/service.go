@@ -37,6 +37,8 @@ type Querier interface {
 	HighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
 	// ListSubmissions returns every status when filter.Status is empty.
 	ListSubmissions(ctx context.Context, assignmentID uuid.UUID, filter SubmissionFilter, page Page) ([]Submission, int64, error)
+	// ListGradedSubmissions returns the graded submissions, oldest grade first.
+	ListGradedSubmissions(ctx context.Context, assignmentID uuid.UUID) ([]GradedSubmission, error)
 
 	// CreateActivity and UpdateActivity are carried out by the activity module
 	// and work inside InTx only.

@@ -553,14 +553,11 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, userID uuid.UUID) err
 	if actorID == userID {
 		return fmt.Errorf("iam.DeleteUser: cannot delete yourself: %w", apperr.ErrConflict)
 	}
-	var avatarKey string
 	err := s.store.InTx(ctx, func(q Querier) error {
-		user, err := q.LockUser(ctx, userID)
-		if err != nil {
+		if _, err := q.LockUser(ctx, userID); err != nil {
 			return err
 		}
-		avatarKey = user.AvatarKey
-		if err = q.SoftDeleteUser(ctx, userID); err != nil {
+		if err := q.SoftDeleteUser(ctx, userID); err != nil {
 			return err
 		}
 		return q.RevokeUserTokens(ctx, userID)
@@ -569,8 +566,9 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, userID uuid.UUID) err
 		return fmt.Errorf("iam.DeleteUser: %w", err)
 	}
 	s.invalidate(ctx, userID)
-	// The picture of a deleted account is no longer served.
-	s.deleteFile(ctx, avatarKey)
+	// The picture stays stored, unserved (OpenAvatar asks AvatarInUse), so that
+	// restoring the account from the recycle bin brings it back. Purging the
+	// account deletes it.
 	return nil
 }
 

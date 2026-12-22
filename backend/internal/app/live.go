@@ -31,6 +31,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
@@ -330,6 +331,10 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	})
 	activityService.SetPrerequisiteGuard(completionService)
 	completionService.Subscribe(bus)
+	// An assignment or quiz restored from the recycle bin announces its grades
+	// again, for the gradebook dropped its column on deletion.
+	assignmentService.Subscribe(bus)
+	quizService.Subscribe(bus)
 
 	exams := quiz.NewLive(quizService)
 	hub.SetHooks(exams.Hooks())
@@ -387,14 +392,21 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	iamService.SetAsyncImport(workerEngine, api.NewRedisImportBlobStore(redisClient), cfg.JWTSecret)
 	cohortService.SetAsyncSync(workerEngine, cohort.DefaultAsyncSyncThreshold)
 	if lister, ok := files.(storage.Lister); ok {
-		cleaner := worker.NewOrphanCleaner(lister, files, []worker.KeyReporter{
+		// Rows in the recycle bin still reference their files, so a restore
+		// finds them; a purge deletes them.
+		reporters := []worker.KeyReporter{
 			iamRepository,
 			courseRepository,
 			activityRepository,
 			assignmentRepository,
 			themeService,
-		}, cfg.OrphanCleanupGrace, logger)
-		workerEngine.Register(worker.JobTypeStorageOrphanCleanup, cleaner.Handler())
+		}
+		cleaner := worker.NewOrphanCleaner(lister, files, reporters, cfg.OrphanCleanupGrace, logger)
+		// The job is what an administrator starts by hand: it never takes
+		// files younger than MinManualCleanupGrace, whatever the setting.
+		manualCleaner := worker.NewOrphanCleaner(lister, files, reporters,
+			max(cfg.OrphanCleanupGrace, worker.MinManualCleanupGrace), logger)
+		workerEngine.Register(worker.JobTypeStorageOrphanCleanup, manualCleaner.Handler())
 		if cfg.OrphanCleanupInterval > 0 {
 			workerEngine.Schedule("orphan_cleanup", "elgo:lock:orphan_cleanup", cfg.OrphanCleanupInterval, 0, func(taskCtx context.Context) error {
 				_, runErr := cleaner.Run(taskCtx)
@@ -402,6 +414,31 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 			})
 		}
 	}
+
+	trashModules := api.TrashModules{
+		Courses:     courseRepository,
+		Activities:  activityRepository,
+		Restorer:    activityService,
+		Users:       iamRepository,
+		Submissions: assignmentRepository,
+		Questions:   quizRepository,
+	}
+	trashService, err := trash.NewService(trash.Dependencies{
+		Store:      trash.NewRepository(pool),
+		Authorizer: checker,
+		Bins:       api.NewTrashBins(trashModules),
+		Activities: api.NewTrashActivities(activityRepository),
+		Sources:    api.NewTrashFileSources(trashModules),
+		Files:      files,
+		Logger:     logger,
+	})
+	if err != nil {
+		return nil, err
+	}
+	workerEngine.Schedule("trash_auto_purge", "elgo:lock:trash_auto_purge", trash.AutoPurgeInterval, 0, func(taskCtx context.Context) error {
+		_, purgeErr := trashService.AutoPurge(taskCtx)
+		return purgeErr
+	})
 
 	limits := api.NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		cfg.RateLimitLoginPerMinute, cfg.RateLimitEnrolPerMinute, cfg.TrustedProxies...)
@@ -464,6 +501,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		attendance.NewHandler(attendanceService),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
+		trash.NewHandler(trashService),
 		downloads,
 	), iamService, limits, logger)
 	api.MountExamSocket(router, examSocket)

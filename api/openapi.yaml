@@ -59,6 +59,11 @@ tags:
     description: Institution-wide site and locale settings
   - name: Portal
     description: Announcements and agenda of the public home page.
+  - name: Trash
+    description: >-
+      Recycle bin of deleted courses, sections, activities, categories and
+      accounts: restore, permanent purge, automatic retention and storage
+      cleanup. Every operation requires `system:manage`.
   - name: Installer
     description: >-
       First-run web installer. These routes exist only while the server runs
@@ -7798,6 +7803,289 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/admin/trash:
+    get:
+      tags:
+        - Trash
+      operationId: listTrash
+      summary: List the recycle bin
+      description: >-
+        Requires `system:manage`. Lists what was soft-deleted (courses,
+        sections, activities, categories and accounts), most recently deleted
+        first, with the counts of every type (matching `q`) and an estimate of
+        the stored files a purge of the whole bin would free
+        (`reclaimable_bytes`, from the file sizes the database records: cover
+        images and pictures count as 0). Items deleted with their parent, such
+        as the sections of a deleted course, are not listed on their own.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/TrashTypeFilter"
+        - name: q
+          in: query
+          required: false
+          description: >-
+            Matches, without regard to case, the title or code of courses, the
+            title of sections (and of their course), the title of activities, the
+            name or slug of categories and the name, email or username of
+            accounts.
+          schema:
+            type: string
+            maxLength: 200
+        - $ref: "#/components/parameters/PageLimit"
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 10000
+            default: 0
+      responses:
+        "200":
+          description: One page of the recycle bin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/trash/settings:
+    get:
+      tags:
+        - Trash
+      operationId: getTrashSettings
+      summary: Read the recycle bin retention
+      description: Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The retention of the recycle bin
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Trash
+      operationId: updateTrashSettings
+      summary: Change the recycle bin retention
+      description: >-
+        Requires `system:manage`. With `retention_days` above 0 the background
+        worker purges, about once an hour, whatever has been in the recycle bin
+        longer than that, children before parents; 0 turns automatic purging
+        off.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTrashSettingsRequest"
+      responses:
+        "200":
+          description: The new retention
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/trash/empty:
+    post:
+      tags:
+        - Trash
+      operationId: emptyTrash
+      summary: Purge the recycle bin
+      description: >-
+        Requires `system:manage`. Purges for good every item of the recycle bin
+        (of `entity_type`, and deleted more than `older_than_days` days ago when
+        given), one at a time and children first: activities, sections, courses,
+        categories, then accounts. An item that others still need (`entity_in_use`,
+        such as an account that wrote a course) is skipped and reported rather
+        than failing the rest. Stored files are deleted after each purge
+        commits; any left behind are removed by the orphan storage cleanup.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmptyTrashRequest"
+      responses:
+        "200":
+          description: What was purged and what was skipped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmptyTrashResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/trash/{entityType}/{id}:
+    parameters:
+      - name: entityType
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TrashEntityType"
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Trash
+      operationId: purgeTrashItem
+      summary: Purge one item of the recycle bin for good
+      description: >-
+        Requires `system:manage`. Only an item that is in the recycle bin can be
+        purged (404 for a live one): it is deleted for good with everything that
+        cascades from it (a course with its sections, activities, question bank,
+        submissions, attempts and grades; an account with its enrolments,
+        submissions, attempts and grades), and its stored files are deleted
+        once that commits. 409 `entity_in_use` while others still need it: a
+        category with subcategories, courses or cohorts (deleted ones
+        included), or an account that wrote courses, activities, course media
+        or bank questions.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The item is gone for good
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrashPurgeResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/trash/{entityType}/{id}/restore:
+    parameters:
+      - name: entityType
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/TrashEntityType"
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Trash
+      operationId: restoreTrashItem
+      summary: Restore one item of the recycle bin
+      description: >-
+        Requires `system:manage`. Brings the item back as it was, with its
+        stored files. A section or activity goes back at the end of its course
+        or section. A restored account keeps its roles and enrolments, but its
+        sessions stay signed out. 404 unless the item is in the recycle bin;
+        409 `parent_deleted` while the category, course or section above it is
+        deleted itself, `code_conflict` when a live course now uses the code or
+        ID number, `slug_conflict` when a live category uses the slug, and
+        `email_conflict` or `username_conflict` when a live account uses the
+        email or username.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: The item is back
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/storage/cleanup:
+    post:
+      tags:
+        - Jobs
+      operationId: startStorageCleanup
+      summary: Start an orphan storage cleanup now
+      description: >-
+        Requires `system:manage`. Queues the orphan storage cleanup
+        (`storage.orphan_cleanup`) as a background job and returns it, to be
+        followed through `GET /api/v1/jobs/{jobId}`; while one is still queued
+        or running, that one is returned instead of a second. The cleanup
+        deletes stored objects that no database row references, deleted rows in
+        the recycle bin included, and that are older than the grace period
+        (`ORPHAN_CLEANUP_GRACE`, at least 15 minutes here), so uploads in
+        progress are never touched. Its result counts what it scanned, kept and
+        deleted, and the bytes it freed. 409 `storage_cleanup_unavailable` when
+        the storage driver cannot list its objects.
+      security:
+        - bearerAuth: []
+      responses:
+        "202":
+          description: The cleanup job, queued or already running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackgroundJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/activities/{activityId}/completion-rule:
     parameters:
       - name: activityId
@@ -15284,6 +15572,282 @@ components:
           type: integer
         counts:
           $ref: "#/components/schemas/BackgroundJobCounts"
+
+    TrashEntityType:
+      type: string
+      enum:
+        - course
+        - section
+        - activity
+        - category
+        - user
+      x-enum-varnames:
+        - TrashEntityCourse
+        - TrashEntitySection
+        - TrashEntityActivity
+        - TrashEntityCategory
+        - TrashEntityUser
+
+    TrashTypeFilter:
+      type: string
+      enum:
+        - all
+        - course
+        - section
+        - activity
+        - category
+        - user
+      x-enum-varnames:
+        - TrashFilterAll
+        - TrashFilterCourse
+        - TrashFilterSection
+        - TrashFilterActivity
+        - TrashFilterCategory
+        - TrashFilterUser
+
+    TrashRestoreBlocker:
+      type: string
+      description: The conflict a restore would meet now.
+      enum:
+        - parent_deleted
+        - code_conflict
+        - slug_conflict
+        - email_conflict
+        - username_conflict
+      x-enum-varnames:
+        - TrashRestoreParentDeleted
+        - TrashRestoreCodeConflict
+        - TrashRestoreSlugConflict
+        - TrashRestoreEmailConflict
+        - TrashRestoreUsernameConflict
+
+    TrashPurgeBlocker:
+      type: string
+      description: Why a purge would be refused now.
+      enum:
+        - entity_in_use
+      x-enum-varnames:
+        - TrashPurgeEntityInUse
+
+    TrashItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - entity_type
+        - title
+        - subtitle
+        - deleted_at
+        - estimated_bytes
+        - can_restore
+        - can_purge
+      properties:
+        id:
+          type: string
+          format: uuid
+        entity_type:
+          $ref: "#/components/schemas/TrashEntityType"
+        title:
+          type: string
+          description: >-
+            Course, section or activity title, category name, or the full name
+            of an account.
+        subtitle:
+          type: string
+          description: >-
+            Course code, course of a section, activity kind, category slug, or
+            the email and username of an account.
+        parent_label:
+          type: string
+          description: >-
+            Where the item was: the category of a course, the course of a
+            section, the course and section of an activity, the parent of a
+            category.
+        deleted_at:
+          type: string
+          format: date-time
+        estimated_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            Recorded size of the stored files a purge of this item deletes (file
+            resources, folder files, course media and submissions); cover images
+            and pictures count as 0.
+        can_restore:
+          type: boolean
+        restore_blocker:
+          $ref: "#/components/schemas/TrashRestoreBlocker"
+        can_purge:
+          type: boolean
+        purge_blocker:
+          $ref: "#/components/schemas/TrashPurgeBlocker"
+
+    TrashCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - all
+        - course
+        - section
+        - activity
+        - category
+        - user
+      properties:
+        all:
+          type: integer
+          format: int64
+        course:
+          type: integer
+          format: int64
+        section:
+          type: integer
+          format: int64
+        activity:
+          type: integer
+          format: int64
+        category:
+          type: integer
+          format: int64
+        user:
+          type: integer
+          format: int64
+
+    TrashList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - counts
+        - reclaimable_bytes
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrashItem"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+        counts:
+          $ref: "#/components/schemas/TrashCounts"
+        reclaimable_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: >-
+            Recorded size of the distinct stored files that purging the whole
+            recycle bin deletes, whatever the filter.
+
+    TrashSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - retention_days
+      properties:
+        retention_days:
+          type: integer
+          minimum: 0
+          maximum: 3650
+          description: Days before automatic purging; 0 is off.
+        updated_at:
+          type: string
+          format: date-time
+
+    UpdateTrashSettingsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - retention_days
+      properties:
+        retention_days:
+          type: integer
+          minimum: 0
+          maximum: 3650
+
+    EmptyTrashRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        entity_type:
+          $ref: "#/components/schemas/TrashTypeFilter"
+        older_than_days:
+          type: integer
+          minimum: 0
+          maximum: 3650
+          description: Purge only what was deleted more than this many days ago; 0 or absent purges everything.
+
+    TrashPurgeFailure:
+      type: object
+      additionalProperties: false
+      required:
+        - entity_type
+        - id
+        - title
+        - code
+        - message
+      properties:
+        entity_type:
+          $ref: "#/components/schemas/TrashEntityType"
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        code:
+          type: string
+          description: "`entity_in_use`, or `purge_failed` for an unexpected error."
+        message:
+          type: string
+
+    EmptyTrashResult:
+      type: object
+      additionalProperties: false
+      required:
+        - purged_count
+        - skipped_count
+        - freed_bytes
+        - errors
+      properties:
+        purged_count:
+          type: integer
+        skipped_count:
+          type: integer
+        freed_bytes:
+          type: integer
+          format: int64
+        errors:
+          type: array
+          maxItems: 50
+          description: The first 50 items that were skipped, and why.
+          items:
+            $ref: "#/components/schemas/TrashPurgeFailure"
+
+    TrashPurgeResult:
+      type: object
+      additionalProperties: false
+      required:
+        - entity_type
+        - id
+        - freed_bytes
+        - deleted_files
+      properties:
+        entity_type:
+          $ref: "#/components/schemas/TrashEntityType"
+        id:
+          type: string
+          format: uuid
+        freed_bytes:
+          type: integer
+          format: int64
+        deleted_files:
+          type: integer
 
     CompletionRuleMode:
       type: string

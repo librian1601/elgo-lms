@@ -421,3 +421,81 @@ ON CONFLICT (user_id, role_id) WHERE context_type = 'system' DO NOTHING;
 SELECT avatar_storage_key::text AS storage_key
 FROM users
 WHERE avatar_storage_key IS NOT NULL;
+
+-- Recycle bin -----------------------------------------------------------------
+-- For modules/trash, through iam.Repository. Unlike every query above, these
+-- read and change deleted accounts. A restored account keeps the sessions it
+-- lost on deletion revoked.
+
+-- name: ListDeletedUsers :many
+-- email_taken and username_taken: a live account now holds the name, so the
+-- account cannot come back as it was.
+SELECT u.id, u.email, u.username, u.full_name, u.deleted_at::timestamptz AS deleted_at,
+       EXISTS (
+           SELECT 1 FROM users o WHERE o.deleted_at IS NULL AND LOWER(o.email) = LOWER(u.email)
+       )::boolean AS email_taken,
+       EXISTS (
+           SELECT 1 FROM users o WHERE o.deleted_at IS NULL AND LOWER(o.username) = LOWER(u.username)
+       )::boolean AS username_taken
+FROM users u
+WHERE u.deleted_at IS NOT NULL
+  AND (
+      @search_pattern::text = ''
+      OR u.email ILIKE @search_pattern::text
+      OR u.username ILIKE @search_pattern::text
+      OR u.full_name ILIKE @search_pattern::text
+  )
+ORDER BY u.deleted_at DESC, u.id DESC
+LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountDeletedUsers :one
+SELECT COUNT(*)
+FROM users u
+WHERE u.deleted_at IS NOT NULL
+  AND (
+      @search_pattern::text = ''
+      OR u.email ILIKE @search_pattern::text
+      OR u.username ILIKE @search_pattern::text
+      OR u.full_name ILIKE @search_pattern::text
+  );
+
+-- name: ListUsersDeletedBefore :many
+-- Oldest first, the order purges go in.
+SELECT id
+FROM users
+WHERE deleted_at IS NOT NULL AND deleted_at < @before::timestamptz
+ORDER BY deleted_at, id
+LIMIT @page_limit;
+
+-- name: LockDeletedUser :one
+SELECT id, email, username
+FROM users
+WHERE id = @id AND deleted_at IS NOT NULL
+FOR UPDATE;
+
+-- name: UserNamesTaken :one
+SELECT
+    EXISTS (
+        SELECT 1 FROM users o
+        WHERE o.deleted_at IS NULL AND o.id <> @id::uuid AND LOWER(o.email) = LOWER(@email::text)
+    )::boolean AS email_taken,
+    EXISTS (
+        SELECT 1 FROM users o
+        WHERE o.deleted_at IS NULL AND o.id <> @id::uuid AND LOWER(o.username) = LOWER(@username::text)
+    )::boolean AS username_taken;
+
+-- name: RestoreUser :execrows
+UPDATE users
+SET deleted_at = NULL, updated_at = NOW()
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: PurgeUser :execrows
+-- Fails with a foreign key violation while courses, activities, course media or
+-- bank questions still name the account as their author (ON DELETE RESTRICT).
+DELETE FROM users
+WHERE id = @id AND deleted_at IS NOT NULL;
+
+-- name: ListUserAvatarFiles :many
+SELECT id, avatar_storage_key::text AS storage_key
+FROM users
+WHERE id = ANY(@ids::uuid[]) AND avatar_storage_key IS NOT NULL;

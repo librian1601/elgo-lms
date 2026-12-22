@@ -25,6 +25,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
@@ -78,6 +79,8 @@ const (
 	languageBundleRoute        = "GET /api/v1/languages/{code}/bundle"
 	adminLanguageUpsertRoute   = "PUT /api/v1/admin/languages/{code}"
 	meRoute                    = "GET /api/v1/auth/me"
+	// Emptying the recycle bin purges and deletes files one item at a time.
+	emptyTrashRoute = "POST /api/v1/admin/trash/empty"
 )
 
 // acceptsFile reports whether the route receives an uploaded file.
@@ -147,6 +150,7 @@ type (
 	attendanceHandler = attendance.Handler
 	completionHandler = completion.Handler
 	workerHandler     = worker.Handler
+	trashHandler      = trash.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -166,6 +170,7 @@ type Server struct {
 	*attendanceHandler
 	*completionHandler
 	*workerHandler
+	*trashHandler
 	downloadHandler
 }
 
@@ -178,14 +183,14 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
 	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
 	attendanceModule *attendance.Handler, completionModule *completion.Handler,
-	workerModule *worker.Handler, downloads storage.SelfServed) *Server {
+	workerModule *worker.Handler, trashModule *trash.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
 		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
 		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
 		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
 		attendanceHandler: attendanceModule, completionHandler: completionModule,
-		workerHandler: workerModule, downloadHandler: downloadHandler{files: downloads},
+		workerHandler: workerModule, trashHandler: trashModule, downloadHandler: downloadHandler{files: downloads},
 	}
 }
 
@@ -270,7 +275,8 @@ func limitBody(next http.Handler) http.Handler {
 func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute || route == questionExportRoute {
+			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute || route == questionExportRoute ||
+				route == emptyTrashRoute {
 				controller := http.NewResponseController(w)
 				deadline := time.Now().Add(transferTimeout)
 				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))

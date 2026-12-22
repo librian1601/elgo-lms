@@ -26,6 +26,7 @@ type fakeStore struct {
 	tx sync.Mutex
 
 	activities  map[uuid.UUID]Activity
+	deleted     map[uuid.UUID]Activity // soft-deleted activities
 	resources   map[uuid.UUID]Resource
 	pages       map[uuid.UUID]Page
 	textMedia   map[uuid.UUID]TextMedia
@@ -47,6 +48,7 @@ type fakeStore struct {
 func newFakeStore() *fakeStore {
 	return &fakeStore{
 		activities:  map[uuid.UUID]Activity{},
+		deleted:     map[uuid.UUID]Activity{},
 		resources:   map[uuid.UUID]Resource{},
 		pages:       map[uuid.UUID]Page{},
 		textMedia:   map[uuid.UUID]TextMedia{},
@@ -61,13 +63,14 @@ func (f *fakeStore) InTx(_ context.Context, fn func(Querier) error) error {
 	f.tx.Lock()
 	defer f.tx.Unlock()
 	activities := maps.Clone(f.activities)
+	deleted := maps.Clone(f.deleted)
 	resources := maps.Clone(f.resources)
 	pages := maps.Clone(f.pages)
 	textMedia := maps.Clone(f.textMedia)
 	folderFiles := maps.Clone(f.folderFiles)
 	chapters := maps.Clone(f.chapters)
 	rollback := func() {
-		f.activities, f.resources, f.pages = activities, resources, pages
+		f.activities, f.deleted, f.resources, f.pages = activities, deleted, resources, pages
 		f.textMedia, f.folderFiles, f.chapters = textMedia, folderFiles, chapters
 	}
 	if err := fn(f); err != nil {
@@ -186,8 +189,30 @@ func (f *fakeStore) UpdatePage(_ context.Context, page Page) (Page, error) {
 }
 
 func (f *fakeStore) SoftDeleteActivity(_ context.Context, id uuid.UUID) error {
+	if activity, ok := f.activities[id]; ok {
+		f.deleted[id] = activity
+	}
 	delete(f.activities, id)
 	return nil
+}
+
+func (f *fakeStore) GetDeletedActivity(_ context.Context, id uuid.UUID) (Activity, error) {
+	return get(f.deleted, id)
+}
+
+func (f *fakeStore) LockDeletedActivity(ctx context.Context, id uuid.UUID) (Activity, error) {
+	return f.GetDeletedActivity(ctx, id)
+}
+
+func (f *fakeStore) RestoreActivity(_ context.Context, id, sectionID uuid.UUID) (Activity, error) {
+	activity, err := get(f.deleted, id)
+	if err != nil || activity.SectionID != sectionID {
+		return Activity{}, apperr.ErrNotFound
+	}
+	activity.Position = int32(len(f.filtered(func(a Activity) bool { return a.SectionID == sectionID }))) // #nosec G115 -- test sizes
+	delete(f.deleted, id)
+	f.activities[id] = activity
+	return activity, nil
 }
 
 func (f *fakeStore) CloseActivityGap(_ context.Context, sectionID uuid.UUID, removed int32) error {

@@ -11,6 +11,9 @@ const (
 	EventActivityCreated = "activity.created"
 	EventActivityUpdated = "activity.updated"
 	EventActivityDeleted = "activity.deleted"
+	// EventActivityRestored is published when an activity comes back from the
+	// recycle bin.
+	EventActivityRestored = "activity.restored"
 )
 
 // Change describes what happened to which activity.
@@ -40,3 +43,11 @@ type ActivityDeleted struct{ Change }
 
 // EventName implements eventbus.Event.
 func (ActivityDeleted) EventName() string { return EventActivityDeleted }
+
+// ActivityRestored is published after a deleted activity was brought back from
+// the recycle bin. Modules that dropped something of the activity when it was
+// deleted, such as its grades in the gradebook, take it back.
+type ActivityRestored struct{ Change }
+
+// EventName implements eventbus.Event.
+func (ActivityRestored) EventName() string { return EventActivityRestored }
