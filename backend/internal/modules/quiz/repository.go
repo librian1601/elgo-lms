@@ -400,6 +400,30 @@ func (s queries) LockQuestionCategoryTree(ctx context.Context, courseID uuid.UUI
 	return translate("LockQuestionCategoryTree", s.q.LockQuestionCategoryTree(ctx, courseID.String()))
 }
 
+func (s queries) QuestionBankLayout(ctx context.Context, courseID uuid.UUID) (bankLayout, error) {
+	categories, err := s.q.ListQuestionCategoryParents(ctx, courseID)
+	if err != nil {
+		return bankLayout{}, translate("ListQuestionCategoryParents", err)
+	}
+	places, err := s.q.ListCourseQuestionPlaces(ctx, courseID)
+	if err != nil {
+		return bankLayout{}, translate("ListCourseQuestionPlaces", err)
+	}
+	layout := bankLayout{
+		parents:   make(map[uuid.UUID]uuid.UUID, len(categories)),
+		questions: make(map[uuid.UUID][]uuid.UUID, len(categories)),
+	}
+	for _, category := range categories {
+		layout.parents[category.ID] = valueOr(category.ParentID, uuid.Nil)
+	}
+	for _, place := range places {
+		if place.CategoryID != nil {
+			layout.questions[*place.CategoryID] = append(layout.questions[*place.CategoryID], place.ID)
+		}
+	}
+	return layout, nil
+}
+
 func (s queries) EnsureDefaultQuestionCategory(ctx context.Context, id, courseID uuid.UUID, name string, createdBy *uuid.UUID) error {
 	return translate("EnsureDefaultQuestionCategory", s.q.EnsureDefaultQuestionCategory(ctx, sqlcdb.EnsureDefaultQuestionCategoryParams{
 		ID: id, CourseID: courseID, Name: name, CreatedBy: createdBy,

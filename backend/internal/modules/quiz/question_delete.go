@@ -2,7 +2,6 @@ package quiz
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -86,38 +85,20 @@ func loadUsage(ctx context.Context, q Querier, courseID, quizID uuid.UUID) (quiz
 	return usage, nil
 }
 
-// deletedQuizzes reports which of the quizzes were deleted, which only the
-// activity module knows. It must not be called inside a transaction.
-func (s *Service) deletedQuizzes(ctx context.Context, quizIDs []uuid.UUID) (map[uuid.UUID]bool, error) {
-	deleted := make(map[uuid.UUID]bool, len(quizIDs))
-	for _, quizID := range quizIDs {
-		if _, err := s.activities.Find(ctx, quizID); errors.Is(err, apperr.ErrNotFound) {
-			deleted[quizID] = true
-		} else if err != nil {
-			return nil, err
-		}
-	}
-	return deleted, nil
-}
-
 // deleteQuestions soft-deletes the questions of a course that no live quiz
 // needs. ids must not repeat; one that is not in the bank of the course fails
 // the whole call with the error of missing.
 func (s *Service) deleteQuestions(
 	ctx context.Context, actorID, courseID uuid.UUID, ids []uuid.UUID, missing func(uuid.UUID) error,
 ) (DeleteQuestionsResult, error) {
-	candidates, err := s.store.QuizzesDependingOnQuestions(ctx, courseID, ids)
-	if err != nil {
-		return DeleteQuestionsResult{}, err
-	}
-	deletedQuizzes, err := s.deletedQuizzes(ctx, candidates)
+	deletedQuizzes, err := s.deletedQuizzes(ctx, courseID, ids)
 	if err != nil {
 		return DeleteQuestionsResult{}, err
 	}
 
 	var result DeleteQuestionsResult
 	err = s.store.InTx(ctx, func(q Querier) error {
-		// With the tree lock no other delete shrinks the pools counted below, and
+		// With the tree lock no other request shrinks the pools counted below, and
 		// no quiz saves random slots that count on them. The row locks keep
 		// quizzes from listing the questions. Both last until commit.
 		if txErr := q.LockQuestionCategoryTree(ctx, courseID); txErr != nil {
