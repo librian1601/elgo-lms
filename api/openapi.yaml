@@ -4536,7 +4536,9 @@ paths:
         not hold enough questions for the random slots besides the fixed
         ones, `quiz_has_attempts` once a participant has started the quiz,
         and `question_removed` if a question disappeared while saving. Teacher
-        previews never lock the list; saving removes them.
+        previews never lock the list; saving removes them. In a quiz with
+        sub-tests, `section_id` puts a slot in one of them, and the slots are
+        stored sub-test by sub-test, those outside of any last.
       security:
         - bearerAuth: []
       requestBody:
@@ -4552,6 +4554,178 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QuizDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/sections:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quizzes
+      operationId: createQuizSection
+      summary: Add a sub-test to a quiz
+      description: >-
+        Requires `quiz:manage` on the activity. The sub-test comes after the
+        others and starts without questions; `setQuizQuestions` puts slots in
+        it. From the first sub-test on, the `max_score` of the quiz is the sum
+        of the `effective_max_score` of its sub-tests, plus the points of the
+        slots outside of them, and at most 9999.99. 409 with code
+        `quiz_has_attempts` once a participant has started the quiz. Teacher
+        previews are removed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateQuizSectionRequest"
+      responses:
+        "201":
+          description: Sub-test added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizSection"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/sections/reorder:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Quizzes
+      operationId: reorderQuizSections
+      summary: Reorder the sub-tests of a quiz
+      description: >-
+        Requires `quiz:manage` on the activity. `section_ids` must list every
+        sub-test of the quiz exactly once. The slots move along with their
+        sub-tests. 409 with code `quiz_has_attempts` once a participant has
+        started the quiz. Teacher previews are removed.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderQuizSectionsRequest"
+      responses:
+        "200":
+          description: The sub-tests in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizSectionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/sections/{sectionId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Quizzes
+      operationId: updateQuizSection
+      summary: Update a sub-test
+      description: >-
+        Requires `quiz:manage` on the activity. Allowed at any time: attempts
+        already started keep the title, maximum and passing score they started
+        with. A new `max_score` also changes the `max_score` of the quiz.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateQuizSectionRequest"
+      responses:
+        "200":
+          description: Sub-test updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizSection"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Quizzes
+      operationId: deleteQuizSection
+      summary: Delete a sub-test
+      description: >-
+        Requires `quiz:manage` on the activity. Its slots stay in the quiz,
+        outside every sub-test and after those of the others, and the
+        positions of the other sub-tests close up. 409 with code
+        `quiz_has_attempts` once a participant has started the quiz. Teacher
+        previews are removed.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Sub-test deleted
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -4649,6 +4823,64 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/attempts/export:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Quiz attempts
+      operationId: exportQuizAttempts
+      summary: Export the attempts of a quiz as CSV
+      description: >-
+        Requires `quiz:grade` on the activity. UTF-8 with a byte order mark,
+        one row per real attempt, oldest first, with the score of every
+        sub-test, the total and whether the passing scores were met. The
+        filters are those of `listQuizAttempts`. Cells that a spreadsheet
+        would run as a formula (starting with `=`, `+`, `-`, `@`, tab or
+        carriage return) are prefixed with an apostrophe.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GroupFilter"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/AttemptStatus"
+      responses:
+        "200":
+          description: The attempts as CSV
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -13423,7 +13655,10 @@ components:
           $ref: "#/components/schemas/ExamMode"
         shuffle_questions:
           type: boolean
-          description: Shuffled questions stay on their page.
+          description: >-
+            Shuffled questions stay on their page. In a quiz with sub-tests
+            they stay in their sub-test instead, and the pages keep their
+            sizes.
         shuffle_options:
           type: boolean
         show_results_mode:
@@ -13433,7 +13668,10 @@ components:
           format: double
           description: >-
             Attempt scores are on this scale: the points earned divided by
-            `total_points`, times `max_score`, rounded to two decimals.
+            `total_points`, times `max_score`, rounded to two decimals. In a
+            quiz with sub-tests it is the sum of their `effective_max_score`
+            and of the points of the slots outside of them, kept by the
+            server; the attempt score is the sum of the sub-test scores.
         question_count:
           type: integer
         total_points:
@@ -13513,6 +13751,135 @@ components:
           description: >-
             For random slots: the live questions the slot can draw from, the
             quiz's fixed questions left out.
+        section_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The sub-test of the slot; null outside of any.
+
+    QuizSection:
+      type: object
+      additionalProperties: false
+      description: A sub-test, a named group of slots with a score of its own.
+      required:
+        - id
+        - quiz_id
+        - title
+        - position
+        - max_score
+        - effective_max_score
+        - passing_score
+        - shuffle_questions
+        - question_count
+        - total_points
+      properties:
+        id:
+          type: string
+          format: uuid
+        quiz_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        position:
+          type: integer
+          description: From 0, without gaps.
+        max_score:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            The points earned are rescaled to it. Null for no rescaling: the
+            maximum is `total_points`.
+        effective_max_score:
+          type: number
+          format: double
+          description: "`max_score`, or `total_points` without one."
+        passing_score:
+          type: number
+          format: double
+          nullable: true
+          description: The least score that passes the sub-test; null for no threshold.
+        shuffle_questions:
+          type: boolean
+          description: >-
+            Shuffles the questions within the sub-test, also when the quiz
+            does not shuffle its questions.
+        question_count:
+          type: integer
+        total_points:
+          type: number
+          format: double
+
+    QuizSectionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizSection"
+
+    CreateQuizSectionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        max_score:
+          type: number
+          format: double
+          nullable: true
+          description: Above 0, at most 9999.99, with two decimals.
+        passing_score:
+          type: number
+          format: double
+          nullable: true
+          description: From 0, with two decimals, and not above `max_score` when that is set.
+        shuffle_questions:
+          type: boolean
+          default: false
+
+    UpdateQuizSectionRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `max_score` and `passing_score` are
+        removed with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        max_score:
+          type: number
+          format: double
+          nullable: true
+        passing_score:
+          type: number
+          format: double
+          nullable: true
+        shuffle_questions:
+          type: boolean
+
+    ReorderQuizSectionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - section_ids
+      properties:
+        section_ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
 
     QuizDetail:
       allOf:
@@ -13520,7 +13887,13 @@ components:
         - type: object
           required:
             - my_attempts
+            - sections
           properties:
+            sections:
+              type: array
+              description: The sub-tests in order; empty for a quiz without any.
+              items:
+                $ref: "#/components/schemas/QuizSection"
             my_attempts:
               type: array
               items:
@@ -13641,6 +14014,7 @@ components:
         max_score:
           type: number
           format: double
+          description: Has no effect on a quiz with sub-tests, whose maximum is their sum.
 
     SetQuizQuestionsRequest:
       type: object
@@ -13685,6 +14059,11 @@ components:
           description: >-
             Defaults to the page of the slot before, or 1. Pages must not
             decrease along the list; gaps are closed.
+        section_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A sub-test of this quiz; null or omitted for none.
 
     RepaginateQuizRequest:
       type: object
@@ -13778,6 +14157,9 @@ components:
         - status
         - started_at
         - max_score
+        - sections
+        - section_scores
+        - passed
       properties:
         id:
           type: string
@@ -13819,6 +14201,95 @@ components:
         is_preview:
           type: boolean
           description: A teacher's preview, which no gradebook or result list sees.
+        sections:
+          type: array
+          description: >-
+            The sub-tests as they were when the attempt started, in order;
+            empty without sub-tests. Sub-tests without questions are left out.
+          items:
+            $ref: "#/components/schemas/AttemptSection"
+        section_scores:
+          type: array
+          description: >-
+            Once graded, and for participants only if the results are visible;
+            empty otherwise and without sub-tests. Adds up to `score`.
+          items:
+            $ref: "#/components/schemas/AttemptSectionScore"
+        passed:
+          type: boolean
+          nullable: true
+          description: >-
+            Whether every sub-test with a passing score was passed. Null
+            without such a sub-test, and whenever `section_scores` is empty.
+
+    AttemptSection:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - position
+        - max_score
+        - passing_score
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        position:
+          type: integer
+        max_score:
+          type: number
+          format: double
+          description: The most the sub-test can score in this attempt.
+        passing_score:
+          type: number
+          format: double
+          nullable: true
+
+    AttemptSectionScore:
+      type: object
+      additionalProperties: false
+      required:
+        - section_id
+        - title
+        - raw_points
+        - raw_max_points
+        - score
+        - max_score
+        - passing_score
+        - passed
+      properties:
+        section_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Null for the questions outside every sub-test, which come last.
+        title:
+          type: string
+          description: Empty for the questions outside every sub-test.
+        raw_points:
+          type: number
+          format: double
+        raw_max_points:
+          type: number
+          format: double
+        score:
+          type: number
+          format: double
+          description: On the scale of `max_score`.
+        max_score:
+          type: number
+          format: double
+        passing_score:
+          type: number
+          format: double
+          nullable: true
+        passed:
+          type: boolean
+          nullable: true
+          description: Null without a passing score.
 
     AttemptQuestion:
       type: object
@@ -13855,6 +14326,14 @@ components:
           description: >-
             The page the question is shown on. Always sent; attempts started
             before pages are on page 1.
+        section_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: The sub-test of the question in this attempt; null for none.
+        section_title:
+          type: string
+          description: The title of that sub-test when the attempt started.
 
     AnswerPayload:
       type: object

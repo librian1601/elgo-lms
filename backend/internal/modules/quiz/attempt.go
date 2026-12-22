@@ -109,14 +109,14 @@ func (s *Service) StartAttempt(ctx context.Context, userID, quizID uuid.UUID) (v
 		if txErr != nil {
 			return txErr
 		}
-		slots, txErr := s.drawSlots(ctx, q, found.Activity.CourseID, settings)
+		slots, sections, txErr := s.drawSlots(ctx, q, found.Activity.CourseID, settings)
 		if txErr != nil {
 			return txErr
 		}
 		attempt, txErr = q.CreateAttempt(ctx, Attempt{
 			ID: id, QuizID: quizID, UserID: userID, Number: last + 1, StartedAt: now,
 			DeadlineAt: deadline(now, settings.TimeLimitSeconds, settings.CloseAt),
-			Slots:      slots, MaxScore: settings.MaxScore,
+			Slots:      slots, Sections: sections, MaxScore: attemptMaxScore(sections, slots, settings.MaxScore),
 		})
 		started = txErr == nil
 		return txErr
@@ -192,7 +192,7 @@ func (s *Service) StartPreview(ctx context.Context, userID, quizID uuid.UUID) (v
 		if txErr != nil {
 			return txErr
 		}
-		slots, txErr := s.drawSlots(ctx, q, found.Activity.CourseID, settings)
+		slots, sections, txErr := s.drawSlots(ctx, q, found.Activity.CourseID, settings)
 		if txErr != nil {
 			return txErr
 		}
@@ -200,7 +200,8 @@ func (s *Service) StartPreview(ctx context.Context, userID, quizID uuid.UUID) (v
 			ID: id, QuizID: quizID, UserID: userID, Number: last + 1, StartedAt: now,
 			// The closing time would end a preview of a closed quiz at once.
 			DeadlineAt: deadline(now, settings.TimeLimitSeconds, nil),
-			Slots:      slots, MaxScore: settings.MaxScore, IsPreview: true,
+			Slots:      slots, Sections: sections, MaxScore: attemptMaxScore(sections, slots, settings.MaxScore),
+			IsPreview: true,
 		})
 		started = txErr == nil
 		return txErr
@@ -264,26 +265,31 @@ func (s *Service) closeAttempt(ctx context.Context, attemptID uuid.UUID, reason 
 
 // drawSlots fixes the questions of a new attempt from the slots of the quiz:
 // the live fixed questions, and for every random slot a live question of its
-// pool that no other slot of the attempt has. The questions are kept from
-// being deleted until commit.
-func (s *Service) drawSlots(ctx context.Context, q Querier, courseID uuid.UUID, settings Settings) ([]Slot, error) {
+// pool that no other slot of the attempt has, whatever their sub-tests. The
+// questions are kept from being deleted until commit. It also returns the
+// sub-tests of these questions.
+func (s *Service) drawSlots(ctx context.Context, q Querier, courseID uuid.UUID, settings Settings) ([]Slot, []AttemptSection, error) {
 	listed, err := q.ListQuizQuestions(ctx, settings.ActivityID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	sections, err := q.ListSections(ctx, settings.ActivityID)
+	if err != nil {
+		return nil, nil, err
 	}
 	fixed := fixedIDs(listed)
 	var picks map[int]uuid.UUID
 	if demand := randomDemand(listed); len(demand) > 0 {
 		pools, poolErr := loadPools(ctx, q, courseID, sortedKeys(demand), fixed)
 		if poolErr != nil {
-			return nil, poolErr
+			return nil, nil, poolErr
 		}
 		used := make(map[uuid.UUID]bool, len(listed))
 		for _, id := range fixed {
 			used[id] = true
 		}
 		if picks, err = drawRandom(listed, pools, used, s.pick); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		listed = slices.Clone(listed)
 		for i, id := range picks {
@@ -297,7 +303,7 @@ func (s *Service) drawSlots(ctx context.Context, q Querier, courseID uuid.UUID, 
 	}
 	live, err := q.LockCourseQuestions(ctx, courseID, ids)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	byID := make(map[uuid.UUID]Question, len(live))
 	for _, question := range live {
@@ -305,17 +311,17 @@ func (s *Service) drawSlots(ctx context.Context, q Querier, courseID uuid.UUID, 
 	}
 	for _, id := range picks {
 		if _, ok := byID[id]; !ok {
-			return nil, apperr.Conflict(CodeQuestionRemoved, "a question was deleted meanwhile, try again")
+			return nil, nil, apperr.Conflict(CodeQuestionRemoved, "a question was deleted meanwhile, try again")
 		}
 	}
-	slots, err := buildSlots(listed, byID, settings, s.shuffle)
+	slots, err := buildSlots(listed, byID, settings, sections, s.shuffle)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(slots) == 0 {
-		return nil, apperr.Conflict(CodeQuizEmpty, "this quiz has no questions yet")
+		return nil, nil, apperr.Conflict(CodeQuizEmpty, "this quiz has no questions yet")
 	}
-	return slots, nil
+	return slots, snapshotSections(sections, slots), nil
 }
 
 // attemptFor loads an attempt and its quiz for its owner, or for a grader.
@@ -350,7 +356,8 @@ func (s *Service) GetAttempt(ctx context.Context, userID, attemptID uuid.UUID) (
 }
 
 // view prepares an attempt for one reader. Without staff rights, and until the
-// quiz shows results, the answer keys, grades and score are left out.
+// quiz shows results, the answer keys, grades, score and sub-test scores are
+// left out.
 func (s *Service) view(ctx context.Context, found Quiz, attempt Attempt, staff bool) (AttemptView, error) {
 	now := s.clock()
 	reveal := staff || resultsVisible(found.Settings.ShowResultsMode, found.Settings.CloseAt, attempt.Status, now)
@@ -372,16 +379,24 @@ func (s *Service) view(ctx context.Context, found Quiz, attempt Attempt, staff b
 	}
 	view.Questions = make([]AttemptQuestion, 0, len(attempt.Slots))
 	for _, slot := range attempt.Slots {
-		if question, ok := questions[slot.QuestionID]; ok {
-			view.Questions = append(view.Questions, attemptQuestion(question, slot, reveal, staff))
+		question, ok := questions[slot.QuestionID]
+		if !ok {
+			continue
 		}
+		shown := attemptQuestion(question, slot, reveal, staff)
+		for _, section := range attempt.Sections {
+			if slot.SectionID != nil && *slot.SectionID == section.ID {
+				shown.SectionID, shown.SectionTitle = slot.SectionID, section.Title
+			}
+		}
+		view.Questions = append(view.Questions, shown)
 	}
 
 	if view.Responses, err = s.store.ListResponses(ctx, attempt.ID); err != nil {
 		return AttemptView{}, err
 	}
 	if !reveal {
-		view.Attempt.Score = nil
+		view.Attempt.Score, view.Attempt.SectionScores = nil, nil
 		for i := range view.Responses {
 			response := &view.Responses[i]
 			response.IsCorrect, response.PointsAwarded, response.Feedback = nil, nil, ""
@@ -540,7 +555,7 @@ func (s *Service) finalize(ctx context.Context, q Querier, attempt Attempt, reas
 	}
 
 	grades := make([]AutoGrade, 0, len(attempt.Slots))
-	earned, manual := 0.0, false
+	awarded, manual := make(map[uuid.UUID]float64, len(attempt.Slots)), false
 	for _, slot := range attempt.Slots {
 		question, ok := questions[slot.QuestionID]
 		if !ok {
@@ -555,7 +570,7 @@ func (s *Service) finalize(ctx context.Context, q Querier, attempt Attempt, reas
 			continue
 		}
 		grades = append(grades, AutoGrade{QuestionID: slot.QuestionID, Correct: decided.Correct, Points: decided.Points})
-		earned += decided.Points
+		awarded[slot.QuestionID] = decided.Points
 	}
 	if err = q.AutoGrade(ctx, attempt.ID, now, grades); err != nil {
 		return Attempt{}, err
@@ -568,10 +583,10 @@ func (s *Service) finalize(ctx context.Context, q Querier, attempt Attempt, reas
 	}
 	attempt.SubmittedAt, attempt.SubmitReason = &submittedAt, reason
 	if manual {
-		attempt.Status, attempt.Score, attempt.GradedAt = StatusGrading, nil, nil
+		attempt.Status, attempt.Score, attempt.SectionScores, attempt.GradedAt = StatusGrading, nil, nil, nil
 	} else {
-		score := scaleScore(earned, totalPoints(attempt.Slots), attempt.MaxScore)
-		attempt.Status, attempt.Score, attempt.GradedAt = StatusGraded, &score, &now
+		score, sections := scoreAttempt(attempt, awarded)
+		attempt.Status, attempt.Score, attempt.SectionScores, attempt.GradedAt = StatusGraded, &score, sections, &now
 	}
 	return q.CloseAttempt(ctx, attempt)
 }

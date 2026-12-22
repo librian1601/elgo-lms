@@ -17,31 +17,49 @@ const maxForceSubmit = 1000
 // for a grader. groupID keeps the attempts of the members of a group of the
 // course.
 func (s *Service) ListAttempts(ctx context.Context, graderID, quizID uuid.UUID, status string, groupID *uuid.UUID, page Page) (AttemptPage, error) {
-	switch status {
-	case "", StatusInProgress, StatusSubmitted, StatusAutoSubmitted, StatusGrading, StatusGraded:
-	default:
-		return AttemptPage{}, apperr.Invalid("status", "is not an attempt status")
-	}
-	found, err := s.privileged(ctx, graderID, quizID, CapGrade)
+	_, filter, err := s.attemptFilter(ctx, graderID, quizID, status, groupID)
 	if err != nil {
 		return AttemptPage{}, fmt.Errorf("quiz.ListAttempts: %w", err)
 	}
-	filter, err := s.groupFilter(ctx, found.Activity.CourseID, groupID)
-	if err != nil {
-		return AttemptPage{}, fmt.Errorf("quiz.ListAttempts: %w", err)
-	}
-	filter.Status = status
 	attempts, total, err := s.store.ListQuizAttempts(ctx, quizID, filter, page)
 	if err != nil {
 		return AttemptPage{}, fmt.Errorf("quiz.ListAttempts: %w", err)
 	}
+	items, err := s.withParticipants(ctx, attempts)
+	if err != nil {
+		return AttemptPage{}, fmt.Errorf("quiz.ListAttempts: %w", err)
+	}
+	return AttemptPage{Items: items, Total: total, Page: page}, nil
+}
+
+// attemptFilter checks the filters of a listing of attempts for a grader.
+func (s *Service) attemptFilter(ctx context.Context, graderID, quizID uuid.UUID, status string, groupID *uuid.UUID) (Quiz, AttemptFilter, error) {
+	switch status {
+	case "", StatusInProgress, StatusSubmitted, StatusAutoSubmitted, StatusGrading, StatusGraded:
+	default:
+		return Quiz{}, AttemptFilter{}, apperr.Invalid("status", "is not an attempt status")
+	}
+	found, err := s.privileged(ctx, graderID, quizID, CapGrade)
+	if err != nil {
+		return Quiz{}, AttemptFilter{}, err
+	}
+	filter, err := s.groupFilter(ctx, found.Activity.CourseID, groupID)
+	if err != nil {
+		return Quiz{}, AttemptFilter{}, err
+	}
+	filter.Status = status
+	return found, filter, nil
+}
+
+// withParticipants adds the users of attempts, for those that still exist.
+func (s *Service) withParticipants(ctx context.Context, attempts []Attempt) ([]AttemptSummary, error) {
 	ids := make([]uuid.UUID, len(attempts))
 	for i, attempt := range attempts {
 		ids[i] = attempt.UserID
 	}
 	users, err := s.directory.Participants(ctx, ids)
 	if err != nil {
-		return AttemptPage{}, fmt.Errorf("quiz.ListAttempts: %w", err)
+		return nil, err
 	}
 	items := make([]AttemptSummary, len(attempts))
 	for i, attempt := range attempts {
@@ -50,7 +68,7 @@ func (s *Service) ListAttempts(ctx context.Context, graderID, quizID uuid.UUID, 
 			items[i].User = &user
 		}
 	}
-	return AttemptPage{Items: items, Total: total, Page: page}, nil
+	return items, nil
 }
 
 // AttemptStats sums up the real attempts of a quiz for a grader, those of the
@@ -90,8 +108,8 @@ func (s *Service) groupFilter(ctx context.Context, courseID uuid.UUID, groupID *
 }
 
 // GradeResponse grades the answer to an essay of a closed attempt, or changes
-// that grade. Once every essay of the attempt is graded, the attempt is: its
-// score is the points earned over the points of all its questions.
+// that grade. Once every essay of the attempt is graded, the attempt is, see
+// scoreAttempt.
 func (s *Service) GradeResponse(ctx context.Context, graderID, attemptID, questionID uuid.UUID, points float64, feedback string) (AttemptView, error) {
 	if err := prose("feedback", feedback, maxFeedbackLen); err != nil {
 		return AttemptView{}, err
@@ -141,7 +159,7 @@ func (s *Service) GradeResponse(ctx context.Context, graderID, attemptID, questi
 		if txErr != nil {
 			return txErr
 		}
-		earned := 0.0
+		awarded := make(map[uuid.UUID]float64, len(responses))
 		for _, response := range responses {
 			if _, listed := slotOf(current.Slots, response.QuestionID); !listed {
 				continue
@@ -150,10 +168,10 @@ func (s *Service) GradeResponse(ctx context.Context, graderID, attemptID, questi
 				// Another essay still waits for a grader.
 				return nil
 			}
-			earned += *response.PointsAwarded
+			awarded[response.QuestionID] = *response.PointsAwarded
 		}
-		score := scaleScore(earned, totalPoints(current.Slots), current.MaxScore)
-		if attempt, txErr = q.GradeAttempt(ctx, attemptID, score, now); txErr != nil {
+		score, sections := scoreAttempt(current, awarded)
+		if attempt, txErr = q.GradeAttempt(ctx, attemptID, score, sections, now); txErr != nil {
 			return txErr
 		}
 		graded = &closed{Attempt: attempt}

@@ -25,6 +25,7 @@ const (
 	maxTagLen          = 50
 	maxSearchLen       = 200
 	maxQuizQuestions   = 500
+	maxSectionTitleLen = 200
 	maxAnswersPerSave  = 100
 	maxTimeLimit       = 365 * 24 * 60 * 60
 	maxAttemptsLimit   = 100
@@ -134,6 +135,31 @@ func normalizeSettings(settings Settings) (Settings, error) {
 		return Settings{}, apperr.Invalid("close_at", "must not be before open_at")
 	}
 	return settings, nil
+}
+
+// normalizeSection checks what an author chose for a sub-test.
+func normalizeSection(section Section) (Section, error) {
+	section.Title = strings.TrimSpace(section.Title)
+	switch {
+	case section.Title == "" || utf8.RuneCountInString(section.Title) > maxSectionTitleLen:
+		return Section{}, apperr.Invalid("title", "must have 1 to 200 characters")
+	case !validText(section.Title) || strings.ContainsFunc(section.Title, unicode.IsControl):
+		return Section{}, apperr.Invalid("title", "contains invalid characters")
+	}
+	if section.MaxScore != nil {
+		if err := checkPoints("max_score", *section.MaxScore); err != nil {
+			return Section{}, err
+		}
+	}
+	if passing := section.PassingScore; passing != nil {
+		if math.IsNaN(*passing) || *passing < 0 || *passing > maxPoints || !hundredths(*passing) {
+			return Section{}, apperr.Invalid("passing_score", "must be between 0 and 9999.99, with two decimals")
+		}
+		if section.MaxScore != nil && *passing > *section.MaxScore {
+			return Section{}, apperr.Invalid("passing_score", "must not be above max_score")
+		}
+	}
+	return section, nil
 }
 
 // normalizeQuestion checks everything about a question but who writes it.
@@ -276,16 +302,20 @@ func cryptoShuffle(n int, swap func(i, j int)) error {
 // buildSlots fixes the questions of a new attempt: their order, pages and
 // points, and the order of their options. listed is in the quiz's order, with
 // the question drawn for each random slot filled in; questions missing from
-// byID are skipped. Shuffled questions stay on their page. A question that locks
-// its option order keeps it even when the quiz shuffles options.
-func buildSlots(listed []QuizQuestion, byID map[uuid.UUID]Question, settings Settings, shuffle shuffleFunc) ([]Slot, error) {
+// byID are skipped. Shuffled questions stay on their page, or with sections in
+// their sub-test, whose order is fixed. A question that locks its option order
+// keeps it even when the quiz shuffles options.
+func buildSlots(listed []QuizQuestion, byID map[uuid.UUID]Question, settings Settings, sections []Section, shuffle shuffleFunc) ([]Slot, error) {
 	slots := make([]Slot, 0, len(listed))
-	for _, entry := range listed {
+	for _, entry := range groupBySection(listed, sections) {
 		question, ok := byID[entry.QuestionID]
 		if !ok {
 			continue
 		}
-		slot := Slot{QuestionID: entry.QuestionID, Points: entry.Points, PageNumber: max(entry.PageNumber, 1)}
+		slot := Slot{
+			QuestionID: entry.QuestionID, Points: entry.Points, PageNumber: max(entry.PageNumber, 1),
+			SectionID: entry.SectionID,
+		}
 		for _, option := range question.Payload.Options {
 			slot.Options = append(slot.Options, option.ID)
 		}
@@ -299,7 +329,12 @@ func buildSlots(listed []QuizQuestion, byID map[uuid.UUID]Question, settings Set
 		}
 		slots = append(slots, slot)
 	}
-	if settings.ShuffleQuestions {
+	switch {
+	case len(sections) > 0:
+		if err := shuffleWithinSections(slots, sections, settings.ShuffleQuestions, shuffle); err != nil {
+			return nil, err
+		}
+	case settings.ShuffleQuestions:
 		if err := shuffleWithinPages(slots, shuffle); err != nil {
 			return nil, err
 		}

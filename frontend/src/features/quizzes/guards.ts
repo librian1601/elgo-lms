@@ -5,6 +5,8 @@ import type {
   AttemptList,
   AttemptQuestion,
   AttemptResponse,
+  AttemptSection,
+  AttemptSectionScore,
   AttemptStatus,
   AttemptSummary,
   ExamMode,
@@ -29,6 +31,8 @@ import type {
   QuizGradingMethod,
   QuizQuestion,
   QuizRandomCategory,
+  QuizSection,
+  QuizSectionList,
   QuizSlotType,
   RealtimeTicket,
   SavedResponse,
@@ -135,6 +139,11 @@ function isNumberArray(value: unknown): value is number[] {
 
 function optional(value: unknown, check: (item: unknown) => boolean): boolean {
   return value === undefined || check(value)
+}
+
+/** For fields the server always sends, null when there is no value. */
+function nullable(value: unknown, check: (item: unknown) => boolean): boolean {
+  return value === null || check(value)
 }
 
 const isString = (value: unknown): boolean => typeof value === 'string'
@@ -306,6 +315,31 @@ export function isQuestionList(value: unknown): value is QuestionList {
   )
 }
 
+function isAttemptSection(value: unknown): value is AttemptSection {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['title'] === 'string' &&
+    typeof value['position'] === 'number' &&
+    typeof value['max_score'] === 'number' &&
+    nullable(value['passing_score'], isNumber)
+  )
+}
+
+function isAttemptSectionScore(value: unknown): value is AttemptSectionScore {
+  return (
+    isRecord(value) &&
+    nullable(value['section_id'], isString) &&
+    typeof value['title'] === 'string' &&
+    typeof value['raw_points'] === 'number' &&
+    typeof value['raw_max_points'] === 'number' &&
+    typeof value['score'] === 'number' &&
+    typeof value['max_score'] === 'number' &&
+    nullable(value['passing_score'], isNumber) &&
+    nullable(value['passed'], isBoolean)
+  )
+}
+
 export function isAttemptSummary(value: unknown): value is AttemptSummary {
   return (
     isRecord(value) &&
@@ -319,6 +353,11 @@ export function isAttemptSummary(value: unknown): value is AttemptSummary {
     optional(value['deadline_at'], isString) &&
     optional(value['submitted_at'], isString) &&
     optional(value['score'], isNumber) &&
+    Array.isArray(value['sections']) &&
+    value['sections'].every(isAttemptSection) &&
+    Array.isArray(value['section_scores']) &&
+    value['section_scores'].every(isAttemptSectionScore) &&
+    nullable(value['passed'], isBoolean) &&
     optional(value['is_preview'], isBoolean)
   )
 }
@@ -341,7 +380,8 @@ function isQuizQuestion(value: unknown): value is QuizQuestion {
     typeof value['page_number'] !== 'number' ||
     typeof value['points'] !== 'number' ||
     typeof value['random_include_subcategories'] !== 'boolean' ||
-    !optional(value['available_count'], isNumber)
+    !optional(value['available_count'], isNumber) ||
+    !optional(value['section_id'], (id) => nullable(id, isString))
   ) {
     return false
   }
@@ -351,6 +391,26 @@ function isQuizQuestion(value: unknown): value is QuizQuestion {
     ? typeof value['question_id'] === 'string' && optional(value['question'], isQuestion)
     : typeof value['random_category_id'] === 'string' &&
         optional(value['random_category'], isQuizRandomCategory)
+}
+
+export function isQuizSection(value: unknown): value is QuizSection {
+  return (
+    isRecord(value) &&
+    typeof value['id'] === 'string' &&
+    typeof value['quiz_id'] === 'string' &&
+    typeof value['title'] === 'string' &&
+    typeof value['position'] === 'number' &&
+    nullable(value['max_score'], isNumber) &&
+    typeof value['effective_max_score'] === 'number' &&
+    nullable(value['passing_score'], isNumber) &&
+    typeof value['shuffle_questions'] === 'boolean' &&
+    typeof value['question_count'] === 'number' &&
+    typeof value['total_points'] === 'number'
+  )
+}
+
+export function isQuizSectionList(value: unknown): value is QuizSectionList {
+  return isRecord(value) && Array.isArray(value['items']) && value['items'].every(isQuizSection)
 }
 
 export function isQuizDetail(value: unknown): value is QuizDetail {
@@ -375,6 +435,8 @@ export function isQuizDetail(value: unknown): value is QuizDetail {
     typeof value['max_score'] === 'number' &&
     typeof value['question_count'] === 'number' &&
     typeof value['total_points'] === 'number' &&
+    Array.isArray(value['sections']) &&
+    value['sections'].every(isQuizSection) &&
     Array.isArray(value['my_attempts']) &&
     value['my_attempts'].every(isAttemptSummary) &&
     optional(value['questions'], (items) => Array.isArray(items) && items.every(isQuizQuestion)) &&
@@ -408,7 +470,9 @@ function isAttemptQuestion(value: unknown): value is AttemptQuestion {
     optional(value['options'], isOptionList) &&
     optional(value['guidance'], isString) &&
     optional(value['answer_key'], isQuestionPayload) &&
-    optional(value['page_number'], isNumber)
+    optional(value['page_number'], isNumber) &&
+    optional(value['section_id'], (id) => nullable(id, isString)) &&
+    optional(value['section_title'], isString)
   )
 }
 

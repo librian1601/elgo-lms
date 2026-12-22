@@ -7,14 +7,15 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { Pagination } from '../../courses/components/Pagination.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useQuestionCategoriesQuery, useQuestionsQuery } from '../hooks/useQuizQueries.ts'
-import type { QuizQuestion, QuizSlotInput } from '../types.ts'
+import type { QuizQuestion, QuizSection, QuizSlotInput } from '../types.ts'
 import { getQuestionKindLabel, MAX_POINTS, parsePoints } from '../utils/format.ts'
 import {
   flattenQuestionCategories,
   questionCategorySelectOptions,
 } from '../utils/questionCategories.ts'
-import { remainingInPool } from '../utils/quizSlots.ts'
+import { remainingInPool, suggestedPoints } from '../utils/quizSlots.ts'
 import { QuestionPreviewButton } from './QuestionPreviewButton.tsx'
+import { SectionSelect } from './SectionSelect.tsx'
 
 const MATCHING_PAGE_SIZE = 10
 const SHOW_ALL_LIMIT = 500
@@ -25,8 +26,11 @@ export interface RandomQuestionsDialogProps {
   readonly slots: readonly QuizQuestion[]
   /** How many more slots the quiz takes. */
   readonly room: number
+  /** The quiz's sub-tests, in order; without any, there is no target to choose. */
+  readonly sections: readonly QuizSection[]
+  readonly initialSectionId: string | null
   readonly errorByCode: Readonly<Record<string, string>>
-  readonly onAdd: (slots: readonly QuizSlotInput[]) => Promise<void>
+  readonly onAdd: (slots: readonly QuizSlotInput[], sectionId: string | null) => Promise<void>
   readonly onClose: () => void
 }
 
@@ -35,6 +39,8 @@ export function RandomQuestionsDialog({
   courseId,
   slots,
   room,
+  sections,
+  initialSectionId,
   errorByCode,
   onAdd,
   onClose,
@@ -45,7 +51,9 @@ export function RandomQuestionsDialog({
   const [chosen, setChosen] = useState('')
   const [includeSubcategories, setIncludeSubcategories] = useState(true)
   const [countText, setCountText] = useState('1')
-  const [pointsText, setPointsText] = useState('1')
+  // Null until typed: what the questions of the category are worth in the bank.
+  const [typedPoints, setTypedPoints] = useState<string | null>(null)
+  const [sectionId, setSectionId] = useState(initialSectionId)
   const [page, setPage] = useState(1)
   const [showAll, setShowAll] = useState(false)
   const [pending, setPending] = useState(false)
@@ -87,6 +95,7 @@ export function RandomQuestionsDialog({
   )
   const matchingItems = bank.data?.items ?? []
   const matchingTotal = bank.data?.total ?? 0
+  const pointsText = typedPoints ?? String(suggestedPoints(matchingItems))
   const available =
     bank.data === undefined
       ? null
@@ -120,6 +129,7 @@ export function RandomQuestionsDialog({
           random_include_subcategories: includeSubcategories,
           points,
         })),
+        sectionId,
       )
       onClose()
     } catch (cause: unknown) {
@@ -164,6 +174,9 @@ export function RandomQuestionsDialog({
         )}
 
         <div className="space-y-4">
+          {sections.length > 0 && (
+            <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} />
+          )}
           <Select
             label={t('quiz.random.category')}
             name="random_category_id"
@@ -208,7 +221,7 @@ export function RandomQuestionsDialog({
               inputMode="decimal"
               mono
               value={pointsText}
-              onChange={(event) => setPointsText(event.target.value)}
+              onChange={(event) => setTypedPoints(event.target.value)}
               error={fieldErrors['points']}
               hint={t('quiz.random.pointsHint')}
               autoComplete="off"

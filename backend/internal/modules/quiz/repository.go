@@ -199,25 +199,41 @@ func attemptFrom(row sqlcdb.GetAttemptRow) (Attempt, error) {
 	if err := json.Unmarshal(row.QuestionOrder, &attempt.Slots); err != nil {
 		return Attempt{}, fmt.Errorf("quiz: decode question order of attempt %s: %w", row.ID, err)
 	}
+	if err := json.Unmarshal(row.SectionSnapshot, &attempt.Sections); err != nil {
+		return Attempt{}, fmt.Errorf("quiz: decode sub-tests of attempt %s: %w", row.ID, err)
+	}
+	if err := json.Unmarshal(row.SectionScores, &attempt.SectionScores); err != nil {
+		return Attempt{}, fmt.Errorf("quiz: decode sub-test scores of attempt %s: %w", row.ID, err)
+	}
 	return attempt, nil
+}
+
+// jsonArray encodes a list for a column that only takes arrays: nil becomes [].
+func jsonArray[T any](list []T) ([]byte, error) {
+	if list == nil {
+		list = []T{}
+	}
+	return json.Marshal(list)
 }
 
 // attemptRow is the column set every attempt query returns.
 type attemptRow = struct {
-	ID            uuid.UUID  `json:"id"`
-	QuizID        uuid.UUID  `json:"quiz_id"`
-	UserID        uuid.UUID  `json:"user_id"`
-	AttemptNumber int32      `json:"attempt_number"`
-	Status        string     `json:"status"`
-	StartedAt     time.Time  `json:"started_at"`
-	DeadlineAt    *time.Time `json:"deadline_at"`
-	SubmittedAt   *time.Time `json:"submitted_at"`
-	QuestionOrder []byte     `json:"question_order"`
-	Score         *float64   `json:"score"`
-	MaxScore      float64    `json:"max_score"`
-	GradedAt      *time.Time `json:"graded_at"`
-	SubmitReason  string     `json:"submit_reason"`
-	IsPreview     bool       `json:"is_preview"`
+	ID              uuid.UUID  `json:"id"`
+	QuizID          uuid.UUID  `json:"quiz_id"`
+	UserID          uuid.UUID  `json:"user_id"`
+	AttemptNumber   int32      `json:"attempt_number"`
+	Status          string     `json:"status"`
+	StartedAt       time.Time  `json:"started_at"`
+	DeadlineAt      *time.Time `json:"deadline_at"`
+	SubmittedAt     *time.Time `json:"submitted_at"`
+	QuestionOrder   []byte     `json:"question_order"`
+	Score           *float64   `json:"score"`
+	MaxScore        float64    `json:"max_score"`
+	GradedAt        *time.Time `json:"graded_at"`
+	SubmitReason    string     `json:"submit_reason"`
+	IsPreview       bool       `json:"is_preview"`
+	SectionSnapshot []byte     `json:"section_snapshot"`
+	SectionScores   []byte     `json:"section_scores"`
 }
 
 // oneAttempt converts the result of a query for one attempt.
@@ -614,6 +630,7 @@ func (s queries) ListQuizQuestions(ctx context.Context, quizID uuid.UUID) ([]Qui
 			SlotType: row.SlotType, CategoryID: row.RandomCategoryID,
 			IncludeSubcategories: row.RandomIncludeSubcategories,
 			Position:             row.Position, PageNumber: row.PageNumber, Points: row.Points,
+			SectionID: row.SectionID,
 		}
 		if row.QuestionID != nil {
 			listed[i].QuestionID = *row.QuestionID
@@ -635,7 +652,7 @@ func (s queries) ReplaceQuizQuestions(ctx context.Context, quizID uuid.UUID, lis
 		QuizID: quizID, Ids: make([]uuid.UUID, n), QuestionIds: make([]uuid.UUID, n),
 		Positions: make([]int32, n), Points: make([]float64, n), PageNumbers: make([]int32, n),
 		SlotTypes: make([]string, n), RandomCategoryIds: make([]uuid.UUID, n),
-		RandomIncludeSubcategories: make([]bool, n),
+		RandomIncludeSubcategories: make([]bool, n), SectionIds: make([]uuid.UUID, n),
 	}
 	for i, entry := range listed {
 		id, err := uuid.NewV7()
@@ -653,6 +670,7 @@ func (s queries) ReplaceQuizQuestions(ctx context.Context, quizID uuid.UUID, lis
 			params.RandomCategoryIds[i] = *entry.CategoryID
 		}
 		params.RandomIncludeSubcategories[i] = entry.IncludeSubcategories
+		params.SectionIds[i] = valueOr(entry.SectionID, uuid.Nil)
 	}
 	return translate("ReplaceQuizQuestions", s.q.InsertQuizQuestions(ctx, params))
 }
@@ -660,6 +678,57 @@ func (s queries) ReplaceQuizQuestions(ctx context.Context, quizID uuid.UUID, lis
 func (s queries) RepaginateQuizQuestions(ctx context.Context, quizID uuid.UUID, perPage int32) error {
 	_, err := s.q.RepaginateQuizQuestions(ctx, sqlcdb.RepaginateQuizQuestionsParams{QuizID: quizID, PerPage: perPage})
 	return translate("RepaginateQuizQuestions", err)
+}
+
+func (s queries) SetQuizMaxScore(ctx context.Context, quizID uuid.UUID, maxScore float64) (Settings, error) {
+	row, err := s.q.SetQuizMaxScore(ctx, sqlcdb.SetQuizMaxScoreParams{ActivityID: quizID, MaxScore: maxScore})
+	return Settings(row), translate("SetQuizMaxScore", err)
+}
+
+// ---- sub-tests ----
+
+func (s queries) ListSections(ctx context.Context, quizID uuid.UUID) ([]Section, error) {
+	rows, err := s.q.ListQuizSections(ctx, quizID)
+	if err != nil {
+		return nil, translate("ListSections", err)
+	}
+	sections := make([]Section, len(rows))
+	for i, row := range rows {
+		sections[i] = Section(row)
+	}
+	return sections, nil
+}
+
+func (s queries) CreateSection(ctx context.Context, section Section) (Section, error) {
+	row, err := s.q.CreateQuizSection(ctx, sqlcdb.CreateQuizSectionParams{
+		ID: section.ID, QuizID: section.QuizID, Title: section.Title, Position: section.Position,
+		MaxScore: section.MaxScore, PassingScore: section.PassingScore, ShuffleQuestions: section.ShuffleQuestions,
+	})
+	return Section(row), translate("CreateSection", err)
+}
+
+func (s queries) UpdateSection(ctx context.Context, section Section) (Section, error) {
+	row, err := s.q.UpdateQuizSection(ctx, sqlcdb.UpdateQuizSectionParams{
+		ID: section.ID, QuizID: section.QuizID, Title: section.Title,
+		MaxScore: section.MaxScore, PassingScore: section.PassingScore, ShuffleQuestions: section.ShuffleQuestions,
+	})
+	return Section(row), translate("UpdateSection", err)
+}
+
+func (s queries) DeleteSection(ctx context.Context, quizID, sectionID uuid.UUID) error {
+	deleted, err := s.q.DeleteQuizSection(ctx, sqlcdb.DeleteQuizSectionParams{ID: sectionID, QuizID: quizID})
+	if err != nil {
+		return translate("DeleteSection", err)
+	}
+	if deleted == 0 {
+		return fmt.Errorf("quiz.DeleteSection: %w", apperr.ErrNotFound)
+	}
+	return nil
+}
+
+func (s queries) ReorderSections(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) error {
+	return translate("ReorderSections",
+		s.q.ReorderQuizSections(ctx, sqlcdb.ReorderQuizSectionsParams{QuizID: quizID, Ids: ids}))
 }
 
 func (s queries) QuizzesUsingQuestionCategories(ctx context.Context, categoryIDs []uuid.UUID) ([]uuid.UUID, error) {
@@ -723,10 +792,14 @@ func (s queries) CreateAttempt(ctx context.Context, attempt Attempt) (Attempt, e
 	if err != nil {
 		return Attempt{}, fmt.Errorf("quiz.CreateAttempt: %w", err)
 	}
+	snapshot, err := jsonArray(attempt.Sections)
+	if err != nil {
+		return Attempt{}, fmt.Errorf("quiz.CreateAttempt: %w", err)
+	}
 	row, err := s.q.CreateAttempt(ctx, sqlcdb.CreateAttemptParams{
 		ID: attempt.ID, QuizID: attempt.QuizID, UserID: attempt.UserID, AttemptNumber: attempt.Number,
 		StartedAt: attempt.StartedAt, DeadlineAt: attempt.DeadlineAt, QuestionOrder: order,
-		MaxScore: attempt.MaxScore, IsPreview: attempt.IsPreview,
+		MaxScore: attempt.MaxScore, IsPreview: attempt.IsPreview, SectionSnapshot: snapshot,
 	})
 	return oneAttempt("CreateAttempt", row, err)
 }
@@ -837,6 +910,31 @@ func (s queries) ListQuizAttempts(ctx context.Context, quizID uuid.UUID, filter 
 	return attempts, total, err
 }
 
+func (s queries) ListAttemptsForExport(ctx context.Context, quizID uuid.UUID, filter AttemptFilter) ([]Attempt, error) {
+	users := filter.UserIDs
+	if users == nil {
+		users = []uuid.UUID{}
+	}
+	rows, err := s.q.ListQuizAttemptsForExport(ctx, sqlcdb.ListQuizAttemptsForExportParams{
+		QuizID: quizID, Status: filter.Status, FilterUsers: filter.OnlyUsers, UserIds: users,
+	})
+	if err != nil {
+		return nil, translate("ListAttemptsForExport", err)
+	}
+	attempts := make([]Attempt, len(rows))
+	for i, row := range rows {
+		attempts[i] = Attempt{
+			ID: row.ID, QuizID: quizID, UserID: row.UserID, Number: row.AttemptNumber, Status: row.Status,
+			StartedAt: row.StartedAt, SubmittedAt: row.SubmittedAt, Score: row.Score, MaxScore: row.MaxScore,
+			GradedAt: row.GradedAt,
+		}
+		if err = json.Unmarshal(row.SectionScores, &attempts[i].SectionScores); err != nil {
+			return nil, fmt.Errorf("quiz: decode sub-test scores of attempt %s: %w", row.ID, err)
+		}
+	}
+	return attempts, nil
+}
+
 func (s queries) QuizAttemptStats(ctx context.Context, quizID uuid.UUID, scaleMax float64, filter AttemptFilter) (AttemptStats, error) {
 	users := filter.UserIDs
 	if users == nil {
@@ -872,18 +970,28 @@ func (s queries) AttemptTimers(ctx context.Context, ids []uuid.UUID) ([]Timer, e
 }
 
 // CloseAttempt ends an open attempt with the Status, SubmittedAt, Score,
-// GradedAt and SubmitReason of attempt. It is apperr.ErrNotFound if the attempt
-// is no longer open.
+// SectionScores, GradedAt and SubmitReason of attempt. It is apperr.ErrNotFound
+// if the attempt is no longer open.
 func (s queries) CloseAttempt(ctx context.Context, attempt Attempt) (Attempt, error) {
+	sections, err := jsonArray(attempt.SectionScores)
+	if err != nil {
+		return Attempt{}, fmt.Errorf("quiz.CloseAttempt: %w", err)
+	}
 	row, err := s.q.CloseAttempt(ctx, sqlcdb.CloseAttemptParams{
 		ID: attempt.ID, Status: attempt.Status, SubmittedAt: attempt.SubmittedAt,
-		Score: attempt.Score, GradedAt: attempt.GradedAt, SubmitReason: attempt.SubmitReason,
+		Score: attempt.Score, SectionScores: sections, GradedAt: attempt.GradedAt, SubmitReason: attempt.SubmitReason,
 	})
 	return oneAttempt("CloseAttempt", row, err)
 }
 
-func (s queries) GradeAttempt(ctx context.Context, id uuid.UUID, score float64, gradedAt time.Time) (Attempt, error) {
-	row, err := s.q.GradeAttempt(ctx, sqlcdb.GradeAttemptParams{ID: id, Score: score, GradedAt: gradedAt})
+func (s queries) GradeAttempt(ctx context.Context, id uuid.UUID, score float64, sections []SectionScore, gradedAt time.Time) (Attempt, error) {
+	encoded, err := jsonArray(sections)
+	if err != nil {
+		return Attempt{}, fmt.Errorf("quiz.GradeAttempt: %w", err)
+	}
+	row, err := s.q.GradeAttempt(ctx, sqlcdb.GradeAttemptParams{
+		ID: id, Score: score, SectionScores: encoded, GradedAt: gradedAt,
+	})
 	return oneAttempt("GradeAttempt", row, err)
 }
 

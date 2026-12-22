@@ -1,7 +1,17 @@
 import { Eye, Play, Plus, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Button, buttonClassName, cn } from '../../../components/ui/index.ts'
+import {
+  Button,
+  buttonClassName,
+  cn,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '../../../components/ui/index.ts'
 import type { StatusTone } from '../../../components/ui/index.ts'
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { useI18n } from '../../../core/i18n/index.ts'
@@ -14,6 +24,7 @@ import { forgetLocalAttempt } from '../offline/examDb.ts'
 import type { ExamMode, QuizDetail, QuizGradingMethod } from '../types.ts'
 import { attemptRoute, formatDuration, getResultsModeLabel } from '../utils/format.ts'
 import { hasRichTextContent } from '../utils/questionCategories.ts'
+import { orderedSections } from '../utils/quizSections.ts'
 import { quizTabRoute } from '../utils/routes.ts'
 import { QuizTakerPanel } from './QuizTakerPanel.tsx'
 import type { QuizWindow } from './QuizTakerPanel.tsx'
@@ -104,6 +115,53 @@ function QuizFacts({ quiz, status }: { readonly quiz: QuizDetail; readonly statu
         value={getResultsModeLabel(quiz.show_results_mode, locale)}
       />
     </dl>
+  )
+}
+
+/** The sub-tests the quiz is made of, and what each takes to pass. */
+function QuizSections({ quiz }: { readonly quiz: QuizDetail }) {
+  const { t, locale, formatNumber } = useI18n()
+  const sections = orderedSections(quiz.sections)
+  const thresholds = sections.some((section) => section.passing_score !== null)
+
+  return (
+    <section aria-labelledby="quiz-sections-heading" className="space-y-3">
+      <h2 id="quiz-sections-heading" className="font-display text-xl font-semibold text-foreground">
+        {t('quiz.sections.factTitle')}
+      </h2>
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableHeaderCell>{t('quiz.sections.colSection')}</TableHeaderCell>
+            <TableHeaderCell className="text-end">{t('quiz.sections.colQuestions')}</TableHeaderCell>
+            <TableHeaderCell className="text-end">{t('quiz.sections.colMaxScore')}</TableHeaderCell>
+            {thresholds && (
+              <TableHeaderCell className="text-end">{t('quiz.sections.colPassing')}</TableHeaderCell>
+            )}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {sections.map((section) => (
+            <TableRow key={section.id}>
+              <TableCell className="min-w-40 font-medium wrap-anywhere">{section.title}</TableCell>
+              <TableCell mono className="text-end">
+                {formatNumber(section.question_count)}
+              </TableCell>
+              <TableCell mono className="text-end">
+                {formatScore(section.effective_max_score, locale)}
+              </TableCell>
+              {thresholds && (
+                <TableCell mono className="text-end">
+                  {section.passing_score === null
+                    ? '–'
+                    : formatScore(section.passing_score, locale)}
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </section>
   )
 }
 
@@ -242,6 +300,7 @@ export function QuizOverviewTab({
   return (
     <div className="space-y-8">
       <QuizFacts quiz={quiz} status={status.label} />
+      {quiz.sections.length > 0 && <QuizSections quiz={quiz} />}
 
       <section aria-labelledby="instructions-heading" className="space-y-3">
         <h2 id="instructions-heading" className="font-display text-xl font-semibold text-foreground">

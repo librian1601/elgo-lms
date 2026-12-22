@@ -121,6 +121,8 @@ const (
 	UnlimitedAttempts = 0
 	// MaxQuestionsPerPage bounds a repagination; 0 puts every slot on page 1.
 	MaxQuestionsPerPage = 50
+	// MaxSections bounds the sub-tests of a quiz.
+	MaxSections = 50
 
 	// SocketRoute is where the live exam WebSocket is served.
 	SocketRoute = "/api/v1/ws/quiz-attempts/{attemptId}"
@@ -340,6 +342,54 @@ type QuizQuestion struct {
 	Position             int32
 	PageNumber           int32
 	Points               float64
+	// SectionID is the sub-test of the slot, nil outside of any.
+	SectionID *uuid.UUID
+}
+
+// Section is a sub-test of a quiz: a named group of slots that is scored on
+// its own.
+type Section struct {
+	ID       uuid.UUID
+	QuizID   uuid.UUID
+	Title    string
+	Position int32
+	// MaxScore rescales the points earned to it; nil keeps the points.
+	MaxScore *float64
+	// PassingScore is the least score that passes, nil for no threshold.
+	PassingScore     *float64
+	ShuffleQuestions bool
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+// SectionDetail is a Section with what its slots add up to.
+type SectionDetail struct {
+	Section
+	QuestionCount int
+	TotalPoints   float64
+}
+
+// EffectiveMaxScore is the most the sub-test can score: its MaxScore, or the
+// points of its slots.
+func (d SectionDetail) EffectiveMaxScore() float64 {
+	return valueOr(d.MaxScore, d.TotalPoints)
+}
+
+// NewSection is the input of CreateSection.
+type NewSection struct {
+	Title            string
+	MaxScore         *float64
+	PassingScore     *float64
+	ShuffleQuestions bool
+}
+
+// SectionChanges is the input of UpdateSection; unset fields are left
+// unchanged.
+type SectionChanges struct {
+	Title            *string
+	MaxScore         Optional[float64]
+	PassingScore     Optional[float64]
+	ShuffleQuestions *bool
 }
 
 // pool is the key of the question pool a random slot draws from.
@@ -377,6 +427,8 @@ type QuestionChoice struct {
 	Points *float64
 	// PageNumber defaults to the page of the entry before, or 1.
 	PageNumber *int32
+	// SectionID puts the slot in a sub-test of the quiz.
+	SectionID *uuid.UUID
 }
 
 // NewQuiz is the input of CreateQuiz; nil fields get their default.
@@ -425,6 +477,8 @@ type QuizDetail struct {
 	Quiz
 	QuestionCount int
 	TotalPoints   float64
+	// Sections are the sub-tests in order, empty for a quiz without any.
+	Sections []SectionDetail
 	// MyAttempts are the caller's own, oldest first, previews left out.
 	MyAttempts []Attempt
 	// Questions is set for holders of quiz:manage only.
@@ -445,11 +499,38 @@ type Slot struct {
 	Options    []string  `json:"options,omitempty"`
 	// PageNumber is absent from attempts made before pages: they show page 1.
 	PageNumber int32 `json:"page_number,omitempty"`
+	// SectionID is one of the Sections of the attempt, nil outside of any.
+	SectionID *uuid.UUID `json:"section_id,omitempty"`
 }
 
 // page is the page the slot is shown on.
 func (s Slot) page() int32 {
 	return max(s.PageNumber, 1)
+}
+
+// AttemptSection is a sub-test as it was fixed when an attempt started.
+type AttemptSection struct {
+	ID       uuid.UUID `json:"id"`
+	Title    string    `json:"title"`
+	Position int32     `json:"position"`
+	// MaxScore is nil when the sub-test keeps the points of its questions.
+	MaxScore     *float64 `json:"max_score"`
+	PassingScore *float64 `json:"passing_score"`
+}
+
+// SectionScore is what a sub-test of a graded attempt earned. The questions
+// outside every sub-test have one of their own, without SectionID and Title.
+type SectionScore struct {
+	SectionID    *uuid.UUID `json:"section_id"`
+	Title        string     `json:"title"`
+	RawPoints    float64    `json:"raw_points"`
+	RawMaxPoints float64    `json:"raw_max_points"`
+	// Score is on the scale of MaxScore.
+	Score        float64  `json:"score"`
+	MaxScore     float64  `json:"max_score"`
+	PassingScore *float64 `json:"passing_score"`
+	// Passed is nil without a PassingScore.
+	Passed *bool `json:"passed"`
 }
 
 // Attempt is one try of one student at a quiz.
@@ -463,6 +544,11 @@ type Attempt struct {
 	DeadlineAt  *time.Time
 	SubmittedAt *time.Time
 	Slots       []Slot
+	// Sections are the sub-tests that Slots belong to, in order.
+	Sections []AttemptSection
+	// SectionScores are set with Score when there are Sections, and add up to
+	// it.
+	SectionScores []SectionScore
 	// Score is on the scale of MaxScore, once the attempt is graded.
 	Score        *float64
 	MaxScore     float64
@@ -537,6 +623,9 @@ type AttemptQuestion struct {
 	AnswerKey *Payload
 	// PageNumber is the page the question is shown on, from 1.
 	PageNumber int32
+	// SectionID and SectionTitle name the question's sub-test, if any.
+	SectionID    *uuid.UUID
+	SectionTitle string
 }
 
 // Participant is what this module needs to know about a user.

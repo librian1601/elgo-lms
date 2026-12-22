@@ -278,13 +278,13 @@ func TestBuildSlots(t *testing.T) {
 	}
 	listed := []QuizQuestion{{QuestionID: q1, Points: 1}, {QuestionID: q2, Points: 2.5}, {QuestionID: q3, Points: 1}}
 
-	plain, err := buildSlots(listed, byID, Settings{}, reverse)
+	plain, err := buildSlots(listed, byID, Settings{}, nil, reverse)
 	if err != nil || len(plain) != 2 || plain[0].QuestionID != q1 || plain[1].Points != 2.5 ||
 		!slices.Equal(plain[0].Options, []string{"a", "b", "c"}) || plain[1].Options != nil {
 		t.Fatalf("slots = %+v, %v", plain, err)
 	}
 
-	shuffled, err := buildSlots(listed, byID, Settings{ShuffleQuestions: true, ShuffleOptions: true}, reverse)
+	shuffled, err := buildSlots(listed, byID, Settings{ShuffleQuestions: true, ShuffleOptions: true}, nil, reverse)
 	if err != nil || shuffled[0].QuestionID != q2 || shuffled[1].QuestionID != q1 ||
 		!slices.Equal(shuffled[1].Options, []string{"c", "b", "a"}) {
 		t.Fatalf("shuffled slots = %+v, %v", shuffled, err)

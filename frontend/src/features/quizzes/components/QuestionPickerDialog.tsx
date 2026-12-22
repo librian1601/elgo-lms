@@ -9,13 +9,14 @@ import { Pagination } from '../../courses/components/Pagination.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { isQuestionKind } from '../guards.ts'
 import { useQuestionCategoriesQuery, useQuestionsQuery } from '../hooks/useQuizQueries.ts'
-import type { Question, QuestionKind } from '../types.ts'
+import type { Question, QuestionKind, QuizSection } from '../types.ts'
 import { getQuestionKindLabel } from '../utils/format.ts'
 import {
   flattenQuestionCategories,
   questionCategorySelectOptions,
 } from '../utils/questionCategories.ts'
 import { QuestionPreviewButton } from './QuestionPreviewButton.tsx'
+import { SectionSelect } from './SectionSelect.tsx'
 
 const PAGE_SIZE = 10
 const SHOW_ALL_LIMIT = 500
@@ -42,7 +43,10 @@ export interface QuestionPickerDialogProps {
   readonly courseId: string
   /** Questions already in the quiz. */
   readonly included: ReadonlySet<string>
-  readonly onAdd: (questions: readonly Question[]) => void
+  /** The quiz's sub-tests, in order; without any, there is no target to choose. */
+  readonly sections: readonly QuizSection[]
+  readonly initialSectionId: string | null
+  readonly onAdd: (questions: readonly Question[], sectionId: string | null) => void
   readonly onClose: () => void
 }
 
@@ -50,6 +54,8 @@ export interface QuestionPickerDialogProps {
 export function QuestionPickerDialog({
   courseId,
   included,
+  sections,
+  initialSectionId,
   onAdd,
   onClose,
 }: QuestionPickerDialogProps) {
@@ -63,6 +69,7 @@ export function QuestionPickerDialog({
   const [page, setPage] = useState(1)
   const [showAll, setShowAll] = useState(false)
   const settledSearch = useSettled(search.trim())
+  const [sectionId, setSectionId] = useState(initialSectionId)
   // Kept in the order picked, whatever page each came from.
   const [picked, setPicked] = useState<ReadonlyMap<string, Question>>(new Map())
 
@@ -161,7 +168,7 @@ export function QuestionPickerDialog({
             variant="primary"
             disabled={picked.size === 0}
             onClick={() => {
-              onAdd([...picked.values()])
+              onAdd([...picked.values()], sectionId)
               onClose()
             }}
           >
@@ -173,6 +180,9 @@ export function QuestionPickerDialog({
       }
     >
       <div className="space-y-4">
+        {sections.length > 0 && (
+          <SectionSelect sections={sections} value={sectionId} onChange={setSectionId} />
+        )}
         <div role="search" className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_11rem]">
             <Input

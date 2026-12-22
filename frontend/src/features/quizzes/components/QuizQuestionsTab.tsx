@@ -1,106 +1,59 @@
-import {
-  ArrowDown,
-  ArrowUp,
-  Dices,
-  FilePlus2,
-  Info,
-  Library,
-  ListChecks,
-  Plus,
-  Rows3,
-  X,
-} from 'lucide-react'
+import { Dices, FilePlus2, Info, Library, ListChecks, Plus, Rows3 } from 'lucide-react'
 import { useState } from 'react'
-import type { KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
-import { Button, Checkbox, cn, DropdownMenu, Input } from '../../../components/ui/index.ts'
-import { SafeContent } from '../../../components/ui/SafeContent.tsx'
+import { Button, Checkbox, DropdownMenu, Input } from '../../../components/ui/index.ts'
+import type { DropdownMenuItem } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { formatScore } from '../../activities/utils/format.ts'
 import { ConfirmDialog } from '../../courses/components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
-import { useQuizMutations } from '../hooks/useQuizQueries.ts'
-import type { QuizDetail, QuizQuestion, QuizSlotInput } from '../types.ts'
-import { getQuestionKindLabel, MAX_POINTS, parsePoints } from '../utils/format.ts'
+import { useQuizMutations, useQuizSectionMutations } from '../hooks/useQuizQueries.ts'
+import type { QuizDetail, QuizSection, QuizSlotInput } from '../types.ts'
+import { parsePoints } from '../utils/format.ts'
+import {
+  groupSlotsBySection,
+  maxScoreSummary,
+  orderedSections,
+  shortSectionTitle,
+} from '../utils/quizSections.ts'
+import type { MaxScoreSummary } from '../utils/quizSections.ts'
 import {
   appendSlots,
   fixedSlotInput,
   groupByPage,
   MAX_QUIZ_SLOTS,
   moveSlot,
+  moveSlotsToSection,
   orderedSlots,
   removeSlots,
   toSlotInputs,
   totalPoints,
 } from '../utils/quizSlots.ts'
 import { newQuestionForQuizRoute } from '../utils/routes.ts'
-import { hasWeightedQuestion, weightsById } from '../utils/weightedOptions.ts'
-import { QuestionOptionsPreview } from './QuestionOptionsPreview.tsx'
+import { hasWeightedQuestion } from '../utils/weightedOptions.ts'
 import { QuestionPickerDialog } from './QuestionPickerDialog.tsx'
-import { QuestionPreviewButton } from './QuestionPreviewButton.tsx'
+import { QuizSectionBlock } from './QuizSectionBlock.tsx'
+import type { SectionActions } from './QuizSectionBlock.tsx'
+import { QuizSectionDialog } from './QuizSectionDialog.tsx'
+import { QuizSlotList } from './QuizSlotList.tsx'
+import type { SlotListContext } from './QuizSlotList.tsx'
 import { RandomQuestionsDialog } from './RandomQuestionsDialog.tsx'
 import { RepaginateDialog } from './RepaginateDialog.tsx'
 
+/** The server's limit on the sub-tests of one quiz. */
+const MAX_SECTIONS = 50
+
 type Open =
-  | { readonly kind: 'picker' }
-  | { readonly kind: 'random' }
+  | { readonly kind: 'picker'; readonly sectionId: string | null }
+  | { readonly kind: 'random'; readonly sectionId: string | null }
   | { readonly kind: 'repaginate' }
   | { readonly kind: 'remove'; readonly indexes: ReadonlySet<number> }
-
-/** Points typed in place, saved on Enter or when the field loses focus. */
-function PointsField({
-  value,
-  label,
-  disabled,
-  onCommit,
-}: {
-  readonly value: number
-  readonly label: string
-  readonly disabled: boolean
-  readonly onCommit: (points: number) => void
-}) {
-  const { locale } = useI18n()
-  const [text, setText] = useState(String(value))
-  const [bad, setBad] = useState(false)
-
-  const commit = () => {
-    const points = parsePoints(text)
-    if (points === null) {
-      setBad(true)
-      return
-    }
-    setBad(false)
-    if (points !== value) {
-      onCommit(points)
-    }
-  }
-
-  return (
-    <Input
-      aria-label={label}
-      inputMode="decimal"
-      mono
-      value={text}
-      disabled={disabled}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={commit}
-      onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-        if (event.key === 'Enter') {
-          event.preventDefault()
-          commit()
-        } else if (event.key === 'Escape') {
-          setText(String(value))
-          setBad(false)
-        }
-      }}
-      error={bad ? `${formatScore(0.01, locale)}–${formatScore(MAX_POINTS, locale)}` : undefined}
-      autoComplete="off"
-    />
-  )
-}
+  /** Null adds a sub-test. */
+  | { readonly kind: 'section'; readonly section: QuizSection | null }
+  | { readonly kind: 'removeSection'; readonly section: QuizSection }
 
 /** The quiz's maximum score, edited in place beside the points the questions add up to. */
 function MaxScoreField({ quiz, courseId }: { readonly quiz: QuizDetail; readonly courseId: string }) {
@@ -152,44 +105,21 @@ function MaxScoreField({ quiz, courseId }: { readonly quiz: QuizDetail; readonly
   )
 }
 
-function SlotSummary({ slot }: { readonly slot: QuizQuestion }) {
-  const { t, locale, formatNumber } = useI18n()
-  if (slot.slot_type === 'random') {
-    const name = slot.random_category?.name ?? t('quiz.questionsTab.unknownCategory')
-    return (
-      <div className="min-w-0 space-y-1">
-        <p className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <Dices className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-          <span className="wrap-anywhere">{t('quiz.questionsTab.randomSlot', { category: name })}</span>
-        </p>
-        <p className="text-xs text-text-muted tabular-nums">
-          {slot.random_include_subcategories
-            ? t('quiz.questionsTab.randomWithSubcategories')
-            : t('quiz.questionsTab.randomCategoryOnly')}
-          {slot.available_count !== undefined &&
-            ` · ${t('quiz.random.available', { count: formatNumber(slot.available_count) })}`}
-        </p>
-      </div>
-    )
-  }
-  if (slot.question === undefined) {
-    return <p className="text-sm text-text-muted">{t('quiz.questionsTab.questionMissing')}</p>
-  }
+/** What the maximum score adds up from: "TWK 150 + TIU 175 + TKP 225 = 550". */
+function MaxScoreTotal({ summary }: { readonly summary: MaxScoreSummary }) {
+  const { t, locale } = useI18n()
+  const total = formatScore(summary.total, locale)
+  const terms = summary.terms.map(
+    (term) =>
+      `${term.sectionId === null ? t('quiz.sections.outsideShort') : shortSectionTitle(term.title)} ${formatScore(term.max, locale)}`,
+  )
   return (
     <div className="min-w-0 space-y-1">
-      <SafeContent
-        content={slot.question.prompt}
-        format="markdown"
-        className="line-clamp-2 text-sm [&_img]:max-h-16"
-      />
-      <p className="text-xs text-text-muted">{getQuestionKindLabel(slot.question.kind, locale)}</p>
-      {slot.question.kind === 'weighted_mcq' && slot.question.payload.options !== undefined && (
-        <QuestionOptionsPreview
-          options={slot.question.payload.options}
-          weights={weightsById(slot.question.payload.options)}
-          className="mt-1"
-        />
-      )}
+      <p className="text-sm font-medium text-foreground">{t('quiz.sections.totalMax')}</p>
+      <p className="font-mono text-sm wrap-anywhere text-text-muted tabular-nums">
+        {terms.length > 1 && `${terms.join(' + ')} = `}
+        <span className="font-semibold text-foreground">{total}</span>
+      </p>
     </div>
   )
 }
@@ -199,12 +129,13 @@ export interface QuizQuestionsTabProps {
   readonly courseId: string
 }
 
-/** The quiz's questions by page: add, order, weigh, paginate and remove them. */
+/** The quiz's questions by page or sub-test: add, order, weigh, paginate and remove them. */
 export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
   const { t, locale, formatNumber } = useI18n()
   const navigate = useNavigate()
   const returnTo = useReturnToState()
   const { setQuestions, repaginate, update } = useQuizMutations(quiz.id, courseId)
+  const sectionMutations = useQuizSectionMutations(quiz.id, courseId)
   const [open, setOpen] = useState<Open | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
@@ -213,36 +144,63 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
 
   const slots = orderedSlots(quiz.questions ?? [])
   const inputs = toSlotInputs(slots)
+  const sections = orderedSections(quiz.sections)
+  const sectioned = sections.length > 0
+  const sectionOrder = sections.map((section) => section.id)
   const locked = quiz.questions_locked === true
-  const busy = setQuestions.isPending || repaginate.isPending
+  const busy =
+    setQuestions.isPending ||
+    repaginate.isPending ||
+    sectionMutations.reorder.isPending ||
+    sectionMutations.remove.isPending
   const total = totalPoints(slots)
   const room = MAX_QUIZ_SLOTS - slots.length
-  const groups = groupByPage(slots, (slot) => slot.page_number)
+  const pages = groupByPage(slots, (slot) => slot.page_number)
 
   const errorByCode: Readonly<Record<string, string>> = {
     quiz_has_attempts: t('quiz.editor.lockedMessage'),
     question_removed: t('quiz.editor.questionRemoved'),
     random_questions_insufficient: t('quiz.questionsTab.errRandomShortage'),
   }
-  const errorMessage = (cause: unknown) =>
-    toFormError(cause, { 403: t('quiz.settings.forbidden') }, errorByCode, locale).message
+  const errorMessage = (cause: unknown) => {
+    const failure = toFormError(cause, { 403: t('quiz.settings.forbidden') }, errorByCode, locale)
+    // The points of the sub-tests may add up to more than a quiz can score.
+    return failure.fields['max_score'] ?? failure.message
+  }
 
-  /** Saves a whole new list; the rows show the server's answer. */
-  const save = async (next: readonly QuizSlotInput[], done: string) => {
+  /** Runs a change and says how it went; a failure is left to the caller. */
+  const run = async (change: () => Promise<unknown>, done: string) => {
     setError(null)
     setNotice(null)
-    await setQuestions.mutateAsync({ questions: [...next] })
+    await change()
     setSelected(new Set())
     setNotice(done)
   }
 
   /** For changes made in a row, which have no dialog to show a failure. */
-  const saveInline = async (next: readonly QuizSlotInput[], done: string) => {
+  const runInline = async (change: () => Promise<unknown>, done: string) => {
     try {
-      await save(next, done)
+      await run(change, done)
     } catch (cause: unknown) {
       setError(errorMessage(cause))
     }
+  }
+
+  /** Saves a whole new list; the rows show the server's answer. */
+  const save = (next: readonly QuizSlotInput[], done: string) =>
+    run(() => setQuestions.mutateAsync({ questions: [...next] }), done)
+  const saveInline = (next: readonly QuizSlotInput[], done: string) =>
+    runInline(() => setQuestions.mutateAsync({ questions: [...next] }), done)
+
+  const moveToSection = (indexes: ReadonlySet<number>, sectionId: string | null) => {
+    const title = sections.find((section) => section.id === sectionId)?.title
+    const count = formatNumber(indexes.size)
+    void saveInline(
+      moveSlotsToSection(inputs, indexes, { sectionId, order: sectionOrder }),
+      title === undefined
+        ? t('quiz.sections.movedOutside', { count })
+        : t('quiz.sections.movedCount', { count, title }),
+    )
   }
 
   const toggle = (index: number) => {
@@ -257,27 +215,67 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
     })
   }
 
-  const addItems = [
+  const context: SlotListContext = {
+    courseId,
+    slots,
+    sections,
+    locked,
+    busy,
+    selected: selecting ? selected : null,
+    actions: {
+      setPoints: (index, points) =>
+        void saveInline(
+          inputs.map((input, at) => (at === index ? { ...input, points } : input)),
+          t('quiz.editor.savedNotice'),
+        ),
+      move: (index, step) =>
+        void saveInline(moveSlot(inputs, index, step), t('quiz.editor.savedNotice')),
+      moveToSection: (index, sectionId) => moveToSection(new Set([index]), sectionId),
+      remove: (index) => setOpen({ kind: 'remove', indexes: new Set([index]) }),
+      toggle,
+    },
+  }
+
+  const sectionActions: SectionActions = {
+    move: (section, step) => {
+      const order = [...sectionOrder]
+      const from = order.indexOf(section.id)
+      order.splice(from, 1)
+      order.splice(from + step, 0, section.id)
+      void runInline(
+        () => sectionMutations.reorder.mutateAsync(order),
+        t('quiz.sections.reordered'),
+      )
+    },
+    edit: (section) => setOpen({ kind: 'section', section }),
+    remove: (section) => setOpen({ kind: 'removeSection', section }),
+  }
+
+  /** The ways to add questions: into a sub-test, or outside any for null. */
+  const addItemsFor = (sectionId: string | null): readonly DropdownMenuItem[] => [
     {
       id: 'new',
       label: t('quiz.questionsTab.addNew'),
       hint: t('quiz.questionsTab.addNewHint'),
       icon: <FilePlus2 className="h-4 w-4" />,
-      onSelect: () => void navigate(newQuestionForQuizRoute(courseId, quiz.id), { state: returnTo }),
+      onSelect: () =>
+        void navigate(newQuestionForQuizRoute(courseId, quiz.id, sectionId ?? undefined), {
+          state: returnTo,
+        }),
     },
     {
       id: 'bank',
       label: t('quiz.questionsTab.addFromBank'),
       hint: t('quiz.questionsTab.addFromBankHint'),
       icon: <Library className="h-4 w-4" />,
-      onSelect: () => setOpen({ kind: 'picker' }),
+      onSelect: () => setOpen({ kind: 'picker', sectionId }),
     },
     {
       id: 'random',
       label: t('quiz.questionsTab.addRandom'),
       hint: t('quiz.questionsTab.addRandomHint'),
       icon: <Dices className="h-4 w-4" />,
-      onSelect: () => setOpen({ kind: 'random' }),
+      onSelect: () => setOpen({ kind: 'random', sectionId }),
     },
   ]
 
@@ -288,14 +286,20 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
       </h2>
 
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-border bg-surface p-4 shadow-card">
-        <div className="flex flex-wrap items-end gap-4">
-          <MaxScoreField key={quiz.max_score} quiz={quiz} courseId={courseId} />
-          <p className="pb-2 text-sm text-text-muted tabular-nums">
-            {t('quiz.questionsTab.totals', {
-              count: formatNumber(slots.length),
-              points: formatScore(total, locale),
-            })}
-          </p>
+        <div className="flex min-w-0 flex-wrap items-end gap-4">
+          {sectioned ? (
+            <MaxScoreTotal summary={maxScoreSummary(sections, slots)} />
+          ) : (
+            <>
+              <MaxScoreField key={quiz.max_score} quiz={quiz} courseId={courseId} />
+              <p className="pb-2 text-sm text-text-muted tabular-nums">
+                {t('quiz.questionsTab.totals', {
+                  count: formatNumber(slots.length),
+                  points: formatScore(total, locale),
+                })}
+              </p>
+            </>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="pe-2">
@@ -331,17 +335,28 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
             <ListChecks className="h-4 w-4" aria-hidden="true" />
             <span>{t('quiz.questionsTab.selectMany')}</span>
           </Button>
-          <DropdownMenu
-            variant="primary"
-            disabled={locked || busy || room <= 0}
-            label={
-              <>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{t('quiz.questionsTab.add')}</span>
-              </>
-            }
-            items={addItems}
-          />
+          <Button
+            variant={sectioned ? 'primary' : 'secondary'}
+            disabled={locked || busy || sections.length >= MAX_SECTIONS}
+            onClick={() => setOpen({ kind: 'section', section: null })}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('quiz.sections.add')}</span>
+          </Button>
+          {/* With sub-tests, questions are added right into one of them. */}
+          {!sectioned && (
+            <DropdownMenu
+              variant="primary"
+              disabled={locked || busy || room <= 0}
+              label={
+                <>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>{t('quiz.questionsTab.add')}</span>
+                </>
+              }
+              items={addItemsFor(null)}
+            />
+          )}
         </div>
       </div>
 
@@ -382,6 +397,24 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
             <Button variant="ghost" onClick={() => setSelecting(false)}>
               {t('common.cancel')}
             </Button>
+            {sectioned && (
+              <DropdownMenu
+                disabled={selected.size === 0 || busy}
+                label={t('quiz.sections.moveSelected')}
+                items={[
+                  ...sections.map((section) => ({
+                    id: section.id,
+                    label: section.title,
+                    onSelect: () => moveToSection(selected, section.id),
+                  })),
+                  {
+                    id: 'outside',
+                    label: t('quiz.sections.outside'),
+                    onSelect: () => moveToSection(selected, null),
+                  },
+                ]}
+              />
+            )}
             <Button
               variant="danger"
               disabled={selected.size === 0 || busy}
@@ -393,13 +426,28 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
         </div>
       )}
 
-      {slots.length === 0 ? (
+      {sectioned ? (
+        <div className="space-y-6">
+          {groupSlotsBySection(slots, sections).map((block, at) => (
+            <QuizSectionBlock
+              key={block.section?.id ?? 'outside'}
+              block={block}
+              at={at}
+              context={context}
+              actions={sectionActions}
+              addItems={addItemsFor(block.section?.id ?? null)}
+              canAdd={room > 0}
+              showPages={pages.length > 1}
+            />
+          ))}
+        </div>
+      ) : slots.length === 0 ? (
         <p className="rounded-md border border-dashed border-border bg-surface py-10 text-center text-sm text-text-muted">
           {t('quiz.questionsTab.empty')}
         </p>
       ) : (
         <div className="space-y-6">
-          {groups.map((group) => (
+          {pages.map((group) => (
             <section
               key={group.page}
               aria-labelledby={`quiz-page-${group.page}`}
@@ -416,94 +464,7 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
                   {t('quiz.questionsTab.pageCount', { count: formatNumber(group.items.length) })}
                 </span>
               </header>
-              <ol className="divide-y divide-border">
-                {group.items.map(({ item: slot, index }) => {
-                  const number = index + 1
-                  return (
-                    <li
-                      key={`${slot.position}-${slot.question_id ?? slot.random_category_id ?? ''}`}
-                      className={cn(
-                        'grid items-start gap-3 px-5 py-4',
-                        selecting
-                          ? 'sm:grid-cols-[1rem_2rem_minmax(0,1fr)_6.5rem_auto]'
-                          : 'sm:grid-cols-[2rem_minmax(0,1fr)_6.5rem_auto]',
-                      )}
-                    >
-                      {selecting && (
-                        <input
-                          type="checkbox"
-                          aria-label={t('quiz.questionsTab.selectAria', { number })}
-                          checked={selected.has(index)}
-                          onChange={() => toggle(index)}
-                          className="mt-1 h-4 w-4 cursor-pointer accent-primary"
-                        />
-                      )}
-                      <span className="pt-0.5 font-mono text-sm text-text-muted tabular-nums">
-                        {number}.
-                      </span>
-                      <SlotSummary slot={slot} />
-                      <PointsField
-                        key={slot.points}
-                        value={slot.points}
-                        label={t('quiz.editor.pointsAria', { number })}
-                        disabled={locked || busy}
-                        onCommit={(points) =>
-                          void saveInline(
-                            inputs.map((input, at) => (at === index ? { ...input, points } : input)),
-                            t('quiz.editor.savedNotice'),
-                          )
-                        }
-                      />
-                      <div className="flex gap-1">
-                        {slot.slot_type === 'fixed' && slot.question_id !== undefined && (
-                          <QuestionPreviewButton
-                            courseId={courseId}
-                            questionId={slot.question_id}
-                          />
-                        )}
-                        {!locked && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={t('quiz.editor.moveUpAria', { number })}
-                              title={t('quiz.editor.moveUp')}
-                              disabled={index === 0 || busy}
-                              onClick={() =>
-                                void saveInline(moveSlot(inputs, index, -1), t('quiz.editor.savedNotice'))
-                              }
-                            >
-                              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={t('quiz.editor.moveDownAria', { number })}
-                              title={t('quiz.editor.moveDown')}
-                              disabled={index === slots.length - 1 || busy}
-                              onClick={() =>
-                                void saveInline(moveSlot(inputs, index, 1), t('quiz.editor.savedNotice'))
-                              }
-                            >
-                              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                            </Button>
-                            <Button
-                              variant="ghost-danger"
-                              size="sm"
-                              aria-label={t('quiz.editor.removeAria', { number })}
-                              title={t('quiz.editor.remove')}
-                              disabled={busy}
-                              onClick={() => setOpen({ kind: 'remove', indexes: new Set([index]) })}
-                            >
-                              <X className="h-3.5 w-3.5" aria-hidden="true" />
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ol>
+              <QuizSlotList items={group.items} context={context} />
             </section>
           ))}
         </div>
@@ -513,13 +474,16 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
         <QuestionPickerDialog
           courseId={courseId}
           included={new Set(slots.flatMap((slot) => (slot.question_id !== undefined ? [slot.question_id] : [])))}
-          onAdd={(picked) =>
+          sections={sections}
+          initialSectionId={open.sectionId}
+          onAdd={(picked, sectionId) =>
             void saveInline(
               appendSlots(
                 inputs,
                 picked
                   .slice(0, room)
                   .map((question) => fixedSlotInput(question.id, question.default_points)),
+                { sectionId, order: sectionOrder },
               ),
               t('quiz.questionsTab.addedCount', { count: formatNumber(Math.min(picked.length, room)) }),
             )
@@ -532,10 +496,12 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
           courseId={courseId}
           slots={slots}
           room={room}
+          sections={sections}
+          initialSectionId={open.sectionId}
           errorByCode={errorByCode}
-          onAdd={(added) =>
+          onAdd={(added, sectionId) =>
             save(
-              appendSlots(inputs, added),
+              appendSlots(inputs, added, { sectionId, order: sectionOrder }),
               t('quiz.questionsTab.addedCount', { count: formatNumber(added.length) }),
             )
           }
@@ -546,12 +512,9 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
         <RepaginateDialog
           slotCount={slots.length}
           errorByCode={errorByCode}
-          onConfirm={async (perPage) => {
-            setError(null)
-            setNotice(null)
-            await repaginate.mutateAsync(perPage)
-            setNotice(t('quiz.repaginate.done'))
-          }}
+          onConfirm={(perPage) =>
+            run(() => repaginate.mutateAsync(perPage), t('quiz.repaginate.done'))
+          }
           onClose={() => setOpen(null)}
         />
       )}
@@ -573,6 +536,50 @@ export function QuizQuestionsTab({ quiz, courseId }: QuizQuestionsTabProps) {
           onClose={() => setOpen(null)}
         >
           <p>{t('quiz.questionsTab.removeBody')}</p>
+        </ConfirmDialog>
+      )}
+      {open?.kind === 'section' && (
+        <QuizSectionDialog
+          section={open.section}
+          errorByCode={errorByCode}
+          onSave={(body) => {
+            const { section } = open
+            const { title } = body
+            return section === null
+              ? run(
+                  () => sectionMutations.create.mutateAsync(body),
+                  t('quiz.sections.created', { title }),
+                )
+              : run(
+                  () => sectionMutations.update.mutateAsync({ sectionId: section.id, body }),
+                  t('quiz.sections.updated', { title }),
+                )
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open?.kind === 'removeSection' && (
+        <ConfirmDialog
+          title={t('quiz.sections.deleteTitle', { title: open.section.title })}
+          confirmLabel={t('quiz.sections.deleteSubmit')}
+          pendingLabel={t('common.deleting')}
+          errorByStatus={{ 403: t('quiz.settings.forbidden') }}
+          errorByCode={errorByCode}
+          onConfirm={() =>
+            run(
+              () => sectionMutations.remove.mutateAsync(open.section.id),
+              t('quiz.sections.deleted', { title: open.section.title }),
+            )
+          }
+          onClose={() => setOpen(null)}
+        >
+          <p>
+            {open.section.question_count > 0
+              ? t('quiz.sections.deleteBody', {
+                  count: formatNumber(open.section.question_count),
+                })
+              : t('quiz.sections.deleteBodyEmpty')}
+          </p>
         </ConfirmDialog>
       )}
     </section>

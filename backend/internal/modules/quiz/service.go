@@ -66,6 +66,17 @@ type Querier interface {
 	// RepaginateQuizQuestions puts perPage slots on each page, or all on page 1
 	// for 0.
 	RepaginateQuizQuestions(ctx context.Context, quizID uuid.UUID, perPage int32) error
+	// SetQuizMaxScore changes the maximum score only, see syncMaxScore.
+	SetQuizMaxScore(ctx context.Context, quizID uuid.UUID, maxScore float64) (Settings, error)
+	// ListSections lists the sub-tests of a quiz in order.
+	ListSections(ctx context.Context, quizID uuid.UUID) ([]Section, error)
+	CreateSection(ctx context.Context, section Section) (Section, error)
+	UpdateSection(ctx context.Context, section Section) (Section, error)
+	// DeleteSection leaves the slots of the sub-test outside of any. It is
+	// apperr.ErrNotFound for a sub-test of another quiz.
+	DeleteSection(ctx context.Context, quizID, sectionID uuid.UUID) error
+	// ReorderSections numbers the sub-tests in the order of ids.
+	ReorderSections(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) error
 	// QuizHasAttempts counts real attempts only, not previews.
 	QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error)
 	// QuizzesUsingQuestionCategories lists live and deleted quizzes with a
@@ -103,20 +114,23 @@ type Querier interface {
 	// OpenAttemptIDs lists the open attempts of the quiz among ids, or all of
 	// them for empty ids.
 	OpenAttemptIDs(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
-	// ListUserAttempts, ListQuizAttempts, QuizAttemptStats, ListAllQuizAttempts,
-	// ListGradedUserAttempts, ListGradedQuizAttempts and OpenAttemptIDs leave
-	// previews out.
+	// ListUserAttempts, ListQuizAttempts, ListAttemptsForExport,
+	// QuizAttemptStats, ListAllQuizAttempts, ListGradedUserAttempts,
+	// ListGradedQuizAttempts and OpenAttemptIDs leave previews out.
 	ListUserAttempts(ctx context.Context, quizID, userID uuid.UUID) ([]Attempt, error)
 	ListGradedUserAttempts(ctx context.Context, quizID, userID uuid.UUID) ([]GradedAttempt, error)
 	ListGradedQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]GradedAttempt, error)
 	ListQuizAttempts(ctx context.Context, quizID uuid.UUID, filter AttemptFilter, page Page) ([]Attempt, int64, error)
+	// ListAttemptsForExport lists every attempt of the filter, oldest first,
+	// without its Slots, Sections and deadline.
+	ListAttemptsForExport(ctx context.Context, quizID uuid.UUID, filter AttemptFilter) ([]Attempt, error)
 	QuizAttemptStats(ctx context.Context, quizID uuid.UUID, scaleMax float64, filter AttemptFilter) (AttemptStats, error)
 	ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]Attempt, error)
 	ListAttemptResponseStats(ctx context.Context, attemptIDs []uuid.UUID) (map[uuid.UUID]AttemptResponseStat, error)
 	AttemptTimers(ctx context.Context, ids []uuid.UUID) ([]Timer, error)
 	CloseAttempt(ctx context.Context, attempt Attempt) (Attempt, error)
 	ExtendAttemptDeadline(ctx context.Context, id uuid.UUID, deadlineAt time.Time) (Attempt, error)
-	GradeAttempt(ctx context.Context, id uuid.UUID, score float64, gradedAt time.Time) (Attempt, error)
+	GradeAttempt(ctx context.Context, id uuid.UUID, score float64, sections []SectionScore, gradedAt time.Time) (Attempt, error)
 	CreateProctorAction(ctx context.Context, action ProctorAction) (ProctorAction, error)
 	ListProctorActionsByQuiz(ctx context.Context, quizID uuid.UUID, limit int32) ([]ProctorAction, error)
 
@@ -610,6 +624,11 @@ func (s *Service) detail(ctx context.Context, userID uuid.UUID, found Quiz) (Qui
 		detail.TotalPoints += entry.Points
 	}
 	detail.TotalPoints = round2(detail.TotalPoints)
+	sections, err := s.store.ListSections(ctx, found.Activity.ID)
+	if err != nil {
+		return QuizDetail{}, err
+	}
+	detail.Sections = sectionDetails(sections, listed)
 
 	if detail.MyAttempts, err = s.store.ListUserAttempts(ctx, found.Activity.ID, userID); err != nil {
 		return QuizDetail{}, err
@@ -621,7 +640,7 @@ func (s *Service) detail(ctx context.Context, userID uuid.UUID, found Quiz) (Qui
 	now := s.clock()
 	for i, attempt := range detail.MyAttempts {
 		if !staff && !resultsVisible(found.Settings.ShowResultsMode, found.Settings.CloseAt, attempt.Status, now) {
-			detail.MyAttempts[i].Score = nil
+			detail.MyAttempts[i].Score, detail.MyAttempts[i].SectionScores = nil, nil
 		}
 	}
 
@@ -689,7 +708,8 @@ func (s *Service) authorDetail(ctx context.Context, userID uuid.UUID, found Quiz
 }
 
 // UpdateQuiz changes a quiz. Running attempts keep the deadline, points and
-// maximum score they started with.
+// maximum score they started with. The maximum score of a quiz with sub-tests
+// does not change here.
 func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, changes QuizChanges) (QuizDetail, error) {
 	current, err := s.privileged(ctx, actorID, quizID, CapManage)
 	if err != nil {
@@ -723,7 +743,16 @@ func (s *Service) UpdateQuiz(ctx context.Context, actorID, quizID uuid.UUID, cha
 		apply(&settings.ShuffleQuestions, changes.ShuffleQuestions)
 		apply(&settings.ShuffleOptions, changes.ShuffleOptions)
 		apply(&settings.ShowResultsMode, changes.ShowResultsMode)
-		apply(&settings.MaxScore, changes.MaxScore)
+		if changes.MaxScore != nil {
+			sections, listErr := q.ListSections(ctx, quizID)
+			if listErr != nil {
+				return listErr
+			}
+			// With sub-tests the maximum is their sum, see syncMaxScore.
+			if len(sections) == 0 {
+				settings.MaxScore = *changes.MaxScore
+			}
+		}
 		if changes.TimeLimitSeconds.Set {
 			settings.TimeLimitSeconds = changes.TimeLimitSeconds.Value
 		}
@@ -811,6 +840,7 @@ func (s *Service) reaggregateQuizGrades(ctx context.Context, updated Quiz, actor
 // must hold enough questions for the random slots besides the fixed ones. The
 // quiz must not have real attempts yet, which are graded against the list they
 // started with; previews are removed instead, as the list they showed is gone.
+// The slots of a quiz with sub-tests are stored sub-test by sub-test.
 func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUID, choices []QuestionChoice) (QuizDetail, error) {
 	choices, err := normalizeChoices(choices)
 	if err != nil {
@@ -822,7 +852,12 @@ func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUI
 	}
 
 	err = s.store.InTx(ctx, func(q Querier) error {
-		if txErr := lockForEdit(ctx, q, quizID); txErr != nil {
+		settings, txErr := lockForEdit(ctx, q, quizID)
+		if txErr != nil {
+			return txErr
+		}
+		sections, txErr := q.ListSections(ctx, quizID)
+		if txErr != nil {
 			return txErr
 		}
 		ids := make([]uuid.UUID, 0, len(choices))
@@ -843,7 +878,10 @@ func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUI
 		for i, choice := range choices {
 			entry := QuizQuestion{
 				SlotType: choice.SlotType, Position: int32(i), // #nosec G115 -- at most maxQuizQuestions
-				PageNumber: *choice.PageNumber,
+				PageNumber: *choice.PageNumber, SectionID: choice.SectionID,
+			}
+			if choice.SectionID != nil && indexOfSection(sections, *choice.SectionID) < 0 {
+				return apperr.Invalid("section_id", "sub-test "+choice.SectionID.String()+" is not one of this quiz")
 			}
 			if choice.SlotType == SlotRandom {
 				entry.CategoryID, entry.IncludeSubcategories = choice.CategoryID, choice.IncludeSubcategories
@@ -861,7 +899,10 @@ func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUI
 		if txErr = checkRandomSlots(ctx, q, found.Activity.CourseID, listed); txErr != nil {
 			return txErr
 		}
-		if txErr = q.ReplaceQuizQuestions(ctx, quizID, listed); txErr != nil {
+		if txErr = q.ReplaceQuizQuestions(ctx, quizID, groupBySection(listed, sections)); txErr != nil {
+			return txErr
+		}
+		if found.Settings, _, txErr = syncMaxScore(ctx, q, settings); txErr != nil {
 			return txErr
 		}
 		return q.DeleteQuizPreviewAttempts(ctx, quizID)
@@ -889,7 +930,7 @@ func (s *Service) RepaginateQuiz(ctx context.Context, actorID, quizID uuid.UUID,
 		return QuizDetail{}, fmt.Errorf("quiz.RepaginateQuiz: %w", err)
 	}
 	err = s.store.InTx(ctx, func(q Querier) error {
-		if txErr := lockForEdit(ctx, q, quizID); txErr != nil {
+		if _, txErr := lockForEdit(ctx, q, quizID); txErr != nil {
 			return txErr
 		}
 		if txErr := q.RepaginateQuizQuestions(ctx, quizID, int32(perPage)); txErr != nil { // #nosec G115 -- range checked above
@@ -907,19 +948,21 @@ func (s *Service) RepaginateQuiz(ctx context.Context, actorID, quizID uuid.UUID,
 	return detail, nil
 }
 
-// lockForEdit locks a quiz to change its slots, which real attempts forbid.
-func lockForEdit(ctx context.Context, q Querier, quizID uuid.UUID) error {
-	if _, err := q.LockQuizForUpdate(ctx, quizID); err != nil {
-		return err
+// lockForEdit locks a quiz to change its slots or sub-tests, which real
+// attempts forbid.
+func lockForEdit(ctx context.Context, q Querier, quizID uuid.UUID) (Settings, error) {
+	settings, err := q.LockQuizForUpdate(ctx, quizID)
+	if err != nil {
+		return Settings{}, err
 	}
 	attempted, err := q.QuizHasAttempts(ctx, quizID)
 	if err != nil {
-		return err
+		return Settings{}, err
 	}
 	if attempted {
-		return apperr.Conflict(CodeQuizHasAttempts, "the quiz has attempts, its questions can no longer change")
+		return Settings{}, apperr.Conflict(CodeQuizHasAttempts, "the quiz has attempts, its questions can no longer change")
 	}
-	return nil
+	return settings, nil
 }
 
 // ---- helpers ----

@@ -1,3 +1,4 @@
+import { Download } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -22,10 +23,13 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { Pagination } from '../../courses/components/Pagination.tsx'
 import { usePageParam, useUpdateParams } from '../../courses/hooks/useUrlState.ts'
 import { toFormError } from '../../courses/utils/format.ts'
+import { saveFile } from '../../gradebook/utils/format.ts'
+import { exportQuizAttempts } from '../api.ts'
 import { useForceSubmitMutation, useQuizAttemptsQuery } from '../hooks/useQuizQueries.ts'
 import type { AttemptStatus, AttemptSummary, QuizDetail } from '../types.ts'
 import { getAttemptStatusMeta, getSubmitReasonLabel, participantLabel } from '../utils/format.ts'
 import { attemptReviewRoute } from '../utils/routes.ts'
+import { PassStatus, SectionScoresLine } from './SectionScores.tsx'
 
 const PAGE_SIZE = 20
 
@@ -36,6 +40,46 @@ function isFilter(value: string | null): value is AttemptStatus {
 }
 
 type Forcing = { readonly kind: 'one'; readonly attempt: AttemptSummary } | { readonly kind: 'all' }
+
+/** Downloads every attempt the filters let through, not just the page shown. */
+function ExportCsvButton({
+  quizId,
+  status,
+  groupId,
+  disabled,
+  onError,
+}: {
+  readonly quizId: string
+  readonly status: AttemptStatus | undefined
+  readonly groupId: string | undefined
+  readonly disabled: boolean
+  readonly onError: (message: string | null) => void
+}) {
+  const { t, locale } = useI18n()
+  const [pending, setPending] = useState(false)
+
+  const run = async () => {
+    setPending(true)
+    onError(null)
+    try {
+      const file = await exportQuizAttempts(quizId, { status, group_id: groupId })
+      saveFile(file.blob, file.filename ?? `quiz-${quizId}-attempts.csv`)
+    } catch (cause: unknown) {
+      onError(
+        toFormError(cause, { 403: t('quiz.attempts.exportForbidden') }, undefined, locale).message,
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Button loading={pending} disabled={disabled || pending} onClick={() => void run()}>
+      <Download className="h-4 w-4" aria-hidden="true" />
+      <span>{pending ? t('quiz.attempts.exporting') : t('quiz.attempts.exportCsv')}</span>
+    </Button>
+  )
+}
 
 export interface QuizAttemptsPanelProps {
   readonly quiz: QuizDetail
@@ -72,8 +116,11 @@ export function QuizAttemptsPanel({ quiz, groupId, filters }: QuizAttemptsPanelP
   const returnTo = useReturnToState()
   const [forcing, setForcing] = useState<Forcing | null>(null)
   const [forced, setForced] = useState<number | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
   const items = query.data?.items ?? []
   const openCount = running.data?.total ?? 0
+  // The scores per sub-test need the room of a laptop screen.
+  const compact = quiz.sections.length > 0
 
   const statusOptions = [
     { value: '', label: t('quiz.attempts.filterAll') },
@@ -122,6 +169,13 @@ export function QuizAttemptsPanel({ quiz, groupId, filters }: QuizAttemptsPanelP
               onChange={(event) => update({ status: event.target.value, page: null })}
             />
           </div>
+          <ExportCsvButton
+            quizId={quiz.id}
+            status={status}
+            groupId={groupId}
+            disabled={query.data === undefined || query.data.total === 0}
+            onError={setExportError}
+          />
         </div>
       </div>
 
@@ -133,6 +187,7 @@ export function QuizAttemptsPanel({ quiz, groupId, filters }: QuizAttemptsPanelP
         </p>
       )}
 
+      {exportError !== null && <ErrorNotice message={exportError} />}
       {query.isError && (
         <ErrorNotice
           message={
@@ -146,12 +201,12 @@ export function QuizAttemptsPanel({ quiz, groupId, filters }: QuizAttemptsPanelP
       <Table>
         <TableHead>
           <TableRow>
-            <TableHeaderCell>{t('quiz.attempts.colStudent')}</TableHeaderCell>
-            <TableHeaderCell>{t('quiz.attempts.colAttempt')}</TableHeaderCell>
-            <TableHeaderCell>{t('quiz.attempts.colTime')}</TableHeaderCell>
-            <TableHeaderCell>{t('quiz.attempts.colStatus')}</TableHeaderCell>
-            <TableHeaderCell>{t('quiz.attempts.colScore')}</TableHeaderCell>
-            <TableHeaderCell className="text-end">{t('quiz.attempts.colAction')}</TableHeaderCell>
+            <TableHeaderCell compact={compact}>{t('quiz.attempts.colStudent')}</TableHeaderCell>
+            <TableHeaderCell compact={compact}>{t('quiz.attempts.colAttempt')}</TableHeaderCell>
+            <TableHeaderCell compact={compact}>{t('quiz.attempts.colTime')}</TableHeaderCell>
+            <TableHeaderCell compact={compact}>{t('quiz.attempts.colStatus')}</TableHeaderCell>
+            <TableHeaderCell compact={compact}>{t('quiz.attempts.colScore')}</TableHeaderCell>
+            <TableHeaderCell compact={compact} className="text-end">{t('quiz.attempts.colAction')}</TableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>
@@ -175,7 +230,7 @@ export function QuizAttemptsPanel({ quiz, groupId, filters }: QuizAttemptsPanelP
               const open = attempt.status === 'in_progress'
               return (
                 <TableRow key={attempt.id} data-attempt-id={attempt.id}>
-                  <TableCell>
+                  <TableCell compact={compact}>
                     <span className="block max-w-56 min-w-36">
                       <span className="block truncate font-medium" title={name}>
                         {name}
@@ -185,10 +240,10 @@ export function QuizAttemptsPanel({ quiz, groupId, filters }: QuizAttemptsPanelP
                       </span>
                     </span>
                   </TableCell>
-                  <TableCell mono>
+                  <TableCell compact={compact} mono>
                     {t('quiz.attemptNumber', { number: attempt.attempt_number })}
                   </TableCell>
-                  <TableCell>
+                  <TableCell compact={compact}>
                     <span className="flex min-w-40 flex-col gap-0.5 text-xs text-text-muted tabular-nums">
                       <span>
                         {t('quiz.attempts.timeStarted', {
@@ -212,7 +267,7 @@ export function QuizAttemptsPanel({ quiz, groupId, filters }: QuizAttemptsPanelP
                       )}
                     </span>
                   </TableCell>
-                  <TableCell>
+                  <TableCell compact={compact}>
                     <span className="flex min-w-36 flex-col items-start gap-1">
                       <StatusIndicator label={state.label} tone={state.tone} />
                       {attempt.submit_reason !== undefined && (
@@ -222,12 +277,18 @@ export function QuizAttemptsPanel({ quiz, groupId, filters }: QuizAttemptsPanelP
                       )}
                     </span>
                   </TableCell>
-                  <TableCell mono={attempt.score !== undefined} className="whitespace-nowrap">
+                  <TableCell compact={compact} mono={attempt.score !== undefined} className="whitespace-nowrap">
                     {attempt.score !== undefined
                       ? `${formatScore(attempt.score, locale)} / ${formatScore(attempt.max_score, locale)}`
                       : '–'}
+                    {attempt.section_scores.length > 0 && (
+                      <span className="mt-1 block min-w-40 space-y-1">
+                        <SectionScoresLine attempt={attempt} />
+                        <PassStatus passed={attempt.passed} />
+                      </span>
+                    )}
                   </TableCell>
-                  <TableCell className="text-end whitespace-nowrap">
+                  <TableCell compact={compact} className="text-end whitespace-nowrap">
                     <Link
                       to={attemptReviewRoute(quiz.course_id, quiz.id, attempt.id)}
                       state={returnTo}

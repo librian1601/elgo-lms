@@ -140,6 +140,7 @@ type Querier interface {
 	CreateQuestionCategory(ctx context.Context, arg CreateQuestionCategoryParams) (CreateQuestionCategoryRow, error)
 	// Quizzes ---------------------------------------------------------------------
 	CreateQuiz(ctx context.Context, arg CreateQuizParams) (CreateQuizRow, error)
+	CreateQuizSection(ctx context.Context, arg CreateQuizSectionParams) (CreateQuizSectionRow, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
 	CreateRoleAssignment(ctx context.Context, arg CreateRoleAssignmentParams) (time.Time, error)
 	// Appends. The caller holds LockCourse, so positions cannot collide.
@@ -167,6 +168,8 @@ type Querier interface {
 	// Every preview of the quiz, once its questions changed.
 	DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID) (int64, error)
 	DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error
+	// The slots of the sub-test stay, with section_id NULL.
+	DeleteQuizSection(ctx context.Context, arg DeleteQuizSectionParams) (int64, error)
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteSourceGradeItems(ctx context.Context, arg DeleteSourceGradeItemsParams) (int64, error)
 	DeleteSyncsByCohort(ctx context.Context, cohortID uuid.UUID) ([]DeleteSyncsByCohortRow, error)
@@ -290,8 +293,8 @@ type Querier interface {
 	InsertBlankResponses(ctx context.Context, arg InsertBlankResponsesParams) error
 	// One statement for the whole list. The arrays have equal lengths, and set
 	// returning functions in one select list advance in lockstep. The nil UUID
-	// stands for NULL in question_ids (random slots) and random_category_ids
-	// (fixed slots).
+	// stands for NULL in question_ids (random slots), random_category_ids (fixed
+	// slots) and section_ids (slots outside every sub-test).
 	InsertQuizQuestions(ctx context.Context, arg InsertQuizQuestionsParams) error
 	// 0 before the first attempt. Previews and real attempts share the numbers.
 	LastAttemptNumber(ctx context.Context, arg LastAttemptNumberParams) (int32, error)
@@ -467,8 +470,14 @@ type Querier interface {
 	// filter_users keeps the attempts of user_ids, the members of a group the
 	// course module named.
 	ListQuizAttempts(ctx context.Context, arg ListQuizAttemptsParams) ([]ListQuizAttemptsRow, error)
+	// Every real attempt under the filters of ListQuizAttempts, for the CSV file:
+	// without the question order, which can be long.
+	ListQuizAttemptsForExport(ctx context.Context, arg ListQuizAttemptsForExportParams) ([]ListQuizAttemptsForExportRow, error)
 	// Fixed slots name a question; random slots name a category instead.
 	ListQuizQuestions(ctx context.Context, quizID uuid.UUID) ([]ListQuizQuestionsRow, error)
+	// Sub-tests -------------------------------------------------------------------
+	// Served by idx_quiz_sections_quiz_position.
+	ListQuizSections(ctx context.Context, quizID uuid.UUID) ([]ListQuizSectionsRow, error)
 	// Served by idx_quiz_questions_question.
 	ListQuizzesUsingQuestion(ctx context.Context, questionID *uuid.UUID) ([]uuid.UUID, error)
 	// Live and deleted quizzes with a random slot drawing from one of the
@@ -664,6 +673,8 @@ type Querier interface {
 	ReorderActivities(ctx context.Context, arg ReorderActivitiesParams) (int64, error)
 	ReorderBookChapters(ctx context.Context, arg ReorderBookChaptersParams) (int64, error)
 	ReorderFolderFiles(ctx context.Context, arg ReorderFolderFilesParams) (int64, error)
+	// Numbers the sub-tests of a quiz 0, 1, 2 and so on, in the order of ids.
+	ReorderQuizSections(ctx context.Context, arg ReorderQuizSectionsParams) error
 	// One statement, so the new order appears atomically.
 	ReorderSections(ctx context.Context, arg ReorderSectionsParams) (int64, error)
 	// Puts per_page slots on each page in the quiz's order; 0 puts all on page 1.
@@ -708,6 +719,7 @@ type Querier interface {
 	ServerVersion(ctx context.Context) (ServerVersionRow, error)
 	// Sets or clears the teacher's override and feedback. Leaves raw_score alone.
 	SetGradeEntryOverride(ctx context.Context, arg SetGradeEntryOverrideParams) (SetGradeEntryOverrideRow, error)
+	SetQuizMaxScore(ctx context.Context, arg SetQuizMaxScoreParams) (SetQuizMaxScoreRow, error)
 	// For modules/activity, in the transaction that adds an activity: waits for a
 	// change of the course in progress, which holds LockCourse, and keeps the next
 	// one waiting until commit. Read the section in a later statement, whose
@@ -759,6 +771,7 @@ type Querier interface {
 	UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (UpdateQuestionRow, error)
 	UpdateQuestionCategory(ctx context.Context, arg UpdateQuestionCategoryParams) (UpdateQuestionCategoryRow, error)
 	UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQuizRow, error)
+	UpdateQuizSection(ctx context.Context, arg UpdateQuizSectionParams) (UpdateQuizSectionRow, error)
 	UpdateSection(ctx context.Context, arg UpdateSectionParams) (UpdateSectionRow, error)
 	UpdateTrashSettings(ctx context.Context, arg UpdateTrashSettingsParams) (UpdateTrashSettingsRow, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
