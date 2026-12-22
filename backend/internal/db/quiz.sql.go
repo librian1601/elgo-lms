@@ -73,7 +73,7 @@ func (q *Queries) BulkMoveQuestions(ctx context.Context, arg BulkMoveQuestionsPa
 const claimExpiredAttempt = `-- name: ClaimExpiredAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE status = 'in_progress' AND deadline_at IS NOT NULL AND deadline_at < $1
   AND id <> ALL(COALESCE($2::uuid[], '{}'::uuid[]))
@@ -104,6 +104,7 @@ type ClaimExpiredAttemptRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // The open attempt whose deadline passed longest ago, skipping those another
@@ -130,6 +131,7 @@ func (q *Queries) ClaimExpiredAttempt(ctx context.Context, arg ClaimExpiredAttem
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -146,7 +148,7 @@ SET status = $1,
 WHERE id = $7 AND status = 'in_progress'
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
           question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-          section_snapshot, section_scores
+          section_snapshot, section_scores, mix_sections
 `
 
 type CloseAttemptParams struct {
@@ -176,6 +178,7 @@ type CloseAttemptRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // Ends an open attempt. score and graded_at stay NULL until every answer is
@@ -208,6 +211,7 @@ func (q *Queries) CloseAttempt(ctx context.Context, arg CloseAttemptParams) (Clo
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -330,15 +334,15 @@ func (q *Queries) CountUserAttempts(ctx context.Context, arg CountUserAttemptsPa
 const createAttempt = `-- name: CreateAttempt :one
 INSERT INTO quiz_attempts (
     id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, question_order, max_score,
-    is_preview, section_snapshot
+    is_preview, section_snapshot, mix_sections
 )
 VALUES (
     $1, $2, $3, $4, 'in_progress', $5, $6,
-    $7, $8, $9, $10
+    $7, $8, $9, $10, $11
 )
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
           question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-          section_snapshot, section_scores
+          section_snapshot, section_scores, mix_sections
 `
 
 type CreateAttemptParams struct {
@@ -352,6 +356,7 @@ type CreateAttemptParams struct {
 	MaxScore        float64    `json:"max_score"`
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 type CreateAttemptRow struct {
@@ -371,6 +376,7 @@ type CreateAttemptRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (CreateAttemptRow, error) {
@@ -385,6 +391,7 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (C
 		arg.MaxScore,
 		arg.IsPreview,
 		arg.SectionSnapshot,
+		arg.MixSections,
 	)
 	var i CreateAttemptRow
 	err := row.Scan(
@@ -404,6 +411,7 @@ func (q *Queries) CreateAttempt(ctx context.Context, arg CreateAttemptParams) (C
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -591,14 +599,14 @@ const createQuiz = `-- name: CreateQuiz :one
 
 INSERT INTO quizzes (
     activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-    grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score
+    grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score
 )
 VALUES (
     $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10, $11, $12
+    $7, $8, $9, $10, $11, $12, $13
 )
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+          grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at
 `
 
 type CreateQuizParams struct {
@@ -612,6 +620,7 @@ type CreateQuizParams struct {
 	ExamMode         string     `json:"exam_mode"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
+	MixSections      bool       `json:"mix_sections"`
 	ShowResultsMode  string     `json:"show_results_mode"`
 	MaxScore         float64    `json:"max_score"`
 }
@@ -627,6 +636,7 @@ type CreateQuizRow struct {
 	ExamMode         string     `json:"exam_mode"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
+	MixSections      bool       `json:"mix_sections"`
 	ShowResultsMode  string     `json:"show_results_mode"`
 	MaxScore         float64    `json:"max_score"`
 	UpdatedAt        time.Time  `json:"updated_at"`
@@ -645,6 +655,7 @@ func (q *Queries) CreateQuiz(ctx context.Context, arg CreateQuizParams) (CreateQ
 		arg.ExamMode,
 		arg.ShuffleQuestions,
 		arg.ShuffleOptions,
+		arg.MixSections,
 		arg.ShowResultsMode,
 		arg.MaxScore,
 	)
@@ -660,6 +671,7 @@ func (q *Queries) CreateQuiz(ctx context.Context, arg CreateQuizParams) (CreateQ
 		&i.ExamMode,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
+		&i.MixSections,
 		&i.ShowResultsMode,
 		&i.MaxScore,
 		&i.UpdatedAt,
@@ -817,7 +829,7 @@ SET deadline_at = $1::timestamptz,
 WHERE id = $2 AND status = 'in_progress'
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
           question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-          section_snapshot, section_scores
+          section_snapshot, section_scores, mix_sections
 `
 
 type ExtendAttemptDeadlineParams struct {
@@ -842,6 +854,7 @@ type ExtendAttemptDeadlineRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // Atomically extends the deadline of an active in-progress attempt.
@@ -865,6 +878,7 @@ func (q *Queries) ExtendAttemptDeadline(ctx context.Context, arg ExtendAttemptDe
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -872,7 +886,7 @@ func (q *Queries) ExtendAttemptDeadline(ctx context.Context, arg ExtendAttemptDe
 const getAttempt = `-- name: GetAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE id = $1
 `
@@ -894,6 +908,7 @@ type GetAttemptRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (GetAttemptRow, error) {
@@ -916,6 +931,7 @@ func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (GetAttemptRow, 
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -1002,7 +1018,7 @@ func (q *Queries) GetDefaultQuestionCategory(ctx context.Context, courseID uuid.
 const getLatestPreviewAttempt = `-- name: GetLatestPreviewAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = $1 AND user_id = $2 AND is_preview
 ORDER BY attempt_number DESC
@@ -1031,6 +1047,7 @@ type GetLatestPreviewAttemptRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // Served by idx_quiz_attempts_user_quiz.
@@ -1054,6 +1071,7 @@ func (q *Queries) GetLatestPreviewAttempt(ctx context.Context, arg GetLatestPrev
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -1061,7 +1079,7 @@ func (q *Queries) GetLatestPreviewAttempt(ctx context.Context, arg GetLatestPrev
 const getOpenAttempt = `-- name: GetOpenAttempt :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = $1 AND user_id = $2 AND status = 'in_progress'
 `
@@ -1088,6 +1106,7 @@ type GetOpenAttemptRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // Served by uq_quiz_attempts_active_user.
@@ -1111,6 +1130,7 @@ func (q *Queries) GetOpenAttempt(ctx context.Context, arg GetOpenAttemptParams) 
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -1278,7 +1298,7 @@ func (q *Queries) GetQuestionsByIDs(ctx context.Context, ids []uuid.UUID) ([]Get
 
 const getQuiz = `-- name: GetQuiz :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = $1
 `
@@ -1294,6 +1314,7 @@ type GetQuizRow struct {
 	ExamMode         string     `json:"exam_mode"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
+	MixSections      bool       `json:"mix_sections"`
 	ShowResultsMode  string     `json:"show_results_mode"`
 	MaxScore         float64    `json:"max_score"`
 	UpdatedAt        time.Time  `json:"updated_at"`
@@ -1313,6 +1334,7 @@ func (q *Queries) GetQuiz(ctx context.Context, activityID uuid.UUID) (GetQuizRow
 		&i.ExamMode,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
+		&i.MixSections,
 		&i.ShowResultsMode,
 		&i.MaxScore,
 		&i.UpdatedAt,
@@ -1354,7 +1376,7 @@ SET status = 'graded',
 WHERE id = $4 AND status IN ('grading', 'graded')
 RETURNING id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
           question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-          section_snapshot, section_scores
+          section_snapshot, section_scores, mix_sections
 `
 
 type GradeAttemptParams struct {
@@ -1381,6 +1403,7 @@ type GradeAttemptRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 func (q *Queries) GradeAttempt(ctx context.Context, arg GradeAttemptParams) (GradeAttemptRow, error) {
@@ -1408,6 +1431,7 @@ func (q *Queries) GradeAttempt(ctx context.Context, arg GradeAttemptParams) (Gra
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -1563,7 +1587,7 @@ const listAllQuizAttempts = `-- name: ListAllQuizAttempts :many
 
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = $1 AND NOT is_preview
 ORDER BY (status = 'in_progress') DESC, started_at DESC, id DESC
@@ -1586,6 +1610,7 @@ type ListAllQuizAttemptsRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // Proctoring ------------------------------------------------------------------
@@ -1617,6 +1642,7 @@ func (q *Queries) ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]
 			&i.IsPreview,
 			&i.SectionSnapshot,
 			&i.SectionScores,
+			&i.MixSections,
 		); err != nil {
 			return nil, err
 		}
@@ -2148,7 +2174,7 @@ func (q *Queries) ListQuestions(ctx context.Context, arg ListQuestionsParams) ([
 const listQuizAttempts = `-- name: ListQuizAttempts :many
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = $1
   AND NOT is_preview
@@ -2184,6 +2210,7 @@ type ListQuizAttemptsRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // Oldest first, previews left out. An empty status lists every attempt.
@@ -2222,6 +2249,7 @@ func (q *Queries) ListQuizAttempts(ctx context.Context, arg ListQuizAttemptsPara
 			&i.IsPreview,
 			&i.SectionSnapshot,
 			&i.SectionScores,
+			&i.MixSections,
 		); err != nil {
 			return nil, err
 		}
@@ -2521,7 +2549,7 @@ func (q *Queries) ListResponses(ctx context.Context, attemptID uuid.UUID) ([]Lis
 const listUserAttempts = `-- name: ListUserAttempts :many
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE quiz_id = $1 AND user_id = $2 AND NOT is_preview
 ORDER BY attempt_number
@@ -2549,6 +2577,7 @@ type ListUserAttemptsRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // Real attempts only. Served by idx_quiz_attempts_user_quiz.
@@ -2578,6 +2607,7 @@ func (q *Queries) ListUserAttempts(ctx context.Context, arg ListUserAttemptsPara
 			&i.IsPreview,
 			&i.SectionSnapshot,
 			&i.SectionScores,
+			&i.MixSections,
 		); err != nil {
 			return nil, err
 		}
@@ -2592,7 +2622,7 @@ func (q *Queries) ListUserAttempts(ctx context.Context, arg ListUserAttemptsPara
 const lockAttemptForShare = `-- name: LockAttemptForShare :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE id = $1
 FOR SHARE
@@ -2615,6 +2645,7 @@ type LockAttemptForShareRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // Taken by autosave: answers are written in parallel, but never once the
@@ -2639,6 +2670,7 @@ func (q *Queries) LockAttemptForShare(ctx context.Context, id uuid.UUID) (LockAt
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -2646,7 +2678,7 @@ func (q *Queries) LockAttemptForShare(ctx context.Context, id uuid.UUID) (LockAt
 const lockAttemptForUpdate = `-- name: LockAttemptForUpdate :one
 SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
        question_order, score, max_score, graded_at, COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
-       section_snapshot, section_scores
+       section_snapshot, section_scores, mix_sections
 FROM quiz_attempts
 WHERE id = $1
 FOR NO KEY UPDATE
@@ -2669,6 +2701,7 @@ type LockAttemptForUpdateRow struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 func (q *Queries) LockAttemptForUpdate(ctx context.Context, id uuid.UUID) (LockAttemptForUpdateRow, error) {
@@ -2691,6 +2724,7 @@ func (q *Queries) LockAttemptForUpdate(ctx context.Context, id uuid.UUID) (LockA
 		&i.IsPreview,
 		&i.SectionSnapshot,
 		&i.SectionScores,
+		&i.MixSections,
 	)
 	return i, err
 }
@@ -2915,7 +2949,7 @@ func (q *Queries) LockQuestionCategoryTree(ctx context.Context, courseID string)
 
 const lockQuizForShare = `-- name: LockQuizForShare :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = $1
 FOR SHARE
@@ -2932,6 +2966,7 @@ type LockQuizForShareRow struct {
 	ExamMode         string     `json:"exam_mode"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
+	MixSections      bool       `json:"mix_sections"`
 	ShowResultsMode  string     `json:"show_results_mode"`
 	MaxScore         float64    `json:"max_score"`
 	UpdatedAt        time.Time  `json:"updated_at"`
@@ -2952,6 +2987,7 @@ func (q *Queries) LockQuizForShare(ctx context.Context, activityID uuid.UUID) (L
 		&i.ExamMode,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
+		&i.MixSections,
 		&i.ShowResultsMode,
 		&i.MaxScore,
 		&i.UpdatedAt,
@@ -2961,7 +2997,7 @@ func (q *Queries) LockQuizForShare(ctx context.Context, activityID uuid.UUID) (L
 
 const lockQuizForUpdate = `-- name: LockQuizForUpdate :one
 SELECT activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-       grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+       grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at
 FROM quizzes
 WHERE activity_id = $1
 FOR NO KEY UPDATE
@@ -2978,6 +3014,7 @@ type LockQuizForUpdateRow struct {
 	ExamMode         string     `json:"exam_mode"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
+	MixSections      bool       `json:"mix_sections"`
 	ShowResultsMode  string     `json:"show_results_mode"`
 	MaxScore         float64    `json:"max_score"`
 	UpdatedAt        time.Time  `json:"updated_at"`
@@ -2997,6 +3034,7 @@ func (q *Queries) LockQuizForUpdate(ctx context.Context, activityID uuid.UUID) (
 		&i.ExamMode,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
+		&i.MixSections,
 		&i.ShowResultsMode,
 		&i.MaxScore,
 		&i.UpdatedAt,
@@ -3245,7 +3283,7 @@ SET max_score = $1,
     updated_at = NOW()
 WHERE activity_id = $2
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+          grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at
 `
 
 type SetQuizMaxScoreParams struct {
@@ -3264,6 +3302,7 @@ type SetQuizMaxScoreRow struct {
 	ExamMode         string     `json:"exam_mode"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
+	MixSections      bool       `json:"mix_sections"`
 	ShowResultsMode  string     `json:"show_results_mode"`
 	MaxScore         float64    `json:"max_score"`
 	UpdatedAt        time.Time  `json:"updated_at"`
@@ -3283,6 +3322,7 @@ func (q *Queries) SetQuizMaxScore(ctx context.Context, arg SetQuizMaxScoreParams
 		&i.ExamMode,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
+		&i.MixSections,
 		&i.ShowResultsMode,
 		&i.MaxScore,
 		&i.UpdatedAt,
@@ -3454,12 +3494,13 @@ SET instructions = $1,
     exam_mode = $7,
     shuffle_questions = $8,
     shuffle_options = $9,
-    show_results_mode = $10,
-    max_score = $11,
+    mix_sections = $10,
+    show_results_mode = $11,
+    max_score = $12,
     updated_at = NOW()
-WHERE activity_id = $12
+WHERE activity_id = $13
 RETURNING activity_id, instructions, time_limit_seconds, open_at, close_at, max_attempts,
-          grading_method, exam_mode, shuffle_questions, shuffle_options, show_results_mode, max_score, updated_at
+          grading_method, exam_mode, shuffle_questions, shuffle_options, mix_sections, show_results_mode, max_score, updated_at
 `
 
 type UpdateQuizParams struct {
@@ -3472,6 +3513,7 @@ type UpdateQuizParams struct {
 	ExamMode         string     `json:"exam_mode"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
+	MixSections      bool       `json:"mix_sections"`
 	ShowResultsMode  string     `json:"show_results_mode"`
 	MaxScore         float64    `json:"max_score"`
 	ActivityID       uuid.UUID  `json:"activity_id"`
@@ -3488,6 +3530,7 @@ type UpdateQuizRow struct {
 	ExamMode         string     `json:"exam_mode"`
 	ShuffleQuestions bool       `json:"shuffle_questions"`
 	ShuffleOptions   bool       `json:"shuffle_options"`
+	MixSections      bool       `json:"mix_sections"`
 	ShowResultsMode  string     `json:"show_results_mode"`
 	MaxScore         float64    `json:"max_score"`
 	UpdatedAt        time.Time  `json:"updated_at"`
@@ -3504,6 +3547,7 @@ func (q *Queries) UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQ
 		arg.ExamMode,
 		arg.ShuffleQuestions,
 		arg.ShuffleOptions,
+		arg.MixSections,
 		arg.ShowResultsMode,
 		arg.MaxScore,
 		arg.ActivityID,
@@ -3520,6 +3564,7 @@ func (q *Queries) UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQ
 		&i.ExamMode,
 		&i.ShuffleQuestions,
 		&i.ShuffleOptions,
+		&i.MixSections,
 		&i.ShowResultsMode,
 		&i.MaxScore,
 		&i.UpdatedAt,

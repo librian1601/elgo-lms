@@ -5671,9 +5671,14 @@ export interface components {
             max_attempts: number;
             grading_method: components["schemas"]["QuizGradingMethod"];
             exam_mode: components["schemas"]["ExamMode"];
-            /** @description Shuffled questions stay on their page. In a quiz with sub-tests they stay in their sub-test instead, and the pages keep their sizes. */
+            /** @description Shuffled questions stay on their page. In a quiz with sub-tests they stay in their sub-test instead, or move across all of them with `mix_sections`, and the pages keep their sizes. */
             shuffle_questions: boolean;
             shuffle_options: boolean;
+            /**
+             * @description Whether attempts show the sub-tests as one list, without their names. The questions keep the order of the sub-tests unless `shuffle_questions` mixes them. Scores, maximums and passing scores stay per sub-test. Has no effect without sub-tests.
+             * @default false
+             */
+            mix_sections: boolean;
             show_results_mode: components["schemas"]["ShowResultsMode"];
             /**
              * Format: double
@@ -5822,6 +5827,11 @@ export interface components {
             shuffle_questions: boolean;
             /** @default false */
             shuffle_options: boolean;
+            /**
+             * @description Shows the sub-tests of the quiz as one list during attempts.
+             * @default false
+             */
+            mix_sections: boolean;
             show_results_mode?: components["schemas"]["ShowResultsMode"];
             /**
              * Format: double
@@ -5846,6 +5856,8 @@ export interface components {
             exam_mode?: components["schemas"]["ExamMode"];
             shuffle_questions?: boolean;
             shuffle_options?: boolean;
+            /** @description Attempts already started keep the mode they started with. */
+            mix_sections?: boolean;
             show_results_mode?: components["schemas"]["ShowResultsMode"];
             /**
              * Format: double
@@ -5943,7 +5955,7 @@ export interface components {
             graded_at?: string;
             /** @description A teacher's preview, which no gradebook or result list sees. */
             is_preview?: boolean;
-            /** @description The sub-tests as they were when the attempt started, in order; empty without sub-tests. Sub-tests without questions are left out. */
+            /** @description The sub-tests as they were when the attempt started, in order; empty without sub-tests. Sub-tests without questions are left out. Also empty for participants of an attempt that mixes its sub-tests, until the results are visible. */
             sections: components["schemas"]["AttemptSection"][];
             /** @description Once graded, and for participants only if the results are visible; empty otherwise and without sub-tests. Adds up to `score`. */
             section_scores: components["schemas"]["AttemptSectionScore"][];
@@ -6003,10 +6015,10 @@ export interface components {
             page_number?: number;
             /**
              * Format: uuid
-             * @description The sub-test of the question in this attempt; null for none.
+             * @description The sub-test of the question in this attempt; null for none. Absent for participants of an attempt with `mix_sections`, until the results are visible.
              */
             section_id?: string | null;
-            /** @description The title of that sub-test when the attempt started. */
+            /** @description The title of that sub-test when the attempt started. Absent without a `section_id`. */
             section_title?: string;
         };
         /** @description By kind: `mcq` and `weighted_mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer. */
@@ -6040,6 +6052,11 @@ export interface components {
             /** Format: date-time */
             server_time: string;
             exam_mode: components["schemas"]["ExamMode"];
+            /**
+             * @description Whether the exam shows the sub-tests as one list: the `mix_sections` of the quiz when the attempt started.
+             * @default false
+             */
+            mix_sections: boolean;
             /**
              * Format: int64
              * @description Time left at `server_time`, for an open attempt with a deadline.

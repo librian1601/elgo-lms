@@ -195,6 +195,7 @@ func attemptFrom(row sqlcdb.GetAttemptRow) (Attempt, error) {
 		Status: row.Status, StartedAt: row.StartedAt, DeadlineAt: row.DeadlineAt,
 		SubmittedAt: row.SubmittedAt, Score: row.Score, MaxScore: row.MaxScore,
 		GradedAt: row.GradedAt, SubmitReason: row.SubmitReason, IsPreview: row.IsPreview,
+		MixSections: row.MixSections,
 	}
 	if err := json.Unmarshal(row.QuestionOrder, &attempt.Slots); err != nil {
 		return Attempt{}, fmt.Errorf("quiz: decode question order of attempt %s: %w", row.ID, err)
@@ -234,6 +235,7 @@ type attemptRow = struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 // oneAttempt converts the result of a query for one attempt.
@@ -587,7 +589,7 @@ func (s queries) CreateQuiz(ctx context.Context, settings Settings) (Settings, e
 		MaxAttempts: settings.MaxAttempts, GradingMethod: settings.GradingMethod,
 		ExamMode:         settings.ExamMode,
 		ShuffleQuestions: settings.ShuffleQuestions, ShuffleOptions: settings.ShuffleOptions,
-		ShowResultsMode: settings.ShowResultsMode, MaxScore: settings.MaxScore,
+		MixSections: settings.MixSections, ShowResultsMode: settings.ShowResultsMode, MaxScore: settings.MaxScore,
 	})
 	return Settings(row), translate("CreateQuiz", err)
 }
@@ -614,7 +616,7 @@ func (s queries) UpdateQuiz(ctx context.Context, settings Settings) (Settings, e
 		MaxAttempts: settings.MaxAttempts, GradingMethod: settings.GradingMethod,
 		ExamMode:         settings.ExamMode,
 		ShuffleQuestions: settings.ShuffleQuestions, ShuffleOptions: settings.ShuffleOptions,
-		ShowResultsMode: settings.ShowResultsMode, MaxScore: settings.MaxScore,
+		MixSections: settings.MixSections, ShowResultsMode: settings.ShowResultsMode, MaxScore: settings.MaxScore,
 	})
 	return Settings(row), translate("UpdateQuiz", err)
 }
@@ -800,6 +802,7 @@ func (s queries) CreateAttempt(ctx context.Context, attempt Attempt) (Attempt, e
 		ID: attempt.ID, QuizID: attempt.QuizID, UserID: attempt.UserID, AttemptNumber: attempt.Number,
 		StartedAt: attempt.StartedAt, DeadlineAt: attempt.DeadlineAt, QuestionOrder: order,
 		MaxScore: attempt.MaxScore, IsPreview: attempt.IsPreview, SectionSnapshot: snapshot,
+		MixSections: attempt.MixSections,
 	})
 	return oneAttempt("CreateAttempt", row, err)
 }

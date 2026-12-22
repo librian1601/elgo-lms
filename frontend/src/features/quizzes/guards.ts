@@ -431,6 +431,7 @@ export function isQuizDetail(value: unknown): value is QuizDetail {
     isExamMode(value['exam_mode']) &&
     typeof value['shuffle_questions'] === 'boolean' &&
     typeof value['shuffle_options'] === 'boolean' &&
+    typeof value['mix_sections'] === 'boolean' &&
     isShowResultsMode(value['show_results_mode']) &&
     typeof value['max_score'] === 'number' &&
     typeof value['question_count'] === 'number' &&
@@ -497,6 +498,7 @@ export function isAttempt(value: unknown): value is Attempt {
   const responses = record['responses']
   return (
     typeof record['server_time'] === 'string' &&
+    typeof record['mix_sections'] === 'boolean' &&
     optional(record['remaining_ms'], isNumber) &&
     typeof record['results_visible'] === 'boolean' &&
     isExamMode(record['exam_mode']) &&

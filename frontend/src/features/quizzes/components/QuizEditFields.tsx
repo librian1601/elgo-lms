@@ -69,7 +69,7 @@ export function QuizEditFields({ quiz, form, completionEnabled, errors }: QuizEd
           value={settings}
           onChange={(changes) => setSettings((current) => ({ ...current, ...changes }))}
           errors={errors}
-          maxScoreFromSections={quiz.sections.length > 0}
+          hasSections={quiz.sections.length > 0}
           onImageUpload={handleImageUpload}
           imageMaxBytes={courseQuery.data?.max_upload_bytes}
         />

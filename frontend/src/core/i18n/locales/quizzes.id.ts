@@ -940,6 +940,11 @@ export const quizzesIdMessages = {
   'quiz.sections.outsideNote': 'Poin soal ini tetap masuk nilai total.',
   'quiz.sections.outsideShort': 'Soal lain',
   'quiz.sections.totalMax': 'Total nilai maksimal',
+  'quiz.sections.mixLabel': 'Gabungkan semua sub-tes dalam satu daftar',
+  'quiz.sections.mixHint':
+    'Saat ujian, soal dan navigatornya tampil sebagai satu daftar tanpa nama sub-tes. Jika Acak urutan soal aktif, soal dari semua sub-tes tercampur. Nilai per sub-tes tetap tampil di hasil ujian.',
+  'quiz.sections.mixNeedsShuffle':
+    'Soal masih urut per sub-tes. Aktifkan Acak urutan soal jika ingin soal antar sub-tes ikut tercampur.',
   'quiz.sections.deleteTitle': 'Hapus sub-tes {title}?',
   'quiz.sections.deleteBody':
     '{count} soal di dalamnya tetap ada di kuis, di luar sub-tes mana pun.',
