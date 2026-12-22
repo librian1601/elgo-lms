@@ -985,6 +985,24 @@ func (e QuestionKind) Valid() bool {
 	}
 }
 
+// Defines values for QuestionSkipReason.
+const (
+	QuestionSkipReasonInUse              QuestionSkipReason = "question_in_use"
+	QuestionSkipReasonRandomPoolShortage QuestionSkipReason = "random_pool_shortage"
+)
+
+// Valid indicates whether the value is a known member of the QuestionSkipReason enum.
+func (e QuestionSkipReason) Valid() bool {
+	switch e {
+	case QuestionSkipReasonInUse:
+		return true
+	case QuestionSkipReasonRandomPoolShortage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuizGradingMethod.
 const (
 	GradingMethodAverage QuizGradingMethod = "average"
@@ -1940,6 +1958,20 @@ type BookChapterList struct {
 // BulkCohortMembersRequest defines model for BulkCohortMembersRequest.
 type BulkCohortMembersRequest struct {
 	UserIds []openapi_types.UUID `json:"user_ids"`
+}
+
+// BulkDeleteQuestionsRequest defines model for BulkDeleteQuestionsRequest.
+type BulkDeleteQuestionsRequest struct {
+	// QuestionIds Repeated ids count once.
+	QuestionIds []openapi_types.UUID `json:"question_ids"`
+}
+
+// BulkDeleteQuestionsResponse defines model for BulkDeleteQuestionsResponse.
+type BulkDeleteQuestionsResponse struct {
+	DeletedCount int64                `json:"deleted_count"`
+	DeletedIds   []openapi_types.UUID `json:"deleted_ids"`
+	Skipped      []SkippedQuestion    `json:"skipped"`
+	SkippedCount int64                `json:"skipped_count"`
 }
 
 // Category defines model for Category.
@@ -3674,6 +3706,9 @@ type QuestionPayload struct {
 	Scoring *MultiSelectScoring `json:"scoring,omitempty"`
 }
 
+// QuestionSkipReason `question_in_use`: a quiz lists the question. `random_pool_shortage`: the random slots of a quiz need every question left in its category.
+type QuestionSkipReason string
+
 // Quiz defines model for Quiz.
 type Quiz struct {
 	// CloseAt No attempt can start, or run, past this time.
@@ -4081,6 +4116,14 @@ type SiteSettings struct {
 
 	// UpdatedAt When the settings were last saved. Omitted while the built-in defaults are in effect.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// SkippedQuestion defines model for SkippedQuestion.
+type SkippedQuestion struct {
+	QuestionId openapi_types.UUID `json:"question_id"`
+
+	// Reason `question_in_use`: a quiz lists the question. `random_pool_shortage`: the random slots of a quiz need every question left in its category.
+	Reason QuestionSkipReason `json:"reason"`
 }
 
 // StudentGradeCategory defines model for StudentGradeCategory.
@@ -5436,6 +5479,9 @@ type UpdateQuestionCategoryJSONRequestBody = UpdateQuestionCategoryRequest
 // CreateQuestionJSONRequestBody defines body for CreateQuestion for application/json ContentType.
 type CreateQuestionJSONRequestBody = CreateQuestionRequest
 
+// BulkDeleteQuestionsJSONRequestBody defines body for BulkDeleteQuestions for application/json ContentType.
+type BulkDeleteQuestionsJSONRequestBody = BulkDeleteQuestionsRequest
+
 // ImportQuestionsMultipartRequestBody defines body for ImportQuestions for multipart/form-data ContentType.
 type ImportQuestionsMultipartRequestBody = QuestionImportUploadRequest
 
@@ -5936,6 +5982,9 @@ type ServerInterface interface {
 	// CreateQuestion Add a question to the bank
 	// (POST /api/v1/courses/{courseId}/questions)
 	CreateQuestion(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// BulkDeleteQuestions Delete questions in bulk
+	// (POST /api/v1/courses/{courseId}/questions/bulk-delete)
+	BulkDeleteQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
 	// ExportQuestions Export course question bank in a selected format
 	// (GET /api/v1/courses/{courseId}/questions/export)
 	ExportQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, params ExportQuestionsParams)
@@ -6934,6 +6983,12 @@ func (_ Unimplemented) ListQuestions(w http.ResponseWriter, r *http.Request, cou
 // CreateQuestion Add a question to the bank
 // (POST /api/v1/courses/{courseId}/questions)
 func (_ Unimplemented) CreateQuestion(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BulkDeleteQuestions Delete questions in bulk
+// (POST /api/v1/courses/{courseId}/questions/bulk-delete)
+func (_ Unimplemented) BulkDeleteQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11133,6 +11188,32 @@ func (siw *ServerInterfaceWrapper) CreateQuestion(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// BulkDeleteQuestions operation middleware
+func (siw *ServerInterfaceWrapper) BulkDeleteQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BulkDeleteQuestions(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportQuestions operation middleware
 func (siw *ServerInterfaceWrapper) ExportQuestions(w http.ResponseWriter, r *http.Request) {
 
@@ -14785,6 +14866,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/questions/move", wrapper.MoveQuestions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/questions/bulk-delete", wrapper.BulkDeleteQuestions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/questions", wrapper.ListQuestions)
@@ -26742,6 +26826,110 @@ func (response CreateQuestiondefaultApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
+type BulkDeleteQuestionsRequestObject struct {
+	CourseId openapi_types.UUID `json:"courseId"`
+	Body     *BulkDeleteQuestionsJSONRequestBody
+}
+
+type BulkDeleteQuestionsResponseObject interface {
+	VisitBulkDeleteQuestionsResponse(w http.ResponseWriter) error
+}
+
+type BulkDeleteQuestions200JSONResponse BulkDeleteQuestionsResponse
+
+func (response BulkDeleteQuestions200JSONResponse) VisitBulkDeleteQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuestions400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response BulkDeleteQuestions400ApplicationProblemPlusJSONResponse) VisitBulkDeleteQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuestions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BulkDeleteQuestions401ApplicationProblemPlusJSONResponse) VisitBulkDeleteQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuestions403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BulkDeleteQuestions403ApplicationProblemPlusJSONResponse) VisitBulkDeleteQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuestions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response BulkDeleteQuestions404ApplicationProblemPlusJSONResponse) VisitBulkDeleteQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuestionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response BulkDeleteQuestionsdefaultApplicationProblemPlusJSONResponse) VisitBulkDeleteQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportQuestionsRequestObject struct {
 	CourseId openapi_types.UUID `json:"courseId"`
 	Params   ExportQuestionsParams
@@ -38160,6 +38348,9 @@ type StrictServerInterface interface {
 	// CreateQuestion Add a question to the bank
 	// (POST /api/v1/courses/{courseId}/questions)
 	CreateQuestion(ctx context.Context, request CreateQuestionRequestObject) (CreateQuestionResponseObject, error)
+	// BulkDeleteQuestions Delete questions in bulk
+	// (POST /api/v1/courses/{courseId}/questions/bulk-delete)
+	BulkDeleteQuestions(ctx context.Context, request BulkDeleteQuestionsRequestObject) (BulkDeleteQuestionsResponseObject, error)
 	// ExportQuestions Export course question bank in a selected format
 	// (GET /api/v1/courses/{courseId}/questions/export)
 	ExportQuestions(ctx context.Context, request ExportQuestionsRequestObject) (ExportQuestionsResponseObject, error)
@@ -41794,6 +41985,39 @@ func (sh *strictHandler) CreateQuestion(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateQuestionResponseObject); ok {
 		if err := validResponse.VisitCreateQuestionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BulkDeleteQuestions operation middleware
+func (sh *strictHandler) BulkDeleteQuestions(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	var request BulkDeleteQuestionsRequestObject
+
+	request.CourseId = courseId
+
+	var body BulkDeleteQuestionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BulkDeleteQuestions(ctx, request.(BulkDeleteQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BulkDeleteQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BulkDeleteQuestionsResponseObject); ok {
+		if err := validResponse.VisitBulkDeleteQuestionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

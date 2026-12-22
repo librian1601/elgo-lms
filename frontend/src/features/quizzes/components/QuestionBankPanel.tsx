@@ -1,11 +1,10 @@
-import { Download, FolderInput, Pencil, Plus, Trash2, Upload } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { Download, FolderInput, Plus, Trash2, Upload } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   Button,
   buttonClassName,
   Checkbox,
-  Dialog,
   Input,
   Select,
 } from '../../../components/ui/index.ts'
@@ -13,10 +12,10 @@ import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { ApiError } from '../../../api/types.ts'
-import { formatScore } from '../../activities/utils/format.ts'
+import { ConfirmDialog } from '../../courses/components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { Pagination } from '../../courses/components/Pagination.tsx'
-import { formatDate, toFormError } from '../../courses/utils/format.ts'
+import { toFormError } from '../../courses/utils/format.ts'
 import { isQuestionKind } from '../guards.ts'
 import {
   useQuestionCategoriesQuery,
@@ -29,19 +28,27 @@ import {
   flattenQuestionCategories,
   questionCategorySelectOptions,
 } from '../utils/questionCategories.ts'
-import { correctOptionIdSet } from '../utils/questionImport.ts'
-import { weightsById } from '../utils/weightedOptions.ts'
 import {
-  editQuestionRoute,
+  BANK_BATCH_LIMIT,
+  BANK_PAGE_SIZE,
+  bankRange,
+  bankScopeKey,
+  bankViewReducer,
+  canToggleShowAll,
+  initialBankView,
+  isShowAllCapped,
+  lastBankPage,
+  visibleSelection,
+} from '../utils/questionBank.ts'
+import {
   exportQuestionsRoute,
   importQuestionsRoute,
   newQuestionRoute,
 } from '../utils/routes.ts'
+import { QuestionBankNotice } from './QuestionBankNotice.tsx'
+import { QuestionBankRow } from './QuestionBankRow.tsx'
 import { QuestionCategoryTree } from './QuestionCategoryTree.tsx'
-import { QuestionOptionsPreview } from './QuestionOptionsPreview.tsx'
-import { QuestionPreviewButton } from './QuestionPreviewButton.tsx'
 
-const PAGE_SIZE = 20
 const QUESTION_KINDS: readonly QuestionKind[] = [
   'mcq',
   'weighted_mcq',
@@ -67,7 +74,7 @@ export interface QuestionBankPanelProps {
   readonly canEdit?: boolean
 }
 
-/** The course's question bank: category tree, filters, bulk move, and add/edit/delete. */
+/** The course's question bank: category tree, filters, bulk move and delete, and add/edit/delete. */
 export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPanelProps) {
   const { t, locale, formatNumber } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -77,16 +84,28 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState('')
   const [tag, setTag] = useState('')
-  const [page, setPage] = useState(1)
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set())
   const [moveTargetId, setMoveTargetId] = useState('')
-  const [moveNotice, setMoveNotice] = useState<string | null>(null)
   const [moveError, setMoveError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Question | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [confirmingBulkDelete, setConfirmingBulkDelete] = useState(false)
 
   const settledSearch = useSettled(search.trim())
   const settledTag = useSettled(tag.trim())
+
+  const scope = bankScopeKey({
+    courseId,
+    categoryId: selectedCategoryId,
+    includeSubcategories,
+    kind,
+    search: settledSearch,
+    tag: settledTag,
+  })
+  const [view, dispatch] = useReducer(bankViewReducer, scope, initialBankView)
+  if (view.scope !== scope) {
+    // Whatever changed the filters, the URL included, starts a fresh view.
+    dispatch({ type: 'scopeChanged', scope })
+    setMoveError(null)
+  }
 
   const categoriesQuery = useQuestionCategoriesQuery(courseId)
   const categories = useMemo(
@@ -107,8 +126,7 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
   )
 
   const query = useQuestionsQuery(courseId, {
-    limit: PAGE_SIZE,
-    offset: (page - 1) * PAGE_SIZE,
+    ...bankRange(view),
     ...(isQuestionKind(kind) ? { kind } : {}),
     ...(settledTag !== '' ? { tag: settledTag } : {}),
     ...(settledSearch !== '' ? { search: settledSearch } : {}),
@@ -117,10 +135,19 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
       ? { include_subcategories: true }
       : {}),
   })
-  const { remove, move } = useQuestionMutations(courseId)
+  const { remove, move, bulkDelete } = useQuestionMutations(courseId)
 
   const items = query.data?.items ?? []
   const total = query.data?.total ?? 0
+  const lastPage = lastBankPage(total)
+  if (
+    view.scope === scope &&
+    query.isSuccess &&
+    !query.isPlaceholderData &&
+    view.page > lastPage
+  ) {
+    dispatch({ type: 'pageChanged', page: lastPage })
+  }
   const filtered =
     kind !== '' || settledTag !== '' || settledSearch !== '' || selectedCategoryId !== ''
   const forbidden =
@@ -146,97 +173,39 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
       },
       { replace: true },
     )
-    setPage(1)
-    setSelectedIds(new Set())
-    setMoveNotice(null)
-    setMoveError(null)
   }
 
-  const pageItemIds = items.map((item) => item.id)
-  const allOnPageSelected =
-    pageItemIds.length > 0 && pageItemIds.every((id) => selectedIds.has(id))
+  const visibleIds = items.map((item) => item.id)
+  const visible = visibleSelection(visibleIds, view.selected)
+  // The list still shows the previous filters: what is picked now would be
+  // out of sight a moment later.
+  const selectDisabled = query.isPlaceholderData
+  const selectionTooLarge = view.selected.size > BANK_BATCH_LIMIT
 
-  const toggleSelectAllOnPage = () => {
-    setMoveNotice(null)
-    setSelectedIds((current) => {
-      const next = new Set(current)
-      if (allOnPageSelected) {
-        for (const id of pageItemIds) {
-          next.delete(id)
-        }
-      } else {
-        for (const id of pageItemIds) {
-          next.add(id)
-        }
-      }
-      return next
-    })
-  }
-
-  const toggleSelectOne = (questionId: string) => {
-    setMoveNotice(null)
-    setSelectedIds((current) => {
-      const next = new Set(current)
-      if (next.has(questionId)) {
-        next.delete(questionId)
-      } else {
-        next.add(questionId)
-      }
-      return next
-    })
-  }
+  const toggleQuestion = useCallback(
+    (questionId: string) => dispatch({ type: 'questionToggled', id: questionId }),
+    [dispatch],
+  )
 
   const handleBulkMove = async () => {
-    if (selectedIds.size === 0 || moveTargetId === '') {
+    if (view.selected.size === 0 || moveTargetId === '') {
       return
     }
     setMoveError(null)
-    setMoveNotice(null)
     try {
       const result = await move.mutateAsync({
-        question_ids: [...selectedIds],
+        question_ids: [...view.selected],
         target_category_id: moveTargetId,
       })
-      const targetName = categoryNameById.get(result.target_category_id) ?? ''
-      setMoveNotice(
-        t('quiz.bank.movedNotice', {
-          count: formatNumber(result.moved_count),
-          category: targetName,
-        }),
-      )
-      setSelectedIds(new Set())
+      dispatch({
+        type: 'bulkMoved',
+        count: result.moved_count,
+        category: categoryNameById.get(result.target_category_id) ?? '',
+      })
       setMoveTargetId('')
     } catch (err) {
       setMoveError(
         toFormError(err, { 403: t('quiz.bank.deleteForbidden') }, undefined, locale).message,
-      )
-    }
-  }
-
-  const confirmDelete = async () => {
-    if (deleting === null) {
-      return
-    }
-    setDeleteError(null)
-    try {
-      await remove.mutateAsync(deleting.id)
-      setSelectedIds((current) => {
-        if (!current.has(deleting.id)) {
-          return current
-        }
-        const next = new Set(current)
-        next.delete(deleting.id)
-        return next
-      })
-      setDeleting(null)
-    } catch (error) {
-      setDeleteError(
-        toFormError(
-          error,
-          { 403: t('quiz.bank.deleteForbidden') },
-          { question_in_use: t('quiz.bank.deleteInUse') },
-          locale,
-        ).message,
       )
     }
   }
@@ -329,10 +298,7 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
                 type="search"
                 placeholder={t('quiz.bank.searchPlaceholder')}
                 value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value)
-                  setPage(1)
-                }}
+                onChange={(event) => setSearch(event.target.value)}
                 autoComplete="off"
                 maxLength={200}
               />
@@ -341,20 +307,14 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
                 name="bank-kind"
                 value={kind}
                 options={kindOptions}
-                onChange={(event) => {
-                  setKind(event.target.value)
-                  setPage(1)
-                }}
+                onChange={(event) => setKind(event.target.value)}
               />
               <Input
                 aria-label={t('quiz.bank.filterTagAria')}
                 name="bank-tag"
                 placeholder={t('quiz.bank.tagPlaceholder')}
                 value={tag}
-                onChange={(event) => {
-                  setTag(event.target.value)
-                  setPage(1)
-                }}
+                onChange={(event) => setTag(event.target.value)}
                 autoComplete="off"
                 maxLength={50}
               />
@@ -371,55 +331,66 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
             )}
           </div>
 
-          {canEdit && selectedIds.size > 0 && (
+          {canEdit && view.selected.size > 0 && (
             <div
               role="region"
-              aria-label={t('quiz.bank.moveTargetLabel')}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/5 px-3.5 py-2.5"
+              aria-label={t('quiz.bank.bulkActionsAria')}
+              className="space-y-2 rounded-md border border-primary/40 bg-primary/5 px-3.5 py-2.5"
             >
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="text-sm font-medium text-foreground">
-                  {t('quiz.bank.selectedCount', { count: formatNumber(selectedIds.size) })}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSelectedIds(new Set())}
-                  disabled={move.isPending}
-                >
-                  {t('quiz.bank.clearSelection')}
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-sm font-medium text-foreground">
+                    {t('quiz.bank.selectedCount', { count: formatNumber(view.selected.size) })}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => dispatch({ type: 'selectionCleared' })}
+                    disabled={move.isPending}
+                  >
+                    {t('quiz.bank.clearSelection')}
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select
+                    aria-label={t('quiz.bank.moveTargetLabel')}
+                    name="bulk-move-target"
+                    value={moveTargetId}
+                    options={moveOptions}
+                    onChange={(event) => setMoveTargetId(event.target.value)}
+                    className="min-w-48"
+                  />
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={moveTargetId === '' || move.isPending || selectionTooLarge}
+                    onClick={() => void handleBulkMove()}
+                  >
+                    <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {move.isPending ? t('quiz.bank.moving') : t('quiz.bank.moveAction')}
+                    </span>
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    disabled={move.isPending || selectionTooLarge}
+                    onClick={() => setConfirmingBulkDelete(true)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{t('quiz.bank.bulkDelete')}</span>
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Select
-                  aria-label={t('quiz.bank.moveTargetLabel')}
-                  name="bulk-move-target"
-                  value={moveTargetId}
-                  options={moveOptions}
-                  onChange={(event) => setMoveTargetId(event.target.value)}
-                  className="min-w-48"
-                />
-                <Button
-                  variant="primary"
-                  size="sm"
-                  disabled={moveTargetId === '' || move.isPending}
-                  onClick={() => void handleBulkMove()}
-                >
-                  <FolderInput className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{move.isPending ? t('quiz.bank.moving') : t('quiz.bank.moveAction')}</span>
-                </Button>
-              </div>
+              {selectionTooLarge && (
+                <p className="text-xs text-warning-foreground">
+                  {t('quiz.bank.selectionTooLarge', { max: formatNumber(BANK_BATCH_LIMIT) })}
+                </p>
+              )}
             </div>
           )}
 
-          {moveNotice !== null && (
-            <p
-              role="status"
-              className="rounded-sm border border-success/40 bg-success/10 px-3.5 py-2 text-sm text-success-foreground"
-            >
-              {moveNotice}
-            </p>
-          )}
+          {view.notice !== null && <QuestionBankNotice notice={view.notice} />}
           {moveError !== null && <ErrorNotice message={moveError} />}
 
           {query.isError && (
@@ -443,13 +414,19 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
                 <thead className="border-b border-border text-xs text-text-muted">
                   <tr>
                     {canEdit && (
-                      <th scope="col" className="w-10 py-2.5 pe-2 font-medium">
+                      <th scope="col" className="w-10 py-2.5 pe-2 text-start font-medium">
                         <input
                           type="checkbox"
                           aria-label={t('quiz.bank.selectAllPage')}
-                          checked={allOnPageSelected}
-                          onChange={toggleSelectAllOnPage}
-                          className="h-4 w-4 cursor-pointer accent-primary"
+                          ref={(node) => {
+                            if (node !== null) {
+                              node.indeterminate = visible.some
+                            }
+                          }}
+                          checked={visible.all}
+                          disabled={selectDisabled}
+                          onChange={() => dispatch({ type: 'visibleToggled', visibleIds })}
+                          className="h-4 w-4 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
                         />
                       </th>
                     )}
@@ -476,149 +453,105 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {items.map((question) => {
-                    const checked = selectedIds.has(question.id)
-                    const catName =
-                      question.category_id !== undefined
-                        ? categoryNameById.get(question.category_id)
-                        : undefined
-                    const options = question.payload.options ?? []
-                    return (
-                      <tr key={question.id} className={checked ? 'bg-primary/5' : undefined}>
-                        {canEdit && (
-                          <td className="py-3 pe-2 align-top">
-                            <input
-                              type="checkbox"
-                              aria-label={t('quiz.bank.selectQuestionAria')}
-                              checked={checked}
-                              onChange={() => toggleSelectOne(question.id)}
-                              className="mt-0.5 h-4 w-4 cursor-pointer accent-primary"
-                            />
-                          </td>
-                        )}
-                        <td className="max-w-md py-3 pe-4 align-top">
-                          <SafeContent
-                            content={question.prompt}
-                            format="markdown"
-                            className="line-clamp-3 max-w-none text-sm [&_img]:max-h-16 [&_p]:m-0"
-                          />
-                          {options.length > 0 && (
-                            <QuestionOptionsPreview
-                              options={options}
-                              correctIds={correctOptionIdSet(question)}
-                              {...(question.kind === 'weighted_mcq'
-                                ? { weights: weightsById(question.payload.options) }
-                                : {})}
-                            />
-                          )}
-                          {(catName !== undefined || question.tags.length > 0) && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              {catName !== undefined && (
-                                <span className="rounded-sm border border-border bg-surface-muted px-1.5 py-0.5 text-xs text-text-muted">
-                                  {catName}
-                                </span>
-                              )}
-                              {question.tags.map((item) => (
-                                <span
-                                  key={item}
-                                  translate="no"
-                                  className="rounded-sm bg-surface-muted px-1.5 py-0.5 text-xs text-text-muted"
-                                >
-                                  #{item}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 pe-4 align-top whitespace-nowrap text-text-muted">
-                          {getQuestionKindLabel(question.kind, locale)}
-                        </td>
-                        <td className="py-3 pe-4 text-end align-top font-mono whitespace-nowrap text-foreground tabular-nums">
-                          {formatScore(question.default_points, locale)}
-                        </td>
-                        <td className="hidden py-3 pe-4 align-top whitespace-nowrap text-text-muted tabular-nums md:table-cell">
-                          {formatDate(question.updated_at, locale)}
-                        </td>
-                        {canEdit && (
-                          <td className="py-3 text-end align-top whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1">
-                              <QuestionPreviewButton
-                                courseId={courseId}
-                                questionId={question.id}
-                              />
-                              <Link
-                                to={editQuestionRoute(courseId, question.id)}
-                                aria-label={t('quiz.bank.editQuestion')}
-                                title={t('quiz.bank.editQuestion')}
-                                className={buttonClassName('ghost', 'sm')}
-                              >
-                                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                              </Link>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-danger hover:text-danger"
-                                aria-label={t('quiz.bank.deleteQuestion')}
-                                title={t('quiz.bank.deleteQuestion')}
-                                onClick={() => {
-                                  setDeleteError(null)
-                                  setDeleting(question)
-                                }}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              </Button>
-                            </div>
-                          </td>
-                        )}
-                      </tr>
-                    )
-                  })}
+                  {items.map((question) => (
+                    <QuestionBankRow
+                      key={question.id}
+                      courseId={courseId}
+                      question={question}
+                      categoryName={
+                        question.category_id !== undefined
+                          ? categoryNameById.get(question.category_id)
+                          : undefined
+                      }
+                      canEdit={canEdit}
+                      checked={view.selected.has(question.id)}
+                      selectDisabled={selectDisabled}
+                      skipReason={view.skipped.get(question.id)}
+                      onToggle={toggleQuestion}
+                      onDelete={setDeleting}
+                    />
+                  ))}
                 </tbody>
               </table>
             </div>
           )}
 
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={total}
-            busy={query.isFetching}
-            onPageChange={setPage}
-          />
+          {isShowAllCapped(view.showAll, total) && (
+            <p className="text-xs text-text-muted">
+              {t('quiz.bank.showAllCapNote', {
+                shown: formatNumber(items.length),
+                total: formatNumber(total),
+              })}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {!view.showAll && (
+                <Pagination
+                  page={view.page}
+                  pageSize={BANK_PAGE_SIZE}
+                  total={total}
+                  busy={query.isFetching}
+                  onPageChange={(page) => dispatch({ type: 'pageChanged', page })}
+                />
+              )}
+            </div>
+            {canToggleShowAll(view.showAll, total) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={query.isFetching}
+                onClick={() => dispatch({ type: 'showAllToggled' })}
+              >
+                {view.showAll ? t('quiz.bank.showPaginated') : t('quiz.bank.showAll')}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
       {deleting !== null && (
-        <Dialog
-          open
-          onClose={() => setDeleting(null)}
+        <ConfirmDialog
           title={t('quiz.bank.deleteQuestion')}
-          size="sm"
-          footer={
-            <>
-              <Button onClick={() => setDeleting(null)} disabled={remove.isPending}>
-                {t('common.cancel')}
-              </Button>
-              <Button
-                variant="danger"
-                onClick={() => void confirmDelete()}
-                disabled={remove.isPending}
-              >
-                {remove.isPending ? t('common.deleting') : t('common.delete')}
-              </Button>
-            </>
-          }
+          confirmLabel={t('common.delete')}
+          pendingLabel={t('common.deleting')}
+          errorByStatus={{ 403: t('quiz.bank.deleteForbidden') }}
+          errorByCode={{
+            question_in_use: t('quiz.bank.deleteInUse'),
+            random_pool_shortage: t('quiz.bank.deleteRandomPool'),
+          }}
+          onConfirm={async () => {
+            await remove.mutateAsync(deleting.id)
+            dispatch({ type: 'questionDeleted', id: deleting.id })
+          }}
+          onClose={() => setDeleting(null)}
         >
-          <div className="space-y-3">
-            {deleteError !== null && <ErrorNotice message={deleteError} />}
-            <SafeContent
-              content={deleting.prompt}
-              format="markdown"
-              className="line-clamp-3 text-sm"
-            />
-            <p className="text-sm text-text-muted">{t('quiz.bank.deleteNote')}</p>
-          </div>
-        </Dialog>
+          <SafeContent content={deleting.prompt} format="markdown" className="line-clamp-3 text-sm" />
+          <p className="text-text-muted">{t('quiz.bank.deleteNote')}</p>
+        </ConfirmDialog>
+      )}
+
+      {confirmingBulkDelete && (
+        <ConfirmDialog
+          title={t('quiz.bank.bulkDeleteTitle')}
+          confirmLabel={t('quiz.bank.bulkDeleteConfirm', {
+            count: formatNumber(view.selected.size),
+          })}
+          pendingLabel={t('common.deleting')}
+          errorByStatus={{
+            400: t('quiz.bank.bulkDeleteOutdated'),
+            403: t('quiz.bank.deleteForbidden'),
+          }}
+          onConfirm={async () => {
+            const result = await bulkDelete.mutateAsync({ question_ids: [...view.selected] })
+            dispatch({ type: 'bulkDeleted', result })
+          }}
+          onClose={() => setConfirmingBulkDelete(false)}
+        >
+          <p>{t('quiz.bank.bulkDeleteCount', { count: formatNumber(view.selected.size) })}</p>
+          <p className="text-text-muted">{t('quiz.bank.bulkDeleteNote')}</p>
+        </ConfirmDialog>
       )}
     </section>
   )

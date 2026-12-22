@@ -319,13 +319,18 @@ func (s queries) UpdateQuestion(ctx context.Context, question Question) (Questio
 	return questionFrom(sqlcdb.GetQuestionRow(row))
 }
 
-func (s queries) DeleteQuestion(ctx context.Context, id uuid.UUID) error {
-	deleted, err := s.q.SoftDeleteQuestion(ctx, id)
+func (s queries) LockCourseQuestionsForDelete(ctx context.Context, courseID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	live, err := s.q.LockCourseQuestionsForDelete(ctx, sqlcdb.LockCourseQuestionsForDeleteParams{Ids: ids, CourseID: courseID})
+	return live, translate("LockCourseQuestionsForDelete", err)
+}
+
+func (s queries) DeleteQuestions(ctx context.Context, courseID uuid.UUID, ids []uuid.UUID) error {
+	deleted, err := s.q.SoftDeleteQuestions(ctx, sqlcdb.SoftDeleteQuestionsParams{CourseID: courseID, Ids: ids})
 	if err != nil {
-		return translate("DeleteQuestion", err)
+		return translate("DeleteQuestions", err)
 	}
-	if deleted == 0 {
-		return fmt.Errorf("quiz.DeleteQuestion: %w", apperr.ErrNotFound)
+	if deleted != int64(len(ids)) {
+		return fmt.Errorf("quiz.DeleteQuestions: %w", apperr.ErrNotFound)
 	}
 	return nil
 }
@@ -550,9 +555,11 @@ func (s queries) SoftDeleteQuestionCategory(ctx context.Context, courseID, id uu
 	return nil
 }
 
-func (s queries) QuizzesUsingQuestion(ctx context.Context, questionID uuid.UUID) ([]uuid.UUID, error) {
-	ids, err := s.q.ListQuizzesUsingQuestion(ctx, &questionID)
-	return ids, translate("QuizzesUsingQuestion", err)
+func (s queries) QuizzesDependingOnQuestions(ctx context.Context, courseID uuid.UUID, questionIDs []uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := s.q.ListQuizzesDependingOnQuestions(ctx, sqlcdb.ListQuizzesDependingOnQuestionsParams{
+		QuestionIds: questionIDs, CourseID: courseID,
+	})
+	return ids, translate("QuizzesDependingOnQuestions", err)
 }
 
 func (s queries) LockCourseQuestions(ctx context.Context, courseID uuid.UUID, ids []uuid.UUID) ([]Question, error) {

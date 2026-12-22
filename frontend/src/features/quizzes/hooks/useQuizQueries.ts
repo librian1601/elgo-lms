@@ -7,6 +7,7 @@ import type {
   QuestionImportUploadParams,
 } from '../api.ts'
 import type {
+  BulkDeleteQuestionsRequest,
   CreateQuestionCategoryRequest,
   CreateQuestionRequest,
   CreateQuizSectionRequest,
@@ -109,6 +110,9 @@ export function useQuestionMutations(courseId: string) {
       client.invalidateQueries({ queryKey: quizKeys.questions(courseId) }),
       client.invalidateQueries({ queryKey: quizKeys.categories(courseId) }),
     ])
+  // A quiz shows how many questions its random slots can draw from.
+  const refreshPools = () =>
+    Promise.all([refresh(), client.invalidateQueries({ queryKey: ['quizzes', 'detail'] })])
   return {
     create: useMutation({
       mutationFn: (body: CreateQuestionRequest) => api.createQuestion(courseId, body),
@@ -125,7 +129,13 @@ export function useQuestionMutations(courseId: string) {
           client.invalidateQueries({ queryKey: ['quizzes', 'detail'] }),
         ]),
     }),
-    remove: useMutation({ mutationFn: api.deleteQuestion, onSuccess: refresh }),
+    remove: useMutation({ mutationFn: api.deleteQuestion, onSuccess: refreshPools }),
+    bulkDelete: useMutation({
+      mutationFn: (body: BulkDeleteQuestionsRequest) => api.bulkDeleteQuestions(courseId, body),
+      onSuccess: refreshPools,
+      // A refusal means the shown list is outdated.
+      onError: refresh,
+    }),
     move: useMutation({
       mutationFn: (body: MoveQuestionsRequest) => api.moveQuestions(courseId, body),
       onSuccess: refresh,

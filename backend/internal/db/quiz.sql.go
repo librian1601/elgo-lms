@@ -502,8 +502,8 @@ type CreateQuestionRow struct {
 // modules/activity, which also answers whether a quiz was deleted.
 //
 // Lock order inside a transaction: activity row (through modules/activity),
-// then attempt slot (advisory), then quiz row, then attempt row, then question
-// rows, then response rows.
+// then attempt slot (advisory), then quiz row, then question category tree
+// (advisory), then attempt row, then question rows, then response rows.
 //
 // question_id in quiz_questions and quiz_responses is checked at COMMIT
 // (DEFERRABLE INITIALLY DEFERRED), so a missing question surfaces there.
@@ -2435,15 +2435,28 @@ func (q *Queries) ListQuizSections(ctx context.Context, quizID uuid.UUID) ([]Lis
 	return items, nil
 }
 
-const listQuizzesUsingQuestion = `-- name: ListQuizzesUsingQuestion :many
-SELECT DISTINCT quiz_id
-FROM quiz_questions
-WHERE question_id = $1
+const listQuizzesDependingOnQuestions = `-- name: ListQuizzesDependingOnQuestions :many
+SELECT listed.quiz_id
+FROM quiz_questions listed
+WHERE listed.question_id = ANY($1::uuid[])
+UNION
+SELECT drawing.quiz_id
+FROM quiz_questions drawing
+JOIN question_categories category ON category.id = drawing.random_category_id
+WHERE category.course_id = $2
+ORDER BY quiz_id
 `
 
-// Served by idx_quiz_questions_question.
-func (q *Queries) ListQuizzesUsingQuestion(ctx context.Context, questionID *uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listQuizzesUsingQuestion, questionID)
+type ListQuizzesDependingOnQuestionsParams struct {
+	QuestionIds []uuid.UUID `json:"question_ids"`
+	CourseID    uuid.UUID   `json:"course_id"`
+}
+
+// Live and deleted quizzes that list one of the questions, or draw random
+// questions from the bank of the course. Served by idx_quiz_questions_question
+// and idx_quiz_questions_random_category.
+func (q *Queries) ListQuizzesDependingOnQuestions(ctx context.Context, arg ListQuizzesDependingOnQuestionsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listQuizzesDependingOnQuestions, arg.QuestionIds, arg.CourseID)
 	if err != nil {
 		return nil, err
 	}
@@ -2742,6 +2755,41 @@ func (q *Queries) LockAttemptSlot(ctx context.Context, lockName string) error {
 	return err
 }
 
+const lockCourseQuestionsForDelete = `-- name: LockCourseQuestionsForDelete :many
+SELECT id
+FROM questions
+WHERE id = ANY($1::uuid[]) AND course_id = $2 AND deleted_at IS NULL
+ORDER BY id
+FOR UPDATE
+`
+
+type LockCourseQuestionsForDeleteParams struct {
+	Ids      []uuid.UUID `json:"ids"`
+	CourseID uuid.UUID   `json:"course_id"`
+}
+
+// The live questions of a course among ids. FOR UPDATE blocks quiz edits that
+// would add one of them until the caller commits.
+func (q *Queries) LockCourseQuestionsForDelete(ctx context.Context, arg LockCourseQuestionsForDeleteParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockCourseQuestionsForDelete, arg.Ids, arg.CourseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCourseQuestionsForShare = `-- name: LockCourseQuestionsForShare :many
 SELECT id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at
 FROM questions
@@ -2941,7 +2989,9 @@ SELECT pg_advisory_xact_lock(hashtextextended('quiz.question_category_tree:' || 
 
 // Question Categories ---------------------------------------------------------
 // Serializes structural changes (create, reparent, delete) within one course's
-// question category tree so cycle and depth checks see a stable tree.
+// question category tree so cycle and depth checks see a stable tree. Deleting
+// questions and saving random slots take it too: each counts on the pools the
+// other changes.
 func (q *Queries) LockQuestionCategoryTree(ctx context.Context, courseID string) error {
 	_, err := q.db.Exec(ctx, lockQuestionCategoryTree, courseID)
 	return err
@@ -3330,20 +3380,6 @@ func (q *Queries) SetQuizMaxScore(ctx context.Context, arg SetQuizMaxScoreParams
 	return i, err
 }
 
-const softDeleteQuestion = `-- name: SoftDeleteQuestion :execrows
-UPDATE questions
-SET deleted_at = NOW(), updated_at = NOW()
-WHERE id = $1 AND deleted_at IS NULL
-`
-
-func (q *Queries) SoftDeleteQuestion(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, softDeleteQuestion, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const softDeleteQuestionCategory = `-- name: SoftDeleteQuestionCategory :execrows
 UPDATE question_categories
 SET deleted_at = NOW(), updated_at = NOW()
@@ -3357,6 +3393,27 @@ type SoftDeleteQuestionCategoryParams struct {
 
 func (q *Queries) SoftDeleteQuestionCategory(ctx context.Context, arg SoftDeleteQuestionCategoryParams) (int64, error) {
 	result, err := q.db.Exec(ctx, softDeleteQuestionCategory, arg.ID, arg.CourseID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const softDeleteQuestions = `-- name: SoftDeleteQuestions :execrows
+UPDATE questions
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE course_id = $1
+  AND id = ANY($2::uuid[])
+  AND deleted_at IS NULL
+`
+
+type SoftDeleteQuestionsParams struct {
+	CourseID uuid.UUID   `json:"course_id"`
+	Ids      []uuid.UUID `json:"ids"`
+}
+
+func (q *Queries) SoftDeleteQuestions(ctx context.Context, arg SoftDeleteQuestionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteQuestions, arg.CourseID, arg.Ids)
 	if err != nil {
 		return 0, err
 	}

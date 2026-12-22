@@ -1820,6 +1820,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/questions/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete questions in bulk
+         * @description Requires `quiz:manage` on the course. Every question must belong to the bank of the course, or nothing is deleted. Questions that a quiz which was not deleted still needs are skipped and reported; the others are deleted in one transaction, as by `deleteQuestion`. Random slots are counted over the whole batch, in the order of `question_ids`. 200 even when every question is skipped.
+         */
+        post: operations["bulkDeleteQuestions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/questions": {
         parameters: {
             query?: never;
@@ -1864,7 +1886,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a question
-         * @description Requires `quiz:manage` on the course of the question. The question is hidden from the bank but kept for the attempts that used it. 409 with code `question_in_use` while a quiz that was not deleted lists it.
+         * @description Requires `quiz:manage` on the course of the question. The question is hidden from the bank but kept for the attempts that used it. Quizzes in the recycle bin and past attempts do not hold it back. 409 with code `question_in_use` while a quiz that was not deleted lists it, or `random_pool_shortage` when the random slots of such a quiz need every question left in its category.
          */
         delete: operations["deleteQuestion"];
         options?: never;
@@ -5484,6 +5506,28 @@ export interface components {
             moved_count: number;
             /** Format: uuid */
             target_category_id: string;
+        };
+        BulkDeleteQuestionsRequest: {
+            /** @description Repeated ids count once. */
+            question_ids: string[];
+        };
+        /**
+         * @description `question_in_use`: a quiz lists the question. `random_pool_shortage`: the random slots of a quiz need every question left in its category.
+         * @enum {string}
+         */
+        QuestionSkipReason: "question_in_use" | "random_pool_shortage";
+        SkippedQuestion: {
+            /** Format: uuid */
+            question_id: string;
+            reason: components["schemas"]["QuestionSkipReason"];
+        };
+        BulkDeleteQuestionsResponse: {
+            /** Format: int64 */
+            deleted_count: number;
+            deleted_ids: string[];
+            /** Format: int64 */
+            skipped_count: number;
+            skipped: components["schemas"]["SkippedQuestion"][];
         };
         /** @enum {string} */
         QuestionImportFormat: "aiken" | "blackboard" | "gift" | "elgo_xml" | "missing_word";
@@ -10369,6 +10413,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoveQuestionsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    bulkDeleteQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteQuestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Questions deleted, but for the skipped ones */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkDeleteQuestionsResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

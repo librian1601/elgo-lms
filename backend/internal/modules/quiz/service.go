@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,10 +22,15 @@ type Querier interface {
 	GetQuestion(ctx context.Context, id uuid.UUID) (Question, error)
 	LockQuestion(ctx context.Context, id uuid.UUID) (Question, error)
 	UpdateQuestion(ctx context.Context, question Question) (Question, error)
-	DeleteQuestion(ctx context.Context, id uuid.UUID) error
+	// LockCourseQuestionsForDelete returns which of ids are live questions of the
+	// course and keeps quizzes from listing them until commit.
+	LockCourseQuestionsForDelete(ctx context.Context, courseID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
+	// DeleteQuestions soft-deletes live questions of the course.
+	DeleteQuestions(ctx context.Context, courseID uuid.UUID, ids []uuid.UUID) error
 	ListQuestions(ctx context.Context, courseID uuid.UUID, filter QuestionFilter, page Page) ([]Question, int64, error)
-	// QuizzesUsingQuestion lists live and deleted quizzes alike.
-	QuizzesUsingQuestion(ctx context.Context, questionID uuid.UUID) ([]uuid.UUID, error)
+	// QuizzesDependingOnQuestions lists the quizzes, live and deleted, that list
+	// one of the questions or draw random questions from the course's bank.
+	QuizzesDependingOnQuestions(ctx context.Context, courseID uuid.UUID, questionIDs []uuid.UUID) ([]uuid.UUID, error)
 	// LockCourseQuestions returns the live questions of the course among ids and
 	// keeps them from being deleted until commit.
 	LockCourseQuestions(ctx context.Context, courseID uuid.UUID, ids []uuid.UUID) ([]Question, error)
@@ -34,6 +38,8 @@ type Querier interface {
 	QuestionsByID(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Question, error)
 	BulkMoveQuestions(ctx context.Context, courseID uuid.UUID, questionIDs []uuid.UUID, targetCategoryID uuid.UUID) (int64, error)
 
+	// LockQuestionCategoryTree serializes, within a course, what changes the
+	// category tree or relies on the size of its pools: see deleteQuestions.
 	LockQuestionCategoryTree(ctx context.Context, courseID uuid.UUID) error
 	EnsureDefaultQuestionCategory(ctx context.Context, id, courseID uuid.UUID, name string, createdBy *uuid.UUID) error
 	GetDefaultQuestionCategory(ctx context.Context, courseID uuid.UUID) (QuestionCategory, error)
@@ -504,50 +510,6 @@ func (s *Service) UpdateQuestion(ctx context.Context, actorID, questionID uuid.U
 	return updated, nil
 }
 
-// DeleteQuestion removes a question from the bank, unless a live quiz lists it.
-// Attempts keep the questions they were given.
-func (s *Service) DeleteQuestion(ctx context.Context, actorID, questionID uuid.UUID) error {
-	if _, err := s.bankQuestion(ctx, actorID, questionID); err != nil {
-		return fmt.Errorf("quiz.DeleteQuestion: %w", err)
-	}
-	// Which quizzes are live is answered by the activity module, outside of the
-	// transaction; a quiz deleted once stays deleted.
-	checked, err := s.store.QuizzesUsingQuestion(ctx, questionID)
-	if err != nil {
-		return fmt.Errorf("quiz.DeleteQuestion: %w", err)
-	}
-	for _, quizID := range checked {
-		_, findErr := s.activities.Find(ctx, quizID)
-		if findErr == nil {
-			return apperr.Conflict(CodeQuestionInUse, "a quiz uses this question, remove it from the quiz first")
-		}
-		if !errors.Is(findErr, apperr.ErrNotFound) {
-			return fmt.Errorf("quiz.DeleteQuestion: %w", findErr)
-		}
-	}
-
-	err = s.store.InTx(ctx, func(q Querier) error {
-		// The row lock keeps quizzes from adding the question until commit.
-		if _, txErr := q.LockQuestion(ctx, questionID); txErr != nil {
-			return txErr
-		}
-		using, txErr := q.QuizzesUsingQuestion(ctx, questionID)
-		if txErr != nil {
-			return txErr
-		}
-		for _, quizID := range using {
-			if !slices.Contains(checked, quizID) {
-				return apperr.Conflict(CodeQuestionInUse, "a quiz uses this question, remove it from the quiz first")
-			}
-		}
-		return q.DeleteQuestion(ctx, questionID)
-	})
-	if err != nil {
-		return fmt.Errorf("quiz.DeleteQuestion: %w", err)
-	}
-	return nil
-}
-
 // ---- quizzes ----
 
 // CreateQuiz appends a quiz to a section. The activity and its settings are
@@ -866,6 +828,13 @@ func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUI
 		for _, choice := range choices {
 			if choice.SlotType == SlotFixed {
 				ids = append(ids, choice.QuestionID)
+			}
+		}
+		if len(ids) < len(choices) {
+			// Random slots count on the pools of the bank: until commit, no question
+			// of them is deleted. Taken before the question rows, as deletes do.
+			if txErr = q.LockQuestionCategoryTree(ctx, found.Activity.CourseID); txErr != nil {
+				return txErr
 			}
 		}
 		live, txErr := q.LockCourseQuestions(ctx, found.Activity.CourseID, ids)

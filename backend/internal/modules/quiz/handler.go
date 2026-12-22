@@ -206,6 +206,31 @@ func (h *Handler) MoveQuestions(ctx context.Context, request generated.MoveQuest
 	}, nil
 }
 
+// BulkDeleteQuestions implements generated.StrictServerInterface.
+func (h *Handler) BulkDeleteQuestions(ctx context.Context, request generated.BulkDeleteQuestionsRequestObject) (generated.BulkDeleteQuestionsResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, apperr.ErrValidation
+	}
+	result, err := h.service.BulkDeleteQuestions(ctx, userID, request.CourseId, request.Body.QuestionIds)
+	if err != nil {
+		return nil, err
+	}
+	skipped := make([]generated.SkippedQuestion, len(result.Skipped))
+	for i, question := range result.Skipped {
+		skipped[i] = generated.SkippedQuestion{
+			QuestionId: question.QuestionID, Reason: generated.QuestionSkipReason(question.Reason),
+		}
+	}
+	return generated.BulkDeleteQuestions200JSONResponse{
+		DeletedCount: int64(len(result.DeletedIDs)), DeletedIds: result.DeletedIDs,
+		SkippedCount: int64(len(skipped)), Skipped: skipped,
+	}, nil
+}
+
 // ---- question bank ----
 
 // ListQuestions implements generated.StrictServerInterface.

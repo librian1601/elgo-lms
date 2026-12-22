@@ -3,8 +3,8 @@
 -- modules/activity, which also answers whether a quiz was deleted.
 --
 -- Lock order inside a transaction: activity row (through modules/activity),
--- then attempt slot (advisory), then quiz row, then attempt row, then question
--- rows, then response rows.
+-- then attempt slot (advisory), then quiz row, then question category tree
+-- (advisory), then attempt row, then question rows, then response rows.
 --
 -- question_id in quiz_questions and quiz_responses is checked at COMMIT
 -- (DEFERRABLE INITIALLY DEFERRED), so a missing question surfaces there.
@@ -39,10 +39,21 @@ SET category_id = @category_id,
 WHERE id = @id AND deleted_at IS NULL
 RETURNING id, course_id, category_id, kind, prompt, payload, default_points, tags, created_by, created_at, updated_at;
 
--- name: SoftDeleteQuestion :execrows
+-- name: LockCourseQuestionsForDelete :many
+-- The live questions of a course among ids. FOR UPDATE blocks quiz edits that
+-- would add one of them until the caller commits.
+SELECT id
+FROM questions
+WHERE id = ANY(@ids::uuid[]) AND course_id = @course_id AND deleted_at IS NULL
+ORDER BY id
+FOR UPDATE;
+
+-- name: SoftDeleteQuestions :execrows
 UPDATE questions
 SET deleted_at = NOW(), updated_at = NOW()
-WHERE id = @id AND deleted_at IS NULL;
+WHERE course_id = @course_id
+  AND id = ANY(@ids::uuid[])
+  AND deleted_at IS NULL;
 
 -- name: ListQuestions :many
 -- Newest first. Empty filters match everything. The tag filter uses @> so that
@@ -69,11 +80,19 @@ WHERE course_id = @course_id
   AND (@search::text = '' OR prompt ILIKE '%' || @search::text || '%')
   AND (COALESCE(cardinality(@category_ids::uuid[]), 0) = 0 OR category_id = ANY(@category_ids::uuid[]));
 
--- name: ListQuizzesUsingQuestion :many
--- Served by idx_quiz_questions_question.
-SELECT DISTINCT quiz_id
-FROM quiz_questions
-WHERE question_id = @question_id;
+-- name: ListQuizzesDependingOnQuestions :many
+-- Live and deleted quizzes that list one of the questions, or draw random
+-- questions from the bank of the course. Served by idx_quiz_questions_question
+-- and idx_quiz_questions_random_category.
+SELECT listed.quiz_id
+FROM quiz_questions listed
+WHERE listed.question_id = ANY(@question_ids::uuid[])
+UNION
+SELECT drawing.quiz_id
+FROM quiz_questions drawing
+JOIN question_categories category ON category.id = drawing.random_category_id
+WHERE category.course_id = @course_id
+ORDER BY quiz_id;
 
 -- name: LockCourseQuestionsForShare :many
 -- The live questions of a course among ids. FOR SHARE keeps them from being
@@ -101,7 +120,9 @@ WHERE course_id = @course_id
 
 -- name: LockQuestionCategoryTree :exec
 -- Serializes structural changes (create, reparent, delete) within one course's
--- question category tree so cycle and depth checks see a stable tree.
+-- question category tree so cycle and depth checks see a stable tree. Deleting
+-- questions and saving random slots take it too: each counts on the pools the
+-- other changes.
 SELECT pg_advisory_xact_lock(hashtextextended('quiz.question_category_tree:' || @course_id::text, 0));
 
 -- name: EnsureDefaultQuestionCategory :exec
