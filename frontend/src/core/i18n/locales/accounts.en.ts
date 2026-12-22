@@ -103,7 +103,7 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.interestRemove': 'Remove interest {name}',
   'userForm.interestSuggestions': 'Suggested interests',
   'userForm.idNumber': 'ID number',
-  'userForm.idNumberHint': 'Such as a student or staff number. Only administrators can change it.',
+  'userForm.idNumberHint': 'Member or institutional ID number. Only administrators can change it.',
   'userForm.institution': 'Institution',
   'userForm.department': 'Department',
   'userForm.phone': 'Phone',

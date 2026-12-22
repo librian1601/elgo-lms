@@ -285,7 +285,7 @@ export function ProfileAssistant({
                 const digitsOnly = event.target.value.replaceAll(/[^\d]/g, '')
                 onConcurrentUsersInputChange(digitsOnly)
               }}
-              placeholder="150"
+              placeholder={t('install.assistant.usersPlaceholder')}
               autoComplete="off"
             />
           </div>

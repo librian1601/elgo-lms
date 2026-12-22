@@ -77,23 +77,24 @@ export const languagesEnMessages: LanguagesTranslationDictionary = {
   'admin.languages.import.errNoValidKeys':
     'No valid translation keys remain to import.',
   'admin.languages.import.errInvalidCode':
-    'Language code must be lowercase BCP-47 (2–3 letters, optional regional subtag such as ja, ar, or zh-cn).',
+    'Language code must be lowercase BCP-47 (2–3 letters with optional regional subtag: ar, ja, zh-cn).',
   'admin.languages.import.errBuiltinCode':
     'Built-in codes "id" and "en" cannot be overwritten. Use another locale code.',
   'admin.languages.import.errNameRequired': 'Language display name is required.',
   'admin.languages.import.errNativeNameRequired': 'Native language name is required.',
-  'admin.languages.import.errInvalidBcp47': 'Invalid BCP-47 tag (e.g. ja-JP, ar-SA, ms-MY).',
+  'admin.languages.import.errInvalidBcp47': 'Invalid BCP-47 tag (format: id-ID, en-US, ar-SA).',
   'admin.languages.import.saveError': 'Could not save language pack.',
 
   'admin.languages.import.metaSection': 'Metadata & import mode',
   'admin.languages.import.codeLabel': 'Language code (lowercase BCP-47)',
-  'admin.languages.import.codeHint': 'e.g. ja, ar, ms, su, zh-cn. Arabic/Hebrew/Persian/Urdu auto-detect RTL.',
+  'admin.languages.import.codePlaceholder': 'ar, ja, zh-cn',
+  'admin.languages.import.codeHint': 'ISO/BCP-47 code (ar, ja, zh-cn). Arabic, Hebrew, Persian, and Urdu auto-detect RTL.',
   'admin.languages.import.nameLabel': 'Language name (English/common)',
-  'admin.languages.import.namePlaceholder': 'e.g. Arabic, Japanese, Sundanese',
+  'admin.languages.import.namePlaceholder': 'Enter language name…',
   'admin.languages.import.nativeNameLabel': 'Native name',
-  'admin.languages.import.nativeNamePlaceholder': 'e.g. العربية, 日本語, Basa Sunda',
+  'admin.languages.import.nativeNamePlaceholder': 'Enter native language name…',
   'admin.languages.import.bcp47Label': 'BCP-47 tag (Intl date & number formatting)',
-  'admin.languages.import.bcp47Placeholder': 'e.g. ar-SA, ja-JP, id-ID',
+  'admin.languages.import.bcp47Placeholder': 'ar-SA, ja-JP, id-ID',
   'admin.languages.import.dirLabel': 'UI text direction',
   'admin.languages.import.dirLtr': 'Left to right (LTR)',
   'admin.languages.import.dirRtl': 'Right to left (RTL)',
@@ -115,7 +116,7 @@ export const languagesEnMessages: LanguagesTranslationDictionary = {
   'admin.languages.import.placeholderWarningTitle':
     'Found {count} keys with missing or altered {placeholder} tokens',
   'admin.languages.import.placeholderWarningBody':
-    'AI tools occasionally translate variable names inside braces (e.g. {total} -> {jumlah}). Review the list below or skip broken keys so UI interpolation stays safe.',
+    'AI tools occasionally translate variable names inside curly braces ({...}). Review the list below or skip broken keys so UI interpolation stays safe.',
   'admin.languages.import.skipBrokenLabel':
     'Skip keys with broken placeholders on import (recommended — falls back safely to default text)',
   'admin.languages.import.colKey': 'Key',

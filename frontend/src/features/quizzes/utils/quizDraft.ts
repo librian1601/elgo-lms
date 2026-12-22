@@ -77,8 +77,8 @@ function parseTimeLimit(input: string, locale?: SiteLocale): number | null {
     throw invalidField(
       'time_limit_seconds',
       isEnLocale(locale)
-        ? 'Enter a duration in minutes, such as 90, or leave blank.'
-        : 'Isi durasi dalam menit, misalnya 90, atau kosongkan.',
+        ? 'Enter a positive duration in minutes, or leave blank.'
+        : 'Isi durasi positif dalam menit, atau kosongkan.',
     )
   }
   return seconds
@@ -107,8 +107,8 @@ function parseMaxScore(input: string, locale?: SiteLocale): number {
     throw invalidField(
       'max_score',
       isEnLocale(locale)
-        ? 'Enter a maximum score above 0, such as 100.'
-        : 'Isi nilai maksimal di atas 0, misalnya 100.',
+        ? 'Enter a maximum score greater than 0.'
+        : 'Isi nilai maksimal lebih dari 0.',
     )
   }
   return value

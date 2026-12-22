@@ -61,7 +61,7 @@ export const groupsIdMessages = {
   'groups.form.createDesc': 'Beri nama grup; anggotanya dapat ditambahkan setelah grup dibuat.',
   'groups.form.editDesc': 'Ubah nama, nomor ID, atau deskripsi grup.',
   'groups.form.nameLabel': 'Nama grup',
-  'groups.form.namePlaceholder': 'Contoh: Kelompok A',
+  'groups.form.namePlaceholder': 'Masukkan nama grup…',
   'groups.form.idNumberLabel': 'Nomor ID (opsional)',
   'groups.form.idNumberHint': 'Kode untuk sistem lain. Unik di kelas ini.',
   'groups.form.descriptionLabel': 'Deskripsi',

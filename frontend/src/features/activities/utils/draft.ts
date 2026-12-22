@@ -252,8 +252,8 @@ function parseMaxScore(input: string, locale?: SiteLocale): number {
     throw invalidField(
       'max_score',
       isEn
-        ? 'Enter a number for the maximum score, such as 100.'
-        : 'Isi nilai maksimal dengan angka, misalnya 100.',
+        ? 'Enter a valid number for the maximum score.'
+        : 'Isi nilai maksimal dengan angka yang valid.',
     )
   }
   return value
