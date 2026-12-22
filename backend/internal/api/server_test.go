@@ -114,8 +114,9 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// purge, empty, read and change the retention, and start a storage cleanup.
 	// 196 before the 5 protected operations of quiz sub-tests: create, update,
 	// delete and reorder them, and export the attempts as CSV.
-	if protected != 201 {
-		t.Errorf("protected routes = %d, want 201", protected)
+	// 201 before the 1 protected operation of the question bank: bulk delete.
+	if protected != 202 {
+		t.Errorf("protected routes = %d, want 202", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

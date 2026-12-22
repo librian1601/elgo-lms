@@ -4184,6 +4184,52 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/questions/bulk-delete:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Questions
+      operationId: bulkDeleteQuestions
+      summary: Delete questions in bulk
+      description: >-
+        Requires `quiz:manage` on the course. Every question must belong to the
+        bank of the course, or nothing is deleted. Questions that a quiz which
+        was not deleted still needs are skipped and reported; the others are
+        deleted in one transaction, as by `deleteQuestion`. Random slots are
+        counted over the whole batch, in the order of `question_ids`. 200 even
+        when every question is skipped.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkDeleteQuestionsRequest"
+      responses:
+        "200":
+          description: Questions deleted, but for the skipped ones
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BulkDeleteQuestionsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{courseId}/questions:
     parameters:
       - name: courseId
@@ -4372,8 +4418,11 @@ paths:
       summary: Delete a question
       description: >-
         Requires `quiz:manage` on the course of the question. The question is
-        hidden from the bank but kept for the attempts that used it. 409 with
-        code `question_in_use` while a quiz that was not deleted lists it.
+        hidden from the bank but kept for the attempts that used it. Quizzes in
+        the recycle bin and past attempts do not hold it back. 409 with code
+        `question_in_use` while a quiz that was not deleted lists it, or
+        `random_pool_shortage` when the random slots of such a quiz need every
+        question left in its category.
       security:
         - bearerAuth: []
       responses:
@@ -13170,6 +13219,71 @@ components:
         target_category_id:
           type: string
           format: uuid
+
+    BulkDeleteQuestionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - question_ids
+      properties:
+        question_ids:
+          type: array
+          description: Repeated ids count once.
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+
+    QuestionSkipReason:
+      type: string
+      description: >-
+        `question_in_use`: a quiz lists the question. `random_pool_shortage`:
+        the random slots of a quiz need every question left in its category.
+      enum:
+        - question_in_use
+        - random_pool_shortage
+      x-enum-varnames:
+        - QuestionSkipReasonInUse
+        - QuestionSkipReasonRandomPoolShortage
+
+    SkippedQuestion:
+      type: object
+      additionalProperties: false
+      required:
+        - question_id
+        - reason
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        reason:
+          $ref: "#/components/schemas/QuestionSkipReason"
+
+    BulkDeleteQuestionsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - deleted_count
+        - deleted_ids
+        - skipped_count
+        - skipped
+      properties:
+        deleted_count:
+          type: integer
+          format: int64
+        deleted_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        skipped_count:
+          type: integer
+          format: int64
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkippedQuestion"
 
     QuestionImportFormat:
       type: string

@@ -145,20 +145,16 @@ func sortedKeys(demand map[poolKey]int) []poolKey {
 	return keys
 }
 
-// shortPool reports whether a pool cannot serve the random slots drawing from
-// it, or from pools within it. The pools of a category tree are nested or
-// disjoint, a laminar family, so every slot can get a question of its own
-// exactly when no pool holds fewer questions than the slots whose pools lie
-// within it (Hall's condition, which for a laminar family needs checking on
-// the pools themselves only).
-func shortPool(demand map[poolKey]int, pools map[poolKey][]uuid.UUID) bool {
+// poolNeeds counts, for each pool, the random slots that draw from it or from
+// a pool within it. The pools of a category tree are nested or disjoint, a
+// laminar family, so every slot can get a question of its own exactly when no
+// pool holds fewer questions than it needs (Hall's condition, which for a
+// laminar family needs checking on the pools themselves only). Slots of an
+// empty pool get no question anywhere, so they add to no other pool's need.
+func poolNeeds(demand map[poolKey]int, pools map[poolKey][]uuid.UUID) map[poolKey]int {
 	sets := make(map[poolKey]map[uuid.UUID]bool, len(pools))
 	for key, ids := range pools {
-		set := make(map[uuid.UUID]bool, len(ids))
-		for _, id := range ids {
-			set[id] = true
-		}
-		sets[key] = set
+		sets[key] = idSet(ids)
 	}
 	within := func(inner, outer map[uuid.UUID]bool) bool {
 		if len(inner) > len(outer) {
@@ -171,15 +167,21 @@ func shortPool(demand map[poolKey]int, pools map[poolKey][]uuid.UUID) bool {
 		}
 		return true
 	}
-	keys := sortedKeys(demand)
-	for _, outer := range keys {
-		need := 0
-		for _, inner := range keys {
-			if within(sets[inner], sets[outer]) {
-				need += demand[inner]
+	needs := make(map[poolKey]int, len(demand))
+	for outer := range demand {
+		for inner, count := range demand {
+			if inner == outer || (len(sets[inner]) > 0 && within(sets[inner], sets[outer])) {
+				needs[outer] += count
 			}
 		}
-		if need > len(sets[outer]) {
+	}
+	return needs
+}
+
+// shortPool reports whether a pool cannot serve the random slots that need it.
+func shortPool(demand map[poolKey]int, pools map[poolKey][]uuid.UUID) bool {
+	for key, need := range poolNeeds(demand, pools) {
+		if need > len(pools[key]) {
 			return true
 		}
 	}

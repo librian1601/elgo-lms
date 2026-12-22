@@ -91,6 +91,7 @@ const (
 // Codes of the conflicts this module reports to clients.
 const (
 	CodeQuestionInUse             = "question_in_use"
+	CodeRandomPoolShortage        = "random_pool_shortage"
 	CodeQuestionRemoved           = "question_removed"
 	CodeQuizHasAttempts           = "quiz_has_attempts"
 	CodeQuizNotOpen               = "quiz_not_open"
@@ -241,6 +242,20 @@ type QuestionCategoryChanges struct {
 type MoveQuestionsResult struct {
 	MovedCount       int64
 	TargetCategoryID uuid.UUID
+}
+
+// DeleteQuestionsResult reports which questions of a batch were deleted and
+// which a live quiz still needs, both in the order they were given.
+type DeleteQuestionsResult struct {
+	DeletedIDs []uuid.UUID
+	Skipped    []SkippedQuestion
+}
+
+// SkippedQuestion is a question left in the bank. Reason is CodeQuestionInUse
+// or CodeRandomPoolShortage.
+type SkippedQuestion struct {
+	QuestionID uuid.UUID
+	Reason     string
 }
 
 // Question is an entry of a course's question bank.

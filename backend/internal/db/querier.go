@@ -130,8 +130,8 @@ type Querier interface {
 	// modules/activity, which also answers whether a quiz was deleted.
 	//
 	// Lock order inside a transaction: activity row (through modules/activity),
-	// then attempt slot (advisory), then quiz row, then attempt row, then question
-	// rows, then response rows.
+	// then attempt slot (advisory), then quiz row, then question category tree
+	// (advisory), then attempt row, then question rows, then response rows.
 	//
 	// question_id in quiz_questions and quiz_responses is checked at COMMIT
 	// (DEFERRABLE INITIALLY DEFERRED), so a missing question surfaces there.
@@ -478,8 +478,10 @@ type Querier interface {
 	// Sub-tests -------------------------------------------------------------------
 	// Served by idx_quiz_sections_quiz_position.
 	ListQuizSections(ctx context.Context, quizID uuid.UUID) ([]ListQuizSectionsRow, error)
-	// Served by idx_quiz_questions_question.
-	ListQuizzesUsingQuestion(ctx context.Context, questionID *uuid.UUID) ([]uuid.UUID, error)
+	// Live and deleted quizzes that list one of the questions, or draw random
+	// questions from the bank of the course. Served by idx_quiz_questions_question
+	// and idx_quiz_questions_random_category.
+	ListQuizzesDependingOnQuestions(ctx context.Context, arg ListQuizzesDependingOnQuestionsParams) ([]uuid.UUID, error)
 	// Live and deleted quizzes with a random slot drawing from one of the
 	// categories. Served by idx_quiz_questions_random_category.
 	ListQuizzesUsingQuestionCategories(ctx context.Context, categoryIds []uuid.UUID) ([]uuid.UUID, error)
@@ -567,6 +569,9 @@ type Querier interface {
 	LockCourseCompletionGraph(ctx context.Context, courseID string) error
 	// Serializes the membership changes of one group until commit.
 	LockCourseGroup(ctx context.Context, arg LockCourseGroupParams) (uuid.UUID, error)
+	// The live questions of a course among ids. FOR UPDATE blocks quiz edits that
+	// would add one of them until the caller commits.
+	LockCourseQuestionsForDelete(ctx context.Context, arg LockCourseQuestionsForDeleteParams) ([]uuid.UUID, error)
 	// The live questions of a course among ids. FOR SHARE keeps them from being
 	// deleted, or soft-deleted, until the quiz that lists them is committed.
 	LockCourseQuestionsForShare(ctx context.Context, arg LockCourseQuestionsForShareParams) ([]LockCourseQuestionsForShareRow, error)
@@ -597,7 +602,9 @@ type Querier interface {
 	LockQuestionCategoryForUpdate(ctx context.Context, arg LockQuestionCategoryForUpdateParams) (LockQuestionCategoryForUpdateRow, error)
 	// Question Categories ---------------------------------------------------------
 	// Serializes structural changes (create, reparent, delete) within one course's
-	// question category tree so cycle and depth checks see a stable tree.
+	// question category tree so cycle and depth checks see a stable tree. Deleting
+	// questions and saving random slots take it too: each counts on the pools the
+	// other changes.
 	LockQuestionCategoryTree(ctx context.Context, courseID string) error
 	// Keeps the settings and the question list still while an attempt starts.
 	LockQuizForShare(ctx context.Context, activityID uuid.UUID) (LockQuizForShareRow, error)
@@ -735,8 +742,8 @@ type Querier interface {
 	SoftDeleteForumThread(ctx context.Context, id uuid.UUID) error
 	SoftDeletePortalAgendaItem(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeletePortalAnnouncement(ctx context.Context, id uuid.UUID) (int64, error)
-	SoftDeleteQuestion(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteQuestionCategory(ctx context.Context, arg SoftDeleteQuestionCategoryParams) (int64, error)
+	SoftDeleteQuestions(ctx context.Context, arg SoftDeleteQuestionsParams) (int64, error)
 	// The row stays, with the deleted activities that still point at it and the
 	// student work kept under them.
 	SoftDeleteSection(ctx context.Context, arg SoftDeleteSectionParams) (int64, error)
