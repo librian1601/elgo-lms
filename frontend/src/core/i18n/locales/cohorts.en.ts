@@ -49,10 +49,10 @@ export const cohortsEnMessages: Record<keyof typeof cohortsIdMessages, string> =
   'cohorts.form.sectionIdentity': 'Cohort identity',
   'cohorts.form.sectionScope': 'Scope & visibility',
   'cohorts.form.nameLabel': 'Cohort name',
-  'cohorts.form.namePlaceholder': 'Class of 2026 — Science 1',
+  'cohorts.form.namePlaceholder': 'Enter cohort name…',
   'cohorts.form.nameRequired': 'Cohort name is required.',
   'cohorts.form.idNumberLabel': 'ID number (optional)',
-  'cohorts.form.idNumberPlaceholder': '2026-ipa-1',
+  'cohorts.form.idNumberPlaceholder': 'Enter unique ID number…',
   'cohorts.form.idNumberHint':
     'Unique among active cohorts (case-insensitive). Used to match the cohort column during CSV bulk import.',
   'cohorts.form.descriptionLabel': 'Description (optional)',

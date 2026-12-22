@@ -61,7 +61,7 @@ export const groupsEnMessages: Record<keyof typeof groupsIdMessages, string> = {
   'groups.form.createDesc': 'Name the group; members can be added once it exists.',
   'groups.form.editDesc': 'Change the group’s name, ID number, or description.',
   'groups.form.nameLabel': 'Group name',
-  'groups.form.namePlaceholder': 'For example: Team A',
+  'groups.form.namePlaceholder': 'Enter group name…',
   'groups.form.idNumberLabel': 'ID number (optional)',
   'groups.form.idNumberHint': 'A code for other systems. Unique within this course.',
   'groups.form.descriptionLabel': 'Description',

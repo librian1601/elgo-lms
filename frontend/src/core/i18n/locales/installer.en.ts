@@ -60,6 +60,7 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.redis.useEnvHint':
     'The server already has a Redis address. Its value is never shown and never copied into elgo.yaml.',
   'install.redis.addr': 'Address (host:port)',
+  'install.redis.addrPlaceholder': 'host:port',
   'install.redis.db': 'DB number',
   'install.redis.password': 'Password',
   'install.redis.passwordHint': 'Leave empty if Redis has no password.',
@@ -74,22 +75,21 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.storage.localDirHint':
     "Relative to the server's working directory; created when it does not exist.",
   'install.storage.s3Endpoint': 'S3 endpoint (optional)',
-  'install.storage.s3EndpointPlaceholder':
-    'e.g. https://s3.campus.edu or https://<account>.r2.cloudflarestorage.com',
+  'install.storage.s3EndpointPlaceholder': 'https://...',
   'install.storage.s3EndpointHint':
     'Leave empty for standard AWS S3; required for MinIO, Cloudflare R2 or DigitalOcean Spaces.',
   'install.storage.s3Region': 'Region',
   'install.storage.s3RegionHint':
-    'Examples: us-east-1 (AWS/MinIO), ap-southeast-1 (AWS Singapore) or auto (Cloudflare R2).',
+    'Storage service region code (us-east-1, ap-southeast-1, or auto for R2).',
   'install.storage.s3Bucket': 'Bucket name',
-  'install.storage.s3BucketPlaceholder': 'e.g. elgo-uploads',
+  'install.storage.s3BucketPlaceholder': 'Enter bucket name…',
   'install.storage.s3AccessKeyId': 'Access key ID',
   'install.storage.s3SecretAccessKey': 'Secret access key',
   'install.storage.s3CredentialsHint':
     'Credentials stay in the memory of this page only and are never shown in the summary.',
   'install.storage.s3Prefix': 'Folder prefix (optional)',
   'install.storage.s3PrefixHint':
-    'Subfolder inside the bucket, such as campus/uploads. No leading dot or “..”.',
+    'Optional subfolder inside the bucket without a leading dot or “..”.',
   'install.storage.s3ForcePathStyle': 'Use path-style URLs (Force Path Style)',
   'install.storage.s3ForcePathStyleHint':
     'Enable for MinIO and some local S3-compatible services.',
@@ -131,7 +131,7 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.institution.subtitle':
     "Your portal's name, address and look. All of it can be refined later in the Theme Studio.",
   'install.institution.name': 'Institution or application name',
-  'install.institution.namePlaceholder': 'e.g. Nusantara University',
+  'install.institution.namePlaceholder': 'Enter institution or organization name…',
   'install.institution.appUrl': 'Public address of the portal (optional)',
   'install.institution.appUrlHint':
     'Its origin becomes the browser origin the server accepts. Keep it if people reach the portal at the address you are using now.',
@@ -222,7 +222,7 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.cluster.trustedProxiesLabel': 'Trusted Proxies (IP or CIDR)',
   'install.cluster.trustedProxiesPlaceholder': '10.0.0.0/8, 172.16.0.0/12',
   'install.cluster.trustedProxiesHint':
-    'Separate entries with commas or new lines (e.g. 127.0.0.1/32, ::1/128 for a local proxy, or your Nginx/HAProxy/Ingress subnet CIDRs).',
+    'Separate IP or CIDR entries with commas or new lines (127.0.0.1/32, ::1/128, or your reverse proxy subnet CIDRs).',
   'install.cluster.drainDelayLabel': 'Graceful drain delay (seconds)',
   'install.cluster.drainDelayHint':
     'Pause after /readyz flips to 503 on shutdown so load balancers stop routing new traffic (0–60 seconds).',
@@ -254,6 +254,7 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.assistant.tier.vps_dedicated': 'VPS / Dedicated Server',
   'install.assistant.tier.k8s_cluster': 'Existing Kubernetes cluster',
   'install.assistant.usersLabel': 'Expected concurrent exam takers',
+  'install.assistant.usersPlaceholder': 'Count…',
   'install.assistant.usersHint':
     'Peak number of learners taking a quiz or exam at the exact same time.',
   'install.assistant.preset200': '≤ 200',
@@ -300,7 +301,7 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.assistant.tip.lb_alternative_for_large_scale':
     'Do not run Kubernetes yet? A Load Balancer pool across several larger Linux servers is also a viable option.',
   'install.assistant.tip.prepare_s3_and_proxy':
-    'Prepare an S3-compatible bucket (such as MinIO, Cloudflare R2, or AWS S3) and your proxy/load balancer CIDRs below.',
+    'Prepare an S3-compatible bucket (MinIO, Cloudflare R2, or AWS S3) and your proxy/load balancer CIDRs below.',
   'install.assistant.tip.standalone_simple_ops':
     'You can scale up to Load Balancer or Kubernetes later whenever your student population grows.',
   'install.assistant.guidance.local_lan_standalone':
@@ -337,7 +338,7 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.guide.s3Intro':
     'S3-compatible storage keeps uploaded files (materials, submissions, logos) in one shared bucket so every server node serves the exact same files.',
   'install.guide.s3Aws':
-    'AWS S3: leave Endpoint empty, enter your Region (e.g. ap-southeast-1), Bucket name, and Access/Secret keys. Leave Force Path Style unchecked.',
+    'AWS S3: leave Endpoint empty, enter your AWS Region, Bucket name, and Access/Secret keys. Leave Force Path Style unchecked.',
   'install.guide.s3R2':
     'Cloudflare R2: set Endpoint to https://<account-id>.r2.cloudflarestorage.com, set Region to “auto”, and enter your Bucket and S3 API credentials.',
   'install.guide.s3Minio':
@@ -391,7 +392,7 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.validation.trustedProxiesRequired':
     'Enter at least one trusted proxy IP or CIDR for multi-node profiles.',
   'install.validation.trustedProxiesInvalid':
-    'Invalid IP/CIDR entry: “{value}”. Example: 10.0.0.0/8 or 127.0.0.1/32.',
+    'Invalid IP/CIDR entry: “{value}”. Use CIDR notation (10.0.0.0/8 or 127.0.0.1/32).',
   'install.validation.trustedProxiesTooMany': 'At most 64 IP/CIDR entries are allowed.',
   'install.validation.drainDelay': 'Enter a whole number between 0 and 60 seconds.',
   'install.validation.k8sNamespace':
@@ -418,7 +419,7 @@ export const installerEnMessages: Readonly<Record<keyof typeof installerIdMessag
   'install.validation.host': 'Use a host name or an IP address.',
   'install.validation.port': 'Use a port between 1 and 65535.',
   'install.validation.identifier': 'At most 63 characters.',
-  'install.validation.redisAddr': 'Use host:port, such as 127.0.0.1:6379.',
+  'install.validation.redisAddr': 'Use host:port format (127.0.0.1:6379).',
   'install.validation.redisDb': 'Use a number from 0 to 255.',
   'install.validation.tooLong': 'At most {max} characters.',
   'install.validation.url': 'Use a full http:// or https:// address.',

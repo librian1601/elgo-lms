@@ -115,7 +115,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.settings.totalWeightZeroHint':
     '. With no weighted categories, final grades are calculated from item weights.',
   'gradebook.settings.newCategoryLabel': 'New category',
-  'gradebook.settings.newCategoryPlaceholder': 'e.g. Assignments…',
+  'gradebook.settings.newCategoryPlaceholder': 'Enter category name…',
   'gradebook.settings.adding': 'Adding…',
   'gradebook.settings.add': 'Add',
   'gradebook.settings.itemsTitle': 'Grade items',
@@ -137,7 +137,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.settings.deleteItemConfirmBtn': 'Delete item',
   'gradebook.settings.newItemLabel': 'New manual item',
   'gradebook.settings.newItemHint':
-    'For scores outside assignments and quizzes, such as participation or oral exams.',
-  'gradebook.settings.newItemPlaceholder': 'e.g. Participation…',
+    'For manual score components outside assignments and quizzes.',
+  'gradebook.settings.newItemPlaceholder': 'Enter grade item name…',
   'gradebook.settings.addItem': 'Add item',
 }

@@ -147,7 +147,7 @@ export const coursesIdMessages = {
   'course.form.collapseAll': 'Tutup semua bagian',
   'course.form.fullName': 'Nama lengkap kelas',
   'course.form.shortName': 'Nama singkat kelas',
-  'course.form.codeHint': 'Kode unik singkat untuk katalog dan ruang kelas (contoh: IF-101).',
+  'course.form.codeHint': 'Kode unik singkat yang tampil di katalog dan ruang kelas.',
   'course.form.categorySearchPlaceholder': 'Cari atau pilih kategori…',
   'course.form.categoryNoMatch': 'Tidak ada kategori yang cocok.',
   'course.form.courseVisibility': 'Visibilitas kelas',
@@ -156,7 +156,7 @@ export const coursesIdMessages = {
   'course.form.courseVisibilityHint':
     'Menentukan apakah kelas tampil di katalog dan daftar kelas peserta didik.',
   'course.form.idNumber': 'Nomor ID kelas (opsional)',
-  'course.form.idNumberPlaceholder': 'MIS-2026-IF101…',
+  'course.form.idNumberPlaceholder': 'Masukkan nomor identitas eksternal…',
   'course.form.idNumberHint': 'Nomor identitas unik untuk integrasi sistem akademik atau ekspor.',
   'course.form.startDate': 'Tanggal mulai kelas',
   'course.form.endDate': 'Tanggal selesai kelas',
@@ -245,12 +245,12 @@ export const coursesIdMessages = {
   'course.manage.forbiddenBody':
     'Hanya pengajar dan pengelola kelas ini yang dapat membuka halaman ini.',
   'course.field.code': 'Kode kelas',
-  'course.field.codePlaceholder': 'IF-101…',
+  'course.field.codePlaceholder': 'Masukkan kode kelas…',
   'course.field.codeHint': 'Huruf besar, angka, atau tanda hubung. Unik di antara kelas aktif.',
   'course.field.title': 'Judul kelas',
-  'course.field.titlePlaceholder': 'Algoritma dan Struktur Data…',
+  'course.field.titlePlaceholder': 'Masukkan judul kelas…',
   'course.field.shortName': 'Nama singkat (opsional)',
-  'course.field.shortNamePlaceholder': 'ASD…',
+  'course.field.shortNamePlaceholder': 'Masukkan nama singkat kelas…',
   'course.field.category': 'Kategori',
   'course.field.categoryLoading': 'Memuat kategori…',
   'course.field.categorySelect': 'Pilih kategori',
@@ -279,7 +279,7 @@ export const coursesIdMessages = {
   'course.sections.reorderError':
     'Daftar bagian sudah berubah. Urutan telah dimuat ulang, silakan coba lagi.',
   'course.sections.emptyTeacher':
-    'Silabus masih kosong. Tambahkan bagian pertama, misalnya satu bagian per pekan.',
+    'Silabus masih kosong. Tambahkan bagian pertama untuk mulai menyusun materi.',
   'course.sections.emptyEditHint':
     'Silabus masih kosong. Aktifkan Mode edit di bilah atas untuk menambahkan bagian pertama.',
   'course.sections.emptyStudent': 'Pengajar belum menambahkan materi.',
@@ -301,13 +301,13 @@ export const coursesIdMessages = {
   'course.sectionDialog.createSubmit': 'Tambah bagian',
   'course.sectionDialog.forbidden': 'Anda tidak berwenang mengubah materi kelas ini.',
   'course.sectionDialog.titleLabel': 'Judul bagian',
-  'course.sectionDialog.titlePlaceholder': 'Pekan 1 — Pengantar…',
+  'course.sectionDialog.titlePlaceholder': 'Masukkan judul bagian…',
   'course.sectionDialog.summaryLabel': 'Ringkasan (opsional)',
   'course.sectionDialog.visibleLabel': 'Tampilkan ke peserta didik',
   'course.sectionDialog.expandSection': 'Buka bagian {title}',
   'course.sectionDialog.collapseSection': 'Tutup bagian {title}',
   'course.sectionForm.createDesc':
-    'Bagian mengelompokkan materi, tugas, dan kuis, misalnya per pekan atau per topik.',
+    'Bagian mengelompokkan materi, tugas, dan kuis berdasarkan topik atau urutan belajar.',
   'course.sectionForm.editDesc': 'Ubah judul, ringkasan, atau visibilitas bagian ini.',
   'course.sectionForm.notFoundTitle': 'Bagian tidak ditemukan',
   'course.sectionForm.notFoundBody':

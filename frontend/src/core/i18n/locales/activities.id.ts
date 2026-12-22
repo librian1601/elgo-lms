@@ -118,7 +118,7 @@ export const activitiesIdMessages = {
   'activity.field.fileHint': 'Maksimal 25 MB.',
   'activity.field.title': 'Judul',
   'activity.field.url': 'Alamat tautan',
-  'activity.field.urlPlaceholder': 'https://contoh.ac.id/bacaan…',
+  'activity.field.urlPlaceholder': 'https://...',
   'activity.field.summary': 'Ringkasan (opsional)',
   'activity.field.body': 'Isi halaman',
   'activity.field.bodyPlaceholder': 'Tulis isi halaman di sini…',
@@ -277,7 +277,7 @@ export const activitiesIdMessages = {
   'activity.module.quiz.info':
     'Modul Kuis / Ujian memungkinkan pengajar menyusun tes berwaktu menggunakan soal dari Bank Soal kelas, mengatur jumlah percobaan, pengacakan soal, serta kapan hasil dan kunci jawaban dapat dilihat peserta.',
   'activity.module.quiz.tips':
-    'Gunakan untuk kuis formatif mingguan, UTS/UAS berbasis komputer, atau latihan mandiri berulang. Pastikan soal di Bank Soal sudah siap sebelum menerbitkan jadwal ujian.',
+    'Gunakan untuk kuis formatif berkala, ujian berbasis komputer, atau latihan mandiri berulang. Pastikan soal di Bank Soal sudah siap sebelum menerbitkan jadwal ujian.',
 
   'activity.module.file.name': 'Berkas',
   'activity.module.file.description':
@@ -631,7 +631,7 @@ export const activitiesIdMessages = {
   'activity.attendance.sessionFormEditTitle': 'Edit sesi presensi',
   'activity.attendance.sessionFormDesc': 'Untuk aktivitas presensi “{activity}”.',
   'activity.attendance.sessionTitleLabel': 'Judul sesi (opsional)',
-  'activity.attendance.sessionTitlePlaceholder': 'Misalnya: Pertemuan 1 — Pengantar',
+  'activity.attendance.sessionTitlePlaceholder': 'Masukkan judul sesi…',
   'activity.attendance.sessionDescLabel': 'Catatan sesi (opsional)',
   'activity.attendance.sessionDescPlaceholder': 'Ruangan, agenda singkat, atau catatan pertemuan…',
   'activity.attendance.startsAtLabel': 'Waktu mulai',

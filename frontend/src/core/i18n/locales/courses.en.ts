@@ -150,7 +150,7 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.form.collapseAll': 'Collapse all',
   'course.form.fullName': 'Course full name',
   'course.form.shortName': 'Course short name',
-  'course.form.codeHint': 'Unique short code shown in the catalog and workspace (e.g. CS-101).',
+  'course.form.codeHint': 'Unique short code shown in the catalog and workspace.',
   'course.form.categorySearchPlaceholder': 'Search or select a category…',
   'course.form.categoryNoMatch': 'No matching categories found.',
   'course.form.courseVisibility': 'Course visibility',
@@ -159,7 +159,7 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.form.courseVisibilityHint':
     'Controls whether the course appears in the catalog and student course lists.',
   'course.form.idNumber': 'Course ID number (optional)',
-  'course.form.idNumberPlaceholder': 'SIS-2026-CS101…',
+  'course.form.idNumberPlaceholder': 'Enter external ID number…',
   'course.form.idNumberHint': 'Unique identifier for external academic systems or exports.',
   'course.form.startDate': 'Course start date',
   'course.form.endDate': 'Course end date',
@@ -247,12 +247,12 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.settings.desc': 'Update the course details, description, appearance, and advanced settings.',
   'course.manage.forbiddenBody': 'Only the instructors and managers of this course can open this page.',
   'course.field.code': 'Course code',
-  'course.field.codePlaceholder': 'CS-101…',
+  'course.field.codePlaceholder': 'Enter course code…',
   'course.field.codeHint': 'Uppercase letters, digits, or hyphens. Unique among active courses.',
   'course.field.title': 'Course title',
-  'course.field.titlePlaceholder': 'Algorithms and Data Structures…',
+  'course.field.titlePlaceholder': 'Enter course title…',
   'course.field.shortName': 'Short name (optional)',
-  'course.field.shortNamePlaceholder': 'ADS…',
+  'course.field.shortNamePlaceholder': 'Enter short name…',
   'course.field.category': 'Category',
   'course.field.categoryLoading': 'Loading categories…',
   'course.field.categorySelect': 'Select a category',
@@ -280,7 +280,7 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.sections.reorderError':
     'The section list changed. The latest order has been loaded—please try again.',
   'course.sections.emptyTeacher':
-    'The syllabus is empty. Add your first section, such as one section per week.',
+    'The syllabus is empty. Add your first section to start organizing materials.',
   'course.sections.emptyEditHint':
     'The syllabus is empty. Turn on Edit mode in the top bar to add your first section.',
   'course.sections.emptyStudent': 'The instructor has not added materials yet.',
@@ -301,13 +301,13 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.sectionDialog.createSubmit': 'Add section',
   'course.sectionDialog.forbidden': 'You do not have permission to edit course materials.',
   'course.sectionDialog.titleLabel': 'Section title',
-  'course.sectionDialog.titlePlaceholder': 'Week 1 — Introduction…',
+  'course.sectionDialog.titlePlaceholder': 'Enter section title…',
   'course.sectionDialog.summaryLabel': 'Summary (optional)',
   'course.sectionDialog.visibleLabel': 'Show to students',
   'course.sectionDialog.expandSection': 'Expand section {title}',
   'course.sectionDialog.collapseSection': 'Collapse section {title}',
   'course.sectionForm.createDesc':
-    'Sections group materials, assignments, and quizzes, for example by week or by topic.',
+    'Sections group materials, assignments, and quizzes by topic or learning sequence.',
   'course.sectionForm.editDesc': 'Change the title, summary, or visibility of this section.',
   'course.sectionForm.notFoundTitle': 'Section not found',
   'course.sectionForm.notFoundBody':

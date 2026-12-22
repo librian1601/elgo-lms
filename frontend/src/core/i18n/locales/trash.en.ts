@@ -33,7 +33,7 @@ export const trashEnMessages: TrashTranslationDictionary = {
 
   'admin.trash.cleanupTitle': 'Orphaned files in storage',
   'admin.trash.cleanupHint':
-    'Deletes files no record refers to any more, such as leftovers of failed uploads. Files of items in the trash stay safe, and so do files uploaded just now.',
+    'Deletes orphaned files no record refers to any more, including leftovers from failed uploads. Files for items in the trash and newly uploaded files stay safe.',
   'admin.trash.cleanupAction': 'Clean Up Orphaned Files Now',
   'admin.trash.cleanupQueued': 'Waiting in the queue…',
   'admin.trash.cleanupRunning': 'Cleaning up…',
@@ -91,7 +91,7 @@ export const trashEnMessages: TrashTranslationDictionary = {
   'admin.trash.error.emailConflict': 'Another active account already uses this email address.',
   'admin.trash.error.usernameConflict': 'Another active account already uses this username.',
   'admin.trash.error.entityInUse':
-    'Other records still use it (such as courses, activities or questions it created), so it cannot be deleted permanently yet.',
+    'Other records still reference it (related courses, activities, or questions), so it cannot be deleted permanently yet.',
   'admin.trash.error.purgeFailed': 'Something went wrong while deleting this item permanently.',
   'admin.trash.error.notFound': 'This item is no longer in the trash.',
   'admin.trash.error.cleanupUnavailable':
