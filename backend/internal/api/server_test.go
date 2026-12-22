@@ -112,8 +112,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// upsert, patch, and delete under /api/v1/admin/languages (bundle is optional).
 	// 189 before the 7 protected operations of the recycle bin: list, restore,
 	// purge, empty, read and change the retention, and start a storage cleanup.
-	if protected != 196 {
-		t.Errorf("protected routes = %d, want 196", protected)
+	// 196 before the 5 protected operations of quiz sub-tests: create, update,
+	// delete and reorder them, and export the attempts as CSV.
+	if protected != 201 {
+		t.Errorf("protected routes = %d, want 201", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

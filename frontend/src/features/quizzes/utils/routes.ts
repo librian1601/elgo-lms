@@ -82,7 +82,17 @@ export function quizTabRoute(courseId: string, quizId: string, tab: QuizTab = 'q
 /** The query parameter that makes a new question join a quiz once it is saved. */
 export const RETURN_TO_QUIZ_PARAM = 'returnToQuiz'
 
-/** Writes a new bank question that is added to the quiz when saved. */
-export function newQuestionForQuizRoute(courseId: string, quizId: string): string {
-  return `${courseRoute(courseId)}/questions/new?${RETURN_TO_QUIZ_PARAM}=${encodeURIComponent(quizId)}`
+/** With `returnToQuiz`: the sub-test of the quiz the new question goes into. */
+export const QUIZ_SECTION_PARAM = 'quizSection'
+
+/** Writes a new bank question that is added to the quiz, or to one of its sub-tests, when saved. */
+export function newQuestionForQuizRoute(
+  courseId: string,
+  quizId: string,
+  sectionId?: string,
+): string {
+  const base = `${courseRoute(courseId)}/questions/new?${RETURN_TO_QUIZ_PARAM}=${encodeURIComponent(quizId)}`
+  return sectionId === undefined
+    ? base
+    : `${base}&${QUIZ_SECTION_PARAM}=${encodeURIComponent(sectionId)}`
 }

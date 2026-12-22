@@ -158,7 +158,7 @@ func TestBuildSlotsKeepsPages(t *testing.T) {
 		{QuestionID: q1, PageNumber: 1}, {QuestionID: q2, PageNumber: 1},
 		{QuestionID: q3, PageNumber: 2}, {QuestionID: q4, PageNumber: 2},
 	}
-	slots, err := buildSlots(listed, byID, Settings{ShuffleQuestions: true}, reverse)
+	slots, err := buildSlots(listed, byID, Settings{ShuffleQuestions: true}, nil, reverse)
 	if err != nil {
 		t.Fatal(err)
 	}

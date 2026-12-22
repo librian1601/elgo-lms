@@ -27,6 +27,7 @@ import {
   isFinalStatus,
 } from '../utils/format.ts'
 import { enterFullscreen, exitFullscreen } from '../utils/fullscreen.ts'
+import { SectionScoresLine } from './SectionScores.tsx'
 
 export type QuizWindow = 'upcoming' | 'open' | 'closed'
 
@@ -209,6 +210,7 @@ export function QuizTakerPanel({ quiz, courseId, opening, now }: QuizTakerPanelP
                       data-score={attempt.score}
                     >
                       {scoreText(attempt)}
+                      <SectionScoresLine attempt={attempt} />
                     </TableCell>
                     <TableCell className="text-end">
                       {!live && (

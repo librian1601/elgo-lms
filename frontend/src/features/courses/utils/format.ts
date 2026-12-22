@@ -171,6 +171,13 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must not have more than two decimals': 'Maksimal dua angka di belakang koma.',
   'must be above 0, at most 9999.99, with two decimals':
     'Isi angka di atas 0, maksimal 9999,99, dengan dua desimal.',
+  'must have 1 to 200 characters': 'Isi 1 sampai 200 karakter.',
+  'must be between 0 and 9999.99, with two decimals':
+    'Isi angka 0 sampai 9999,99, maksimal dua desimal.',
+  'must not be above max_score': 'Tidak boleh di atas nilai maksimal.',
+  'at most 50 sub-tests': 'Maksimal 50 sub-tes per kuis.',
+  'the sub-tests must not add up to more than 9999.99':
+    'Jumlah nilai maksimal semua sub-tes tidak boleh lebih dari 9999,99.',
   'is lower than a score already given': 'Lebih rendah daripada nilai yang sudah diberikan.',
   'must be between 1 byte and 25 MiB': 'Batas ukuran harus antara 1 byte dan 25 MB.',
   'must not be before due_at': 'Tidak boleh lebih awal daripada tenggat.',
@@ -279,6 +286,13 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must not have more than two decimals': 'Use at most two decimal places.',
   'must be above 0, at most 9999.99, with two decimals':
     'Enter a number above 0, up to 9999.99, with at most two decimals.',
+  'must have 1 to 200 characters': 'Enter 1 to 200 characters.',
+  'must be between 0 and 9999.99, with two decimals':
+    'Enter a number from 0 to 9999.99, with at most two decimals.',
+  'must not be above max_score': 'Cannot be above the maximum score.',
+  'at most 50 sub-tests': 'A quiz takes at most 50 sub-tests.',
+  'the sub-tests must not add up to more than 9999.99':
+    'The maximum scores of all sub-tests cannot add up to more than 9999.99.',
   'is lower than a score already given': 'Lower than a score already recorded.',
   'must be between 1 byte and 25 MiB': 'Size limit must be between 1 byte and 25 MB.',
   'must not be before due_at': 'Cannot be earlier than the due date.',
