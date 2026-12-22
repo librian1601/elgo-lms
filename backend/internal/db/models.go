@@ -578,22 +578,24 @@ type Quiz struct {
 }
 
 type QuizAttempt struct {
-	ID            uuid.UUID  `json:"id"`
-	QuizID        uuid.UUID  `json:"quiz_id"`
-	UserID        uuid.UUID  `json:"user_id"`
-	AttemptNumber int32      `json:"attempt_number"`
-	Status        string     `json:"status"`
-	StartedAt     time.Time  `json:"started_at"`
-	DeadlineAt    *time.Time `json:"deadline_at"`
-	SubmittedAt   *time.Time `json:"submitted_at"`
-	QuestionOrder []byte     `json:"question_order"`
-	Score         *float64   `json:"score"`
-	MaxScore      float64    `json:"max_score"`
-	GradedAt      *time.Time `json:"graded_at"`
-	Metadata      []byte     `json:"metadata"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
-	IsPreview     bool       `json:"is_preview"`
+	ID              uuid.UUID  `json:"id"`
+	QuizID          uuid.UUID  `json:"quiz_id"`
+	UserID          uuid.UUID  `json:"user_id"`
+	AttemptNumber   int32      `json:"attempt_number"`
+	Status          string     `json:"status"`
+	StartedAt       time.Time  `json:"started_at"`
+	DeadlineAt      *time.Time `json:"deadline_at"`
+	SubmittedAt     *time.Time `json:"submitted_at"`
+	QuestionOrder   []byte     `json:"question_order"`
+	Score           *float64   `json:"score"`
+	MaxScore        float64    `json:"max_score"`
+	GradedAt        *time.Time `json:"graded_at"`
+	Metadata        []byte     `json:"metadata"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	IsPreview       bool       `json:"is_preview"`
+	SectionSnapshot []byte     `json:"section_snapshot"`
+	SectionScores   []byte     `json:"section_scores"`
 }
 
 type QuizProctorAction struct {
@@ -620,6 +622,7 @@ type QuizQuestion struct {
 	SlotType                   string     `json:"slot_type"`
 	RandomCategoryID           *uuid.UUID `json:"random_category_id"`
 	RandomIncludeSubcategories bool       `json:"random_include_subcategories"`
+	SectionID                  *uuid.UUID `json:"section_id"`
 }
 
 type QuizResponse struct {
@@ -636,6 +639,19 @@ type QuizResponse struct {
 	Metadata      []byte     `json:"metadata"`
 	AnsweredAt    time.Time  `json:"answered_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+type QuizSection struct {
+	ID               uuid.UUID `json:"id"`
+	QuizID           uuid.UUID `json:"quiz_id"`
+	Title            string    `json:"title"`
+	Position         int32     `json:"position"`
+	MaxScore         *float64  `json:"max_score"`
+	PassingScore     *float64  `json:"passing_score"`
+	ShuffleQuestions bool      `json:"shuffle_questions"`
+	Metadata         []byte    `json:"metadata"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 type RefreshToken struct {

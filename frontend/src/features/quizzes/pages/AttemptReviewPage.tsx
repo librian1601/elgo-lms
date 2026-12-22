@@ -20,6 +20,7 @@ import {
 import type { FormError } from '../../courses/utils/format.ts'
 import { courseCrumb } from '../../courses/utils/routes.ts'
 import { AnswerKeyText, AnswerText, ResponseOutcome } from '../components/AnswerSummary.tsx'
+import { PassStatus, SectionScoresTable } from '../components/SectionScores.tsx'
 import {
   useAttemptQuery,
   useGradeResponseMutation,
@@ -32,6 +33,7 @@ import {
   getSubmitReasonLabel,
   participantLabel,
 } from '../utils/format.ts'
+import { sectionTitleOf, shortSectionTitle } from '../utils/quizSections.ts'
 import { attemptReviewRoute } from '../utils/routes.ts'
 
 const MAX_FEEDBACK = 20_000
@@ -157,6 +159,12 @@ function AttemptSummaryHeader({ attempt }: { readonly attempt: Attempt }) {
           </span>
         )}
       </p>
+      <PassStatus passed={attempt.passed} variant="badge" />
+      {attempt.section_scores.length > 0 && (
+        <section aria-label={t('quiz.sections.scoresTitle')} className="pt-2">
+          <SectionScoresTable scores={attempt.section_scores} />
+        </section>
+      )}
     </div>
   )
 }
@@ -314,6 +322,7 @@ function ReviewForm({
         <ol className="divide-y divide-border border-y border-border">
           {attempt.questions.map((question, index) => {
             const response = responses.get(question.question_id)
+            const sectionTitle = sectionTitleOf(question)
             const number = index + 1
             const rubric = question.answer_key?.rubric
             return (
@@ -322,6 +331,7 @@ function ReviewForm({
                   <h2 className="font-display text-lg font-medium text-foreground">
                     {t('quiz.questionNumber', { number })}
                     <span className="ms-3 font-sans text-xs font-normal text-text-muted">
+                      {sectionTitle !== null && `${shortSectionTitle(sectionTitle)} · `}
                       {getQuestionKindLabel(question.kind, locale)}
                     </span>
                   </h2>

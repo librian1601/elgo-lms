@@ -42,6 +42,7 @@ import {
   isStrictExam,
 } from '../utils/fullscreen.ts'
 import { hasRichTextContent } from '../utils/questionCategories.ts'
+import { sectionTitleOf } from '../utils/quizSections.ts'
 import { attemptPage, attemptPages } from '../utils/quizSlots.ts'
 
 const QUESTION_PARAM = 'soal'
@@ -122,6 +123,8 @@ interface QuestionCardProps {
   readonly flagged: boolean
   /** Shows the "ragu-ragu" toggle in the card, for pages of several questions. */
   readonly flagInCard: boolean
+  /** Off below a question of the same sub-test, which names it already. */
+  readonly showSection?: boolean
   readonly headingRef?: (node: HTMLHeadingElement | null) => void
 }
 
@@ -135,11 +138,13 @@ function QuestionCard({
   locked,
   flagged,
   flagInCard,
+  showSection = true,
   headingRef,
 }: QuestionCardProps) {
   const { t, locale, formatNumber } = useI18n()
   const headingId = `question-heading-${index + 1}`
-  return (
+  const sectionTitle = showSection ? sectionTitleOf(question) : null
+  const card = (
     <section
       id={`question-${index + 1}`}
       aria-labelledby={headingId}
@@ -195,6 +200,16 @@ function QuestionCard({
       </div>
     </section>
   )
+  return sectionTitle === null ? (
+    card
+  ) : (
+    <div className="space-y-2">
+      <p className="text-sm wrap-anywhere text-text-muted">
+        {t('exam.sectionLabel', { title: sectionTitle })}
+      </p>
+      {card}
+    </div>
+  )
 }
 
 interface ActiveExamProps {
@@ -235,6 +250,8 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
         questionId: item.question_id,
         mark: markOf(state.answers.get(item.question_id)),
         flagged: state.flagged.has(item.question_id),
+        sectionId: item.section_id ?? null,
+        sectionTitle: sectionTitleOf(item),
       })),
     [questions, state.answers, state.flagged],
   )
@@ -468,7 +485,7 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
                   total: formatNumber(pages.length),
                 })}
               </h2>
-              {onPage.map(({ item, index }) => (
+              {onPage.map(({ item, index }, at) => (
                 <QuestionCard
                   key={item.question_id}
                   session={session}
@@ -479,6 +496,7 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
                   locked={locked}
                   flagged={state.flagged.has(item.question_id)}
                   flagInCard
+                  showSection={onPage[at - 1]?.item.section_id !== item.section_id}
                   headingRef={(node) => {
                     if (node === null) {
                       headings.current.delete(index)

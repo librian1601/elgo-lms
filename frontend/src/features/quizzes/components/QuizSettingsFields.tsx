@@ -25,6 +25,8 @@ export interface QuizSettingsFieldsProps {
   readonly value: QuizSettingsDraft
   readonly onChange: (changes: Partial<QuizSettingsDraft>) => void
   readonly errors: Readonly<Record<string, string>>
+  /** For a quiz with sub-tests, whose scores add up to its maximum. */
+  readonly maxScoreFromSections?: boolean
   readonly onImageUpload?: RichTextEditorProps['onImageUpload']
   readonly imageMaxBytes?: number
 }
@@ -34,6 +36,7 @@ export function QuizSettingsFields({
   value,
   onChange,
   errors,
+  maxScoreFromSections = false,
   onImageUpload,
   imageMaxBytes,
 }: QuizSettingsFieldsProps) {
@@ -142,6 +145,8 @@ export function QuizSettingsFields({
           mono
           value={value.maxScore}
           onChange={(event) => onChange({ maxScore: event.target.value })}
+          disabled={maxScoreFromSections}
+          hint={maxScoreFromSections ? t('quiz.settings.maxScoreFromSections') : undefined}
           error={errors['max_score']}
           autoComplete="off"
           required

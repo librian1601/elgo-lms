@@ -14,6 +14,8 @@ import {
   isQuestionList,
   isQuizAttemptStats,
   isQuizDetail,
+  isQuizSection,
+  isQuizSectionList,
   isRealtimeTicket,
   isSaveResponsesResult,
 } from './guards.ts'
@@ -24,6 +26,7 @@ import type {
   CreateQuestionCategoryRequest,
   CreateQuestionRequest,
   CreateQuizRequest,
+  CreateQuizSectionRequest,
   ForceSubmitRequest,
   ForceSubmitResult,
   GradeResponseRequest,
@@ -41,6 +44,8 @@ import type {
   QuestionList,
   QuizAttemptStats,
   QuizDetail,
+  QuizSection,
+  QuizSectionList,
   RealtimeTicket,
   SaveResponsesRequest,
   SaveResponsesResult,
@@ -48,6 +53,7 @@ import type {
   UpdateQuestionCategoryRequest,
   UpdateQuestionRequest,
   UpdateQuizRequest,
+  UpdateQuizSectionRequest,
 } from './types.ts'
 
 const id = encodeURIComponent
@@ -328,6 +334,43 @@ export function repaginateQuiz(quizId: string, questionsPerPage: number): Promis
   })
 }
 
+// Sub-tests
+
+export function createQuizSection(
+  quizId: string,
+  body: CreateQuizSectionRequest,
+): Promise<QuizSection> {
+  return send('POST', `${quizPath(quizId)}/sections`, isQuizSection, body)
+}
+
+export function updateQuizSection(
+  quizId: string,
+  sectionId: string,
+  body: UpdateQuizSectionRequest,
+): Promise<QuizSection> {
+  return send('PATCH', `${quizPath(quizId)}/sections/${id(sectionId)}`, isQuizSection, body)
+}
+
+/** Its questions stay in the quiz, outside any sub-test. */
+export async function deleteQuizSection(quizId: string, sectionId: string): Promise<void> {
+  await apiRequest<undefined>(`${quizPath(quizId)}/sections/${id(sectionId)}`, {
+    method: 'DELETE',
+    auth: true,
+    acceptedStatuses: [204],
+    validate: isEmptyPayload,
+  })
+}
+
+/** `sectionIds` lists every sub-test of the quiz once, in the new order. */
+export function reorderQuizSections(
+  quizId: string,
+  sectionIds: readonly string[],
+): Promise<QuizSectionList> {
+  return send('PUT', `${quizPath(quizId)}/sections/reorder`, isQuizSectionList, {
+    section_ids: [...sectionIds],
+  })
+}
+
 // Teacher previews
 
 /** Resumes the caller's open preview (200) or starts a new one (201). */
@@ -380,6 +423,17 @@ export function listQuizAttempts(
   signal?: AbortSignal,
 ): Promise<AttemptList> {
   return read(`${quizPath(quizId)}/attempts?${pageQuery({ ...params })}`, isAttemptList, signal)
+}
+
+/** The attempts as CSV, with the filters of the list. */
+export function exportQuizAttempts(
+  quizId: string,
+  params: Pick<ListAttemptsParams, 'status' | 'group_id'>,
+): Promise<DownloadedFile> {
+  const qs = pageQuery({ ...params })
+  return apiDownload(`${quizPath(quizId)}/attempts/export${qs === '' ? '' : `?${qs}`}`, {
+    accept: 'text/csv',
+  })
 }
 
 export function getQuizAttemptStats(

@@ -1,6 +1,7 @@
 package quiz
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"math"
@@ -12,6 +13,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/authctx"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 const (
@@ -94,6 +96,8 @@ func optional[T, U any](field nullable.Nullable[T], convert func(T) (U, error)) 
 func sameTime(t time.Time) (time.Time, error) { return t, nil }
 
 func sameUUID(id uuid.UUID) (uuid.UUID, error) { return id, nil }
+
+func sameFloat(v float64) (float64, error) { return v, nil }
 
 // ---- question categories ----
 
@@ -423,6 +427,11 @@ func (h *Handler) SetQuizQuestions(ctx context.Context, request generated.SetQui
 			IncludeSubcategories: valueOr(entry.RandomIncludeSubcategories, false),
 			Points:               entry.Points, PageNumber: page,
 		}
+		section, sectionErr := optional(entry.SectionId, sameUUID)
+		if sectionErr != nil {
+			return nil, sectionErr
+		}
+		choices[i].SectionID = section.Value
 		if entry.SlotType != nil {
 			choices[i].SlotType = string(*entry.SlotType)
 		}
@@ -432,6 +441,89 @@ func (h *Handler) SetQuizQuestions(ctx context.Context, request generated.SetQui
 		return nil, err
 	}
 	return generated.SetQuizQuestions200JSONResponse(quizResponse(detail)), nil
+}
+
+// CreateQuizSection implements generated.StrictServerInterface.
+func (h *Handler) CreateQuizSection(ctx context.Context, request generated.CreateQuizSectionRequestObject) (generated.CreateQuizSectionResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := request.Body
+	if body == nil {
+		return nil, apperr.ErrValidation
+	}
+	maxScore, err := optional(body.MaxScore, sameFloat)
+	if err != nil {
+		return nil, err
+	}
+	passingScore, err := optional(body.PassingScore, sameFloat)
+	if err != nil {
+		return nil, err
+	}
+	created, err := h.service.CreateSection(ctx, userID, request.Id, NewSection{
+		Title: body.Title, MaxScore: maxScore.Value, PassingScore: passingScore.Value,
+		ShuffleQuestions: valueOr(body.ShuffleQuestions, false),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return generated.CreateQuizSection201JSONResponse(sectionResponse(created)), nil
+}
+
+// UpdateQuizSection implements generated.StrictServerInterface.
+func (h *Handler) UpdateQuizSection(ctx context.Context, request generated.UpdateQuizSectionRequestObject) (generated.UpdateQuizSectionResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	body := request.Body
+	if body == nil {
+		return nil, apperr.ErrValidation
+	}
+	maxScore, err := optional(body.MaxScore, sameFloat)
+	if err != nil {
+		return nil, err
+	}
+	passingScore, err := optional(body.PassingScore, sameFloat)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := h.service.UpdateSection(ctx, userID, request.Id, request.SectionId, SectionChanges{
+		Title: body.Title, MaxScore: maxScore, PassingScore: passingScore, ShuffleQuestions: body.ShuffleQuestions,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return generated.UpdateQuizSection200JSONResponse(sectionResponse(updated)), nil
+}
+
+// DeleteQuizSection implements generated.StrictServerInterface.
+func (h *Handler) DeleteQuizSection(ctx context.Context, request generated.DeleteQuizSectionRequestObject) (generated.DeleteQuizSectionResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err = h.service.DeleteSection(ctx, userID, request.Id, request.SectionId); err != nil {
+		return nil, err
+	}
+	return generated.DeleteQuizSection204Response{}, nil
+}
+
+// ReorderQuizSections implements generated.StrictServerInterface.
+func (h *Handler) ReorderQuizSections(ctx context.Context, request generated.ReorderQuizSectionsRequestObject) (generated.ReorderQuizSectionsResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, apperr.Invalid("section_ids", "is required")
+	}
+	ordered, err := h.service.ReorderSections(ctx, userID, request.Id, request.Body.SectionIds)
+	if err != nil {
+		return nil, err
+	}
+	return generated.ReorderQuizSections200JSONResponse{Items: sectionsResponse(ordered)}, nil
 }
 
 // RepaginateQuiz implements generated.StrictServerInterface.
@@ -522,6 +614,30 @@ func (h *Handler) ListQuizAttempts(ctx context.Context, request generated.ListQu
 	}
 	return generated.ListQuizAttempts200JSONResponse{
 		Items: items, Total: found.Total, Limit: int(found.Page.Limit), Offset: int(found.Page.Offset),
+	}, nil
+}
+
+// ExportQuizAttempts implements generated.StrictServerInterface.
+func (h *Handler) ExportQuizAttempts(ctx context.Context, request generated.ExportQuizAttemptsRequestObject) (generated.ExportQuizAttemptsResponseObject, error) {
+	userID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	status := ""
+	if request.Params.Status != nil {
+		status = string(*request.Params.Status)
+	}
+	export, err := h.service.ExportAttempts(ctx, userID, request.Id, status, request.Params.GroupId)
+	if err != nil {
+		return nil, err
+	}
+	// Grades are personal data: no shared or stored copies.
+	disposition, nosniff, cache := storage.ContentDisposition(export.Filename), "nosniff", "private, no-store"
+	return generated.ExportQuizAttempts200TextcsvCharsetUtf8Response{
+		Body: bytes.NewReader(export.Content), ContentLength: int64(len(export.Content)),
+		Headers: generated.ExportQuizAttempts200ResponseHeaders{
+			ContentDisposition: &disposition, XContentTypeOptions: &nosniff, CacheControl: &cache,
+		},
 	}, nil
 }
 
@@ -769,6 +885,7 @@ func quizResponse(detail QuizDetail) generated.QuizDetail {
 		MaxScore:        settings.MaxScore, QuestionCount: detail.QuestionCount, TotalPoints: detail.TotalPoints,
 		CreatedAt: activity.CreatedAt, UpdatedAt: latest(activity.UpdatedAt, settings.UpdatedAt),
 		MyAttempts: make([]generated.AttemptSummary, len(detail.MyAttempts)),
+		Sections:   sectionsResponse(detail.Sections),
 	}
 	for i, attempt := range detail.MyAttempts {
 		response.MyAttempts[i] = summaryResponse(attempt, nil)
@@ -788,9 +905,65 @@ func quizResponse(detail QuizDetail) generated.QuizDetail {
 	return response
 }
 
+// nullableOf renders a value that is null when it is missing. The zero
+// Nullable would render the zero value instead.
+func nullableOf[T any](value *T) nullable.Nullable[T] {
+	if value == nil {
+		return nullable.NewNullNullable[T]()
+	}
+	return nullable.NewNullableWithValue(*value)
+}
+
+func sectionResponse(section SectionDetail) generated.QuizSection {
+	return generated.QuizSection{
+		Id: section.ID, QuizId: section.QuizID, Title: section.Title, Position: int(section.Position),
+		MaxScore: nullableOf(section.MaxScore), EffectiveMaxScore: section.EffectiveMaxScore(),
+		PassingScore: nullableOf(section.PassingScore), ShuffleQuestions: section.ShuffleQuestions,
+		QuestionCount: section.QuestionCount, TotalPoints: section.TotalPoints,
+	}
+}
+
+func sectionsResponse(sections []SectionDetail) []generated.QuizSection {
+	converted := make([]generated.QuizSection, len(sections))
+	for i, section := range sections {
+		converted[i] = sectionResponse(section)
+	}
+	return converted
+}
+
+// attemptSectionsResponse renders the sub-tests an attempt started with, and
+// what each can score in it.
+func attemptSectionsResponse(attempt Attempt) []generated.AttemptSection {
+	converted := make([]generated.AttemptSection, len(attempt.Sections))
+	for i, limit := range scoreSections(attempt.Sections, attempt.Slots, nil) {
+		if i == len(converted) {
+			break // the questions outside every sub-test
+		}
+		section := attempt.Sections[i]
+		converted[i] = generated.AttemptSection{
+			Id: section.ID, Title: section.Title, Position: int(section.Position),
+			MaxScore: limit.MaxScore, PassingScore: nullableOf(section.PassingScore),
+		}
+	}
+	return converted
+}
+
+func sectionScoresResponse(scores []SectionScore) []generated.AttemptSectionScore {
+	converted := make([]generated.AttemptSectionScore, len(scores))
+	for i, score := range scores {
+		converted[i] = generated.AttemptSectionScore{
+			SectionId: nullableOf(score.SectionID), Title: score.Title,
+			RawPoints: score.RawPoints, RawMaxPoints: score.RawMaxPoints,
+			Score: score.Score, MaxScore: score.MaxScore,
+			PassingScore: nullableOf(score.PassingScore), Passed: nullableOf(score.Passed),
+		}
+	}
+	return converted
+}
+
 func quizQuestionResponse(entry QuizQuestionDetail) generated.QuizQuestion {
 	converted := generated.QuizQuestion{
-		SlotType: generated.QuizSlotType(entry.SlotType), Position: int(entry.Position),
+		SlotType: generated.QuizSlotType(entry.SlotType), Position: int(entry.Position), SectionId: nullableOf(entry.SectionID),
 		PageNumber: int(max(entry.PageNumber, 1)), Points: entry.Points,
 		RandomIncludeSubcategories: entry.IncludeSubcategories,
 	}
@@ -845,6 +1018,8 @@ func summaryResponse(attempt Attempt, user *Participant) generated.AttemptSummar
 		MaxScore: attempt.MaxScore, GradedAt: attempt.GradedAt,
 		SubmitReason: reasonResponse(attempt.SubmitReason), User: participantResponse(user),
 		IsPreview: &attempt.IsPreview,
+		Sections:  attemptSectionsResponse(attempt), SectionScores: sectionScoresResponse(attempt.SectionScores),
+		Passed: nullableOf(passedAll(attempt.SectionScores)),
 	}
 }
 
@@ -867,6 +1042,8 @@ func attemptResponse(view AttemptView) generated.Attempt {
 		ServerTime: view.ServerTime, RemainingMs: view.RemainingMS, ResultsVisible: view.ResultsVisible,
 		ExamMode:  generated.ExamMode(view.ExamMode),
 		IsPreview: &attempt.IsPreview,
+		Sections:  attemptSectionsResponse(attempt), SectionScores: sectionScoresResponse(attempt.SectionScores),
+		Passed:    nullableOf(passedAll(attempt.SectionScores)),
 		Questions: make([]generated.AttemptQuestion, len(view.Questions)),
 		Responses: make([]generated.AttemptResponse, len(view.Responses)),
 	}
@@ -875,6 +1052,7 @@ func attemptResponse(view AttemptView) generated.Attempt {
 			QuestionId: question.QuestionID, Kind: generated.QuestionKind(question.Kind),
 			Prompt: question.Prompt, Points: question.Points, Options: attemptOptionsResponse(question.Options),
 			Guidance: question.Guidance, PageNumber: intOf(&question.PageNumber),
+			SectionId: nullableOf(question.SectionID), SectionTitle: optionalString(question.SectionTitle),
 		}
 		if question.AnswerKey != nil {
 			key := payloadResponse(*question.AnswerKey)

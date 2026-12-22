@@ -5,12 +5,15 @@ import {
   appendSlots,
   attemptPage,
   attemptPages,
+  canMoveSlot,
   compactPages,
   fixedSlotInput,
   groupByPage,
   moveSlot,
+  moveSlotsToSection,
   remainingInPool,
   removeSlots,
+  suggestedPoints,
   toSlotInput,
   totalPoints,
 } from './quizSlots.ts'
@@ -19,7 +22,12 @@ function fixed(id: string, page: number): QuizSlotInput {
   return { ...fixedSlotInput(id, 1), page_number: page }
 }
 
+function inSection(id: string, page: number, sectionId: string | null): QuizSlotInput {
+  return { ...fixed(id, page), section_id: sectionId }
+}
+
 const ids = (slots: readonly QuizSlotInput[]) => slots.map((slot) => slot.question_id)
+const sectionIds = (slots: readonly QuizSlotInput[]) => slots.map((slot) => slot.section_id ?? null)
 const pages = (slots: readonly QuizSlotInput[]) => slots.map((slot) => slot.page_number)
 
 function category(id: string, parent?: string): QuestionCategory {
@@ -105,6 +113,65 @@ describe('quiz slot helpers', () => {
     assert.deepEqual(pages(removed), [1, 2])
     assert.deepEqual(pages(appendSlots(list, [fixed('d', 1)])), [1, 2, 3, 3])
     assert.deepEqual(pages(appendSlots([], [fixed('d', 4)])), [1])
+  })
+
+  it('keeps a slot in its sub-test when the list is saved', () => {
+    assert.equal(toSlotInput(slot({ question_id: 'q1', section_id: 'twk' })).section_id, 'twk')
+    assert.equal(
+      toSlotInput(slot({ slot_type: 'random', random_category_id: 'alg', section_id: 'tiu' })).section_id,
+      'tiu',
+    )
+    assert.equal('section_id' in toSlotInput(slot({ question_id: 'q1', section_id: null })), false)
+  })
+
+  it('adds slots last in their sub-test, without breaking the page order', () => {
+    const order = ['twk', 'tiu', 'tkp']
+    const list = [inSection('a', 1, 'twk'), inSection('b', 2, 'twk'), inSection('c', 3, 'tkp'), inSection('d', 4, null)]
+    const added = [fixed('x', 9), fixed('y', 9)]
+
+    const twk = appendSlots(list, added, { sectionId: 'twk', order })
+    assert.deepEqual(ids(twk), ['a', 'b', 'x', 'y', 'c', 'd'])
+    assert.deepEqual(pages(twk), [1, 2, 2, 2, 3, 4])
+    assert.deepEqual(sectionIds(twk), ['twk', 'twk', 'twk', 'twk', 'tkp', null])
+
+    // A sub-test without questions takes its place among the others.
+    assert.deepEqual(ids(appendSlots(list, added, { sectionId: 'tiu', order })), ['a', 'b', 'x', 'y', 'c', 'd'])
+    assert.deepEqual(ids(appendSlots([inSection('c', 1, 'tkp')], added, { sectionId: 'twk', order })), ['x', 'y', 'c'])
+
+    const outside = appendSlots(list, added, { sectionId: null, order })
+    assert.deepEqual(ids(outside), ['a', 'b', 'c', 'd', 'x', 'y'])
+    // A sub-test deleted in the meantime.
+    assert.deepEqual(sectionIds(appendSlots(list, added, { sectionId: 'gone', order })).slice(-2), [null, null])
+  })
+
+  it('moves slots within their sub-test only', () => {
+    const list = [inSection('a', 1, 'twk'), inSection('b', 1, 'twk'), inSection('c', 1, 'tiu')]
+    assert.equal(canMoveSlot(list, 0, 1), true)
+    assert.equal(canMoveSlot(list, 1, 1), false)
+    assert.equal(canMoveSlot(list, 2, -1), false)
+    assert.equal(canMoveSlot(list, 0, -1), false)
+    assert.deepEqual(moveSlot(list, 1, 1), list)
+    assert.deepEqual(ids(moveSlot(list, 0, 1)), ['b', 'a', 'c'])
+  })
+
+  it('moves slots to another sub-test in their order', () => {
+    const order = ['twk', 'tiu']
+    const list = [inSection('a', 1, 'twk'), inSection('b', 2, 'twk'), inSection('c', 3, 'tiu'), inSection('d', 4, null)]
+    const moved = moveSlotsToSection(list, new Set([0, 2, 3]), { sectionId: 'tiu', order })
+    // "c" was there already and stays before the newcomers.
+    assert.deepEqual(ids(moved), ['b', 'c', 'a', 'd'])
+    assert.deepEqual(sectionIds(moved), ['twk', 'tiu', 'tiu', 'tiu'])
+    assert.deepEqual(pages(moved), [1, 2, 2, 2])
+
+    const out = moveSlotsToSection(list, new Set([0]), { sectionId: null, order })
+    assert.deepEqual(ids(out), ['b', 'c', 'd', 'a'])
+    assert.equal(out.at(-1)?.section_id, null)
+  })
+
+  it('offers what the questions of a pool are worth for random slots', () => {
+    assert.equal(suggestedPoints([{ default_points: 5 }, { default_points: 5 }]), 5)
+    assert.equal(suggestedPoints([{ default_points: 5 }, { default_points: 2 }]), 1)
+    assert.equal(suggestedPoints([]), 1)
   })
 
   it('sums points without float noise', () => {
