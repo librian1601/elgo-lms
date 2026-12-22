@@ -365,6 +365,9 @@ type Querier interface {
 	ListCourseGroups(ctx context.Context, arg ListCourseGroupsParams) ([]ListCourseGroupsRow, error)
 	// The cover images of the courses, deleted ones included.
 	ListCourseImageFiles(ctx context.Context, ids []uuid.UUID) ([]ListCourseImageFilesRow, error)
+	// The category of every live question of a course. Served by
+	// questions_course_category_idx.
+	ListCourseQuestionPlaces(ctx context.Context, courseID uuid.UUID) ([]ListCourseQuestionPlacesRow, error)
 	ListCourseResources(ctx context.Context, courseID uuid.UUID) ([]ActivityResource, error)
 	// Course Tags -----------------------------------------------------------------
 	ListCourseTags(ctx context.Context, courseID uuid.UUID) ([]string, error)
@@ -461,6 +464,7 @@ type Querier interface {
 	ListQuestionCategoriesWithCounts(ctx context.Context, courseID uuid.UUID) ([]ListQuestionCategoriesWithCountsRow, error)
 	// Walks from start up to the root in the same course (including start); depth < 16 bounds cycles.
 	ListQuestionCategoryAncestorIDs(ctx context.Context, arg ListQuestionCategoryAncestorIDsParams) ([]uuid.UUID, error)
+	ListQuestionCategoryParents(ctx context.Context, courseID uuid.UUID) ([]ListQuestionCategoryParentsRow, error)
 	ListQuestionCategorySubtreeIDs(ctx context.Context, arg ListQuestionCategorySubtreeIDsParams) ([]uuid.UUID, error)
 	// Newest first. Empty filters match everything. The tag filter uses @> so that
 	// idx_questions_tags_active can serve it; search is a substring of the prompt,
@@ -603,8 +607,8 @@ type Querier interface {
 	// Question Categories ---------------------------------------------------------
 	// Serializes structural changes (create, reparent, delete) within one course's
 	// question category tree so cycle and depth checks see a stable tree. Deleting
-	// questions and saving random slots take it too: each counts on the pools the
-	// other changes.
+	// questions, moving them between categories and saving random slots take it too:
+	// each counts on the pools the others change.
 	LockQuestionCategoryTree(ctx context.Context, courseID string) error
 	// Keeps the settings and the question list still while an attempt starts.
 	LockQuizForShare(ctx context.Context, activityID uuid.UUID) (LockQuizForShareRow, error)

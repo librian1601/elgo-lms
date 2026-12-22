@@ -3897,7 +3897,10 @@ paths:
       summary: Update a question bank category
       description: >-
         Requires `quiz:manage` on the course. Enforces same-course parentage,
-        tree depth limits, and cycle prevention.
+        tree depth limits, and cycle prevention. 409 with code
+        `random_pool_shortage` when a new parent would leave the random slots
+        of a quiz that was not deleted short of questions, because they draw
+        from the old parent with its subcategories.
       security:
         - bearerAuth: []
       requestBody:
@@ -3934,7 +3937,10 @@ paths:
         Requires `quiz:manage` on the course. Refuses deleting the Default
         category. If the category still contains questions or active
         subcategories, `move_to_category_id` is required so its questions and
-        child categories are migrated atomically before deletion.
+        child categories are migrated atomically before deletion. 409 with code
+        `question_category_in_use` while a quiz that was not deleted draws from
+        the category itself, or `random_pool_shortage` when migrating its
+        contents would leave the random slots of such a quiz short of questions.
       security:
         - bearerAuth: []
       parameters:
@@ -4158,6 +4164,9 @@ paths:
       description: >-
         Requires `quiz:manage` on the course. Atomically validates that every
         question and the target category belong to the course and are active.
+        409 with code `random_pool_shortage`, and no question moved, when the
+        batch would leave the random slots of a quiz that was not deleted short
+        of questions. Questions already in the target category stay there.
       security:
         - bearerAuth: []
       requestBody:
@@ -4181,6 +4190,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -4385,7 +4396,9 @@ paths:
         Requires `quiz:manage` on the course of the question. The kind cannot
         change. A new `payload` replaces the old one whole. Attempts already
         submitted are not regraded; open attempts are graded with the key as
-        it is when they are submitted.
+        it is when they are submitted. 409 with code `random_pool_shortage`
+        when a new `category_id` would leave the random slots of a quiz that
+        was not deleted short of questions.
       security:
         - bearerAuth: []
       requestBody:
@@ -4409,6 +4422,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         default:
           $ref: "#/components/responses/UnexpectedError"
     delete:

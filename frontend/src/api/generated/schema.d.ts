@@ -1720,14 +1720,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a question bank category without deleting questions
-         * @description Requires `quiz:manage` on the course. Refuses deleting the Default category. If the category still contains questions or active subcategories, `move_to_category_id` is required so its questions and child categories are migrated atomically before deletion.
+         * @description Requires `quiz:manage` on the course. Refuses deleting the Default category. If the category still contains questions or active subcategories, `move_to_category_id` is required so its questions and child categories are migrated atomically before deletion. 409 with code `question_category_in_use` while a quiz that was not deleted draws from the category itself, or `random_pool_shortage` when migrating its contents would leave the random slots of such a quiz short of questions.
          */
         delete: operations["deleteQuestionCategory"];
         options?: never;
         head?: never;
         /**
          * Update a question bank category
-         * @description Requires `quiz:manage` on the course. Enforces same-course parentage, tree depth limits, and cycle prevention.
+         * @description Requires `quiz:manage` on the course. Enforces same-course parentage, tree depth limits, and cycle prevention. 409 with code `random_pool_shortage` when a new parent would leave the random slots of a quiz that was not deleted short of questions, because they draw from the old parent with its subcategories.
          */
         patch: operations["updateQuestionCategory"];
         trace?: never;
@@ -1811,7 +1811,7 @@ export interface paths {
         put?: never;
         /**
          * Move questions to another category in bulk
-         * @description Requires `quiz:manage` on the course. Atomically validates that every question and the target category belong to the course and are active.
+         * @description Requires `quiz:manage` on the course. Atomically validates that every question and the target category belong to the course and are active. 409 with code `random_pool_shortage`, and no question moved, when the batch would leave the random slots of a quiz that was not deleted short of questions. Questions already in the target category stay there.
          */
         post: operations["moveQuestions"];
         delete?: never;
@@ -1893,7 +1893,7 @@ export interface paths {
         head?: never;
         /**
          * Update a question
-         * @description Requires `quiz:manage` on the course of the question. The kind cannot change. A new `payload` replaces the old one whole. Attempts already submitted are not regraded; open attempts are graded with the key as it is when they are submitted.
+         * @description Requires `quiz:manage` on the course of the question. The kind cannot change. A new `payload` replaces the old one whole. Attempts already submitted are not regraded; open attempts are graded with the key as it is when they are submitted. 409 with code `random_pool_shortage` when a new `category_id` would leave the random slots of a quiz that was not deleted short of questions.
          */
         patch: operations["updateQuestion"];
         trace?: never;
@@ -10419,6 +10419,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -10605,6 +10606,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };

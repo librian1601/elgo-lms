@@ -1695,6 +1695,39 @@ func (q *Queries) ListAttemptResponseStats(ctx context.Context, attemptIds []uui
 	return items, nil
 }
 
+const listCourseQuestionPlaces = `-- name: ListCourseQuestionPlaces :many
+SELECT id, category_id
+FROM questions
+WHERE course_id = $1 AND deleted_at IS NULL
+`
+
+type ListCourseQuestionPlacesRow struct {
+	ID         uuid.UUID  `json:"id"`
+	CategoryID *uuid.UUID `json:"category_id"`
+}
+
+// The category of every live question of a course. Served by
+// questions_course_category_idx.
+func (q *Queries) ListCourseQuestionPlaces(ctx context.Context, courseID uuid.UUID) ([]ListCourseQuestionPlacesRow, error) {
+	rows, err := q.db.Query(ctx, listCourseQuestionPlaces, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCourseQuestionPlacesRow{}
+	for rows.Next() {
+		var i ListCourseQuestionPlacesRow
+		if err := rows.Scan(&i.ID, &i.CategoryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGradedQuizAttempts = `-- name: ListGradedQuizAttempts :many
 SELECT id, user_id, attempt_number, score, max_score, graded_at
 FROM quiz_attempts
@@ -2045,6 +2078,37 @@ func (q *Queries) ListQuestionCategoryAncestorIDs(ctx context.Context, arg ListQ
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQuestionCategoryParents = `-- name: ListQuestionCategoryParents :many
+SELECT id, parent_id
+FROM question_categories
+WHERE course_id = $1 AND deleted_at IS NULL
+`
+
+type ListQuestionCategoryParentsRow struct {
+	ID       uuid.UUID  `json:"id"`
+	ParentID *uuid.UUID `json:"parent_id"`
+}
+
+func (q *Queries) ListQuestionCategoryParents(ctx context.Context, courseID uuid.UUID) ([]ListQuestionCategoryParentsRow, error) {
+	rows, err := q.db.Query(ctx, listQuestionCategoryParents, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListQuestionCategoryParentsRow{}
+	for rows.Next() {
+		var i ListQuestionCategoryParentsRow
+		if err := rows.Scan(&i.ID, &i.ParentID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -2990,8 +3054,8 @@ SELECT pg_advisory_xact_lock(hashtextextended('quiz.question_category_tree:' || 
 // Question Categories ---------------------------------------------------------
 // Serializes structural changes (create, reparent, delete) within one course's
 // question category tree so cycle and depth checks see a stable tree. Deleting
-// questions and saving random slots take it too: each counts on the pools the
-// other changes.
+// questions, moving them between categories and saving random slots take it too:
+// each counts on the pools the others change.
 func (q *Queries) LockQuestionCategoryTree(ctx context.Context, courseID string) error {
 	_, err := q.db.Exec(ctx, lockQuestionCategoryTree, courseID)
 	return err
