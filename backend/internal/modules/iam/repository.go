@@ -16,6 +16,7 @@ import (
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/mailer"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 )
 
@@ -73,6 +74,8 @@ func userFrom(row sqlcdb.GetUserByIDRow) User {
 		PasswordHash: row.PasswordHash, AuthMethod: row.AuthMethod, Suspended: row.Suspended,
 		ForcePasswordChange: row.ForcePasswordChange, EmailVisibility: row.EmailVisibility,
 		AvatarKey: deref(row.AvatarStorageKey), AvatarDescription: deref(row.AvatarDescription),
+		EmailVerifiedAt: row.EmailVerifiedAt, ApprovalStatus: row.ApprovalStatus,
+		ApprovedBy: row.ApprovedBy, ApprovedAt: row.ApprovedAt, RejectionReason: row.RejectionReason,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 	}
 }
@@ -100,12 +103,14 @@ func (s queries) LockUser(ctx context.Context, id uuid.UUID) (User, error) {
 	return userFrom(sqlcdb.GetUserByIDRow(row)), translate("LockUser", err)
 }
 
-func (s queries) ListUsers(ctx context.Context, pattern string, limit, offset int32) ([]User, int64, error) {
-	rows, err := s.q.ListUsers(ctx, sqlcdb.ListUsersParams{SearchPattern: pattern, PageLimit: limit, PageOffset: offset})
+func (s queries) ListUsers(ctx context.Context, pattern, approvalStatus string, limit, offset int32) ([]User, int64, error) {
+	rows, err := s.q.ListUsers(ctx, sqlcdb.ListUsersParams{
+		SearchPattern: pattern, ApprovalStatus: approvalStatus, PageLimit: limit, PageOffset: offset,
+	})
 	if err != nil {
 		return nil, 0, translate("ListUsers", err)
 	}
-	total, err := s.q.CountUsers(ctx, pattern)
+	total, err := s.q.CountUsers(ctx, sqlcdb.CountUsersParams{SearchPattern: pattern, ApprovalStatus: approvalStatus})
 	if err != nil {
 		return nil, 0, translate("ListUsers", err)
 	}
@@ -116,6 +121,11 @@ func (s queries) ListUsers(ctx context.Context, pattern string, limit, offset in
 	return users, total, nil
 }
 
+func (s queries) CountPendingApprovals(ctx context.Context) (int64, error) {
+	count, err := s.q.CountPendingApprovals(ctx)
+	return count, translate("CountPendingApprovals", err)
+}
+
 func (s queries) CreateUser(ctx context.Context, user User) (User, error) {
 	row, err := s.q.CreateUser(ctx, sqlcdb.CreateUserParams{
 		ID: user.ID, Email: user.Email, Username: user.Username,
@@ -123,6 +133,7 @@ func (s queries) CreateUser(ctx context.Context, user User) (User, error) {
 		AuthMethod: user.AuthMethod, Suspended: user.Suspended, ForcePasswordChange: user.ForcePasswordChange,
 		EmailVisibility: user.EmailVisibility, AvatarStorageKey: nullable(user.AvatarKey),
 		AvatarDescription: nullable(user.AvatarDescription),
+		EmailVerifiedAt:   user.EmailVerifiedAt, ApprovalStatus: user.ApprovalStatus,
 	})
 	return userFrom(sqlcdb.GetUserByIDRow(row)), translate("CreateUser", err)
 }
@@ -135,6 +146,41 @@ func (s queries) UpdateUser(ctx context.Context, user User) (User, error) {
 		AvatarStorageKey: nullable(user.AvatarKey), AvatarDescription: nullable(user.AvatarDescription),
 	})
 	return userFrom(sqlcdb.GetUserByIDRow(row)), translate("UpdateUser", err)
+}
+
+func (s queries) MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) (User, error) {
+	row, err := s.q.MarkUserEmailVerified(ctx, sqlcdb.MarkUserEmailVerifiedParams{ID: id, VerifiedAt: at})
+	return userFrom(sqlcdb.GetUserByIDRow(row)), translate("MarkEmailVerified", err)
+}
+
+func (s queries) SaveApproval(ctx context.Context, user User) (User, error) {
+	row, err := s.q.SetUserApproval(ctx, sqlcdb.SetUserApprovalParams{
+		ID: user.ID, ApprovalStatus: user.ApprovalStatus, ApprovedBy: user.ApprovedBy,
+		ApprovedAt: user.ApprovedAt, RejectionReason: user.RejectionReason,
+	})
+	return userFrom(sqlcdb.GetUserByIDRow(row)), translate("SaveApproval", err)
+}
+
+func (s queries) DeleteUnverifiedUser(ctx context.Context, id uuid.UUID) error {
+	affected, err := s.q.DeleteUnverifiedUser(ctx, id)
+	if err == nil && affected == 0 {
+		err = pgx.ErrNoRows
+	}
+	return translate("DeleteUnverifiedUser", err)
+}
+
+func (s queries) CreateEmailVerificationToken(ctx context.Context, token EmailVerificationToken) error {
+	return translate("CreateEmailVerificationToken", s.q.CreateEmailVerificationToken(ctx,
+		sqlcdb.CreateEmailVerificationTokenParams(token)))
+}
+
+func (s queries) UseEmailVerificationToken(ctx context.Context, tokenHash string, now time.Time) (uuid.UUID, error) {
+	userID, err := s.q.UseEmailVerificationToken(ctx, sqlcdb.UseEmailVerificationTokenParams{TokenHash: tokenHash, Now: now})
+	return userID, translate("UseEmailVerificationToken", err)
+}
+
+func (s queries) CancelEmailVerificationTokens(ctx context.Context, userID uuid.UUID) error {
+	return translate("CancelEmailVerificationTokens", s.q.CancelEmailVerificationTokens(ctx, userID))
 }
 
 func (s queries) AvatarInUse(ctx context.Context, key string) (bool, error) {
@@ -389,6 +435,49 @@ func (s queries) BulkCreateSystemRoleAssignments(ctx context.Context, assignment
 		params.RoleIds[i] = a.RoleID
 	}
 	return translate("BulkCreateSystemRoleAssignments", s.q.BulkCreateSystemRoleAssignments(ctx, params))
+}
+
+// smtpSettingsFrom converts the row of any SMTP settings query: they all select
+// the same columns.
+func smtpSettingsFrom(row sqlcdb.GetSMTPSettingsRow) SMTPSettings {
+	return SMTPSettings{
+		Enabled: row.Enabled, Host: row.Host, Port: int(row.Port), Encryption: mailer.Encryption(row.Encryption),
+		Username: row.Username, PasswordSealed: row.PasswordEncrypted,
+		FromName: row.FromName, FromAddress: row.FromAddress, UpdatedAt: row.UpdatedAt,
+	}
+}
+
+func (s queries) GetSMTPSettings(ctx context.Context) (SMTPSettings, error) {
+	row, err := s.q.GetSMTPSettings(ctx)
+	return smtpSettingsFrom(row), translate("GetSMTPSettings", err)
+}
+
+func (s queries) LockSMTPSettings(ctx context.Context) (SMTPSettings, error) {
+	row, err := s.q.LockSMTPSettings(ctx)
+	return smtpSettingsFrom(sqlcdb.GetSMTPSettingsRow(row)), translate("LockSMTPSettings", err)
+}
+
+func (s queries) UpdateSMTPSettings(ctx context.Context, settings SMTPSettings) (SMTPSettings, error) {
+	row, err := s.q.UpdateSMTPSettings(ctx, sqlcdb.UpdateSMTPSettingsParams{
+		Enabled: settings.Enabled, Host: settings.Host,
+		Port:       int32(settings.Port), // #nosec G115 -- a port, checked by the service and the table
+		Encryption: string(settings.Encryption), Username: settings.Username,
+		PasswordEncrypted: settings.PasswordSealed,
+		FromName:          settings.FromName, FromAddress: settings.FromAddress,
+	})
+	return smtpSettingsFrom(sqlcdb.GetSMTPSettingsRow(row)), translate("UpdateSMTPSettings", err)
+}
+
+func (s queries) GetAuthSettings(ctx context.Context) (AuthSettings, error) {
+	row, err := s.q.GetAuthSettings(ctx)
+	return AuthSettings(row), translate("GetAuthSettings", err)
+}
+
+func (s queries) UpdateAuthSettings(ctx context.Context, settings AuthSettings) (AuthSettings, error) {
+	row, err := s.q.UpdateAuthSettings(ctx, sqlcdb.UpdateAuthSettingsParams{
+		RegistrationMode: settings.RegistrationMode, AllowedEmailDomains: settings.AllowedEmailDomains,
+	})
+	return AuthSettings(row), translate("UpdateAuthSettings", err)
 }
 
 // ListUserSummaryRecords returns the accounts that exist and are not deleted,

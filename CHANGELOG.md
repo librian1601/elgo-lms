@@ -5,6 +5,9 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- **Email (SMTP) settings** at `/admin/general/smtp`: server, STARTTLS or TLS, sender, a password that is stored encrypted and never shown again, and a test email that names the step that failed.
+- **Self-registration** at `/register`, off by default: open to everyone or with administrator approval, optionally limited to certain email domains, always with email verification. The settings are at `/admin/people/auth`.
+- **Approval queue** on the user list, with approve, reject (optional reason) and emails to the applicant.
 - `CONTRIBUTING.md`, `SECURITY.md`, this changelog, GitHub issue forms and a pull request template.
 - `.dockerignore`, so host `node_modules`, build output, local uploads and secrets stay out of Docker builds.
 - `engines.node` (`>=22.12.0`) in `frontend/package.json`, matching CI and the Dockerfile.
@@ -13,7 +16,7 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - README rewritten for v1.8.1, with Docker and local development quick starts.
 - Kubernetes manifests and the deployment guide reference v1.8.1 and a placeholder registry image, since no prebuilt image is published.
 - `frontend/package-lock.json` resolves every package from the public npm registry.
-- `api/openapi.yaml` reports API version `1.8.1`.
+- `api/openapi.yaml` reports API version `1.9.0`; users carry `email_verified` and `approval_status`, and `email` is a valid `auth_method`.
 - `frontend/README.md` describes the frontend instead of the Vite template.
 - `.gitignore` also ignores `deploy/k8s/secret.yaml` and `deploy/k8s/configmap.yaml` copied from the example templates.
 

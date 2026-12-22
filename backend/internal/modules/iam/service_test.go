@@ -253,7 +253,7 @@ func TestPermissions(t *testing.T) {
 	f := newFixture(t)
 	ctx, actor, target := t.Context(), f.userID, f.adminID
 
-	_, _, listErr := f.service.ListUsers(ctx, actor, "", 20, 0)
+	_, listErr := f.service.ListUsers(ctx, actor, UserQuery{Limit: 20})
 	_, getErr := f.service.GetUser(ctx, actor, target)
 	_, createErr := f.service.CreateUser(ctx, actor, NewUser{})
 	_, updateErr := f.service.UpdateUser(ctx, actor, target, UserChanges{})

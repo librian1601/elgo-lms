@@ -16,6 +16,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/mailer"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
@@ -30,6 +31,10 @@ type fakeData struct {
 	assignments map[uuid.UUID]RoleAssignment
 	profiles    map[uuid.UUID]UserProfile
 	interests   map[uuid.UUID][]string
+	// verifications are the usable tokens, by hash; used ones are removed.
+	verifications map[string]EmailVerificationToken
+	smtp          SMTPSettings
+	auth          AuthSettings
 }
 
 func (d *fakeData) snapshot() fakeData {
@@ -37,6 +42,7 @@ func (d *fakeData) snapshot() fakeData {
 		users: maps.Clone(d.users), deleted: maps.Clone(d.deleted),
 		tokens: maps.Clone(d.tokens), assignments: maps.Clone(d.assignments),
 		profiles: maps.Clone(d.profiles), interests: maps.Clone(d.interests),
+		verifications: maps.Clone(d.verifications), smtp: d.smtp, auth: d.auth,
 	}
 }
 
@@ -52,6 +58,9 @@ func newFakeStore() *fakeStore {
 		users: map[uuid.UUID]User{}, deleted: map[uuid.UUID]bool{},
 		tokens: map[uuid.UUID]RefreshToken{}, assignments: map[uuid.UUID]RoleAssignment{},
 		profiles: map[uuid.UUID]UserProfile{}, interests: map[uuid.UUID][]string{},
+		verifications: map[string]EmailVerificationToken{},
+		smtp:          SMTPSettings{Port: 587, Encryption: mailer.EncryptionSTARTTLS},
+		auth:          AuthSettings{RegistrationMode: RegistrationClosed},
 	}}
 }
 
@@ -104,6 +113,72 @@ func (d *fakeData) UpdateUser(_ context.Context, user User) (User, error) {
 	user.FullName = strings.TrimSpace(user.FirstName + " " + user.LastName)
 	d.users[user.ID] = user
 	return user, nil
+}
+
+func (d *fakeData) MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) (User, error) {
+	user, err := d.GetUser(ctx, id)
+	if err != nil {
+		return User{}, err
+	}
+	if user.EmailVerifiedAt == nil {
+		user.EmailVerifiedAt = &at
+	}
+	d.users[id] = user
+	return user, nil
+}
+
+func (d *fakeData) SaveApproval(ctx context.Context, decided User) (User, error) {
+	user, err := d.GetUser(ctx, decided.ID)
+	if err != nil {
+		return User{}, err
+	}
+	user.ApprovalStatus, user.ApprovedBy = decided.ApprovalStatus, decided.ApprovedBy
+	user.ApprovedAt, user.RejectionReason = decided.ApprovedAt, decided.RejectionReason
+	d.users[user.ID] = user
+	return user, nil
+}
+
+func (d *fakeData) DeleteUnverifiedUser(ctx context.Context, id uuid.UUID) error {
+	if user, err := d.GetUser(ctx, id); err != nil || user.EmailVerified() {
+		return apperr.ErrNotFound
+	}
+	delete(d.users, id)
+	maps.DeleteFunc(d.assignments, func(_ uuid.UUID, a RoleAssignment) bool { return a.UserID == id })
+	return d.CancelEmailVerificationTokens(ctx, id)
+}
+
+func (d *fakeData) CreateEmailVerificationToken(_ context.Context, token EmailVerificationToken) error {
+	d.verifications[token.TokenHash] = token
+	return nil
+}
+
+func (d *fakeData) UseEmailVerificationToken(_ context.Context, hash string, now time.Time) (uuid.UUID, error) {
+	token, ok := d.verifications[hash]
+	if !ok || !now.Before(token.ExpiresAt) {
+		return uuid.Nil, apperr.ErrNotFound
+	}
+	delete(d.verifications, hash)
+	return token.UserID, nil
+}
+
+func (d *fakeData) CancelEmailVerificationTokens(_ context.Context, userID uuid.UUID) error {
+	maps.DeleteFunc(d.verifications, func(_ string, t EmailVerificationToken) bool { return t.UserID == userID })
+	return nil
+}
+
+func (d *fakeData) GetSMTPSettings(context.Context) (SMTPSettings, error)  { return d.smtp, nil }
+func (d *fakeData) LockSMTPSettings(context.Context) (SMTPSettings, error) { return d.smtp, nil }
+
+func (d *fakeData) UpdateSMTPSettings(_ context.Context, settings SMTPSettings) (SMTPSettings, error) {
+	d.smtp = settings
+	return settings, nil
+}
+
+func (d *fakeData) GetAuthSettings(context.Context) (AuthSettings, error) { return d.auth, nil }
+
+func (d *fakeData) UpdateAuthSettings(_ context.Context, settings AuthSettings) (AuthSettings, error) {
+	d.auth = settings
+	return settings, nil
 }
 
 func (d *fakeData) AvatarInUse(_ context.Context, key string) (bool, error) {
@@ -231,7 +306,8 @@ func (d *fakeData) SearchActiveUserSummaryRecords(_ context.Context, pattern str
 	needle := strings.ToLower(strings.Trim(pattern, "%"))
 	var matched []SummaryRecord
 	for id, user := range d.users {
-		if d.deleted[id] || user.Suspended || slices.Contains(excludeIDs, id) {
+		if d.deleted[id] || user.Suspended || !user.EmailVerified() || user.ApprovalStatus != ApprovalApproved ||
+			slices.Contains(excludeIDs, id) {
 			continue
 		}
 		emailMatch := (seeAllEmails || user.EmailVisibility == EmailVisibleToEveryone || id == viewerID) &&
@@ -302,7 +378,7 @@ func (d *fakeData) SearchUserSummaryRecordsInSet(_ context.Context, ids []uuid.U
 
 func (d *fakeData) SessionState(ctx context.Context, userID, familyID uuid.UUID, now time.Time) (SessionState, error) {
 	user, err := d.GetUser(ctx, userID)
-	if err != nil || user.Suspended || user.AuthMethod == AuthNoLogin {
+	if err != nil || signInRefusal(user) != nil {
 		return SessionState{}, nil //nolint:nilerr // like the query, an unknown user has no session
 	}
 	for _, token := range d.tokens {
@@ -542,9 +618,11 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatalf("HashPassword: %v", err)
 	}
 	f.files = newFakeFiles()
+	verifiedAt := time.Now()
 	f.store.users[f.userID] = User{
 		ID: f.userID, Email: "ani@example.com", Username: "ani", FirstName: "Ani", FullName: "Ani",
 		PasswordHash: hash, AuthMethod: AuthManual, EmailVisibility: EmailVisibleToCourseParticipants,
+		EmailVerifiedAt: &verifiedAt, ApprovalStatus: ApprovalApproved,
 	}
 	f.service, err = NewService(t.Context(), f.store, f.authorizer, f.publisher, f.files,
 		NewTokenIssuer(testSecret, 15*time.Minute), time.Hour, slog.New(slog.NewTextHandler(&f.logs, nil)))

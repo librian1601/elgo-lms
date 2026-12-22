@@ -11,6 +11,19 @@ function clearPerAccountBrowserState(): void {
 export type AuthStatus = 'booting' | 'authenticated' | 'unauthenticated'
 
 /**
+ * Codes with which the server refuses an account that may not sign in. They
+ * are kept as the session notice so that the sign-in page can say why.
+ */
+export const SIGN_IN_REFUSAL_CODES = [
+  'account_suspended',
+  'login_disabled',
+  'email_not_verified',
+  'account_pending_approval',
+  'account_rejected',
+] as const
+export type SignInRefusalCode = (typeof SIGN_IN_REFUSAL_CODES)[number]
+
+/**
  * Stable notice codes passed through auth state and cross-tab broadcasts so
  * LoginPage renders every session notification in the active interface locale.
  */
@@ -18,8 +31,7 @@ export const SESSION_NOTICE_CODES = [
   'session_expired',
   'session_ended',
   'password_changed',
-  'account_suspended',
-  'login_disabled',
+  ...SIGN_IN_REFUSAL_CODES,
 ] as const
 export type SessionNoticeCode = (typeof SESSION_NOTICE_CODES)[number]
 

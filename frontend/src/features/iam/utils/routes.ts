@@ -12,6 +12,14 @@ export function userRolesRoute(userId: string): string {
   return `${USERS_ROUTE}/${encodeURIComponent(userId)}/roles`
 }
 
+/** The list of registrations that wait for an administrator. */
+export const PENDING_USERS_ROUTE = `${USERS_ROUTE}?approval=pending`
+
+/** Public pages, outside the app's layout. The verification email links to the last. */
+export const LOGIN_ROUTE = '/login'
+export const REGISTER_ROUTE = '/register'
+export const VERIFY_EMAIL_ROUTE = '/verify-email'
+
 /** The signed-in user's own profile. */
 export const ACCOUNT_PROFILE_ROUTE = '/account/profile'
 /** Where a session that must change its password is held. */
