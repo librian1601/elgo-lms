@@ -23,6 +23,7 @@ import {
   useQuestionsQuery,
 } from '../hooks/useQuizQueries.ts'
 import type { Question, QuestionKind } from '../types.ts'
+import { bankMoveErrors } from '../utils/bankErrors.ts'
 import { getQuestionKindLabel } from '../utils/format.ts'
 import {
   flattenQuestionCategories,
@@ -205,7 +206,12 @@ export function QuestionBankPanel({ courseId, canEdit = true }: QuestionBankPane
       setMoveTargetId('')
     } catch (err) {
       setMoveError(
-        toFormError(err, { 403: t('quiz.bank.deleteForbidden') }, undefined, locale).message,
+        toFormError(
+          err,
+          { 403: t('quiz.bank.deleteForbidden') },
+          bankMoveErrors('moveQuestions', t),
+          locale,
+        ).message,
       )
     }
   }

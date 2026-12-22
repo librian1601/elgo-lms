@@ -17,6 +17,7 @@ import {
   useQuestionCategoryMutations,
 } from '../hooks/useQuizQueries.ts'
 import type { QuestionCategory } from '../types.ts'
+import { bankMoveErrors } from '../utils/bankErrors.ts'
 import {
   collectDescendantIds,
   flattenQuestionCategories,
@@ -115,6 +116,7 @@ function CategoryForm({
       submitLabel={creating ? t('quiz.categories.createSubmit') : t('common.saveChanges')}
       errorByCode={{
         question_category_name_taken: t('quiz.categories.nameTaken'),
+        ...bankMoveErrors('moveCategory', t),
       }}
       errorByStatus={{ 403: t('quiz.categories.forbidden') }}
       onSubmit={submit}

@@ -39,8 +39,12 @@ type Querier interface {
 	BulkMoveQuestions(ctx context.Context, courseID uuid.UUID, questionIDs []uuid.UUID, targetCategoryID uuid.UUID) (int64, error)
 
 	// LockQuestionCategoryTree serializes, within a course, what changes the
-	// category tree or relies on the size of its pools: see deleteQuestions.
+	// category tree or relies on the size of its pools: see deleteQuestions and
+	// guardPools.
 	LockQuestionCategoryTree(ctx context.Context, courseID uuid.UUID) error
+	// QuestionBankLayout reads where the live questions and categories of the
+	// course are.
+	QuestionBankLayout(ctx context.Context, courseID uuid.UUID) (bankLayout, error)
 	EnsureDefaultQuestionCategory(ctx context.Context, id, courseID uuid.UUID, name string, createdBy *uuid.UUID) error
 	GetDefaultQuestionCategory(ctx context.Context, courseID uuid.UUID) (QuestionCategory, error)
 	CreateQuestionCategory(ctx context.Context, category QuestionCategory) (QuestionCategory, error)
@@ -474,17 +478,34 @@ func (s *Service) ListQuestions(ctx context.Context, actorID, courseID uuid.UUID
 }
 
 // UpdateQuestion changes a question. The kind is fixed. Attempts already graded
-// keep their grades; attempts graded later use the question as it is then.
+// keep their grades; attempts graded later use the question as it is then. It
+// cannot leave a category that needs it for the random slots of a live quiz.
 func (s *Service) UpdateQuestion(ctx context.Context, actorID, questionID uuid.UUID, changes QuestionChanges) (Question, error) {
-	if _, err := s.bankQuestion(ctx, actorID, questionID); err != nil {
+	found, err := s.bankQuestion(ctx, actorID, questionID)
+	if err != nil {
 		return Question{}, fmt.Errorf("quiz.UpdateQuestion: %w", err)
 	}
+	// Forms send the category with every save, most often the same one. If the
+	// question moves between this look and the lock, every quiz counts as live.
+	var deletedQuizzes map[uuid.UUID]bool
+	if changes.CategoryID != nil && valueOr(found.CategoryID, uuid.Nil) != *changes.CategoryID {
+		if deletedQuizzes, err = s.deletedQuizzes(ctx, found.CourseID, nil); err != nil {
+			return Question{}, fmt.Errorf("quiz.UpdateQuestion: %w", err)
+		}
+	}
 	var updated Question
-	err := s.store.InTx(ctx, func(q Querier) error {
+	err = s.store.InTx(ctx, func(q Querier) error {
+		if changes.CategoryID != nil {
+			// Before the question row, as in deletes and moves.
+			if txErr := q.LockQuestionCategoryTree(ctx, found.CourseID); txErr != nil {
+				return txErr
+			}
+		}
 		question, txErr := q.LockQuestion(ctx, questionID)
 		if txErr != nil {
 			return txErr
 		}
+		moves := changes.CategoryID != nil && valueOr(question.CategoryID, uuid.Nil) != *changes.CategoryID
 		if changes.CategoryID != nil {
 			if _, catErr := q.GetQuestionCategory(ctx, question.CourseID, *changes.CategoryID); catErr != nil {
 				if errors.Is(catErr, apperr.ErrNotFound) {
@@ -500,6 +521,14 @@ func (s *Service) UpdateQuestion(ctx context.Context, actorID, questionID uuid.U
 		apply(&question.Tags, changes.Tags)
 		if question, txErr = normalizeQuestion(question); txErr != nil {
 			return txErr
+		}
+		if moves {
+			txErr = guardPools(ctx, q, question.CourseID, deletedQuizzes, func(bank bankLayout) {
+				bank.moveQuestions([]uuid.UUID{questionID}, *changes.CategoryID)
+			})
+			if txErr != nil {
+				return txErr
+			}
 		}
 		updated, txErr = q.UpdateQuestion(ctx, question)
 		return txErr
@@ -832,7 +861,8 @@ func (s *Service) SetQuizQuestions(ctx context.Context, actorID, quizID uuid.UUI
 		}
 		if len(ids) < len(choices) {
 			// Random slots count on the pools of the bank: until commit, no question
-			// of them is deleted. Taken before the question rows, as deletes do.
+			// of them is deleted or moved. Taken before the question rows, as deletes
+			// and moves do.
 			if txErr = q.LockQuestionCategoryTree(ctx, found.Activity.CourseID); txErr != nil {
 				return txErr
 			}

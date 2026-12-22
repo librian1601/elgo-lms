@@ -7,6 +7,7 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useQuestionCategoryMutations } from '../hooks/useQuizQueries.ts'
 import type { QuestionCategory } from '../types.ts'
+import { bankMoveErrors } from '../utils/bankErrors.ts'
 import {
   collectDescendantIds,
   questionCategorySelectOptions,
@@ -240,6 +241,7 @@ function DeleteQuestionCategoryDialog({
             question_category_default: t('quiz.categories.deleteDefaultError'),
             question_category_not_empty: t('quiz.categories.deleteNotEmptyError'),
             question_category_name_taken: t('quiz.categories.nameTaken'),
+            ...bankMoveErrors('deleteCategory', t),
           },
           locale,
         ).message,
