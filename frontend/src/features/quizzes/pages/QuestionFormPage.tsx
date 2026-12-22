@@ -23,6 +23,7 @@ import {
   useQuestionQuery,
 } from '../hooks/useQuizQueries.ts'
 import type { Question, QuestionCategory, QuestionKind } from '../types.ts'
+import { bankMoveErrors } from '../utils/bankErrors.ts'
 import { getQuestionKindHint, getQuestionKindLabel } from '../utils/format.ts'
 import {
   flattenQuestionCategories,
@@ -184,6 +185,7 @@ function QuestionForm({
       errorByCode={{
         quiz_has_attempts: t('quiz.questionsTab.errQuizLocked'),
         quiz_add_failed: t('quiz.questionsTab.errAddAfterCreate'),
+        ...bankMoveErrors('editQuestion', t),
       }}
       onSubmit={submit}
     >

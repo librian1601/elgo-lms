@@ -121,8 +121,8 @@ WHERE course_id = @course_id
 -- name: LockQuestionCategoryTree :exec
 -- Serializes structural changes (create, reparent, delete) within one course's
 -- question category tree so cycle and depth checks see a stable tree. Deleting
--- questions and saving random slots take it too: each counts on the pools the
--- other changes.
+-- questions, moving them between categories and saving random slots take it too:
+-- each counts on the pools the others change.
 SELECT pg_advisory_xact_lock(hashtextextended('quiz.question_category_tree:' || @course_id::text, 0));
 
 -- name: EnsureDefaultQuestionCategory :exec
@@ -429,6 +429,18 @@ WHERE course_id = @course_id
   AND category_id = ANY(@category_ids::uuid[])
   AND id <> ALL(COALESCE(@exclude_ids::uuid[], '{}'::uuid[]))
 ORDER BY id;
+
+-- name: ListCourseQuestionPlaces :many
+-- The category of every live question of a course. Served by
+-- questions_course_category_idx.
+SELECT id, category_id
+FROM questions
+WHERE course_id = @course_id AND deleted_at IS NULL;
+
+-- name: ListQuestionCategoryParents :many
+SELECT id, parent_id
+FROM question_categories
+WHERE course_id = @course_id AND deleted_at IS NULL;
 
 -- name: QuizHasAttempts :one
 -- Previews do not count: they never hold back an edit. Served by

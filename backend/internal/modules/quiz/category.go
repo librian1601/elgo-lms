@@ -161,7 +161,8 @@ func (s *Service) CreateQuestionCategory(ctx context.Context, actorID, courseID 
 
 // UpdateQuestionCategory updates a category's name, description, position or
 // parent while strictly preventing cycles, cross-course reparenting, and depth
-// overflow.
+// overflow. A category cannot leave a parent that needs its questions for the
+// random slots of a live quiz.
 func (s *Service) UpdateQuestionCategory(ctx context.Context, actorID, courseID, categoryID uuid.UUID, changes QuestionCategoryChanges) (QuestionCategory, error) {
 	if changes.Name != nil {
 		name, err := normalizeCategoryName(*changes.Name)
@@ -184,6 +185,13 @@ func (s *Service) UpdateQuestionCategory(ctx context.Context, actorID, courseID,
 	}
 	if err := s.manageBank(ctx, actorID, courseID); err != nil {
 		return QuestionCategory{}, fmt.Errorf("quiz.UpdateQuestionCategory: %w", err)
+	}
+	var deletedQuizzes map[uuid.UUID]bool
+	if changes.ParentID.Set {
+		var err error
+		if deletedQuizzes, err = s.deletedQuizzes(ctx, courseID, nil); err != nil {
+			return QuestionCategory{}, fmt.Errorf("quiz.UpdateQuestionCategory: %w", err)
+		}
 	}
 
 	var updated QuestionCategory
@@ -226,6 +234,14 @@ func (s *Service) UpdateQuestionCategory(ctx context.Context, actorID, courseID,
 					return apperr.Invalid("parent_id", fmt.Sprintf("category nesting cannot exceed %d levels", maxQuestionCategoryDepth))
 				}
 			}
+			if valueOr(existing.ParentID, uuid.Nil) != valueOr(changes.ParentID.Value, uuid.Nil) {
+				guardErr := guardPools(ctx, q, courseID, deletedQuizzes, func(bank bankLayout) {
+					bank.moveCategory(categoryID, changes.ParentID.Value)
+				})
+				if guardErr != nil {
+					return guardErr
+				}
+			}
 			existing.ParentID = changes.ParentID.Value
 		}
 
@@ -256,27 +272,15 @@ func (s *Service) UpdateQuestionCategory(ctx context.Context, actorID, courseID,
 // DeleteQuestionCategory soft-deletes a non-default category without ever
 // deleting questions. If the category still holds questions or active
 // subcategories, moveToCategoryID is required so they are atomically migrated
-// in the same transaction.
+// in the same transaction. A category that a live quiz draws random questions
+// from stays, and so does one whose contents its parents need for such a quiz.
 func (s *Service) DeleteQuestionCategory(ctx context.Context, actorID, courseID, categoryID uuid.UUID, moveToCategoryID *uuid.UUID) error {
 	if err := s.manageBank(ctx, actorID, courseID); err != nil {
 		return fmt.Errorf("quiz.DeleteQuestionCategory: %w", err)
 	}
-	// Random slots of live quizzes draw from the category. Which quizzes are
-	// live is answered by the activity module, outside of the transaction; a
-	// quiz deleted once stays deleted.
-	checked, err := s.store.QuizzesUsingQuestionCategories(ctx, []uuid.UUID{categoryID})
+	deletedQuizzes, err := s.deletedQuizzes(ctx, courseID, nil)
 	if err != nil {
 		return fmt.Errorf("quiz.DeleteQuestionCategory: %w", err)
-	}
-	for _, quizID := range checked {
-		_, findErr := s.activities.Find(ctx, quizID)
-		if findErr == nil {
-			return apperr.Conflict(CodeQuestionCategoryInUse,
-				"a quiz draws random questions from this category, remove those slots first")
-		}
-		if !errors.Is(findErr, apperr.ErrNotFound) {
-			return fmt.Errorf("quiz.DeleteQuestionCategory: %w", findErr)
-		}
 	}
 
 	err = s.store.InTx(ctx, func(q Querier) error {
@@ -291,13 +295,13 @@ func (s *Service) DeleteQuestionCategory(ctx context.Context, actorID, courseID,
 			return apperr.Conflict(CodeQuestionCategoryDefault, "the default question category cannot be deleted")
 		}
 		// The row lock keeps quizzes from adding slots of the category until
-		// commit; one added before is caught here.
+		// commit.
 		using, txErr := q.QuizzesUsingQuestionCategories(ctx, []uuid.UUID{categoryID})
 		if txErr != nil {
 			return txErr
 		}
 		for _, quizID := range using {
-			if !slices.Contains(checked, quizID) {
+			if !deletedQuizzes[quizID] {
 				return apperr.Conflict(CodeQuestionCategoryInUse,
 					"a quiz draws random questions from this category, remove those slots first")
 			}
@@ -340,6 +344,14 @@ func (s *Service) DeleteQuestionCategory(ctx context.Context, actorID, courseID,
 					return apperr.Invalid("move_to_category_id",
 						fmt.Sprintf("moving subcategories here would exceed %d levels", maxQuestionCategoryDepth))
 				}
+			}
+			guardErr := guardPools(ctx, q, courseID, deletedQuizzes, func(bank bankLayout) {
+				bank.dissolveCategory(categoryID, targetID)
+			})
+			if guardErr != nil {
+				return guardErr
+			}
+			if cCount > 0 {
 				if repErr := q.ReparentQuestionCategoryChildren(ctx, courseID, categoryID, targetID); repErr != nil {
 					return repErr
 				}
@@ -366,7 +378,8 @@ func (s *Service) DeleteQuestionCategory(ctx context.Context, actorID, courseID,
 }
 
 // MoveQuestions moves a batch of questions belonging to courseID into
-// targetCategoryID in one atomic transaction.
+// targetCategoryID in one atomic transaction. None moves if that would leave
+// the random slots of a live quiz short of questions.
 func (s *Service) MoveQuestions(ctx context.Context, actorID, courseID uuid.UUID, questionIDs []uuid.UUID, targetCategoryID uuid.UUID) (MoveQuestionsResult, error) {
 	if len(questionIDs) == 0 || len(questionIDs) > maxBulkMoveQuestions {
 		return MoveQuestionsResult{}, apperr.Invalid("question_ids",
@@ -376,9 +389,16 @@ func (s *Service) MoveQuestions(ctx context.Context, actorID, courseID uuid.UUID
 	if err := s.manageBank(ctx, actorID, courseID); err != nil {
 		return MoveQuestionsResult{}, fmt.Errorf("quiz.MoveQuestions: %w", err)
 	}
+	deletedQuizzes, err := s.deletedQuizzes(ctx, courseID, nil)
+	if err != nil {
+		return MoveQuestionsResult{}, fmt.Errorf("quiz.MoveQuestions: %w", err)
+	}
 
 	var moved int64
-	err := s.store.InTx(ctx, func(q Querier) error {
+	err = s.store.InTx(ctx, func(q Querier) error {
+		if txErr := q.LockQuestionCategoryTree(ctx, courseID); txErr != nil {
+			return txErr
+		}
 		if _, txErr := q.GetQuestionCategory(ctx, courseID, targetCategoryID); txErr != nil {
 			if errors.Is(txErr, apperr.ErrNotFound) {
 				return apperr.Invalid("target_category_id", "target category does not exist in this course")
@@ -397,6 +417,12 @@ func (s *Service) MoveQuestions(ctx context.Context, actorID, courseID uuid.UUID
 			if !found[id] {
 				return notInBank(id)
 			}
+		}
+		txErr = guardPools(ctx, q, courseID, deletedQuizzes, func(bank bankLayout) {
+			bank.moveQuestions(unique, targetCategoryID)
+		})
+		if txErr != nil {
+			return txErr
 		}
 		moved, txErr = q.BulkMoveQuestions(ctx, courseID, unique, targetCategoryID)
 		return txErr

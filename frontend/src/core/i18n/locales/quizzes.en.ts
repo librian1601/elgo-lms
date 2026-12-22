@@ -90,6 +90,8 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.bank.moveAction': 'Move to category',
   'quiz.bank.moving': 'Moving…',
   'quiz.bank.movedNotice': 'Moved {count} questions to "{category}".',
+  'quiz.bank.moveRandomPool':
+    'The selected questions cannot be moved because the random question slots of an active quiz still need their current category. Move fewer questions, add others to that category, or remove some random slots first.',
   'quiz.bank.includeSubcategories': 'Include subcategories',
   'quiz.bank.bulkActionsAria': 'Actions for the selected questions',
   'quiz.bank.selectionTooLarge':
@@ -144,6 +146,8 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.categories.positionHint': 'Smaller numbers appear earlier among sibling categories.',
   'quiz.categories.positionInvalid': 'Display order must be a whole number of 0 or greater.',
   'quiz.categories.nameTaken': 'A category with this name already exists at this level.',
+  'quiz.categories.moveRandomPool':
+    'This category cannot be moved because the random question slots of an active quiz still need its questions under the current parent. Add other questions under that parent or remove some random slots first.',
   'quiz.categories.forbidden': 'You do not have permission to manage question bank categories.',
   'quiz.categories.notFoundTitle': 'Question category not found',
   'quiz.categories.notFoundBody':
@@ -158,6 +162,8 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.categories.deleteDefaultError': 'The course default category cannot be deleted.',
   'quiz.categories.deleteNotEmptyError':
     'This category still holds questions or subcategories. Choose a destination category.',
+  'quiz.categories.deleteRandomPool':
+    'The contents of this category cannot be moved there because the random question slots of an active quiz still need them under the parent category. Choose a destination under the same parent or remove some random slots first.',
   'quiz.categories.deleteAction': 'Delete category',
 
   'quiz.questionDialog.createTitle': 'Add question',
@@ -170,6 +176,8 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.questionDialog.kindPrefix': 'Question type:',
   'quiz.questionDialog.kindImmutable': 'The question type cannot be changed after creation.',
   'quiz.questionDialog.categoryLabel': 'Question category',
+  'quiz.questionDialog.moveRandomPool':
+    'Your changes were not saved. This question cannot be moved because the random question slots of an active quiz still need its current category. Switch the category back to save your other changes, or add other questions to that category first.',
   'quiz.questionDialog.categoryHint': 'Determines where the question lives in the bank tree.',
   'quiz.questionDialog.promptLabel': 'Prompt',
   'quiz.questionDialog.promptPlaceholder': 'Write the question prompt, or insert an inline image…',

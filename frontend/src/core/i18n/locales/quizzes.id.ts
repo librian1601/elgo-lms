@@ -88,6 +88,8 @@ export const quizzesIdMessages = {
   'quiz.bank.moveAction': 'Pindahkan ke kategori',
   'quiz.bank.moving': 'Memindahkan…',
   'quiz.bank.movedNotice': '{count} soal berhasil dipindahkan ke kategori "{category}".',
+  'quiz.bank.moveRandomPool':
+    'Soal terpilih tidak dapat dipindahkan karena kategori asalnya masih dibutuhkan slot soal acak pada kuis aktif. Pindahkan lebih sedikit soal, tambahkan soal lain ke kategori asal, atau kurangi slot acaknya dulu.',
   'quiz.bank.includeSubcategories': 'Sertakan subkategori',
   'quiz.bank.bulkActionsAria': 'Tindakan untuk soal terpilih',
   'quiz.bank.selectionTooLarge':
@@ -142,6 +144,8 @@ export const quizzesIdMessages = {
   'quiz.categories.positionHint': 'Angka lebih kecil tampil lebih awal pada tingkat yang sama.',
   'quiz.categories.positionInvalid': 'Urutan harus berupa bilangan bulat 0 atau lebih.',
   'quiz.categories.nameTaken': 'Nama kategori sudah dipakai pada tingkat yang sama.',
+  'quiz.categories.moveRandomPool':
+    'Kategori ini tidak dapat dipindahkan karena soal di dalamnya masih dibutuhkan slot soal acak pada kuis aktif yang mengambil dari induk asalnya. Tambahkan soal lain di bawah induk asal atau kurangi slot acaknya dulu.',
   'quiz.categories.forbidden': 'Anda tidak berwenang mengelola kategori bank soal kelas ini.',
   'quiz.categories.notFoundTitle': 'Kategori soal tidak ditemukan',
   'quiz.categories.notFoundBody':
@@ -156,6 +160,8 @@ export const quizzesIdMessages = {
   'quiz.categories.deleteDefaultError': 'Kategori bawaan kelas tidak dapat dihapus.',
   'quiz.categories.deleteNotEmptyError':
     'Kategori masih berisi soal atau subkategori. Pilih kategori tujuan pemindahan.',
+  'quiz.categories.deleteRandomPool':
+    'Isi kategori ini tidak dapat dipindahkan ke tujuan tersebut karena masih dibutuhkan slot soal acak pada kuis aktif yang mengambil dari kategori induknya. Pilih tujuan di bawah induk yang sama atau kurangi slot acaknya dulu.',
   'quiz.categories.deleteAction': 'Hapus kategori',
 
   'quiz.questionDialog.createTitle': 'Tambah soal',
@@ -168,6 +174,8 @@ export const quizzesIdMessages = {
   'quiz.questionDialog.kindPrefix': 'Jenis soal:',
   'quiz.questionDialog.kindImmutable': 'Jenis tidak dapat diubah setelah soal dibuat.',
   'quiz.questionDialog.categoryLabel': 'Kategori soal',
+  'quiz.questionDialog.moveRandomPool':
+    'Perubahan belum disimpan. Soal ini tidak dapat dipindahkan karena kategori asalnya masih dibutuhkan slot soal acak pada kuis aktif. Kembalikan pilihan kategori untuk menyimpan perubahan lain, atau tambahkan soal lain ke kategori asal dulu.',
   'quiz.questionDialog.categoryHint': 'Menentukan lokasi soal di pohon kategori bank soal.',
   'quiz.questionDialog.promptLabel': 'Pertanyaan',
   'quiz.questionDialog.promptPlaceholder': 'Tulis pertanyaan soal, atau sisipkan gambar ilustrasi…',
