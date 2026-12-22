@@ -14,7 +14,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
-	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 )
@@ -254,11 +253,14 @@ func TestIntegrationForumPermissionsAndModeration(t *testing.T) {
 	it.expect(t, http.StatusNotFound, call{method: http.MethodGet, path: threadPath(thread.Id), token: c.student.token})
 	it.expect(t, http.StatusNotFound, call{method: http.MethodPost, path: forumPath(general.Activity.Id, "ws-ticket"), token: c.student.token})
 
-	// Discussions keep their section from being deleted, even after the forum.
+	// Once the forum is deleted its section can go, and the discussions stay.
 	it.expect(t, http.StatusNoContent, call{method: http.MethodDelete, path: activityPath(general.Activity.Id), token: c.teacher.token})
-	wantCode(t, it.expect(t, http.StatusConflict, call{
+	it.expect(t, http.StatusNoContent, call{
 		method: http.MethodDelete, path: coursePath(c.course.Id, "sections", c.week.Id.String()), token: c.teacher.token,
-	}), course.CodeSectionHasStudentRecords)
+	})
+	if n := it.countRows(t, "SELECT COUNT(*) FROM forum_threads WHERE id = $1", thread.Id); n != 1 {
+		t.Errorf("threads = %d after deleting the section, want 1", n)
+	}
 }
 
 func TestIntegrationForumStaffOnlyThreads(t *testing.T) {

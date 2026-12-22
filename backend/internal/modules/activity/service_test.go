@@ -2,6 +2,7 @@ package activity
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -225,6 +226,40 @@ func TestCreateFileActivityRefused(t *testing.T) {
 	}
 	if f.files.puts != 0 {
 		t.Errorf("puts = %d, want 0", f.files.puts)
+	}
+}
+
+// A section deleted after the service checked it, but before the insert, is
+// found under lock: nothing is saved, announced or left in storage.
+func TestCreateActivityInSectionDeletedMeanwhile(t *testing.T) {
+	t.Parallel()
+	gone := fmt.Errorf("course.LockLiveSection: %w", apperr.ErrNotFound)
+	body := "text"
+
+	for name, create := range map[string]func(f *fixture) error{
+		"page": func(f *fixture) error {
+			_, err := f.service.CreateActivity(t.Context(), f.teacher, f.course, f.visible,
+				NewActivity{Kind: KindPage, Title: "Intro", Body: &body})
+			return err
+		},
+		"file": func(f *fixture) error {
+			_, err := f.service.CreateFileActivity(t.Context(), f.teacher, f.course, f.visible, newFile("content"))
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.store.liveSectionErr = gone
+
+			if err := create(f); !errors.Is(err, apperr.ErrNotFound) {
+				t.Fatalf("create = %v, want not found", err)
+			}
+			if len(f.store.activities) != 0 || len(f.published.events) != 0 || len(f.files.objects) != 0 {
+				t.Errorf("activities = %d, events = %d, files = %d, want none",
+					len(f.store.activities), len(f.published.events), len(f.files.objects))
+			}
+		})
 	}
 }
 

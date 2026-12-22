@@ -110,14 +110,6 @@ func (r *Repository) UpdateForum(ctx context.Context, id uuid.UUID, changes Foru
 	return activity, settings, nil
 }
 
-// HaveThreads reports whether any of the activities holds a discussion. It is
-// for other modules, which ask inside their own transaction and must not read
-// the threads themselves.
-func (r *Repository) HaveThreads(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) (bool, error) {
-	found, err := sqlcdb.New(tx).ForumThreadsExist(ctx, activityIDs)
-	return found, translate("HaveThreads", err)
-}
-
 // queries implements Querier on either the pool or a transaction.
 type queries struct {
 	q *sqlcdb.Queries

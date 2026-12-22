@@ -146,14 +146,6 @@ WHERE assignment_id = @assignment_id
   AND (@status::text = '' OR status = @status::text)
   AND (NOT @filter_users::bool OR user_id = ANY(@user_ids::uuid[]));
 
--- name: AssignmentsHaveSubmissions :one
--- Whether any of the assignments, deleted ones included, has a submission.
--- Asked before their section is deleted, which would delete the submissions and
--- leave their files behind. Served by uq_assignment_submissions_user.
-SELECT EXISTS (
-    SELECT 1 FROM assignment_submissions WHERE assignment_id = ANY(@assignment_ids::uuid[])
-);
-
 -- name: ListReferencedSubmissionStorageKeys :many
 SELECT storage_key::text AS storage_key
 FROM assignment_submissions

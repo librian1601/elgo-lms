@@ -91,9 +91,3 @@ INSERT INTO choice_responses (id, activity_id, option_id, user_id)
 VALUES ($1, $2, $3, $4)
 RETURNING id, activity_id, option_id, user_id, created_at;
 
--- name: HaveChoiceResponses :one
-SELECT EXISTS (
-    SELECT 1
-    FROM choice_responses
-    WHERE activity_id = ANY(sqlc.arg(activity_ids)::uuid[])
-);

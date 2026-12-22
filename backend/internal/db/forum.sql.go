@@ -206,20 +206,6 @@ func (q *Queries) CreateForumThread(ctx context.Context, arg CreateForumThreadPa
 	return i, err
 }
 
-const forumThreadsExist = `-- name: ForumThreadsExist :one
-SELECT EXISTS (
-    SELECT 1 FROM forum_threads
-    WHERE activity_id = ANY($1::uuid[]) AND deleted_at IS NULL
-)
-`
-
-func (q *Queries) ForumThreadsExist(ctx context.Context, activityIds []uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, forumThreadsExist, activityIds)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
-
 const getForumPost = `-- name: GetForumPost :one
 SELECT id, thread_id, parent_post_id, author_id, body_html, created_at, updated_at, deleted_at
 FROM forum_posts

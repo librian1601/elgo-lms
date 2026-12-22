@@ -1,8 +1,8 @@
 -- Queries owned by modules/course: categories, courses, course_sections and
 -- enrollments.
 --
--- Soft-deleted categories and courses are invisible to every query. Sections and
--- enrollments have no deleted_at: reads join their course, and writes run only
+-- Soft-deleted categories, courses and sections are invisible to every query.
+-- Enrollments have no deleted_at: reads join their course, and writes run only
 -- after LockCourse, which skips deleted courses.
 --
 -- Lock order inside a transaction: category tree (advisory) before category rows;
@@ -399,21 +399,32 @@ LIMIT @max_results;
 SELECT s.id, s.course_id, s.title, s.summary, s.position, s.is_visible, s.created_at, s.updated_at
 FROM course_sections s
 JOIN courses c ON c.id = s.course_id AND c.deleted_at IS NULL
-WHERE s.course_id = @course_id
+WHERE s.course_id = @course_id AND s.deleted_at IS NULL
 ORDER BY s.position, s.id;
 
 -- name: GetSection :one
 SELECT s.id, s.course_id, s.title, s.summary, s.position, s.is_visible, s.created_at, s.updated_at
 FROM course_sections s
 JOIN courses c ON c.id = s.course_id AND c.deleted_at IS NULL
-WHERE s.id = @id AND s.course_id = @course_id;
+WHERE s.id = @id AND s.course_id = @course_id AND s.deleted_at IS NULL;
+
+-- name: ShareLockCourse :one
+-- For modules/activity, in the transaction that adds an activity: waits for a
+-- change of the course in progress, which holds LockCourse, and keeps the next
+-- one waiting until commit. Read the section in a later statement, whose
+-- snapshot sees what the change committed.
+SELECT id
+FROM courses
+WHERE id = @id AND deleted_at IS NULL
+FOR KEY SHARE;
 
 -- name: CreateSection :one
 -- Appends. The caller holds LockCourse, so positions cannot collide.
 INSERT INTO course_sections (id, course_id, title, summary, position, is_visible)
 VALUES (
     @id, @course_id, @title, @summary,
-    (SELECT COALESCE(MAX(s.position) + 1, 0) FROM course_sections s WHERE s.course_id = @course_id),
+    (SELECT COALESCE(MAX(s.position) + 1, 0) FROM course_sections s
+     WHERE s.course_id = @course_id AND s.deleted_at IS NULL),
     @is_visible
 )
 RETURNING id, course_id, title, summary, position, is_visible, created_at, updated_at;
@@ -424,23 +435,26 @@ SET title = @title,
     summary = @summary,
     is_visible = @is_visible,
     updated_at = NOW()
-WHERE id = @id AND course_id = @course_id
+WHERE id = @id AND course_id = @course_id AND deleted_at IS NULL
 RETURNING id, course_id, title, summary, position, is_visible, created_at, updated_at;
 
--- name: DeleteSection :execrows
-DELETE FROM course_sections
-WHERE id = @id AND course_id = @course_id;
+-- name: SoftDeleteSection :execrows
+-- The row stays, with the deleted activities that still point at it and the
+-- student work kept under them.
+UPDATE course_sections
+SET deleted_at = NOW(), updated_at = NOW()
+WHERE id = @id AND course_id = @course_id AND deleted_at IS NULL;
 
 -- name: CloseSectionGap :exec
 UPDATE course_sections
 SET position = position - 1, updated_at = NOW()
-WHERE course_id = @course_id AND position > @removed_position;
+WHERE course_id = @course_id AND deleted_at IS NULL AND position > @removed_position;
 
 -- name: ReorderSections :execrows
 -- One statement, so the new order appears atomically.
 UPDATE course_sections
 SET position = array_position(@section_ids::uuid[], id) - 1, updated_at = NOW()
-WHERE course_id = @course_id AND id = ANY(@section_ids::uuid[]);
+WHERE course_id = @course_id AND deleted_at IS NULL AND id = ANY(@section_ids::uuid[]);
 
 -- Enrollments -----------------------------------------------------------------
 

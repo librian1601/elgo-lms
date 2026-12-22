@@ -54,15 +54,13 @@ type Querier interface {
 	// CreateSection appends the section after the existing ones.
 	CreateSection(ctx context.Context, section Section) (Section, error)
 	UpdateSection(ctx context.Context, section Section) (Section, error)
-	DeleteSection(ctx context.Context, courseID, sectionID uuid.UUID) error
+	// SoftDeleteSection marks the section deleted; its row stays.
+	SoftDeleteSection(ctx context.Context, courseID, sectionID uuid.UUID) error
+	// CloseSectionGap moves up the live sections after removedPosition.
 	CloseSectionGap(ctx context.Context, courseID uuid.UUID, removedPosition int32) error
 	ReorderSections(ctx context.Context, courseID uuid.UUID, sectionIDs []uuid.UUID) error
 	// HasActiveActivities works inside InTx only.
 	HasActiveActivities(ctx context.Context, sectionID uuid.UUID) (bool, error)
-	// HasStudentRecords reports whether an activity of the section, deleted
-	// ones included, has student work such as submissions or quiz attempts. It
-	// works inside InTx only.
-	HasStudentRecords(ctx context.Context, sectionID uuid.UUID) (bool, error)
 
 	ListEnrollments(ctx context.Context, courseID uuid.UUID, filter GroupFilter, page Page) ([]Enrollment, int64, error)
 	GetEnrollment(ctx context.Context, courseID, enrollmentID uuid.UUID) (Enrollment, error)

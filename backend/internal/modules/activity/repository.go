@@ -21,12 +21,27 @@ const (
 	deadlockDetected    = "40P01"
 )
 
+// SectionGuard answers for the course module, which owns sections, inside the
+// transaction that adds an activity. LockLiveSection returns apperr.ErrNotFound
+// unless the section of the course is live, after waiting for a change of the
+// course in progress, and keeps the section from being deleted until the
+// transaction ends. Sections are soft deleted, so the foreign key alone would
+// let an activity into a section deleted a moment before.
+type SectionGuard interface {
+	LockLiveSection(ctx context.Context, tx pgx.Tx, courseID, sectionID uuid.UUID) error
+}
+
+// errNoSectionGuard reports a Repository wired without SetSectionGuard: it
+// refuses to add activities rather than risk one in a deleted section.
+var errNoSectionGuard = errors.New("no section guard set")
+
 // Repository persists the activity tables. It translates driver errors into
 // apperr sentinels.
 type Repository struct {
 	queries
 	pool     *pgxpool.Pool
 	registry *Registry
+	sections SectionGuard
 }
 
 var _ Store = (*Repository)(nil)
@@ -51,11 +66,23 @@ func (r *Repository) activeRegistry() *Registry {
 	return r.registry
 }
 
+// SetSectionGuard sets the course module's guard, which adding an activity
+// needs. The course repository asks this one about activities in turn, so one
+// of them is wired after both exist. Call it before the repository is used.
+func (r *Repository) SetSectionGuard(guard SectionGuard) {
+	r.sections = guard
+}
+
+// inTx returns the queries of a transaction.
+func (r *Repository) inTx(tx pgx.Tx) queries {
+	return queries{q: sqlcdb.New(tx), tx: tx, sections: r.sections}
+}
+
 // InTx runs fn in one transaction. A nil result means it was committed. fn must
 // not use anything that needs a second connection.
 func (r *Repository) InTx(ctx context.Context, fn func(Querier) error) error {
 	return db.WithTx(ctx, r.pool, func(tx pgx.Tx) error {
-		return fn(queries{q: sqlcdb.New(tx)})
+		return fn(r.inTx(tx))
 	})
 }
 
@@ -69,13 +96,6 @@ func (r *Repository) HasActiveActivities(ctx context.Context, tx pgx.Tx, section
 	return found, translate("HasActiveActivities", err)
 }
 
-// SectionActivityIDs lists every activity of a section, deleted ones included,
-// whose student work other modules keep.
-func (r *Repository) SectionActivityIDs(ctx context.Context, tx pgx.Tx, sectionID uuid.UUID) ([]uuid.UUID, error) {
-	ids, err := sqlcdb.New(tx).ListSectionActivityIDs(ctx, sectionID)
-	return ids, translate("SectionActivityIDs", err)
-}
-
 // CreateInTx validates an activity and appends it to its section. The caller
 // checks the permission and that the section exists, writes the detail rows in
 // the same transaction and announces the activity after committing.
@@ -87,14 +107,14 @@ func (r *Repository) CreateInTx(ctx context.Context, tx pgx.Tx, activity Activit
 	if err != nil {
 		return Activity{}, err
 	}
-	created, err := insert(ctx, queries{q: sqlcdb.New(tx)}, activity, nil, nil, nil)
+	created, err := insert(ctx, r.inTx(tx), activity, nil, nil, nil)
 	return created.Activity, err
 }
 
 // UpdateInTx changes the title, summary and visibility of an activity; the other
 // fields of changes are ignored. It locks the row until the transaction ends.
 func (r *Repository) UpdateInTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, changes Changes) (Activity, error) {
-	q := queries{q: sqlcdb.New(tx)}
+	q := r.inTx(tx)
 	activity, err := q.LockActivity(ctx, id)
 	if err != nil {
 		return Activity{}, err
@@ -108,9 +128,12 @@ func (r *Repository) UpdateInTx(ctx context.Context, tx pgx.Tx, id uuid.UUID, ch
 	return q.UpdateActivity(ctx, activity)
 }
 
-// queries implements Querier on either the pool or a transaction.
+// queries implements Querier on either the pool or a transaction; tx and
+// sections are set in a transaction only.
 type queries struct {
-	q *sqlcdb.Queries
+	q        *sqlcdb.Queries
+	tx       pgx.Tx
+	sections SectionGuard
 }
 
 func translate(operation string, err error) error {
@@ -208,6 +231,19 @@ func (s queries) GetPage(ctx context.Context, activityID uuid.UUID) (Page, error
 
 func (s queries) LockSection(ctx context.Context, sectionID uuid.UUID) error {
 	return translate("LockSection", s.q.LockSectionActivities(ctx, "activity.section:"+sectionID.String()))
+}
+
+func (s queries) LockLiveSection(ctx context.Context, courseID, sectionID uuid.UUID) error {
+	switch {
+	case s.tx == nil:
+		return errors.New("activity.LockLiveSection: requires a transaction")
+	case s.sections == nil:
+		return fmt.Errorf("activity.LockLiveSection: %w", errNoSectionGuard)
+	}
+	if err := s.sections.LockLiveSection(ctx, s.tx, courseID, sectionID); err != nil {
+		return fmt.Errorf("activity.LockLiveSection: %w", err)
+	}
+	return nil
 }
 
 func (s queries) CreateActivity(ctx context.Context, activity Activity) (Activity, error) {

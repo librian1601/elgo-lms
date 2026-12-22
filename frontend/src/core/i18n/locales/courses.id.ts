@@ -291,13 +291,11 @@ export const coursesIdMessages = {
   'course.sections.deleteConfirm': 'Hapus bagian',
   'course.sections.deleteForbidden': 'Anda tidak berwenang mengubah materi kelas ini.',
   'course.sections.deleteNotEmpty':
-    'Bagian ini tidak dapat dihapus karena masih memiliki materi atau tugas di dalamnya.',
-  'course.sections.deleteHasRecords':
-    'Bagian ini tidak dapat dihapus karena tugas atau kuis yang pernah dihapus darinya masih menyimpan pengumpulan, nilai, atau percobaan kuis siswa.',
+    'Bagian ini masih berisi materi atau aktivitas, termasuk yang tersembunyi. Hapus isinya terlebih dahulu.',
   'course.sections.deleteBodyPrefix': 'Hapus',
-  'course.sections.deleteBodyMid': 'dari silabus? Tindakan ini tidak dapat dibatalkan.',
+  'course.sections.deleteBodyMid': 'dari silabus?',
   'course.sections.deleteBodyWarning':
-    'Materi yang pernah dihapus dari bagian ini ikut terhapus permanen. Bagian yang masih menyimpan pengumpulan tugas, nilai, atau percobaan kuis siswa tidak dapat dihapus.',
+    'Nilai dan riwayat pengerjaan peserta didik tetap tersimpan.',
   'course.sectionDialog.createTitle': 'Tambah bagian',
   'course.sectionDialog.editTitle': 'Edit bagian',
   'course.sectionDialog.createSubmit': 'Tambah bagian',

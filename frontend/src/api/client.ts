@@ -179,6 +179,11 @@ export interface DownloadedFile {
   readonly blob: Blob
   /** The server's name for the file, when the response lets the page read it. */
   readonly filename: string | null
+  /**
+   * The response headers. Across origins the page reads only the CORS-safelisted
+   * ones and those the API exposes, such as `X-Export-Skipped-Count`.
+   */
+  readonly headers: Headers
 }
 
 const FILENAME_STAR = /filename\*\s*=\s*UTF-8''([^;]+)/i
@@ -241,6 +246,7 @@ export async function apiDownload(
   return {
     blob: await response.blob(),
     filename: filenameOf(response.headers.get('Content-Disposition')),
+    headers: response.headers,
   }
 }
 

@@ -21,12 +21,6 @@ SET forum_type = $2,
 WHERE activity_id = $1
 RETURNING activity_id, forum_type, allow_student_threads, created_at, updated_at;
 
--- name: ForumThreadsExist :one
-SELECT EXISTS (
-    SELECT 1 FROM forum_threads
-    WHERE activity_id = ANY(sqlc.arg(activity_ids)::uuid[]) AND deleted_at IS NULL
-);
-
 -- name: CreateForumThread :one
 -- group_id is a group of the forum's course, which the service checked
 -- through the course module.

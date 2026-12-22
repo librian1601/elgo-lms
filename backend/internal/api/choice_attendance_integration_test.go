@@ -196,14 +196,17 @@ func TestIntegrationChoiceLifecycleVisibilityAndExport(t *testing.T) {
 		body: generated.SubmitChoiceResponseRequest{OptionIds: []uuid.UUID{optA}},
 	}), "choice_closed")
 
-	// Even after soft-deleting the choice activity, deleting the section is still
-	// blocked because student responses remain attached to it.
+	// Once the choice activity is deleted its section can go, and the student
+	// responses stay.
 	it.expect(t, http.StatusNoContent, call{
 		method: http.MethodDelete, path: activityPath(created.Activity.Id), token: c.teacher.token,
 	})
-	wantCode(t, it.expect(t, http.StatusConflict, call{
+	it.expect(t, http.StatusNoContent, call{
 		method: http.MethodDelete, path: coursePath(c.course.Id, "sections", c.week.Id.String()), token: c.teacher.token,
-	}), course.CodeSectionHasStudentRecords)
+	})
+	if n := it.countRows(t, "SELECT COUNT(*) FROM choice_responses WHERE activity_id = $1", created.Activity.Id); n == 0 {
+		t.Error("deleting the section removed the choice responses")
+	}
 }
 
 func TestIntegrationChoiceConcurrentMaxAnswers(t *testing.T) {
@@ -433,14 +436,19 @@ func TestIntegrationAttendanceSessionsRollCallSummaryAndExport(t *testing.T) {
 		t.Errorf("attendance CSV did not neutralize formula session title:\n%s", csvOut)
 	}
 
-	// Even after soft-deleting the attendance activity, deleting the section is
-	// blocked because student attendance records exist on live sessions.
+	// Once the attendance activity is deleted its section can go, and the
+	// attendance records stay.
 	it.expect(t, http.StatusNoContent, call{
 		method: http.MethodDelete, path: activityPath(created.Activity.Id), token: c.teacher.token,
 	})
-	wantCode(t, it.expect(t, http.StatusConflict, call{
+	it.expect(t, http.StatusNoContent, call{
 		method: http.MethodDelete, path: coursePath(c.course.Id, "sections", c.week.Id.String()), token: c.teacher.token,
-	}), course.CodeSectionHasStudentRecords)
+	})
+	if n := it.countRows(t, `SELECT COUNT(*) FROM attendance_records AS r
+		JOIN attendance_sessions AS s ON s.id = r.session_id
+		WHERE s.activity_id = $1`, created.Activity.Id); n == 0 {
+		t.Error("deleting the section removed the attendance records")
+	}
 }
 
 func TestIntegrationAttendanceSelfMarkAndRateLimit(t *testing.T) {

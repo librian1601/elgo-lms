@@ -10,12 +10,14 @@ FROM users
 WHERE id = @id AND deleted_at IS NULL;
 
 -- name: GetUserByLogin :one
--- Usernames cannot contain '@', so at most one row matches.
+-- Usernames cannot contain '@', and usernames and emails are unique among
+-- accounts that are not deleted, so at most one row matches. A deleted
+-- account never does, even when a later account took its username or email.
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
        created_at, updated_at
 FROM users
-WHERE (LOWER(email) = LOWER(@login::text) OR username = LOWER(@login::text))
+WHERE (LOWER(email) = LOWER(@login::text) OR LOWER(username) = LOWER(@login::text))
   AND deleted_at IS NULL;
 
 -- name: LockUserByID :one
@@ -369,16 +371,18 @@ ORDER BY t.name_key
 LIMIT @max_results;
 
 -- name: ListExistingUsernames :many
--- Includes soft-deleted accounts because users.username is globally unique.
-SELECT username
+-- Lower-cased usernames held by accounts that are not deleted: a deleted
+-- account frees its username (uq_users_username_active).
+SELECT LOWER(username)::text AS username
 FROM users
-WHERE username = ANY(@usernames::text[]);
+WHERE LOWER(username) = ANY(@usernames::text[]) AND deleted_at IS NULL;
 
 -- name: ListExistingEmailsLower :many
--- Includes soft-deleted accounts because uq_users_email_lower is globally unique.
+-- Held by accounts that are not deleted: a deleted account frees its email
+-- (uq_users_email_lower_active).
 SELECT LOWER(email)::text AS email
 FROM users
-WHERE LOWER(email) = ANY(@emails_lower::text[]);
+WHERE LOWER(email) = ANY(@emails_lower::text[]) AND deleted_at IS NULL;
 
 -- name: BulkCreateUsers :many
 -- Inserts a batch of imported users in one round trip. ON CONFLICT DO NOTHING

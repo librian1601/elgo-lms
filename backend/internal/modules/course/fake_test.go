@@ -35,7 +35,7 @@ type fakeStore struct {
 	enrollments map[uuid.UUID]Enrollment
 	roles       map[string]bool    // userID + courseID + role
 	occupied    map[uuid.UUID]bool // sections that hold activities
-	records     map[uuid.UUID]bool // sections whose activities have student work
+	deleted     map[uuid.UUID]bool // soft-deleted sections, whose rows stay
 	groups      map[uuid.UUID]Group
 	members     map[uuid.UUID]map[uuid.UUID]time.Time // group → user → added
 
@@ -47,7 +47,7 @@ func newFakeStore() *fakeStore {
 		categories: map[uuid.UUID]Category{}, courses: map[uuid.UUID]Course{},
 		courseTags: map[uuid.UUID][]string{},
 		sections:   map[uuid.UUID]Section{}, enrollments: map[uuid.UUID]Enrollment{},
-		roles: map[string]bool{}, occupied: map[uuid.UUID]bool{}, records: map[uuid.UUID]bool{},
+		roles: map[string]bool{}, occupied: map[uuid.UUID]bool{}, deleted: map[uuid.UUID]bool{},
 		groups: map[uuid.UUID]Group{}, members: map[uuid.UUID]map[uuid.UUID]time.Time{},
 	}
 }
@@ -246,7 +246,7 @@ func (f *fakeStore) GetCourseCategoryID(_ context.Context, id uuid.UUID) (uuid.U
 func (f *fakeStore) ListSections(_ context.Context, courseID uuid.UUID) ([]Section, error) {
 	var sections []Section
 	for _, section := range f.sections {
-		if section.CourseID == courseID {
+		if section.CourseID == courseID && !f.deleted[section.ID] {
 			sections = append(sections, section)
 		}
 	}
@@ -256,7 +256,7 @@ func (f *fakeStore) ListSections(_ context.Context, courseID uuid.UUID) ([]Secti
 
 func (f *fakeStore) GetSection(_ context.Context, courseID, sectionID uuid.UUID) (Section, error) {
 	section, err := get(f.sections, sectionID)
-	if err == nil && section.CourseID != courseID {
+	if err == nil && (section.CourseID != courseID || f.deleted[sectionID]) {
 		return Section{}, apperr.ErrNotFound
 	}
 	return section, err
@@ -272,8 +272,11 @@ func (f *fakeStore) CreateSection(ctx context.Context, section Section) (Section
 	return section, nil
 }
 
-func (f *fakeStore) DeleteSection(_ context.Context, _, sectionID uuid.UUID) error {
-	delete(f.sections, sectionID)
+func (f *fakeStore) SoftDeleteSection(ctx context.Context, courseID, sectionID uuid.UUID) error {
+	if _, err := f.GetSection(ctx, courseID, sectionID); err != nil {
+		return err
+	}
+	f.deleted[sectionID] = true
 	return nil
 }
 
@@ -281,13 +284,9 @@ func (f *fakeStore) HasActiveActivities(_ context.Context, sectionID uuid.UUID) 
 	return f.occupied[sectionID], nil
 }
 
-func (f *fakeStore) HasStudentRecords(_ context.Context, sectionID uuid.UUID) (bool, error) {
-	return f.records[sectionID], nil
-}
-
 func (f *fakeStore) CloseSectionGap(_ context.Context, courseID uuid.UUID, removed int32) error {
 	for id, section := range f.sections {
-		if section.CourseID == courseID && section.Position > removed {
+		if section.CourseID == courseID && !f.deleted[id] && section.Position > removed {
 			section.Position--
 			f.sections[id] = section
 		}

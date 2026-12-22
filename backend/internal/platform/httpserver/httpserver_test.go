@@ -57,6 +57,31 @@ func TestCORS(t *testing.T) {
 	}
 }
 
+// A cross-origin page must be able to read the export counts, or it cannot
+// tell an empty Aiken file from a failed download.
+func TestCORSExposesHeaders(t *testing.T) {
+	t.Parallel()
+
+	router := NewRouter(slog.New(slog.DiscardHandler), origin)
+	router.Get("/x", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Export-Skipped-Count", "3")
+	})
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/x", nil)
+	req.Header.Set("Origin", origin)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	exposed := map[string]bool{}
+	for _, name := range strings.Split(rec.Header().Get("Access-Control-Expose-Headers"), ",") {
+		exposed[http.CanonicalHeaderKey(strings.TrimSpace(name))] = true
+	}
+	for _, want := range []string{"Etag", "X-Request-Id", "X-Export-Exported-Count", "X-Export-Skipped-Count"} {
+		if !exposed[want] {
+			t.Errorf("Access-Control-Expose-Headers = %q, missing %s", rec.Header().Get("Access-Control-Expose-Headers"), want)
+		}
+	}
+}
+
 func TestPanicBecomesLoggedProblem(t *testing.T) {
 	t.Parallel()
 
