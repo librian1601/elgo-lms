@@ -1,4 +1,4 @@
-import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
+import type { BreadcrumbItem } from '../../../components/layout/breadcrumbItem.ts'
 import type { Course } from '../types.ts'
 
 /** Paths of the course screens, with every id encoded. */
@@ -39,6 +39,6 @@ export function editCategoryRoute(categoryId: string): string {
 }
 
 /** The breadcrumb that leads back to a course. */
-export function courseCrumb(course: Pick<Course, 'id' | 'title'>): FormPageCrumb {
+export function courseCrumb(course: Pick<Course, 'id' | 'title'>): BreadcrumbItem {
   return { label: course.title, to: courseRoute(course.id) }
 }

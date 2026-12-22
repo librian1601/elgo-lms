@@ -1,5 +1,6 @@
 import { accountsIdMessages } from './accounts.id.ts'
 import { activitiesIdMessages } from './activities.id.ts'
+import { adminNavIdMessages } from './adminNav.id.ts'
 import { cohortsIdMessages } from './cohorts.id.ts'
 import { completionIdMessages } from './completion.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
@@ -24,6 +25,7 @@ export const idMessages = {
   ...portalIdMessages,
   ...groupsIdMessages,
   ...trashIdMessages,
+  ...adminNavIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',
@@ -552,9 +554,6 @@ export const idMessages = {
   'admin.navCohorts': 'Cohort',
   'admin.navCategories': 'Kategori & Kelas',
   'admin.navSystem': 'Status Sistem',
-  'admin.general.title': 'Umum & Bahasa',
-  'admin.general.subtitle':
-    'Atur bahasa antarmuka portal institusi. Hanya administrator situs yang dapat mengubahnya.',
   'admin.general.defaultLocaleTitle': 'Bahasa institusi',
   'admin.general.defaultLocaleHint': 'Pilih satu bahasa untuk seluruh antarmuka aplikasi.',
   'admin.general.defaultLocaleGroupAria': 'Pilih bahasa institusi',

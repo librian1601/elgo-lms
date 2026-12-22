@@ -1,17 +1,15 @@
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useId } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button, StatusIndicator, buttonClassName, cn } from '../ui/index.ts'
 import { useI18n } from '../../core/i18n/index.ts'
+import { Breadcrumbs } from './Breadcrumbs.tsx'
+import type { BreadcrumbItem } from './breadcrumbItem.ts'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog.tsx'
 import { useUnsavedChangesGuard } from './useUnsavedChangesGuard.ts'
 
-export interface FormPageCrumb {
-  readonly label: string
-  /** Omitted for the current page, the last crumb. */
-  readonly to?: string
-}
+export type FormPageCrumb = BreadcrumbItem
 
 /** `default` suits short forms; `wide` gives long writing room. */
 export type FormPageWidth = 'default' | 'wide'
@@ -122,32 +120,7 @@ export function FormPageLayout({
             <span>{backLabel}</span>
           </Link>
           <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
-          <nav aria-label={t('formPage.breadcrumbAria')} className="min-w-0">
-            <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-text-muted">
-              {breadcrumbs.map((crumb, index) => (
-                <li key={`${index}-${crumb.label}`} className="flex min-w-0 items-center gap-1.5">
-                  {index > 0 && (
-                    <ChevronRight
-                      className="h-3.5 w-3.5 shrink-0 text-text-muted rtl:rotate-180"
-                      aria-hidden="true"
-                    />
-                  )}
-                  {crumb.to !== undefined ? (
-                    <Link
-                      to={crumb.to}
-                      className="block max-w-56 truncate rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      {crumb.label}
-                    </Link>
-                  ) : (
-                    <span aria-current="page" className="block max-w-64 truncate text-foreground">
-                      {crumb.label}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </nav>
+          <Breadcrumbs items={breadcrumbs} />
         </div>
 
         <header className="space-y-1.5">

@@ -17,6 +17,7 @@ import {
 } from '../../../core/i18n/packUtils.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { extractProblemError } from '../../iam/utils/formatters.ts'
+import { IMPORT_LANGUAGE_ROUTE } from '../utils/routes.ts'
 import { downloadJsonFile } from './api.ts'
 import {
   useAdminLanguagesQuery,
@@ -31,7 +32,7 @@ type NoticeState = {
   readonly message: string
 }
 
-/** Site Administration -> Languages: /admin/languages */
+/** The Languages tab of General & Language: /admin/languages. The page title is AdminTabbedPage's. */
 export function LanguagesPage() {
   const { t, formatNumber } = useI18n()
   const query = useAdminLanguagesQuery()
@@ -161,17 +162,17 @@ export function LanguagesPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+          <h2 className="font-display text-xl font-medium tracking-tight text-foreground">
             {t('admin.languages.title')}
-          </h1>
+          </h2>
           <p className="max-w-2xl text-sm text-text-muted">{t('admin.languages.subtitle')}</p>
           <p className="font-mono text-xs text-text-muted tabular-nums">
             {t('admin.languages.catalogInfo', { count: formatNumber(TOTAL_CATALOG_KEYS) })}
           </p>
         </div>
-        <Link to="/admin/languages/import" className={buttonClassName('primary', 'md')}>
+        <Link to={IMPORT_LANGUAGE_ROUTE} className={buttonClassName('primary', 'md')}>
           <Upload className="h-4 w-4" aria-hidden="true" />
           <span>{t('admin.languages.importAction')}</span>
         </Link>

@@ -1,6 +1,7 @@
-import { ArrowLeft, ChevronRight, Pencil, Search, Trash2, UserPlus, X } from 'lucide-react'
+import { ArrowLeft, Pencil, Search, Trash2, UserPlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { Breadcrumbs } from '../../../components/layout/Breadcrumbs.tsx'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
   Button,
@@ -17,6 +18,7 @@ import {
 import { SafeContent } from '../../../components/ui/SafeContent.tsx'
 import { useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { useAdminParentCrumbs } from '../../admin/navigation/useAdminNav.ts'
 import { ConfirmDialog } from '../../courses/components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
@@ -25,7 +27,6 @@ import { useCategoriesQuery } from '../../courses/hooks/useCourseQueries.ts'
 import { buildCategoryTree } from '../../courses/utils/categoryTree.ts'
 import { toFormError } from '../../courses/utils/format.ts'
 import { useDebouncedValue } from '../../iam/hooks/useDebouncedValue.ts'
-import { ADMIN_ROUTE } from '../../iam/utils/routes.ts'
 import {
   CandidateAvatar,
   MultiCandidateAutocomplete,
@@ -49,6 +50,7 @@ function CohortMembersWorkspace({ cohort }: { readonly cohort: Cohort }) {
   const canManageCohorts = useHasCapability('cohort:manage')
   const canManageCategories = useHasCapability('category:manage')
   const returnTo = useReturnToState()
+  const parentCrumbs = useAdminParentCrumbs()
 
   const [candidateSearch, setCandidateSearch] = useState('')
   const debouncedCandidateSearch = useDebouncedValue(candidateSearch, 250)
@@ -189,33 +191,7 @@ function CohortMembersWorkspace({ cohort }: { readonly cohort: Cohort }) {
             <span>{t('formPage.back')}</span>
           </Link>
           <span aria-hidden="true" className="hidden h-4 w-px bg-border sm:block" />
-          <nav aria-label={t('formPage.breadcrumbAria')} className="min-w-0">
-            <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-text-muted">
-              <li className="flex items-center gap-1.5">
-                <Link
-                  to={ADMIN_ROUTE}
-                  className="rounded-sm underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  {t('admin.hubTitle')}
-                </Link>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-                <Link
-                  to={COHORTS_ROUTE}
-                  className="rounded-sm underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  {t('cohorts.title')}
-                </Link>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-                <span aria-current="page" className="text-foreground">
-                  {cohort.name}
-                </span>
-              </li>
-            </ol>
-          </nav>
+          <Breadcrumbs items={[...parentCrumbs, { label: cohort.name }]} />
         </div>
 
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
@@ -522,6 +498,7 @@ export function CohortMembersPage() {
   const { t } = useI18n()
   const { cohortId = '' } = useParams()
   const cohortQuery = useCohortQuery(cohortId)
+  const parentCrumbs = useAdminParentCrumbs()
 
   if (cohortQuery.data !== undefined) {
     return <CohortMembersWorkspace key={cohortQuery.data.id} cohort={cohortQuery.data} />
@@ -530,11 +507,7 @@ export function CohortMembersPage() {
   return (
     <FormPageUnavailable
       title={t('cohorts.members.title')}
-      breadcrumbs={[
-        { label: t('admin.hubTitle'), to: ADMIN_ROUTE },
-        { label: t('cohorts.title'), to: COHORTS_ROUTE },
-        { label: t('cohorts.members.title') },
-      ]}
+      breadcrumbs={[...parentCrumbs, { label: t('cohorts.members.title') }]}
       fallbackPath={COHORTS_ROUTE}
       error={cohortQuery.isError ? cohortQuery.error : undefined}
       onRetry={() => void cohortQuery.refetch()}

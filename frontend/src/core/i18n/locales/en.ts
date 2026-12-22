@@ -1,5 +1,6 @@
 import { accountsEnMessages } from './accounts.en.ts'
 import { activitiesEnMessages } from './activities.en.ts'
+import { adminNavEnMessages } from './adminNav.en.ts'
 import { cohortsEnMessages } from './cohorts.en.ts'
 import { completionEnMessages } from './completion.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
@@ -25,6 +26,7 @@ export const enMessages: TranslationDictionary = {
   ...portalEnMessages,
   ...groupsEnMessages,
   ...trashEnMessages,
+  ...adminNavEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',
@@ -553,9 +555,6 @@ export const enMessages: TranslationDictionary = {
   'admin.navCohorts': 'Cohorts',
   'admin.navCategories': 'Categories & Courses',
   'admin.navSystem': 'System Health',
-  'admin.general.title': 'General & Language',
-  'admin.general.subtitle':
-    'Set the interface language of the institution portal. Only site administrators can change it.',
   'admin.general.defaultLocaleTitle': 'Institution language',
   'admin.general.defaultLocaleHint': 'Choose one language for the entire application interface.',
   'admin.general.defaultLocaleGroupAria': 'Choose the institution language',

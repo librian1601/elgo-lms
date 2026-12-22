@@ -5,6 +5,7 @@ import type { UserDetail } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { endSessionAfterSelfPasswordChange, useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import { useAdminParentCrumbs } from '../../admin/navigation/useAdminNav.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
@@ -19,7 +20,7 @@ import {
 } from '../components/UserFormSections.tsx'
 import { iamQueryKeys, useUpdateUserMutation, useUserDetailQuery } from '../hooks/useIamQueries.ts'
 import { useUserDraft } from '../hooks/useUserDraft.ts'
-import { ADMIN_ROUTE, USERS_ROUTE } from '../utils/routes.ts'
+import { USERS_ROUTE } from '../utils/routes.ts'
 import { draftOf, isDraftDirty, isEmptyRequest, updateRequest } from '../utils/userDraft.ts'
 import type { UserDraft } from '../utils/userDraft.ts'
 
@@ -124,10 +125,7 @@ function UserEditor({ userId }: { readonly userId: string }) {
     null,
   )
   const title = t('users.edit.title')
-  const crumbs: readonly FormPageCrumb[] = [
-    { label: t('admin.hubTitle'), to: ADMIN_ROUTE },
-    { label: t('users.title'), to: USERS_ROUTE },
-  ]
+  const crumbs = useAdminParentCrumbs()
 
   if (taken === null && query.isFetchedAfterMount && !query.isError && query.data !== undefined) {
     setTaken({ user: query.data, initial: draftOf(query.data) })
