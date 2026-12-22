@@ -293,7 +293,7 @@ function RolesManager({ user, refreshError, onRetry, breadcrumbs }: RolesManager
                 name="context_id"
                 value={contextId}
                 onChange={(event) => setContextId(event.target.value)}
-                placeholder="01900000-0000-7000-8000-000000000000…"
+                placeholder={t('users.rolesDialog.contextUuidPlaceholder')}
                 hint={t('users.rolesDialog.contextUuidHint', {
                   context: t(SCOPE_KEYS[contextType]).toLowerCase(),
                 })}

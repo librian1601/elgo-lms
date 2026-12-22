@@ -139,13 +139,13 @@ export function ThemeLivePreview({
                 <div className="flex items-center gap-2 text-xs text-text-muted">
                   <BookOpen className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   <span translate="no" className="font-mono tabular-nums">
-                    IF-301
+                    {t('theme.livePreviewCourseCode')}
                   </span>
                 </div>
                 <p className="truncate text-sm font-semibold text-foreground">
-                  Algoritma &amp; Struktur Data
+                  {t('theme.livePreviewCourseTitle')}
                 </p>
-                <p className="text-xs text-text-muted">Dr. Nadia Kusuma</p>
+                <p className="text-xs text-text-muted">{t('theme.livePreviewInstructor')}</p>
               </div>
               <span className="shrink-0 rounded-sm bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-foreground">
                 {t('theme.livePreviewExamLive')}

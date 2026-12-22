@@ -80,55 +80,55 @@ export function formatExampleSnippet(format: QuestionImportFormat): string {
   switch (format) {
     case 'aiken':
       return [
-        'Apa ibu kota Indonesia?',
-        'A. Bandung',
-        'B. Jakarta',
-        'C. Surabaya',
+        'Pertanyaan pilihan ganda contoh?',
+        'A. Opsi pertama',
+        'B. Opsi kedua',
+        'C. Opsi ketiga',
         'ANSWER: B',
         '',
-        'Rekan kerja meminta bantuan saat Anda sibuk. Sikap Anda?',
-        'A. Menolak dengan sopan',
-        'B. Membantu setelah tugas selesai',
-        'C. Mengabaikan',
+        'Pertanyaan pilihan ganda berbobot contoh?',
+        'A. Pilihan pertama',
+        'B. Pilihan kedua',
+        'C. Pilihan ketiga',
         'ANSWER: A=3, B=5, C=1',
       ].join('\n')
     case 'blackboard':
       return [
-        'MC\tBerapa 2 + 2?\t3\tincorrect\t4\tcorrect\t5\tincorrect',
-        'TF\tBumi mengelilingi Matahari.\ttrue',
-        'FIB\tRumus kimia air?\tH2O\th2o',
-        'ESS\tJelaskan proses fotosintesis.',
+        'MC\tPertanyaan pilihan ganda contoh?\tOpsi 1\tincorrect\tOpsi 2\tcorrect\tOpsi 3\tincorrect',
+        'TF\tPernyataan benar atau salah contoh.\ttrue',
+        'FIB\tPertanyaan isian singkat contoh?\tjawaban 1\tjawaban 2',
+        'ESS\tTuliskan jawaban uraian contoh.',
       ].join('\n')
     case 'gift':
       return [
-        '$CATEGORY: Sains/Fisika',
+        '$CATEGORY: Topik/Subtopik',
         '',
-        '::Gaya::Satuan SI untuk gaya adalah {=Newton ~Joule ~Watt ####F = m * a}',
+        '::PilihanGanda::Pertanyaan pilihan ganda contoh {=Opsi benar ~Opsi lain 1 ~Opsi lain 2 ####Pembahasan singkat}',
         '',
-        '::BenarSalah::Cahaya lebih cepat dari suara. {TRUE}',
+        '::BenarSalah::Pernyataan benar atau salah contoh. {TRUE}',
         '',
-        '::Esai::Jelaskan hukum Newton II. {}',
+        '::Esai::Tuliskan jawaban uraian contoh. {}',
       ].join('\n')
     case 'elgo_xml':
       return [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<elgoquiz version="1">',
-        '  <question type="category"><category><text>Matematika/Aljabar</text></category></question>',
+        '  <question type="category"><category><text>Topik/Subtopik</text></category></question>',
         '  <question type="mcq">',
-        '    <prompt>&lt;p&gt;Jika 2x = 10, nilai x adalah?&lt;/p&gt;</prompt>',
+        '    <prompt>&lt;p&gt;Pertanyaan pilihan ganda contoh?&lt;/p&gt;</prompt>',
         '    <default_points>2</default_points>',
         '    <options>',
-        '      <option id="o1" correct="true">5</option>',
-        '      <option id="o2" correct="false">4</option>',
+        '      <option id="o1" correct="true">Opsi benar</option>',
+        '      <option id="o2" correct="false">Opsi lain</option>',
         '    </options>',
         '  </question>',
         '</elgoquiz>',
       ].join('\n')
     case 'missing_word':
       return [
-        'Ibu kota Indonesia adalah {=Jakarta ~Bandung ~Surabaya}.',
+        'Lengkapi kalimat berikut dengan {=jawaban benar ~opsi lain 1 ~opsi lain 2}.',
         '',
-        'Air mendidih pada suhu {=100 =seratus} derajat Celsius.',
+        'Bagian rumpang ini menerima {=jawaban pertama =jawaban kedua}.',
       ].join('\n')
   }
 }
