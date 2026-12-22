@@ -48,6 +48,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
@@ -89,6 +90,11 @@ type integration struct {
 	cohorts     *cohort.Service
 	completions *completion.Service
 	worker      *worker.Engine
+	// trash is the recycle bin; files and reporters let a test run the orphan
+	// storage cleanup over the uploads.
+	trash     *trash.Service
+	files     *storage.LocalStore
+	reporters []worker.KeyReporter
 	// hub serves the live exam WebSocket, through Redis like in production.
 	hub    *realtime.Hub
 	limits RateLimits
@@ -391,6 +397,31 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 	workerEngine.Register(worker.JobTypeIAMUserImport, service.HandleAsyncUserImportJob)
 	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
+	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, themeService}
+	workerEngine.Register(worker.JobTypeStorageOrphanCleanup,
+		worker.NewOrphanCleaner(files, files, reporters, worker.MinManualCleanupGrace, logger).Handler())
+	t.Cleanup(assignmentService.Subscribe(bus))
+	t.Cleanup(quizService.Subscribe(bus))
+	trashModules := TrashModules{
+		Courses:     courseRepo,
+		Activities:  activityRepo,
+		Restorer:    activityService,
+		Users:       repo,
+		Submissions: assignmentRepo,
+		Questions:   quizRepo,
+	}
+	trashService, err := trash.NewService(trash.Dependencies{
+		Store:      trash.NewRepository(pool),
+		Authorizer: checker,
+		Bins:       NewTrashBins(trashModules),
+		Activities: NewTrashActivities(activityRepo),
+		Sources:    NewTrashFileSources(trashModules),
+		Files:      files,
+		Logger:     logger,
+	})
+	if err != nil {
+		t.Fatalf("trash.NewService: %v", err)
+	}
 	service.SetAsyncImport(workerEngine, NewRedisImportBlobStore(redisClient), integrationSecret)
 	cohortService.SetAsyncSync(workerEngine, cohort.DefaultAsyncSyncThreshold)
 	if startErr := workerEngine.Start(t.Context()); startErr != nil {
@@ -455,6 +486,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		attendance.NewHandler(attendanceService),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
+		trash.NewHandler(trashService),
 		files,
 	), service, limits, logger)
 	MountExamSocket(router, socket)
@@ -481,7 +513,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		activities: activityRepo,
 		pool:       pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server, bus: bus,
 		uploads: uploads, quizzes: quizService, cohorts: cohortService, completions: completionService, worker: workerEngine,
-		hub: hub, limits: limits,
+		hub: hub, limits: limits, trash: trashService, files: files, reporters: reporters,
 	}
 	// Runs before Redis is closed.
 	t.Cleanup(func() { it.removeLoginCounters(t) })

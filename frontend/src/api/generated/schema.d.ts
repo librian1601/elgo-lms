@@ -3344,6 +3344,136 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the recycle bin
+         * @description Requires `system:manage`. Lists what was soft-deleted (courses, sections, activities, categories and accounts), most recently deleted first, with the counts of every type (matching `q`) and an estimate of the stored files a purge of the whole bin would free (`reclaimable_bytes`, from the file sizes the database records: cover images and pictures count as 0). Items deleted with their parent, such as the sections of a deleted course, are not listed on their own.
+         */
+        get: operations["listTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/trash/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the recycle bin retention
+         * @description Requires `system:manage`.
+         */
+        get: operations["getTrashSettings"];
+        /**
+         * Change the recycle bin retention
+         * @description Requires `system:manage`. With `retention_days` above 0 the background worker purges, about once an hour, whatever has been in the recycle bin longer than that, children before parents; 0 turns automatic purging off.
+         */
+        put: operations["updateTrashSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/trash/empty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Purge the recycle bin
+         * @description Requires `system:manage`. Purges for good every item of the recycle bin (of `entity_type`, and deleted more than `older_than_days` days ago when given), one at a time and children first: activities, sections, courses, categories, then accounts. An item that others still need (`entity_in_use`, such as an account that wrote a course) is skipped and reported rather than failing the rest. Stored files are deleted after each purge commits; any left behind are removed by the orphan storage cleanup.
+         */
+        post: operations["emptyTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/trash/{entityType}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityType: components["schemas"]["TrashEntityType"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Purge one item of the recycle bin for good
+         * @description Requires `system:manage`. Only an item that is in the recycle bin can be purged (404 for a live one): it is deleted for good with everything that cascades from it (a course with its sections, activities, question bank, submissions, attempts and grades; an account with its enrolments, submissions, attempts and grades), and its stored files are deleted once that commits. 409 `entity_in_use` while others still need it: a category with subcategories, courses or cohorts (deleted ones included), or an account that wrote courses, activities, course media or bank questions.
+         */
+        delete: operations["purgeTrashItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/trash/{entityType}/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityType: components["schemas"]["TrashEntityType"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore one item of the recycle bin
+         * @description Requires `system:manage`. Brings the item back as it was, with its stored files. A section or activity goes back at the end of its course or section. A restored account keeps its roles and enrolments, but its sessions stay signed out. 404 unless the item is in the recycle bin; 409 `parent_deleted` while the category, course or section above it is deleted itself, `code_conflict` when a live course now uses the code or ID number, `slug_conflict` when a live category uses the slug, and `email_conflict` or `username_conflict` when a live account uses the email or username.
+         */
+        post: operations["restoreTrashItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/storage/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start an orphan storage cleanup now
+         * @description Requires `system:manage`. Queues the orphan storage cleanup (`storage.orphan_cleanup`) as a background job and returns it, to be followed through `GET /api/v1/jobs/{jobId}`; while one is still queued or running, that one is returned instead of a second. The cleanup deletes stored objects that no database row references, deleted rows in the recycle bin included, and that are older than the grace period (`ORPHAN_CLEANUP_GRACE`, at least 15 minutes here), so uploads in progress are never touched. Its result counts what it scanned, kept and deleted, and the bytes it freed. 409 `storage_cleanup_unavailable` when the storage driver cannot list its objects.
+         */
+        post: operations["startStorageCleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/activities/{activityId}/completion-rule": {
         parameters: {
             query?: never;
@@ -6418,6 +6548,108 @@ export interface components {
             limit: number;
             offset: number;
             counts: components["schemas"]["BackgroundJobCounts"];
+        };
+        /** @enum {string} */
+        TrashEntityType: "course" | "section" | "activity" | "category" | "user";
+        /** @enum {string} */
+        TrashTypeFilter: "all" | "course" | "section" | "activity" | "category" | "user";
+        /**
+         * @description The conflict a restore would meet now.
+         * @enum {string}
+         */
+        TrashRestoreBlocker: "parent_deleted" | "code_conflict" | "slug_conflict" | "email_conflict" | "username_conflict";
+        /**
+         * @description Why a purge would be refused now.
+         * @enum {string}
+         */
+        TrashPurgeBlocker: "entity_in_use";
+        TrashItem: {
+            /** Format: uuid */
+            id: string;
+            entity_type: components["schemas"]["TrashEntityType"];
+            /** @description Course, section or activity title, category name, or the full name of an account. */
+            title: string;
+            /** @description Course code, course of a section, activity kind, category slug, or the email and username of an account. */
+            subtitle: string;
+            /** @description Where the item was: the category of a course, the course of a section, the course and section of an activity, the parent of a category. */
+            parent_label?: string;
+            /** Format: date-time */
+            deleted_at: string;
+            /**
+             * Format: int64
+             * @description Recorded size of the stored files a purge of this item deletes (file resources, folder files, course media and submissions); cover images and pictures count as 0.
+             */
+            estimated_bytes: number;
+            can_restore: boolean;
+            restore_blocker?: components["schemas"]["TrashRestoreBlocker"];
+            can_purge: boolean;
+            purge_blocker?: components["schemas"]["TrashPurgeBlocker"];
+        };
+        TrashCounts: {
+            /** Format: int64 */
+            all: number;
+            /** Format: int64 */
+            course: number;
+            /** Format: int64 */
+            section: number;
+            /** Format: int64 */
+            activity: number;
+            /** Format: int64 */
+            category: number;
+            /** Format: int64 */
+            user: number;
+        };
+        TrashList: {
+            items: components["schemas"]["TrashItem"][];
+            /** Format: int64 */
+            total: number;
+            limit: number;
+            offset: number;
+            counts: components["schemas"]["TrashCounts"];
+            /**
+             * Format: int64
+             * @description Recorded size of the distinct stored files that purging the whole recycle bin deletes, whatever the filter.
+             */
+            reclaimable_bytes: number;
+        };
+        TrashSettings: {
+            /** @description Days before automatic purging; 0 is off. */
+            retention_days: number;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        UpdateTrashSettingsRequest: {
+            retention_days: number;
+        };
+        EmptyTrashRequest: {
+            entity_type?: components["schemas"]["TrashTypeFilter"];
+            /** @description Purge only what was deleted more than this many days ago; 0 or absent purges everything. */
+            older_than_days?: number;
+        };
+        TrashPurgeFailure: {
+            entity_type: components["schemas"]["TrashEntityType"];
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description `entity_in_use`, or `purge_failed` for an unexpected error. */
+            code: string;
+            message: string;
+        };
+        EmptyTrashResult: {
+            purged_count: number;
+            skipped_count: number;
+            /** Format: int64 */
+            freed_bytes: number;
+            /** @description The first 50 items that were skipped, and why. */
+            errors: components["schemas"]["TrashPurgeFailure"][];
+        };
+        TrashPurgeResult: {
+            entity_type: components["schemas"]["TrashEntityType"];
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            freed_bytes: number;
+            deleted_files: number;
         };
         /** @enum {string} */
         CompletionRuleMode: "none" | "manual" | "auto";
@@ -12715,6 +12947,195 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listTrash: {
+        parameters: {
+            query?: {
+                type?: components["schemas"]["TrashTypeFilter"];
+                /** @description Matches, without regard to case, the title or code of courses, the title of sections (and of their course), the title of activities, the name or slug of categories and the name, email or username of accounts. */
+                q?: string;
+                limit?: components["parameters"]["PageLimit"];
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the recycle bin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getTrashSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The retention of the recycle bin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateTrashSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTrashSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The new retention */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    emptyTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EmptyTrashRequest"];
+            };
+        };
+        responses: {
+            /** @description What was purged and what was skipped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyTrashResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    purgeTrashItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityType: components["schemas"]["TrashEntityType"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item is gone for good */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashPurgeResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    restoreTrashItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityType: components["schemas"]["TrashEntityType"];
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item is back */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startStorageCleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cleanup job, queued or already running */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };

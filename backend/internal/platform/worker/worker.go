@@ -133,6 +133,14 @@ func (e *Engine) Register(jobType string, handler HandlerFunc) {
 	e.handlers[jobType] = handler
 }
 
+// HasHandler reports whether a handler is registered for jobType.
+func (e *Engine) HasHandler(jobType string) bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	_, ok := e.handlers[jobType]
+	return ok
+}
+
 // Schedule registers a periodic maintenance callback protected by a Redis
 // distributed lock so only one pod executes it per interval.
 func (e *Engine) Schedule(name, lockKey string, interval, lockTTL time.Duration, fn func(ctx context.Context) error) {

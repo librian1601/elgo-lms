@@ -17,7 +17,14 @@ type OrphanCleanupResult struct {
 	SkippedRecentCount int `json:"skipped_recent_count"`
 	DeletedCount       int `json:"deleted_count"`
 	FailedDeleteCount  int `json:"failed_delete_count"`
+	// DeletedBytes adds up the sizes the storage reported of what was deleted.
+	DeletedBytes int64 `json:"deleted_bytes"`
 }
+
+// MinManualCleanupGrace is the shortest grace period of a cleanup started by
+// hand (POST /api/v1/admin/storage/cleanup), whatever ORPHAN_CLEANUP_GRACE
+// says: an upload stored a moment ago may not have its row committed yet.
+const MinManualCleanupGrace = 15 * time.Minute
 
 // OrphanCleaner scans a storage backend for unreferenced objects older than
 // GracePeriod and removes them safely. If ANY module KeyReporter fails, the
@@ -109,6 +116,7 @@ func (c *OrphanCleaner) Run(ctx context.Context) (OrphanCleanupResult, error) {
 			continue
 		}
 		res.DeletedCount++
+		res.DeletedBytes += max(obj.Size, 0)
 	}
 
 	c.logger.InfoContext(ctx, "orphan storage cleanup finished",
@@ -116,6 +124,7 @@ func (c *OrphanCleaner) Run(ctx context.Context) (OrphanCleanupResult, error) {
 		slog.Int("referenced", res.ReferencedCount),
 		slog.Int("skipped_recent", res.SkippedRecentCount),
 		slog.Int("deleted", res.DeletedCount),
+		slog.Int64("deleted_bytes", res.DeletedBytes),
 		slog.Int("failed", res.FailedDeleteCount))
 	return res, nil
 }

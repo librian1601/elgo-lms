@@ -150,6 +150,33 @@ func (e InstallThemePreset) Valid() bool {
 	}
 }
 
+// Defines values for TrashEntityType.
+const (
+	TrashEntityActivity TrashEntityType = "activity"
+	TrashEntityCategory TrashEntityType = "category"
+	TrashEntityCourse   TrashEntityType = "course"
+	TrashEntitySection  TrashEntityType = "section"
+	TrashEntityUser     TrashEntityType = "user"
+)
+
+// Valid indicates whether the value is a known member of the TrashEntityType enum.
+func (e TrashEntityType) Valid() bool {
+	switch e {
+	case TrashEntityActivity:
+		return true
+	case TrashEntityCategory:
+		return true
+	case TrashEntityCourse:
+		return true
+	case TrashEntitySection:
+		return true
+	case TrashEntityUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // ClusterRuntime Detected execution environment of the serving node.
 type ClusterRuntime string
 
@@ -440,6 +467,9 @@ type SetupTokenVerification struct {
 
 // SiteLocale Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 type SiteLocale = string
+
+// TrashEntityType defines model for TrashEntityType.
+type TrashEntityType string
 
 // CategoryId defines model for CategoryId.
 type CategoryId = openapi_types.UUID
