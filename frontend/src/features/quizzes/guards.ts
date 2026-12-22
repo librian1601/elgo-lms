@@ -9,6 +9,7 @@ import type {
   AttemptSectionScore,
   AttemptStatus,
   AttemptSummary,
+  BulkDeleteQuestionsResponse,
   ExamMode,
   ForceSubmitResult,
   MoveQuestionsResponse,
@@ -37,6 +38,7 @@ import type {
   RealtimeTicket,
   SavedResponse,
   SaveResponsesResult,
+  SkippedQuestion,
   ShowResultsMode,
 } from './types.ts'
 
@@ -218,6 +220,28 @@ export function isMoveQuestionsResponse(value: unknown): value is MoveQuestionsR
     isRecord(value) &&
     typeof value['moved_count'] === 'number' &&
     typeof value['target_category_id'] === 'string'
+  )
+}
+
+function isSkippedQuestion(value: unknown): value is SkippedQuestion {
+  return (
+    isRecord(value) &&
+    typeof value['question_id'] === 'string' &&
+    (value['reason'] === 'question_in_use' || value['reason'] === 'random_pool_shortage')
+  )
+}
+
+export function isBulkDeleteQuestionsResponse(
+  value: unknown,
+): value is BulkDeleteQuestionsResponse {
+  return (
+    isRecord(value) &&
+    typeof value['deleted_count'] === 'number' &&
+    Array.isArray(value['deleted_ids']) &&
+    value['deleted_ids'].every((item) => typeof item === 'string') &&
+    typeof value['skipped_count'] === 'number' &&
+    Array.isArray(value['skipped']) &&
+    value['skipped'].every(isSkippedQuestion)
   )
 }
 

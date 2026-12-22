@@ -5,6 +5,7 @@ import {
   isAttempt,
   isAttemptList,
   isForceSubmitResult,
+  isBulkDeleteQuestionsResponse,
   isMoveQuestionsResponse,
   isQuestion,
   isQuestionCategory,
@@ -23,6 +24,8 @@ import type {
   Attempt,
   AttemptList,
   AttemptStatus,
+  BulkDeleteQuestionsRequest,
+  BulkDeleteQuestionsResponse,
   CreateQuestionCategoryRequest,
   CreateQuestionRequest,
   CreateQuizRequest,
@@ -162,6 +165,18 @@ export function moveQuestions(
     'POST',
     `/api/v1/courses/${id(courseId)}/questions/move`,
     isMoveQuestionsResponse,
+    body,
+  )
+}
+
+export function bulkDeleteQuestions(
+  courseId: string,
+  body: BulkDeleteQuestionsRequest,
+): Promise<BulkDeleteQuestionsResponse> {
+  return send(
+    'POST',
+    `/api/v1/courses/${id(courseId)}/questions/bulk-delete`,
+    isBulkDeleteQuestionsResponse,
     body,
   )
 }

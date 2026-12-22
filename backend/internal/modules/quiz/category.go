@@ -372,14 +372,7 @@ func (s *Service) MoveQuestions(ctx context.Context, actorID, courseID uuid.UUID
 		return MoveQuestionsResult{}, apperr.Invalid("question_ids",
 			fmt.Sprintf("must list between 1 and %d questions", maxBulkMoveQuestions))
 	}
-	unique := make([]uuid.UUID, 0, len(questionIDs))
-	seen := make(map[uuid.UUID]bool, len(questionIDs))
-	for _, id := range questionIDs {
-		if !seen[id] {
-			seen[id] = true
-			unique = append(unique, id)
-		}
-	}
+	unique := uniqueIDs(questionIDs)
 	if err := s.manageBank(ctx, actorID, courseID); err != nil {
 		return MoveQuestionsResult{}, fmt.Errorf("quiz.MoveQuestions: %w", err)
 	}
@@ -402,8 +395,7 @@ func (s *Service) MoveQuestions(ctx context.Context, actorID, courseID uuid.UUID
 		}
 		for _, id := range unique {
 			if !found[id] {
-				return apperr.Invalid("question_ids",
-					"question "+id.String()+" is not in the question bank of this course")
+				return notInBank(id)
 			}
 		}
 		moved, txErr = q.BulkMoveQuestions(ctx, courseID, unique, targetCategoryID)
