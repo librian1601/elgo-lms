@@ -1,12 +1,15 @@
 import { ChevronLeft, ChevronRight, Upload, UserPlus } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
-import type { User } from '../../../api/types.ts'
+import { Link, useSearchParams } from 'react-router'
+import { ApiError } from '../../../api/types.ts'
+import type { User, UserApprovalResponse } from '../../../api/types.ts'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
   Button,
   buttonClassName,
+  cn,
   Input,
+  LinkTabs,
   StatusIndicator,
   Table,
   TableBody,
@@ -18,22 +21,44 @@ import {
 } from '../../../components/ui/index.ts'
 import { useAuthStore, useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
 import {
   usePageParam,
   useSearchParamInput,
   useUpdateParams,
 } from '../../courses/hooks/useUrlState.ts'
+import { ApproveUnverifiedDialog, RejectUserDialog } from '../components/ApprovalDialogs.tsx'
 import { DeleteUserDialog } from '../components/DeleteUserDialog.tsx'
-import { useUsersQuery } from '../hooks/useIamQueries.ts'
+import { useApproveUserMutation, useUsersQuery } from '../hooks/useIamQueries.ts'
+import { accountStatus, approvalFailureKey } from '../utils/accountStatus.ts'
 import { extractProblemError } from '../utils/formatters.ts'
 import {
   editUserRoute,
   IMPORT_USERS_ROUTE,
   NEW_USER_ROUTE,
+  PENDING_USERS_ROUTE,
   userRolesRoute,
+  USERS_ROUTE,
 } from '../utils/routes.ts'
 
 const PAGE_SIZE = 20
+
+interface Notice {
+  readonly tone: 'success' | 'warning' | 'danger'
+  readonly message: string
+}
+
+const NOTICE_CLASSES: Readonly<Record<Notice['tone'], string>> = {
+  success: 'border-success bg-success-soft text-success-foreground',
+  warning: 'border-warning bg-warning-soft text-warning-foreground',
+  danger: 'border-danger bg-danger-soft text-danger-foreground',
+}
+
+/** What the administrator is about to decide, in a dialog. */
+interface Decision {
+  readonly kind: 'approve' | 'reject'
+  readonly user: User
+}
 
 export function UsersPage() {
   const { t, formatDate, formatNumber } = useI18n()
@@ -50,16 +75,25 @@ export function UsersPage() {
   const offset = (page - 1) * PAGE_SIZE
   const committedSearch = search.committed.trim()
 
+  // The registrations that wait for an administrator: the approval queue.
+  const [params] = useSearchParams()
+  const isQueue = params.get('approval') === 'pending'
+
   const [deletingUser, setDeletingUser] = useState<User | null>(null)
+  const [deciding, setDeciding] = useState<Decision | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const approveMutation = useApproveUserMutation()
 
   const usersQuery = useUsersQuery({
     search: committedSearch,
+    ...(isQueue ? { approvalStatus: 'pending' as const } : {}),
     limit: PAGE_SIZE,
     offset,
   })
 
   const items = usersQuery.data?.items ?? []
   const total = usersQuery.data?.total ?? 0
+  const pendingCount = usersQuery.data?.pending_approval_count ?? 0
   const hasPrevious = offset > 0
   const hasNext = offset + items.length < total
   const rangeStart = total === 0 ? 0 : offset + 1
@@ -71,11 +105,53 @@ export function UsersPage() {
     updateParams({ search: null, page: null })
   }
 
-  const handleUserDeleted = (): void => {
+  /** The last row of a page has left the list, so show the page before. */
+  const handleRowGone = (): void => {
     if (items.length === 1 && page > 1) {
       setPage(page - 1)
     }
   }
+
+  const handleDecided = (kind: Decision['kind'], result: UserApprovalResponse): void => {
+    const { user, email_notified: notified } = result
+    const done: TranslationKey = notified ? `users.${kind}.done` : `users.${kind}.doneNoEmail`
+    setDeciding(null)
+    setNotice({
+      // An approved user who was not told has to hear it from the administrator.
+      tone: kind === 'approve' && !notified ? 'warning' : 'success',
+      message: t(done, { name: user.full_name, email: user.email }),
+    })
+    if (isQueue) {
+      handleRowGone()
+    }
+  }
+
+  const handleOutdated = (messageKey: TranslationKey): void => {
+    setDeciding(null)
+    setNotice({ tone: 'warning', message: t(messageKey) })
+  }
+
+  const approve = async (user: User): Promise<void> => {
+    setNotice(null)
+    if (!user.email_verified) {
+      setDeciding({ kind: 'approve', user })
+      return
+    }
+    try {
+      handleDecided('approve', await approveMutation.mutateAsync({ id: user.id, verifyEmail: false }))
+    } catch (cause: unknown) {
+      const outdated = cause instanceof ApiError ? approvalFailureKey(cause.code) : undefined
+      if (outdated !== undefined) {
+        handleOutdated(outdated)
+      } else {
+        setNotice({ tone: 'danger', message: t('users.approve.error') })
+      }
+    }
+  }
+
+  // Both tabs keep the search, and start at the first page.
+  const searchSuffix = (separator: '?' | '&'): string =>
+    committedSearch === '' ? '' : `${separator}search=${encodeURIComponent(committedSearch)}`
 
   return (
     <div className="space-y-6">
@@ -113,6 +189,36 @@ export function UsersPage() {
           </div>
         )}
       </header>
+
+      <LinkTabs
+        ariaLabel={t('users.tabsAria')}
+        activeId={isQueue ? 'pending' : 'all'}
+        tabs={[
+          { id: 'all', to: `${USERS_ROUTE}${searchSuffix('?')}`, label: t('users.tabAll') },
+          {
+            id: 'pending',
+            to: `${PENDING_USERS_ROUTE}${searchSuffix('&')}`,
+            label: t('users.tabPending'),
+            ...(pendingCount > 0
+              ? {
+                  count: {
+                    text: formatNumber(pendingCount),
+                    ariaLabel: t('users.tabPendingCount', { count: formatNumber(pendingCount) }),
+                  },
+                }
+              : {}),
+          },
+        ]}
+      />
+
+      {notice !== null && (
+        <div
+          role={notice.tone === 'danger' ? 'alert' : 'status'}
+          className={cn('rounded-sm border px-4 py-3 text-sm', NOTICE_CLASSES[notice.tone])}
+        >
+          {notice.message}
+        </div>
+      )}
 
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div className="w-full sm:max-w-sm">
@@ -179,12 +285,16 @@ export function UsersPage() {
               message={
                 committedSearch.length > 0
                   ? t('users.emptySearch', { query: committedSearch })
-                  : t('users.empty')
+                  : isQueue
+                    ? t('users.emptyPending')
+                    : t('users.empty')
               }
             />
           ) : (
             items.map((row) => {
               const isSelf = currentUser !== null && row.id === currentUser.id
+              const status = accountStatus(row)
+              const isPending = row.approval_status === 'pending'
               return (
                 <TableRow key={row.id}>
                   <TableCell>
@@ -196,16 +306,63 @@ export function UsersPage() {
                   <TableCell className="text-text-muted">@{row.username}</TableCell>
                   <TableCell className="text-text-muted">{row.email}</TableCell>
                   <TableCell>
-                    <StatusIndicator
-                      label={row.is_active ? t('common.active') : t('common.inactive')}
-                      tone={row.is_active ? 'success' : 'neutral'}
-                      variant="quiet"
-                    />
+                    <div className="flex flex-col items-start gap-1">
+                      <StatusIndicator
+                        label={t(status.labelKey)}
+                        tone={status.tone}
+                        variant={status.actionable ? 'badge' : 'quiet'}
+                      />
+                      {isPending && (
+                        <StatusIndicator
+                          label={
+                            row.email_verified ? t('users.emailVerified') : t('users.emailUnverified')
+                          }
+                          tone={row.email_verified ? 'success' : 'neutral'}
+                          variant="quiet"
+                        />
+                      )}
+                      {row.approval_status === 'rejected' && row.rejection_reason !== undefined && (
+                        <p
+                          className="line-clamp-2 max-w-56 text-xs break-words text-text-muted"
+                          title={row.rejection_reason}
+                        >
+                          {row.rejection_reason}
+                        </p>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="text-text-muted">{formatDate(row.created_at)}</TableCell>
                   {showActionsColumn && (
                     <TableCell className="text-end">
                       <div className="inline-flex items-center justify-end gap-1">
+                        {canManageUsers && isPending && (
+                          <>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              aria-label={t('users.approveAria', { name: row.full_name })}
+                              loading={
+                                approveMutation.isPending && approveMutation.variables.id === row.id
+                              }
+                              disabled={approveMutation.isPending}
+                              onClick={() => void approve(row)}
+                            >
+                              {t('users.approve')}
+                            </Button>
+                            <Button
+                              variant="ghost-danger"
+                              size="sm"
+                              aria-label={t('users.rejectAria', { name: row.full_name })}
+                              disabled={approveMutation.isPending}
+                              onClick={() => {
+                                setNotice(null)
+                                setDeciding({ kind: 'reject', user: row })
+                              }}
+                            >
+                              {t('users.reject')}
+                            </Button>
+                          </>
+                        )}
                         {canManageUsers && (
                           <Link
                             to={editUserRoute(row.id)}
@@ -216,7 +373,7 @@ export function UsersPage() {
                             {t('common.edit')}
                           </Link>
                         )}
-                        {canAssignRoles && (
+                        {canAssignRoles && !isPending && (
                           <Link
                             to={userRolesRoute(row.id)}
                             state={returnTo}
@@ -288,7 +445,25 @@ export function UsersPage() {
         <DeleteUserDialog
           user={deletingUser}
           onClose={() => setDeletingUser(null)}
-          onDeleted={handleUserDeleted}
+          onDeleted={handleRowGone}
+        />
+      )}
+      {deciding?.kind === 'approve' && (
+        <ApproveUnverifiedDialog
+          key={deciding.user.id}
+          user={deciding.user}
+          onClose={() => setDeciding(null)}
+          onDecided={(result) => handleDecided('approve', result)}
+          onOutdated={handleOutdated}
+        />
+      )}
+      {deciding?.kind === 'reject' && (
+        <RejectUserDialog
+          key={deciding.user.id}
+          user={deciding.user}
+          onClose={() => setDeciding(null)}
+          onDecided={(result) => handleDecided('reject', result)}
+          onOutdated={handleOutdated}
         />
       )}
     </div>

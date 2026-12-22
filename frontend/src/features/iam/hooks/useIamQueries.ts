@@ -13,6 +13,7 @@ import type {
   RoleAssignment,
   RoleList,
   UpdateUserRequest,
+  UserApprovalResponse,
   UserDetail,
   UserImportExecuteResponse,
   UserImportPreviewResponse,
@@ -20,6 +21,7 @@ import type {
 } from '../../../api/types.ts'
 import type { AsyncJobAcceptedResponse } from '../../completion/types.ts'
 import {
+  approveUserApi,
   assignRoleApi,
   createUserApi,
   deleteUserApi,
@@ -31,6 +33,7 @@ import {
   listRolesApi,
   listUsersApi,
   previewUserImportApi,
+  rejectUserApi,
   revokeRoleApi,
   updateUserApi,
 } from '../api.ts'
@@ -114,6 +117,45 @@ export function useDeleteUserMutation(): UseMutationResult<void, Error, string> 
   return useMutation<void, Error, string>({
     mutationFn: deleteUserApi,
     onSuccess: () => {
+      void client.invalidateQueries({ queryKey: iamQueryKeys.users() })
+    },
+  })
+}
+
+export interface ApproveUserVariables {
+  readonly id: string
+  readonly verifyEmail: boolean
+}
+
+/** A failed decision reloads the list too: another administrator may have been first. */
+export function useApproveUserMutation(): UseMutationResult<
+  UserApprovalResponse,
+  Error,
+  ApproveUserVariables
+> {
+  const client = useQueryClient()
+  return useMutation<UserApprovalResponse, Error, ApproveUserVariables>({
+    mutationFn: ({ id, verifyEmail }) => approveUserApi(id, verifyEmail),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: iamQueryKeys.users() })
+    },
+  })
+}
+
+export interface RejectUserVariables {
+  readonly id: string
+  readonly reason: string
+}
+
+export function useRejectUserMutation(): UseMutationResult<
+  UserApprovalResponse,
+  Error,
+  RejectUserVariables
+> {
+  const client = useQueryClient()
+  return useMutation<UserApprovalResponse, Error, RejectUserVariables>({
+    mutationFn: ({ id, reason }) => rejectUserApi(id, reason),
+    onSettled: () => {
       void client.invalidateQueries({ queryKey: iamQueryKeys.users() })
     },
   })

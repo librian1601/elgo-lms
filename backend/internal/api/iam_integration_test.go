@@ -56,6 +56,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/redis"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/secretbox"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
@@ -98,6 +99,8 @@ type integration struct {
 	// hub serves the live exam WebSocket, through Redis like in production.
 	hub    *realtime.Hub
 	limits RateLimits
+	// mails holds the emails sent, unless a test connects a real SMTP sender.
+	mails *mailbox
 	// logins holds the login names the test tried, whose rate limit counters
 	// are removed when it ends.
 	logins sync.Map
@@ -365,6 +368,15 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:     logger,
 	})
 	service.SetLocaleValidator(siteService)
+	secrets, err := secretbox.New(integrationSecret)
+	if err != nil {
+		t.Fatalf("secretbox.New: %v", err)
+	}
+	mails := &mailbox{}
+	service.SetMail(iam.Mail{
+		Box: secrets, NewSender: mails.sender, Site: NewMailSite(themeService, siteService), FrontendOrigin: frontendOrigin,
+	})
+	t.Cleanup(service.Subscribe(bus))
 
 	courseService := course.NewService(courseRepo, checker, NewDirectory(service), files, bus, logger)
 	courseService.SetLocaleValidator(siteService)
@@ -513,7 +525,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		activities: activityRepo,
 		pool:       pool, redis: redisClient, repo: repo, checker: checker, service: service, server: server, bus: bus,
 		uploads: uploads, quizzes: quizService, cohorts: cohortService, completions: completionService, worker: workerEngine,
-		hub: hub, limits: limits, trash: trashService, files: files, reporters: reporters,
+		hub: hub, limits: limits, mails: mails, trash: trashService, files: files, reporters: reporters,
 	}
 	// Runs before Redis is closed.
 	t.Cleanup(func() { it.removeLoginCounters(t) })
@@ -573,9 +585,11 @@ func (it *integration) createAccount(t *testing.T, roleSlug string) account {
 		t.Fatalf("hash: %v", err)
 	}
 	it.removeAfterTest(t, id)
+	verifiedAt := time.Now()
 	_, err = it.repo.CreateUser(t.Context(), iam.User{
 		ID: id, Email: created.Email, Username: name, FirstName: "Integration", LastName: name,
 		PasswordHash: hash, AuthMethod: iam.AuthManual, EmailVisibility: iam.EmailVisibleToCourseParticipants,
+		EmailVerifiedAt: &verifiedAt, ApprovalStatus: iam.ApprovalApproved,
 	})
 	if err != nil {
 		t.Fatalf("create user: %v", err)

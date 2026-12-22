@@ -15,6 +15,8 @@ export interface RadioGroupProps<T extends string> {
   readonly value: T
   readonly options: readonly RadioOption<T>[]
   readonly onChange: (value: T) => void
+  /** One column suits options whose hints are sentences. */
+  readonly columns?: 1 | 2
 }
 
 export function RadioGroup<T extends string>({
@@ -23,13 +25,14 @@ export function RadioGroup<T extends string>({
   value,
   options,
   onChange,
+  columns = 2,
 }: RadioGroupProps<T>) {
   const id = useId()
 
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm font-medium text-foreground">{legend}</legend>
-      <div className="grid gap-x-4 sm:grid-cols-2">
+      <div className={cn('grid gap-x-4', columns === 2 && 'sm:grid-cols-2')}>
         {options.map((option) => (
           <label
             key={option.value}

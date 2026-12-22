@@ -3,6 +3,7 @@ package iam
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -66,21 +67,35 @@ func TestSearchActiveUserSummariesEmailVisibility(t *testing.T) {
 	teacher := uuid.New()
 
 	everyoneID, coursePartID, hiddenID, suspendedID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	// Registrations that are not complete are never found.
+	verifiedAt := time.Now()
+	for _, incomplete := range []User{
+		{Username: "cand_unverified", ApprovalStatus: ApprovalApproved},
+		{Username: "cand_pending", ApprovalStatus: ApprovalPending, EmailVerifiedAt: &verifiedAt},
+	} {
+		incomplete.ID, incomplete.AuthMethod, incomplete.FullName = uuid.New(), AuthEmail, "Cand Incomplete"
+		incomplete.EmailVisibility = EmailVisibleToEveryone
+		f.store.users[incomplete.ID] = incomplete
+	}
 	f.store.users[everyoneID] = User{
 		ID: everyoneID, Email: "pub-match@example.com", Username: "cand_pub", FullName: "Cand Public",
 		AuthMethod: AuthManual, EmailVisibility: EmailVisibleToEveryone,
+		EmailVerifiedAt: &verifiedAt, ApprovalStatus: ApprovalApproved,
 	}
 	f.store.users[coursePartID] = User{
 		ID: coursePartID, Email: "priv-match@example.com", Username: "cand_cp", FullName: "Cand CoursePart",
 		AuthMethod: AuthManual, EmailVisibility: EmailVisibleToCourseParticipants,
+		EmailVerifiedAt: &verifiedAt, ApprovalStatus: ApprovalApproved,
 	}
 	f.store.users[hiddenID] = User{
 		ID: hiddenID, Email: "hid-match@example.com", Username: "cand_hid", FullName: "Cand Hidden",
 		AuthMethod: AuthManual, EmailVisibility: EmailHidden,
+		EmailVerifiedAt: &verifiedAt, ApprovalStatus: ApprovalApproved,
 	}
 	f.store.users[suspendedID] = User{
 		ID: suspendedID, Email: "cand_susp@example.com", Username: "cand_susp", FullName: "Cand Suspended",
 		AuthMethod: AuthManual, Suspended: true, EmailVisibility: EmailVisibleToEveryone,
+		EmailVerifiedAt: &verifiedAt, ApprovalStatus: ApprovalApproved,
 	}
 
 	// Non-admin teacher searching by name sees active candidates, but ONLY 'everyone' email.

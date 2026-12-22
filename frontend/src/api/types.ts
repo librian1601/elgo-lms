@@ -14,11 +14,13 @@ export type LoginRequest = components['schemas']['LoginRequest']
 export type SessionResponse = components['schemas']['SessionResponse']
 export type User = components['schemas']['User']
 export type AuthMethod = components['schemas']['AuthMethod']
+export type ApprovalStatus = components['schemas']['ApprovalStatus']
 export type EmailVisibility = components['schemas']['EmailVisibility']
 export type UserProfile = components['schemas']['UserProfile']
 export type UserDetail = components['schemas']['UserDetail']
 export type MeResponse = components['schemas']['MeResponse']
 export type UserList = components['schemas']['UserList']
+export type UserApprovalResponse = components['schemas']['UserApprovalResponse']
 export type CreateUserRequest = components['schemas']['CreateUserRequest']
 export type CreateUserResponse = components['schemas']['CreateUserResponse']
 export type UpdateUserRequest = components['schemas']['UpdateUserRequest']
@@ -140,7 +142,11 @@ export function isContextType(value: unknown): value is ContextType {
 }
 
 export function isAuthMethod(value: unknown): value is AuthMethod {
-  return value === 'manual' || value === 'nologin'
+  return value === 'manual' || value === 'email' || value === 'nologin'
+}
+
+export function isApprovalStatus(value: unknown): value is ApprovalStatus {
+  return value === 'approved' || value === 'pending' || value === 'rejected'
 }
 
 export function isEmailVisibility(value: unknown): value is EmailVisibility {
@@ -171,6 +177,9 @@ export function isUser(value: unknown): value is User {
     typeof value['is_active'] === 'boolean' &&
     typeof value['force_password_change'] === 'boolean' &&
     isEmailVisibility(value['email_visibility']) &&
+    typeof value['email_verified'] === 'boolean' &&
+    isApprovalStatus(value['approval_status']) &&
+    isOptionalString(value['rejection_reason']) &&
     isOptionalString(value['avatar_url']) &&
     isOptionalString(value['avatar_description']) &&
     typeof value['created_at'] === 'string' &&
@@ -307,10 +316,15 @@ export function isUserList(value: unknown): value is UserList {
   return (
     Array.isArray(value['items']) &&
     value['items'].every(isUser) &&
+    typeof value['pending_approval_count'] === 'number' &&
     typeof value['total'] === 'number' &&
     typeof value['limit'] === 'number' &&
     typeof value['offset'] === 'number'
   )
+}
+
+export function isUserApprovalResponse(value: unknown): value is UserApprovalResponse {
+  return isRecord(value) && isUser(value['user']) && typeof value['email_notified'] === 'boolean'
 }
 
 const LOCALE_CODE_REGEX = /^[a-z]{2,3}(-[a-z0-9]{2,4})?$/

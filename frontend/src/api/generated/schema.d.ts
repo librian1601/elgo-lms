@@ -44,6 +44,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/smtp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the SMTP settings
+         * @description Requires `system:manage`. The password is never returned; `has_password` tells whether one is stored.
+         */
+        get: operations["getSmtpSettings"];
+        /**
+         * Change the SMTP settings
+         * @description Requires `system:manage`. Replaces every setting but the password, which is kept when `password` is empty or left out and removed with `clear_password`. It is stored encrypted. With `enabled` a host and a sender address are required.
+         */
+        put: operations["updateSmtpSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/smtp/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test email
+         * @description Requires `system:manage`. Sends an email with the stored settings, also while they are not enabled yet, and waits for the SMTP server's answer. A failure to send is reported in the 200 response, by `reason` and, when the server gave one, its reply. Without a host or sender address the answer is 503 `smtp_not_configured`.
+         */
+        post: operations["testSmtpSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the registration settings
+         * @description Requires `system:manage`.
+         */
+        get: operations["getAuthSettings"];
+        /**
+         * Change the registration settings
+         * @description Requires `system:manage`. Domains are stored in lower case, without a leading `@` and without repeats. A mode that is not `closed` takes effect once SMTP is set up as well: `smtp_configured` tells whether it is.
+         */
+        put: operations["updateAuthSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -55,7 +123,7 @@ export interface paths {
         put?: never;
         /**
          * Log in
-         * @description Verifies the credentials, returns an access token and sets the refresh token cookie. Attempts are limited per client address and login name (20 a minute by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is refused with 429 before the password is checked. A correct password of an account that may not sign in is refused with 401 and the code `account_suspended` or `login_disabled`. When the session's `user.force_password_change` is true, every endpoint but `GET /auth/me`, `POST /account/password`, refresh and logout answers 403 `password_change_required`.
+         * @description Verifies the credentials, returns an access token and sets the refresh token cookie. Attempts are limited per client address and login name (20 a minute by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is refused with 429 before the password is checked. A correct password of an account that may not sign in is refused with 401 and the code `account_suspended` or `login_disabled`, or with 403 and the code `email_not_verified`, `account_pending_approval` or `account_rejected` for a registration that is not complete. When the session's `user.force_password_change` is true, every endpoint but `GET /auth/me`, `POST /account/password`, refresh and logout answers 403 `password_change_required`.
          */
         post: operations["login"];
         delete?: never;
@@ -75,9 +143,89 @@ export interface paths {
         put?: never;
         /**
          * Rotate the refresh token
-         * @description Reads the refresh token cookie and rotates it. Presenting a token that was already rotated or revoked revokes its whole token family, and so does the token of an account that was suspended (401 `account_suspended`) or set to nologin (401 `login_disabled`).
+         * @description Reads the refresh token cookie and rotates it. Presenting a token that was already rotated or revoked revokes its whole token family, and so does the token of an account that was suspended (401 `account_suspended`), set to nologin (401 `login_disabled`), or is not verified and approved (401 `email_not_verified`, `account_pending_approval` or `account_rejected`).
          */
         post: operations["refreshSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How visitors may register and sign in
+         * @description Public. Tells the sign-in and registration pages what to offer; it never includes anything about the SMTP server but whether one is set up.
+         */
+        get: operations["getAuthConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register an account
+         * @description Public. Creates an account with the `student` role and emails a link to verify its address, valid for 24 hours. Refused with 403 `registration_closed` unless the site is open for registration, and with 503 `smtp_not_configured` while no SMTP server is set up. An address outside `allowed_email_domains` is refused with 400 `email_domain_not_allowed`, and a username or email that is in use with 409 `username_taken` or `email_taken`. When the email cannot be sent, nothing is kept and the answer is 503 `email_delivery_failed`. Attempts are limited per client address.
+         */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the email address of a registration
+         * @description Public. Spends the token of a verification link. A token that is unknown, expired or already used is refused with 400 `invalid_or_expired_token`. The account can sign in at once when `approval_status` is `approved`; `pending` waits for an administrator.
+         */
+        post: operations["verifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send another verification email
+         * @description Public. Always answers 200 with the same message, whether or not the address belongs to a registration that still has to be verified. If it does, earlier links stop working and a new one is emailed. Attempts are limited per client address and per email address.
+         */
+        post: operations["resendVerification"];
         delete?: never;
         options?: never;
         head?: never;
@@ -139,7 +287,7 @@ export interface paths {
         put?: never;
         /**
          * Create a user
-         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`. With `generate_password` the server makes a random password, returns it once as `generated_password`, and requires it to be changed at the first sign-in. No email is sent yet (`email_notified` is false): email delivery is not configured. The username and email must not belong to another account that is not deleted, in any letter case (409); a deleted account frees both.
+         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`. With `generate_password` the server makes a random password, returns it once as `generated_password`, and requires it to be changed at the first sign-in. No email is sent for it (`email_notified` is false). The account counts as verified and approved. The username and email must not belong to another account that is not deleted, in any letter case (409); a deleted account frees both.
          */
         post: operations["createUser"];
         delete?: never;
@@ -256,6 +404,46 @@ export interface paths {
          * @description Requires `user:manage`. Changing the password, suspending the user or setting `auth_method` to nologin ends all of their sessions at once. Administrators cannot suspend themselves (409 `cannot_suspend_self`) or set their own account to nologin (409 `cannot_disable_own_login`).
          */
         patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/api/v1/users/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a registration
+         * @description Requires `user:manage`. Lets a pending registration sign in and emails the user if SMTP is set up; a failure to send does not undo the approval, see `email_notified`. Refused with 409 `approval_not_pending` unless the account is pending, and with 409 `email_not_verified` while its email is not verified, unless `verify_email` vouches for the address.
+         */
+        post: operations["approveUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a registration
+         * @description Requires `user:manage`. Refuses a pending registration for good, ends any session it has, and emails the user, with the reason if there is one, if SMTP is set up and the address is verified; see `email_notified`. Refused with 409 `approval_not_pending` unless the account is pending. Deleting the account frees its username and email.
+         */
+        post: operations["rejectUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/users/{id}/avatar": {
@@ -3823,10 +4011,133 @@ export interface components {
             user: components["schemas"]["User"];
         };
         /**
-         * @description How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+         * @description How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
          * @enum {string}
          */
-        AuthMethod: "manual" | "nologin";
+        AuthMethod: "manual" | "nologin" | "email";
+        /**
+         * @description Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
+         * @enum {string}
+         */
+        ApprovalStatus: "approved" | "pending" | "rejected";
+        /**
+         * @description Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
+         * @enum {string}
+         */
+        RegistrationMode: "closed" | "open" | "approval";
+        AuthConfig: {
+            registration_mode: components["schemas"]["RegistrationMode"];
+            /** @description Whether the server can send email; without it nobody can register. */
+            smtp_configured: boolean;
+            /** @description The email domains that may register; empty allows all. */
+            allowed_email_domains: string[];
+        };
+        RegisterRequest: {
+            first_name: string;
+            last_name: string;
+            /** @description Stored in lower case. Letters, digits, dot, underscore and hyphen. */
+            username: string;
+            email: string;
+            /** Format: password */
+            password: string;
+        };
+        RegisterResponse: {
+            /** @enum {string} */
+            status: "verification_required";
+            /** @description An administrator approves the account after its email is verified. */
+            requires_approval: boolean;
+        };
+        VerifyEmailRequest: {
+            token: string;
+        };
+        VerifyEmailResponse: {
+            verified: boolean;
+            approval_status: components["schemas"]["ApprovalStatus"];
+        };
+        ResendVerificationRequest: {
+            email: string;
+        };
+        ResendVerificationResponse: {
+            message: string;
+        };
+        /**
+         * @description `starttls` upgrades a plain connection (usually port 587) and refuses a server that does not offer it, `tls` is encrypted from the start (usually port 465), and `none` is not encrypted, for a server on the same host.
+         * @enum {string}
+         */
+        SmtpEncryption: "starttls" | "tls" | "none";
+        SmtpSettings: {
+            enabled: boolean;
+            host: string;
+            port: number;
+            encryption: components["schemas"]["SmtpEncryption"];
+            /** @description Empty for a server that needs no sign-in. */
+            username: string;
+            /** @description A password is stored. It cannot be read back. */
+            has_password: boolean;
+            from_name: string;
+            from_address: string;
+            /** @description Emails are being sent, as `smtp_configured` tells visitors. */
+            configured: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        UpdateSmtpSettingsRequest: {
+            enabled: boolean;
+            /** @description Host name or IP address, without a scheme or port. */
+            host: string;
+            port: number;
+            encryption: components["schemas"]["SmtpEncryption"];
+            username: string;
+            /**
+             * Format: password
+             * @description A new password. Empty or left out keeps the stored one.
+             */
+            password?: string;
+            /** @description Remove the stored password. Cannot be combined with `password`. */
+            clear_password?: boolean;
+            from_name: string;
+            from_address: string;
+        };
+        SmtpTestRequest: {
+            to_email: string;
+        };
+        SmtpTestResponse: {
+            success: boolean;
+            reason?: components["schemas"]["SmtpFailure"];
+            /** @description What the SMTP server answered, if it refused. */
+            server_reply?: string;
+        };
+        /**
+         * @description The step at which sending failed. `insecure_auth` means that signing in would send the password unencrypted to another host, and `password_unreadable` that the stored password was encrypted under another JWT_SECRET and has to be entered again.
+         * @enum {string}
+         */
+        SmtpFailure: "host_not_found" | "connection_failed" | "timeout" | "starttls_unsupported" | "tls_failed" | "insecure_auth" | "auth_failed" | "sender_rejected" | "recipient_rejected" | "message_rejected" | "invalid_message" | "password_unreadable";
+        AuthSettings: {
+            registration_mode: components["schemas"]["RegistrationMode"];
+            allowed_email_domains: string[];
+            /** @description Read-only; see `SmtpSettings.configured`. */
+            smtp_configured: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        UpdateAuthSettingsRequest: {
+            registration_mode: components["schemas"]["RegistrationMode"];
+            /** @description Domains such as example.org; empty allows all. Subdomains are not included. */
+            allowed_email_domains: string[];
+        };
+        ApproveUserRequest: {
+            /** @description Also mark the email as verified, on the administrator's word. */
+            verify_email?: boolean;
+        };
+        RejectUserRequest: {
+            /** @description Shown to the user in the email. */
+            reason?: string;
+        };
+        UserApprovalResponse: {
+            user: components["schemas"]["User"];
+            /** @description Whether the SMTP server took the email to the user. */
+            email_notified: boolean;
+        };
         /**
          * @description Who may see the account's email address.
          * @enum {string}
@@ -3848,6 +4159,11 @@ export interface components {
             /** @description The user must change their password before anything else. */
             force_password_change: boolean;
             email_visibility: components["schemas"]["EmailVisibility"];
+            /** @description The address was confirmed, or an administrator vouches for it. */
+            email_verified: boolean;
+            approval_status: components["schemas"]["ApprovalStatus"];
+            /** @description Why the registration was rejected, if a reason was given. */
+            rejection_reason?: string;
             /** @description Path of the user's picture, if they have one. */
             avatar_url?: string;
             /** @description Text alternative of the picture. */
@@ -3895,6 +4211,11 @@ export interface components {
             total: number;
             limit: number;
             offset: number;
+            /**
+             * Format: int64
+             * @description Registrations waiting for approval, whatever the search and filter are.
+             */
+            pending_approval_count: number;
         };
         /** @description Profile fields a request may change; each one left out stays as it is. `description` is HTML, of which only a safe subset is kept. */
         ProfileFields: {
@@ -3931,7 +4252,7 @@ export interface components {
             password?: string;
             /** @description Make a random password; see `generated_password`. */
             generate_password?: boolean;
-            /** @description Email the new password to the user. Email delivery is not configured yet, so nothing is sent; see `email_notified`. */
+            /** @description Email the new password to the user. Not supported yet, so nothing is sent; see `email_notified`. */
             notify_user?: boolean;
             force_password_change?: boolean;
             email_visibility?: components["schemas"]["EmailVisibility"];
@@ -7166,6 +7487,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemDetail"];
             };
         };
+        /** @description Something the request needs is not set up or does not respond */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ProblemDetail"];
+            };
+        };
         /** @description The setup token is missing or wrong (code `invalid_setup_token`) */
         InvalidSetupToken: {
             headers: {
@@ -7257,6 +7587,137 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    getSmtpSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The SMTP settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmtpSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateSmtpSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSmtpSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The new SMTP settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmtpSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    testSmtpSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmtpTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Whether the SMTP server took the email */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmtpTestResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAuthSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The registration settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAuthSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAuthSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The new registration settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     login: {
         parameters: {
             query?: never;
@@ -7282,6 +7743,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
@@ -7317,6 +7779,110 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAuthConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The public sign-in and registration settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfig"];
+                };
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Registered; the email address has to be verified next */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    verifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description The address is verified */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyEmailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    resendVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendVerificationRequest"];
+            };
+        };
+        responses: {
+            /** @description The request was taken; nothing is said about the account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResendVerificationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };
@@ -7371,6 +7937,8 @@ export interface operations {
                 offset?: number;
                 /** @description Case-insensitive substring of email, username or full name. */
                 search?: string;
+                /** @description Only accounts with this approval status. */
+                approval_status?: components["schemas"]["ApprovalStatus"];
             };
             header?: never;
             path?: never;
@@ -7606,6 +8174,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    approveUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApproveUserRequest"];
+            };
+        };
+        responses: {
+            /** @description The registration is approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserApprovalResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    rejectUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RejectUserRequest"];
+            };
+        };
+        responses: {
+            /** @description The registration is rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserApprovalResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];

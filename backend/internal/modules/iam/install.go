@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -81,10 +82,12 @@ func CreateFirstAdmin(ctx context.Context, tx pgx.Tx, input NewUser) (User, erro
 		return User{}, err
 	}
 	store := queries{q: q}
+	now := time.Now().UTC()
 	user, err := store.CreateUser(ctx, User{
 		ID: id, Email: input.Email, Username: input.Username,
 		FirstName: input.FirstName, LastName: input.LastName, PasswordHash: hash,
 		AuthMethod: AuthManual, EmailVisibility: EmailVisibleToCourseParticipants,
+		EmailVerifiedAt: &now, ApprovalStatus: ApprovalApproved,
 	})
 	if err != nil {
 		return User{}, fmt.Errorf("iam.CreateFirstAdmin: %w", err)

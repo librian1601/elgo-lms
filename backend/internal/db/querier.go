@@ -26,9 +26,11 @@ type Querier interface {
 	BulkCreateSystemRoleAssignments(ctx context.Context, arg BulkCreateSystemRoleAssignmentsParams) error
 	// Inserts a batch of imported users in one round trip. ON CONFLICT DO NOTHING
 	// skips any row that raced against a concurrent create on username or email,
-	// returning only the IDs that were actually inserted.
+	// returning only the IDs that were actually inserted. The administrator vouches
+	// for the addresses; approval_status defaults to approved.
 	BulkCreateUsers(ctx context.Context, arg BulkCreateUsersParams) ([]uuid.UUID, error)
 	BulkMoveQuestions(ctx context.Context, arg BulkMoveQuestionsParams) (int64, error)
+	CancelEmailVerificationTokens(ctx context.Context, userID uuid.UUID) error
 	CategorySlugTaken(ctx context.Context, arg CategorySlugTakenParams) (bool, error)
 	// The open attempt whose deadline passed longest ago, skipping those another
 	// worker or request holds and those in exclude_ids, which the sweeper failed to
@@ -63,6 +65,7 @@ type Querier interface {
 	CountMyCourses(ctx context.Context, arg CountMyCoursesParams) (int64, error)
 	// Students who hold a seat against max_students. Call it under LockCourse.
 	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
+	CountPendingApprovals(ctx context.Context) (int64, error)
 	CountPortalAgendaItems(ctx context.Context, arg CountPortalAgendaItemsParams) (int64, error)
 	CountPortalAnnouncements(ctx context.Context, includeUnpublished bool) (int64, error)
 	CountQuestionCategoryQuestions(ctx context.Context, arg CountQuestionCategoryQuestionsParams) (int64, error)
@@ -73,7 +76,7 @@ type Querier interface {
 	// The real attempts of a user: previews never use one up.
 	CountUserAttempts(ctx context.Context, arg CountUserAttemptsParams) (int32, error)
 	CountUserSummariesInSet(ctx context.Context, arg CountUserSummariesInSetParams) (int64, error)
-	CountUsers(ctx context.Context, searchPattern string) (int64, error)
+	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	// Whether a live course other than id already holds the code or the ID number.
 	CourseIdentityTaken(ctx context.Context, arg CourseIdentityTakenParams) (CourseIdentityTakenRow, error)
 	// Appends. The caller holds LockSectionActivities, so positions cannot collide.
@@ -107,6 +110,7 @@ type Querier interface {
 	CreateCourseGroup(ctx context.Context, arg CreateCourseGroupParams) (CreateCourseGroupRow, error)
 	// ---- Safe Inline Course Media ----
 	CreateCourseMedia(ctx context.Context, arg CreateCourseMediaParams) (CreateCourseMediaRow, error)
+	CreateEmailVerificationToken(ctx context.Context, arg CreateEmailVerificationTokenParams) error
 	CreateEnrollment(ctx context.Context, arg CreateEnrollmentParams) (CreateEnrollmentRow, error)
 	// ---- Folder Files ----
 	CreateFolderFile(ctx context.Context, arg CreateFolderFileParams) (CreateFolderFileRow, error)
@@ -173,6 +177,9 @@ type Querier interface {
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteSourceGradeItems(ctx context.Context, arg DeleteSourceGradeItemsParams) (int64, error)
 	DeleteSyncsByCohort(ctx context.Context, cohortID uuid.UUID) ([]DeleteSyncsByCohortRow, error)
+	// Takes back a registration whose verification email could not be sent, so that
+	// its username and email are free for another try.
+	DeleteUnverifiedUser(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteUserChoiceResponses(ctx context.Context, arg DeleteUserChoiceResponsesParams) error
 	// Clears a user's prior per-attempt source records for an item before storing
 	// an authoritative aggregated grade (e.g. quiz grading_method).
@@ -203,6 +210,7 @@ type Querier interface {
 	// What the exam timer of each attempt says, for the WebSocket heartbeat.
 	GetAttemptTimers(ctx context.Context, ids []uuid.UUID) ([]GetAttemptTimersRow, error)
 	GetAttendanceSession(ctx context.Context, id uuid.UUID) (AttendanceSession, error)
+	GetAuthSettings(ctx context.Context) (GetAuthSettingsRow, error)
 	GetBackgroundJob(ctx context.Context, id uuid.UUID) (BackgroundJob, error)
 	GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error)
 	// Number of levels below the category; 0 for a leaf.
@@ -250,6 +258,9 @@ type Querier interface {
 	GetResponseVersion(ctx context.Context, arg GetResponseVersionParams) (GetResponseVersionRow, error)
 	GetRoleAssignment(ctx context.Context, id uuid.UUID) (GetRoleAssignmentRow, error)
 	GetRoleBySlug(ctx context.Context, slug string) (GetRoleBySlugRow, error)
+	// Settings --------------------------------------------------------------------
+	// One row each, made by migration 00031.
+	GetSMTPSettings(ctx context.Context) (GetSMTPSettingsRow, error)
 	GetSection(ctx context.Context, arg GetSectionParams) (GetSectionRow, error)
 	// Run on every authenticated request. A session is a token family; rotation
 	// leaves it exactly one unrevoked token, and ending it leaves none. No row means
@@ -271,8 +282,9 @@ type Querier interface {
 	// through their repositories; this module never reads them.
 	GetTrashSettings(ctx context.Context) (GetTrashSettingsRow, error)
 	// Queries owned by modules/iam: users, user_profiles, interest_tags,
-	// user_interests, refresh_tokens, roles, capabilities, role_capabilities and
-	// role_assignments.
+	// user_interests, refresh_tokens, email_verification_tokens, roles,
+	// capabilities, role_capabilities, role_assignments, smtp_settings and
+	// auth_settings.
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
 	// Usernames cannot contain '@', and usernames and emails are unique among
 	// accounts that are not deleted, so at most one row matches. A deleted
@@ -613,6 +625,7 @@ type Querier interface {
 	// Keeps the settings and the question list still while an attempt starts.
 	LockQuizForShare(ctx context.Context, activityID uuid.UUID) (LockQuizForShareRow, error)
 	LockQuizForUpdate(ctx context.Context, activityID uuid.UUID) (LockQuizForUpdateRow, error)
+	LockSMTPSettings(ctx context.Context) (LockSMTPSettingsRow, error)
 	// Queries owned by modules/activity: activities, activity_resources and
 	// activity_pages.
 	//
@@ -635,6 +648,7 @@ type Querier interface {
 	MarkBackgroundJobRetry(ctx context.Context, arg MarkBackgroundJobRetryParams) (BackgroundJob, error)
 	MarkBackgroundJobRunning(ctx context.Context, id uuid.UUID) (BackgroundJob, error)
 	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
+	MarkUserEmailVerified(ctx context.Context, arg MarkUserEmailVerifiedParams) (MarkUserEmailVerifiedRow, error)
 	// Its details, submissions, attempts, threads, responses and records go with it,
 	// by ON DELETE CASCADE.
 	PurgeActivity(ctx context.Context, id uuid.UUID) (int64, error)
@@ -714,6 +728,7 @@ type Querier interface {
 	// higher than the stored one, changes nothing and returns no row.
 	SaveResponse(ctx context.Context, arg SaveResponseParams) (SaveResponseRow, error)
 	// Searches active (non-suspended, non-deleted) accounts outside exclude_ids.
+	// Registrations that are not verified and approved yet are not offered.
 	// When see_all_emails is false, email matching is restricted to accounts that
 	// opted into public email visibility ('everyone') or the viewer's own account,
 	// preventing email-enumeration probing.
@@ -731,6 +746,7 @@ type Querier interface {
 	// Sets or clears the teacher's override and feedback. Leaves raw_score alone.
 	SetGradeEntryOverride(ctx context.Context, arg SetGradeEntryOverrideParams) (SetGradeEntryOverrideRow, error)
 	SetQuizMaxScore(ctx context.Context, arg SetQuizMaxScoreParams) (SetQuizMaxScoreRow, error)
+	SetUserApproval(ctx context.Context, arg SetUserApprovalParams) (SetUserApprovalRow, error)
 	// For modules/activity, in the transaction that adds an activity: waits for a
 	// change of the course in progress, which holds LockCourse, and keeps the next
 	// one waiting until commit. Read the section in a later statement, whose
@@ -764,6 +780,7 @@ type Querier interface {
 	UpdateActivityTextMedia(ctx context.Context, arg UpdateActivityTextMediaParams) (ActivityTextMedium, error)
 	UpdateAssignment(ctx context.Context, arg UpdateAssignmentParams) (UpdateAssignmentRow, error)
 	UpdateAttendanceSession(ctx context.Context, arg UpdateAttendanceSessionParams) (AttendanceSession, error)
+	UpdateAuthSettings(ctx context.Context, arg UpdateAuthSettingsParams) (UpdateAuthSettingsRow, error)
 	UpdateBookChapter(ctx context.Context, arg UpdateBookChapterParams) (UpdateBookChapterRow, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (UpdateCategoryRow, error)
 	UpdateChoiceOption(ctx context.Context, arg UpdateChoiceOptionParams) (ChoiceOption, error)
@@ -783,6 +800,7 @@ type Querier interface {
 	UpdateQuestionCategory(ctx context.Context, arg UpdateQuestionCategoryParams) (UpdateQuestionCategoryRow, error)
 	UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQuizRow, error)
 	UpdateQuizSection(ctx context.Context, arg UpdateQuizSectionParams) (UpdateQuizSectionRow, error)
+	UpdateSMTPSettings(ctx context.Context, arg UpdateSMTPSettingsParams) (UpdateSMTPSettingsRow, error)
 	UpdateSection(ctx context.Context, arg UpdateSectionParams) (UpdateSectionRow, error)
 	UpdateTrashSettings(ctx context.Context, arg UpdateTrashSettingsParams) (UpdateTrashSettingsRow, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
@@ -796,6 +814,9 @@ type Querier interface {
 	UpsertLanguagePack(ctx context.Context, arg UpsertLanguagePackParams) (UpsertLanguagePackRow, error)
 	UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (InstitutionSetting, error)
 	UpsertUserProfile(ctx context.Context, arg UpsertUserProfileParams) error
+	// Checks and spends the token in one statement: of two requests with the same
+	// token, the second waits for the first and then matches no row.
+	UseEmailVerificationToken(ctx context.Context, arg UseEmailVerificationTokenParams) (uuid.UUID, error)
 	UserNamesTaken(ctx context.Context, arg UserNamesTakenParams) (UserNamesTakenRow, error)
 }
 

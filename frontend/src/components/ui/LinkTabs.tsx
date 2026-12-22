@@ -6,6 +6,8 @@ export interface LinkTab {
   readonly id: string
   readonly to: string
   readonly label: string
+  /** Items that need attention, shown after the label when there are any. */
+  readonly count?: { readonly text: string; readonly ariaLabel: string }
 }
 
 export interface LinkTabsProps {
@@ -59,6 +61,12 @@ export function LinkTabs({ ariaLabel, tabs, activeId, children }: LinkTabsProps)
           )}
         >
           {tab.label}
+          {tab.count !== undefined && (
+            <span className="ms-2 inline-flex min-w-5 items-center justify-center rounded-sm bg-accent-soft px-1.5 text-xs leading-5 font-medium tabular-nums text-accent-foreground">
+              <span aria-hidden="true">{tab.count.text}</span>
+              <span className="sr-only">{tab.count.ariaLabel}</span>
+            </span>
+          )}
         </Link>
       ))}
       {children}

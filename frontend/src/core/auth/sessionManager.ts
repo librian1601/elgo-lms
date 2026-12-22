@@ -13,7 +13,8 @@ import { clearLastCourse } from '../../features/courses/utils/lastCourse.ts'
 import { resetEditMode } from '../editmode/editModeStore.ts'
 import { preloadLocaleDictionary } from '../i18n/translator.ts'
 import { reportSetupRequired } from '../setup/setupMode.ts'
-import { useAuthStore } from './authStore.ts'
+import { SIGN_IN_REFUSAL_CODES, useAuthStore } from './authStore.ts'
+import type { SignInRefusalCode } from './authStore.ts'
 
 /**
  * Purges per-account client state and all cached TanStack Query entries when
@@ -25,13 +26,6 @@ function clearPerAccountCaches(): void {
   clearLastCourse()
   queryClient.clear()
 }
-
-/**
- * Codes with which the server refuses an account that may not sign in. They
- * are kept as the session notice so that the sign-in page can say why.
- */
-export const SIGN_IN_REFUSAL_CODES = ['account_suspended', 'login_disabled'] as const
-export type SignInRefusalCode = (typeof SIGN_IN_REFUSAL_CODES)[number]
 
 function refusalOf(error: ApiError): SignInRefusalCode | undefined {
   return SIGN_IN_REFUSAL_CODES.find((code) => code === error.code)

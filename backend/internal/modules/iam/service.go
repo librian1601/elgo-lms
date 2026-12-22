@@ -27,10 +27,24 @@ type Querier interface {
 	GetUserByLogin(ctx context.Context, login string) (User, error)
 	// LockUser also serializes session changes of the user until commit.
 	LockUser(ctx context.Context, id uuid.UUID) (User, error)
-	ListUsers(ctx context.Context, pattern string, limit, offset int32) ([]User, int64, error)
+	// ListUsers matches every approval status when approvalStatus is empty.
+	ListUsers(ctx context.Context, pattern, approvalStatus string, limit, offset int32) ([]User, int64, error)
+	CountPendingApprovals(ctx context.Context) (int64, error)
 	CreateUser(ctx context.Context, user User) (User, error)
 	UpdateUser(ctx context.Context, user User) (User, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) error
+	// MarkEmailVerified keeps the time of an address that is verified already.
+	MarkEmailVerified(ctx context.Context, id uuid.UUID, at time.Time) (User, error)
+	// SaveApproval stores the approval fields of user, and nothing else of it.
+	SaveApproval(ctx context.Context, user User) (User, error)
+	// DeleteUnverifiedUser removes a registration for good, unless its email was
+	// verified in the meantime.
+	DeleteUnverifiedUser(ctx context.Context, id uuid.UUID) error
+	CreateEmailVerificationToken(ctx context.Context, token EmailVerificationToken) error
+	// UseEmailVerificationToken spends a token that is neither used nor expired
+	// and returns its user.
+	UseEmailVerificationToken(ctx context.Context, tokenHash string, now time.Time) (uuid.UUID, error)
+	CancelEmailVerificationTokens(ctx context.Context, userID uuid.UUID) error
 	// AvatarInUse reports whether a picture belongs to an account that is not
 	// deleted.
 	AvatarInUse(ctx context.Context, key string) (bool, error)
@@ -71,6 +85,13 @@ type Querier interface {
 	ListExistingEmailsLower(ctx context.Context, emailsLower []string) ([]string, error)
 	BulkCreateUsers(ctx context.Context, users []User) ([]uuid.UUID, error)
 	BulkCreateSystemRoleAssignments(ctx context.Context, assignments []RoleAssignment) error
+
+	GetSMTPSettings(ctx context.Context) (SMTPSettings, error)
+	// LockSMTPSettings also holds other changes off until commit.
+	LockSMTPSettings(ctx context.Context) (SMTPSettings, error)
+	UpdateSMTPSettings(ctx context.Context, settings SMTPSettings) (SMTPSettings, error)
+	GetAuthSettings(ctx context.Context) (AuthSettings, error)
+	UpdateAuthSettings(ctx context.Context, settings AuthSettings) (AuthSettings, error)
 }
 
 // Store is a Querier that can also run transactions.
@@ -165,7 +186,13 @@ type LocaleValidator interface {
 var (
 	errAccountSuspended = apperr.Unauthorized("account_suspended",
 		"this account is suspended; contact an administrator")
-	errLoginDisabled          = apperr.Unauthorized("login_disabled", "this account cannot sign in")
+	errLoginDisabled    = apperr.Unauthorized("login_disabled", "this account cannot sign in")
+	errEmailNotVerified = apperr.Forbidden("email_not_verified",
+		"verify your email address before you sign in")
+	errAccountPendingApproval = apperr.Forbidden("account_pending_approval",
+		"an administrator has not approved this account yet")
+	errAccountRejected = apperr.Forbidden("account_rejected",
+		"an administrator did not approve this account")
 	errPasswordChangeRequired = apperr.Forbidden("password_change_required",
 		"change your password before you continue")
 )
@@ -177,9 +204,28 @@ func signInRefusal(user User) error {
 		return errLoginDisabled
 	case user.Suspended:
 		return errAccountSuspended
+	// Before the email: verifying it would not help.
+	case user.ApprovalStatus == ApprovalRejected:
+		return errAccountRejected
+	case !user.EmailVerified():
+		return errEmailNotVerified
+	// Whatever else is stored counts as not approved.
+	case user.ApprovalStatus != ApprovalApproved:
+		return errAccountPendingApproval
 	default:
 		return nil
 	}
+}
+
+// sessionRefusal is why user may not keep a session, or nil: the refusal of a
+// sign-in, but always as ErrUnauthorized, which ends the session of the client.
+func sessionRefusal(user User) error {
+	refusal := signInRefusal(user)
+	var denied *apperr.DeniedError
+	if errors.As(refusal, &denied) {
+		return apperr.Unauthorized(denied.Code, denied.Message)
+	}
+	return refusal
 }
 
 // Service holds the IAM business rules and permission checks.
@@ -199,6 +245,8 @@ type Service struct {
 	logger        *slog.Logger
 	now           func() time.Time
 	hashPassword  PasswordHasher
+	// mail is not set in operator tools, which send no email.
+	mail Mail
 	// decoyHash is verified for unknown logins, so that response times do not
 	// reveal which accounts exist.
 	decoyHash string
@@ -370,7 +418,7 @@ func (s *Service) Refresh(ctx context.Context, raw string, client ClientInfo) (S
 
 		// First: suspending a user revokes their tokens, which must then not
 		// look like a stolen token being reused.
-		if refusal := signInRefusal(user); refusal != nil {
+		if refusal := sessionRefusal(user); refusal != nil {
 			rejection = refusal
 			return q.RevokeTokenFamily(ctx, token.FamilyID)
 		}
