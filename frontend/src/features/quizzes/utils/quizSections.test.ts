@@ -109,13 +109,16 @@ describe('quiz sub-test helpers', () => {
   })
 
   it('groups the navigator by sub-test and counts the answered questions', () => {
-    const groups = groupNavigatorItems([
-      mark('twk', 'answered'),
-      mark('twk', 'unanswered'),
-      mark('tiu', 'unsynced'),
-      mark('tiu', 'rejected'),
-      mark(null, 'unanswered'),
-    ])
+    const groups = groupNavigatorItems(
+      [
+        mark('twk', 'answered'),
+        mark('twk', 'unanswered'),
+        mark('tiu', 'unsynced'),
+        mark('tiu', 'rejected'),
+        mark(null, 'unanswered'),
+      ],
+      false,
+    )
     assert.deepEqual(
       groups.map((group) => ({
         title: group.title,
@@ -130,12 +133,42 @@ describe('quiz sub-test helpers', () => {
     )
   })
 
-  it('keeps one untitled navigator group without sub-tests', () => {
-    const groups = groupNavigatorItems([mark(null, 'answered'), mark(null, 'unanswered')])
+  it('numbers a mixed exam in one flat group, whatever its sub-tests', () => {
+    const items = [
+      mark('b', 'answered'),
+      mark('a', 'unanswered'),
+      mark(null, 'unsynced'),
+      mark('b', 'rejected'),
+      mark('a', 'unanswered'),
+    ]
+    const groups = groupNavigatorItems(items, true)
     assert.equal(groups.length, 1)
     assert.equal(groups[0]?.sectionId, null)
     assert.equal(groups[0]?.title, null)
-    assert.deepEqual(groupNavigatorItems([]), [])
+    assert.equal(groups[0]?.answered, 3)
+    assert.deepEqual(
+      groups[0]?.items.map(({ item, index }) => ({ item, index })),
+      items.map((item, index) => ({ item, index })),
+    )
+    // The same questions apart start a group at every change of sub-test.
+    assert.deepEqual(
+      groupNavigatorItems(items, false).map((group) => group.title),
+      ['B', 'A', null, 'B', 'A'],
+    )
+    assert.deepEqual(groupNavigatorItems([], true), [])
+  })
+
+  it('numbers a mixed exam alike when the server left the sub-tests out', () => {
+    const hidden = [mark(null, 'answered'), mark(null, 'unanswered')]
+    assert.deepEqual(groupNavigatorItems(hidden, true), groupNavigatorItems(hidden, false))
+  })
+
+  it('keeps one untitled navigator group without sub-tests', () => {
+    const groups = groupNavigatorItems([mark(null, 'answered'), mark(null, 'unanswered')], false)
+    assert.equal(groups.length, 1)
+    assert.equal(groups[0]?.sectionId, null)
+    assert.equal(groups[0]?.title, null)
+    assert.deepEqual(groupNavigatorItems([], false), [])
   })
 
   it('maps a pass status to its label and tone', () => {

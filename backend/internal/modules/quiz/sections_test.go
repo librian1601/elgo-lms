@@ -3,6 +3,7 @@ package quiz
 import (
 	"bytes"
 	"encoding/csv"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -146,6 +147,131 @@ func TestBuildSlotsShufflesWithinSections(t *testing.T) {
 				t.Errorf("pages = %v", got)
 			}
 		})
+	}
+}
+
+// mixedList is a quiz with three sub-tests, the second of which shuffles, and
+// two slots outside of any, on three pages.
+func mixedList() (listed []QuizQuestion, byID map[uuid.UUID]Question, sections []Section) {
+	sections = []Section{sectionOf("A", 0, nil, nil, false), sectionOf("B", 1, ref(50.0), ref(30.0), true), sectionOf("C", 2, nil, nil, false)}
+	byID = map[uuid.UUID]Question{}
+	add := func(section *uuid.UUID, page int32, points float64) {
+		id := uuid.New()
+		byID[id] = Question{ID: id, Kind: KindEssay}
+		listed = append(listed, QuizQuestion{QuestionID: id, Points: points, PageNumber: page, SectionID: section})
+	}
+	for i := range sections {
+		for range 20 {
+			add(&sections[i].ID, int32(1+i/2), float64(i+1)) // #nosec G115 -- three sub-tests
+		}
+	}
+	add(nil, 3, 2)
+	add(nil, 3, 2)
+	return listed, byID, sections
+}
+
+func TestBuildSlotsMixesSections(t *testing.T) {
+	t.Parallel()
+	listed, byID, sections := mixedList()
+	inOrder := func(from, to int) []int {
+		places := make([]int, 0, to-from)
+		for i := from; i < to; i++ {
+			places = append(places, i)
+		}
+		return places
+	}
+	backwards := func(places []int) []int {
+		slices.Reverse(places)
+		return places
+	}
+	for _, tt := range []struct {
+		name     string
+		settings Settings
+		sections []Section
+		want     []int
+	}{
+		{
+			name: "shuffled across the sub-tests", settings: Settings{MixSections: true, ShuffleQuestions: true}, sections: sections,
+			want: backwards(inOrder(0, 62)),
+		},
+		{
+			name: "not shuffled: in the order of the sub-tests, but for the one that shuffles itself", settings: Settings{MixSections: true}, sections: sections,
+			want: slices.Concat(inOrder(0, 20), backwards(inOrder(20, 40)), inOrder(40, 62)),
+		},
+		{
+			name: "apart: shuffled within each sub-test", settings: Settings{ShuffleQuestions: true}, sections: sections,
+			want: slices.Concat(backwards(inOrder(0, 20)), backwards(inOrder(20, 40)), backwards(inOrder(40, 60)), backwards(inOrder(60, 62))),
+		},
+		{
+			name: "without sub-tests: shuffled within each page", settings: Settings{MixSections: true, ShuffleQuestions: true},
+			want: slices.Concat(backwards(inOrder(0, 40)), backwards(inOrder(40, 60)), backwards(inOrder(60, 62))),
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			slots, err := buildSlots(listed, byID, tt.settings, tt.sections, reverse)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := make([]int, len(slots))
+			for i, slot := range slots {
+				got[i] = slices.IndexFunc(listed, func(q QuizQuestion) bool { return q.QuestionID == slot.QuestionID })
+				// The sub-test and points go with the question, the page with the place.
+				if from := listed[got[i]]; slot.SectionID != from.SectionID || slot.Points != from.Points || slot.PageNumber != listed[i].PageNumber {
+					t.Errorf("slot %d = %+v, want the sub-test and points of %+v on page %d", i, slot, from, listed[i].PageNumber)
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("order = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// The real shuffle mixes the sub-tests every time and loses no question, and an
+// attempt scores the same whether they are mixed or apart.
+func TestMixedSectionsKeepTheirScores(t *testing.T) {
+	t.Parallel()
+	listed, byID, sections := mixedList()
+	awarded := map[uuid.UUID]float64{}
+	for i, entry := range listed {
+		if i%3 != 0 {
+			awarded[entry.QuestionID] = entry.Points
+		}
+	}
+	score := func(slots []Slot) (float64, float64, []SectionScore) {
+		snapshot := snapshotSections(sections, slots)
+		maxScore := attemptMaxScore(snapshot, slots, 100)
+		total, scores := scoreAttempt(Attempt{Sections: snapshot, Slots: slots, MaxScore: maxScore}, awarded)
+		return total, maxScore, scores
+	}
+	apart, err := buildSlots(listed, byID, Settings{ShuffleQuestions: true}, sections, cryptoShuffle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantTotal, wantMax, wantScores := score(apart)
+
+	for range 50 {
+		slots, buildErr := buildSlots(listed, byID, Settings{MixSections: true, ShuffleQuestions: true}, sections, cryptoShuffle)
+		if buildErr != nil {
+			t.Fatal(buildErr)
+		}
+		seen, switches := map[uuid.UUID]bool{}, 0
+		for i, slot := range slots {
+			seen[slot.QuestionID] = true
+			if i > 0 && slot.SectionID != slots[i-1].SectionID {
+				switches++
+			}
+		}
+		if len(slots) != len(listed) || len(seen) != len(listed) {
+			t.Fatalf("%d slots with %d questions, want %d", len(slots), len(seen), len(listed))
+		}
+		if switches <= len(sections) {
+			t.Errorf("%d switches between sub-tests: they are still apart", switches)
+		}
+		if total, maxScore, scores := score(slots); total != wantTotal || maxScore != wantMax || !reflect.DeepEqual(scores, wantScores) {
+			t.Fatalf("mixed = %v of %v, %+v; want %v of %v, %+v", total, maxScore, scores, wantTotal, wantMax, wantScores)
+		}
 	}
 }
 

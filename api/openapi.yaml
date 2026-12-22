@@ -13608,6 +13608,7 @@ components:
         - exam_mode
         - shuffle_questions
         - shuffle_options
+        - mix_sections
         - show_results_mode
         - max_score
         - question_count
@@ -13657,10 +13658,18 @@ components:
           type: boolean
           description: >-
             Shuffled questions stay on their page. In a quiz with sub-tests
-            they stay in their sub-test instead, and the pages keep their
-            sizes.
+            they stay in their sub-test instead, or move across all of them
+            with `mix_sections`, and the pages keep their sizes.
         shuffle_options:
           type: boolean
+        mix_sections:
+          type: boolean
+          default: false
+          description: >-
+            Whether attempts show the sub-tests as one list, without their
+            names. The questions keep the order of the sub-tests unless
+            `shuffle_questions` mixes them. Scores, maximums and passing
+            scores stay per sub-test. Has no effect without sub-tests.
         show_results_mode:
           $ref: "#/components/schemas/ShowResultsMode"
         max_score:
@@ -13957,6 +13966,10 @@ components:
         shuffle_options:
           type: boolean
           default: false
+        mix_sections:
+          type: boolean
+          default: false
+          description: Shows the sub-tests of the quiz as one list during attempts.
         show_results_mode:
           $ref: "#/components/schemas/ShowResultsMode"
         max_score:
@@ -14009,6 +14022,9 @@ components:
           type: boolean
         shuffle_options:
           type: boolean
+        mix_sections:
+          type: boolean
+          description: Attempts already started keep the mode they started with.
         show_results_mode:
           $ref: "#/components/schemas/ShowResultsMode"
         max_score:
@@ -14206,6 +14222,8 @@ components:
           description: >-
             The sub-tests as they were when the attempt started, in order;
             empty without sub-tests. Sub-tests without questions are left out.
+            Also empty for participants of an attempt that mixes its sub-tests,
+            until the results are visible.
           items:
             $ref: "#/components/schemas/AttemptSection"
         section_scores:
@@ -14330,10 +14348,15 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: The sub-test of the question in this attempt; null for none.
+          description: >-
+            The sub-test of the question in this attempt; null for none. Absent
+            for participants of an attempt with `mix_sections`, until the
+            results are visible.
         section_title:
           type: string
-          description: The title of that sub-test when the attempt started.
+          description: >-
+            The title of that sub-test when the attempt started. Absent
+            without a `section_id`.
 
     AnswerPayload:
       type: object
@@ -14399,6 +14422,7 @@ components:
             - server_time
             - results_visible
             - exam_mode
+            - mix_sections
             - questions
             - responses
           properties:
@@ -14407,6 +14431,12 @@ components:
               format: date-time
             exam_mode:
               $ref: "#/components/schemas/ExamMode"
+            mix_sections:
+              type: boolean
+              default: false
+              description: >-
+                Whether the exam shows the sub-tests as one list: the
+                `mix_sections` of the quiz when the attempt started.
             remaining_ms:
               type: integer
               format: int64

@@ -575,6 +575,7 @@ type Quiz struct {
 	UpdatedAt        time.Time  `json:"updated_at"`
 	GradingMethod    string     `json:"grading_method"`
 	ExamMode         string     `json:"exam_mode"`
+	MixSections      bool       `json:"mix_sections"`
 }
 
 type QuizAttempt struct {
@@ -596,6 +597,7 @@ type QuizAttempt struct {
 	IsPreview       bool       `json:"is_preview"`
 	SectionSnapshot []byte     `json:"section_snapshot"`
 	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
 }
 
 type QuizProctorAction struct {

@@ -339,6 +339,7 @@ func (h *Handler) CreateQuiz(ctx context.Context, request generated.CreateQuizRe
 		ExamMode:         (*string)(body.ExamMode),
 		ShuffleQuestions: valueOr(body.ShuffleQuestions, false),
 		ShuffleOptions:   valueOr(body.ShuffleOptions, false),
+		MixSections:      valueOr(body.MixSections, false),
 		ShowResultsMode:  (*string)(body.ShowResultsMode), MaxScore: body.MaxScore,
 	})
 	if err != nil {
@@ -398,7 +399,7 @@ func (h *Handler) UpdateQuiz(ctx context.Context, request generated.UpdateQuizRe
 		MaxAttempts: maxAttempts, GradingMethod: (*string)(body.GradingMethod),
 		ExamMode:         (*string)(body.ExamMode),
 		ShuffleQuestions: body.ShuffleQuestions, ShuffleOptions: body.ShuffleOptions,
-		ShowResultsMode: (*string)(body.ShowResultsMode), MaxScore: body.MaxScore,
+		MixSections: body.MixSections, ShowResultsMode: (*string)(body.ShowResultsMode), MaxScore: body.MaxScore,
 	})
 	if err != nil {
 		return nil, err
@@ -881,6 +882,7 @@ func quizResponse(detail QuizDetail) generated.QuizDetail {
 		MaxAttempts: int(settings.MaxAttempts), GradingMethod: generated.QuizGradingMethod(settings.GradingMethod),
 		ExamMode:         generated.ExamMode(settings.ExamMode),
 		ShuffleQuestions: settings.ShuffleQuestions, ShuffleOptions: settings.ShuffleOptions,
+		MixSections:     settings.MixSections,
 		ShowResultsMode: generated.ShowResultsMode(settings.ShowResultsMode),
 		MaxScore:        settings.MaxScore, QuestionCount: detail.QuestionCount, TotalPoints: detail.TotalPoints,
 		CreatedAt: activity.CreatedAt, UpdatedAt: latest(activity.UpdatedAt, settings.UpdatedAt),
@@ -1040,9 +1042,10 @@ func attemptResponse(view AttemptView) generated.Attempt {
 		MaxScore: attempt.MaxScore, GradedAt: attempt.GradedAt,
 		SubmitReason: reasonResponse(attempt.SubmitReason), User: participantResponse(view.User),
 		ServerTime: view.ServerTime, RemainingMs: view.RemainingMS, ResultsVisible: view.ResultsVisible,
-		ExamMode:  generated.ExamMode(view.ExamMode),
-		IsPreview: &attempt.IsPreview,
-		Sections:  attemptSectionsResponse(attempt), SectionScores: sectionScoresResponse(attempt.SectionScores),
+		ExamMode:    generated.ExamMode(view.ExamMode),
+		MixSections: attempt.MixSections,
+		IsPreview:   &attempt.IsPreview,
+		Sections:    attemptSectionsResponse(attempt), SectionScores: sectionScoresResponse(attempt.SectionScores),
 		Passed:    nullableOf(passedAll(attempt.SectionScores)),
 		Questions: make([]generated.AttemptQuestion, len(view.Questions)),
 		Responses: make([]generated.AttemptResponse, len(view.Responses)),
@@ -1052,7 +1055,10 @@ func attemptResponse(view AttemptView) generated.Attempt {
 			QuestionId: question.QuestionID, Kind: generated.QuestionKind(question.Kind),
 			Prompt: question.Prompt, Points: question.Points, Options: attemptOptionsResponse(question.Options),
 			Guidance: question.Guidance, PageNumber: intOf(&question.PageNumber),
-			SectionId: nullableOf(question.SectionID), SectionTitle: optionalString(question.SectionTitle),
+		}
+		// Left out altogether when hidden: null says that there is none.
+		if !view.hidesSections() {
+			converted.SectionId, converted.SectionTitle = nullableOf(question.SectionID), optionalString(question.SectionTitle)
 		}
 		if question.AnswerKey != nil {
 			key := payloadResponse(*question.AnswerKey)

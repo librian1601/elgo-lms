@@ -101,16 +101,18 @@ export interface NavigatorGroup<T> {
 
 /**
  * The numbers of the exam navigator under their sub-tests, in the order of the
- * exam. A quiz without sub-tests gives a single group without a title.
+ * exam. A quiz without sub-tests, or an attempt that mixes them (`mixed`),
+ * gives a single group without a title.
  */
 export function groupNavigatorItems<
   T extends { readonly sectionId: string | null; readonly sectionTitle: string | null; readonly mark: string },
->(items: readonly T[]): readonly NavigatorGroup<T>[] {
+>(items: readonly T[], mixed: boolean): readonly NavigatorGroup<T>[] {
   const groups: { sectionId: string | null; title: string | null; items: Indexed<T>[]; answered: number }[] = []
   items.forEach((item, index) => {
+    const sectionId = mixed ? null : item.sectionId
     let group = groups.at(-1)
-    if (group === undefined || group.sectionId !== item.sectionId) {
-      group = { sectionId: item.sectionId, title: item.sectionTitle, items: [], answered: 0 }
+    if (group === undefined || group.sectionId !== sectionId) {
+      group = { sectionId, title: mixed ? null : item.sectionTitle, items: [], answered: 0 }
       groups.push(group)
     }
     group.items.push({ item, index })

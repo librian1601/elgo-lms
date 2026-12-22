@@ -123,8 +123,11 @@ interface QuestionCardProps {
   readonly flagged: boolean
   /** Shows the "ragu-ragu" toggle in the card, for pages of several questions. */
   readonly flagInCard: boolean
-  /** Off below a question of the same sub-test, which names it already. */
-  readonly showSection?: boolean
+  /**
+   * Off in an exam that mixes its sub-tests, and below a question of the same
+   * sub-test, which names it already.
+   */
+  readonly showSection: boolean
   readonly headingRef?: (node: HTMLHeadingElement | null) => void
 }
 
@@ -138,7 +141,7 @@ function QuestionCard({
   locked,
   flagged,
   flagInCard,
-  showSection = true,
+  showSection,
   headingRef,
 }: QuestionCardProps) {
   const { t, locale, formatNumber } = useI18n()
@@ -228,6 +231,9 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
   const [confirming, setConfirming] = useState(false)
   const questions = attempt.questions
   const total = questions.length
+  // One list without the names of the sub-tests, which a grader's preview
+  // still receives.
+  const mixed = attempt.mix_sections
 
   const requested = Number(params.get(QUESTION_PARAM) ?? '1')
   const activeIndex =
@@ -408,6 +414,7 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
         >
           <QuestionNavigator
             layout="strip"
+            mixed={mixed}
             items={items}
             activeIndex={activeIndex}
             onSelect={goTo}
@@ -496,7 +503,7 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
                   locked={locked}
                   flagged={state.flagged.has(item.question_id)}
                   flagInCard
-                  showSection={onPage[at - 1]?.item.section_id !== item.section_id}
+                  showSection={!mixed && onPage[at - 1]?.item.section_id !== item.section_id}
                   headingRef={(node) => {
                     if (node === null) {
                       headings.current.delete(index)
@@ -538,6 +545,7 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
                   locked={locked}
                   flagged={state.flagged.has(question.question_id)}
                   flagInCard={false}
+                  showSection={!mixed}
                   headingRef={(node) => {
                     headingRef.current = node
                   }}
@@ -601,6 +609,7 @@ function ActiveExam({ session, state, attempt, title, instructions, backTo }: Ac
             <nav aria-label={t('exam.navQuestionsAria')}>
               <QuestionNavigator
                 layout="grid"
+                mixed={mixed}
                 items={items}
                 activeIndex={activeIndex}
                 onSelect={goTo}

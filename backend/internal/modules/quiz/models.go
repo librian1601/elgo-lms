@@ -319,9 +319,12 @@ type Settings struct {
 	ExamMode         string
 	ShuffleQuestions bool
 	ShuffleOptions   bool
-	ShowResultsMode  string
-	MaxScore         float64
-	UpdatedAt        time.Time
+	// MixSections shows the sub-tests as one list during attempts, and lets
+	// ShuffleQuestions move questions across them. Scoring ignores it.
+	MixSections     bool
+	ShowResultsMode string
+	MaxScore        float64
+	UpdatedAt       time.Time
 }
 
 // Quiz is an activity with its settings.
@@ -445,6 +448,7 @@ type NewQuiz struct {
 	ExamMode         *string
 	ShuffleQuestions bool
 	ShuffleOptions   bool
+	MixSections      bool
 	ShowResultsMode  *string
 	MaxScore         *float64
 }
@@ -468,6 +472,7 @@ type QuizChanges struct {
 	ExamMode         *string
 	ShuffleQuestions *bool
 	ShuffleOptions   *bool
+	MixSections      *bool
 	ShowResultsMode  *string
 	MaxScore         *float64
 }
@@ -546,6 +551,8 @@ type Attempt struct {
 	Slots       []Slot
 	// Sections are the sub-tests that Slots belong to, in order.
 	Sections []AttemptSection
+	// MixSections is the setting of the quiz when the attempt started.
+	MixSections bool
 	// SectionScores are set with Score when there are Sections, and add up to
 	// it.
 	SectionScores []SectionScore
@@ -651,6 +658,12 @@ type AttemptView struct {
 	Questions []AttemptQuestion
 	// Responses carry no grades unless ResultsVisible.
 	Responses []Response
+}
+
+// hidesSections reports whether the reader may not know yet which sub-test a
+// question is of: the attempt mixes them, and its results are not visible.
+func (v AttemptView) hidesSections() bool {
+	return v.Attempt.MixSections && !v.ResultsVisible
 }
 
 // AttemptSummary is an attempt in a listing.
