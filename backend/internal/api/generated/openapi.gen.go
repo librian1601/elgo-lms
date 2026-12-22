@@ -79,6 +79,27 @@ func (e ActivityModuleCategory) Valid() bool {
 	}
 }
 
+// Defines values for ApprovalStatus.
+const (
+	Approved ApprovalStatus = "approved"
+	Pending  ApprovalStatus = "pending"
+	Rejected ApprovalStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalStatus enum.
+func (e ApprovalStatus) Valid() bool {
+	switch e {
+	case Approved:
+		return true
+	case Pending:
+		return true
+	case Rejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AttemptStatus.
 const (
 	AttemptAutoSubmitted AttemptStatus = "auto_submitted"
@@ -132,6 +153,7 @@ func (e AttendanceStatus) Valid() bool {
 
 // Defines values for AuthMethod.
 const (
+	Email   AuthMethod = "email"
 	Manual  AuthMethod = "manual"
 	Nologin AuthMethod = "nologin"
 )
@@ -139,6 +161,8 @@ const (
 // Valid indicates whether the value is a known member of the AuthMethod enum.
 func (e AuthMethod) Valid() bool {
 	switch e {
+	case Email:
+		return true
 	case Manual:
 		return true
 	case Nologin:
@@ -1045,6 +1069,42 @@ func (e QuizSlotType) Valid() bool {
 	}
 }
 
+// Defines values for RegisterResponseStatus.
+const (
+	VerificationRequired RegisterResponseStatus = "verification_required"
+)
+
+// Valid indicates whether the value is a known member of the RegisterResponseStatus enum.
+func (e RegisterResponseStatus) Valid() bool {
+	switch e {
+	case VerificationRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RegistrationMode.
+const (
+	Approval RegistrationMode = "approval"
+	Closed   RegistrationMode = "closed"
+	Open     RegistrationMode = "open"
+)
+
+// Valid indicates whether the value is a known member of the RegistrationMode enum.
+func (e RegistrationMode) Valid() bool {
+	switch e {
+	case Approval:
+		return true
+	case Closed:
+		return true
+	case Open:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResourceType.
 const (
 	ResourceTypeFile ResourceType = "file"
@@ -1078,6 +1138,75 @@ func (e ShowResultsMode) Valid() bool {
 	case ShowResultsImmediately:
 		return true
 	case ShowResultsNever:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SmtpEncryption.
+const (
+	None     SmtpEncryption = "none"
+	Starttls SmtpEncryption = "starttls"
+	Tls      SmtpEncryption = "tls"
+)
+
+// Valid indicates whether the value is a known member of the SmtpEncryption enum.
+func (e SmtpEncryption) Valid() bool {
+	switch e {
+	case None:
+		return true
+	case Starttls:
+		return true
+	case Tls:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SmtpFailure.
+const (
+	AuthFailed          SmtpFailure = "auth_failed"
+	ConnectionFailed    SmtpFailure = "connection_failed"
+	HostNotFound        SmtpFailure = "host_not_found"
+	InsecureAuth        SmtpFailure = "insecure_auth"
+	InvalidMessage      SmtpFailure = "invalid_message"
+	MessageRejected     SmtpFailure = "message_rejected"
+	PasswordUnreadable  SmtpFailure = "password_unreadable"
+	RecipientRejected   SmtpFailure = "recipient_rejected"
+	SenderRejected      SmtpFailure = "sender_rejected"
+	StarttlsUnsupported SmtpFailure = "starttls_unsupported"
+	Timeout             SmtpFailure = "timeout"
+	TlsFailed           SmtpFailure = "tls_failed"
+)
+
+// Valid indicates whether the value is a known member of the SmtpFailure enum.
+func (e SmtpFailure) Valid() bool {
+	switch e {
+	case AuthFailed:
+		return true
+	case ConnectionFailed:
+		return true
+	case HostNotFound:
+		return true
+	case InsecureAuth:
+		return true
+	case InvalidMessage:
+		return true
+	case MessageRejected:
+		return true
+	case PasswordUnreadable:
+		return true
+	case RecipientRejected:
+		return true
+	case SenderRejected:
+		return true
+	case StarttlsUnsupported:
+		return true
+	case Timeout:
+		return true
+	case TlsFailed:
 		return true
 	default:
 		return false
@@ -1507,6 +1636,15 @@ type AnswerPayload struct {
 	Value     *bool     `json:"value,omitempty"`
 }
 
+// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
+type ApprovalStatus string
+
+// ApproveUserRequest defines model for ApproveUserRequest.
+type ApproveUserRequest struct {
+	// VerifyEmail Also mark the email as verified, on the administrator's word.
+	VerifyEmail *bool `json:"verify_email,omitempty"`
+}
+
 // AssignRoleRequest defines model for AssignRoleRequest.
 type AssignRoleRequest struct {
 	// ContextId Required unless context_type is system (the default).
@@ -1862,8 +2000,32 @@ type AttendanceSummary struct {
 	TotalSessions int                        `json:"total_sessions"`
 }
 
-// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+// AuthConfig defines model for AuthConfig.
+type AuthConfig struct {
+	// AllowedEmailDomains The email domains that may register; empty allows all.
+	AllowedEmailDomains []string `json:"allowed_email_domains"`
+
+	// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
+	RegistrationMode RegistrationMode `json:"registration_mode"`
+
+	// SmtpConfigured Whether the server can send email; without it nobody can register.
+	SmtpConfigured bool `json:"smtp_configured"`
+}
+
+// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
 type AuthMethod string
+
+// AuthSettings defines model for AuthSettings.
+type AuthSettings struct {
+	AllowedEmailDomains []string `json:"allowed_email_domains"`
+
+	// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
+	RegistrationMode RegistrationMode `json:"registration_mode"`
+
+	// SmtpConfigured Read-only; see `SmtpSettings.configured`.
+	SmtpConfigured bool      `json:"smtp_configured"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
 
 // AutoAssignCourseGroupsRequest defines model for AutoAssignCourseGroupsRequest.
 type AutoAssignCourseGroupsRequest struct {
@@ -2810,7 +2972,7 @@ type CreateUserRequest struct {
 	Address       *string `json:"address,omitempty"`
 	AlternateName *string `json:"alternate_name,omitempty"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
 	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
 	AvatarDescription *string     `json:"avatar_description,omitempty"`
 	City              *string     `json:"city,omitempty"`
@@ -2839,7 +3001,7 @@ type CreateUserRequest struct {
 	MiddleName       *string   `json:"middle_name,omitempty"`
 	MobilePhone      *string   `json:"mobile_phone,omitempty"`
 
-	// NotifyUser Email the new password to the user. Email delivery is not configured yet, so nothing is sent; see `email_notified`.
+	// NotifyUser Email the new password to the user. Not supported yet, so nothing is sent; see `email_notified`.
 	NotifyUser *bool `json:"notify_user,omitempty"`
 
 	// Password Required unless `generate_password` is set or `auth_method` is nologin.
@@ -2860,7 +3022,10 @@ type CreateUserRequest struct {
 
 // CreateUserResponse defines model for CreateUserResponse.
 type CreateUserResponse struct {
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
+	ApprovalStatus ApprovalStatus `json:"approval_status"`
+
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -2873,6 +3038,9 @@ type CreateUserResponse struct {
 
 	// EmailNotified Whether the user was emailed; always false for now.
 	EmailNotified bool `json:"email_notified"`
+
+	// EmailVerified The address was confirmed, or an administrator vouches for it.
+	EmailVerified bool `json:"email_verified"`
 
 	// EmailVisibility Who may see the account's email address.
 	EmailVisibility EmailVisibility `json:"email_visibility"`
@@ -2889,13 +3057,16 @@ type CreateUserResponse struct {
 	Id                openapi_types.UUID `json:"id"`
 
 	// IsActive Read-only; the opposite of `suspended`.
-	IsActive  bool             `json:"is_active"`
-	LastName  string           `json:"last_name"`
-	Profile   UserProfile      `json:"profile"`
-	Roles     []RoleAssignment `json:"roles"`
-	Suspended bool             `json:"suspended"`
-	UpdatedAt time.Time        `json:"updated_at"`
-	Username  string           `json:"username"`
+	IsActive bool        `json:"is_active"`
+	LastName string      `json:"last_name"`
+	Profile  UserProfile `json:"profile"`
+
+	// RejectionReason Why the registration was rejected, if a reason was given.
+	RejectionReason *string          `json:"rejection_reason,omitempty"`
+	Roles           []RoleAssignment `json:"roles"`
+	Suspended       bool             `json:"suspended"`
+	UpdatedAt       time.Time        `json:"updated_at"`
+	Username        string           `json:"username"`
 }
 
 // DependencyStatus Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
@@ -3276,7 +3447,10 @@ type LoginRequest struct {
 
 // MeResponse defines model for MeResponse.
 type MeResponse struct {
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
+	ApprovalStatus ApprovalStatus `json:"approval_status"`
+
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -3289,6 +3463,9 @@ type MeResponse struct {
 	Capabilities []string  `json:"capabilities"`
 	CreatedAt    time.Time `json:"created_at"`
 	Email        string    `json:"email"`
+
+	// EmailVerified The address was confirmed, or an administrator vouches for it.
+	EmailVerified bool `json:"email_verified"`
 
 	// EmailVisibility Who may see the account's email address.
 	EmailVisibility EmailVisibility `json:"email_visibility"`
@@ -3306,11 +3483,14 @@ type MeResponse struct {
 	LastName string `json:"last_name"`
 
 	// PreferredLanguage Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
-	PreferredLanguage *SiteLocale      `json:"preferred_language,omitempty"`
-	Roles             []RoleAssignment `json:"roles"`
-	Suspended         bool             `json:"suspended"`
-	UpdatedAt         time.Time        `json:"updated_at"`
-	Username          string           `json:"username"`
+	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
+
+	// RejectionReason Why the registration was rejected, if a reason was given.
+	RejectionReason *string          `json:"rejection_reason,omitempty"`
+	Roles           []RoleAssignment `json:"roles"`
+	Suspended       bool             `json:"suspended"`
+	UpdatedAt       time.Time        `json:"updated_at"`
+	Username        string           `json:"username"`
 }
 
 // MoveQuestionsRequest defines model for MoveQuestionsRequest.
@@ -3941,6 +4121,36 @@ type RealtimeTicket struct {
 	Ticket       string   `json:"ticket"`
 }
 
+// RegisterRequest defines model for RegisterRequest.
+type RegisterRequest struct {
+	Email     string `json:"email"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Password  string `json:"password"`
+
+	// Username Stored in lower case. Letters, digits, dot, underscore and hyphen.
+	Username string `json:"username"`
+}
+
+// RegisterResponse defines model for RegisterResponse.
+type RegisterResponse struct {
+	// RequiresApproval An administrator approves the account after its email is verified.
+	RequiresApproval bool                   `json:"requires_approval"`
+	Status           RegisterResponseStatus `json:"status"`
+}
+
+// RegisterResponseStatus defines model for RegisterResponse.Status.
+type RegisterResponseStatus string
+
+// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
+type RegistrationMode string
+
+// RejectUserRequest defines model for RejectUserRequest.
+type RejectUserRequest struct {
+	// Reason Shown to the user in the email.
+	Reason *string `json:"reason,omitempty"`
+}
+
 // RemoveCohortMembersResponse defines model for RemoveCohortMembersResponse.
 type RemoveCohortMembersResponse struct {
 	RemovedCount   int                  `json:"removed_count"`
@@ -3976,6 +4186,16 @@ type ReorderSectionsRequest struct {
 type RepaginateQuizRequest struct {
 	// QuestionsPerPage 0 puts every question on page 1.
 	QuestionsPerPage int `json:"questions_per_page"`
+}
+
+// ResendVerificationRequest defines model for ResendVerificationRequest.
+type ResendVerificationRequest struct {
+	Email string `json:"email"`
+}
+
+// ResendVerificationResponse defines model for ResendVerificationResponse.
+type ResendVerificationResponse struct {
+	Message string `json:"message"`
 }
 
 // ResourceType defines model for ResourceType.
@@ -4124,6 +4344,48 @@ type SkippedQuestion struct {
 
 	// Reason `question_in_use`: a quiz lists the question. `random_pool_shortage`: the random slots of a quiz need every question left in its category.
 	Reason QuestionSkipReason `json:"reason"`
+}
+
+// SmtpEncryption `starttls` upgrades a plain connection (usually port 587) and refuses a server that does not offer it, `tls` is encrypted from the start (usually port 465), and `none` is not encrypted, for a server on the same host.
+type SmtpEncryption string
+
+// SmtpFailure The step at which sending failed. `insecure_auth` means that signing in would send the password unencrypted to another host, and `password_unreadable` that the stored password was encrypted under another JWT_SECRET and has to be entered again.
+type SmtpFailure string
+
+// SmtpSettings defines model for SmtpSettings.
+type SmtpSettings struct {
+	// Configured Emails are being sent, as `smtp_configured` tells visitors.
+	Configured bool `json:"configured"`
+	Enabled    bool `json:"enabled"`
+
+	// Encryption `starttls` upgrades a plain connection (usually port 587) and refuses a server that does not offer it, `tls` is encrypted from the start (usually port 465), and `none` is not encrypted, for a server on the same host.
+	Encryption  SmtpEncryption `json:"encryption"`
+	FromAddress string         `json:"from_address"`
+	FromName    string         `json:"from_name"`
+
+	// HasPassword A password is stored. It cannot be read back.
+	HasPassword bool      `json:"has_password"`
+	Host        string    `json:"host"`
+	Port        int       `json:"port"`
+	UpdatedAt   time.Time `json:"updated_at"`
+
+	// Username Empty for a server that needs no sign-in.
+	Username string `json:"username"`
+}
+
+// SmtpTestRequest defines model for SmtpTestRequest.
+type SmtpTestRequest struct {
+	ToEmail string `json:"to_email"`
+}
+
+// SmtpTestResponse defines model for SmtpTestResponse.
+type SmtpTestResponse struct {
+	// Reason The step at which sending failed. `insecure_auth` means that signing in would send the password unencrypted to another host, and `password_unreadable` that the stored password was encrypted under another JWT_SECRET and has to be entered again.
+	Reason *SmtpFailure `json:"reason,omitempty"`
+
+	// ServerReply What the SMTP server answered, if it refused.
+	ServerReply *string `json:"server_reply,omitempty"`
+	Success     bool    `json:"success"`
 }
 
 // StudentGradeCategory defines model for StudentGradeCategory.
@@ -4472,6 +4734,15 @@ type UpdateAttendanceSessionRequest struct {
 	Title         *string                   `json:"title,omitempty"`
 }
 
+// UpdateAuthSettingsRequest defines model for UpdateAuthSettingsRequest.
+type UpdateAuthSettingsRequest struct {
+	// AllowedEmailDomains Domains such as example.org; empty allows all. Subdomains are not included.
+	AllowedEmailDomains []string `json:"allowed_email_domains"`
+
+	// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
+	RegistrationMode RegistrationMode `json:"registration_mode"`
+}
+
 // UpdateBookChapterRequest defines model for UpdateBookChapterRequest.
 type UpdateBookChapterRequest struct {
 	ContentHtml  *string `json:"content_html,omitempty"`
@@ -4713,6 +4984,26 @@ type UpdateSiteSettingsRequest struct {
 	DefaultLocale SiteLocale `json:"default_locale"`
 }
 
+// UpdateSmtpSettingsRequest defines model for UpdateSmtpSettingsRequest.
+type UpdateSmtpSettingsRequest struct {
+	// ClearPassword Remove the stored password. Cannot be combined with `password`.
+	ClearPassword *bool `json:"clear_password,omitempty"`
+	Enabled       bool  `json:"enabled"`
+
+	// Encryption `starttls` upgrades a plain connection (usually port 587) and refuses a server that does not offer it, `tls` is encrypted from the start (usually port 465), and `none` is not encrypted, for a server on the same host.
+	Encryption  SmtpEncryption `json:"encryption"`
+	FromAddress string         `json:"from_address"`
+	FromName    string         `json:"from_name"`
+
+	// Host Host name or IP address, without a scheme or port.
+	Host string `json:"host"`
+
+	// Password A new password. Empty or left out keeps the stored one.
+	Password *string `json:"password,omitempty"`
+	Port     int     `json:"port"`
+	Username string  `json:"username"`
+}
+
 // UpdateThemeRequest defines model for UpdateThemeRequest.
 type UpdateThemeRequest struct {
 	Dark ThemePalette `json:"dark"`
@@ -4738,7 +5029,7 @@ type UpdateUserRequest struct {
 	Address       *string `json:"address,omitempty"`
 	AlternateName *string `json:"alternate_name,omitempty"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
 	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
 	AvatarDescription *string     `json:"avatar_description,omitempty"`
 	City              *string     `json:"city,omitempty"`
@@ -4801,7 +5092,10 @@ type UpsertLanguagePackRequest struct {
 
 // User defines model for User.
 type User struct {
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
+	ApprovalStatus ApprovalStatus `json:"approval_status"`
+
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -4811,6 +5105,9 @@ type User struct {
 	AvatarUrl *string   `json:"avatar_url,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	Email     string    `json:"email"`
+
+	// EmailVerified The address was confirmed, or an administrator vouches for it.
+	EmailVerified bool `json:"email_verified"`
 
 	// EmailVisibility Who may see the account's email address.
 	EmailVisibility EmailVisibility `json:"email_visibility"`
@@ -4824,11 +5121,21 @@ type User struct {
 	Id       openapi_types.UUID `json:"id"`
 
 	// IsActive Read-only; the opposite of `suspended`.
-	IsActive  bool      `json:"is_active"`
-	LastName  string    `json:"last_name"`
-	Suspended bool      `json:"suspended"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Username  string    `json:"username"`
+	IsActive bool   `json:"is_active"`
+	LastName string `json:"last_name"`
+
+	// RejectionReason Why the registration was rejected, if a reason was given.
+	RejectionReason *string   `json:"rejection_reason,omitempty"`
+	Suspended       bool      `json:"suspended"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	Username        string    `json:"username"`
+}
+
+// UserApprovalResponse defines model for UserApprovalResponse.
+type UserApprovalResponse struct {
+	// EmailNotified Whether the SMTP server took the email to the user.
+	EmailNotified bool `json:"email_notified"`
+	User          User `json:"user"`
 }
 
 // UserCandidate defines model for UserCandidate.
@@ -4853,7 +5160,10 @@ type UserCandidateList struct {
 
 // UserDetail defines model for UserDetail.
 type UserDetail struct {
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never. Other methods (email self-registration, CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
+	ApprovalStatus ApprovalStatus `json:"approval_status"`
+
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -4863,6 +5173,9 @@ type UserDetail struct {
 	AvatarUrl *string   `json:"avatar_url,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	Email     string    `json:"email"`
+
+	// EmailVerified The address was confirmed, or an administrator vouches for it.
+	EmailVerified bool `json:"email_verified"`
 
 	// EmailVisibility Who may see the account's email address.
 	EmailVisibility EmailVisibility `json:"email_visibility"`
@@ -4876,13 +5189,16 @@ type UserDetail struct {
 	Id       openapi_types.UUID `json:"id"`
 
 	// IsActive Read-only; the opposite of `suspended`.
-	IsActive  bool             `json:"is_active"`
-	LastName  string           `json:"last_name"`
-	Profile   UserProfile      `json:"profile"`
-	Roles     []RoleAssignment `json:"roles"`
-	Suspended bool             `json:"suspended"`
-	UpdatedAt time.Time        `json:"updated_at"`
-	Username  string           `json:"username"`
+	IsActive bool        `json:"is_active"`
+	LastName string      `json:"last_name"`
+	Profile  UserProfile `json:"profile"`
+
+	// RejectionReason Why the registration was rejected, if a reason was given.
+	RejectionReason *string          `json:"rejection_reason,omitempty"`
+	Roles           []RoleAssignment `json:"roles"`
+	Suspended       bool             `json:"suspended"`
+	UpdatedAt       time.Time        `json:"updated_at"`
+	Username        string           `json:"username"`
 }
 
 // UserImportExecuteResponse defines model for UserImportExecuteResponse.
@@ -4974,7 +5290,10 @@ type UserList struct {
 	Items  []User `json:"items"`
 	Limit  int    `json:"limit"`
 	Offset int    `json:"offset"`
-	Total  int64  `json:"total"`
+
+	// PendingApprovalCount Registrations waiting for approval, whatever the search and filter are.
+	PendingApprovalCount int64 `json:"pending_approval_count"`
+	Total                int64 `json:"total"`
 }
 
 // UserProfile defines model for UserProfile.
@@ -5003,6 +5322,18 @@ type UserProfile struct {
 
 	// Timezone IANA time zone name, such as Asia/Jakarta, or UTC.
 	Timezone string `json:"timezone"`
+}
+
+// VerifyEmailRequest defines model for VerifyEmailRequest.
+type VerifyEmailRequest struct {
+	Token string `json:"token"`
+}
+
+// VerifyEmailResponse defines model for VerifyEmailResponse.
+type VerifyEmailResponse struct {
+	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
+	ApprovalStatus ApprovalStatus `json:"approval_status"`
+	Verified       bool           `json:"verified"`
 }
 
 // CategoryId defines model for CategoryId.
@@ -5040,6 +5371,9 @@ type Forbidden = ProblemDetail
 
 // NotFound defines model for NotFound.
 type NotFound = ProblemDetail
+
+// ServiceUnavailable defines model for ServiceUnavailable.
+type ServiceUnavailable = ProblemDetail
 
 // TooManyRequests defines model for TooManyRequests.
 type TooManyRequests = ProblemDetail
@@ -5339,6 +5673,9 @@ type ListUsersParams struct {
 
 	// Search Case-insensitive substring of email, username or full name.
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// ApprovalStatus Only accounts with this approval status.
+	ApprovalStatus *ApprovalStatus `form:"approval_status,omitempty" json:"approval_status,omitempty"`
 }
 
 // UploadAccountAvatarMultipartRequestBody defines body for UploadAccountAvatar for multipart/form-data ContentType.
@@ -5377,11 +5714,20 @@ type UploadFolderFilesMultipartRequestBody UploadFolderFilesMultipartBody
 // ReorderFolderFilesJSONRequestBody defines body for ReorderFolderFiles for application/json ContentType.
 type ReorderFolderFilesJSONRequestBody = ReorderFolderFilesRequest
 
+// UpdateAuthSettingsJSONRequestBody defines body for UpdateAuthSettings for application/json ContentType.
+type UpdateAuthSettingsJSONRequestBody = UpdateAuthSettingsRequest
+
 // UpdateLanguagePackJSONRequestBody defines body for UpdateLanguagePack for application/json ContentType.
 type UpdateLanguagePackJSONRequestBody = PatchLanguagePackRequest
 
 // UpsertLanguagePackJSONRequestBody defines body for UpsertLanguagePack for application/json ContentType.
 type UpsertLanguagePackJSONRequestBody = UpsertLanguagePackRequest
+
+// UpdateSmtpSettingsJSONRequestBody defines body for UpdateSmtpSettings for application/json ContentType.
+type UpdateSmtpSettingsJSONRequestBody = UpdateSmtpSettingsRequest
+
+// TestSmtpSettingsJSONRequestBody defines body for TestSmtpSettings for application/json ContentType.
+type TestSmtpSettingsJSONRequestBody = SmtpTestRequest
 
 // EmptyTrashJSONRequestBody defines body for EmptyTrash for application/json ContentType.
 type EmptyTrashJSONRequestBody = EmptyTrashRequest
@@ -5415,6 +5761,15 @@ type CreateAttendanceSessionJSONRequestBody = CreateAttendanceSessionRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
+
+// RegisterJSONRequestBody defines body for Register for application/json ContentType.
+type RegisterJSONRequestBody = RegisterRequest
+
+// ResendVerificationJSONRequestBody defines body for ResendVerification for application/json ContentType.
+type ResendVerificationJSONRequestBody = ResendVerificationRequest
+
+// VerifyEmailJSONRequestBody defines body for VerifyEmail for application/json ContentType.
+type VerifyEmailJSONRequestBody = VerifyEmailRequest
 
 // CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
 type CreateCategoryJSONRequestBody = CreateCategoryRequest
@@ -5632,8 +5987,14 @@ type PreviewUserImportMultipartRequestBody = UserImportUploadRequest
 // UpdateUserJSONRequestBody defines body for UpdateUser for application/json ContentType.
 type UpdateUserJSONRequestBody = UpdateUserRequest
 
+// ApproveUserJSONRequestBody defines body for ApproveUser for application/json ContentType.
+type ApproveUserJSONRequestBody = ApproveUserRequest
+
 // UploadUserAvatarMultipartRequestBody defines body for UploadUserAvatar for multipart/form-data ContentType.
 type UploadUserAvatarMultipartRequestBody = UploadAvatarRequest
+
+// RejectUserJSONRequestBody defines body for RejectUser for application/json ContentType.
+type RejectUserJSONRequestBody = RejectUserRequest
 
 // AssignRoleJSONRequestBody defines body for AssignRole for application/json ContentType.
 type AssignRoleJSONRequestBody = AssignRoleRequest
@@ -5715,6 +6076,12 @@ type ServerInterface interface {
 	// StarActivityModule Star an activity or resource module
 	// (PUT /api/v1/activity-modules/{moduleType}/star)
 	StarActivityModule(w http.ResponseWriter, r *http.Request, moduleType string)
+	// GetAuthSettings Read the registration settings
+	// (GET /api/v1/admin/auth-settings)
+	GetAuthSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateAuthSettings Change the registration settings
+	// (PUT /api/v1/admin/auth-settings)
+	UpdateAuthSettings(w http.ResponseWriter, r *http.Request)
 	// GetClusterStatus Live cluster topology and HA readiness
 	// (GET /api/v1/admin/cluster)
 	GetClusterStatus(w http.ResponseWriter, r *http.Request)
@@ -5733,6 +6100,15 @@ type ServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale)
+	// GetSmtpSettings Read the SMTP settings
+	// (GET /api/v1/admin/smtp)
+	GetSmtpSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateSmtpSettings Change the SMTP settings
+	// (PUT /api/v1/admin/smtp)
+	UpdateSmtpSettings(w http.ResponseWriter, r *http.Request)
+	// TestSmtpSettings Send a test email
+	// (POST /api/v1/admin/smtp/test)
+	TestSmtpSettings(w http.ResponseWriter, r *http.Request)
 	// StartStorageCleanup Start an orphan storage cleanup now
 	// (POST /api/v1/admin/storage/cleanup)
 	StartStorageCleanup(w http.ResponseWriter, r *http.Request)
@@ -5808,6 +6184,9 @@ type ServerInterface interface {
 	// GetAttendanceSummary Get attendance summary and percentages
 	// (GET /api/v1/attendance/{activityId}/summary)
 	GetAttendanceSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params GetAttendanceSummaryParams)
+	// GetAuthConfig How visitors may register and sign in
+	// (GET /api/v1/auth/config)
+	GetAuthConfig(w http.ResponseWriter, r *http.Request)
 	// Login Log in
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -5820,6 +6199,15 @@ type ServerInterface interface {
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams)
+	// Register Register an account
+	// (POST /api/v1/auth/register)
+	Register(w http.ResponseWriter, r *http.Request)
+	// ResendVerification Send another verification email
+	// (POST /api/v1/auth/resend-verification)
+	ResendVerification(w http.ResponseWriter, r *http.Request)
+	// VerifyEmail Verify the email address of a registration
+	// (POST /api/v1/auth/verify-email)
+	VerifyEmail(w http.ResponseWriter, r *http.Request)
 	// GetAvatar Fetch a user's picture
 	// (GET /api/v1/avatars/{filename})
 	GetAvatar(w http.ResponseWriter, r *http.Request, filename string)
@@ -6285,12 +6673,18 @@ type ServerInterface interface {
 	// UpdateUser Update a user
 	// (PATCH /api/v1/users/{id})
 	UpdateUser(w http.ResponseWriter, r *http.Request, id UserId)
+	// ApproveUser Approve a registration
+	// (POST /api/v1/users/{id}/approve)
+	ApproveUser(w http.ResponseWriter, r *http.Request, id UserId)
 	// DeleteUserAvatar Remove a user's picture
 	// (DELETE /api/v1/users/{id}/avatar)
 	DeleteUserAvatar(w http.ResponseWriter, r *http.Request, id UserId)
 	// UploadUserAvatar Upload a user's picture
 	// (POST /api/v1/users/{id}/avatar)
 	UploadUserAvatar(w http.ResponseWriter, r *http.Request, id UserId)
+	// RejectUser Reject a registration
+	// (POST /api/v1/users/{id}/reject)
+	RejectUser(w http.ResponseWriter, r *http.Request, id UserId)
 	// AssignRole Assign a role
 	// (POST /api/v1/users/{id}/roles)
 	AssignRole(w http.ResponseWriter, r *http.Request, id UserId)
@@ -6452,6 +6846,18 @@ func (_ Unimplemented) StarActivityModule(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetAuthSettings Read the registration settings
+// (GET /api/v1/admin/auth-settings)
+func (_ Unimplemented) GetAuthSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAuthSettings Change the registration settings
+// (PUT /api/v1/admin/auth-settings)
+func (_ Unimplemented) UpdateAuthSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetClusterStatus Live cluster topology and HA readiness
 // (GET /api/v1/admin/cluster)
 func (_ Unimplemented) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
@@ -6485,6 +6891,24 @@ func (_ Unimplemented) UpdateLanguagePack(w http.ResponseWriter, r *http.Request
 // UpsertLanguagePack Create, replace, or merge a custom language pack
 // (PUT /api/v1/admin/languages/{code})
 func (_ Unimplemented) UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSmtpSettings Read the SMTP settings
+// (GET /api/v1/admin/smtp)
+func (_ Unimplemented) GetSmtpSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateSmtpSettings Change the SMTP settings
+// (PUT /api/v1/admin/smtp)
+func (_ Unimplemented) UpdateSmtpSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestSmtpSettings Send a test email
+// (POST /api/v1/admin/smtp/test)
+func (_ Unimplemented) TestSmtpSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -6638,6 +7062,12 @@ func (_ Unimplemented) GetAttendanceSummary(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetAuthConfig How visitors may register and sign in
+// (GET /api/v1/auth/config)
+func (_ Unimplemented) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // Login Log in
 // (POST /api/v1/auth/login)
 func (_ Unimplemented) Login(w http.ResponseWriter, r *http.Request) {
@@ -6659,6 +7089,24 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 // RefreshSession Rotate the refresh token
 // (POST /api/v1/auth/refresh)
 func (_ Unimplemented) RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Register Register an account
+// (POST /api/v1/auth/register)
+func (_ Unimplemented) Register(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResendVerification Send another verification email
+// (POST /api/v1/auth/resend-verification)
+func (_ Unimplemented) ResendVerification(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyEmail Verify the email address of a registration
+// (POST /api/v1/auth/verify-email)
+func (_ Unimplemented) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7592,6 +8040,12 @@ func (_ Unimplemented) UpdateUser(w http.ResponseWriter, r *http.Request, id Use
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ApproveUser Approve a registration
+// (POST /api/v1/users/{id}/approve)
+func (_ Unimplemented) ApproveUser(w http.ResponseWriter, r *http.Request, id UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteUserAvatar Remove a user's picture
 // (DELETE /api/v1/users/{id}/avatar)
 func (_ Unimplemented) DeleteUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
@@ -7601,6 +8055,12 @@ func (_ Unimplemented) DeleteUserAvatar(w http.ResponseWriter, r *http.Request, 
 // UploadUserAvatar Upload a user's picture
 // (POST /api/v1/users/{id}/avatar)
 func (_ Unimplemented) UploadUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectUser Reject a registration
+// (POST /api/v1/users/{id}/reject)
+func (_ Unimplemented) RejectUser(w http.ResponseWriter, r *http.Request, id UserId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -8230,6 +8690,34 @@ func (siw *ServerInterfaceWrapper) StarActivityModule(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetAuthSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAuthSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAuthSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAuthSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetClusterStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -8399,6 +8887,48 @@ func (siw *ServerInterfaceWrapper) UpsertLanguagePack(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpsertLanguagePack(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSmtpSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetSmtpSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSmtpSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSmtpSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSmtpSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSmtpSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestSmtpSettings operation middleware
+func (siw *ServerInterfaceWrapper) TestSmtpSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestSmtpSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9186,6 +9716,20 @@ func (siw *ServerInterfaceWrapper) GetAttendanceSummary(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetAuthConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthConfig(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
 
@@ -9275,6 +9819,48 @@ func (siw *ServerInterfaceWrapper) RefreshSession(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RefreshSession(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Register operation middleware
+func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Register(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResendVerification operation middleware
+func (siw *ServerInterfaceWrapper) ResendVerification(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResendVerification(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmail operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmail(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14148,6 +14734,19 @@ func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// ------------- Optional query parameter "approval_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "approval_status", r.URL.Query(), &params.ApprovalStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "approval_status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "approval_status", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListUsers(w, r, params)
 	}))
@@ -14307,6 +14906,32 @@ func (siw *ServerInterfaceWrapper) UpdateUser(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ApproveUser operation middleware
+func (siw *ServerInterfaceWrapper) ApproveUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteUserAvatar operation middleware
 func (siw *ServerInterfaceWrapper) DeleteUserAvatar(w http.ResponseWriter, r *http.Request) {
 
@@ -14350,6 +14975,32 @@ func (siw *ServerInterfaceWrapper) UploadUserAvatar(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UploadUserAvatar(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectUser operation middleware
+func (siw *ServerInterfaceWrapper) RejectUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id UserId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectUser(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14541,10 +15192,37 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/admin/cluster", wrapper.GetClusterStatus)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/smtp", wrapper.GetSmtpSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/admin/smtp", wrapper.UpdateSmtpSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/smtp/test", wrapper.TestSmtpSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/auth-settings", wrapper.GetAuthSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/admin/auth-settings", wrapper.UpdateAuthSettings)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/login", wrapper.Login)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/refresh", wrapper.RefreshSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/config", wrapper.GetAuthConfig)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/register", wrapper.Register)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/verify-email", wrapper.VerifyEmail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/resend-verification", wrapper.ResendVerification)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
@@ -14578,6 +15256,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/users/{id}", wrapper.UpdateUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users/{id}/approve", wrapper.ApproveUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/users/{id}/reject", wrapper.RejectUser)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/users/{id}/avatar", wrapper.DeleteUserAvatar)
@@ -15202,6 +15886,8 @@ type ConflictApplicationProblemPlusJSONResponse ProblemDetail
 type ForbiddenApplicationProblemPlusJSONResponse ProblemDetail
 
 type NotFoundApplicationProblemPlusJSONResponse ProblemDetail
+
+type ServiceUnavailableApplicationProblemPlusJSONResponse ProblemDetail
 
 type TooManyRequestsResponseHeaders struct {
 	RetryAfter *int
@@ -17663,6 +18349,163 @@ func (response StarActivityModuledefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type GetAuthSettingsRequestObject struct {
+}
+
+type GetAuthSettingsResponseObject interface {
+	VisitGetAuthSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetAuthSettings200JSONResponse AuthSettings
+
+func (response GetAuthSettings200JSONResponse) VisitGetAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAuthSettings401ApplicationProblemPlusJSONResponse) VisitGetAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAuthSettings403ApplicationProblemPlusJSONResponse) VisitGetAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetAuthSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthSettingsRequestObject struct {
+	Body *UpdateAuthSettingsJSONRequestBody
+}
+
+type UpdateAuthSettingsResponseObject interface {
+	VisitUpdateAuthSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateAuthSettings200JSONResponse AuthSettings
+
+func (response UpdateAuthSettings200JSONResponse) VisitUpdateAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAuthSettings400ApplicationProblemPlusJSONResponse) VisitUpdateAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAuthSettings401ApplicationProblemPlusJSONResponse) VisitUpdateAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAuthSettings403ApplicationProblemPlusJSONResponse) VisitUpdateAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAuthSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateAuthSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateAuthSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetClusterStatusRequestObject struct {
 }
 
@@ -18216,6 +19059,266 @@ type UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSmtpSettingsRequestObject struct {
+}
+
+type GetSmtpSettingsResponseObject interface {
+	VisitGetSmtpSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetSmtpSettings200JSONResponse SmtpSettings
+
+func (response GetSmtpSettings200JSONResponse) VisitGetSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSmtpSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetSmtpSettings401ApplicationProblemPlusJSONResponse) VisitGetSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSmtpSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetSmtpSettings403ApplicationProblemPlusJSONResponse) VisitGetSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSmtpSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetSmtpSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSmtpSettingsRequestObject struct {
+	Body *UpdateSmtpSettingsJSONRequestBody
+}
+
+type UpdateSmtpSettingsResponseObject interface {
+	VisitUpdateSmtpSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateSmtpSettings200JSONResponse SmtpSettings
+
+func (response UpdateSmtpSettings200JSONResponse) VisitUpdateSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSmtpSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateSmtpSettings400ApplicationProblemPlusJSONResponse) VisitUpdateSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSmtpSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateSmtpSettings401ApplicationProblemPlusJSONResponse) VisitUpdateSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSmtpSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateSmtpSettings403ApplicationProblemPlusJSONResponse) VisitUpdateSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSmtpSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateSmtpSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestSmtpSettingsRequestObject struct {
+	Body *TestSmtpSettingsJSONRequestBody
+}
+
+type TestSmtpSettingsResponseObject interface {
+	VisitTestSmtpSettingsResponse(w http.ResponseWriter) error
+}
+
+type TestSmtpSettings200JSONResponse SmtpTestResponse
+
+func (response TestSmtpSettings200JSONResponse) VisitTestSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestSmtpSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response TestSmtpSettings400ApplicationProblemPlusJSONResponse) VisitTestSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestSmtpSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response TestSmtpSettings401ApplicationProblemPlusJSONResponse) VisitTestSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestSmtpSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response TestSmtpSettings403ApplicationProblemPlusJSONResponse) VisitTestSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestSmtpSettings503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response TestSmtpSettings503ApplicationProblemPlusJSONResponse) VisitTestSmtpSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestSmtpSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response TestSmtpSettingsdefaultApplicationProblemPlusJSONResponse) VisitTestSmtpSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -20842,6 +21945,44 @@ func (response GetAttendanceSummarydefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type GetAuthConfigRequestObject struct {
+}
+
+type GetAuthConfigResponseObject interface {
+	VisitGetAuthConfigResponse(w http.ResponseWriter) error
+}
+
+type GetAuthConfig200JSONResponse AuthConfig
+
+func (response GetAuthConfig200JSONResponse) VisitGetAuthConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthConfigdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetAuthConfigdefaultApplicationProblemPlusJSONResponse) VisitGetAuthConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LoginRequestObject struct {
 	Body *LoginJSONRequestBody
 }
@@ -20908,6 +22049,22 @@ func (response Login401ApplicationProblemPlusJSONResponse) VisitLoginResponse(w 
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response Login403ApplicationProblemPlusJSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -21129,6 +22286,269 @@ type RefreshSessiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RefreshSessiondefaultApplicationProblemPlusJSONResponse) VisitRefreshSessionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterRequestObject struct {
+	Body *RegisterJSONRequestBody
+}
+
+type RegisterResponseObject interface {
+	VisitRegisterResponse(w http.ResponseWriter) error
+}
+
+type Register201JSONResponse RegisterResponse
+
+func (response Register201JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response Register400ApplicationProblemPlusJSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response Register403ApplicationProblemPlusJSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response Register409ApplicationProblemPlusJSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response Register429ApplicationProblemPlusJSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Register503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response Register503ApplicationProblemPlusJSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RegisterdefaultApplicationProblemPlusJSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendVerificationRequestObject struct {
+	Body *ResendVerificationJSONRequestBody
+}
+
+type ResendVerificationResponseObject interface {
+	VisitResendVerificationResponse(w http.ResponseWriter) error
+}
+
+type ResendVerification200JSONResponse ResendVerificationResponse
+
+func (response ResendVerification200JSONResponse) VisitResendVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendVerification400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ResendVerification400ApplicationProblemPlusJSONResponse) VisitResendVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendVerification429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ResendVerification429ApplicationProblemPlusJSONResponse) VisitResendVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResendVerificationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ResendVerificationdefaultApplicationProblemPlusJSONResponse) VisitResendVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmailRequestObject struct {
+	Body *VerifyEmailJSONRequestBody
+}
+
+type VerifyEmailResponseObject interface {
+	VisitVerifyEmailResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmail200JSONResponse VerifyEmailResponse
+
+func (response VerifyEmail200JSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmail400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmail400ApplicationProblemPlusJSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmaildefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response VerifyEmaildefaultApplicationProblemPlusJSONResponse) VisitVerifyEmailResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -37617,6 +39037,126 @@ func (response UpdateUserdefaultApplicationProblemPlusJSONResponse) VisitUpdateU
 	return err
 }
 
+type ApproveUserRequestObject struct {
+	Id   UserId `json:"id"`
+	Body *ApproveUserJSONRequestBody
+}
+
+type ApproveUserResponseObject interface {
+	VisitApproveUserResponse(w http.ResponseWriter) error
+}
+
+type ApproveUser200JSONResponse UserApprovalResponse
+
+func (response ApproveUser200JSONResponse) VisitApproveUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveUser400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveUser400ApplicationProblemPlusJSONResponse) VisitApproveUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveUser401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveUser401ApplicationProblemPlusJSONResponse) VisitApproveUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveUser403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveUser403ApplicationProblemPlusJSONResponse) VisitApproveUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveUser404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveUser404ApplicationProblemPlusJSONResponse) VisitApproveUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveUser409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveUser409ApplicationProblemPlusJSONResponse) VisitApproveUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveUserdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ApproveUserdefaultApplicationProblemPlusJSONResponse) VisitApproveUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteUserAvatarRequestObject struct {
 	Id UserId `json:"id"`
 }
@@ -37807,6 +39347,126 @@ type UploadUserAvatardefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UploadUserAvatardefaultApplicationProblemPlusJSONResponse) VisitUploadUserAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectUserRequestObject struct {
+	Id   UserId `json:"id"`
+	Body *RejectUserJSONRequestBody
+}
+
+type RejectUserResponseObject interface {
+	VisitRejectUserResponse(w http.ResponseWriter) error
+}
+
+type RejectUser200JSONResponse UserApprovalResponse
+
+func (response RejectUser200JSONResponse) VisitRejectUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectUser400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RejectUser400ApplicationProblemPlusJSONResponse) VisitRejectUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectUser401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RejectUser401ApplicationProblemPlusJSONResponse) VisitRejectUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectUser403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RejectUser403ApplicationProblemPlusJSONResponse) VisitRejectUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectUser404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RejectUser404ApplicationProblemPlusJSONResponse) VisitRejectUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectUser409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RejectUser409ApplicationProblemPlusJSONResponse) VisitRejectUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectUserdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RejectUserdefaultApplicationProblemPlusJSONResponse) VisitRejectUserResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -38113,6 +39773,12 @@ type StrictServerInterface interface {
 	// StarActivityModule Star an activity or resource module
 	// (PUT /api/v1/activity-modules/{moduleType}/star)
 	StarActivityModule(ctx context.Context, request StarActivityModuleRequestObject) (StarActivityModuleResponseObject, error)
+	// GetAuthSettings Read the registration settings
+	// (GET /api/v1/admin/auth-settings)
+	GetAuthSettings(ctx context.Context, request GetAuthSettingsRequestObject) (GetAuthSettingsResponseObject, error)
+	// UpdateAuthSettings Change the registration settings
+	// (PUT /api/v1/admin/auth-settings)
+	UpdateAuthSettings(ctx context.Context, request UpdateAuthSettingsRequestObject) (UpdateAuthSettingsResponseObject, error)
 	// GetClusterStatus Live cluster topology and HA readiness
 	// (GET /api/v1/admin/cluster)
 	GetClusterStatus(ctx context.Context, request GetClusterStatusRequestObject) (GetClusterStatusResponseObject, error)
@@ -38131,6 +39797,15 @@ type StrictServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(ctx context.Context, request UpsertLanguagePackRequestObject) (UpsertLanguagePackResponseObject, error)
+	// GetSmtpSettings Read the SMTP settings
+	// (GET /api/v1/admin/smtp)
+	GetSmtpSettings(ctx context.Context, request GetSmtpSettingsRequestObject) (GetSmtpSettingsResponseObject, error)
+	// UpdateSmtpSettings Change the SMTP settings
+	// (PUT /api/v1/admin/smtp)
+	UpdateSmtpSettings(ctx context.Context, request UpdateSmtpSettingsRequestObject) (UpdateSmtpSettingsResponseObject, error)
+	// TestSmtpSettings Send a test email
+	// (POST /api/v1/admin/smtp/test)
+	TestSmtpSettings(ctx context.Context, request TestSmtpSettingsRequestObject) (TestSmtpSettingsResponseObject, error)
 	// StartStorageCleanup Start an orphan storage cleanup now
 	// (POST /api/v1/admin/storage/cleanup)
 	StartStorageCleanup(ctx context.Context, request StartStorageCleanupRequestObject) (StartStorageCleanupResponseObject, error)
@@ -38206,6 +39881,9 @@ type StrictServerInterface interface {
 	// GetAttendanceSummary Get attendance summary and percentages
 	// (GET /api/v1/attendance/{activityId}/summary)
 	GetAttendanceSummary(ctx context.Context, request GetAttendanceSummaryRequestObject) (GetAttendanceSummaryResponseObject, error)
+	// GetAuthConfig How visitors may register and sign in
+	// (GET /api/v1/auth/config)
+	GetAuthConfig(ctx context.Context, request GetAuthConfigRequestObject) (GetAuthConfigResponseObject, error)
 	// Login Log in
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -38218,6 +39896,15 @@ type StrictServerInterface interface {
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(ctx context.Context, request RefreshSessionRequestObject) (RefreshSessionResponseObject, error)
+	// Register Register an account
+	// (POST /api/v1/auth/register)
+	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
+	// ResendVerification Send another verification email
+	// (POST /api/v1/auth/resend-verification)
+	ResendVerification(ctx context.Context, request ResendVerificationRequestObject) (ResendVerificationResponseObject, error)
+	// VerifyEmail Verify the email address of a registration
+	// (POST /api/v1/auth/verify-email)
+	VerifyEmail(ctx context.Context, request VerifyEmailRequestObject) (VerifyEmailResponseObject, error)
 	// GetAvatar Fetch a user's picture
 	// (GET /api/v1/avatars/{filename})
 	GetAvatar(ctx context.Context, request GetAvatarRequestObject) (GetAvatarResponseObject, error)
@@ -38683,12 +40370,18 @@ type StrictServerInterface interface {
 	// UpdateUser Update a user
 	// (PATCH /api/v1/users/{id})
 	UpdateUser(ctx context.Context, request UpdateUserRequestObject) (UpdateUserResponseObject, error)
+	// ApproveUser Approve a registration
+	// (POST /api/v1/users/{id}/approve)
+	ApproveUser(ctx context.Context, request ApproveUserRequestObject) (ApproveUserResponseObject, error)
 	// DeleteUserAvatar Remove a user's picture
 	// (DELETE /api/v1/users/{id}/avatar)
 	DeleteUserAvatar(ctx context.Context, request DeleteUserAvatarRequestObject) (DeleteUserAvatarResponseObject, error)
 	// UploadUserAvatar Upload a user's picture
 	// (POST /api/v1/users/{id}/avatar)
 	UploadUserAvatar(ctx context.Context, request UploadUserAvatarRequestObject) (UploadUserAvatarResponseObject, error)
+	// RejectUser Reject a registration
+	// (POST /api/v1/users/{id}/reject)
+	RejectUser(ctx context.Context, request RejectUserRequestObject) (RejectUserResponseObject, error)
 	// AssignRole Assign a role
 	// (POST /api/v1/users/{id}/roles)
 	AssignRole(ctx context.Context, request AssignRoleRequestObject) (AssignRoleResponseObject, error)
@@ -39464,6 +41157,61 @@ func (sh *strictHandler) StarActivityModule(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetAuthSettings operation middleware
+func (sh *strictHandler) GetAuthSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetAuthSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAuthSettings(ctx, request.(GetAuthSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthSettingsResponseObject); ok {
+		if err := validResponse.VisitGetAuthSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAuthSettings operation middleware
+func (sh *strictHandler) UpdateAuthSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateAuthSettingsRequestObject
+
+	var body UpdateAuthSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAuthSettings(ctx, request.(UpdateAuthSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAuthSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAuthSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateAuthSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetClusterStatus operation middleware
 func (sh *strictHandler) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetClusterStatusRequestObject
@@ -39623,6 +41371,92 @@ func (sh *strictHandler) UpsertLanguagePack(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpsertLanguagePackResponseObject); ok {
 		if err := validResponse.VisitUpsertLanguagePackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSmtpSettings operation middleware
+func (sh *strictHandler) GetSmtpSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetSmtpSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSmtpSettings(ctx, request.(GetSmtpSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSmtpSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSmtpSettingsResponseObject); ok {
+		if err := validResponse.VisitGetSmtpSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateSmtpSettings operation middleware
+func (sh *strictHandler) UpdateSmtpSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateSmtpSettingsRequestObject
+
+	var body UpdateSmtpSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateSmtpSettings(ctx, request.(UpdateSmtpSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateSmtpSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateSmtpSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateSmtpSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestSmtpSettings operation middleware
+func (sh *strictHandler) TestSmtpSettings(w http.ResponseWriter, r *http.Request) {
+	var request TestSmtpSettingsRequestObject
+
+	var body TestSmtpSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestSmtpSettings(ctx, request.(TestSmtpSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestSmtpSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestSmtpSettingsResponseObject); ok {
+		if err := validResponse.VisitTestSmtpSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -40355,6 +42189,30 @@ func (sh *strictHandler) GetAttendanceSummary(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// GetAuthConfig operation middleware
+func (sh *strictHandler) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
+	var request GetAuthConfigRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAuthConfig(ctx, request.(GetAuthConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthConfigResponseObject); ok {
+		if err := validResponse.VisitGetAuthConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Login operation middleware
 func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var request LoginRequestObject
@@ -40455,6 +42313,99 @@ func (sh *strictHandler) RefreshSession(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RefreshSessionResponseObject); ok {
 		if err := validResponse.VisitRefreshSessionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Register operation middleware
+func (sh *strictHandler) Register(w http.ResponseWriter, r *http.Request) {
+	var request RegisterRequestObject
+
+	var body RegisterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Register(ctx, request.(RegisterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Register")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterResponseObject); ok {
+		if err := validResponse.VisitRegisterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResendVerification operation middleware
+func (sh *strictHandler) ResendVerification(w http.ResponseWriter, r *http.Request) {
+	var request ResendVerificationRequestObject
+
+	var body ResendVerificationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResendVerification(ctx, request.(ResendVerificationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResendVerification")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResendVerificationResponseObject); ok {
+		if err := validResponse.VisitResendVerificationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmail operation middleware
+func (sh *strictHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
+	var request VerifyEmailRequestObject
+
+	var body VerifyEmailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VerifyEmail(ctx, request.(VerifyEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmailResponseObject); ok {
+		if err := validResponse.VisitVerifyEmailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -45016,6 +46967,42 @@ func (sh *strictHandler) UpdateUser(w http.ResponseWriter, r *http.Request, id U
 	}
 }
 
+// ApproveUser operation middleware
+func (sh *strictHandler) ApproveUser(w http.ResponseWriter, r *http.Request, id UserId) {
+	var request ApproveUserRequestObject
+
+	request.Id = id
+
+	var body ApproveUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveUser(ctx, request.(ApproveUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveUserResponseObject); ok {
+		if err := validResponse.VisitApproveUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteUserAvatar operation middleware
 func (sh *strictHandler) DeleteUserAvatar(w http.ResponseWriter, r *http.Request, id UserId) {
 	var request DeleteUserAvatarRequestObject
@@ -45068,6 +47055,42 @@ func (sh *strictHandler) UploadUserAvatar(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UploadUserAvatarResponseObject); ok {
 		if err := validResponse.VisitUploadUserAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectUser operation middleware
+func (sh *strictHandler) RejectUser(w http.ResponseWriter, r *http.Request, id UserId) {
+	var request RejectUserRequestObject
+
+	request.Id = id
+
+	var body RejectUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectUser(ctx, request.(RejectUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectUserResponseObject); ok {
+		if err := validResponse.VisitRejectUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

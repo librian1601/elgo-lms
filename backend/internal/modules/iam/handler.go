@@ -53,7 +53,7 @@ func (h *Handler) Login(ctx context.Context, request generated.LoginRequestObjec
 func (h *Handler) RefreshSession(ctx context.Context, request generated.RefreshSessionRequestObject) (generated.RefreshSessionResponseObject, error) {
 	session, err := h.service.Refresh(ctx, deref(request.Params.ElgoRefreshToken), clientInfo(ctx))
 	if errors.Is(err, apperr.ErrUnauthorized) {
-		// Keeps the code of a suspended or nologin account.
+		// Keeps the code of an account that may no longer sign in.
 		problem := httpserver.ProblemFor(err)
 		cookie := h.clearedCookie()
 		return generated.RefreshSession401ApplicationProblemPlusJSONResponse{
@@ -100,6 +100,7 @@ func (h *Handler) GetMe(ctx context.Context, _ generated.GetMeRequestObject) (ge
 		Id: u.Id, Email: u.Email, Username: u.Username, FirstName: u.FirstName, LastName: u.LastName,
 		FullName: u.FullName, AuthMethod: u.AuthMethod, Suspended: u.Suspended, IsActive: u.IsActive,
 		ForcePasswordChange: u.ForcePasswordChange, EmailVisibility: u.EmailVisibility,
+		EmailVerified: u.EmailVerified, ApprovalStatus: u.ApprovalStatus, RejectionReason: u.RejectionReason,
 		AvatarUrl: u.AvatarUrl, AvatarDescription: u.AvatarDescription,
 		CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
 		Roles: assignmentsResponse(profile.Roles), Capabilities: append([]string{}, profile.Capabilities...),
@@ -113,25 +114,26 @@ func (h *Handler) ListUsers(ctx context.Context, request generated.ListUsersRequ
 	if err != nil {
 		return nil, err
 	}
-	limit, offset, search := defaultPageSize, 0, ""
-	if request.Params.Limit != nil {
-		limit = *request.Params.Limit
+	params := request.Params
+	query := UserQuery{
+		Search: deref(params.Search), ApprovalStatus: string(deref(params.ApprovalStatus)),
+		Limit: defaultPageSize, Offset: deref(params.Offset),
 	}
-	if request.Params.Offset != nil {
-		offset = *request.Params.Offset
+	if params.Limit != nil {
+		query.Limit = *params.Limit
 	}
-	if request.Params.Search != nil {
-		search = *request.Params.Search
-	}
-	users, total, err := h.service.ListUsers(ctx, actorID, search, limit, offset)
+	page, err := h.service.ListUsers(ctx, actorID, query)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]generated.User, len(users))
-	for i, user := range users {
+	items := make([]generated.User, len(page.Users))
+	for i, user := range page.Users {
 		items[i] = userResponse(user)
 	}
-	return generated.ListUsers200JSONResponse{Items: items, Total: total, Limit: limit, Offset: offset}, nil
+	return generated.ListUsers200JSONResponse{
+		Items: items, Total: page.Total, Limit: query.Limit, Offset: query.Offset,
+		PendingApprovalCount: page.PendingApprovals,
+	}, nil
 }
 
 // CreateUser implements generated.StrictServerInterface.
@@ -168,10 +170,11 @@ func (h *Handler) CreateUser(ctx context.Context, request generated.CreateUserRe
 		Id: d.Id, Email: d.Email, Username: d.Username, FirstName: d.FirstName, LastName: d.LastName,
 		FullName: d.FullName, AuthMethod: d.AuthMethod, Suspended: d.Suspended, IsActive: d.IsActive,
 		ForcePasswordChange: d.ForcePasswordChange, EmailVisibility: d.EmailVisibility,
+		EmailVerified: d.EmailVerified, ApprovalStatus: d.ApprovalStatus, RejectionReason: d.RejectionReason,
 		AvatarUrl: d.AvatarUrl, AvatarDescription: d.AvatarDescription,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Roles: d.Roles, Profile: d.Profile,
 		GeneratedPassword: optional(created.GeneratedPassword),
-		// Email delivery is not configured yet: nobody was notified.
+		// New accounts are not announced by email.
 		EmailNotified: false,
 	}, nil
 }
@@ -352,7 +355,9 @@ func userResponse(user User) generated.User {
 		FirstName: user.FirstName, LastName: user.LastName, FullName: user.FullName,
 		AuthMethod: generated.AuthMethod(user.AuthMethod), Suspended: user.Suspended, IsActive: user.IsActive(),
 		ForcePasswordChange: user.ForcePasswordChange, EmailVisibility: generated.EmailVisibility(user.EmailVisibility),
-		AvatarUrl: optional(AvatarURL(user.AvatarKey)), AvatarDescription: optional(user.AvatarDescription),
+		EmailVerified: user.EmailVerified(), ApprovalStatus: generated.ApprovalStatus(user.ApprovalStatus),
+		RejectionReason: optional(user.RejectionReason),
+		AvatarUrl:       optional(AvatarURL(user.AvatarKey)), AvatarDescription: optional(user.AvatarDescription),
 		CreatedAt: user.CreatedAt, UpdatedAt: user.UpdatedAt,
 	}
 }
@@ -379,6 +384,7 @@ func userDetail(profile Profile) generated.UserDetail {
 		Id: u.Id, Email: u.Email, Username: u.Username, FirstName: u.FirstName, LastName: u.LastName,
 		FullName: u.FullName, AuthMethod: u.AuthMethod, Suspended: u.Suspended, IsActive: u.IsActive,
 		ForcePasswordChange: u.ForcePasswordChange, EmailVisibility: u.EmailVisibility,
+		EmailVerified: u.EmailVerified, ApprovalStatus: u.ApprovalStatus, RejectionReason: u.RejectionReason,
 		AvatarUrl: u.AvatarUrl, AvatarDescription: u.AvatarDescription,
 		CreatedAt: u.CreatedAt, UpdatedAt: u.UpdatedAt,
 		Roles: assignmentsResponse(profile.Roles), Profile: profileResponse(profile),

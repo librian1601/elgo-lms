@@ -19,10 +19,16 @@ const (
 	CapUserRead   = "user:read"
 	CapUserManage = "user:manage"
 	CapRoleAssign = "role:assign"
+	// CapSystemManage changes the SMTP and registration settings.
+	CapSystemManage = "system:manage"
 )
 
-// RoleSystemAdmin is the slug of the seeded administrator role.
-const RoleSystemAdmin = "system_admin"
+// Slugs of seeded roles.
+const (
+	RoleSystemAdmin = "system_admin"
+	// RoleStudent is assigned in the system context to those who register.
+	RoleStudent = "student"
+)
 
 const maxPageSize = 100
 
@@ -203,7 +209,7 @@ func (c UserChanges) normalize() (UserChanges, fieldErrors) {
 	}
 	if c.AuthMethod != nil {
 		if *c.AuthMethod == "" {
-			f.add("auth_method", "must be manual or nologin; other methods are not configured")
+			f.add("auth_method", errAuthMethod)
 		}
 		method := f.authMethod(*c.AuthMethod)
 		c.AuthMethod = &method
@@ -265,29 +271,40 @@ func (s *Service) requireRoleGrant(ctx context.Context, actorID uuid.UUID, roleS
 	return nil
 }
 
-// ListUsers returns one page of users and the total number of matches.
-func (s *Service) ListUsers(ctx context.Context, actorID uuid.UUID, search string, limit, offset int) ([]User, int64, error) {
+// ListUsers returns one page of users.
+func (s *Service) ListUsers(ctx context.Context, actorID uuid.UUID, query UserQuery) (UserPage, error) {
 	if err := s.require(ctx, actorID, CapUserRead); err != nil {
-		return nil, 0, fmt.Errorf("iam.ListUsers: %w", err)
+		return UserPage{}, fmt.Errorf("iam.ListUsers: %w", err)
 	}
-	if limit < 1 || limit > maxPageSize {
-		return nil, 0, apperr.Invalid("limit", "must be between 1 and 100")
+	if query.Limit < 1 || query.Limit > maxPageSize {
+		return UserPage{}, apperr.Invalid("limit", "must be between 1 and 100")
 	}
-	if offset < 0 || offset > math.MaxInt32 {
-		return nil, 0, apperr.Invalid("offset", "is out of range")
+	if query.Offset < 0 || query.Offset > math.MaxInt32 {
+		return UserPage{}, apperr.Invalid("offset", "is out of range")
+	}
+	switch query.ApprovalStatus {
+	case "", ApprovalApproved, ApprovalPending, ApprovalRejected:
+	default:
+		return UserPage{}, apperr.Invalid("approval_status", "must be approved, pending or rejected")
 	}
 	pattern := ""
-	if search = strings.TrimSpace(search); search != "" {
+	if search := strings.TrimSpace(query.Search); search != "" {
 		if !validText(search) {
-			return nil, 0, apperr.Invalid("search", "contains invalid characters")
+			return UserPage{}, apperr.Invalid("search", "contains invalid characters")
 		}
 		pattern = "%" + likeEscaper.Replace(search) + "%"
 	}
-	users, total, err := s.store.ListUsers(ctx, pattern, int32(limit), int32(offset)) // #nosec G115 -- ranges checked above
+	var page UserPage
+	var err error
+	page.Users, page.Total, err = s.store.ListUsers(ctx, pattern, query.ApprovalStatus,
+		int32(query.Limit), int32(query.Offset)) // #nosec G115 -- ranges checked above
 	if err != nil {
-		return nil, 0, fmt.Errorf("iam.ListUsers: %w", err)
+		return UserPage{}, fmt.Errorf("iam.ListUsers: %w", err)
 	}
-	return users, total, nil
+	if page.PendingApprovals, err = s.store.CountPendingApprovals(ctx); err != nil {
+		return UserPage{}, fmt.Errorf("iam.ListUsers: %w", err)
+	}
+	return page, nil
 }
 
 var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
@@ -346,7 +363,8 @@ func (s *Service) CreateUser(ctx context.Context, actorID uuid.UUID, input NewUs
 	return created, nil
 }
 
-// createUser performs no permission checks; callers must.
+// createUser performs no permission checks; callers must. Whoever creates an
+// account for somebody else vouches for it, so it is verified and approved.
 func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewUser) (CreatedUser, error) {
 	input, details, f := normalizeNewUserFields(input)
 	if input.Profile.PreferredLanguage != nil {
@@ -383,6 +401,7 @@ func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewU
 		return CreatedUser{}, err
 	}
 
+	verifiedAt := s.now().UTC()
 	err = s.store.InTx(ctx, func(q Querier) (err error) {
 		created.User, err = q.CreateUser(ctx, User{
 			ID: id, Email: input.Email, Username: input.Username,
@@ -390,6 +409,7 @@ func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewU
 			AuthMethod: input.AuthMethod, Suspended: input.Suspended,
 			ForcePasswordChange: input.ForcePasswordChange, EmailVisibility: input.EmailVisibility,
 			AvatarDescription: input.AvatarDescription,
+			EmailVerifiedAt:   &verifiedAt, ApprovalStatus: ApprovalApproved,
 		})
 		if err != nil {
 			return err
@@ -488,6 +508,13 @@ func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes User
 		updated = saved
 		if saveErr = saveProfileChanges(ctx, q, userID, changes); saveErr != nil {
 			return saveErr
+		}
+
+		// A link sent to the old address must not verify the new one.
+		if !saved.EmailVerified() && !strings.EqualFold(before.Email, saved.Email) {
+			if saveErr = q.CancelEmailVerificationTokens(ctx, userID); saveErr != nil {
+				return saveErr
+			}
 		}
 
 		permissionsChanged = before.Suspended != saved.Suspended
@@ -684,8 +711,10 @@ type AdminResult struct {
 }
 
 // EnsureAdmin makes sure a system administrator with this email exists. It never
-// changes the password or state of an existing account. It performs no
-// permission checks and is meant for operator tooling only.
+// changes the password or state of an existing account, and refuses to promote a
+// registration that is not verified and approved: anyone could have made it with
+// this email. It performs no permission checks and is meant for operator tooling
+// only.
 func (s *Service) EnsureAdmin(ctx context.Context, input NewUser) (AdminResult, error) {
 	input.RoleSlug = RoleSystemAdmin
 	// Must be an email: the lookup below would also match a username, and this
@@ -704,6 +733,11 @@ func (s *Service) EnsureAdmin(ctx context.Context, input NewUser) (AdminResult, 
 	}
 	if err != nil {
 		return AdminResult{}, fmt.Errorf("iam.EnsureAdmin: %w", err)
+	}
+
+	if !user.EmailVerified() || user.ApprovalStatus != ApprovalApproved {
+		return AdminResult{}, fmt.Errorf("iam.EnsureAdmin: %w", apperr.Conflict("registration_incomplete",
+			"the account with this email is a registration that is not verified and approved"))
 	}
 
 	result := AdminResult{UserID: user.ID, Active: user.IsActive()}

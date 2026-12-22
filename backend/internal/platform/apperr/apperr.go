@@ -23,6 +23,9 @@ var (
 	ErrValidation = errors.New("validation failed")
 	// ErrRateLimited reports that the caller tried too often and must wait.
 	ErrRateLimited = errors.New("rate limited")
+	// ErrUnavailable reports that something the action needs is not set up or
+	// does not respond, such as the mail server.
+	ErrUnavailable = errors.New("unavailable")
 )
 
 // ValidationError is an ErrValidation that names the offending fields, and may
@@ -120,3 +123,21 @@ func (e *RateLimitedError) Error() string {
 }
 
 func (e *RateLimitedError) Unwrap() error { return ErrRateLimited }
+
+// UnavailableError is an ErrUnavailable that tells clients what is missing. Code
+// and Message are shown to them, so they must not contain internal details.
+type UnavailableError struct {
+	Code    string
+	Message string
+}
+
+// Unavailable returns an UnavailableError.
+func Unavailable(code, message string) error {
+	return &UnavailableError{Code: code, Message: message}
+}
+
+func (e *UnavailableError) Error() string {
+	return fmt.Sprintf("%v: %s", ErrUnavailable, e.Code)
+}
+
+func (e *UnavailableError) Unwrap() error { return ErrUnavailable }

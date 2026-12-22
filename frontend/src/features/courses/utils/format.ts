@@ -223,8 +223,8 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be one line of at most 120 characters': 'Satu baris, maksimal 120 karakter.',
   'must be one line of at most 255 characters': 'Satu baris, maksimal 255 karakter.',
   'must differ from the current password': 'Harus berbeda dari kata sandi saat ini.',
-  'must be manual or nologin; other methods are not configured':
-    'Pilih akun manual atau tanpa login; metode lain belum dikonfigurasi.',
+  'must be manual, email or nologin; other methods are not configured':
+    'Pilih akun manual, pendaftaran mandiri, atau tanpa login; metode lain belum dikonfigurasi.',
   'must be course_participants, hidden or everyone': 'Pilih salah satu opsi visibilitas email.',
   'must be an ISO 3166-1 alpha-2 country code': 'Pilih negara dari daftar.',
   'must be an IANA time zone such as Asia/Jakarta, or UTC': 'Pilih zona waktu dari daftar.',
@@ -255,6 +255,17 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'each tag must be one line of at most 50 characters':
     'Setiap tag berisi satu baris, maksimal 50 karakter.',
   'must list at most 30 tags': 'Maksimal 30 tag per kelas.',
+  // Registration and email settings
+  'must be an address of an allowed domain': 'Gunakan alamat email dari domain yang diizinkan.',
+  'must be a host name or an IP address': 'Isi nama host atau alamat IP, tanpa http:// dan tanpa port.',
+  'must be between 1 and 65535': 'Isi nomor port dari 1 sampai 65535.',
+  'must be starttls, tls or none': 'Pilih jenis enkripsi dari daftar.',
+  'cannot be set and cleared at once': 'Kata sandi tidak dapat diganti dan dihapus sekaligus.',
+  'must be closed, open or approval': 'Pilih salah satu mode pendaftaran.',
+  'each domain must look like example.org': 'Tulis domain saja, misalnya example.org.',
+  'must list at most 100 domains': 'Maksimal 100 domain.',
+  'must be at most 500 characters': 'Maksimal 500 karakter.',
+  'must be approved, pending or rejected': 'Pilih status persetujuan dari daftar.',
 }
 
 const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
@@ -339,8 +350,8 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be one line of at most 120 characters': 'One line, at most 120 characters.',
   'must be one line of at most 255 characters': 'One line, at most 255 characters.',
   'must differ from the current password': 'Must differ from the current password.',
-  'must be manual or nologin; other methods are not configured':
-    'Choose manual accounts or no login; other methods are not configured.',
+  'must be manual, email or nologin; other methods are not configured':
+    'Choose manual accounts, self-registration or no login; other methods are not configured.',
   'must be course_participants, hidden or everyone': 'Choose one of the email visibility options.',
   'must be an ISO 3166-1 alpha-2 country code': 'Choose a country from the list.',
   'must be an IANA time zone such as Asia/Jakarta, or UTC': 'Choose a time zone from the list.',
@@ -371,6 +382,17 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'each tag must be one line of at most 50 characters':
     'Each tag is one line of at most 50 characters.',
   'must list at most 30 tags': 'At most 30 tags per course.',
+  // Registration and email settings
+  'must be an address of an allowed domain': 'Use an email address of an allowed domain.',
+  'must be a host name or an IP address': 'Enter a host name or IP address, without http:// or a port.',
+  'must be between 1 and 65535': 'Enter a port number from 1 to 65535.',
+  'must be starttls, tls or none': 'Choose an encryption from the list.',
+  'cannot be set and cleared at once': 'A password cannot be replaced and removed at once.',
+  'must be closed, open or approval': 'Choose one of the registration modes.',
+  'each domain must look like example.org': 'Enter the domain only, such as example.org.',
+  'must list at most 100 domains': 'At most 100 domains.',
+  'must be at most 500 characters': 'At most 500 characters.',
+  'must be approved, pending or rejected': 'Choose an approval status from the list.',
 }
 
 function activeDocumentLocale(): SiteLocale {

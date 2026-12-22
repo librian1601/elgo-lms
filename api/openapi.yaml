@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: elgo-lms API
-  version: 1.8.1
+  version: 1.9.0
   description: Contract-first REST API specification for elgo-lms.
 
 servers:
@@ -123,6 +123,158 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/admin/smtp:
+    get:
+      tags:
+        - Auth
+      operationId: getSmtpSettings
+      summary: Read the SMTP settings
+      description: >-
+        Requires `system:manage`. The password is never returned; `has_password`
+        tells whether one is stored.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The SMTP settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmtpSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Auth
+      operationId: updateSmtpSettings
+      summary: Change the SMTP settings
+      description: >-
+        Requires `system:manage`. Replaces every setting but the password, which
+        is kept when `password` is empty or left out and removed with
+        `clear_password`. It is stored encrypted. With `enabled` a host and a
+        sender address are required.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSmtpSettingsRequest"
+      responses:
+        "200":
+          description: The new SMTP settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmtpSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/smtp/test:
+    post:
+      tags:
+        - Auth
+      operationId: testSmtpSettings
+      summary: Send a test email
+      description: >-
+        Requires `system:manage`. Sends an email with the stored settings, also
+        while they are not enabled yet, and waits for the SMTP server's answer.
+        A failure to send is reported in the 200 response, by `reason` and, when
+        the server gave one, its reply. Without a host or sender address the
+        answer is 503 `smtp_not_configured`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SmtpTestRequest"
+      responses:
+        "200":
+          description: Whether the SMTP server took the email
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SmtpTestResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/auth-settings:
+    get:
+      tags:
+        - Auth
+      operationId: getAuthSettings
+      summary: Read the registration settings
+      description: >-
+        Requires `system:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The registration settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSettings"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Auth
+      operationId: updateAuthSettings
+      summary: Change the registration settings
+      description: >-
+        Requires `system:manage`. Domains are stored in lower case, without a
+        leading `@` and without repeats. A mode that is not `closed` takes effect
+        once SMTP is set up as well: `smtp_configured` tells whether it is.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAuthSettingsRequest"
+      responses:
+        "200":
+          description: The new registration settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/auth/login:
     post:
       tags:
@@ -135,7 +287,9 @@ paths:
         by default, `RATE_LIMIT_LOGIN_PER_MINUTE`): past the limit the request is
         refused with 429 before the password is checked. A correct password of an
         account that may not sign in is refused with 401 and the code
-        `account_suspended` or `login_disabled`. When the session's
+        `account_suspended` or `login_disabled`, or with 403 and the code
+        `email_not_verified`, `account_pending_approval` or `account_rejected`
+        for a registration that is not complete. When the session's
         `user.force_password_change` is true, every endpoint but `GET /auth/me`,
         `POST /account/password`, refresh and logout answers 403
         `password_change_required`.
@@ -159,6 +313,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -173,8 +329,9 @@ paths:
       description: >-
         Reads the refresh token cookie and rotates it. Presenting a token that was
         already rotated or revoked revokes its whole token family, and so does the
-        token of an account that was suspended (401 `account_suspended`) or set to
-        nologin (401 `login_disabled`).
+        token of an account that was suspended (401 `account_suspended`), set to
+        nologin (401 `login_disabled`), or is not verified and approved (401
+        `email_not_verified`, `account_pending_approval` or `account_rejected`).
       parameters:
         - $ref: "#/components/parameters/RefreshTokenCookie"
       responses:
@@ -196,6 +353,127 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/auth/config:
+    get:
+      tags:
+        - Auth
+      operationId: getAuthConfig
+      summary: How visitors may register and sign in
+      description: >-
+        Public. Tells the sign-in and registration pages what to offer; it never
+        includes anything about the SMTP server but whether one is set up.
+      responses:
+        "200":
+          description: The public sign-in and registration settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthConfig"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/auth/register:
+    post:
+      tags:
+        - Auth
+      operationId: register
+      summary: Register an account
+      description: >-
+        Public. Creates an account with the `student` role and emails a link to
+        verify its address, valid for 24 hours. Refused with 403
+        `registration_closed` unless the site is open for registration, and with
+        503 `smtp_not_configured` while no SMTP server is set up. An address
+        outside `allowed_email_domains` is refused with 400
+        `email_domain_not_allowed`, and a username or email that is in use with
+        409 `username_taken` or `email_taken`. When the email cannot be sent,
+        nothing is kept and the answer is 503 `email_delivery_failed`. Attempts
+        are limited per client address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Registered; the email address has to be verified next
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/auth/verify-email:
+    post:
+      tags:
+        - Auth
+      operationId: verifyEmail
+      summary: Verify the email address of a registration
+      description: >-
+        Public. Spends the token of a verification link. A token that is unknown,
+        expired or already used is refused with 400 `invalid_or_expired_token`.
+        The account can sign in at once when `approval_status` is `approved`;
+        `pending` waits for an administrator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+      responses:
+        "200":
+          description: The address is verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyEmailResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/auth/resend-verification:
+    post:
+      tags:
+        - Auth
+      operationId: resendVerification
+      summary: Send another verification email
+      description: >-
+        Public. Always answers 200 with the same message, whether or not the
+        address belongs to a registration that still has to be verified. If it
+        does, earlier links stop working and a new one is emailed. Attempts are
+        limited per client address and per email address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendVerificationRequest"
+      responses:
+        "200":
+          description: The request was taken; nothing is said about the account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResendVerificationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -273,6 +551,12 @@ paths:
           schema:
             type: string
             maxLength: 100
+        - name: approval_status
+          in: query
+          required: false
+          description: Only accounts with this approval status.
+          schema:
+            $ref: "#/components/schemas/ApprovalStatus"
       responses:
         "200":
           description: A page of users
@@ -297,10 +581,10 @@ paths:
         Requires `user:manage`; `role_slug` additionally requires `role:assign`.
         With `generate_password` the server makes a random password, returns it
         once as `generated_password`, and requires it to be changed at the first
-        sign-in. No email is sent yet (`email_notified` is false): email delivery
-        is not configured. The username and email must not belong to another
-        account that is not deleted, in any letter case (409); a deleted
-        account frees both.
+        sign-in. No email is sent for it (`email_notified` is false). The account
+        counts as verified and approved. The username and email must not belong
+        to another account that is not deleted, in any letter case (409); a
+        deleted account frees both.
       security:
         - bearerAuth: []
       requestBody:
@@ -567,6 +851,90 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+
+  /api/v1/users/{id}/approve:
+    post:
+      tags:
+        - Users
+      operationId: approveUser
+      summary: Approve a registration
+      description: >-
+        Requires `user:manage`. Lets a pending registration sign in and emails
+        the user if SMTP is set up; a failure to send does not undo the approval,
+        see `email_notified`. Refused with 409 `approval_not_pending` unless the
+        account is pending, and with 409 `email_not_verified` while its email is
+        not verified, unless `verify_email` vouches for the address.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveUserRequest"
+      responses:
+        "200":
+          description: The registration is approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserApprovalResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/users/{id}/reject:
+    post:
+      tags:
+        - Users
+      operationId: rejectUser
+      summary: Reject a registration
+      description: >-
+        Requires `user:manage`. Refuses a pending registration for good, ends any
+        session it has, and emails the user, with the reason if there is one, if
+        SMTP is set up and the address is verified; see `email_notified`. Refused
+        with 409 `approval_not_pending` unless the account is pending. Deleting
+        the account frees its username and email.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectUserRequest"
+      responses:
+        "200":
+          description: The registration is rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserApprovalResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
 
   /api/v1/users/{id}/avatar:
     parameters:
@@ -8746,6 +9114,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/ProblemDetail"
+    ServiceUnavailable:
+      description: Something the request needs is not set up or does not respond
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
     InvalidSetupToken:
       description: The setup token is missing or wrong (code `invalid_setup_token`)
       content:
@@ -8999,10 +9373,340 @@ components:
       enum:
         - manual
         - nologin
+        - email
       description: >-
-        How the account signs in: `manual` with its password, `nologin` never.
-        Other methods (email self-registration, CAS, external database, LDAP, LTI,
-        OAuth 2, Shibboleth, web services) are not configured on this server.
+        How the account signs in: `manual` with its password, `nologin` never,
+        `email` with its password after registering by email. Other methods (CAS,
+        external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not
+        configured on this server.
+
+    ApprovalStatus:
+      type: string
+      enum:
+        - approved
+        - pending
+        - rejected
+      description: >-
+        Whether an administrator let the account in. Only a registration on a site
+        that asks for approval is ever anything but `approved`.
+
+    RegistrationMode:
+      type: string
+      enum:
+        - closed
+        - open
+        - approval
+      description: >-
+        Who may register: nobody (`closed`), everyone (`open`), or everyone, but
+        an administrator approves each account (`approval`).
+
+    AuthConfig:
+      type: object
+      additionalProperties: false
+      required:
+        - registration_mode
+        - smtp_configured
+        - allowed_email_domains
+      properties:
+        registration_mode:
+          $ref: "#/components/schemas/RegistrationMode"
+        smtp_configured:
+          type: boolean
+          description: Whether the server can send email; without it nobody can register.
+        allowed_email_domains:
+          type: array
+          description: The email domains that may register; empty allows all.
+          items:
+            type: string
+
+    RegisterRequest:
+      type: object
+      required:
+        - first_name
+        - last_name
+        - username
+        - email
+        - password
+      properties:
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        username:
+          type: string
+          description: Stored in lower case. Letters, digits, dot, underscore and hyphen.
+          minLength: 3
+          maxLength: 64
+        email:
+          type: string
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+
+    RegisterResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - requires_approval
+      properties:
+        status:
+          type: string
+          enum:
+            - verification_required
+        requires_approval:
+          type: boolean
+          description: An administrator approves the account after its email is verified.
+
+    VerifyEmailRequest:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          maxLength: 200
+
+    VerifyEmailResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - verified
+        - approval_status
+      properties:
+        verified:
+          type: boolean
+        approval_status:
+          $ref: "#/components/schemas/ApprovalStatus"
+
+    ResendVerificationRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          maxLength: 254
+
+    ResendVerificationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+
+    SmtpEncryption:
+      type: string
+      enum:
+        - starttls
+        - tls
+        - none
+      description: >-
+        `starttls` upgrades a plain connection (usually port 587) and refuses a
+        server that does not offer it, `tls` is encrypted from the start (usually
+        port 465), and `none` is not encrypted, for a server on the same host.
+
+    SmtpSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - host
+        - port
+        - encryption
+        - username
+        - has_password
+        - from_name
+        - from_address
+        - configured
+        - updated_at
+      properties:
+        enabled:
+          type: boolean
+        host:
+          type: string
+        port:
+          type: integer
+        encryption:
+          $ref: "#/components/schemas/SmtpEncryption"
+        username:
+          type: string
+          description: Empty for a server that needs no sign-in.
+        has_password:
+          type: boolean
+          description: A password is stored. It cannot be read back.
+        from_name:
+          type: string
+        from_address:
+          type: string
+        configured:
+          type: boolean
+          description: Emails are being sent, as `smtp_configured` tells visitors.
+        updated_at:
+          type: string
+          format: date-time
+
+    UpdateSmtpSettingsRequest:
+      type: object
+      required:
+        - enabled
+        - host
+        - port
+        - encryption
+        - username
+        - from_name
+        - from_address
+      properties:
+        enabled:
+          type: boolean
+        host:
+          type: string
+          description: Host name or IP address, without a scheme or port.
+          maxLength: 253
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        encryption:
+          $ref: "#/components/schemas/SmtpEncryption"
+        username:
+          type: string
+          maxLength: 255
+        password:
+          type: string
+          format: password
+          description: A new password. Empty or left out keeps the stored one.
+          maxLength: 255
+        clear_password:
+          type: boolean
+          description: Remove the stored password. Cannot be combined with `password`.
+        from_name:
+          type: string
+          maxLength: 100
+        from_address:
+          type: string
+          maxLength: 254
+
+    SmtpTestRequest:
+      type: object
+      required:
+        - to_email
+      properties:
+        to_email:
+          type: string
+          maxLength: 254
+
+    SmtpTestResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+      properties:
+        success:
+          type: boolean
+        reason:
+          $ref: "#/components/schemas/SmtpFailure"
+        server_reply:
+          type: string
+          description: What the SMTP server answered, if it refused.
+
+    SmtpFailure:
+      type: string
+      enum:
+        - host_not_found
+        - connection_failed
+        - timeout
+        - starttls_unsupported
+        - tls_failed
+        - insecure_auth
+        - auth_failed
+        - sender_rejected
+        - recipient_rejected
+        - message_rejected
+        - invalid_message
+        - password_unreadable
+      description: >-
+        The step at which sending failed. `insecure_auth` means that signing in
+        would send the password unencrypted to another host, and
+        `password_unreadable` that the stored password was encrypted under another
+        JWT_SECRET and has to be entered again.
+
+    AuthSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - registration_mode
+        - allowed_email_domains
+        - smtp_configured
+        - updated_at
+      properties:
+        registration_mode:
+          $ref: "#/components/schemas/RegistrationMode"
+        allowed_email_domains:
+          type: array
+          items:
+            type: string
+        smtp_configured:
+          type: boolean
+          description: Read-only; see `SmtpSettings.configured`.
+        updated_at:
+          type: string
+          format: date-time
+
+    UpdateAuthSettingsRequest:
+      type: object
+      required:
+        - registration_mode
+        - allowed_email_domains
+      properties:
+        registration_mode:
+          $ref: "#/components/schemas/RegistrationMode"
+        allowed_email_domains:
+          type: array
+          description: >-
+            Domains such as example.org; empty allows all. Subdomains are not
+            included.
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 254
+
+    ApproveUserRequest:
+      type: object
+      properties:
+        verify_email:
+          type: boolean
+          description: Also mark the email as verified, on the administrator's word.
+
+    RejectUserRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          description: Shown to the user in the email.
+          maxLength: 500
+
+    UserApprovalResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - user
+        - email_notified
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        email_notified:
+          type: boolean
+          description: Whether the SMTP server took the email to the user.
 
     EmailVisibility:
       type: string
@@ -9026,6 +9730,8 @@ components:
         - is_active
         - force_password_change
         - email_visibility
+        - email_verified
+        - approval_status
         - created_at
         - updated_at
       properties:
@@ -9055,6 +9761,14 @@ components:
           description: The user must change their password before anything else.
         email_visibility:
           $ref: "#/components/schemas/EmailVisibility"
+        email_verified:
+          type: boolean
+          description: The address was confirmed, or an administrator vouches for it.
+        approval_status:
+          $ref: "#/components/schemas/ApprovalStatus"
+        rejection_reason:
+          type: string
+          description: Why the registration was rejected, if a reason was given.
         avatar_url:
           type: string
           description: Path of the user's picture, if they have one.
@@ -9173,6 +9887,7 @@ components:
         - total
         - limit
         - offset
+        - pending_approval_count
       properties:
         items:
           type: array
@@ -9185,6 +9900,12 @@ components:
           type: integer
         offset:
           type: integer
+        pending_approval_count:
+          type: integer
+          format: int64
+          description: >-
+            Registrations waiting for approval, whatever the search and filter
+            are.
 
     ProfileFields:
       type: object
@@ -9285,8 +10006,8 @@ components:
             notify_user:
               type: boolean
               description: >-
-                Email the new password to the user. Email delivery is not
-                configured yet, so nothing is sent; see `email_notified`.
+                Email the new password to the user. Not supported yet, so nothing
+                is sent; see `email_notified`.
             force_password_change:
               type: boolean
             email_visibility:

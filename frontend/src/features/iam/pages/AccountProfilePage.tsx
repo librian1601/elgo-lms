@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { KeyRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import type { UserDetail } from '../../../api/types.ts'
+import type { AuthMethod, UserDetail } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { buttonClassName } from '../../../components/ui/index.ts'
 import { useAuthStore } from '../../../core/auth/index.ts'
@@ -12,6 +12,7 @@ import {
   resolveSiteLocale,
   useI18n,
 } from '../../../core/i18n/index.ts'
+import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
@@ -43,6 +44,12 @@ interface AccountFormProps {
   readonly breadcrumbs: readonly FormPageCrumb[]
 }
 
+const AUTH_METHOD_LABELS: Readonly<Record<AuthMethod, TranslationKey>> = {
+  manual: 'userForm.authManual',
+  email: 'userForm.authEmail',
+  nologin: 'userForm.authNoLogin',
+}
+
 /** What only an administrator changes, shown so the user knows it. */
 function AccountFacts({ user }: { readonly user: UserDetail }) {
   const { t } = useI18n()
@@ -52,7 +59,7 @@ function AccountFacts({ user }: { readonly user: UserDetail }) {
     { label: t('users.create.emailLabel'), value: user.email },
     {
       label: t('userForm.authMethod'),
-      value: user.auth_method === 'nologin' ? t('userForm.authNoLogin') : t('userForm.authManual'),
+      value: t(AUTH_METHOD_LABELS[user.auth_method]),
     },
     { label: t('userForm.idNumber'), value: user.profile.id_number || '—', mono: true },
     { label: t('account.profile.roles'), value: roles.length > 0 ? roles.join(', ') : t('account.profile.noRole') },

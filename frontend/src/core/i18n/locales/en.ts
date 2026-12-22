@@ -10,6 +10,7 @@ import { installerEnMessages } from './installer.en.ts'
 import { languagesEnMessages } from './languages.en.ts'
 import { portalEnMessages } from './portal.en.ts'
 import { quizzesEnMessages } from './quizzes.en.ts'
+import { registrationEnMessages } from './registration.en.ts'
 import { trashEnMessages } from './trash.en.ts'
 import type { TranslationDictionary } from './id.ts'
 
@@ -25,6 +26,7 @@ export const enMessages: TranslationDictionary = {
   ...completionEnMessages,
   ...portalEnMessages,
   ...groupsEnMessages,
+  ...registrationEnMessages,
   ...trashEnMessages,
   ...adminNavEnMessages,
   // Rich text editor (components/editor)

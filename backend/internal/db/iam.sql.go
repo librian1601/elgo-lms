@@ -68,7 +68,7 @@ func (q *Queries) BulkCreateSystemRoleAssignments(ctx context.Context, arg BulkC
 const bulkCreateUsers = `-- name: BulkCreateUsers :many
 INSERT INTO users (
     id, email, username, first_name, last_name, password_hash,
-    auth_method, suspended, force_password_change, email_visibility
+    auth_method, suspended, force_password_change, email_visibility, email_verified_at
 )
 SELECT
     unnest($1::uuid[]),
@@ -80,7 +80,8 @@ SELECT
     'manual',
     FALSE,
     unnest($7::boolean[]),
-    'course_participants'
+    'course_participants',
+    NOW()
 ON CONFLICT DO NOTHING
 RETURNING id
 `
@@ -97,7 +98,8 @@ type BulkCreateUsersParams struct {
 
 // Inserts a batch of imported users in one round trip. ON CONFLICT DO NOTHING
 // skips any row that raced against a concurrent create on username or email,
-// returning only the IDs that were actually inserted.
+// returning only the IDs that were actually inserted. The administrator vouches
+// for the addresses; approval_status defaults to approved.
 func (q *Queries) BulkCreateUsers(ctx context.Context, arg BulkCreateUsersParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, bulkCreateUsers,
 		arg.Ids,
@@ -126,11 +128,24 @@ func (q *Queries) BulkCreateUsers(ctx context.Context, arg BulkCreateUsersParams
 	return items, nil
 }
 
+const cancelEmailVerificationTokens = `-- name: CancelEmailVerificationTokens :exec
+UPDATE email_verification_tokens
+SET used_at = NOW()
+WHERE user_id = $1 AND used_at IS NULL
+`
+
+func (q *Queries) CancelEmailVerificationTokens(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, cancelEmailVerificationTokens, userID)
+	return err
+}
+
 const countActiveUserSummaries = `-- name: CountActiveUserSummaries :one
 SELECT COUNT(*)
 FROM users
 WHERE deleted_at IS NULL
   AND NOT suspended
+  AND approval_status = 'approved'
+  AND email_verified_at IS NOT NULL
   AND NOT (id = ANY($1::uuid[]))
   AND (
       username ILIKE $2::text
@@ -175,6 +190,19 @@ WHERE u.deleted_at IS NOT NULL
 
 func (q *Queries) CountDeletedUsers(ctx context.Context, searchPattern string) (int64, error) {
 	row := q.db.QueryRow(ctx, countDeletedUsers, searchPattern)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countPendingApprovals = `-- name: CountPendingApprovals :one
+SELECT COUNT(*)
+FROM users
+WHERE deleted_at IS NULL AND approval_status = 'pending'
+`
+
+func (q *Queries) CountPendingApprovals(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countPendingApprovals)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -225,13 +253,41 @@ WHERE deleted_at IS NULL
       OR username ILIKE $1::text
       OR full_name ILIKE $1::text
   )
+  AND ($2::text = '' OR approval_status = $2::text)
 `
 
-func (q *Queries) CountUsers(ctx context.Context, searchPattern string) (int64, error) {
-	row := q.db.QueryRow(ctx, countUsers, searchPattern)
+type CountUsersParams struct {
+	SearchPattern  string `json:"search_pattern"`
+	ApprovalStatus string `json:"approval_status"`
+}
+
+func (q *Queries) CountUsers(ctx context.Context, arg CountUsersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countUsers, arg.SearchPattern, arg.ApprovalStatus)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const createEmailVerificationToken = `-- name: CreateEmailVerificationToken :exec
+INSERT INTO email_verification_tokens (id, user_id, token_hash, expires_at)
+VALUES ($1, $2, $3, $4)
+`
+
+type CreateEmailVerificationTokenParams struct {
+	ID        uuid.UUID `json:"id"`
+	UserID    uuid.UUID `json:"user_id"`
+	TokenHash string    `json:"token_hash"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (q *Queries) CreateEmailVerificationToken(ctx context.Context, arg CreateEmailVerificationTokenParams) error {
+	_, err := q.db.Exec(ctx, createEmailVerificationToken,
+		arg.ID,
+		arg.UserID,
+		arg.TokenHash,
+		arg.ExpiresAt,
+	)
+	return err
 }
 
 const createRefreshToken = `-- name: CreateRefreshToken :exec
@@ -292,48 +348,58 @@ func (q *Queries) CreateRoleAssignment(ctx context.Context, arg CreateRoleAssign
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
     id, email, username, first_name, last_name, password_hash, auth_method,
-    suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description
+    suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+    email_verified_at, approval_status
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7,
-    $8, $9, $10, $11, $12
+    $8, $9, $10, $11, $12,
+    $13, $14
 )
 RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 `
 
 type CreateUserParams struct {
-	ID                  uuid.UUID `json:"id"`
-	Email               string    `json:"email"`
-	Username            string    `json:"username"`
-	FirstName           string    `json:"first_name"`
-	LastName            string    `json:"last_name"`
-	PasswordHash        string    `json:"password_hash"`
-	AuthMethod          string    `json:"auth_method"`
-	Suspended           bool      `json:"suspended"`
-	ForcePasswordChange bool      `json:"force_password_change"`
-	EmailVisibility     string    `json:"email_visibility"`
-	AvatarStorageKey    *string   `json:"avatar_storage_key"`
-	AvatarDescription   *string   `json:"avatar_description"`
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	Username            string     `json:"username"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	PasswordHash        string     `json:"password_hash"`
+	AuthMethod          string     `json:"auth_method"`
+	Suspended           bool       `json:"suspended"`
+	ForcePasswordChange bool       `json:"force_password_change"`
+	EmailVisibility     string     `json:"email_visibility"`
+	AvatarStorageKey    *string    `json:"avatar_storage_key"`
+	AvatarDescription   *string    `json:"avatar_description"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
 }
 
 type CreateUserRow struct {
-	ID                  uuid.UUID `json:"id"`
-	Email               string    `json:"email"`
-	Username            string    `json:"username"`
-	FirstName           string    `json:"first_name"`
-	LastName            string    `json:"last_name"`
-	FullName            string    `json:"full_name"`
-	PasswordHash        string    `json:"password_hash"`
-	AuthMethod          string    `json:"auth_method"`
-	Suspended           bool      `json:"suspended"`
-	ForcePasswordChange bool      `json:"force_password_change"`
-	EmailVisibility     string    `json:"email_visibility"`
-	AvatarStorageKey    *string   `json:"avatar_storage_key"`
-	AvatarDescription   *string   `json:"avatar_description"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	Username            string     `json:"username"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	FullName            string     `json:"full_name"`
+	PasswordHash        string     `json:"password_hash"`
+	AuthMethod          string     `json:"auth_method"`
+	Suspended           bool       `json:"suspended"`
+	ForcePasswordChange bool       `json:"force_password_change"`
+	EmailVisibility     string     `json:"email_visibility"`
+	AvatarStorageKey    *string    `json:"avatar_storage_key"`
+	AvatarDescription   *string    `json:"avatar_description"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
+	ApprovedBy          *uuid.UUID `json:"approved_by"`
+	ApprovedAt          *time.Time `json:"approved_at"`
+	RejectionReason     string     `json:"rejection_reason"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 // full_name and is_active are derived by the database.
@@ -351,6 +417,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		arg.EmailVisibility,
 		arg.AvatarStorageKey,
 		arg.AvatarDescription,
+		arg.EmailVerifiedAt,
+		arg.ApprovalStatus,
 	)
 	var i CreateUserRow
 	err := row.Scan(
@@ -367,6 +435,11 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 		&i.EmailVisibility,
 		&i.AvatarStorageKey,
 		&i.AvatarDescription,
+		&i.EmailVerifiedAt,
+		&i.ApprovalStatus,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.RejectionReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -380,6 +453,21 @@ WHERE id = $1
 
 func (q *Queries) DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteRoleAssignment, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUnverifiedUser = `-- name: DeleteUnverifiedUser :execrows
+DELETE FROM users
+WHERE id = $1 AND email_verified_at IS NULL AND auth_method = 'email'
+`
+
+// Takes back a registration whose verification email could not be sent, so that
+// its username and email are free for another try.
+func (q *Queries) DeleteUnverifiedUser(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUnverifiedUser, id)
 	if err != nil {
 		return 0, err
 	}
@@ -415,6 +503,25 @@ func (q *Queries) EnsureInterestTag(ctx context.Context, arg EnsureInterestTagPa
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const getAuthSettings = `-- name: GetAuthSettings :one
+SELECT registration_mode, allowed_email_domains, updated_at
+FROM auth_settings
+WHERE id = 1
+`
+
+type GetAuthSettingsRow struct {
+	RegistrationMode    string    `json:"registration_mode"`
+	AllowedEmailDomains []string  `json:"allowed_email_domains"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+func (q *Queries) GetAuthSettings(ctx context.Context) (GetAuthSettingsRow, error) {
+	row := q.db.QueryRow(ctx, getAuthSettings)
+	var i GetAuthSettingsRow
+	err := row.Scan(&i.RegistrationMode, &i.AllowedEmailDomains, &i.UpdatedAt)
+	return i, err
 }
 
 const getRefreshTokenByHash = `-- name: GetRefreshTokenByHash :one
@@ -508,12 +615,52 @@ func (q *Queries) GetRoleBySlug(ctx context.Context, slug string) (GetRoleBySlug
 	return i, err
 }
 
+const getSMTPSettings = `-- name: GetSMTPSettings :one
+
+SELECT enabled, host, port, encryption, username, password_encrypted, from_name, from_address, updated_at
+FROM smtp_settings
+WHERE id = 1
+`
+
+type GetSMTPSettingsRow struct {
+	Enabled           bool      `json:"enabled"`
+	Host              string    `json:"host"`
+	Port              int32     `json:"port"`
+	Encryption        string    `json:"encryption"`
+	Username          string    `json:"username"`
+	PasswordEncrypted []byte    `json:"password_encrypted"`
+	FromName          string    `json:"from_name"`
+	FromAddress       string    `json:"from_address"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+// Settings --------------------------------------------------------------------
+// One row each, made by migration 00031.
+func (q *Queries) GetSMTPSettings(ctx context.Context) (GetSMTPSettingsRow, error) {
+	row := q.db.QueryRow(ctx, getSMTPSettings)
+	var i GetSMTPSettingsRow
+	err := row.Scan(
+		&i.Enabled,
+		&i.Host,
+		&i.Port,
+		&i.Encryption,
+		&i.Username,
+		&i.PasswordEncrypted,
+		&i.FromName,
+		&i.FromAddress,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSessionState = `-- name: GetSessionState :one
 SELECT u.force_password_change
 FROM refresh_tokens rt
 JOIN users u ON u.id = rt.user_id
     AND NOT u.suspended
     AND u.auth_method <> 'nologin'
+    AND u.approval_status = 'approved'
+    AND u.email_verified_at IS NOT NULL
     AND u.deleted_at IS NULL
 WHERE rt.family_id = $1
   AND rt.user_id = $2
@@ -542,32 +689,39 @@ const getUserByID = `-- name: GetUserByID :one
 
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 FROM users
 WHERE id = $1 AND deleted_at IS NULL
 `
 
 type GetUserByIDRow struct {
-	ID                  uuid.UUID `json:"id"`
-	Email               string    `json:"email"`
-	Username            string    `json:"username"`
-	FirstName           string    `json:"first_name"`
-	LastName            string    `json:"last_name"`
-	FullName            string    `json:"full_name"`
-	PasswordHash        string    `json:"password_hash"`
-	AuthMethod          string    `json:"auth_method"`
-	Suspended           bool      `json:"suspended"`
-	ForcePasswordChange bool      `json:"force_password_change"`
-	EmailVisibility     string    `json:"email_visibility"`
-	AvatarStorageKey    *string   `json:"avatar_storage_key"`
-	AvatarDescription   *string   `json:"avatar_description"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	Username            string     `json:"username"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	FullName            string     `json:"full_name"`
+	PasswordHash        string     `json:"password_hash"`
+	AuthMethod          string     `json:"auth_method"`
+	Suspended           bool       `json:"suspended"`
+	ForcePasswordChange bool       `json:"force_password_change"`
+	EmailVisibility     string     `json:"email_visibility"`
+	AvatarStorageKey    *string    `json:"avatar_storage_key"`
+	AvatarDescription   *string    `json:"avatar_description"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
+	ApprovedBy          *uuid.UUID `json:"approved_by"`
+	ApprovedAt          *time.Time `json:"approved_at"`
+	RejectionReason     string     `json:"rejection_reason"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 // Queries owned by modules/iam: users, user_profiles, interest_tags,
-// user_interests, refresh_tokens, roles, capabilities, role_capabilities and
-// role_assignments.
+// user_interests, refresh_tokens, email_verification_tokens, roles,
+// capabilities, role_capabilities, role_assignments, smtp_settings and
+// auth_settings.
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
 	var i GetUserByIDRow
@@ -585,6 +739,11 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 		&i.EmailVisibility,
 		&i.AvatarStorageKey,
 		&i.AvatarDescription,
+		&i.EmailVerifiedAt,
+		&i.ApprovalStatus,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.RejectionReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -594,6 +753,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 const getUserByLogin = `-- name: GetUserByLogin :one
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 FROM users
 WHERE (LOWER(email) = LOWER($1::text) OR LOWER(username) = LOWER($1::text))
@@ -601,21 +761,26 @@ WHERE (LOWER(email) = LOWER($1::text) OR LOWER(username) = LOWER($1::text))
 `
 
 type GetUserByLoginRow struct {
-	ID                  uuid.UUID `json:"id"`
-	Email               string    `json:"email"`
-	Username            string    `json:"username"`
-	FirstName           string    `json:"first_name"`
-	LastName            string    `json:"last_name"`
-	FullName            string    `json:"full_name"`
-	PasswordHash        string    `json:"password_hash"`
-	AuthMethod          string    `json:"auth_method"`
-	Suspended           bool      `json:"suspended"`
-	ForcePasswordChange bool      `json:"force_password_change"`
-	EmailVisibility     string    `json:"email_visibility"`
-	AvatarStorageKey    *string   `json:"avatar_storage_key"`
-	AvatarDescription   *string   `json:"avatar_description"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	Username            string     `json:"username"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	FullName            string     `json:"full_name"`
+	PasswordHash        string     `json:"password_hash"`
+	AuthMethod          string     `json:"auth_method"`
+	Suspended           bool       `json:"suspended"`
+	ForcePasswordChange bool       `json:"force_password_change"`
+	EmailVisibility     string     `json:"email_visibility"`
+	AvatarStorageKey    *string    `json:"avatar_storage_key"`
+	AvatarDescription   *string    `json:"avatar_description"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
+	ApprovedBy          *uuid.UUID `json:"approved_by"`
+	ApprovedAt          *time.Time `json:"approved_at"`
+	RejectionReason     string     `json:"rejection_reason"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 // Usernames cannot contain '@', and usernames and emails are unique among
@@ -638,6 +803,11 @@ func (q *Queries) GetUserByLogin(ctx context.Context, login string) (GetUserByLo
 		&i.EmailVisibility,
 		&i.AvatarStorageKey,
 		&i.AvatarDescription,
+		&i.EmailVerifiedAt,
+		&i.ApprovalStatus,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.RejectionReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1155,6 +1325,7 @@ func (q *Queries) ListUserSystemCapabilities(ctx context.Context, userID uuid.UU
 const listUsers = `-- name: ListUsers :many
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 FROM users
 WHERE deleted_at IS NULL
@@ -1164,36 +1335,48 @@ WHERE deleted_at IS NULL
       OR username ILIKE $1::text
       OR full_name ILIKE $1::text
   )
+  AND ($2::text = '' OR approval_status = $2::text)
 ORDER BY created_at DESC, id DESC
-LIMIT $3 OFFSET $2
+LIMIT $4 OFFSET $3
 `
 
 type ListUsersParams struct {
-	SearchPattern string `json:"search_pattern"`
-	PageOffset    int32  `json:"page_offset"`
-	PageLimit     int32  `json:"page_limit"`
+	SearchPattern  string `json:"search_pattern"`
+	ApprovalStatus string `json:"approval_status"`
+	PageOffset     int32  `json:"page_offset"`
+	PageLimit      int32  `json:"page_limit"`
 }
 
 type ListUsersRow struct {
-	ID                  uuid.UUID `json:"id"`
-	Email               string    `json:"email"`
-	Username            string    `json:"username"`
-	FirstName           string    `json:"first_name"`
-	LastName            string    `json:"last_name"`
-	FullName            string    `json:"full_name"`
-	PasswordHash        string    `json:"password_hash"`
-	AuthMethod          string    `json:"auth_method"`
-	Suspended           bool      `json:"suspended"`
-	ForcePasswordChange bool      `json:"force_password_change"`
-	EmailVisibility     string    `json:"email_visibility"`
-	AvatarStorageKey    *string   `json:"avatar_storage_key"`
-	AvatarDescription   *string   `json:"avatar_description"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	Username            string     `json:"username"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	FullName            string     `json:"full_name"`
+	PasswordHash        string     `json:"password_hash"`
+	AuthMethod          string     `json:"auth_method"`
+	Suspended           bool       `json:"suspended"`
+	ForcePasswordChange bool       `json:"force_password_change"`
+	EmailVisibility     string     `json:"email_visibility"`
+	AvatarStorageKey    *string    `json:"avatar_storage_key"`
+	AvatarDescription   *string    `json:"avatar_description"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
+	ApprovedBy          *uuid.UUID `json:"approved_by"`
+	ApprovedAt          *time.Time `json:"approved_at"`
+	RejectionReason     string     `json:"rejection_reason"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error) {
-	rows, err := q.db.Query(ctx, listUsers, arg.SearchPattern, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listUsers,
+		arg.SearchPattern,
+		arg.ApprovalStatus,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -1215,6 +1398,11 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 			&i.EmailVisibility,
 			&i.AvatarStorageKey,
 			&i.AvatarDescription,
+			&i.EmailVerifiedAt,
+			&i.ApprovalStatus,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.RejectionReason,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -1293,9 +1481,46 @@ func (q *Queries) LockInstallation(ctx context.Context) error {
 	return err
 }
 
+const lockSMTPSettings = `-- name: LockSMTPSettings :one
+SELECT enabled, host, port, encryption, username, password_encrypted, from_name, from_address, updated_at
+FROM smtp_settings
+WHERE id = 1
+FOR UPDATE
+`
+
+type LockSMTPSettingsRow struct {
+	Enabled           bool      `json:"enabled"`
+	Host              string    `json:"host"`
+	Port              int32     `json:"port"`
+	Encryption        string    `json:"encryption"`
+	Username          string    `json:"username"`
+	PasswordEncrypted []byte    `json:"password_encrypted"`
+	FromName          string    `json:"from_name"`
+	FromAddress       string    `json:"from_address"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+func (q *Queries) LockSMTPSettings(ctx context.Context) (LockSMTPSettingsRow, error) {
+	row := q.db.QueryRow(ctx, lockSMTPSettings)
+	var i LockSMTPSettingsRow
+	err := row.Scan(
+		&i.Enabled,
+		&i.Host,
+		&i.Port,
+		&i.Encryption,
+		&i.Username,
+		&i.PasswordEncrypted,
+		&i.FromName,
+		&i.FromAddress,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const lockUserByID = `-- name: LockUserByID :one
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 FROM users
 WHERE id = $1 AND deleted_at IS NULL
@@ -1303,21 +1528,26 @@ FOR NO KEY UPDATE
 `
 
 type LockUserByIDRow struct {
-	ID                  uuid.UUID `json:"id"`
-	Email               string    `json:"email"`
-	Username            string    `json:"username"`
-	FirstName           string    `json:"first_name"`
-	LastName            string    `json:"last_name"`
-	FullName            string    `json:"full_name"`
-	PasswordHash        string    `json:"password_hash"`
-	AuthMethod          string    `json:"auth_method"`
-	Suspended           bool      `json:"suspended"`
-	ForcePasswordChange bool      `json:"force_password_change"`
-	EmailVisibility     string    `json:"email_visibility"`
-	AvatarStorageKey    *string   `json:"avatar_storage_key"`
-	AvatarDescription   *string   `json:"avatar_description"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	Username            string     `json:"username"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	FullName            string     `json:"full_name"`
+	PasswordHash        string     `json:"password_hash"`
+	AuthMethod          string     `json:"auth_method"`
+	Suspended           bool       `json:"suspended"`
+	ForcePasswordChange bool       `json:"force_password_change"`
+	EmailVisibility     string     `json:"email_visibility"`
+	AvatarStorageKey    *string    `json:"avatar_storage_key"`
+	AvatarDescription   *string    `json:"avatar_description"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
+	ApprovedBy          *uuid.UUID `json:"approved_by"`
+	ApprovedAt          *time.Time `json:"approved_at"`
+	RejectionReason     string     `json:"rejection_reason"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 // Serializes every change to a user's sessions until the transaction ends.
@@ -1338,6 +1568,11 @@ func (q *Queries) LockUserByID(ctx context.Context, id uuid.UUID) (LockUserByIDR
 		&i.EmailVisibility,
 		&i.AvatarStorageKey,
 		&i.AvatarDescription,
+		&i.EmailVerifiedAt,
+		&i.ApprovalStatus,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.RejectionReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1358,6 +1593,72 @@ type MarkRefreshTokenReplacedParams struct {
 func (q *Queries) MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error {
 	_, err := q.db.Exec(ctx, markRefreshTokenReplaced, arg.ReplacedByID, arg.ID)
 	return err
+}
+
+const markUserEmailVerified = `-- name: MarkUserEmailVerified :one
+UPDATE users
+SET email_verified_at = COALESCE(email_verified_at, $1::timestamptz), updated_at = NOW()
+WHERE id = $2 AND deleted_at IS NULL
+RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
+       created_at, updated_at
+`
+
+type MarkUserEmailVerifiedParams struct {
+	VerifiedAt time.Time `json:"verified_at"`
+	ID         uuid.UUID `json:"id"`
+}
+
+type MarkUserEmailVerifiedRow struct {
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	Username            string     `json:"username"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	FullName            string     `json:"full_name"`
+	PasswordHash        string     `json:"password_hash"`
+	AuthMethod          string     `json:"auth_method"`
+	Suspended           bool       `json:"suspended"`
+	ForcePasswordChange bool       `json:"force_password_change"`
+	EmailVisibility     string     `json:"email_visibility"`
+	AvatarStorageKey    *string    `json:"avatar_storage_key"`
+	AvatarDescription   *string    `json:"avatar_description"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
+	ApprovedBy          *uuid.UUID `json:"approved_by"`
+	ApprovedAt          *time.Time `json:"approved_at"`
+	RejectionReason     string     `json:"rejection_reason"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) MarkUserEmailVerified(ctx context.Context, arg MarkUserEmailVerifiedParams) (MarkUserEmailVerifiedRow, error) {
+	row := q.db.QueryRow(ctx, markUserEmailVerified, arg.VerifiedAt, arg.ID)
+	var i MarkUserEmailVerifiedRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.FirstName,
+		&i.LastName,
+		&i.FullName,
+		&i.PasswordHash,
+		&i.AuthMethod,
+		&i.Suspended,
+		&i.ForcePasswordChange,
+		&i.EmailVisibility,
+		&i.AvatarStorageKey,
+		&i.AvatarDescription,
+		&i.EmailVerifiedAt,
+		&i.ApprovalStatus,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const purgeUser = `-- name: PurgeUser :execrows
@@ -1446,6 +1747,8 @@ SELECT id, email, username, full_name, is_active, email_visibility, avatar_stora
 FROM users
 WHERE deleted_at IS NULL
   AND NOT suspended
+  AND approval_status = 'approved'
+  AND email_verified_at IS NOT NULL
   AND NOT (id = ANY($1::uuid[]))
   AND (
       username ILIKE $2::text
@@ -1479,6 +1782,7 @@ type SearchActiveUserSummariesRow struct {
 }
 
 // Searches active (non-suspended, non-deleted) accounts outside exclude_ids.
+// Registrations that are not verified and approved yet are not offered.
 // When see_all_emails is false, email matching is restricted to accounts that
 // opted into public email visibility ('everyone') or the viewer's own account,
 // preventing email-enumeration probing.
@@ -1626,6 +1930,85 @@ func (q *Queries) SearchUserSummariesInSet(ctx context.Context, arg SearchUserSu
 	return items, nil
 }
 
+const setUserApproval = `-- name: SetUserApproval :one
+UPDATE users
+SET approval_status = $1,
+    approved_by = $2,
+    approved_at = $3,
+    rejection_reason = $4,
+    updated_at = NOW()
+WHERE id = $5 AND deleted_at IS NULL
+RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
+       suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
+       created_at, updated_at
+`
+
+type SetUserApprovalParams struct {
+	ApprovalStatus  string     `json:"approval_status"`
+	ApprovedBy      *uuid.UUID `json:"approved_by"`
+	ApprovedAt      *time.Time `json:"approved_at"`
+	RejectionReason string     `json:"rejection_reason"`
+	ID              uuid.UUID  `json:"id"`
+}
+
+type SetUserApprovalRow struct {
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	Username            string     `json:"username"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	FullName            string     `json:"full_name"`
+	PasswordHash        string     `json:"password_hash"`
+	AuthMethod          string     `json:"auth_method"`
+	Suspended           bool       `json:"suspended"`
+	ForcePasswordChange bool       `json:"force_password_change"`
+	EmailVisibility     string     `json:"email_visibility"`
+	AvatarStorageKey    *string    `json:"avatar_storage_key"`
+	AvatarDescription   *string    `json:"avatar_description"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
+	ApprovedBy          *uuid.UUID `json:"approved_by"`
+	ApprovedAt          *time.Time `json:"approved_at"`
+	RejectionReason     string     `json:"rejection_reason"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) SetUserApproval(ctx context.Context, arg SetUserApprovalParams) (SetUserApprovalRow, error) {
+	row := q.db.QueryRow(ctx, setUserApproval,
+		arg.ApprovalStatus,
+		arg.ApprovedBy,
+		arg.ApprovedAt,
+		arg.RejectionReason,
+		arg.ID,
+	)
+	var i SetUserApprovalRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.FirstName,
+		&i.LastName,
+		&i.FullName,
+		&i.PasswordHash,
+		&i.AuthMethod,
+		&i.Suspended,
+		&i.ForcePasswordChange,
+		&i.EmailVisibility,
+		&i.AvatarStorageKey,
+		&i.AvatarDescription,
+		&i.EmailVerifiedAt,
+		&i.ApprovalStatus,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.RejectionReason,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const softDeleteUser = `-- name: SoftDeleteUser :execrows
 UPDATE users
 SET deleted_at = NOW(), updated_at = NOW()
@@ -1658,6 +2041,97 @@ func (q *Queries) SystemAdminExists(ctx context.Context) (bool, error) {
 	return installed, err
 }
 
+const updateAuthSettings = `-- name: UpdateAuthSettings :one
+UPDATE auth_settings
+SET registration_mode = $1,
+    allowed_email_domains = $2::text[],
+    updated_at = NOW()
+WHERE id = 1
+RETURNING registration_mode, allowed_email_domains, updated_at
+`
+
+type UpdateAuthSettingsParams struct {
+	RegistrationMode    string   `json:"registration_mode"`
+	AllowedEmailDomains []string `json:"allowed_email_domains"`
+}
+
+type UpdateAuthSettingsRow struct {
+	RegistrationMode    string    `json:"registration_mode"`
+	AllowedEmailDomains []string  `json:"allowed_email_domains"`
+	UpdatedAt           time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpdateAuthSettings(ctx context.Context, arg UpdateAuthSettingsParams) (UpdateAuthSettingsRow, error) {
+	row := q.db.QueryRow(ctx, updateAuthSettings, arg.RegistrationMode, arg.AllowedEmailDomains)
+	var i UpdateAuthSettingsRow
+	err := row.Scan(&i.RegistrationMode, &i.AllowedEmailDomains, &i.UpdatedAt)
+	return i, err
+}
+
+const updateSMTPSettings = `-- name: UpdateSMTPSettings :one
+UPDATE smtp_settings
+SET enabled = $1,
+    host = $2,
+    port = $3,
+    encryption = $4,
+    username = $5,
+    password_encrypted = $6,
+    from_name = $7,
+    from_address = $8,
+    updated_at = NOW()
+WHERE id = 1
+RETURNING enabled, host, port, encryption, username, password_encrypted, from_name, from_address, updated_at
+`
+
+type UpdateSMTPSettingsParams struct {
+	Enabled           bool   `json:"enabled"`
+	Host              string `json:"host"`
+	Port              int32  `json:"port"`
+	Encryption        string `json:"encryption"`
+	Username          string `json:"username"`
+	PasswordEncrypted []byte `json:"password_encrypted"`
+	FromName          string `json:"from_name"`
+	FromAddress       string `json:"from_address"`
+}
+
+type UpdateSMTPSettingsRow struct {
+	Enabled           bool      `json:"enabled"`
+	Host              string    `json:"host"`
+	Port              int32     `json:"port"`
+	Encryption        string    `json:"encryption"`
+	Username          string    `json:"username"`
+	PasswordEncrypted []byte    `json:"password_encrypted"`
+	FromName          string    `json:"from_name"`
+	FromAddress       string    `json:"from_address"`
+	UpdatedAt         time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpdateSMTPSettings(ctx context.Context, arg UpdateSMTPSettingsParams) (UpdateSMTPSettingsRow, error) {
+	row := q.db.QueryRow(ctx, updateSMTPSettings,
+		arg.Enabled,
+		arg.Host,
+		arg.Port,
+		arg.Encryption,
+		arg.Username,
+		arg.PasswordEncrypted,
+		arg.FromName,
+		arg.FromAddress,
+	)
+	var i UpdateSMTPSettingsRow
+	err := row.Scan(
+		&i.Enabled,
+		&i.Host,
+		&i.Port,
+		&i.Encryption,
+		&i.Username,
+		&i.PasswordEncrypted,
+		&i.FromName,
+		&i.FromAddress,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const updateUser = `-- name: UpdateUser :one
 UPDATE users
 SET email = $1,
@@ -1674,6 +2148,7 @@ SET email = $1,
 WHERE id = $11 AND deleted_at IS NULL
 RETURNING id, email, username, first_name, last_name, full_name, password_hash, auth_method,
        suspended, force_password_change, email_visibility, avatar_storage_key, avatar_description,
+       email_verified_at, approval_status, approved_by, approved_at, rejection_reason,
        created_at, updated_at
 `
 
@@ -1692,21 +2167,26 @@ type UpdateUserParams struct {
 }
 
 type UpdateUserRow struct {
-	ID                  uuid.UUID `json:"id"`
-	Email               string    `json:"email"`
-	Username            string    `json:"username"`
-	FirstName           string    `json:"first_name"`
-	LastName            string    `json:"last_name"`
-	FullName            string    `json:"full_name"`
-	PasswordHash        string    `json:"password_hash"`
-	AuthMethod          string    `json:"auth_method"`
-	Suspended           bool      `json:"suspended"`
-	ForcePasswordChange bool      `json:"force_password_change"`
-	EmailVisibility     string    `json:"email_visibility"`
-	AvatarStorageKey    *string   `json:"avatar_storage_key"`
-	AvatarDescription   *string   `json:"avatar_description"`
-	CreatedAt           time.Time `json:"created_at"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ID                  uuid.UUID  `json:"id"`
+	Email               string     `json:"email"`
+	Username            string     `json:"username"`
+	FirstName           string     `json:"first_name"`
+	LastName            string     `json:"last_name"`
+	FullName            string     `json:"full_name"`
+	PasswordHash        string     `json:"password_hash"`
+	AuthMethod          string     `json:"auth_method"`
+	Suspended           bool       `json:"suspended"`
+	ForcePasswordChange bool       `json:"force_password_change"`
+	EmailVisibility     string     `json:"email_visibility"`
+	AvatarStorageKey    *string    `json:"avatar_storage_key"`
+	AvatarDescription   *string    `json:"avatar_description"`
+	EmailVerifiedAt     *time.Time `json:"email_verified_at"`
+	ApprovalStatus      string     `json:"approval_status"`
+	ApprovedBy          *uuid.UUID `json:"approved_by"`
+	ApprovedAt          *time.Time `json:"approved_at"`
+	RejectionReason     string     `json:"rejection_reason"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error) {
@@ -1738,6 +2218,11 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateU
 		&i.EmailVisibility,
 		&i.AvatarStorageKey,
 		&i.AvatarDescription,
+		&i.EmailVerifiedAt,
+		&i.ApprovalStatus,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.RejectionReason,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1813,6 +2298,27 @@ func (q *Queries) UpsertUserProfile(ctx context.Context, arg UpsertUserProfilePa
 		arg.Address,
 	)
 	return err
+}
+
+const useEmailVerificationToken = `-- name: UseEmailVerificationToken :one
+UPDATE email_verification_tokens
+SET used_at = $1::timestamptz
+WHERE token_hash = $2 AND used_at IS NULL AND expires_at > $1::timestamptz
+RETURNING user_id
+`
+
+type UseEmailVerificationTokenParams struct {
+	Now       time.Time `json:"now"`
+	TokenHash string    `json:"token_hash"`
+}
+
+// Checks and spends the token in one statement: of two requests with the same
+// token, the second waits for the first and then matches no row.
+func (q *Queries) UseEmailVerificationToken(ctx context.Context, arg UseEmailVerificationTokenParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, useEmailVerificationToken, arg.Now, arg.TokenHash)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
 }
 
 const userNamesTaken = `-- name: UserNamesTaken :one

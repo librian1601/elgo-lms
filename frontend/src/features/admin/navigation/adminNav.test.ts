@@ -45,9 +45,11 @@ describe('the registry', () => {
     assert.deepEqual(access, {
       '/admin/general/language': ['system:manage'],
       '/admin/portal': ['system:manage'],
+      '/admin/general/smtp': ['system:manage'],
       '/admin/theme': ['system:manage'],
       '/admin/users': ['user:read'],
       '/admin/cohorts': ['cohort:view', 'cohort:manage'],
+      '/admin/people/auth': ['system:manage'],
       '/admin/categories': ['category:manage'],
       '/admin/system': ADMIN_HUB_CAPABILITIES,
       '/admin/trash': ['system:manage'],
@@ -74,9 +76,9 @@ describe('the registry', () => {
 describe('filterAdminNav', () => {
   it('shows a system administrator everything', () => {
     assert.deepEqual(treeOf(SYSTEM_ADMIN), [
-      'general: language, portal',
+      'general: language, portal, smtp',
       'appearance: theme',
-      'users: users, cohorts',
+      'users: users, cohorts, auth',
       'courses: categories',
       'system: status, trash',
     ])
@@ -88,6 +90,16 @@ describe('filterAdminNav', () => {
 
   it('shows a reader of users only the users', () => {
     assert.deepEqual(treeOf(['user:read']), ['users: users'])
+  })
+
+  it('shows the email server and the registration settings only to a system administrator', () => {
+    const pagesOf = (capabilities: readonly string[]) =>
+      filterAdminNav(capabilities).flatMap((section) => section.pages.map((page) => page.id))
+    const everythingElse = SYSTEM_ADMIN.filter((capability) => capability !== 'system:manage')
+    for (const page of ['smtp', 'auth']) {
+      assert.ok(pagesOf(['system:manage']).includes(page), page)
+      assert.ok(!pagesOf(everythingElse).includes(page), page)
+    }
   })
 
   it('opens the cohorts to either cohort capability', () => {
@@ -107,7 +119,7 @@ describe('filterAdminNav', () => {
   it('leaves the registry itself untouched', () => {
     filterAdminNav([])
     assert.equal(ADMIN_NAV.length, 5)
-    assert.equal(ADMIN_NAV[0]?.pages.length, 2)
+    assert.equal(ADMIN_NAV[0]?.pages.length, 3)
   })
 })
 
@@ -181,6 +193,18 @@ describe('resolveAdminTrail', () => {
       assert.equal(trail?.tab?.id, 'languages')
       assert.equal(trail?.isExact, isExact)
       assert.deepEqual(crumbsOf(pathname), expected)
+    }
+  })
+
+  it('places the email server in General and the registration settings in Users', () => {
+    for (const [pathname, section, page] of [
+      ['/admin/general/smtp', 'general', 'smtp'],
+      ['/admin/people/auth', 'users', 'auth'],
+    ] as const) {
+      const trail = resolveAdminTrail(pathname)
+      assert.equal(trail?.section.id, section, pathname)
+      assert.equal(trail?.page?.id, page)
+      assert.equal(trail?.isExact, true)
     }
   })
 

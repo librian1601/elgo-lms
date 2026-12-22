@@ -30,9 +30,9 @@ var internalProblem = Problem{
 
 // ProblemFor maps a domain error to a client-safe response. Error text is never
 // forwarded, so SQL and internal details cannot leak. Only the field reasons of
-// an apperr.ValidationError, the code and message of an apperr.ConflictError or
-// apperr.DeniedError, and the wait of an apperr.RateLimitedError are passed
-// through.
+// an apperr.ValidationError, the code and message of an apperr.ConflictError,
+// apperr.DeniedError or apperr.UnavailableError, and the wait of an
+// apperr.RateLimitedError are passed through.
 func ProblemFor(err error) Problem {
 	switch {
 	case errors.Is(err, apperr.ErrValidation):
@@ -69,6 +69,15 @@ func ProblemFor(err error) Problem {
 		var limited *apperr.RateLimitedError
 		if errors.As(err, &limited) {
 			problem.retryAfter = max(limited.RetryAfter, time.Second)
+		}
+		return problem
+	case errors.Is(err, apperr.ErrUnavailable):
+		problem := Problem{
+			Code: "unavailable", Message: "the service is not available right now", status: http.StatusServiceUnavailable,
+		}
+		var unavailable *apperr.UnavailableError
+		if errors.As(err, &unavailable) {
+			problem.Code, problem.Message = unavailable.Code, unavailable.Message
 		}
 		return problem
 	default:

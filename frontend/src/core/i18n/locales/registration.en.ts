@@ -1,0 +1,215 @@
+import type { RegistrationTranslationDictionary } from './registration.id.ts'
+
+export const registrationEnMessages: RegistrationTranslationDictionary = {
+  // Sign-in page
+  'auth.emailNotVerified':
+    'Your email address is not verified yet. Open the link in the verification email, or ask for a new one.',
+  'auth.pendingApproval':
+    'An administrator is reviewing your account. You will get an email once it is approved.',
+  'auth.accountRejected':
+    'Your registration was not approved. Contact a portal administrator if you think this is a mistake.',
+  'auth.noAccount': 'No account yet?',
+  'auth.registerLink': 'Register now',
+  'auth.haveAccount': 'Already have an account?',
+  'auth.goToSignIn': 'Sign in',
+  'auth.backToSignIn': 'Back to sign-in',
+
+  // Asking for another verification email
+  'resend.action': 'Resend verification email',
+  'resend.sending': 'Sending…',
+  'resend.emailHint': 'The address you registered with.',
+  'resend.sent':
+    'If {email} is registered and not verified yet, a new link is on its way. Check your spam folder too.',
+  'resend.rateLimited': 'Too many requests. Wait a few minutes, then try again.',
+
+  // Registration page
+  'register.title': 'Create an account',
+  'register.subtitle': 'Enter your details. We will send a verification link to your email address.',
+  'register.loading': 'Loading the registration form…',
+  'register.loadError': 'The registration form could not be loaded.',
+  'register.closedTitle': 'Registration is not open',
+  'register.closedBody':
+    'The portal does not take self-registrations at the moment. Contact a portal administrator if you need an account.',
+  'register.approvalNote': 'A new account can be used once an administrator has approved it.',
+  'register.domainNote': 'Registration is only for email addresses at: {domains}.',
+  'register.firstNamePlaceholder': 'Enter your first name…',
+  'register.lastNamePlaceholder': 'Enter your last name…',
+  'register.passwordPlaceholder': 'Create a password…',
+  'register.confirmPassword': 'Confirm password',
+  'register.confirmPlaceholder': 'Repeat the password…',
+  'register.submit': 'Register',
+  'register.submitting': 'Registering…',
+  'register.noEmailYet': 'No verification email yet?',
+  'register.error.required': 'This field is required.',
+  'register.error.nameLength': 'At most 100 characters.',
+  'register.error.username': 'Use 3–64 letters, digits, dots, underscores or hyphens.',
+  'register.error.email': 'Enter a valid email address.',
+  'register.error.domain': 'Use an email address of an allowed domain.',
+  'register.error.password': 'Use 8 to 128 characters.',
+  'register.error.passwordMismatch': 'The confirmation does not match the password.',
+  'register.error.emailTaken': 'This email address is already registered.',
+  'register.error.usernameTaken': 'This username is already in use. Choose another.',
+  'register.error.conflict':
+    'Another account has just taken this username or email. Change it and try again.',
+  'register.error.delivery':
+    'The verification email could not be sent, so no account was created. Check your email address, or try again later.',
+
+  // After registering
+  'register.sentTitle': 'Check your inbox',
+  'register.sentBody':
+    'We sent a verification link to {email}. Open it within 24 hours to activate your account.',
+  'register.sentApprovalNote':
+    'After you verify your email, an administrator reviews your account before you can use it.',
+  'register.sentHelp': 'Can’t find the email? Check your spam folder, or have it sent again.',
+
+  // Verification page
+  'verify.title': 'Email verification',
+  'verify.checking': 'Verifying your email address…',
+  'verify.activeTitle': 'Email verified',
+  'verify.activeBody': 'Your account is active. Sign in to start learning.',
+  'verify.signInNow': 'Sign in now',
+  'verify.pendingTitle': 'Email verified, waiting for approval',
+  'verify.pendingBody':
+    'An administrator is reviewing your account. You will get an email once it is approved.',
+  'verify.rejectedTitle': 'Registration not approved',
+  'verify.invalidTitle': 'This link does not work',
+  'verify.invalidBody':
+    'The link has expired, was already used, or is incomplete. If your email is already verified, you can sign in. If not, ask for a new link.',
+  'verify.requestTitle': 'Request a verification email',
+  'verify.requestBody': 'Enter your email address to get a new verification link.',
+  'verify.failedTitle': 'Not verified yet',
+  'verify.failedBody': 'Something went wrong while verifying your email address. Try again shortly.',
+
+  // Email (SMTP) settings
+  'admin.smtp.loading': 'Loading email settings…',
+  'admin.smtp.loadError': 'The email settings could not be loaded.',
+  'admin.smtp.saveError': 'The email settings could not be saved.',
+  'admin.smtp.saved': 'Email settings saved.',
+  'admin.smtp.enabled': 'Enable SMTP',
+  'admin.smtp.enabledHint':
+    'While this is off, the portal sends no email and self-registration cannot open.',
+  'admin.smtp.serverHeading': 'Server',
+  'admin.smtp.host': 'Host',
+  'admin.smtp.hostPlaceholder': 'Enter a host name or IP address…',
+  'admin.smtp.port': 'Port',
+  'admin.smtp.encryption': 'Encryption',
+  'admin.smtp.encryptionStarttls': 'STARTTLS',
+  'admin.smtp.encryptionTls': 'TLS',
+  'admin.smtp.encryptionNone': 'No encryption',
+  'admin.smtp.encryptionStarttlsHint':
+    'The connection is upgraded to TLS before signing in, usually on port 587.',
+  'admin.smtp.encryptionTlsHint': 'Encrypted from the start of the connection, usually on port 465.',
+  'admin.smtp.encryptionNoneHint':
+    'Emails travel in the open. Use this only for a server on the same machine.',
+  'admin.smtp.signInHeading': 'Server account',
+  'admin.smtp.username': 'Username',
+  'admin.smtp.usernameHint': 'Leave empty if the server needs no sign-in.',
+  'admin.smtp.password': 'Password',
+  'admin.smtp.passwordHint': 'Stored encrypted and never shown again.',
+  'admin.smtp.passwordStored': 'Password stored',
+  'admin.smtp.passwordChange': 'Change',
+  'admin.smtp.passwordRemove': 'Remove',
+  'admin.smtp.passwordRemoving': 'The password will be removed on saving',
+  'admin.smtp.passwordKeep': 'Keep the stored password',
+  'admin.smtp.senderHeading': 'Sender',
+  'admin.smtp.fromName': 'Sender name',
+  'admin.smtp.fromNamePlaceholder': 'Enter a sender name…',
+  'admin.smtp.fromNameHint': 'Leave empty to use the portal’s name.',
+  'admin.smtp.fromAddress': 'Sender email',
+  'admin.smtp.fromAddressPlaceholder': 'Enter the sender’s email address…',
+  'admin.smtp.testTitle': 'Send a test email',
+  'admin.smtp.testHint': 'Uses the saved settings, even while SMTP is off.',
+  'admin.smtp.testTo': 'Send to',
+  'admin.smtp.testSubmit': 'Send test email',
+  'admin.smtp.testSending': 'Sending…',
+  'admin.smtp.testSaveFirst': 'Save your changes before testing.',
+  'admin.smtp.testNeedsServer': 'Save a host and a sender email before testing.',
+  'admin.smtp.testSuccess':
+    'The SMTP server accepted the email for {email}. Check the inbox and the spam folder.',
+  'admin.smtp.testFailedTitle': 'The test email was not sent',
+  'admin.smtp.testServerReply': 'Server reply',
+  'admin.smtp.testError': 'The test email could not be sent.',
+  'admin.smtp.failure.hostNotFound': 'The host was not found. Check how it is spelled.',
+  'admin.smtp.failure.connectionFailed':
+    'The server refused the connection or cannot be reached. Check the host, port and firewall.',
+  'admin.smtp.failure.timeout':
+    'The server did not answer within 15 seconds. Check the host, port and encryption.',
+  'admin.smtp.failure.starttlsUnsupported':
+    'The server does not offer STARTTLS on this port. Try another port or choose TLS.',
+  'admin.smtp.failure.tlsFailed':
+    'The TLS connection failed. Check the encryption, the port and the server’s certificate.',
+  'admin.smtp.failure.insecureAuth':
+    'Signing in was stopped because the password would travel unencrypted. Choose STARTTLS or TLS.',
+  'admin.smtp.failure.authFailed': 'The server refused the username or password.',
+  'admin.smtp.failure.senderRejected': 'The server refused the sender’s address.',
+  'admin.smtp.failure.recipientRejected': 'The server refused the recipient’s address.',
+  'admin.smtp.failure.messageRejected': 'The server refused the content of the email.',
+  'admin.smtp.failure.invalidMessage':
+    'The email could not be composed. Check the sender name and the addresses.',
+  'admin.smtp.failure.passwordUnreadable':
+    'The stored password can no longer be read, usually because JWT_SECRET changed. Enter the password again.',
+
+  // Authentication & registration settings
+  'admin.auth.loading': 'Loading registration settings…',
+  'admin.auth.loadError': 'The registration settings could not be loaded.',
+  'admin.auth.saveError': 'The registration settings could not be saved.',
+  'admin.auth.saved': 'Registration settings saved.',
+  'admin.auth.modeLegend': 'Self-registration',
+  'admin.auth.modeClosed': 'Closed',
+  'admin.auth.modeClosedHint': 'Only administrators can create accounts.',
+  'admin.auth.modeOpen': 'Open to everyone',
+  'admin.auth.modeOpenHint':
+    'Anyone can register. The account is active as soon as the email is verified.',
+  'admin.auth.modeApproval': 'Needs administrator approval',
+  'admin.auth.modeApprovalHint':
+    'Anyone can register, but can sign in only after verifying the email and being approved by an administrator.',
+  'admin.auth.smtpWarning':
+    'SMTP is not active, so verification emails cannot be sent. Registration stays closed to visitors until SMTP is enabled.',
+  'admin.auth.smtpLink': 'Open the Email (SMTP) settings',
+  'admin.auth.domains': 'Allowed email domains (optional)',
+  'admin.auth.domainsPlaceholder': 'One domain per line…',
+  'admin.auth.domainsHint':
+    'Leave empty to allow every domain. Subdomains have to be listed separately.',
+  'admin.auth.queueLink': 'See the registrations waiting for approval',
+
+  // Approval queue on the user list
+  'users.tabsAria': 'Filter users by approval status',
+  'users.tabAll': 'All users',
+  'users.tabPending': 'Waiting for approval',
+  'users.tabPendingCount': '{count} accounts waiting for approval',
+  'users.statusPending': 'Waiting for approval',
+  'users.statusRejected': 'Rejected',
+  'users.statusUnverified': 'Email not verified',
+  'users.emailVerified': 'Email verified',
+  'users.emailUnverified': 'Email not verified',
+  'users.emptyPending': 'No accounts are waiting for approval.',
+  'users.approve': 'Approve',
+  'users.approveAria': 'Approve {name}',
+  'users.approving': 'Approving…',
+  'users.reject': 'Reject',
+  'users.rejectAria': 'Reject {name}',
+  'users.rejecting': 'Rejecting…',
+  'users.approve.title': 'Approve without a verified email?',
+  'users.approve.body':
+    '{name} has not proved that {email} is theirs. If you approve now, the address is marked as verified on your word.',
+  'users.approve.submit': 'Approve and mark as verified',
+  'users.approve.error': 'The account could not be approved.',
+  'users.approve.done': '{name} was approved, and {email} was notified.',
+  'users.approve.doneNoEmail':
+    '{name} was approved, but the notification email was not sent. Let the user know directly.',
+  'users.reject.title': 'Reject registration',
+  'users.reject.body': '{name} (@{username}) will not be able to sign in.',
+  'users.reject.reason': 'Reason (optional)',
+  'users.reject.reasonPlaceholder': 'Write why the registration is rejected…',
+  'users.reject.reasonHint': 'Included in the email to the applicant.',
+  'users.reject.noEmailHint':
+    'Kept in the portal only. No email is sent, because the address is not verified.',
+  'users.reject.submit': 'Reject registration',
+  'users.reject.done': 'The registration of {name} was rejected, and {email} was notified.',
+  'users.reject.doneNoEmail': 'The registration of {name} was rejected. No email was sent.',
+  'users.approval.alreadyDecided':
+    'Another administrator has already approved or rejected this account. The list was reloaded.',
+  'users.approval.gone': 'This account was deleted. The list was reloaded.',
+  'users.approval.unverified':
+    'The email of this account is not verified. The list was reloaded; try approving again.',
+}

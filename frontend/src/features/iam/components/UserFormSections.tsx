@@ -29,11 +29,10 @@ interface FieldsProps {
 }
 
 /**
- * Sign-in methods. Only manual accounts and "no login" work on this server;
- * the others are listed, disabled, so administrators see what is missing.
+ * Sign-in methods this server does not have. They are listed, disabled, so
+ * administrators see what is missing.
  */
 const UNCONFIGURED_AUTH: readonly { readonly value: string; readonly label: TranslationKey }[] = [
-  { value: 'email', label: 'userForm.authEmail' },
   { value: 'cas', label: 'userForm.authCas' },
   { value: 'db', label: 'userForm.authDb' },
   { value: 'ldap', label: 'userForm.authLdap' },
@@ -67,6 +66,7 @@ export function AccessFields({ mode, isSelf, draft, change, errors }: AccessFiel
 
   const authOptions: readonly SelectOption[] = [
     { value: 'manual', label: t('userForm.authManual') },
+    { value: 'email', label: t('userForm.authEmail') },
     { value: 'nologin', label: t('userForm.authNoLogin') },
     ...UNCONFIGURED_AUTH.map((method) => ({
       value: method.value,

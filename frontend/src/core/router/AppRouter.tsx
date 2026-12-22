@@ -7,10 +7,13 @@ import { useI18n } from '../i18n/index.ts'
 import type { TranslationKey } from '../i18n/index.ts'
 import { INSTALL_PATH, SetupModeGuard } from '../setup/index.ts'
 import { ADMIN_NAV, sectionCapabilities } from '../../features/admin/navigation/adminNav.ts'
+import { AUTH_SETTINGS_ROUTE, SMTP_ROUTE } from '../../features/admin/utils/routes.ts'
 import {
   ACCOUNT_PROFILE_ROUTE,
   CHANGE_PASSWORD_ROUTE,
   IMPORT_USERS_ROUTE,
+  REGISTER_ROUTE,
+  VERIFY_EMAIL_ROUTE,
 } from '../../features/iam/utils/routes.ts'
 import { CourseLocaleSync } from './CourseLocaleSync.tsx'
 import { PasswordChangeGuard } from './PasswordChangeGuard.tsx'
@@ -31,6 +34,16 @@ const LandingPage = lazy(async () => {
 const LoginPage = lazy(async () => {
   const module = await import('../../features/iam/pages/LoginPage.tsx')
   return { default: module.LoginPage }
+})
+
+const RegisterPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/RegisterPage.tsx')
+  return { default: module.RegisterPage }
+})
+
+const VerifyEmailPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/VerifyEmailPage.tsx')
+  return { default: module.VerifyEmailPage }
 })
 
 const ChangePasswordPage = lazy(async () => {
@@ -229,6 +242,16 @@ const AdminTabbedPage = lazy(async () => {
   return { default: module.AdminTabbedPage }
 })
 
+const SmtpSettingsPage = lazy(async () => {
+  const module = await import('../../features/admin/settings/SmtpSettingsPage.tsx')
+  return { default: module.SmtpSettingsPage }
+})
+
+const AuthSettingsPage = lazy(async () => {
+  const module = await import('../../features/admin/settings/AuthSettingsPage.tsx')
+  return { default: module.AuthSettingsPage }
+})
+
 const GeneralSettingsPage = lazy(async () => {
   const module = await import('../../features/admin/pages/GeneralSettingsPage.tsx')
   return { default: module.GeneralSettingsPage }
@@ -400,6 +423,22 @@ const router = createBrowserRouter(
         element={
           <Suspense fallback={<FullscreenFallback labelKey="common.restoringSession" />}>
             <LoginPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path={REGISTER_ROUTE}
+        element={
+          <Suspense fallback={<FullscreenFallback labelKey="register.loading" />}>
+            <RegisterPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path={VERIFY_EMAIL_ROUTE}
+        element={
+          <Suspense fallback={<FullscreenFallback labelKey="verify.checking" />}>
+            <VerifyEmailPage />
           </Suspense>
         }
       />
@@ -817,6 +856,26 @@ const router = createBrowserRouter(
                 <RequireCapability capability="system:manage">
                   <Suspense fallback={<FormFallback />}>
                     <LanguageImportPage />
+                  </Suspense>
+                </RequireCapability>
+              }
+            />
+            <Route
+              path={SMTP_ROUTE}
+              element={
+                <RequireCapability capability="system:manage">
+                  <Suspense fallback={<WorkspaceFallback labelKey="admin.smtp.loading" />}>
+                    <SmtpSettingsPage />
+                  </Suspense>
+                </RequireCapability>
+              }
+            />
+            <Route
+              path={AUTH_SETTINGS_ROUTE}
+              element={
+                <RequireCapability capability="system:manage">
+                  <Suspense fallback={<WorkspaceFallback labelKey="admin.auth.loading" />}>
+                    <AuthSettingsPage />
                   </Suspense>
                 </RequireCapability>
               }

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -20,8 +21,8 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 )
 
-// The routes where a caller could guess a secret, spam discussions, or scrape
-// the user directory.
+// The routes where a caller could guess a secret, spam discussions or
+// mailboxes, or scrape the user directory.
 const (
 	loginRoute              = "POST /api/v1/auth/login"
 	passwordRoute           = "POST /api/v1/account/password" // #nosec G101 -- a route, not a credential
@@ -31,10 +32,19 @@ const (
 	forumThreadCreateRoute  = "POST /api/v1/forums/{id}/threads"
 	forumPostCreateRoute    = "POST /api/v1/forum-threads/{id}/posts"
 	attendanceSelfMarkRoute = "POST /api/v1/attendance/sessions/{sessionId}/self-mark"
+	registerRoute           = "POST /api/v1/auth/register"
+	resendVerificationRoute = "POST /api/v1/auth/resend-verification"
+)
+
+// Emails a visitor may have sent to one address before they must wait.
+const (
+	resendsPerAddress = 3
+	resendWindow      = 15 * time.Minute
 )
 
 // RateLimits are the limits of the routes where a caller could guess a secret,
-// spam forum writes, or scrape candidate accounts. A nil Limiter turns them off.
+// spam forum writes or mailboxes, or scrape candidate accounts. A nil Limiter
+// turns them off.
 type RateLimits struct {
 	Limiter            *ratelimit.Limiter
 	Login              ratelimit.Rule
@@ -43,19 +53,29 @@ type RateLimits struct {
 	CandidateSearch    ratelimit.Rule
 	ForumWrite         ratelimit.Rule
 	AttendanceSelfMark ratelimit.Rule
-	TrustedProxies     []netip.Prefix
+	Register           ratelimit.Rule
+	// Resend counts per client address, ResendTo per recipient.
+	Resend         ratelimit.Rule
+	ResendTo       ratelimit.Rule
+	TrustedProxies []netip.Prefix
 }
 
 // NewRateLimits limits logins per client address and login name, password
 // changes per user like logins, self enrolments and attendance self-mark PIN
 // attempts per user and target, and candidate directory searches and forum
 // writes per user, to the attempts per minute given; 0 turns one of them off.
+// Registrations are limited per client address like logins, and requests for
+// another verification email to half of that, and to a few per recipient.
 //
 // A login is counted per address and name, so that many users behind one
 // address, such as a school network, do not lock each other out. The address is
 // extracted via httpserver.ClientIP using trustedProxies (empty ignores
 // forwarding headers).
 func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMinute int, trustedProxies ...netip.Prefix) RateLimits {
+	resendTo := ratelimit.Rule{Name: "resend_verification_to", Limit: resendsPerAddress, Window: resendWindow}
+	if loginsPerMinute == 0 {
+		resendTo.Limit = 0
+	}
 	return RateLimits{
 		Limiter:            limiter,
 		Login:              ratelimit.PerMinute("login", loginsPerMinute),
@@ -64,6 +84,9 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		CandidateSearch:    ratelimit.PerMinute("candidates", enrolmentsPerMinute*2),
 		ForumWrite:         ratelimit.PerMinute("forum_write", enrolmentsPerMinute*2),
 		AttendanceSelfMark: ratelimit.PerMinute("attendance_self_mark", enrolmentsPerMinute),
+		Register:           ratelimit.PerMinute("register", loginsPerMinute),
+		Resend:             ratelimit.PerMinute("resend_verification", (loginsPerMinute+1)/2),
+		ResendTo:           resendTo,
 		TrustedProxies:     trustedProxies,
 	}
 }
@@ -89,7 +112,24 @@ func (l RateLimits) check(r *http.Request) error {
 	}
 	switch routeOf(r) {
 	case loginRoute:
-		return l.Limiter.Allow(r.Context(), l.Login, loginKey(httpserver.ClientIP(r, l.TrustedProxies), peekLogin(r)))
+		var request struct {
+			Login string `json:"login"`
+		}
+		peekJSON(r, &request)
+		return l.Limiter.Allow(r.Context(), l.Login, loginKey(httpserver.ClientIP(r, l.TrustedProxies), request.Login))
+	case registerRoute:
+		return l.Limiter.Allow(r.Context(), l.Register, loginKey(httpserver.ClientIP(r, l.TrustedProxies), ""))
+	case resendVerificationRoute:
+		if err := l.Limiter.Allow(r.Context(), l.Resend, loginKey(httpserver.ClientIP(r, l.TrustedProxies), "")); err != nil {
+			return err
+		}
+		var request struct {
+			Email string `json:"email"`
+		}
+		peekJSON(r, &request)
+		// Counted whether or not the address has an account, so that being
+		// refused does not tell.
+		return l.Limiter.Allow(r.Context(), l.ResendTo, loginKey("", request.Email))
 	case passwordRoute:
 		// A stolen session must not try current passwords quickly.
 		userID, signedIn := authctx.UserID(r.Context())
@@ -149,9 +189,10 @@ func (l RateLimits) check(r *http.Request) error {
 	}
 }
 
-// loginKey identifies the attempts at one login name from one address. It is
-// a digest, so that Redis holds neither addresses nor names. Login names are
-// compared the way people type them: case and surrounding spaces aside.
+// loginKey identifies the attempts at one login name from one address, either
+// of which may be empty to count every one of them. It is a digest, so that
+// Redis holds neither addresses nor names. Login names are compared the way
+// people type them: case and surrounding spaces aside.
 func loginKey(address, login string) string {
 	sum := sha256.Sum256([]byte(address + "\x00" + strings.ToLower(strings.TrimSpace(login))))
 	return hex.EncodeToString(sum[:16])
@@ -161,10 +202,10 @@ func enrolKey(userID, courseID uuid.UUID) string {
 	return userID.String() + ":" + courseID.String()
 }
 
-// peekLogin reads the login name of a login request. It leaves the body for
-// the handler as it was, a read error included; a body that is no login request
-// counts under an empty name.
-func peekLogin(r *http.Request) string {
+// peekJSON reads the body of a request into target. It leaves the body for the
+// handler as it was, a read error included; from a body that is not the JSON
+// expected, target gets nothing the limits rely on.
+func peekJSON(r *http.Request, target any) {
 	raw, err := io.ReadAll(r.Body)
 	body := io.Reader(bytes.NewReader(raw))
 	if err != nil {
@@ -172,13 +213,13 @@ func peekLogin(r *http.Request) string {
 	}
 	r.Body = io.NopCloser(body)
 
-	var request struct {
-		Login string `json:"login"`
+	if err != nil {
+		return
 	}
-	if err != nil || json.Unmarshal(raw, &request) != nil {
-		return ""
+	if err = json.Unmarshal(raw, target); err != nil {
+		// The handler refuses the request with a proper message.
+		return
 	}
-	return request.Login
 }
 
 // failingReader repeats the error of the original body.
