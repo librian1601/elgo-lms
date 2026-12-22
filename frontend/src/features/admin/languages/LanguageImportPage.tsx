@@ -33,10 +33,10 @@ import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { FormSection } from '../../courses/components/FormSection.tsx'
 import { extractProblemError } from '../../iam/utils/formatters.ts'
 import { formatBytesCompact } from '../../quizzes/utils/questionImport.ts'
+import { useAdminParentCrumbs } from '../navigation/useAdminNav.ts'
+import { LANGUAGES_ROUTE } from '../utils/routes.ts'
 import { downloadJsonFile } from './api.ts'
 import { useAdminLanguagesQuery, useUpsertLanguagePackMutation } from './hooks.ts'
-
-const LANGUAGES_LIST_ROUTE = '/admin/languages'
 
 interface SummaryMetric {
   readonly label: string
@@ -74,7 +74,7 @@ function ValidationSummaryStrip({ metrics }: { readonly metrics: readonly Summar
 /** Dedicated full-page JSON language pack importer: /admin/languages/import. */
 export function LanguageImportPage() {
   const { t, locale, formatNumber } = useI18n()
-  const navigation = useFormPageNavigation(LANGUAGES_LIST_ROUTE)
+  const navigation = useFormPageNavigation(LANGUAGES_ROUTE)
   const existingPacksQuery = useAdminLanguagesQuery()
   const upsertMutation = useUpsertLanguagePackMutation()
 
@@ -107,8 +107,7 @@ export function LanguageImportPage() {
   )
 
   const breadcrumbs: readonly FormPageCrumb[] = [
-    { label: t('admin.hubTitle'), to: '/admin/general' },
-    { label: t('admin.languages.title'), to: LANGUAGES_LIST_ROUTE },
+    ...useAdminParentCrumbs(),
     { label: t('admin.languages.import.title') },
   ]
 
@@ -284,7 +283,7 @@ export function LanguageImportPage() {
           messages: { ...messagesToSend },
         },
       })
-      navigation.finish(LANGUAGES_LIST_ROUTE)
+      navigation.finish(LANGUAGES_ROUTE)
     } catch (error: unknown) {
       const parsed = extractProblemError(error, t('admin.languages.import.saveError'))
       if (Object.keys(parsed.details).length > 0) {

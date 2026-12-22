@@ -407,7 +407,7 @@ Internet (HTTPS :443)
 - **Liveness vs. Readiness Probes:**
   - `GET /healthz` — lightweight liveness probe with **no** database or Redis pings (prevents cascading pod restarts during transient DB failovers).
   - `GET /readyz` — verifies PostgreSQL, Redis, and Storage connectivity, and immediately returns `503` once graceful draining begins.
-- **Read-Only Cluster Visibility (`/admin/system`):** Each pod refreshes a lightweight Redis heartbeat (`elgo:cluster:nodes:<node_id>`, 30s TTL) populated from the Kubernetes Downward API (`POD_NAME`, `POD_NAMESPACE`). Administrators open **Site Administration → System Health (`/admin/system`)** to inspect live pod topology, per-namespace WebSocket counts (`quiz`, `forum`, `proctor`), and the automated **HA Readiness Checklist**—without granting the app `kubectl` or Kubernetes API credentials.
+- **Read-Only Cluster Visibility (`/admin/system`):** Each pod refreshes a lightweight Redis heartbeat (`elgo:cluster:nodes:<node_id>`, 30s TTL) populated from the Kubernetes Downward API (`POD_NAME`, `POD_NAMESPACE`). Administrators open **Site Administration → System → System Health (`/admin/system`)** to inspect live pod topology, per-namespace WebSocket counts (`quiz`, `forum`, `proctor`), and the automated **HA Readiness Checklist**—without granting the app `kubectl` or Kubernetes API credentials.
 
 ### Rollout Sequence
 

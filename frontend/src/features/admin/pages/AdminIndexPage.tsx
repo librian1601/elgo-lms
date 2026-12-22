@@ -1,39 +1,15 @@
 import { Navigate } from 'react-router'
-import { useHasAnyCapability, useHasCapability } from '../../../core/auth/index.ts'
-import { RequireCapability } from '../../../core/router/RequireCapability.tsx'
-import { TrashShortcutCard } from '../trash/TrashShortcutCard.tsx'
-import { GeneralSettingsPage } from './GeneralSettingsPage.tsx'
+import { ADMIN_HUB_CAPABILITIES, useAuthStore } from '../../../core/auth/index.ts'
+import { RequireAnyCapability } from '../../../core/router/RequireCapability.tsx'
+import { defaultAdminRoute } from '../navigation/adminNav.ts'
 
-/**
- * Renders General & Language at `/admin` for system administrators, or redirects
- * specialized admins (user/role or category managers) to their first permitted tab.
- */
+/** `/admin`: leads to the first section open to the user, or refuses access. */
 export function AdminIndexPage() {
-  const canManageSystem = useHasCapability('system:manage')
-  const canManageUsersOrRoles = useHasAnyCapability(['user:manage', 'role:assign'])
-  const canViewCohorts = useHasAnyCapability(['cohort:view', 'cohort:manage'])
-  const canManageCategories = useHasCapability('category:manage')
+  const capabilities = useAuthStore((state) => state.user?.capabilities)
+  const target = defaultAdminRoute(capabilities ?? [])
 
-  if (canManageSystem) {
-    return (
-      <div className="space-y-8">
-        <GeneralSettingsPage />
-        <TrashShortcutCard />
-      </div>
-    )
+  if (target === null) {
+    return <RequireAnyCapability capabilities={ADMIN_HUB_CAPABILITIES}>{null}</RequireAnyCapability>
   }
-  if (canManageUsersOrRoles) {
-    return <Navigate to="/admin/users" replace />
-  }
-  if (canViewCohorts) {
-    return <Navigate to="/admin/cohorts" replace />
-  }
-  if (canManageCategories) {
-    return <Navigate to="/admin/categories" replace />
-  }
-  return (
-    <RequireCapability capability="system:manage">
-      <GeneralSettingsPage />
-    </RequireCapability>
-  )
+  return <Navigate to={target} replace />
 }

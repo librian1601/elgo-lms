@@ -4,7 +4,7 @@ import { ApiError } from '../../../api/types.ts'
 import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.tsx'
 import { Checkbox, Input, Select, Textarea } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
-import { ADMIN_ROUTE } from '../../iam/utils/routes.ts'
+import { useAdminParentCrumbs } from '../../admin/navigation/useAdminNav.ts'
 import { FormPage } from '../components/FormPage.tsx'
 import { FormPageUnavailable } from '../components/FormPageUnavailable.tsx'
 import { FormSection } from '../components/FormSection.tsx'
@@ -212,10 +212,7 @@ function CategoryEditor({ categoryId }: { readonly categoryId: string | undefine
     { readonly category: Category | null; readonly initial: CategoryDraft } | 'missing' | null
   >(creating ? { category: null, initial: EMPTY_DRAFT } : null)
   const title = creating ? t('categories.dialog.createTitle') : t('categories.dialog.editTitle')
-  const crumbs: readonly FormPageCrumb[] = [
-    { label: t('admin.hubTitle'), to: ADMIN_ROUTE },
-    { label: t('categories.title'), to: CATEGORIES_ROUTE },
-  ]
+  const crumbs = useAdminParentCrumbs()
 
   if (taken === null && query.isFetchedAfterMount && !query.isError && query.data !== undefined) {
     const category = query.data.items.find((candidate) => candidate.id === categoryId)

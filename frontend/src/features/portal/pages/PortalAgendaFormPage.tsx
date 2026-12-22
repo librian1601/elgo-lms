@@ -5,9 +5,9 @@ import type { FormPageCrumb } from '../../../components/layout/FormPageLayout.ts
 import { Checkbox, Input, Textarea } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { CourseDateTimeField } from '../../courses/components/CourseDateTimeField.tsx'
+import { useAdminParentCrumbs } from '../../admin/navigation/useAdminNav.ts'
 import { FormPage } from '../../courses/components/FormPage.tsx'
 import { FormPageUnavailable } from '../../courses/components/FormPageUnavailable.tsx'
-import { ADMIN_ROUTE } from '../../iam/utils/routes.ts'
 import {
   usePortalAgendaItemQuery,
   usePortalAgendaMutations,
@@ -185,10 +185,7 @@ function AgendaEditor({ agendaId }: { readonly agendaId: string | undefined }) {
   const title = creating
     ? t('portal.agendaForm.createTitle')
     : t('portal.agendaForm.editTitle')
-  const crumbs: readonly FormPageCrumb[] = [
-    { label: t('admin.hubTitle'), to: ADMIN_ROUTE },
-    { label: t('portal.admin.title'), to: ADMIN_PORTAL_AGENDA_ROUTE },
-  ]
+  const crumbs = useAdminParentCrumbs(ADMIN_PORTAL_AGENDA_ROUTE)
 
   if (taken !== null) {
     return (

@@ -29,6 +29,7 @@ import { useI18n } from '../../core/i18n/index.ts'
 import type { TranslationKey } from '../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../core/plugins/index.ts'
 import { useTheme } from '../../core/theme/index.ts'
+import { GENERAL_LANGUAGE_ROUTE, THEME_ROUTE } from '../admin/utils/routes.ts'
 import { ErrorNotice } from '../courses/components/Feedback.tsx'
 import { PublicCatalogSection } from '../courses/components/PublicCatalogSection.tsx'
 import { toFormError } from '../courses/utils/format.ts'
@@ -158,11 +159,11 @@ export function LandingPage() {
                 <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('home.editModePortalShortcut')}</span>
               </Link>
-              <Link to="/admin/theme" className={buttonClassName('secondary', 'sm')}>
+              <Link to={THEME_ROUTE} className={buttonClassName('secondary', 'sm')}>
                 <Palette className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('home.editModeThemeShortcut')}</span>
               </Link>
-              <Link to="/admin/general" className={buttonClassName('secondary', 'sm')}>
+              <Link to={GENERAL_LANGUAGE_ROUTE} className={buttonClassName('secondary', 'sm')}>
                 <Globe className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t('home.editModeSiteShortcut')}</span>
               </Link>

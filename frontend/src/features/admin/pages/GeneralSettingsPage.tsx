@@ -7,6 +7,7 @@ import type { SiteLocale, SiteSettings, UpdateSiteSettingsRequest } from '../../
 import { Button, StatusIndicator, buttonClassName, cn } from '../../../components/ui/index.ts'
 import { updateSiteSettings, useI18n } from '../../../core/i18n/index.ts'
 import { extractProblemError } from '../../iam/utils/formatters.ts'
+import { LANGUAGES_ROUTE } from '../utils/routes.ts'
 
 // The success notice is translated when it renders, so it appears in the
 // language that was just saved rather than the one it replaced.
@@ -14,6 +15,7 @@ type NoticeState =
   | { readonly tone: 'success' }
   | { readonly tone: 'danger'; readonly message: string }
 
+/** The Institution Language tab of General & Language. The page title is AdminTabbedPage's. */
 export function GeneralSettingsPage() {
   const { siteSettings, applySiteSettings, t, formatDate } = useI18n()
 
@@ -50,13 +52,6 @@ export function GeneralSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1 border-b border-border pb-5">
-        <h1 className="font-display text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-          {t('admin.general.title')}
-        </h1>
-        <p className="max-w-2xl text-sm text-text-muted">{t('admin.general.subtitle')}</p>
-      </header>
-
       {notice !== null && (
         <div
           role={notice.tone === 'danger' ? 'alert' : 'status'}
@@ -262,7 +257,7 @@ export function GeneralSettingsPage() {
 
           <div className="border-t border-border pt-4">
             <Link
-              to="/admin/languages"
+              to={LANGUAGES_ROUTE}
               className={buttonClassName('secondary', 'sm', 'w-full justify-between')}
             >
               <span>{t('admin.general.manageLanguagesLink')}</span>
