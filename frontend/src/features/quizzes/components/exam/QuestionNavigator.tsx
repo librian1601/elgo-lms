@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { cn } from '../../../../components/ui/index.ts'
 import { useI18n } from '../../../../core/i18n/index.ts'
+import { groupNavigatorItems, shortSectionTitle } from '../../utils/quizSections.ts'
+import type { Indexed, NavigatorGroup } from '../../utils/quizSections.ts'
 
 export type NavigatorMark = 'unanswered' | 'answered' | 'unsynced' | 'rejected'
 
@@ -9,6 +11,9 @@ export interface NavigatorItem {
   readonly mark: NavigatorMark
   /** Marked "ragu-ragu" by the participant, answered or not. */
   readonly flagged: boolean
+  /** The sub-test of the question; null outside any. */
+  readonly sectionId: string | null
+  readonly sectionTitle: string | null
 }
 
 export interface QuestionNavigatorProps {
@@ -29,7 +34,41 @@ function toneClasses(item: NavigatorItem): string {
     : 'border-border bg-surface text-text-muted hover:border-text-muted hover:text-foreground'
 }
 
-/** Numbered buttons for every question, marked by state. */
+/** The name of a sub-test and how many of its questions are answered. */
+function GroupHeading({
+  group,
+  layout,
+}: {
+  readonly group: NavigatorGroup<NavigatorItem>
+  readonly layout: 'grid' | 'strip'
+}) {
+  const { t, formatNumber } = useI18n()
+  const title = group.title ?? t('quiz.sections.outsideShort')
+  const counts = {
+    answered: formatNumber(group.answered),
+    total: formatNumber(group.items.length),
+  }
+  return (
+    <p
+      title={title}
+      className={cn(
+        // Relative: holds the text for screen readers inside the scrolling list.
+        'relative flex items-baseline gap-2 text-xs text-text-muted',
+        layout === 'grid' ? 'justify-between' : 'shrink-0',
+      )}
+    >
+      <span className={cn('font-medium text-foreground', layout === 'grid' && 'wrap-anywhere')}>
+        {layout === 'grid' ? title : shortSectionTitle(title)}
+      </span>
+      <span aria-hidden="true" className="shrink-0 font-mono tabular-nums">
+        {counts.answered}/{counts.total}
+      </span>
+      <span className="sr-only">{t('exam.nav.sectionAnswered', counts)}</span>
+    </p>
+  )
+}
+
+/** Numbered buttons for every question, marked by state and grouped by sub-test. */
 export function QuestionNavigator({ items, activeIndex, onSelect, layout }: QuestionNavigatorProps) {
   const { t } = useI18n()
   const activeRef = useRef<HTMLButtonElement>(null)
@@ -41,22 +80,22 @@ export function QuestionNavigator({ items, activeIndex, onSelect, layout }: Ques
     rejected: t('exam.nav.markRejected'),
   }
 
-  // Keep the current number in sight in the strip as the student moves on.
+  const groups = groupNavigatorItems(items)
+  const sectioned = groups.some((group) => group.sectionId !== null)
+
+  // Keep the current number in sight as the student moves on: in the strip,
+  // and in the grid of an exam with sub-tests, which scrolls on its own.
   useEffect(() => {
     if (layout === 'strip') {
       activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    } else if (sectioned) {
+      activeRef.current?.scrollIntoView({ block: 'nearest' })
     }
-  }, [activeIndex, layout])
+  }, [activeIndex, layout, sectioned])
 
-  return (
-    <ol
-      className={cn(
-        layout === 'grid'
-          ? 'grid grid-cols-5 gap-2'
-          : 'flex gap-2 overflow-x-auto overscroll-x-contain px-0.5 py-2',
-      )}
-    >
-      {items.map((item, index) => {
+  const numbers = (entries: readonly Indexed<NavigatorItem>[], className: string) => (
+    <ol className={className}>
+      {entries.map(({ item, index }) => {
         const active = index === activeIndex
         const answered = item.mark !== 'unanswered'
         const state = item.flagged
@@ -99,6 +138,33 @@ export function QuestionNavigator({ items, activeIndex, onSelect, layout }: Ques
         )
       })}
     </ol>
+  )
+
+  const strip = 'flex overflow-x-auto overscroll-x-contain px-0.5 py-2'
+  if (!sectioned) {
+    return numbers(
+      items.map((item, index) => ({ item, index })),
+      layout === 'grid' ? 'grid grid-cols-5 gap-2' : cn(strip, 'gap-2'),
+    )
+  }
+  return (
+    <div
+      className={
+        layout === 'grid'
+          ? '-m-1 max-h-[55svh] space-y-5 overflow-y-auto overscroll-y-contain p-1'
+          : cn(strip, 'gap-5')
+      }
+    >
+      {groups.map((group) => (
+        <div
+          key={group.sectionId ?? 'outside'}
+          className={layout === 'grid' ? 'space-y-2' : 'flex items-center gap-2.5'}
+        >
+          <GroupHeading group={group} layout={layout} />
+          {numbers(group.items, layout === 'grid' ? 'grid grid-cols-5 gap-2' : 'flex gap-2')}
+        </div>
+      ))}
+    </div>
   )
 }
 

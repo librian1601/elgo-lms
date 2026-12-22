@@ -9,6 +9,7 @@ import type {
 import type {
   CreateQuestionCategoryRequest,
   CreateQuestionRequest,
+  CreateQuizSectionRequest,
   GradeResponseRequest,
   MoveQuestionsRequest,
   QuizDetail,
@@ -16,6 +17,7 @@ import type {
   UpdateQuestionCategoryRequest,
   UpdateQuestionRequest,
   UpdateQuizRequest,
+  UpdateQuizSectionRequest,
 } from '../types.ts'
 
 export const quizKeys = {
@@ -189,6 +191,41 @@ export function useQuizMutations(quizId: string, courseId: string) {
       mutationFn: (questionsPerPage: number) => api.repaginateQuiz(quizId, questionsPerPage),
       onSuccess: store,
       onError: () => client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
+    }),
+  }
+}
+
+/** Sub-tests set the quiz's maximum score and order its questions, so the quiz is read again. */
+export function useQuizSectionMutations(quizId: string, courseId: string) {
+  const client = useQueryClient()
+  const onSettled = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
+      client.invalidateQueries({ queryKey: activityKeys.detail(quizId) }),
+      client.invalidateQueries({ queryKey: activityKeys.list(courseId) }),
+    ])
+  return {
+    create: useMutation({
+      mutationFn: (body: CreateQuizSectionRequest) => api.createQuizSection(quizId, body),
+      onSettled,
+    }),
+    update: useMutation({
+      mutationFn: ({
+        sectionId,
+        body,
+      }: {
+        readonly sectionId: string
+        readonly body: UpdateQuizSectionRequest
+      }) => api.updateQuizSection(quizId, sectionId, body),
+      onSettled,
+    }),
+    remove: useMutation({
+      mutationFn: (sectionId: string) => api.deleteQuizSection(quizId, sectionId),
+      onSettled,
+    }),
+    reorder: useMutation({
+      mutationFn: (sectionIds: readonly string[]) => api.reorderQuizSections(quizId, sectionIds),
+      onSettled,
     }),
   }
 }

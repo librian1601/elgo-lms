@@ -1937,7 +1937,7 @@ export interface paths {
         get?: never;
         /**
          * Replace the questions of a quiz
-         * @description Requires `quiz:manage` on the activity. The list replaces the old one in one transaction, in the order given. A `fixed` slot names a question, which must belong to the course of the quiz and not be deleted. A `random` slot names a question category of the course, and every attempt draws one live question from it (and its subcategories with `random_include_subcategories`) that no other slot of the attempt has. 409 with code `random_questions_insufficient` when the bank does not hold enough questions for the random slots besides the fixed ones, `quiz_has_attempts` once a participant has started the quiz, and `question_removed` if a question disappeared while saving. Teacher previews never lock the list; saving removes them.
+         * @description Requires `quiz:manage` on the activity. The list replaces the old one in one transaction, in the order given. A `fixed` slot names a question, which must belong to the course of the quiz and not be deleted. A `random` slot names a question category of the course, and every attempt draws one live question from it (and its subcategories with `random_include_subcategories`) that no other slot of the attempt has. 409 with code `random_questions_insufficient` when the bank does not hold enough questions for the random slots besides the fixed ones, `quiz_has_attempts` once a participant has started the quiz, and `question_removed` if a question disappeared while saving. Teacher previews never lock the list; saving removes them. In a quiz with sub-tests, `section_id` puts a slot in one of them, and the slots are stored sub-test by sub-test, those outside of any last.
          */
         put: operations["setQuizQuestions"];
         post?: never;
@@ -1945,6 +1945,77 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a sub-test to a quiz
+         * @description Requires `quiz:manage` on the activity. The sub-test comes after the others and starts without questions; `setQuizQuestions` puts slots in it. From the first sub-test on, the `max_score` of the quiz is the sum of the `effective_max_score` of its sub-tests, plus the points of the slots outside of them, and at most 9999.99. 409 with code `quiz_has_attempts` once a participant has started the quiz. Teacher previews are removed.
+         */
+        post: operations["createQuizSection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/sections/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the sub-tests of a quiz
+         * @description Requires `quiz:manage` on the activity. `section_ids` must list every sub-test of the quiz exactly once. The slots move along with their sub-tests. 409 with code `quiz_has_attempts` once a participant has started the quiz. Teacher previews are removed.
+         */
+        put: operations["reorderQuizSections"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/sections/{sectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a sub-test
+         * @description Requires `quiz:manage` on the activity. Its slots stay in the quiz, outside every sub-test and after those of the others, and the positions of the other sub-tests close up. 409 with code `quiz_has_attempts` once a participant has started the quiz. Teacher previews are removed.
+         */
+        delete: operations["deleteQuizSection"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a sub-test
+         * @description Requires `quiz:manage` on the activity. Allowed at any time: attempts already started keep the title, maximum and passing score they started with. A new `max_score` also changes the `max_score` of the quiz.
+         */
+        patch: operations["updateQuizSection"];
         trace?: never;
     };
     "/api/v1/quizzes/{id}/attempts": {
@@ -1967,6 +2038,28 @@ export interface paths {
          * @description Requires read access to the quiz, `quiz:attempt` on the activity and an active enrolment in the course. Returns the caller's open attempt if there is one (200), or starts a new one (201). The server fixes the deadline, the order of questions and options, and the questions drawn for random slots when it starts. 409 with code `quiz_not_open`, `quiz_closed`, `no_attempts_left`, `quiz_empty`, `random_questions_insufficient` or `preview_in_progress` (the caller's own preview is running).
          */
         post: operations["startQuizAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/attempts/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export the attempts of a quiz as CSV
+         * @description Requires `quiz:grade` on the activity. UTF-8 with a byte order mark, one row per real attempt, oldest first, with the score of every sub-test, the total and whether the passing scores were met. The filters are those of `listQuizAttempts`. Cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-`, `@`, tab or carriage return) are prefixed with an apostrophe.
+         */
+        get: operations["exportQuizAttempts"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5578,13 +5671,13 @@ export interface components {
             max_attempts: number;
             grading_method: components["schemas"]["QuizGradingMethod"];
             exam_mode: components["schemas"]["ExamMode"];
-            /** @description Shuffled questions stay on their page. */
+            /** @description Shuffled questions stay on their page. In a quiz with sub-tests they stay in their sub-test instead, and the pages keep their sizes. */
             shuffle_questions: boolean;
             shuffle_options: boolean;
             show_results_mode: components["schemas"]["ShowResultsMode"];
             /**
              * Format: double
-             * @description Attempt scores are on this scale: the points earned divided by `total_points`, times `max_score`, rounded to two decimals.
+             * @description Attempt scores are on this scale: the points earned divided by `total_points`, times `max_score`, rounded to two decimals. In a quiz with sub-tests it is the sum of their `effective_max_score` and of the points of the slots outside of them, kept by the server; the attempt score is the sum of the sub-test scores.
              */
             max_score: number;
             question_count: number;
@@ -5628,8 +5721,75 @@ export interface components {
             random_category?: components["schemas"]["QuizRandomCategory"];
             /** @description For random slots: the live questions the slot can draw from, the quiz's fixed questions left out. */
             available_count?: number;
+            /**
+             * Format: uuid
+             * @description The sub-test of the slot; null outside of any.
+             */
+            section_id?: string | null;
+        };
+        /** @description A sub-test, a named group of slots with a score of its own. */
+        QuizSection: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            quiz_id: string;
+            title: string;
+            /** @description From 0, without gaps. */
+            position: number;
+            /**
+             * Format: double
+             * @description The points earned are rescaled to it. Null for no rescaling: the maximum is `total_points`.
+             */
+            max_score: number | null;
+            /**
+             * Format: double
+             * @description `max_score`, or `total_points` without one.
+             */
+            effective_max_score: number;
+            /**
+             * Format: double
+             * @description The least score that passes the sub-test; null for no threshold.
+             */
+            passing_score: number | null;
+            /** @description Shuffles the questions within the sub-test, also when the quiz does not shuffle its questions. */
+            shuffle_questions: boolean;
+            question_count: number;
+            /** Format: double */
+            total_points: number;
+        };
+        QuizSectionList: {
+            items: components["schemas"]["QuizSection"][];
+        };
+        CreateQuizSectionRequest: {
+            title: string;
+            /**
+             * Format: double
+             * @description Above 0, at most 9999.99, with two decimals.
+             */
+            max_score?: number | null;
+            /**
+             * Format: double
+             * @description From 0, with two decimals, and not above `max_score` when that is set.
+             */
+            passing_score?: number | null;
+            /** @default false */
+            shuffle_questions: boolean;
+        };
+        /** @description Omitted fields are left unchanged. `max_score` and `passing_score` are removed with null. */
+        UpdateQuizSectionRequest: {
+            title?: string;
+            /** Format: double */
+            max_score?: number | null;
+            /** Format: double */
+            passing_score?: number | null;
+            shuffle_questions?: boolean;
+        };
+        ReorderQuizSectionsRequest: {
+            section_ids: string[];
         };
         QuizDetail: components["schemas"]["Quiz"] & {
+            /** @description The sub-tests in order; empty for a quiz without any. */
+            sections: components["schemas"]["QuizSection"][];
             my_attempts: components["schemas"]["AttemptSummary"][];
             /** @description For holders of `quiz:manage` only. */
             questions?: components["schemas"]["QuizQuestion"][];
@@ -5687,7 +5847,10 @@ export interface components {
             shuffle_questions?: boolean;
             shuffle_options?: boolean;
             show_results_mode?: components["schemas"]["ShowResultsMode"];
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Has no effect on a quiz with sub-tests, whose maximum is their sum.
+             */
             max_score?: number;
         };
         SetQuizQuestionsRequest: {
@@ -5709,6 +5872,11 @@ export interface components {
             points?: number;
             /** @description Defaults to the page of the slot before, or 1. Pages must not decrease along the list; gaps are closed. */
             page_number?: number;
+            /**
+             * Format: uuid
+             * @description A sub-test of this quiz; null or omitted for none.
+             */
+            section_id?: string | null;
         };
         RepaginateQuizRequest: {
             /** @description 0 puts every question on page 1. */
@@ -5775,6 +5943,49 @@ export interface components {
             graded_at?: string;
             /** @description A teacher's preview, which no gradebook or result list sees. */
             is_preview?: boolean;
+            /** @description The sub-tests as they were when the attempt started, in order; empty without sub-tests. Sub-tests without questions are left out. */
+            sections: components["schemas"]["AttemptSection"][];
+            /** @description Once graded, and for participants only if the results are visible; empty otherwise and without sub-tests. Adds up to `score`. */
+            section_scores: components["schemas"]["AttemptSectionScore"][];
+            /** @description Whether every sub-test with a passing score was passed. Null without such a sub-test, and whenever `section_scores` is empty. */
+            passed: boolean | null;
+        };
+        AttemptSection: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            position: number;
+            /**
+             * Format: double
+             * @description The most the sub-test can score in this attempt.
+             */
+            max_score: number;
+            /** Format: double */
+            passing_score: number | null;
+        };
+        AttemptSectionScore: {
+            /**
+             * Format: uuid
+             * @description Null for the questions outside every sub-test, which come last.
+             */
+            section_id: string | null;
+            /** @description Empty for the questions outside every sub-test. */
+            title: string;
+            /** Format: double */
+            raw_points: number;
+            /** Format: double */
+            raw_max_points: number;
+            /**
+             * Format: double
+             * @description On the scale of `max_score`.
+             */
+            score: number;
+            /** Format: double */
+            max_score: number;
+            /** Format: double */
+            passing_score: number | null;
+            /** @description Null without a passing score. */
+            passed: boolean | null;
         };
         AttemptQuestion: {
             /** Format: uuid */
@@ -5790,6 +6001,13 @@ export interface components {
             answer_key?: components["schemas"]["QuestionPayload"];
             /** @description The page the question is shown on. Always sent; attempts started before pages are on page 1. */
             page_number?: number;
+            /**
+             * Format: uuid
+             * @description The sub-test of the question in this attempt; null for none.
+             */
+            section_id?: string | null;
+            /** @description The title of that sub-test when the attempt started. */
+            section_title?: string;
         };
         /** @description By kind: `mcq` and `weighted_mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer. */
         AnswerPayload: {
@@ -10420,6 +10638,129 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    createQuizSection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateQuizSectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Sub-test added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizSection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderQuizSections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderQuizSectionsRequest"];
+            };
+        };
+        responses: {
+            /** @description The sub-tests in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizSectionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteQuizSection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sub-test deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateQuizSection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateQuizSectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Sub-test updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizSection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     listQuizAttempts: {
         parameters: {
             query?: {
@@ -10487,6 +10828,40 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportQuizAttempts: {
+        parameters: {
+            query?: {
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
+                status?: components["schemas"]["AttemptStatus"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The attempts as CSV */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

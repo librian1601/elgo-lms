@@ -228,7 +228,7 @@ func TestBuildSlotsLockOptionOrder(t *testing.T) {
 	}
 	listed := []QuizQuestion{{QuestionID: free, Points: 1}, {QuestionID: locked, Points: 1}, {QuestionID: plain, Points: 1}}
 
-	shuffled, err := buildSlots(listed, byID, Settings{ShuffleOptions: true}, reverse)
+	shuffled, err := buildSlots(listed, byID, Settings{ShuffleOptions: true}, nil, reverse)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestBuildSlotsLockOptionOrder(t *testing.T) {
 		}
 	}
 
-	unshuffled, err := buildSlots(listed, byID, Settings{}, reverse)
+	unshuffled, err := buildSlots(listed, byID, Settings{}, nil, reverse)
 	if err != nil {
 		t.Fatal(err)
 	}

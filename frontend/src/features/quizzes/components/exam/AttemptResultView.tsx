@@ -11,7 +11,9 @@ import {
   getQuestionKindLabel,
   getSubmitReasonLabel,
 } from '../../utils/format.ts'
+import { sectionTitleOf, shortSectionTitle } from '../../utils/quizSections.ts'
 import { AnswerKeyText, AnswerText, ResponseOutcome } from '../AnswerSummary.tsx'
+import { PassStatus, SectionScoresTable } from '../SectionScores.tsx'
 
 export interface AttemptResultViewProps {
   readonly attempt: Attempt
@@ -89,17 +91,32 @@ export function AttemptResultView({ attempt, quiz, title, lock, backTo }: Attemp
             {t('exam.result.submittedHiddenPrefix')} {hiddenResultsText}
           </p>
         ) : attempt.score !== undefined ? (
-          <p className="font-mono text-foreground tabular-nums" data-score={attempt.score}>
-            <span className="text-5xl font-medium">{formatScore(attempt.score, locale)}</span>
-            <span className="text-2xl text-text-muted">
-              {' '}
-              / {formatScore(attempt.max_score, locale)}
-            </span>
-          </p>
+          <>
+            <p className="font-mono text-foreground tabular-nums" data-score={attempt.score}>
+              <span className="text-5xl font-medium">{formatScore(attempt.score, locale)}</span>
+              <span className="text-2xl text-text-muted">
+                {' '}
+                / {formatScore(attempt.max_score, locale)}
+              </span>
+            </p>
+            <PassStatus passed={attempt.passed} variant="badge" />
+          </>
         ) : (
           <p className="max-w-prose text-base text-foreground">{t('exam.result.awaitingEssay')}</p>
         )}
       </section>
+
+      {visible && attempt.section_scores.length > 0 && (
+        <section aria-labelledby="section-scores-heading" className="space-y-3">
+          <h2
+            id="section-scores-heading"
+            className="font-display text-xl font-semibold text-foreground"
+          >
+            {t('quiz.sections.scoresTitle')}
+          </h2>
+          <SectionScoresTable scores={attempt.section_scores} />
+        </section>
+      )}
 
       {visible && (
         <section aria-labelledby="review-heading" className="space-y-3">
@@ -109,12 +126,14 @@ export function AttemptResultView({ attempt, quiz, title, lock, backTo }: Attemp
           <ol className="divide-y divide-border rounded-md border border-border bg-surface shadow-card">
             {attempt.questions.map((question, index) => {
               const response = responses.get(question.question_id)
+              const sectionTitle = sectionTitleOf(question)
               return (
                 <li key={question.question_id} className="space-y-4 p-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <h3 className="font-display text-lg font-medium text-foreground">
                       {t('quiz.questionNumber', { number: index + 1 })}
                       <span className="ms-3 font-sans text-xs font-normal text-text-muted">
+                        {sectionTitle !== null && `${shortSectionTitle(sectionTitle)} · `}
                         {getQuestionKindLabel(question.kind, locale)}
                       </span>
                     </h3>

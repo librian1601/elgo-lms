@@ -36,10 +36,12 @@ import {
 } from '../utils/questionDraft.ts'
 import type { QuestionDraft } from '../utils/questionDraft.ts'
 import { weightedKindChanges } from '../utils/weightedOptions.ts'
+import { orderedSections } from '../utils/quizSections.ts'
 import { appendSlots, fixedSlotInput, orderedSlots, toSlotInputs } from '../utils/quizSlots.ts'
 import {
   editQuestionRoute,
   QUESTIONS_TAB,
+  QUIZ_SECTION_PARAM,
   quizTabRoute,
   RETURN_TO_QUIZ_PARAM,
 } from '../utils/routes.ts'
@@ -63,6 +65,8 @@ interface QuestionFormProps {
   readonly breadcrumbs: readonly FormPageCrumb[]
   /** A new question joins this quiz once saved, and the form returns to it. */
   readonly returnToQuizId?: string
+  /** The sub-test of that quiz the question goes into; without one, outside any. */
+  readonly quizSectionId?: string
 }
 
 function QuestionForm({
@@ -73,6 +77,7 @@ function QuestionForm({
   initial,
   breadcrumbs,
   returnToQuizId,
+  quizSectionId,
 }: QuestionFormProps) {
   const { t, locale } = useI18n()
   const client = useQueryClient()
@@ -122,12 +127,18 @@ function QuestionForm({
     }
     created.current = saved
     try {
-      const listed = orderedSlots((await getQuiz(quizId)).questions ?? [])
+      const quiz = await getQuiz(quizId)
+      const listed = orderedSlots(quiz.questions ?? [])
       if (!listed.some((slot) => slot.question_id === saved.id)) {
         await setQuizQuestions(quizId, {
-          questions: appendSlots(toSlotInputs(listed), [
-            fixedSlotInput(saved.id, saved.default_points),
-          ]),
+          questions: appendSlots(
+            toSlotInputs(listed),
+            [fixedSlotInput(saved.id, saved.default_points)],
+            {
+              sectionId: quizSectionId ?? null,
+              order: orderedSections(quiz.sections).map((section) => section.id),
+            },
+          ),
         })
       }
     } catch (cause: unknown) {
@@ -355,6 +366,7 @@ export function QuestionFormPage() {
   const [searchParams] = useSearchParams()
   const preselectedCategoryId = searchParams.get('category_id') ?? ''
   const returnToQuizId = searchParams.get(RETURN_TO_QUIZ_PARAM) ?? undefined
+  const quizSectionId = searchParams.get(QUIZ_SECTION_PARAM) ?? undefined
 
   const access = useTeachingCourse(courseId, 'quiz:manage', t('quiz.bank.forbidden'))
   const creating = questionId === undefined
@@ -423,7 +435,7 @@ export function QuestionFormPage() {
         question={null}
         initial={initial}
         breadcrumbs={breadcrumbs}
-        {...(forQuiz ? { returnToQuizId } : {})}
+        {...(forQuiz ? { returnToQuizId, quizSectionId } : {})}
       />
     )
   }

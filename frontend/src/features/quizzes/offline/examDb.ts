@@ -104,19 +104,21 @@ function parseAnswerRecord(value: unknown): AnswerRecord | null {
   }
 }
 
-/** Snapshots written before quizzes had an exam mode are of standard exams. */
-function withExamMode(attempt: unknown): unknown {
-  if (isRecord(attempt) && attempt['exam_mode'] === undefined) {
-    return { ...attempt, exam_mode: 'standard' }
-  }
-  return attempt
+/**
+ * Snapshots written by earlier versions: before quizzes had an exam mode they
+ * are of standard exams, and before sub-tests they have none.
+ */
+function withLaterFields(attempt: unknown): unknown {
+  return isRecord(attempt)
+    ? { exam_mode: 'standard', sections: [], section_scores: [], passed: null, ...attempt }
+    : attempt
 }
 
 function parseSnapshot(value: unknown): AttemptSnapshot | null {
   if (!isRecord(value)) {
     return null
   }
-  const attempt = withExamMode(value['attempt'])
+  const attempt = withLaterFields(value['attempt'])
   if (
     typeof value['attemptId'] !== 'string' ||
     typeof value['quizId'] !== 'string' ||
