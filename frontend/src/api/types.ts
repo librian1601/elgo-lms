@@ -142,7 +142,7 @@ export function isContextType(value: unknown): value is ContextType {
 }
 
 export function isAuthMethod(value: unknown): value is AuthMethod {
-  return value === 'manual' || value === 'email' || value === 'nologin'
+  return value === 'manual' || value === 'email' || value === 'oauth2' || value === 'nologin'
 }
 
 export function isApprovalStatus(value: unknown): value is ApprovalStatus {

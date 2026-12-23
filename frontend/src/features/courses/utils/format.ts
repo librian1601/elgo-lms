@@ -223,8 +223,10 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be one line of at most 120 characters': 'Satu baris, maksimal 120 karakter.',
   'must be one line of at most 255 characters': 'Satu baris, maksimal 255 karakter.',
   'must differ from the current password': 'Harus berbeda dari kata sandi saat ini.',
-  'must be manual, email or nologin; other methods are not configured':
-    'Pilih akun manual, pendaftaran mandiri, atau tanpa login; metode lain belum dikonfigurasi.',
+  'must be manual, email, oauth2 or nologin; other methods are not configured':
+    'Pilih akun manual, pendaftaran mandiri, OAuth 2, atau tanpa login; metode lain belum dikonfigurasi.',
+  'needs a new password for an account that signs in with Google':
+    'Akun ini masuk dengan Google. Isi kata sandi baru dulu agar pengguna dapat menggantinya.',
   'must be course_participants, hidden or everyone': 'Pilih salah satu opsi visibilitas email.',
   'must be an ISO 3166-1 alpha-2 country code': 'Pilih negara dari daftar.',
   'must be an IANA time zone such as Asia/Jakarta, or UTC': 'Pilih zona waktu dari daftar.',
@@ -260,7 +262,7 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be a host name or an IP address': 'Isi nama host atau alamat IP, tanpa http:// dan tanpa port.',
   'must be between 1 and 65535': 'Isi nomor port dari 1 sampai 65535.',
   'must be starttls, tls or none': 'Pilih jenis enkripsi dari daftar.',
-  'cannot be set and cleared at once': 'Kata sandi tidak dapat diganti dan dihapus sekaligus.',
+  'cannot be set and cleared at once': 'Nilai rahasia tidak dapat diganti dan dihapus sekaligus.',
   'must be closed, open or approval': 'Pilih salah satu mode pendaftaran.',
   'each domain must look like example.org': 'Tulis domain saja, misalnya example.org.',
   'must list at most 100 domains': 'Maksimal 100 domain.',
@@ -350,8 +352,10 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be one line of at most 120 characters': 'One line, at most 120 characters.',
   'must be one line of at most 255 characters': 'One line, at most 255 characters.',
   'must differ from the current password': 'Must differ from the current password.',
-  'must be manual, email or nologin; other methods are not configured':
-    'Choose manual accounts, self-registration or no login; other methods are not configured.',
+  'must be manual, email, oauth2 or nologin; other methods are not configured':
+    'Choose manual accounts, self-registration, OAuth 2 or no login; other methods are not configured.',
+  'needs a new password for an account that signs in with Google':
+    'This account signs in with Google. Enter a new password first, so the user has one to change.',
   'must be course_participants, hidden or everyone': 'Choose one of the email visibility options.',
   'must be an ISO 3166-1 alpha-2 country code': 'Choose a country from the list.',
   'must be an IANA time zone such as Asia/Jakarta, or UTC': 'Choose a time zone from the list.',
@@ -387,7 +391,7 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be a host name or an IP address': 'Enter a host name or IP address, without http:// or a port.',
   'must be between 1 and 65535': 'Enter a port number from 1 to 65535.',
   'must be starttls, tls or none': 'Choose an encryption from the list.',
-  'cannot be set and cleared at once': 'A password cannot be replaced and removed at once.',
+  'cannot be set and cleared at once': 'A secret cannot be replaced and removed at once.',
   'must be closed, open or approval': 'Choose one of the registration modes.',
   'each domain must look like example.org': 'Enter the domain only, such as example.org.',
   'must list at most 100 domains': 'At most 100 domains.',

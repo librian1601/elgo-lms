@@ -132,6 +132,34 @@ export function draftOf(user: UserDetail): UserDraft {
   }
 }
 
+/**
+ * Whether the account has, or is about to get, a password to change. One that
+ * signs in with Google has none until it is entered here; `initial` is null for
+ * a new account.
+ */
+export function canForcePasswordChange(draft: UserDraft, initial: UserDraft | null): boolean {
+  switch (draft.authMethod) {
+    case 'nologin':
+      return false
+    case 'oauth2':
+      return (
+        draft.generatePassword ||
+        draft.password !== '' ||
+        (initial?.authMethod === 'oauth2' && initial.forcePasswordChange)
+      )
+    default:
+      return true
+  }
+}
+
+/** The choice as it is saved: the server refuses it for an account without a password. */
+export function forcesPasswordChange(draft: UserDraft, initial: UserDraft | null): boolean {
+  return (
+    draft.forcePasswordChange &&
+    (draft.authMethod !== 'oauth2' || canForcePasswordChange(draft, initial))
+  )
+}
+
 /** Whether the form differs from what it started with; interests by content. */
 export function isDraftDirty(draft: UserDraft, initial: UserDraft): boolean {
   return hasChanges(
@@ -157,7 +185,7 @@ export function createRequest(draft: UserDraft, withRole: boolean): CreateUserRe
     last_name: draft.lastName.trim(),
     auth_method: draft.authMethod,
     suspended: draft.suspended,
-    force_password_change: draft.forcePasswordChange,
+    force_password_change: forcesPasswordChange(draft, null),
     email_visibility: draft.emailVisibility,
     preferred_language: draft.preferredLanguage,
     id_number: draft.idNumber.trim(),
@@ -235,8 +263,9 @@ export function updateRequest(draft: UserDraft, initial: UserDraft): UpdateUserR
   if (draft.suspended !== initial.suspended) {
     body.suspended = draft.suspended
   }
-  if (draft.forcePasswordChange !== initial.forcePasswordChange) {
-    body.force_password_change = draft.forcePasswordChange
+  const forced = forcesPasswordChange(draft, initial)
+  if (forced !== initial.forcePasswordChange) {
+    body.force_password_change = forced
   }
   if (draft.password !== '') {
     body.password = draft.password

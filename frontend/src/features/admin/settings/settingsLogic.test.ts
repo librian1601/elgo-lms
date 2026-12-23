@@ -2,15 +2,21 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { isAuthSettings, isSmtpSettings, isSmtpTestResponse } from './guards.ts'
 import {
+  authDraftOf,
+  authRequestOf,
   canTestSmtp,
+  isAuthDraftDirty,
+  isGoogleSecretUnreadable,
   isRegistrationBlocked,
   isSmtpDraftDirty,
   parseDomains,
   smtpDraftOf,
   smtpRequestOf,
+  validateGoogle,
   withEncryption,
 } from './settingsLogic.ts'
-import type { SmtpSettings } from './types.ts'
+import type { AuthDraft } from './settingsLogic.ts'
+import type { AuthSettings, SmtpSettings } from './types.ts'
 
 const SAVED: SmtpSettings = {
   enabled: true,
@@ -23,6 +29,27 @@ const SAVED: SmtpSettings = {
   from_address: 'portal@example.test',
   configured: true,
   updated_at: '2026-12-22T00:00:00Z',
+}
+
+const AUTH: AuthSettings = {
+  registration_mode: 'approval',
+  allowed_email_domains: ['kampus.test'],
+  smtp_configured: false,
+  google_oauth_enabled: true,
+  google_client_id: 'client.example.test',
+  has_google_client_secret: true,
+  google_configured: true,
+  google_redirect_uri: 'https://api.example.test/api/v1/auth/oauth/google/callback',
+  updated_at: '2026-12-22T00:00:00Z',
+}
+
+/** The settings of a portal where nobody has set up Google yet. */
+const WITHOUT_GOOGLE: AuthSettings = {
+  ...AUTH,
+  google_oauth_enabled: false,
+  google_client_id: '',
+  has_google_client_secret: false,
+  google_configured: false,
 }
 
 describe('the stored SMTP password', () => {
@@ -114,13 +141,76 @@ describe('the server’s answers', () => {
     assert.equal(isSmtpTestResponse({ success: true }), true)
     assert.equal(isSmtpTestResponse({ success: false, reason: 'auth_failed', server_reply: '535' }), true)
     assert.equal(isSmtpTestResponse({ success: false, reason: 'unknown' }), false)
-    const settings = {
-      registration_mode: 'approval',
-      allowed_email_domains: [],
-      smtp_configured: false,
-      updated_at: '2026-12-22T00:00:00Z',
-    }
-    assert.equal(isAuthSettings(settings), true)
-    assert.equal(isAuthSettings({ ...settings, registration_mode: '' }), false)
+    assert.equal(isAuthSettings(AUTH), true)
+    assert.equal(isAuthSettings({ ...AUTH, registration_mode: '' }), false)
+    assert.equal(isAuthSettings({ ...AUTH, google_redirect_uri: undefined }), false)
+  })
+})
+
+describe('the Google settings', () => {
+  const draftWith = (changes: Partial<AuthDraft>, settings = AUTH): AuthDraft => ({
+    ...authDraftOf(settings),
+    ...changes,
+  })
+
+  it('are clean as loaded, and blanks around a value do not count', () => {
+    assert.equal(isAuthDraftDirty(authDraftOf(AUTH), AUTH), false)
+    assert.equal(isAuthDraftDirty(authDraftOf(WITHOUT_GOOGLE), WITHOUT_GOOGLE), false)
+    assert.equal(isAuthDraftDirty(draftWith({ googleClientId: ' client.example.test ' }), AUTH), false)
+    assert.equal(isAuthDraftDirty(draftWith({ googleEnabled: false }), AUTH), true)
+    assert.equal(isAuthDraftDirty(draftWith({ mode: 'open' }), AUTH), true)
+    assert.equal(isAuthDraftDirty(draftWith({ domains: 'KAMPUS.test\n' }), AUTH), false)
+  })
+
+  it('keep the stored secret without mentioning it', () => {
+    const body = authRequestOf(draftWith({ googleClientId: 'lain.example.test' }))
+    assert.equal(body.google_client_id, 'lain.example.test')
+    assert.equal('google_client_secret' in body, false)
+    assert.equal('clear_google_client_secret' in body, false)
+  })
+
+  it('replace the secret only by one that was typed, without the blanks copied along', () => {
+    const opened = draftWith({ googleSecretAction: 'replace', googleSecret: '  ' })
+    assert.equal('google_client_secret' in authRequestOf(opened), false)
+    assert.equal(isAuthDraftDirty(opened, AUTH), false)
+    const typed = draftWith({ googleSecretAction: 'replace', googleSecret: ' rahasia-baru\n' })
+    assert.equal(authRequestOf(typed).google_client_secret, 'rahasia-baru')
+    assert.equal(isAuthDraftDirty(typed, AUTH), true)
+  })
+
+  it('remove the secret on request, and never set one at the same time', () => {
+    const body = authRequestOf(draftWith({ googleSecretAction: 'clear', googleSecret: 'tertinggal' }))
+    assert.equal(body.clear_google_client_secret, true)
+    assert.equal('google_client_secret' in body, false)
+  })
+
+  it('need a client ID and a secret, new or stored, to be turned on', () => {
+    assert.deepEqual(validateGoogle(authDraftOf(AUTH), true), {})
+    assert.deepEqual(validateGoogle(draftWith({ googleEnabled: true }, WITHOUT_GOOGLE), false), {
+      google_client_id: 'admin.auth.googleIdMissing',
+      google_client_secret: 'admin.auth.googleSecretMissing',
+    })
+    const complete = draftWith(
+      { googleEnabled: true, googleClientId: 'client.example.test', googleSecret: 'rahasia' },
+      WITHOUT_GOOGLE,
+    )
+    assert.deepEqual(validateGoogle(complete, false), {})
+    // An opened but empty field leaves the stored secret in place.
+    assert.deepEqual(validateGoogle(draftWith({ googleSecretAction: 'replace' }), true), {})
+    assert.deepEqual(validateGoogle(draftWith({ googleSecretAction: 'clear' }), true), {
+      google_client_secret: 'admin.auth.googleSecretMissing',
+    })
+  })
+
+  it('may be incomplete while turned off', () => {
+    assert.deepEqual(validateGoogle(authDraftOf(WITHOUT_GOOGLE), false), {})
+    const cleared = draftWith({ googleEnabled: false, googleClientId: '', googleSecretAction: 'clear' })
+    assert.deepEqual(validateGoogle(cleared, true), {})
+  })
+
+  it('say when the stored secret can no longer be read', () => {
+    assert.equal(isGoogleSecretUnreadable(AUTH), false)
+    assert.equal(isGoogleSecretUnreadable({ ...AUTH, google_configured: false }), true)
+    assert.equal(isGoogleSecretUnreadable(WITHOUT_GOOGLE), false)
   })
 })

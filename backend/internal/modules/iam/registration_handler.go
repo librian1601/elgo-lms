@@ -17,6 +17,7 @@ func (h *Handler) GetAuthConfig(ctx context.Context, _ generated.GetAuthConfigRe
 		RegistrationMode:    generated.RegistrationMode(config.RegistrationMode),
 		SmtpConfigured:      config.SMTPConfigured,
 		AllowedEmailDomains: append([]string{}, config.AllowedEmailDomains...),
+		GoogleOauthEnabled:  config.GoogleConfigured,
 	}, nil
 }
 
@@ -186,18 +187,28 @@ func (h *Handler) UpdateAuthSettings(ctx context.Context, request generated.Upda
 	if request.Body == nil {
 		return nil, apperr.ErrValidation
 	}
-	settings, err := h.service.UpdateAuthSettings(ctx, actorID,
-		string(request.Body.RegistrationMode), request.Body.AllowedEmailDomains)
+	body := request.Body
+	settings, err := h.service.UpdateAuthSettings(ctx, actorID, AuthSettingsChanges{
+		RegistrationMode: string(body.RegistrationMode), AllowedEmailDomains: body.AllowedEmailDomains,
+		GoogleOAuthEnabled: body.GoogleOauthEnabled, GoogleClientID: body.GoogleClientId,
+		GoogleClientSecret:      deref(body.GoogleClientSecret),
+		ClearGoogleClientSecret: isSet(body.ClearGoogleClientSecret),
+	})
 	if err != nil {
 		return nil, err
 	}
 	return generated.UpdateAuthSettings200JSONResponse(authSettingsResponse(settings)), nil
 }
 
+// authSettingsResponse says that there is a client secret, never what it is.
 func authSettingsResponse(settings AuthConfig) generated.AuthSettings {
 	return generated.AuthSettings{
 		RegistrationMode:    generated.RegistrationMode(settings.RegistrationMode),
 		AllowedEmailDomains: append([]string{}, settings.AllowedEmailDomains...),
-		SmtpConfigured:      settings.SMTPConfigured, UpdatedAt: settings.UpdatedAt,
+		SmtpConfigured:      settings.SMTPConfigured,
+		GoogleOauthEnabled:  settings.GoogleOAuthEnabled, GoogleClientId: settings.GoogleClientID,
+		HasGoogleClientSecret: len(settings.GoogleSecretSealed) > 0,
+		GoogleConfigured:      settings.GoogleConfigured, GoogleRedirectUri: settings.GoogleRedirectURI,
+		UpdatedAt: settings.UpdatedAt,
 	}
 }

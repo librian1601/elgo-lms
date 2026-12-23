@@ -468,16 +468,62 @@ func (s queries) UpdateSMTPSettings(ctx context.Context, settings SMTPSettings) 
 	return smtpSettingsFrom(sqlcdb.GetSMTPSettingsRow(row)), translate("UpdateSMTPSettings", err)
 }
 
+// authSettingsFrom converts the row of any auth settings query: they all select
+// the same columns.
+func authSettingsFrom(row sqlcdb.GetAuthSettingsRow) AuthSettings {
+	return AuthSettings{
+		RegistrationMode: row.RegistrationMode, AllowedEmailDomains: row.AllowedEmailDomains,
+		GoogleOAuthEnabled: row.GoogleOauthEnabled, GoogleClientID: row.GoogleClientID,
+		GoogleSecretSealed: row.GoogleClientSecretEncrypted, UpdatedAt: row.UpdatedAt,
+	}
+}
+
 func (s queries) GetAuthSettings(ctx context.Context) (AuthSettings, error) {
 	row, err := s.q.GetAuthSettings(ctx)
-	return AuthSettings(row), translate("GetAuthSettings", err)
+	return authSettingsFrom(row), translate("GetAuthSettings", err)
+}
+
+func (s queries) LockAuthSettings(ctx context.Context) (AuthSettings, error) {
+	row, err := s.q.LockAuthSettings(ctx)
+	return authSettingsFrom(sqlcdb.GetAuthSettingsRow(row)), translate("LockAuthSettings", err)
 }
 
 func (s queries) UpdateAuthSettings(ctx context.Context, settings AuthSettings) (AuthSettings, error) {
 	row, err := s.q.UpdateAuthSettings(ctx, sqlcdb.UpdateAuthSettingsParams{
 		RegistrationMode: settings.RegistrationMode, AllowedEmailDomains: settings.AllowedEmailDomains,
+		GoogleOauthEnabled: settings.GoogleOAuthEnabled, GoogleClientID: settings.GoogleClientID,
+		GoogleClientSecretEncrypted: settings.GoogleSecretSealed,
 	})
-	return AuthSettings(row), translate("UpdateAuthSettings", err)
+	return authSettingsFrom(sqlcdb.GetAuthSettingsRow(row)), translate("UpdateAuthSettings", err)
+}
+
+func (s queries) OAuthIdentityUser(ctx context.Context, provider, subject string) (uuid.UUID, error) {
+	userID, err := s.q.GetOAuthIdentityUserID(ctx, sqlcdb.GetOAuthIdentityUserIDParams{
+		Provider: provider, ProviderSubject: subject,
+	})
+	return userID, translate("OAuthIdentityUser", err)
+}
+
+func (s queries) HasOAuthIdentity(ctx context.Context, userID uuid.UUID, provider string) (bool, error) {
+	linked, err := s.q.UserHasOAuthIdentity(ctx, sqlcdb.UserHasOAuthIdentityParams{UserID: userID, Provider: provider})
+	return linked, translate("HasOAuthIdentity", err)
+}
+
+func (s queries) LinkOAuthIdentity(ctx context.Context, identity OAuthIdentity) error {
+	linked, err := s.q.LinkOAuthIdentity(ctx, sqlcdb.LinkOAuthIdentityParams{
+		ID: identity.ID, UserID: identity.UserID, Provider: identity.Provider,
+		ProviderSubject: identity.Subject, ProviderEmail: identity.Email,
+	})
+	if err == nil && linked == 0 {
+		return fmt.Errorf("iam.LinkOAuthIdentity: linked to another account: %w", apperr.ErrConflict)
+	}
+	return translate("LinkOAuthIdentity", err)
+}
+
+func (s queries) UpdateOAuthIdentityEmail(ctx context.Context, provider, subject, email string) error {
+	return translate("UpdateOAuthIdentityEmail", s.q.UpdateOAuthIdentityEmail(ctx, sqlcdb.UpdateOAuthIdentityEmailParams{
+		Provider: provider, ProviderSubject: subject, ProviderEmail: email,
+	}))
 }
 
 // ListUserSummaryRecords returns the accounts that exist and are not deleted,

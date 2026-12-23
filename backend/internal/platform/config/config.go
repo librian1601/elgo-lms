@@ -61,6 +61,10 @@ type Config struct {
 	AppEnv         string
 	AppPort        int
 	FrontendOrigin string
+	// APIOrigin is the origin at which browsers reach this API. It is
+	// FrontendOrigin unless the two are served from different hosts, as in
+	// development.
+	APIOrigin string
 	// AppURL is the public address of the portal, when known.
 	AppURL string
 	// DeploymentProfile records the chosen topology ("standalone",
@@ -273,6 +277,7 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 		AppEnv:            srv.AppEnv,
 		AppPort:           srv.AppPort,
 		FrontendOrigin:    srv.FrontendOrigin,
+		APIOrigin:         str("API_ORIGIN", srv.FrontendOrigin),
 		AppURL:            str("APP_URL", ""),
 		DeploymentProfile: strings.TrimSpace(str("DEPLOYMENT_PROFILE", ProfileStandalone)),
 		TrustedProxies:    srv.TrustedProxies,
@@ -314,6 +319,10 @@ func parse(lookup func(string) (string, bool)) (Config, error) {
 
 	if cfg.AppURL != "" && !isHTTPURL(cfg.AppURL) {
 		invalid("APP_URL", "must be an http or https address")
+	}
+	// The default is checked as FRONTEND_ORIGIN.
+	if cfg.APIOrigin != srv.FrontendOrigin && !isOrigin(cfg.APIOrigin) {
+		invalid("API_ORIGIN", "must be a single origin such as https://api.example.com")
 	}
 	switch cfg.DeploymentProfile {
 	case ProfileStandalone, ProfileLoadBalancer, ProfileKubernetes:

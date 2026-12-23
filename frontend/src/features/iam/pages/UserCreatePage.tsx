@@ -101,7 +101,14 @@ export function UserCreatePage() {
         {(errors) => (
           <>
             <FormSection title={t('userForm.sectionGeneral')}>
-              <AccessFields mode="create" isSelf={false} draft={draft} change={change} errors={errors} />
+              <AccessFields
+                mode="create"
+                initial={null}
+                isSelf={false}
+                draft={draft}
+                change={change}
+                errors={errors}
+              />
               <PersonalFields mode="create" draft={draft} change={change} errors={errors} />
             </FormSection>
 

@@ -133,6 +133,7 @@ describe('whether visitors can register', () => {
   const config = (changes: Partial<AuthConfig>): AuthConfig => ({
     registration_mode: 'open',
     smtp_configured: true,
+    google_oauth_enabled: false,
     allowed_email_domains: [],
     ...changes,
   })
@@ -276,7 +277,12 @@ describe('spending a verification link', () => {
 
 describe('the server’s answers', () => {
   it('are checked before they are used', () => {
-    const config = { registration_mode: 'open', smtp_configured: true, allowed_email_domains: ['a.test'] }
+    const config = {
+      registration_mode: 'open',
+      smtp_configured: true,
+      allowed_email_domains: ['a.test'],
+      google_oauth_enabled: false,
+    }
     assert.equal(isAuthConfig(config), true)
     assert.equal(isAuthConfig({ ...config, registration_mode: 'invite' }), false)
     assert.equal(isAuthConfig({ ...config, allowed_email_domains: null }), false)

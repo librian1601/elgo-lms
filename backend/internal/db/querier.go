@@ -246,6 +246,9 @@ type Querier interface {
 	GetLatestGradeEntrySourceTime(ctx context.Context, arg GetLatestGradeEntrySourceTimeParams) (time.Time, error)
 	// Served by idx_quiz_attempts_user_quiz.
 	GetLatestPreviewAttempt(ctx context.Context, arg GetLatestPreviewAttemptParams) (GetLatestPreviewAttemptRow, error)
+	// The account a provider's user belongs to. One whose account was deleted
+	// belongs to nobody, until the account is restored.
+	GetOAuthIdentityUserID(ctx context.Context, arg GetOAuthIdentityUserIDParams) (uuid.UUID, error)
 	// Served by uq_quiz_attempts_active_user.
 	GetOpenAttempt(ctx context.Context, arg GetOpenAttemptParams) (GetOpenAttemptRow, error)
 	GetQuestion(ctx context.Context, id uuid.UUID) (GetQuestionRow, error)
@@ -283,8 +286,8 @@ type Querier interface {
 	GetTrashSettings(ctx context.Context) (GetTrashSettingsRow, error)
 	// Queries owned by modules/iam: users, user_profiles, interest_tags,
 	// user_interests, refresh_tokens, email_verification_tokens, roles,
-	// capabilities, role_capabilities, role_assignments, smtp_settings and
-	// auth_settings.
+	// capabilities, role_capabilities, role_assignments, smtp_settings,
+	// auth_settings and user_oauth_identities.
 	GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error)
 	// Usernames cannot contain '@', and usernames and emails are unique among
 	// accounts that are not deleted, so at most one row matches. A deleted
@@ -310,6 +313,10 @@ type Querier interface {
 	InsertQuizQuestions(ctx context.Context, arg InsertQuizQuestionsParams) error
 	// 0 before the first attempt. Previews and real attempts share the numbers.
 	LastAttemptNumber(ctx context.Context, arg LastAttemptNumberParams) (int32, error)
+	// Changes no row when the provider's user belongs to another account that is not
+	// deleted; from a deleted account it is taken over. An account that is linked to
+	// another user of the provider already violates uq_user_oauth_identities_user.
+	LinkOAuthIdentity(ctx context.Context, arg LinkOAuthIdentityParams) (int64, error)
 	// The students of a live course whose enrolment is active, for the gradebook.
 	ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Which of user_ids hold an active enrolment in the course, in any role.
@@ -565,6 +572,7 @@ type Querier interface {
 	// there is no row to lock yet.
 	LockAttemptSlot(ctx context.Context, lockName string) error
 	LockAttendanceSession(ctx context.Context, id uuid.UUID) (AttendanceSession, error)
+	LockAuthSettings(ctx context.Context) (LockAuthSettingsRow, error)
 	LockBookChapter(ctx context.Context, arg LockBookChapterParams) (LockBookChapterRow, error)
 	// Keeps the category from being deleted while something is placed in it.
 	LockCategoryForShare(ctx context.Context, id uuid.UUID) (LockCategoryForShareRow, error)
@@ -794,6 +802,8 @@ type Querier interface {
 	UpdateGradeCategory(ctx context.Context, arg UpdateGradeCategoryParams) (UpdateGradeCategoryRow, error)
 	UpdateGradeItem(ctx context.Context, arg UpdateGradeItemParams) (UpdateGradeItemRow, error)
 	UpdateLanguagePackMeta(ctx context.Context, arg UpdateLanguagePackMetaParams) (UpdateLanguagePackMetaRow, error)
+	// Keeps the address the provider last reported, for administrators to see.
+	UpdateOAuthIdentityEmail(ctx context.Context, arg UpdateOAuthIdentityEmailParams) error
 	UpdatePortalAgendaItem(ctx context.Context, arg UpdatePortalAgendaItemParams) (UpdatePortalAgendaItemRow, error)
 	UpdatePortalAnnouncement(ctx context.Context, arg UpdatePortalAnnouncementParams) (UpdatePortalAnnouncementRow, error)
 	UpdateQuestion(ctx context.Context, arg UpdateQuestionParams) (UpdateQuestionRow, error)
@@ -817,6 +827,7 @@ type Querier interface {
 	// Checks and spends the token in one statement: of two requests with the same
 	// token, the second waits for the first and then matches no row.
 	UseEmailVerificationToken(ctx context.Context, arg UseEmailVerificationTokenParams) (uuid.UUID, error)
+	UserHasOAuthIdentity(ctx context.Context, arg UserHasOAuthIdentityParams) (bool, error)
 	UserNamesTaken(ctx context.Context, arg UserNamesTakenParams) (UserNamesTakenRow, error)
 }
 

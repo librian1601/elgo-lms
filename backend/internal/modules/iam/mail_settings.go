@@ -45,7 +45,7 @@ type SiteInfo interface {
 
 // Mail is what the service needs to send email.
 type Mail struct {
-	// Box seals the SMTP password.
+	// Box seals the SMTP password, and the client secret of Google.
 	Box *secretbox.Box
 	// NewSender makes the Sender of the stored settings.
 	NewSender func(mailer.Config) mailer.Sender
@@ -229,42 +229,6 @@ func (s *Service) mailSite(ctx context.Context) mailer.Site {
 		return mailer.Site{}
 	}
 	return site
-}
-
-// GetAuthSettings returns who may register. Requires system:manage.
-func (s *Service) GetAuthSettings(ctx context.Context, actorID uuid.UUID) (AuthConfig, error) {
-	if err := s.require(ctx, actorID, CapSystemManage); err != nil {
-		return AuthConfig{}, fmt.Errorf("iam.GetAuthSettings: %w", err)
-	}
-	return s.AuthConfig(ctx)
-}
-
-// UpdateAuthSettings changes who may register. Requires system:manage.
-func (s *Service) UpdateAuthSettings(ctx context.Context, actorID uuid.UUID, mode string, domains []string) (AuthConfig, error) {
-	if err := s.require(ctx, actorID, CapSystemManage); err != nil {
-		return AuthConfig{}, fmt.Errorf("iam.UpdateAuthSettings: %w", err)
-	}
-	f := fieldErrors{}
-	switch mode {
-	case RegistrationClosed, RegistrationOpen, RegistrationApproval:
-	default:
-		f.add("registration_mode", "must be closed, open or approval")
-	}
-	domains = f.emailDomains("allowed_email_domains", domains)
-	if err := f.err(); err != nil {
-		return AuthConfig{}, fmt.Errorf("iam.UpdateAuthSettings: %w", err)
-	}
-	saved, err := s.store.UpdateAuthSettings(ctx, AuthSettings{RegistrationMode: mode, AllowedEmailDomains: domains})
-	if err != nil {
-		return AuthConfig{}, fmt.Errorf("iam.UpdateAuthSettings: %w", err)
-	}
-	s.logger.InfoContext(ctx, "registration settings changed", slog.String("actor_id", actorID.String()),
-		slog.String("registration_mode", saved.RegistrationMode))
-	smtp, err := s.store.GetSMTPSettings(ctx)
-	if err != nil {
-		return AuthConfig{}, fmt.Errorf("iam.UpdateAuthSettings: %w", err)
-	}
-	return AuthConfig{AuthSettings: saved, SMTPConfigured: smtp.Configured()}, nil
 }
 
 // emailDomains normalizes domains: lower case, without a leading @, blank

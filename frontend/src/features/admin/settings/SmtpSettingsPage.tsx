@@ -1,16 +1,9 @@
 import { Send } from 'lucide-react'
 import { useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import { UnsavedChangesDialog } from '../../../components/layout/UnsavedChangesDialog.tsx'
 import { useUnsavedChangesGuard } from '../../../components/layout/useUnsavedChangesGuard.ts'
-import {
-  Button,
-  Checkbox,
-  Input,
-  PasswordInput,
-  Select,
-  StatusIndicator,
-} from '../../../components/ui/index.ts'
+import { Button, Checkbox, Input, Select } from '../../../components/ui/index.ts'
 import { useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
@@ -20,6 +13,7 @@ import {
   useSmtpSettingsQuery,
   useUpdateSmtpSettingsMutation,
 } from './hooks.ts'
+import { FormGroup, StoredSecretField } from './SettingsFields.tsx'
 import { SettingsFormFooter } from './SettingsFormFooter.tsx'
 import { SettingsNotice, SettingsPage, SettingsPending } from './SettingsPage.tsx'
 import type { SettingsNoticeState } from './SettingsPage.tsx'
@@ -46,91 +40,6 @@ const ENCRYPTION_KEYS: Readonly<
   },
   tls: { label: 'admin.smtp.encryptionTls', hint: 'admin.smtp.encryptionTlsHint' },
   none: { label: 'admin.smtp.encryptionNone', hint: 'admin.smtp.encryptionNoneHint' },
-}
-
-function FormGroup({ title, children }: { readonly title: string; readonly children: ReactNode }) {
-  return (
-    <section className="space-y-4 border-t border-border pt-6">
-      <h2 className="font-display text-lg font-medium tracking-tight text-foreground">{title}</h2>
-      {children}
-    </section>
-  )
-}
-
-interface PasswordFieldProps {
-  readonly draft: SmtpDraft
-  readonly hasPassword: boolean
-  readonly error: string | undefined
-  readonly change: (changes: Partial<SmtpDraft>) => void
-}
-
-/** The stored password never comes back from the server: only that there is one. */
-function PasswordField({ draft, hasPassword, error, change }: PasswordFieldProps) {
-  const { t } = useI18n()
-
-  if (draft.passwordAction !== 'replace') {
-    const isRemoving = draft.passwordAction === 'clear'
-    return (
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium text-foreground">{t('admin.smtp.password')}</p>
-        <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
-          <StatusIndicator
-            label={isRemoving ? t('admin.smtp.passwordRemoving') : t('admin.smtp.passwordStored')}
-            tone={isRemoving ? 'warning' : 'success'}
-          />
-          {isRemoving ? (
-            <Button size="sm" variant="ghost" onClick={() => change({ passwordAction: 'keep' })}>
-              {t('admin.smtp.passwordKeep')}
-            </Button>
-          ) : (
-            <span className="inline-flex items-center gap-1">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => change({ passwordAction: 'replace' })}
-              >
-                {t('admin.smtp.passwordChange')}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost-danger"
-                onClick={() => change({ passwordAction: 'clear' })}
-              >
-                {t('admin.smtp.passwordRemove')}
-              </Button>
-            </span>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="space-y-1.5">
-      <PasswordInput
-        label={t('admin.smtp.password')}
-        name="smtp_password"
-        value={draft.password}
-        onChange={(event) => change({ password: event.target.value })}
-        showLabel={t('auth.showPassword')}
-        hideLabel={t('auth.hidePassword')}
-        hint={t('admin.smtp.passwordHint')}
-        error={error}
-        // Keeps browsers from filling in the administrator's own password.
-        autoComplete="new-password"
-        autoFocus={hasPassword}
-      />
-      {hasPassword && (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => change({ passwordAction: 'keep', password: '' })}
-        >
-          {t('admin.smtp.passwordKeep')}
-        </Button>
-      )}
-    </div>
-  )
 }
 
 /** Sends with the stored settings, so it waits until the form is saved. */
@@ -357,11 +266,18 @@ function SmtpSettingsForm({ settings }: { readonly settings: SmtpSettings }) {
             autoCapitalize="none"
             spellCheck={false}
           />
-          <PasswordField
-            draft={draft}
-            hasPassword={settings.has_password}
+          <StoredSecretField
+            name="smtp_password"
+            label={t('admin.smtp.password')}
+            hint={t('admin.smtp.passwordHint')}
+            storedText={t('admin.smtp.passwordStored')}
+            removingText={t('admin.smtp.passwordRemoving')}
+            keepText={t('admin.smtp.passwordKeep')}
+            value={draft.password}
+            action={draft.passwordAction}
+            isStored={settings.has_password}
             error={fields['password']}
-            change={change}
+            onChange={(password, passwordAction) => change({ password, passwordAction })}
           />
         </FormGroup>
 

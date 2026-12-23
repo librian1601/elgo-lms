@@ -97,7 +97,8 @@ func (it *integration) resetRegistration(ctx context.Context, t *testing.T) {
 	for _, statement := range []string{
 		`UPDATE smtp_settings SET enabled = DEFAULT, host = DEFAULT, port = DEFAULT, encryption = DEFAULT,
 			username = DEFAULT, password_encrypted = DEFAULT, from_name = DEFAULT, from_address = DEFAULT`,
-		"UPDATE auth_settings SET registration_mode = DEFAULT, allowed_email_domains = DEFAULT",
+		`UPDATE auth_settings SET registration_mode = DEFAULT, allowed_email_domains = DEFAULT,
+			google_oauth_enabled = DEFAULT, google_client_id = DEFAULT, google_client_secret_encrypted = DEFAULT`,
 	} {
 		if _, err := it.pool.Exec(ctx, statement); err != nil {
 			t.Errorf("reset settings: %v", err)
@@ -109,7 +110,7 @@ func (it *integration) resetRegistration(ctx context.Context, t *testing.T) {
 func (it *integration) resetRegistrationCounters(ctx context.Context, t *testing.T) {
 	t.Helper()
 	var keys []string
-	for _, rule := range []ratelimit.Rule{it.limits.Register, it.limits.Resend, it.limits.ResendTo} {
+	for _, rule := range []ratelimit.Rule{it.limits.Register, it.limits.Resend, it.limits.ResendTo, it.limits.OAuthStart} {
 		keys = append(keys, it.scanKeys(ctx, t, ratelimit.KeyPrefix+rule.Name+":*")...)
 	}
 	if len(keys) == 0 {
@@ -226,8 +227,8 @@ func publicConfig(t *testing.T, it *integration) generated.AuthConfig {
 	t.Helper()
 	result := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: "/api/v1/auth/config"})
 	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(result.body, &fields); err != nil || len(fields) != 3 {
-		t.Errorf("public config = %s (%v), want three fields", result.body, err)
+	if err := json.Unmarshal(result.body, &fields); err != nil || len(fields) != 4 {
+		t.Errorf("public config = %s (%v), want four fields", result.body, err)
 	}
 	return decode[generated.AuthConfig](t, result)
 }

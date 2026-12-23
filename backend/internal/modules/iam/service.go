@@ -91,7 +91,18 @@ type Querier interface {
 	LockSMTPSettings(ctx context.Context) (SMTPSettings, error)
 	UpdateSMTPSettings(ctx context.Context, settings SMTPSettings) (SMTPSettings, error)
 	GetAuthSettings(ctx context.Context) (AuthSettings, error)
+	// LockAuthSettings also holds other changes off until commit.
+	LockAuthSettings(ctx context.Context) (AuthSettings, error)
 	UpdateAuthSettings(ctx context.Context, settings AuthSettings) (AuthSettings, error)
+
+	// OAuthIdentityUser returns the account linked to a provider's user, unless
+	// that account is deleted.
+	OAuthIdentityUser(ctx context.Context, provider, subject string) (uuid.UUID, error)
+	HasOAuthIdentity(ctx context.Context, userID uuid.UUID, provider string) (bool, error)
+	// LinkOAuthIdentity takes the provider's user over from a deleted account. It
+	// is an ErrConflict if another account has it, or this account has another.
+	LinkOAuthIdentity(ctx context.Context, identity OAuthIdentity) error
+	UpdateOAuthIdentityEmail(ctx context.Context, provider, subject, email string) error
 }
 
 // Store is a Querier that can also run transactions.
@@ -247,6 +258,8 @@ type Service struct {
 	hashPassword  PasswordHasher
 	// mail is not set in operator tools, which send no email.
 	mail Mail
+	// google is not set in operator tools, where nobody signs in.
+	google GoogleOAuth
 	// decoyHash is verified for unknown logins, so that response times do not
 	// reveal which accounts exist.
 	decoyHash string

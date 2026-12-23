@@ -35,6 +35,8 @@ type fakeData struct {
 	verifications map[string]EmailVerificationToken
 	smtp          SMTPSettings
 	auth          AuthSettings
+	// identities are the linked accounts, by subject; all of them at Google.
+	identities map[string]OAuthIdentity
 }
 
 func (d *fakeData) snapshot() fakeData {
@@ -43,6 +45,7 @@ func (d *fakeData) snapshot() fakeData {
 		tokens: maps.Clone(d.tokens), assignments: maps.Clone(d.assignments),
 		profiles: maps.Clone(d.profiles), interests: maps.Clone(d.interests),
 		verifications: maps.Clone(d.verifications), smtp: d.smtp, auth: d.auth,
+		identities: maps.Clone(d.identities),
 	}
 }
 
@@ -61,6 +64,7 @@ func newFakeStore() *fakeStore {
 		verifications: map[string]EmailVerificationToken{},
 		smtp:          SMTPSettings{Port: 587, Encryption: mailer.EncryptionSTARTTLS},
 		auth:          AuthSettings{RegistrationMode: RegistrationClosed},
+		identities:    map[string]OAuthIdentity{},
 	}}
 }
 
@@ -100,7 +104,10 @@ func (d *fakeData) GetUserByLogin(_ context.Context, login string) (User, error)
 }
 
 func (d *fakeData) CreateUser(ctx context.Context, user User) (User, error) {
-	for _, existing := range d.users {
+	for id, existing := range d.users {
+		if d.deleted[id] {
+			continue
+		}
 		if strings.EqualFold(existing.Email, user.Email) || existing.Username == user.Username {
 			return User{}, apperr.ErrConflict
 		}
@@ -174,11 +181,44 @@ func (d *fakeData) UpdateSMTPSettings(_ context.Context, settings SMTPSettings) 
 	return settings, nil
 }
 
-func (d *fakeData) GetAuthSettings(context.Context) (AuthSettings, error) { return d.auth, nil }
+func (d *fakeData) GetAuthSettings(context.Context) (AuthSettings, error)  { return d.auth, nil }
+func (d *fakeData) LockAuthSettings(context.Context) (AuthSettings, error) { return d.auth, nil }
 
 func (d *fakeData) UpdateAuthSettings(_ context.Context, settings AuthSettings) (AuthSettings, error) {
 	d.auth = settings
 	return settings, nil
+}
+
+func (d *fakeData) OAuthIdentityUser(_ context.Context, _, subject string) (uuid.UUID, error) {
+	identity, ok := d.identities[subject]
+	if !ok || d.deleted[identity.UserID] {
+		return uuid.Nil, apperr.ErrNotFound
+	}
+	return identity.UserID, nil
+}
+
+func (d *fakeData) HasOAuthIdentity(_ context.Context, userID uuid.UUID, _ string) (bool, error) {
+	for _, identity := range d.identities {
+		if identity.UserID == userID {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (d *fakeData) LinkOAuthIdentity(ctx context.Context, identity OAuthIdentity) error {
+	if _, err := d.OAuthIdentityUser(ctx, identity.Provider, identity.Subject); err == nil {
+		return apperr.ErrConflict
+	}
+	d.identities[identity.Subject] = identity
+	return nil
+}
+
+func (d *fakeData) UpdateOAuthIdentityEmail(_ context.Context, _, subject, email string) error {
+	identity := d.identities[subject]
+	identity.Email = email
+	d.identities[subject] = identity
+	return nil
 }
 
 func (d *fakeData) AvatarInUse(_ context.Context, key string) (bool, error) {
