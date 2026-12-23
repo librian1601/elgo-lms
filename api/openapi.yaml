@@ -14287,6 +14287,15 @@ components:
           items:
             type: number
             format: double
+        default_points:
+          type: number
+          format: double
+          description: The points read from the file, 1 when it states none. Absent for an item that cannot be imported.
+        explanation_preview:
+          type: string
+          description: |
+            The explanation as plain text, shortened, with every image as its
+            file name in square brackets. Absent when the item has none.
         messages:
           type: array
           items:
@@ -14377,6 +14386,15 @@ components:
           items:
             type: number
             format: double
+        default_points:
+          type: number
+          format: double
+          description: The points read from the file, 1 when it states none. Absent for an item that cannot be imported.
+        explanation_preview:
+          type: string
+          description: |
+            The explanation as plain text, shortened, with every image as its
+            file name in square brackets. Absent when the item has none.
         messages:
           type: array
           items:

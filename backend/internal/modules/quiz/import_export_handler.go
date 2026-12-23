@@ -51,16 +51,18 @@ func (h *Handler) PreviewQuestionImport(ctx context.Context, request generated.P
 			optPreviews = &cp
 		}
 		items[i] = generated.QuestionImportPreviewItem{
-			ItemNumber:     item.ItemNumber,
-			Kind:           item.Kind,
-			PromptPreview:  item.PromptPreview,
-			TargetCategory: item.TargetCategory,
-			Status:         generated.QuestionImportPreviewStatus(item.Status),
-			ErrorCode:      optionalString(item.ErrorCode),
-			Messages:       item.Messages,
-			MediaCount:     &mediaCount,
-			OptionsPreview: optPreviews,
-			OptionWeights:  listOf(item.OptionWeights),
+			ItemNumber:         item.ItemNumber,
+			Kind:               item.Kind,
+			PromptPreview:      item.PromptPreview,
+			TargetCategory:     item.TargetCategory,
+			Status:             generated.QuestionImportPreviewStatus(item.Status),
+			ErrorCode:          optionalString(item.ErrorCode),
+			Messages:           item.Messages,
+			MediaCount:         &mediaCount,
+			OptionsPreview:     optPreviews,
+			OptionWeights:      listOf(item.OptionWeights),
+			DefaultPoints:      item.DefaultPoints,
+			ExplanationPreview: optionalString(item.ExplanationPreview),
 		}
 	}
 	bundledMediaCount := report.BundledMediaCount
@@ -103,17 +105,19 @@ func (h *Handler) ImportQuestions(ctx context.Context, request generated.ImportQ
 			optPreviews = &cp
 		}
 		items[i] = generated.QuestionImportExecuteItem{
-			ItemNumber:     item.ItemNumber,
-			Kind:           item.Kind,
-			PromptPreview:  item.PromptPreview,
-			TargetCategory: item.TargetCategory,
-			Status:         generated.QuestionImportExecuteStatus(item.Status),
-			QuestionId:     item.QuestionID,
-			ErrorCode:      optionalString(item.ErrorCode),
-			Messages:       item.Messages,
-			MediaCount:     &mediaCount,
-			OptionsPreview: optPreviews,
-			OptionWeights:  listOf(item.OptionWeights),
+			ItemNumber:         item.ItemNumber,
+			Kind:               item.Kind,
+			PromptPreview:      item.PromptPreview,
+			TargetCategory:     item.TargetCategory,
+			Status:             generated.QuestionImportExecuteStatus(item.Status),
+			QuestionId:         item.QuestionID,
+			ErrorCode:          optionalString(item.ErrorCode),
+			Messages:           item.Messages,
+			MediaCount:         &mediaCount,
+			OptionsPreview:     optPreviews,
+			OptionWeights:      listOf(item.OptionWeights),
+			DefaultPoints:      item.DefaultPoints,
+			ExplanationPreview: optionalString(item.ExplanationPreview),
 		}
 	}
 	cats := make([]generated.QuestionCategory, len(report.CreatedCategories))
