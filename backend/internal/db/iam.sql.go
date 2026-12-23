@@ -506,22 +506,54 @@ func (q *Queries) EnsureInterestTag(ctx context.Context, arg EnsureInterestTagPa
 }
 
 const getAuthSettings = `-- name: GetAuthSettings :one
-SELECT registration_mode, allowed_email_domains, updated_at
+SELECT registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
+       google_client_secret_encrypted, updated_at
 FROM auth_settings
 WHERE id = 1
 `
 
 type GetAuthSettingsRow struct {
-	RegistrationMode    string    `json:"registration_mode"`
-	AllowedEmailDomains []string  `json:"allowed_email_domains"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	RegistrationMode            string    `json:"registration_mode"`
+	AllowedEmailDomains         []string  `json:"allowed_email_domains"`
+	GoogleOauthEnabled          bool      `json:"google_oauth_enabled"`
+	GoogleClientID              string    `json:"google_client_id"`
+	GoogleClientSecretEncrypted []byte    `json:"google_client_secret_encrypted"`
+	UpdatedAt                   time.Time `json:"updated_at"`
 }
 
 func (q *Queries) GetAuthSettings(ctx context.Context) (GetAuthSettingsRow, error) {
 	row := q.db.QueryRow(ctx, getAuthSettings)
 	var i GetAuthSettingsRow
-	err := row.Scan(&i.RegistrationMode, &i.AllowedEmailDomains, &i.UpdatedAt)
+	err := row.Scan(
+		&i.RegistrationMode,
+		&i.AllowedEmailDomains,
+		&i.GoogleOauthEnabled,
+		&i.GoogleClientID,
+		&i.GoogleClientSecretEncrypted,
+		&i.UpdatedAt,
+	)
 	return i, err
+}
+
+const getOAuthIdentityUserID = `-- name: GetOAuthIdentityUserID :one
+SELECT i.user_id
+FROM user_oauth_identities i
+JOIN users u ON u.id = i.user_id AND u.deleted_at IS NULL
+WHERE i.provider = $1 AND i.provider_subject = $2
+`
+
+type GetOAuthIdentityUserIDParams struct {
+	Provider        string `json:"provider"`
+	ProviderSubject string `json:"provider_subject"`
+}
+
+// The account a provider's user belongs to. One whose account was deleted
+// belongs to nobody, until the account is restored.
+func (q *Queries) GetOAuthIdentityUserID(ctx context.Context, arg GetOAuthIdentityUserIDParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getOAuthIdentityUserID, arg.Provider, arg.ProviderSubject)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
 }
 
 const getRefreshTokenByHash = `-- name: GetRefreshTokenByHash :one
@@ -720,8 +752,8 @@ type GetUserByIDRow struct {
 
 // Queries owned by modules/iam: users, user_profiles, interest_tags,
 // user_interests, refresh_tokens, email_verification_tokens, roles,
-// capabilities, role_capabilities, role_assignments, smtp_settings and
-// auth_settings.
+// capabilities, role_capabilities, role_assignments, smtp_settings,
+// auth_settings and user_oauth_identities.
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
 	var i GetUserByIDRow
@@ -900,6 +932,43 @@ func (q *Queries) GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams
 		arg.ContextType,
 		arg.ContextID,
 		arg.RoleSlug,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const linkOAuthIdentity = `-- name: LinkOAuthIdentity :execrows
+INSERT INTO user_oauth_identities (id, user_id, provider, provider_subject, provider_email)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (provider, provider_subject) DO UPDATE
+SET user_id = EXCLUDED.user_id, provider_email = EXCLUDED.provider_email, updated_at = NOW()
+WHERE user_oauth_identities.user_id = EXCLUDED.user_id
+   OR EXISTS (
+       SELECT 1 FROM users u
+       WHERE u.id = user_oauth_identities.user_id AND u.deleted_at IS NOT NULL
+   )
+`
+
+type LinkOAuthIdentityParams struct {
+	ID              uuid.UUID `json:"id"`
+	UserID          uuid.UUID `json:"user_id"`
+	Provider        string    `json:"provider"`
+	ProviderSubject string    `json:"provider_subject"`
+	ProviderEmail   string    `json:"provider_email"`
+}
+
+// Changes no row when the provider's user belongs to another account that is not
+// deleted; from a deleted account it is taken over. An account that is linked to
+// another user of the provider already violates uq_user_oauth_identities_user.
+func (q *Queries) LinkOAuthIdentity(ctx context.Context, arg LinkOAuthIdentityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, linkOAuthIdentity,
+		arg.ID,
+		arg.UserID,
+		arg.Provider,
+		arg.ProviderSubject,
+		arg.ProviderEmail,
 	)
 	if err != nil {
 		return 0, err
@@ -1448,6 +1517,37 @@ func (q *Queries) ListUsersDeletedBefore(ctx context.Context, arg ListUsersDelet
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAuthSettings = `-- name: LockAuthSettings :one
+SELECT registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
+       google_client_secret_encrypted, updated_at
+FROM auth_settings
+WHERE id = 1
+FOR UPDATE
+`
+
+type LockAuthSettingsRow struct {
+	RegistrationMode            string    `json:"registration_mode"`
+	AllowedEmailDomains         []string  `json:"allowed_email_domains"`
+	GoogleOauthEnabled          bool      `json:"google_oauth_enabled"`
+	GoogleClientID              string    `json:"google_client_id"`
+	GoogleClientSecretEncrypted []byte    `json:"google_client_secret_encrypted"`
+	UpdatedAt                   time.Time `json:"updated_at"`
+}
+
+func (q *Queries) LockAuthSettings(ctx context.Context) (LockAuthSettingsRow, error) {
+	row := q.db.QueryRow(ctx, lockAuthSettings)
+	var i LockAuthSettingsRow
+	err := row.Scan(
+		&i.RegistrationMode,
+		&i.AllowedEmailDomains,
+		&i.GoogleOauthEnabled,
+		&i.GoogleClientID,
+		&i.GoogleClientSecretEncrypted,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const lockDeletedUser = `-- name: LockDeletedUser :one
@@ -2045,27 +2145,68 @@ const updateAuthSettings = `-- name: UpdateAuthSettings :one
 UPDATE auth_settings
 SET registration_mode = $1,
     allowed_email_domains = $2::text[],
+    google_oauth_enabled = $3,
+    google_client_id = $4,
+    google_client_secret_encrypted = $5,
     updated_at = NOW()
 WHERE id = 1
-RETURNING registration_mode, allowed_email_domains, updated_at
+RETURNING registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
+       google_client_secret_encrypted, updated_at
 `
 
 type UpdateAuthSettingsParams struct {
-	RegistrationMode    string   `json:"registration_mode"`
-	AllowedEmailDomains []string `json:"allowed_email_domains"`
+	RegistrationMode            string   `json:"registration_mode"`
+	AllowedEmailDomains         []string `json:"allowed_email_domains"`
+	GoogleOauthEnabled          bool     `json:"google_oauth_enabled"`
+	GoogleClientID              string   `json:"google_client_id"`
+	GoogleClientSecretEncrypted []byte   `json:"google_client_secret_encrypted"`
 }
 
 type UpdateAuthSettingsRow struct {
-	RegistrationMode    string    `json:"registration_mode"`
-	AllowedEmailDomains []string  `json:"allowed_email_domains"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	RegistrationMode            string    `json:"registration_mode"`
+	AllowedEmailDomains         []string  `json:"allowed_email_domains"`
+	GoogleOauthEnabled          bool      `json:"google_oauth_enabled"`
+	GoogleClientID              string    `json:"google_client_id"`
+	GoogleClientSecretEncrypted []byte    `json:"google_client_secret_encrypted"`
+	UpdatedAt                   time.Time `json:"updated_at"`
 }
 
 func (q *Queries) UpdateAuthSettings(ctx context.Context, arg UpdateAuthSettingsParams) (UpdateAuthSettingsRow, error) {
-	row := q.db.QueryRow(ctx, updateAuthSettings, arg.RegistrationMode, arg.AllowedEmailDomains)
+	row := q.db.QueryRow(ctx, updateAuthSettings,
+		arg.RegistrationMode,
+		arg.AllowedEmailDomains,
+		arg.GoogleOauthEnabled,
+		arg.GoogleClientID,
+		arg.GoogleClientSecretEncrypted,
+	)
 	var i UpdateAuthSettingsRow
-	err := row.Scan(&i.RegistrationMode, &i.AllowedEmailDomains, &i.UpdatedAt)
+	err := row.Scan(
+		&i.RegistrationMode,
+		&i.AllowedEmailDomains,
+		&i.GoogleOauthEnabled,
+		&i.GoogleClientID,
+		&i.GoogleClientSecretEncrypted,
+		&i.UpdatedAt,
+	)
 	return i, err
+}
+
+const updateOAuthIdentityEmail = `-- name: UpdateOAuthIdentityEmail :exec
+UPDATE user_oauth_identities
+SET provider_email = $1, updated_at = NOW()
+WHERE provider = $2 AND provider_subject = $3 AND provider_email <> $1
+`
+
+type UpdateOAuthIdentityEmailParams struct {
+	ProviderEmail   string `json:"provider_email"`
+	Provider        string `json:"provider"`
+	ProviderSubject string `json:"provider_subject"`
+}
+
+// Keeps the address the provider last reported, for administrators to see.
+func (q *Queries) UpdateOAuthIdentityEmail(ctx context.Context, arg UpdateOAuthIdentityEmailParams) error {
+	_, err := q.db.Exec(ctx, updateOAuthIdentityEmail, arg.ProviderEmail, arg.Provider, arg.ProviderSubject)
+	return err
 }
 
 const updateSMTPSettings = `-- name: UpdateSMTPSettings :one
@@ -2319,6 +2460,24 @@ func (q *Queries) UseEmailVerificationToken(ctx context.Context, arg UseEmailVer
 	var user_id uuid.UUID
 	err := row.Scan(&user_id)
 	return user_id, err
+}
+
+const userHasOAuthIdentity = `-- name: UserHasOAuthIdentity :one
+SELECT EXISTS (
+    SELECT 1 FROM user_oauth_identities WHERE user_id = $1 AND provider = $2
+) AS linked
+`
+
+type UserHasOAuthIdentityParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Provider string    `json:"provider"`
+}
+
+func (q *Queries) UserHasOAuthIdentity(ctx context.Context, arg UserHasOAuthIdentityParams) (bool, error) {
+	row := q.db.QueryRow(ctx, userHasOAuthIdentity, arg.UserID, arg.Provider)
+	var linked bool
+	err := row.Scan(&linked)
+	return linked, err
 }
 
 const userNamesTaken = `-- name: UserNamesTaken :one

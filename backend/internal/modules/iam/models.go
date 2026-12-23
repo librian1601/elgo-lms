@@ -9,8 +9,8 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 )
 
-// Authentication methods. Other methods (LDAP, OAuth 2, ...) are not
-// configured on this server.
+// Authentication methods. Other methods (LDAP, CAS, ...) are not configured on
+// this server.
 const (
 	// AuthManual signs in with the account's password.
 	AuthManual = "manual"
@@ -19,7 +19,14 @@ const (
 	// AuthEmail signs in with the account's password too; its owner registered
 	// it with an email address.
 	AuthEmail = "email"
+	// AuthOAuth2 signs in with Google. The account has a random password that
+	// nobody knows, until one is set for it. Accounts of the other methods may be
+	// linked to Google as well, and keep their method.
+	AuthOAuth2 = "oauth2"
 )
+
+// ProviderGoogle is the provider of every OAuthIdentity so far.
+const ProviderGoogle = "google"
 
 // Whether an administrator let an account in. Only registrations are ever
 // anything but approved.
@@ -149,18 +156,51 @@ type SMTPTestResult struct {
 	ServerReply string
 }
 
-// AuthSettings is who may register an account.
+// AuthSettings is who may register an account, and how users sign in with
+// Google.
 type AuthSettings struct {
 	RegistrationMode string
 	// AllowedEmailDomains are in lower case; empty allows every domain.
 	AllowedEmailDomains []string
-	UpdatedAt           time.Time
+	GoogleOAuthEnabled  bool
+	GoogleClientID      string
+	// GoogleSecretSealed is the client secret, encrypted by secretbox, or nil.
+	GoogleSecretSealed []byte
+	UpdatedAt          time.Time
 }
 
-// AuthConfig is AuthSettings with whether registrations can be verified.
+// AuthConfig is AuthSettings with what of them works.
 type AuthConfig struct {
 	AuthSettings
+	// SMTPConfigured reports whether registrations by email can be verified.
 	SMTPConfigured bool
+	// GoogleConfigured reports whether users can sign in with Google.
+	GoogleConfigured bool
+	// GoogleRedirectURI is the redirect URI to register at Google.
+	GoogleRedirectURI string
+}
+
+// AuthSettingsChanges is the input of UpdateAuthSettings. It replaces the
+// registration settings; of the others, it changes those that are given.
+type AuthSettingsChanges struct {
+	RegistrationMode    string
+	AllowedEmailDomains []string
+	GoogleOAuthEnabled  *bool
+	GoogleClientID      *string
+	// GoogleClientSecret is kept as it is when empty.
+	GoogleClientSecret      string
+	ClearGoogleClientSecret bool
+}
+
+// OAuthIdentity links an account to its account at a provider.
+type OAuthIdentity struct {
+	ID       uuid.UUID
+	UserID   uuid.UUID
+	Provider string
+	// Subject identifies the account at the provider for good.
+	Subject string
+	// Email is what the provider last reported. It identifies nobody.
+	Email string
 }
 
 // Registration is the input of Register.

@@ -1,4 +1,4 @@
-/** Self-registration: the public pages, the email server and who may register, and approvals. */
+/** Self-registration and Google sign-in: the public pages, their settings, and approvals. */
 export const registrationIdMessages = {
   // Sign-in page
   'auth.emailNotVerified':
@@ -12,6 +12,35 @@ export const registrationIdMessages = {
   'auth.haveAccount': 'Sudah punya akun?',
   'auth.goToSignIn': 'Masuk',
   'auth.backToSignIn': 'Kembali ke halaman masuk',
+  'auth.or': 'atau',
+  'auth.continueWithGoogle': 'Lanjutkan dengan Google',
+
+  // Back from Google
+  'oauth.title': 'Masuk dengan Google',
+  'oauth.completing': 'Menyelesaikan proses masuk…',
+  'oauth.cancelled': 'Masuk dengan Google dibatalkan.',
+  'oauth.sessionFailed':
+    'Google sudah mengonfirmasi akun Anda, tetapi sesi portal belum dapat dibuka. Coba lagi sebentar lagi.',
+  'oauth.pendingTitle': 'Menunggu persetujuan',
+  'oauth.pendingBody':
+    'Akun Google Anda berhasil didaftarkan dan sedang menunggu persetujuan administrator. Setelah disetujui, masuk lagi dengan Google.',
+  'oauth.errorTitle': 'Belum dapat masuk',
+  'oauth.error.disabled':
+    'Masuk dengan Google sedang tidak tersedia di portal ini. Gunakan email atau nama pengguna Anda.',
+  'oauth.error.unavailable':
+    'Layanan masuk dengan Google sedang tidak dapat dihubungi. Coba lagi beberapa saat lagi.',
+  'oauth.error.failed':
+    'Proses masuk dengan Google tidak berhasil. Coba lagi, atau hubungi administrator portal jika masalah berlanjut.',
+  'oauth.error.invalidState':
+    'Proses masuk ini sudah kedaluwarsa, sudah dipakai, atau dimulai di browser lain. Ulangi dari halaman masuk.',
+  'oauth.error.emailUnverified':
+    'Alamat email akun Google Anda belum diverifikasi. Verifikasi dulu di Google, lalu coba lagi.',
+  'oauth.error.registrationClosed':
+    'Belum ada akun portal dengan alamat email Google ini, dan pendaftaran mandiri tidak dibuka. Hubungi administrator portal jika Anda memerlukan akun.',
+  'oauth.error.domain':
+    'Pendaftaran hanya untuk alamat email dari domain tertentu. Pilih akun Google dengan domain yang diizinkan.',
+  'oauth.error.identityConflict':
+    'Akun portal dengan alamat email ini sudah tertaut ke akun Google lain. Hubungi administrator portal.',
 
   // Asking for another verification email
   'resend.action': 'Kirim ulang email verifikasi',
@@ -24,6 +53,7 @@ export const registrationIdMessages = {
   // Registration page
   'register.title': 'Daftar akun',
   'register.subtitle': 'Isi data Anda. Kami akan mengirim tautan verifikasi ke alamat email Anda.',
+  'register.googleSubtitle': 'Gunakan akun Google Anda untuk mendaftar di portal ini.',
   'register.loading': 'Memuat formulir pendaftaran…',
   'register.loadError': 'Formulir pendaftaran tidak dapat dimuat.',
   'register.closedTitle': 'Pendaftaran tidak dibuka',
@@ -164,13 +194,39 @@ export const registrationIdMessages = {
   'admin.auth.modeApprovalHint':
     'Siapa pun dapat mendaftar, tetapi hanya bisa masuk setelah email diverifikasi dan administrator menyetujuinya.',
   'admin.auth.smtpWarning':
-    'SMTP belum aktif, jadi email verifikasi tidak dapat dikirim. Pendaftaran tetap tertutup bagi pengunjung sampai SMTP diaktifkan.',
+    'SMTP belum aktif, jadi email verifikasi tidak dapat dikirim. Pendaftaran dengan email tetap tertutup bagi pengunjung sampai SMTP diaktifkan.',
   'admin.auth.smtpLink': 'Buka pengaturan Email (SMTP)',
   'admin.auth.domains': 'Domain email yang diizinkan (opsional)',
   'admin.auth.domainsPlaceholder': 'Satu domain per baris…',
   'admin.auth.domainsHint':
     'Biarkan kosong untuk mengizinkan semua domain. Subdomain harus ditulis tersendiri.',
   'admin.auth.queueLink': 'Lihat pendaftar yang menunggu persetujuan',
+  'admin.auth.googleHeading': 'Masuk dengan Google (OAuth 2)',
+  'admin.auth.googleModes':
+    'Mengikuti pendaftaran mandiri di atas. “Ditutup” hanya menerima akun yang sudah terdaftar, “Terbuka untuk umum” otomatis membuat akun, dan “Perlu persetujuan admin” memasukkan akun baru ke antrean persetujuan.',
+  'admin.auth.googleEnabled': 'Aktifkan OAuth 2 Google',
+  'admin.auth.googleEnabledHint':
+    'Menampilkan tombol “Lanjutkan dengan Google” di halaman masuk dan pendaftaran.',
+  'admin.auth.googleRedirectUri': 'Authorized Redirect URI',
+  'admin.auth.googleRedirectHint':
+    'Tempelkan alamat ini di Google Cloud Console, pada OAuth client berjenis Web application.',
+  'admin.auth.googleRedirectMismatch':
+    'Browser Anda mengakses API lewat {address}, berbeda dari alamat di atas. Masuk dengan Google akan gagal sampai API_ORIGIN di konfigurasi server disamakan.',
+  'admin.auth.googleCopy': 'Salin',
+  'admin.auth.googleCopied': 'Tersalin',
+  'admin.auth.googleCopyFailed':
+    'Gagal menyalin otomatis. Alamat sudah dipilih, salin secara manual.',
+  'admin.auth.googleClientId': 'Google Client ID',
+  'admin.auth.googleClientIdPlaceholder': 'Masukkan Client ID…',
+  'admin.auth.googleClientSecret': 'Google Client Secret',
+  'admin.auth.googleSecretHint': 'Disimpan terenkripsi dan tidak pernah ditampilkan lagi.',
+  'admin.auth.googleSecretStored': 'Rahasia tersimpan',
+  'admin.auth.googleSecretRemoving': 'Rahasia akan dihapus saat disimpan',
+  'admin.auth.googleSecretKeep': 'Pertahankan rahasia tersimpan',
+  'admin.auth.googleSecretUnreadable':
+    'Client Secret tersimpan tidak dapat dibaca lagi, biasanya karena JWT_SECRET berubah. Masuk dengan Google tidak aktif sampai Anda mengisinya ulang.',
+  'admin.auth.googleIdMissing': 'Isi Client ID untuk mengaktifkan Google.',
+  'admin.auth.googleSecretMissing': 'Isi Client Secret untuk mengaktifkan Google.',
 
   // Approval queue on the user list
   'users.tabsAria': 'Saring pengguna menurut status persetujuan',

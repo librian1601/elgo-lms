@@ -51,8 +51,22 @@ func TestParse(t *testing.T) {
 				if len(cfg.TrustedProxies) != 0 {
 					t.Errorf("TrustedProxies = %v, want empty by default", cfg.TrustedProxies)
 				}
+				if cfg.APIOrigin != cfg.FrontendOrigin || cfg.APIOrigin == "" {
+					t.Errorf("APIOrigin = %q, want FRONTEND_ORIGIN %q by default", cfg.APIOrigin, cfg.FrontendOrigin)
+				}
 			},
 		},
+		{
+			name:      "own api origin",
+			overrides: map[string]string{"API_ORIGIN": "http://localhost:8080"},
+			check: func(t *testing.T, cfg Config) {
+				t.Helper()
+				if cfg.APIOrigin != "http://localhost:8080" || cfg.FrontendOrigin == cfg.APIOrigin {
+					t.Errorf("api origin = %q, frontend origin = %q", cfg.APIOrigin, cfg.FrontendOrigin)
+				}
+			},
+		},
+		{name: "api origin with a path", overrides: map[string]string{"API_ORIGIN": "https://api.example.com/v1"}, wantErr: []string{"API_ORIGIN"}},
 		{
 			name: "explicit values",
 			overrides: map[string]string{

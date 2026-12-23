@@ -186,11 +186,14 @@ type AttendanceSession struct {
 }
 
 type AuthSetting struct {
-	ID                  int16     `json:"id"`
-	RegistrationMode    string    `json:"registration_mode"`
-	AllowedEmailDomains []string  `json:"allowed_email_domains"`
-	Metadata            []byte    `json:"metadata"`
-	UpdatedAt           time.Time `json:"updated_at"`
+	ID                          int16     `json:"id"`
+	RegistrationMode            string    `json:"registration_mode"`
+	AllowedEmailDomains         []string  `json:"allowed_email_domains"`
+	Metadata                    []byte    `json:"metadata"`
+	UpdatedAt                   time.Time `json:"updated_at"`
+	GoogleOauthEnabled          bool      `json:"google_oauth_enabled"`
+	GoogleClientID              string    `json:"google_client_id"`
+	GoogleClientSecretEncrypted []byte    `json:"google_client_secret_encrypted"`
 }
 
 type BackgroundJob struct {
@@ -767,6 +770,17 @@ type UserInterest struct {
 	TagID     uuid.UUID `json:"tag_id"`
 	Position  int16     `json:"position"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type UserOauthIdentity struct {
+	ID              uuid.UUID `json:"id"`
+	UserID          uuid.UUID `json:"user_id"`
+	Provider        string    `json:"provider"`
+	ProviderSubject string    `json:"provider_subject"`
+	ProviderEmail   string    `json:"provider_email"`
+	Metadata        []byte    `json:"metadata"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 type UserProfile struct {

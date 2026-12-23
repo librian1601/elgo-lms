@@ -63,6 +63,7 @@ type AppFile struct {
 	Port              int        `yaml:"port,omitempty"`               // APP_PORT
 	URL               string     `yaml:"url,omitempty"`                // APP_URL
 	FrontendOrigin    string     `yaml:"frontend_origin,omitempty"`    // FRONTEND_ORIGIN
+	APIOrigin         string     `yaml:"api_origin,omitempty"`         // API_ORIGIN
 	DeploymentProfile string     `yaml:"deployment_profile,omitempty"` // DEPLOYMENT_PROFILE
 	TrustedProxies    StringList `yaml:"trusted_proxies,omitempty"`    // TRUSTED_PROXIES
 	DrainDelay        string     `yaml:"drain_delay,omitempty"`        // DRAIN_DELAY
@@ -121,6 +122,7 @@ func (f File) values() map[string]string {
 	}
 	set("APP_URL", f.App.URL)
 	set("FRONTEND_ORIGIN", f.App.FrontendOrigin)
+	set("API_ORIGIN", f.App.APIOrigin)
 	set("DEPLOYMENT_PROFILE", f.App.DeploymentProfile)
 	set("TRUSTED_PROXIES", string(f.App.TrustedProxies))
 	set("DRAIN_DELAY", f.App.DrainDelay)

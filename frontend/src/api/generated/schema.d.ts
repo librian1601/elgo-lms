@@ -102,7 +102,7 @@ export interface paths {
         get: operations["getAuthSettings"];
         /**
          * Change the registration settings
-         * @description Requires `system:manage`. Domains are stored in lower case, without a leading `@` and without repeats. A mode that is not `closed` takes effect once SMTP is set up as well: `smtp_configured` tells whether it is.
+         * @description Requires `system:manage`. Domains are stored in lower case, without a leading `@` and without repeats. Registering by email takes effect once SMTP is set up as well: `smtp_configured` tells whether it is. Omitted Google fields are left unchanged. Signing in with Google can only be enabled with a client ID and a client secret (400), and follows the registration mode and the domains.
          */
         put: operations["updateAuthSettings"];
         post?: never;
@@ -226,6 +226,48 @@ export interface paths {
          * @description Public. Always answers 200 with the same message, whether or not the address belongs to a registration that still has to be verified. If it does, earlier links stop working and a new one is emailed. Attempts are limited per client address and per email address.
          */
         post: operations["resendVerification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oauth/google/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start signing in with Google
+         * @description Public. Open it in the browser, not with `fetch`: it redirects to Google (authorization code flow with PKCE, `state` and `nonce`) and binds the attempt to this browser for 10 minutes with the `elgo_oauth_state` cookie. If signing in with Google is off, or the server cannot start it, it redirects to the same page as the callback, with `status=error`. Attempts are limited per client address.
+         */
+        get: operations["startGoogleOAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oauth/google/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish signing in with Google
+         * @description Public. Google redirects the browser here; this address is the authorized redirect URI of the OAuth client (`AuthSettings.google_redirect_uri`). It checks the attempt (once), exchanges the code, verifies the ID token and signs the user in, or creates an account as the registration mode allows. It always redirects to `{FRONTEND_ORIGIN}/auth/oauth/callback`, whose URL never holds a token: on `status=success` the refresh token is in its cookie, and `POST /api/v1/auth/refresh` gives the access token.
+         *
+         *     `status` is `success`, `pending_approval` (the account waits for an administrator, no session), `cancelled` (the user went back at Google) or `error` with a `code`: `oauth_disabled`, `oauth_unavailable`, `oauth_failed`, `invalid_state`, `email_unverified`, `registration_closed`, `email_domain_not_allowed`, `account_suspended`, `login_disabled`, `account_rejected` or `identity_conflict`.
+         */
+        get: operations["completeGoogleOAuth"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -401,7 +443,7 @@ export interface paths {
         head?: never;
         /**
          * Update a user
-         * @description Requires `user:manage`. Changing the password, suspending the user or setting `auth_method` to nologin ends all of their sessions at once. Administrators cannot suspend themselves (409 `cannot_suspend_self`) or set their own account to nologin (409 `cannot_disable_own_login`).
+         * @description Requires `user:manage`. Changing the password, suspending the user or setting `auth_method` to nologin ends all of their sessions at once. Setting it to oauth2 without a new password takes the old password away, which ends the sessions too. Administrators cannot suspend themselves (409 `cannot_suspend_self`), or set their own account to nologin or, without a password, to oauth2 (409 `cannot_disable_own_login`).
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -4011,10 +4053,10 @@ export interface components {
             user: components["schemas"]["User"];
         };
         /**
-         * @description How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+         * @description How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
          * @enum {string}
          */
-        AuthMethod: "manual" | "nologin" | "email";
+        AuthMethod: "manual" | "nologin" | "email" | "oauth2";
         /**
          * @description Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
          * @enum {string}
@@ -4027,8 +4069,10 @@ export interface components {
         RegistrationMode: "closed" | "open" | "approval";
         AuthConfig: {
             registration_mode: components["schemas"]["RegistrationMode"];
-            /** @description Whether the server can send email; without it nobody can register. */
+            /** @description Whether the server can send email; without it nobody can register by email. */
             smtp_configured: boolean;
+            /** @description Whether users can sign in with Google; enabled and completely set up. */
+            google_oauth_enabled: boolean;
             /** @description The email domains that may register; empty allows all. */
             allowed_email_domains: string[];
         };
@@ -4117,6 +4161,14 @@ export interface components {
             allowed_email_domains: string[];
             /** @description Read-only; see `SmtpSettings.configured`. */
             smtp_configured: boolean;
+            google_oauth_enabled: boolean;
+            google_client_id: string;
+            /** @description Whether a client secret is stored. The secret itself is never returned. */
+            has_google_client_secret: boolean;
+            /** @description Read-only. Whether users can sign in with Google. False although it is enabled when the stored secret was encrypted under another JWT_SECRET and has to be entered again. */
+            google_configured: boolean;
+            /** @description Read-only. The authorized redirect URI to register at Google, exactly as the server sends it: `API_ORIGIN` (`FRONTEND_ORIGIN` by default) and the path of the callback. */
+            google_redirect_uri: string;
             /** Format: date-time */
             updated_at: string;
         };
@@ -4124,6 +4176,15 @@ export interface components {
             registration_mode: components["schemas"]["RegistrationMode"];
             /** @description Domains such as example.org; empty allows all. Subdomains are not included. */
             allowed_email_domains: string[];
+            google_oauth_enabled?: boolean;
+            google_client_id?: string;
+            /**
+             * Format: password
+             * @description Write-only. Omitted or empty keeps the stored secret.
+             */
+            google_client_secret?: string;
+            /** @description Forget the stored secret; not together with a new one. */
+            clear_google_client_secret?: boolean;
         };
         ApproveUserRequest: {
             /** @description Also mark the email as verified, on the administrator's word. */
@@ -4247,7 +4308,7 @@ export interface components {
             suspended?: boolean;
             /**
              * Format: password
-             * @description Required unless `generate_password` is set or `auth_method` is nologin.
+             * @description Required unless `generate_password` is set or `auth_method` is nologin or oauth2.
              */
             password?: string;
             /** @description Make a random password; see `generated_password`. */
@@ -7525,9 +7586,14 @@ export interface components {
         PageOffset: number;
         UserId: string;
         RefreshTokenCookie: string;
+        OAuthStateCookie: string;
     };
     requestBodies: never;
     headers: {
+        /** @description Where the browser goes next. */
+        RedirectLocation: string;
+        /** @description The `elgo_oauth_state` cookie: HttpOnly, SameSite=Lax, Path=/api/v1/auth/oauth, Max-Age=600, and Secure in production. */
+        OAuthStateCookie: string;
         /** @description The `elgo_refresh_token` cookie: HttpOnly, SameSite=Lax, Path=/api/v1/auth, and Secure in production. */
         RefreshCookie: string;
     };
@@ -7883,6 +7949,57 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startGoogleOAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To Google, or to `{FRONTEND_ORIGIN}/auth/oauth/callback?status=error&code=…` with `oauth_disabled` or `oauth_unavailable`. */
+            302: {
+                headers: {
+                    Location: components["headers"]["RedirectLocation"];
+                    "Set-Cookie": components["headers"]["OAuthStateCookie"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    completeGoogleOAuth: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                /** @description Why Google did not grant the request, such as `access_denied`. */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                elgo_oauth_state?: components["parameters"]["OAuthStateCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the callback page of the frontend */
+            302: {
+                headers: {
+                    Location: components["headers"]["RedirectLocation"];
+                    /** @description Always clears `elgo_oauth_state`; on success a second Set-Cookie holds `elgo_refresh_token`, as at login. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             default: components["responses"]["UnexpectedError"];
         };
     };
