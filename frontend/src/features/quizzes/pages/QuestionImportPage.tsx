@@ -45,6 +45,7 @@ import {
 } from '../utils/questionCategories.ts'
 import {
   acceptForImportFormat,
+  explainedItemCount,
   formatBytesCompact,
   formatExampleSnippet,
   formatSupportsFileCategories,
@@ -303,6 +304,26 @@ function QuestionImportBody({
     )
   }
 
+  /** The explanation a row brings, as one line of text; images show as their file name. */
+  const renderExplanation = (item: { readonly explanation_preview?: string }) => {
+    const explanation = item.explanation_preview ?? ''
+    if (explanation === '') {
+      return null
+    }
+    return (
+      <p className="mt-2 line-clamp-2 border-t border-border pt-1.5 text-xs wrap-anywhere text-text-muted">
+        <span className="font-medium text-foreground">{t('quiz.import.explanationLabel')}</span>{' '}
+        {explanation}
+      </p>
+    )
+  }
+
+  const renderPoints = (item: { readonly default_points?: number }): string =>
+    item.default_points === undefined
+      ? '—'
+      : t('quiz.import.itemPoints', { points: formatNumber(item.default_points) })
+
+  const explainedCount = preview !== null ? explainedItemCount(preview.items) : 0
   const importableCount = preview !== null ? importableItemCount(preview) : 0
   const returnBankUrl =
     categoryId !== '' ? `${bankUrl}&category_id=${encodeURIComponent(categoryId)}` : bankUrl
@@ -376,6 +397,9 @@ function QuestionImportBody({
                     <th scope="col" className="py-2.5 pe-3 text-start font-medium">
                       {t('quiz.import.colPrompt')}
                     </th>
+                    <th scope="col" className="py-2.5 pe-3 text-end font-medium">
+                      {t('quiz.import.colPoints')}
+                    </th>
                     <th scope="col" className="py-2.5 pe-3 text-start font-medium">
                       {t('quiz.import.colCategory')}
                     </th>
@@ -414,6 +438,10 @@ function QuestionImportBody({
                           )}
                         </div>
                         {renderOptions(item, 'res')}
+                        {renderExplanation(item)}
+                      </td>
+                      <td className="py-2.5 pe-3 text-end align-top text-xs whitespace-nowrap text-text-muted tabular-nums">
+                        {renderPoints(item)}
                       </td>
                       <td className="py-2.5 pe-3 align-top text-xs text-text-muted">
                         {item.target_category}
@@ -599,6 +627,15 @@ function QuestionImportBody({
                   </div>
                 )}
 
+                {explainedCount > 0 && (
+                  <p className="text-xs text-text-muted">
+                    {t('quiz.import.explanationSummary', {
+                      count: formatNumber(explainedCount),
+                      total: formatNumber(preview.total_items),
+                    })}
+                  </p>
+                )}
+
                 {preview.categories_to_create.length > 0 && (
                   <div className="space-y-1.5 rounded-sm border border-border bg-surface-muted/60 px-3.5 py-2.5 text-xs">
                     <p className="font-medium text-foreground">
@@ -629,6 +666,9 @@ function QuestionImportBody({
                         </th>
                         <th scope="col" className="py-2.5 pe-3 text-start font-medium">
                           {t('quiz.import.colPrompt')}
+                        </th>
+                        <th scope="col" className="py-2.5 pe-3 text-end font-medium">
+                          {t('quiz.import.colPoints')}
                         </th>
                         <th scope="col" className="py-2.5 pe-3 text-start font-medium">
                           {t('quiz.import.colCategory')}
@@ -670,6 +710,10 @@ function QuestionImportBody({
                               )}
                             </div>
                             {renderOptions(item, 'prev')}
+                            {renderExplanation(item)}
+                          </td>
+                          <td className="py-2.5 pe-3 text-end align-top text-xs whitespace-nowrap text-text-muted tabular-nums">
+                            {renderPoints(item)}
                           </td>
                           <td className="py-2.5 pe-3 align-top text-xs text-text-muted">
                             {item.target_category}

@@ -258,7 +258,9 @@ function isQuestionImportPreviewItem(value: unknown): value is QuestionImportPre
     isStringArray(value['messages']) &&
     optional(value['media_count'], isNumber) &&
     optional(value['options_preview'], isStringArray) &&
-    optional(value['option_weights'], isNumberArray)
+    optional(value['option_weights'], isNumberArray) &&
+    optional(value['default_points'], isNumber) &&
+    optional(value['explanation_preview'], isString)
   )
 }
 
@@ -293,7 +295,9 @@ function isQuestionImportExecuteItem(value: unknown): value is QuestionImportExe
     isStringArray(value['messages']) &&
     optional(value['media_count'], isNumber) &&
     optional(value['options_preview'], isStringArray) &&
-    optional(value['option_weights'], isNumberArray)
+    optional(value['option_weights'], isNumberArray) &&
+    optional(value['default_points'], isNumber) &&
+    optional(value['explanation_preview'], isString)
   )
 }
 

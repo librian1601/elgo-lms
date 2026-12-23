@@ -3761,9 +3761,15 @@ type QuestionExportFormat string
 
 // QuestionImportExecuteItem defines model for QuestionImportExecuteItem.
 type QuestionImportExecuteItem struct {
-	ErrorCode  *string `json:"error_code,omitempty"`
-	ItemNumber int     `json:"item_number"`
-	Kind       string  `json:"kind"`
+	// DefaultPoints The points read from the file, 1 when it states none. Absent for an item that cannot be imported.
+	DefaultPoints *float64 `json:"default_points,omitempty"`
+	ErrorCode     *string  `json:"error_code,omitempty"`
+
+	// ExplanationPreview The explanation as plain text, shortened, with every image as its
+	// file name in square brackets. Absent when the item has none.
+	ExplanationPreview *string `json:"explanation_preview,omitempty"`
+	ItemNumber         int     `json:"item_number"`
+	Kind               string  `json:"kind"`
 
 	// MediaCount Number of imported course media images referenced by this question.
 	MediaCount *int     `json:"media_count,omitempty"`
@@ -3805,9 +3811,15 @@ type QuestionImportMcqMapping string
 
 // QuestionImportPreviewItem defines model for QuestionImportPreviewItem.
 type QuestionImportPreviewItem struct {
-	ErrorCode  *string `json:"error_code,omitempty"`
-	ItemNumber int     `json:"item_number"`
-	Kind       string  `json:"kind"`
+	// DefaultPoints The points read from the file, 1 when it states none. Absent for an item that cannot be imported.
+	DefaultPoints *float64 `json:"default_points,omitempty"`
+	ErrorCode     *string  `json:"error_code,omitempty"`
+
+	// ExplanationPreview The explanation as plain text, shortened, with every image as its
+	// file name in square brackets. Absent when the item has none.
+	ExplanationPreview *string `json:"explanation_preview,omitempty"`
+	ItemNumber         int     `json:"item_number"`
+	Kind               string  `json:"kind"`
 
 	// MediaCount Number of validated bundled images referenced by this question.
 	MediaCount *int     `json:"media_count,omitempty"`
