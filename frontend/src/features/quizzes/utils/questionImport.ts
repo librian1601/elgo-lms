@@ -75,6 +75,13 @@ export function importableItemCount(preview: QuestionImportPreviewResponse): num
   return preview.valid_items + preview.warning_items
 }
 
+/** Counts the items of a preview or result that bring an explanation. */
+export function explainedItemCount(
+  items: readonly { readonly explanation_preview?: string }[],
+): number {
+  return items.filter((item) => (item.explanation_preview ?? '') !== '').length
+}
+
 /** Short canonical syntax sample for each import format. */
 export function formatExampleSnippet(format: QuestionImportFormat): string {
   switch (format) {

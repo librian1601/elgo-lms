@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import {
   acceptForImportFormat,
   correctOptionIdSet,
+  explainedItemCount,
   fallbackExportFilename,
   formatExampleSnippet,
   formatSupportsFileCategories,
@@ -59,6 +60,19 @@ describe('questionImport helpers', () => {
     assert.ok(formatExampleSnippet('elgo_xml').includes('<elgoquiz'))
     assert.equal(fallbackExportFilename('xhtml', true), 'question-bank-answer-key.xhtml')
     assert.equal(fallbackExportFilename('xhtml', false), 'question-bank.xhtml')
+  })
+
+  it('counts the items that bring an explanation, images included', () => {
+    assert.equal(
+      explainedItemCount([
+        { explanation_preview: 'Nilai Q lebih besar.' },
+        { explanation_preview: '[mc003-3.jpg]' },
+        { explanation_preview: '' },
+        {},
+      ]),
+      2,
+    )
+    assert.equal(explainedItemCount([]), 0)
   })
 
   it('extracts correct option IDs for mcq, multi_select, and non-choice kinds', () => {

@@ -2,9 +2,12 @@ package qformat
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/xml"
 	"fmt"
 	"html"
+	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -294,6 +297,7 @@ type bbQTIItem struct {
 type bbItemMetadata struct {
 	QuestionTypes []string         `xml:"bbmd_questiontype"`
 	ScoreMax      string           `xml:"qmd_absolutescore_max"`
+	Weighting     string           `xml:"qmd_weighting"`
 	QTIFields     []bbQTIMetaField `xml:"qtimetadata>qtimetadatafield"`
 }
 
@@ -319,19 +323,44 @@ func (m bbItemMetadata) questionType() string {
 	return ""
 }
 
-func (m bbItemMetadata) maxScore() string {
-	if trimmed := strings.TrimSpace(m.ScoreMax); trimmed != "" {
-		return trimmed
+// maxScore returns the points the metadata states outright, or 0.
+func (m bbItemMetadata) maxScore() float64 {
+	return m.firstPoints(m.ScoreMax, "qmd_absolutescore_max", "points_possible")
+}
+
+// weight returns the item's weighting, or 0. Blackboard writes a weighting of 0
+// on items that have none.
+func (m bbItemMetadata) weight() float64 {
+	return m.firstPoints(m.Weighting, "qmd_weighting", "cc_weighting")
+}
+
+// firstPoints returns the first usable points value among element and the
+// qtimetadata fields with the given labels, or 0.
+func (m bbItemMetadata) firstPoints(element string, labels ...string) float64 {
+	if p := parseBBPoints(element); p > 0 {
+		return p
 	}
-	for _, f := range m.QTIFields {
-		label := strings.ToLower(strings.TrimSpace(f.Label))
-		if label == "qmd_absolutescore_max" || label == "points_possible" {
-			if trimmed := strings.TrimSpace(f.Entry); trimmed != "" {
-				return trimmed
+	for _, label := range labels {
+		for _, f := range m.QTIFields {
+			if !strings.EqualFold(strings.TrimSpace(f.Label), label) {
+				continue
+			}
+			if p := parseBBPoints(f.Entry); p > 0 {
+				return p
 			}
 		}
 	}
-	return ""
+	return 0
+}
+
+// parseBBPoints reads a points value, rounded to what default_points stores. It
+// returns 0 for anything that is not a positive number.
+func parseBBPoints(raw string) float64 {
+	v, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0.005 {
+		return 0
+	}
+	return clampPoints(v)
 }
 
 type bbPresentation struct {
@@ -483,7 +512,85 @@ func (l bbResponseLabel) text() string {
 }
 
 type bbResprocessing struct {
+	DecVars        []bbDecVar        `xml:"outcomes>decvar"`
 	RespConditions []bbRespCondition `xml:"respcondition"`
+}
+
+type bbDecVar struct {
+	VarName  string `xml:"varname,attr"`
+	MaxValue string `xml:"maxvalue,attr"`
+}
+
+// declaredMax returns the highest score the outcomes declare, taking the SCORE
+// variable over any other, or 0.
+func (r bbResprocessing) declaredMax() float64 {
+	other := 0.0
+	for _, dv := range r.DecVars {
+		p := parseBBPoints(dv.MaxValue)
+		if p == 0 {
+			continue
+		}
+		if isBBScoreVar(dv.VarName) {
+			return p
+		}
+		if other == 0 {
+			other = p
+		}
+	}
+	return other
+}
+
+// awardedScore returns the most a response condition sets SCORE to, or 0. When
+// several conditions add to SCORE, their parts say nothing certain about the
+// total: they can be alternatives as well as shares.
+func (r bbResprocessing) awardedScore() float64 {
+	highest, awards, adds := 0.0, 0, false
+	for _, rc := range r.RespConditions {
+		for _, sv := range rc.SetVars {
+			p := parseBBPoints(sv.Value)
+			if p == 0 || !isBBScoreVar(firstNonEmpty(sv.VarName, sv.VariableName)) {
+				continue
+			}
+			awards++
+			adds = adds || strings.EqualFold(strings.TrimSpace(sv.Action), "add")
+			highest = max(highest, p)
+		}
+	}
+	if adds && awards > 1 {
+		return 0
+	}
+	return highest
+}
+
+// isBBScoreVar reports whether name is the score variable, which is also what
+// an unnamed variable means in QTI 1.2.
+func isBBScoreVar(name string) bool {
+	name = strings.TrimSpace(name)
+	return name == "" || strings.EqualFold(name, "SCORE") || strings.EqualFold(name, "SCORE.max")
+}
+
+// bbPercentScale is the top of the percentage scale many QTI writers score on.
+const bbPercentScale = 100
+
+// points returns the item's points: the stated maximum, else the declared one,
+// else its weighting, else what a correct response awards, else 1. A score of
+// 100 is a percentage, not points, when the item also has a weighting or awards
+// exactly 100.
+func (it bbQTIItem) points() float64 {
+	if p := it.Metadata.maxScore(); p > 0 {
+		return p
+	}
+	weight, declared, awarded := it.Metadata.weight(), it.ResProc.declaredMax(), it.ResProc.awardedScore()
+	switch {
+	case declared > 0 && (declared != bbPercentScale || (weight == 0 && awarded != bbPercentScale)):
+		return declared
+	case weight > 0:
+		return weight
+	case awarded > 0 && awarded != bbPercentScale:
+		return awarded
+	default:
+		return 1
+	}
 }
 
 type bbRespCondition struct {
@@ -496,7 +603,11 @@ type bbRespCondition struct {
 }
 
 type bbSetVar struct {
-	Value string `xml:",chardata"`
+	VarName string `xml:"varname,attr"`
+	// VariableName is how Blackboard spells varname.
+	VariableName string `xml:"variablename,attr"`
+	Action       string `xml:"action,attr"`
+	Value        string `xml:",chardata"`
 }
 
 type bbDispFB struct {
@@ -504,13 +615,102 @@ type bbDispFB struct {
 }
 
 type bbItemFB struct {
-	Ident     string       `xml:"ident,attr"`
+	Ident     string               `xml:"ident,attr"`
+	FlowMats  []bbFlowMat          `xml:"flow_mat"`
+	DirectMat []bbMaterial         `xml:"material"`
+	Solutions []bbSolutionMaterial `xml:"solution>solutionmaterial"`
+}
+
+type bbSolutionMaterial struct {
 	FlowMats  []bbFlowMat  `xml:"flow_mat"`
 	DirectMat []bbMaterial `xml:"material"`
 }
 
 func (fb bbItemFB) text() string {
-	return joinMaterials(collectFlowMatMaterials(fb.DirectMat, fb.FlowMats))
+	materials := collectFlowMatMaterials(fb.DirectMat, fb.FlowMats)
+	for _, sol := range fb.Solutions {
+		materials = append(materials, collectFlowMatMaterials(sol.DirectMat, sol.FlowMats)...)
+	}
+	return joinMaterials(materials)
+}
+
+// rank orders feedback for reading: general first, then for a correct and an
+// incorrect answer, then the solution, then that of single answers, whose
+// idents are generated.
+func (fb bbItemFB) rank() int {
+	ident := strings.ToLower(strings.TrimSpace(fb.Ident))
+	switch strings.TrimSuffix(ident, "_fb") {
+	case "general":
+		return 0
+	case "correct":
+		return 1
+	case "incorrect", "general_incorrect":
+		return 2
+	case "solution":
+		return 3
+	default:
+		return 4
+	}
+}
+
+// feedbackTexts returns the raw text of every feedback of the item, in reading
+// order.
+func (it bbQTIItem) feedbackTexts() []string {
+	ordered := slices.Clone(it.Feedbacks)
+	slices.SortStableFunc(ordered, func(a, b bbItemFB) int { return cmp.Compare(a.rank(), b.rank()) })
+	texts := make([]string, len(ordered))
+	for i, fb := range ordered {
+		texts[i] = fb.text()
+	}
+	return texts
+}
+
+// feedbackBlockRe finds the block elements platform/sanitize keeps.
+var feedbackBlockRe = regexp.MustCompile(`(?i)<(p|h[2-4]|ul|ol|blockquote|pre|table|hr)\b`)
+
+// explanationFromFeedback sanitizes the raw feedback texts of a question and
+// joins them into its explanation, or nil when nothing is left. ExamView writes
+// the same rationale as the feedback for a correct and for an incorrect answer,
+// so a text that differs only in whitespace from an earlier one is left out. An
+// image on its own counts as content.
+func explanationFromFeedback(raws []string, media *zipMediaContext) (*string, []string, []string) {
+	var parts, seen, warnings, mediaKeys []string
+	for _, raw := range raws {
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		clean, warned, keys := sanitizeRichTextWithMedia(raw, media)
+		warnings = mergeUniqueStrings(warnings, warned)
+		mediaKeys = mergeUniqueStrings(mediaKeys, keys)
+		if sanitize.IsBlank(clean) {
+			continue
+		}
+		clean = strings.TrimSpace(clean)
+		key := feedbackKey(clean)
+		if slices.Contains(seen, key) {
+			continue
+		}
+		seen = append(seen, key)
+		parts = append(parts, clean)
+	}
+	switch len(parts) {
+	case 0:
+		return nil, warnings, mediaKeys
+	case 1:
+		return strPtr(parts[0]), warnings, mediaKeys
+	}
+	for i, part := range parts {
+		if !feedbackBlockRe.MatchString(part) {
+			parts[i] = "<p>" + part + "</p>"
+		}
+	}
+	return strPtr(strings.Join(parts, "\n")), warnings, mediaKeys
+}
+
+// feedbackKey is a sanitized feedback text with its whitespace normalized.
+func feedbackKey(clean string) string {
+	clean = strings.NewReplacer("&nbsp;", " ", "\u00a0", " ").Replace(unwrapSingleParagraph(clean))
+	return strings.TrimSpace(whitespaceRe.ReplaceAllString(clean, " "))
 }
 
 // Legacy Blackboard <POOL> XML structures.
@@ -534,17 +734,51 @@ type bbQuestionList struct {
 	Questions []bbQuestionRef `xml:"QUESTION"`
 }
 
+// bbQuestionRef lists a question of the pool; this is where its points are.
 type bbQuestionRef struct {
-	ID    string `xml:"id,attr"`
-	Class string `xml:"class,attr"`
+	ID     string `xml:"id,attr"`
+	Class  string `xml:"class,attr"`
+	Points string `xml:"points,attr"`
+}
+
+// pointsByID maps each listed question to its points. Questions without usable
+// points are absent.
+func (l bbQuestionList) pointsByID() map[string]float64 {
+	points := make(map[string]float64, len(l.Questions))
+	for _, ref := range l.Questions {
+		if p := parseBBPoints(ref.Points); p > 0 {
+			points[ref.ID] = p
+		}
+	}
+	return points
 }
 
 type bbPoolChoice struct {
 	ID      string         `xml:"id,attr"`
 	Body    bbTextHolder   `xml:"BODY"`
 	Answers []bbPoolAnswer `xml:"ANSWER"`
-	Correct []bbGradable   `xml:"GRADABLE>CORRECTANSWER"`
-	FB      bbTextHolder   `xml:"GRADABLE>FEEDBACK_WHEN_CORRECT"`
+	Grading bbPoolGrading  `xml:"GRADABLE"`
+}
+
+type bbPoolGrading struct {
+	Correct       []bbGradable     `xml:"CORRECTANSWER"`
+	WhenCorrect   []bbPoolFeedback `xml:"FEEDBACK_WHEN_CORRECT"`
+	WhenIncorrect []bbPoolFeedback `xml:"FEEDBACK_WHEN_INCORRECT"`
+}
+
+// bbPoolFeedback holds its text directly, as ExamView writes it, or in <TEXT>.
+type bbPoolFeedback struct {
+	Direct string   `xml:",chardata"`
+	Texts  []string `xml:"TEXT"`
+}
+
+func (g bbPoolGrading) feedbackTexts() []string {
+	var texts []string
+	for _, fb := range slices.Concat(g.WhenCorrect, g.WhenIncorrect) {
+		texts = append(texts, fb.Direct)
+		texts = append(texts, fb.Texts...)
+	}
+	return texts
 }
 
 type bbPoolAnswer struct {
@@ -557,15 +791,17 @@ type bbGradable struct {
 }
 
 type bbPoolEssay struct {
-	ID     string       `xml:"id,attr"`
-	Body   bbTextHolder `xml:"BODY"`
-	Answer bbTextHolder `xml:"ANSWER"`
+	ID      string        `xml:"id,attr"`
+	Body    bbTextHolder  `xml:"BODY"`
+	Answer  bbTextHolder  `xml:"ANSWER"`
+	Grading bbPoolGrading `xml:"GRADABLE"`
 }
 
 type bbPoolFIB struct {
 	ID      string         `xml:"id,attr"`
 	Body    bbTextHolder   `xml:"BODY"`
 	Answers []bbPoolAnswer `xml:"ANSWER"`
+	Grading bbPoolGrading  `xml:"GRADABLE"`
 }
 
 func parseBlackboardXMLWithMedia(raw []byte, media *zipMediaContext, skipNonPool bool) (ParseResult, error) {
@@ -643,25 +879,10 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem, media *zipMediaCont
 			ErrCodeInvalidQuestion, "question prompt is blank after sanitization")
 	}
 
-	points := 1.0
-	if p, err := strconv.ParseFloat(it.Metadata.maxScore(), 64); err == nil && p > 0 {
-		points = clampPoints(p)
-	}
-
-	var explanation *string
-	for _, fb := range it.Feedbacks {
-		if strings.EqualFold(fb.Ident, "correct") || strings.EqualFold(fb.Ident, "general") {
-			if txt := fb.text(); txt != "" {
-				cleanFB, fbWarn, fbMedia := sanitizeRichTextWithMedia(txt, media)
-				warnings = append(warnings, fbWarn...)
-				mediaKeys = mergeUniqueStrings(mediaKeys, fbMedia)
-				if !sanitize.IsBlank(cleanFB) {
-					explanation = strPtr(cleanFB)
-					break
-				}
-			}
-		}
-	}
+	points := it.points()
+	explanation, fbWarnings, fbMedia := explanationFromFeedback(it.feedbackTexts(), media)
+	warnings = append(warnings, fbWarnings...)
+	mediaKeys = mergeUniqueStrings(mediaKeys, fbMedia)
 
 	correctVars := map[string]bool{}
 	var orderedCorrect []string
@@ -815,7 +1036,20 @@ func convertBBItem(itemNo int, catPath string, it bbQTIItem, media *zipMediaCont
 
 func convertBBLegacyPool(doc bbLegacyPool, media *zipMediaContext) ParseResult {
 	catPath := cleanCategoryPath(firstNonEmpty(doc.Title.Value, doc.Title.Text))
+	pointsByID := doc.List.pointsByID()
 	var items []ParsedItem
+	// finish adds what every kind shares: points, category and explanation.
+	finish := func(id string, grading bbPoolGrading, q Question, warnings, mediaKeys []string) {
+		explanation, fbWarnings, fbMedia := explanationFromFeedback(grading.feedbackTexts(), media)
+		q.Explanation = explanation
+		q.CategoryPath = catPath
+		q.DefaultPoints = 1
+		if p, ok := pointsByID[id]; ok {
+			q.DefaultPoints = p
+		}
+		items = append(items, finalizeItemWithMedia(len(items)+1, q,
+			append(warnings, fbWarnings...), mergeUniqueStrings(mediaKeys, fbMedia)))
+	}
 	addChoice := func(list []bbPoolChoice, multiple bool) {
 		for _, q := range list {
 			itemNo := len(items) + 1
@@ -826,7 +1060,7 @@ func convertBBLegacyPool(doc bbLegacyPool, media *zipMediaContext) ParseResult {
 				continue
 			}
 			correctSet := map[string]bool{}
-			for _, c := range q.Correct {
+			for _, c := range q.Grading.Correct {
 				correctSet[c.AnswerID] = true
 			}
 			var (
@@ -851,28 +1085,16 @@ func convertBBLegacyPool(doc bbLegacyPool, media *zipMediaContext) ParseResult {
 					ErrCodeInvalidQuestion, "needs at least 2 options and 1 correct option"))
 				continue
 			}
-			var explanation *string
-			if strings.TrimSpace(q.FB.Text) != "" {
-				cleanFB, w, fbMedia := sanitizeRichTextWithMedia(q.FB.Text, media)
-				warnings = append(warnings, w...)
-				mediaKeys = mergeUniqueStrings(mediaKeys, fbMedia)
-				if !sanitize.IsBlank(cleanFB) {
-					explanation = strPtr(cleanFB)
-				}
+			question := Question{
+				Kind: KindMCQ, Prompt: prompt, Options: options, CorrectOptionID: strPtr(correctIDs[0]),
 			}
 			if multiple || len(correctIDs) > 1 {
-				items = append(items, finalizeItemWithMedia(itemNo, Question{
+				question = Question{
 					Kind: KindMultiSelect, Prompt: prompt, Options: options,
 					CorrectOptionIDs: correctIDs, Scoring: strPtr(ScoringAllOrNothing),
-					Explanation: explanation, DefaultPoints: 1, CategoryPath: catPath,
-				}, warnings, mediaKeys))
-			} else {
-				items = append(items, finalizeItemWithMedia(itemNo, Question{
-					Kind: KindMCQ, Prompt: prompt, Options: options,
-					CorrectOptionID: strPtr(correctIDs[0]),
-					Explanation:     explanation, DefaultPoints: 1, CategoryPath: catPath,
-				}, warnings, mediaKeys))
+				}
 			}
+			finish(q.ID, q.Grading, question, warnings, mediaKeys)
 		}
 	}
 	addChoice(doc.MC, false)
@@ -885,7 +1107,7 @@ func convertBBLegacyPool(doc bbLegacyPool, media *zipMediaContext) ParseResult {
 			continue
 		}
 		correctSet := map[string]bool{}
-		for _, c := range q.Correct {
+		for _, c := range q.Grading.Correct {
 			correctSet[c.AnswerID] = true
 		}
 		var ans *bool
@@ -901,9 +1123,7 @@ func convertBBLegacyPool(doc bbLegacyPool, media *zipMediaContext) ParseResult {
 			items = append(items, errorItem(itemNo, KindTrueFalse, prompt, catPath, ErrCodeInvalidQuestion, "missing true/false answer"))
 			continue
 		}
-		items = append(items, finalizeItemWithMedia(itemNo, Question{
-			Kind: KindTrueFalse, Prompt: prompt, CorrectAnswer: ans, DefaultPoints: 1, CategoryPath: catPath,
-		}, warnings, mediaKeys))
+		finish(q.ID, q.Grading, Question{Kind: KindTrueFalse, Prompt: prompt, CorrectAnswer: ans}, warnings, mediaKeys)
 	}
 	for _, q := range doc.FIB {
 		itemNo := len(items) + 1
@@ -922,10 +1142,9 @@ func convertBBLegacyPool(doc bbLegacyPool, media *zipMediaContext) ParseResult {
 			items = append(items, errorItem(itemNo, KindShortAnswer, prompt, catPath, ErrCodeInvalidQuestion, "missing accepted answers"))
 			continue
 		}
-		items = append(items, finalizeItemWithMedia(itemNo, Question{
+		finish(q.ID, q.Grading, Question{
 			Kind: KindShortAnswer, Prompt: prompt, AcceptedAnswers: accepted, CaseSensitive: boolPtr(false),
-			DefaultPoints: 1, CategoryPath: catPath,
-		}, warnings, mediaKeys))
+		}, warnings, mediaKeys)
 	}
 	for _, q := range doc.ESS {
 		itemNo := len(items) + 1
@@ -943,9 +1162,7 @@ func convertBBLegacyPool(doc bbLegacyPool, media *zipMediaContext) ParseResult {
 				rubric = strPtr(cleanR)
 			}
 		}
-		items = append(items, finalizeItemWithMedia(itemNo, Question{
-			Kind: KindEssay, Prompt: prompt, Rubric: rubric, DefaultPoints: 1, CategoryPath: catPath,
-		}, warnings, mediaKeys))
+		finish(q.ID, q.Grading, Question{Kind: KindEssay, Prompt: prompt, Rubric: rubric}, warnings, mediaKeys)
 	}
 	return ParseResult{Items: items}
 }
