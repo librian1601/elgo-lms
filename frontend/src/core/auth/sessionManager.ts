@@ -409,6 +409,29 @@ export async function adoptSession(session: SessionResponse): Promise<MeResponse
   return me
 }
 
+/**
+ * Finishes a sign-in that left only the refresh cookie behind, as Google's does,
+ * on the page load that follows it. Restoring the session at boot fetches it;
+ * this adds what a new sign-in needs beyond that: nothing of whoever used this
+ * browser before stays, and the other tabs learn that the account may differ.
+ */
+export async function adoptCookieSession(): Promise<void> {
+  resetEditMode()
+  clearLastCourse()
+  await bootstrapAuth()
+
+  const { status, accessToken, expiresAt, lastRefreshedAt } = useAuthStore.getState()
+  if (status !== 'authenticated' || accessToken === null || expiresAt === null) {
+    return
+  }
+  broadcast({
+    type: 'session_logged_in',
+    accessToken,
+    expiresIn: Math.max(0, Math.round((expiresAt - Date.now()) / 1000)),
+    refreshedAt: lastRefreshedAt ?? Date.now(),
+  })
+}
+
 export async function refreshCurrentUser(): Promise<MeResponse | null> {
   const token = useAuthStore.getState().accessToken
   if (token === null) {

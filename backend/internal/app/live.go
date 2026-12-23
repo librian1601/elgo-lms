@@ -35,6 +35,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/googleoidc"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/mailer"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
@@ -391,6 +392,12 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Box:            secrets,
 		NewSender:      func(c mailer.Config) mailer.Sender { return mailer.NewSMTPSender(c) },
 		Site:           api.NewMailSite(themeService, siteService),
+		FrontendOrigin: cfg.FrontendOrigin,
+	})
+	iamService.SetGoogleOAuth(iam.GoogleOAuth{
+		Client:         googleoidc.New(googleoidc.Options{}),
+		States:         iam.NewRedisOAuthStates(redisClient),
+		RedirectURI:    iam.GoogleRedirectURI(cfg.APIOrigin),
 		FrontendOrigin: cfg.FrontendOrigin,
 	})
 	iamService.Subscribe(bus)

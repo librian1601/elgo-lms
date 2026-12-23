@@ -32,8 +32,14 @@ const (
 
 const maxPageSize = 100
 
-var errSystemAdminGrantForbidden = apperr.Forbidden("forbidden_role",
-	"only a system administrator may assign the system_admin role")
+var (
+	errSystemAdminGrantForbidden = apperr.Forbidden("forbidden_role",
+		"only a system administrator may assign the system_admin role")
+	errDisableOwnLogin = apperr.Conflict("cannot_disable_own_login", "you cannot take away your own sign-in")
+	// Without a password the user would be held at changing one they do not know.
+	errForceNeedsPassword = apperr.Invalid("force_password_change",
+		"needs a new password for an account that signs in with Google")
+)
 
 // NewUser is the input of CreateUser.
 type NewUser struct {
@@ -45,7 +51,7 @@ type NewUser struct {
 	// field such as the installer's.
 	LastNameOptional bool
 	// Password is ignored with GeneratePassword, and may be empty for a nologin
-	// account, which then gets a random one nobody knows.
+	// or oauth2 account, which then gets a random one nobody knows.
 	Password string
 	// GeneratePassword makes a random password, returned once in CreatedUser,
 	// and has it changed at the first sign-in.
@@ -182,7 +188,7 @@ func normalizeNewUserFields(input NewUser) (NewUser, UserProfile, fieldErrors) {
 	input.AvatarDescription = f.line("avatar_description", input.AvatarDescription, maxAvatarDescriptionLen)
 	switch {
 	case input.GeneratePassword:
-	case input.Password == "" && input.AuthMethod == AuthNoLogin:
+	case input.Password == "" && (input.AuthMethod == AuthNoLogin || input.AuthMethod == AuthOAuth2):
 	default:
 		f.password("password", input.Password)
 	}
@@ -387,9 +393,13 @@ func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewU
 		// Someone else has seen it.
 		input.ForcePasswordChange = true
 	case password == "":
-		// A nologin account: its password is never used, nor known.
+		// A nologin or oauth2 account: its password is never used, nor known.
 		if password, err = generatePassword(); err != nil {
 			return CreatedUser{}, err
+		}
+		if input.AuthMethod == AuthOAuth2 {
+			// Nobody could change a password they do not know.
+			input.ForcePasswordChange = false
 		}
 	}
 	hash, err := s.hash(ctx, password)
@@ -450,7 +460,8 @@ func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewU
 }
 
 // UpdateUser changes an account. A new password, a suspension or a switch to
-// nologin ends all of the user's sessions at once. Administrators cannot
+// nologin ends all of the user's sessions at once. So does a switch to oauth2
+// without a new password, which takes the old one away. Administrators cannot
 // suspend themselves or take away their own sign-in.
 func (s *Service) UpdateUser(ctx context.Context, actorID, userID uuid.UUID, changes UserChanges) (Profile, error) {
 	if err := s.require(ctx, actorID, CapUserManage); err != nil {
@@ -462,8 +473,16 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, userID uuid.UUID, cha
 				apperr.Conflict("cannot_suspend_self", "you cannot suspend your own account"))
 		}
 		if changes.AuthMethod != nil && *changes.AuthMethod == AuthNoLogin {
-			return Profile{}, fmt.Errorf("iam.UpdateUser: %w",
-				apperr.Conflict("cannot_disable_own_login", "you cannot take away your own sign-in"))
+			return Profile{}, fmt.Errorf("iam.UpdateUser: %w", errDisableOwnLogin)
+		}
+		if changes.AuthMethod != nil && *changes.AuthMethod == AuthOAuth2 && changes.Password == nil {
+			self, err := s.store.GetUser(ctx, actorID)
+			if err != nil {
+				return Profile{}, fmt.Errorf("iam.UpdateUser: %w", err)
+			}
+			if self.AuthMethod != AuthOAuth2 {
+				return Profile{}, fmt.Errorf("iam.UpdateUser: %w", errDisableOwnLogin)
+			}
 		}
 	}
 	profile, err := s.updateUser(ctx, userID, changes)
@@ -486,8 +505,14 @@ func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes User
 	}
 	var err error
 	var hash string
-	if changes.Password != nil {
+	toOAuth2 := changes.AuthMethod != nil && *changes.AuthMethod == AuthOAuth2
+	switch {
+	case changes.Password != nil:
 		if hash, err = s.hash(ctx, *changes.Password); err != nil {
+			return Profile{}, err
+		}
+	case toOAuth2:
+		if hash, err = s.unusableHash(ctx); err != nil {
 			return Profile{}, err
 		}
 	}
@@ -501,6 +526,14 @@ func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes User
 		}
 		before := user
 		applyUserChanges(&user, changes, hash)
+		dropsPassword := toOAuth2 && before.AuthMethod != AuthOAuth2 && changes.Password == nil
+		if dropsPassword {
+			user.PasswordHash, user.ForcePasswordChange = hash, false
+		}
+		if user.AuthMethod == AuthOAuth2 && changes.Password == nil &&
+			!before.ForcePasswordChange && user.ForcePasswordChange {
+			return errForceNeedsPassword
+		}
 		saved, saveErr := q.UpdateUser(ctx, user)
 		if saveErr != nil {
 			return saveErr
@@ -519,7 +552,7 @@ func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes User
 
 		permissionsChanged = before.Suspended != saved.Suspended
 		lostSignIn := signInRefusal(before) == nil && signInRefusal(saved) != nil
-		if changes.Password != nil || lostSignIn {
+		if changes.Password != nil || dropsPassword || lostSignIn {
 			return q.RevokeUserTokens(ctx, userID)
 		}
 		return nil

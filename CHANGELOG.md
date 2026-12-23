@@ -7,6 +7,8 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 ### Added
 - **Email (SMTP) settings** at `/admin/general/smtp`: server, STARTTLS or TLS, sender, a password that is stored encrypted and never shown again, and a test email that names the step that failed.
 - **Self-registration** at `/register`, off by default: open to everyone or with administrator approval, optionally limited to certain email domains, always with email verification. The settings are at `/admin/people/auth`.
+- **Sign-in with Google** (OAuth 2 with PKCE and a verified ID token), set up at `/admin/people/auth`. It follows the registration mode: closed admits existing accounts only, open creates accounts, and approval puts them in the queue. Existing accounts are linked by their email address.
+- `API_ORIGIN` (`app.api_origin`): the origin at which browsers reach the API, when it differs from `FRONTEND_ORIGIN`. Google's redirect URI is built from it.
 - **Approval queue** on the user list, with approve, reject (optional reason) and emails to the applicant.
 - `CONTRIBUTING.md`, `SECURITY.md`, this changelog, GitHub issue forms and a pull request template.
 - `.dockerignore`, so host `node_modules`, build output, local uploads and secrets stay out of Docker builds.
@@ -16,7 +18,7 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - README rewritten for v1.8.1, with Docker and local development quick starts.
 - Kubernetes manifests and the deployment guide reference v1.8.1 and a placeholder registry image, since no prebuilt image is published.
 - `frontend/package-lock.json` resolves every package from the public npm registry.
-- `api/openapi.yaml` reports API version `1.9.0`; users carry `email_verified` and `approval_status`, and `email` is a valid `auth_method`.
+- `api/openapi.yaml` reports API version `1.9.0`; users carry `email_verified` and `approval_status`, and `email` and `oauth2` are valid `auth_method` values.
 - `frontend/README.md` describes the frontend instead of the Vite template.
 - `.gitignore` also ignores `deploy/k8s/secret.yaml` and `deploy/k8s/configmap.yaml` copied from the example templates.
 

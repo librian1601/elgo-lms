@@ -14,6 +14,8 @@ import type { SelectOption } from '../../../components/ui/index.ts'
 import { getLocaleDescriptor, useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { countryOptions, timezoneOptions } from '../utils/regions.ts'
+import { useAuthConfigQuery } from '../registration/hooks.ts'
+import { canForcePasswordChange, forcesPasswordChange } from '../utils/userDraft.ts'
 import type { DraftChange, ProfileTextField, UserDraft } from '../utils/userDraft.ts'
 import { InterestsInput } from './InterestsInput.tsx'
 
@@ -37,7 +39,6 @@ const UNCONFIGURED_AUTH: readonly { readonly value: string; readonly label: Tran
   { value: 'db', label: 'userForm.authDb' },
   { value: 'ldap', label: 'userForm.authLdap' },
   { value: 'lti', label: 'userForm.authLti' },
-  { value: 'oauth2', label: 'userForm.authOauth2' },
   { value: 'shibboleth', label: 'userForm.authShibboleth' },
   { value: 'webservice', label: 'userForm.authWebservice' },
 ]
@@ -54,19 +55,31 @@ function hasAny(errors: FieldErrors, fields: readonly string[]): boolean {
 
 interface AccessFieldsProps extends FieldsProps {
   readonly mode: 'create' | 'edit'
+  /** The account as saved, or null for a new one. */
+  readonly initial: UserDraft | null
   /** An administrator editing their own account cannot lock themselves out. */
   readonly isSelf: boolean
 }
 
 /** Username, sign-in method, status and password: for administrators only. */
-export function AccessFields({ mode, isSelf, draft, change, errors }: AccessFieldsProps) {
+export function AccessFields({
+  mode,
+  initial,
+  isSelf,
+  draft,
+  change,
+  errors,
+}: AccessFieldsProps) {
   const { t } = useI18n()
   const [editingPassword, setEditingPassword] = useState(false)
+  const googleEnabled = useAuthConfigQuery().data?.google_oauth_enabled
   const noLogin = draft.authMethod === 'nologin'
+  const withGoogle = draft.authMethod === 'oauth2'
 
   const authOptions: readonly SelectOption[] = [
     { value: 'manual', label: t('userForm.authManual') },
     { value: 'email', label: t('userForm.authEmail') },
+    { value: 'oauth2', label: t('userForm.authOauth2') },
     { value: 'nologin', label: t('userForm.authNoLogin') },
     ...UNCONFIGURED_AUTH.map((method) => ({
       value: method.value,
@@ -74,6 +87,38 @@ export function AccessFields({ mode, isSelf, draft, change, errors }: AccessFiel
       disabled: true,
     })),
   ]
+
+  const authHint = (): string => {
+    if (isSelf) {
+      return t('userForm.cannotChangeOwnAuth')
+    }
+    if (!withGoogle) {
+      return t('userForm.authHint')
+    }
+    // Without a new password, the switch takes the old one away.
+    return mode === 'edit' && initial?.authMethod !== 'oauth2'
+      ? t('userForm.authSwitchToOauth2Hint')
+      : t('userForm.authOauth2Hint')
+  }
+
+  const passwordHint = (): string => {
+    if (noLogin) {
+      return t('userForm.passwordNotNeeded')
+    }
+    if (mode === 'edit') {
+      return isSelf ? t('users.edit.selfPasswordHint') : t('users.edit.otherPasswordHint')
+    }
+    return withGoogle ? t('userForm.passwordOptionalOauth2') : t('users.create.passwordHint')
+  }
+
+  const forceHint = (): string => {
+    if (draft.generatePassword) {
+      return t('userForm.forcedByGeneratedPassword')
+    }
+    return withGoogle && !canForcePasswordChange(draft, initial)
+      ? t('userForm.forceNeedsPassword')
+      : t('userForm.forcePasswordChangeHint')
+  }
 
   const passwordField = (
     <PasswordInput
@@ -83,17 +128,9 @@ export function AccessFields({ mode, isSelf, draft, change, errors }: AccessFiel
       onChange={(event) => change({ password: event.target.value })}
       showLabel={t('auth.showPassword')}
       hideLabel={t('auth.hidePassword')}
-      hint={
-        noLogin
-          ? t('userForm.passwordNotNeeded')
-          : mode === 'edit'
-            ? isSelf
-              ? t('users.edit.selfPasswordHint')
-              : t('users.edit.otherPasswordHint')
-            : t('users.create.passwordHint')
-      }
+      hint={passwordHint()}
       error={errors['password']}
-      required={mode === 'create' && !noLogin}
+      required={mode === 'create' && !noLogin && !withGoogle}
       autoComplete="new-password"
       autoFocus={mode === 'edit'}
     />
@@ -128,10 +165,19 @@ export function AccessFields({ mode, isSelf, draft, change, errors }: AccessFiel
               change({ authMethod: method })
             }
           }}
-          hint={isSelf ? t('userForm.cannotChangeOwnAuth') : t('userForm.authHint')}
+          hint={authHint()}
           error={errors['auth_method']}
         />
       </div>
+
+      {withGoogle && googleEnabled === false && (
+        <p
+          role="status"
+          className="rounded-sm border border-warning bg-warning-soft px-3.5 py-2.5 text-sm text-warning-foreground"
+        >
+          {t('userForm.oauth2Inactive')}
+        </p>
+      )}
 
       <Checkbox
         label={t('userForm.suspended')}
@@ -198,13 +244,9 @@ export function AccessFields({ mode, isSelf, draft, change, errors }: AccessFiel
 
       <Checkbox
         label={t('userForm.forcePasswordChange')}
-        hint={
-          draft.generatePassword
-            ? t('userForm.forcedByGeneratedPassword')
-            : t('userForm.forcePasswordChangeHint')
-        }
-        checked={draft.forcePasswordChange || draft.generatePassword}
-        disabled={draft.generatePassword || noLogin}
+        hint={forceHint()}
+        checked={forcesPasswordChange(draft, initial) || draft.generatePassword}
+        disabled={draft.generatePassword || !canForcePasswordChange(draft, initial)}
         onChange={(event) => change({ forcePasswordChange: event.target.checked })}
       />
     </>

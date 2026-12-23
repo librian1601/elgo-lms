@@ -34,7 +34,13 @@ const (
 	attendanceSelfMarkRoute = "POST /api/v1/attendance/sessions/{sessionId}/self-mark"
 	registerRoute           = "POST /api/v1/auth/register"
 	resendVerificationRoute = "POST /api/v1/auth/resend-verification"
+	oauthStartRoute         = "GET /api/v1/auth/oauth/google/start"
 )
+
+// oauthStartsPerLogin is how many attempts to sign in with Google one address
+// may start for each login it may try. There is no name to count them by, and a
+// whole school may share one address; each attempt only costs a key in Redis.
+const oauthStartsPerLogin = 10
 
 // Emails a visitor may have sent to one address before they must wait.
 const (
@@ -55,8 +61,10 @@ type RateLimits struct {
 	AttendanceSelfMark ratelimit.Rule
 	Register           ratelimit.Rule
 	// Resend counts per client address, ResendTo per recipient.
-	Resend         ratelimit.Rule
-	ResendTo       ratelimit.Rule
+	Resend   ratelimit.Rule
+	ResendTo ratelimit.Rule
+	// OAuthStart counts per client address.
+	OAuthStart     ratelimit.Rule
 	TrustedProxies []netip.Prefix
 }
 
@@ -66,6 +74,8 @@ type RateLimits struct {
 // writes per user, to the attempts per minute given; 0 turns one of them off.
 // Registrations are limited per client address like logins, and requests for
 // another verification email to half of that, and to a few per recipient.
+// Attempts to sign in with Google are limited per client address too, to ten
+// times as many as logins.
 //
 // A login is counted per address and name, so that many users behind one
 // address, such as a school network, do not lock each other out. The address is
@@ -87,6 +97,7 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		Register:           ratelimit.PerMinute("register", loginsPerMinute),
 		Resend:             ratelimit.PerMinute("resend_verification", (loginsPerMinute+1)/2),
 		ResendTo:           resendTo,
+		OAuthStart:         ratelimit.PerMinute("oauth_start", loginsPerMinute*oauthStartsPerLogin),
 		TrustedProxies:     trustedProxies,
 	}
 }
@@ -119,6 +130,8 @@ func (l RateLimits) check(r *http.Request) error {
 		return l.Limiter.Allow(r.Context(), l.Login, loginKey(httpserver.ClientIP(r, l.TrustedProxies), request.Login))
 	case registerRoute:
 		return l.Limiter.Allow(r.Context(), l.Register, loginKey(httpserver.ClientIP(r, l.TrustedProxies), ""))
+	case oauthStartRoute:
+		return l.Limiter.Allow(r.Context(), l.OAuthStart, loginKey(httpserver.ClientIP(r, l.TrustedProxies), ""))
 	case resendVerificationRoute:
 		if err := l.Limiter.Allow(r.Context(), l.Resend, loginKey(httpserver.ClientIP(r, l.TrustedProxies), "")); err != nil {
 			return err

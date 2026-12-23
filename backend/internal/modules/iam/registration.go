@@ -28,10 +28,13 @@ const (
 )
 
 var (
-	errRegistrationClosed = apperr.Forbidden("registration_closed", "registration is closed")
-	errEmailTaken         = apperr.Conflict("email_taken", "an account with this email already exists")
-	errUsernameTaken      = apperr.Conflict("username_taken", "this username is already in use")
-	errEmailNotDelivered  = apperr.Unavailable("email_delivery_failed",
+	errRegistrationClosed    = apperr.Forbidden("registration_closed", "registration is closed")
+	errEmailTaken            = apperr.Conflict("email_taken", "an account with this email already exists")
+	errUsernameTaken         = apperr.Conflict("username_taken", "this username is already in use")
+	errEmailDomainNotAllowed = apperr.InvalidCode("email_domain_not_allowed",
+		"registration is limited to certain email domains",
+		map[string]string{"email": "must be an address of an allowed domain"})
+	errEmailNotDelivered = apperr.Unavailable("email_delivery_failed",
 		"the verification email could not be sent; nothing was registered, try again later")
 	errInvalidVerification = apperr.InvalidCode("invalid_or_expired_token",
 		"the verification link is not valid or has expired", nil)
@@ -46,11 +49,19 @@ func (s *Service) AuthConfig(ctx context.Context) (AuthConfig, error) {
 	if err != nil {
 		return AuthConfig{}, fmt.Errorf("iam.AuthConfig: %w", err)
 	}
+	return s.authConfigOf(ctx, settings)
+}
+
+func (s *Service) authConfigOf(ctx context.Context, settings AuthSettings) (AuthConfig, error) {
 	smtp, err := s.store.GetSMTPSettings(ctx)
 	if err != nil {
 		return AuthConfig{}, fmt.Errorf("iam.AuthConfig: %w", err)
 	}
-	return AuthConfig{AuthSettings: settings, SMTPConfigured: smtp.Configured()}, nil
+	_, googleErr := s.googleClient(settings)
+	return AuthConfig{
+		AuthSettings: settings, SMTPConfigured: smtp.Configured(),
+		GoogleConfigured: googleErr == nil, GoogleRedirectURI: s.google.RedirectURI,
+	}, nil
 }
 
 // Register creates the account of a visitor and emails them a link to verify
@@ -80,9 +91,7 @@ func (s *Service) Register(ctx context.Context, input Registration) (requiresApp
 		return false, fmt.Errorf("iam.Register: %w", err)
 	}
 	if !settings.allows(account.Email) {
-		return false, fmt.Errorf("iam.Register: %w", apperr.InvalidCode("email_domain_not_allowed",
-			"registration is limited to certain email domains",
-			map[string]string{"email": "must be an address of an allowed domain"}))
+		return false, fmt.Errorf("iam.Register: %w", errEmailDomainNotAllowed)
 	}
 
 	user := User{

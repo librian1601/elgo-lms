@@ -119,9 +119,12 @@ var routeAccess = map[string]iam.Access{
 	registerRoute:                    iam.AccessPublic,
 	"POST /api/v1/auth/verify-email": iam.AccessPublic,
 	resendVerificationRoute:          iam.AccessPublic,
-	"POST /api/v1/auth/refresh":      iam.AccessPublic,
-	"POST /api/v1/auth/logout":       iam.AccessPublic,
-	"GET /api/v1/categories":         iam.AccessOptional,
+	// Signing in with Google: pages the browser is sent through.
+	oauthStartRoute:                          iam.AccessPublic,
+	"GET /api/v1/auth/oauth/google/callback": iam.AccessPublic,
+	"POST /api/v1/auth/refresh":              iam.AccessPublic,
+	"POST /api/v1/auth/logout":               iam.AccessPublic,
+	"GET /api/v1/categories":                 iam.AccessOptional,
 	// The public home page; drafts are added for system:manage only.
 	"GET /api/v1/portal/announcements": iam.AccessOptional,
 	"GET /api/v1/portal/agenda":        iam.AccessOptional,

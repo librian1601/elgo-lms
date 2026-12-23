@@ -156,6 +156,7 @@ const (
 	Email   AuthMethod = "email"
 	Manual  AuthMethod = "manual"
 	Nologin AuthMethod = "nologin"
+	Oauth2  AuthMethod = "oauth2"
 )
 
 // Valid indicates whether the value is a known member of the AuthMethod enum.
@@ -166,6 +167,8 @@ func (e AuthMethod) Valid() bool {
 	case Manual:
 		return true
 	case Nologin:
+		return true
+	case Oauth2:
 		return true
 	default:
 		return false
@@ -2005,19 +2008,33 @@ type AuthConfig struct {
 	// AllowedEmailDomains The email domains that may register; empty allows all.
 	AllowedEmailDomains []string `json:"allowed_email_domains"`
 
+	// GoogleOauthEnabled Whether users can sign in with Google; enabled and completely set up.
+	GoogleOauthEnabled bool `json:"google_oauth_enabled"`
+
 	// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
 	RegistrationMode RegistrationMode `json:"registration_mode"`
 
-	// SmtpConfigured Whether the server can send email; without it nobody can register.
+	// SmtpConfigured Whether the server can send email; without it nobody can register by email.
 	SmtpConfigured bool `json:"smtp_configured"`
 }
 
-// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
 type AuthMethod string
 
 // AuthSettings defines model for AuthSettings.
 type AuthSettings struct {
 	AllowedEmailDomains []string `json:"allowed_email_domains"`
+	GoogleClientId      string   `json:"google_client_id"`
+
+	// GoogleConfigured Read-only. Whether users can sign in with Google. False although it is enabled when the stored secret was encrypted under another JWT_SECRET and has to be entered again.
+	GoogleConfigured   bool `json:"google_configured"`
+	GoogleOauthEnabled bool `json:"google_oauth_enabled"`
+
+	// GoogleRedirectUri Read-only. The authorized redirect URI to register at Google, exactly as the server sends it: `API_ORIGIN` (`FRONTEND_ORIGIN` by default) and the path of the callback.
+	GoogleRedirectUri string `json:"google_redirect_uri"`
+
+	// HasGoogleClientSecret Whether a client secret is stored. The secret itself is never returned.
+	HasGoogleClientSecret bool `json:"has_google_client_secret"`
 
 	// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
 	RegistrationMode RegistrationMode `json:"registration_mode"`
@@ -2972,7 +2989,7 @@ type CreateUserRequest struct {
 	Address       *string `json:"address,omitempty"`
 	AlternateName *string `json:"alternate_name,omitempty"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
 	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
 	AvatarDescription *string     `json:"avatar_description,omitempty"`
 	City              *string     `json:"city,omitempty"`
@@ -3004,7 +3021,7 @@ type CreateUserRequest struct {
 	// NotifyUser Email the new password to the user. Not supported yet, so nothing is sent; see `email_notified`.
 	NotifyUser *bool `json:"notify_user,omitempty"`
 
-	// Password Required unless `generate_password` is set or `auth_method` is nologin.
+	// Password Required unless `generate_password` is set or `auth_method` is nologin or oauth2.
 	Password *string `json:"password,omitempty"`
 	Phone    *string `json:"phone,omitempty"`
 
@@ -3025,7 +3042,7 @@ type CreateUserResponse struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
 	ApprovalStatus ApprovalStatus `json:"approval_status"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -3450,7 +3467,7 @@ type MeResponse struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
 	ApprovalStatus ApprovalStatus `json:"approval_status"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -4739,6 +4756,14 @@ type UpdateAuthSettingsRequest struct {
 	// AllowedEmailDomains Domains such as example.org; empty allows all. Subdomains are not included.
 	AllowedEmailDomains []string `json:"allowed_email_domains"`
 
+	// ClearGoogleClientSecret Forget the stored secret; not together with a new one.
+	ClearGoogleClientSecret *bool   `json:"clear_google_client_secret,omitempty"`
+	GoogleClientId          *string `json:"google_client_id,omitempty"`
+
+	// GoogleClientSecret Write-only. Omitted or empty keeps the stored secret.
+	GoogleClientSecret *string `json:"google_client_secret,omitempty"`
+	GoogleOauthEnabled *bool   `json:"google_oauth_enabled,omitempty"`
+
 	// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
 	RegistrationMode RegistrationMode `json:"registration_mode"`
 }
@@ -5029,7 +5054,7 @@ type UpdateUserRequest struct {
 	Address       *string `json:"address,omitempty"`
 	AlternateName *string `json:"alternate_name,omitempty"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
 	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
 	AvatarDescription *string     `json:"avatar_description,omitempty"`
 	City              *string     `json:"city,omitempty"`
@@ -5095,7 +5120,7 @@ type User struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
 	ApprovalStatus ApprovalStatus `json:"approval_status"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -5163,7 +5188,7 @@ type UserDetail struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
 	ApprovalStatus ApprovalStatus `json:"approval_status"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email. Other methods (CAS, external database, LDAP, LTI, OAuth 2, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -5348,6 +5373,9 @@ type CourseId = openapi_types.UUID
 // GroupFilter defines model for GroupFilter.
 type GroupFilter = openapi_types.UUID
 
+// OAuthStateCookie defines model for OAuthStateCookie.
+type OAuthStateCookie = string
+
 // PageLimit defines model for PageLimit.
 type PageLimit = int
 
@@ -5438,6 +5466,16 @@ type GetAttendanceSummaryParams struct {
 // LogoutParams defines parameters for Logout.
 type LogoutParams struct {
 	ElgoRefreshToken *RefreshTokenCookie `form:"elgo_refresh_token,omitempty" json:"elgo_refresh_token,omitempty"`
+}
+
+// CompleteGoogleOAuthParams defines parameters for CompleteGoogleOAuth.
+type CompleteGoogleOAuthParams struct {
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+
+	// Error Why Google did not grant the request, such as `access_denied`.
+	Error          *string           `form:"error,omitempty" json:"error,omitempty"`
+	ElgoOauthState *OAuthStateCookie `form:"elgo_oauth_state,omitempty" json:"elgo_oauth_state,omitempty"`
 }
 
 // RefreshSessionParams defines parameters for RefreshSession.
@@ -6196,6 +6234,12 @@ type ServerInterface interface {
 	// GetMe Current user
 	// (GET /api/v1/auth/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// CompleteGoogleOAuth Finish signing in with Google
+	// (GET /api/v1/auth/oauth/google/callback)
+	CompleteGoogleOAuth(w http.ResponseWriter, r *http.Request, params CompleteGoogleOAuthParams)
+	// StartGoogleOAuth Start signing in with Google
+	// (GET /api/v1/auth/oauth/google/start)
+	StartGoogleOAuth(w http.ResponseWriter, r *http.Request)
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams)
@@ -7083,6 +7127,18 @@ func (_ Unimplemented) Logout(w http.ResponseWriter, r *http.Request, params Log
 // GetMe Current user
 // (GET /api/v1/auth/me)
 func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CompleteGoogleOAuth Finish signing in with Google
+// (GET /api/v1/auth/oauth/google/callback)
+func (_ Unimplemented) CompleteGoogleOAuth(w http.ResponseWriter, r *http.Request, params CompleteGoogleOAuthParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartGoogleOAuth Start signing in with Google
+// (GET /api/v1/auth/oauth/google/start)
+func (_ Unimplemented) StartGoogleOAuth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9784,6 +9840,94 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteGoogleOAuth operation middleware
+func (siw *ServerInterfaceWrapper) CompleteGoogleOAuth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CompleteGoogleOAuthParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code", r.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "error" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "error", r.URL.Query(), &params.Error, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "error"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error", Err: err})
+		}
+		return
+	}
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("elgo_oauth_state"); err == nil {
+			var value OAuthStateCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "elgo_oauth_state", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "elgo_oauth_state", Err: err})
+				return
+			}
+			params.ElgoOauthState = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteGoogleOAuth(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartGoogleOAuth operation middleware
+func (siw *ServerInterfaceWrapper) StartGoogleOAuth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartGoogleOAuth(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15223,6 +15367,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/resend-verification", wrapper.ResendVerification)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/oauth/google/start", wrapper.StartGoogleOAuth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/oauth/google/callback", wrapper.CompleteGoogleOAuth)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
@@ -22201,6 +22351,144 @@ type GetMedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMedefaultApplicationProblemPlusJSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteGoogleOAuthRequestObject struct {
+	Params CompleteGoogleOAuthParams
+}
+
+type CompleteGoogleOAuthResponseObject interface {
+	VisitCompleteGoogleOAuthResponse(w http.ResponseWriter) error
+}
+
+type CompleteGoogleOAuth302ResponseHeaders struct {
+	Location  *string
+	SetCookie *string
+}
+
+type CompleteGoogleOAuth302Response struct {
+	Headers CompleteGoogleOAuth302ResponseHeaders
+}
+
+func (response CompleteGoogleOAuth302Response) VisitCompleteGoogleOAuthResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type CompleteGoogleOAuthdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CompleteGoogleOAuthdefaultApplicationProblemPlusJSONResponse) VisitCompleteGoogleOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGoogleOAuthRequestObject struct {
+}
+
+type StartGoogleOAuthResponseObject interface {
+	VisitStartGoogleOAuthResponse(w http.ResponseWriter) error
+}
+
+type StartGoogleOAuth302ResponseHeaders struct {
+	Location  *string
+	SetCookie *string
+}
+
+type StartGoogleOAuth302Response struct {
+	Headers StartGoogleOAuth302ResponseHeaders
+}
+
+func (response StartGoogleOAuth302Response) VisitStartGoogleOAuthResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type StartGoogleOAuth429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StartGoogleOAuth429ApplicationProblemPlusJSONResponse) VisitStartGoogleOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGoogleOAuthdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response StartGoogleOAuthdefaultApplicationProblemPlusJSONResponse) VisitStartGoogleOAuthResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -39893,6 +40181,12 @@ type StrictServerInterface interface {
 	// GetMe Current user
 	// (GET /api/v1/auth/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// CompleteGoogleOAuth Finish signing in with Google
+	// (GET /api/v1/auth/oauth/google/callback)
+	CompleteGoogleOAuth(ctx context.Context, request CompleteGoogleOAuthRequestObject) (CompleteGoogleOAuthResponseObject, error)
+	// StartGoogleOAuth Start signing in with Google
+	// (GET /api/v1/auth/oauth/google/start)
+	StartGoogleOAuth(ctx context.Context, request StartGoogleOAuthRequestObject) (StartGoogleOAuthResponseObject, error)
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(ctx context.Context, request RefreshSessionRequestObject) (RefreshSessionResponseObject, error)
@@ -42287,6 +42581,56 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompleteGoogleOAuth operation middleware
+func (sh *strictHandler) CompleteGoogleOAuth(w http.ResponseWriter, r *http.Request, params CompleteGoogleOAuthParams) {
+	var request CompleteGoogleOAuthRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CompleteGoogleOAuth(ctx, request.(CompleteGoogleOAuthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompleteGoogleOAuth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompleteGoogleOAuthResponseObject); ok {
+		if err := validResponse.VisitCompleteGoogleOAuthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartGoogleOAuth operation middleware
+func (sh *strictHandler) StartGoogleOAuth(w http.ResponseWriter, r *http.Request) {
+	var request StartGoogleOAuthRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartGoogleOAuth(ctx, request.(StartGoogleOAuthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartGoogleOAuth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartGoogleOAuthResponseObject); ok {
+		if err := validResponse.VisitStartGoogleOAuthResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

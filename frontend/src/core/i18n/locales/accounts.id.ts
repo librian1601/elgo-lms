@@ -21,12 +21,18 @@ export const accountsIdMessages = {
   'userForm.authDb': 'Basis data eksternal',
   'userForm.authLdap': 'Server LDAP',
   'userForm.authLti': 'LTI',
-  'userForm.authOauth2': 'OAuth 2',
+  'userForm.authOauth2': 'OAuth 2 (Google)',
   'userForm.authShibboleth': 'Shibboleth',
   'userForm.authWebservice': 'Autentikasi layanan web',
   'userForm.notConfigured': '{method} (belum dikonfigurasi)',
   'userForm.authHint':
     'Akun manual dan pendaftaran mandiri masuk dengan kata sandi. “Tanpa login” mencegah akun masuk sama sekali.',
+  'userForm.authOauth2Hint':
+    'Pengguna masuk dengan akun Google yang alamat emailnya sama dengan akun ini.',
+  'userForm.authSwitchToOauth2Hint':
+    'Pengguna masuk dengan akun Google yang alamat emailnya sama. Kata sandi lama dihapus dan sesinya berakhir, kecuali Anda mengisi kata sandi baru.',
+  'userForm.oauth2Inactive':
+    'Masuk dengan Google belum aktif di portal ini, jadi akun ini belum dapat masuk lewat Google.',
   'userForm.cannotChangeOwnAuth': 'Anda tidak dapat mengubah metode masuk akun sendiri.',
   'userForm.suspended': 'Akun ditangguhkan',
   'userForm.suspendedHint':
@@ -41,11 +47,15 @@ export const accountsIdMessages = {
   'userForm.password': 'Kata sandi',
   'userForm.newPassword': 'Kata sandi baru',
   'userForm.passwordNotNeeded': 'Akun tanpa login tidak memerlukan kata sandi.',
+  'userForm.passwordOptionalOauth2':
+    'Opsional. Isi hanya jika pengguna juga perlu masuk tanpa Google.',
   'userForm.clickToEditPassword': 'Klik untuk mengisi kata sandi baru',
   'userForm.keepPassword': 'Batal, pertahankan kata sandi saat ini',
   'userForm.forcePasswordChange': 'Wajib ganti kata sandi',
   'userForm.forcePasswordChangeHint':
     'Pengguna harus mengganti kata sandi sebelum dapat memakai portal.',
+  'userForm.forceNeedsPassword':
+    'Akun ini masuk dengan Google. Isi kata sandi baru dulu untuk memakai opsi ini.',
   'userForm.forcedByGeneratedPassword': 'Selalu aktif untuk kata sandi acak.',
   'userForm.firstName': 'Nama depan',
   'userForm.lastName': 'Nama belakang',
@@ -120,6 +130,8 @@ export const accountsIdMessages = {
   'account.profile.roles': 'Peran',
   'account.profile.noRole': 'Belum ada peran',
   'account.profile.changePassword': 'Ganti kata sandi',
+  'account.profile.googlePassword':
+    'Akun ini masuk menggunakan Google. Kata sandinya dikelola di akun Google Anda, bukan di portal ini.',
 
   'account.password.title': 'Ganti kata sandi',
   'account.password.description':

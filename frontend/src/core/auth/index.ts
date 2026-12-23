@@ -15,6 +15,7 @@ export {
   passwordChangeRedirect,
 } from './passwordChange.ts'
 export {
+  adoptCookieSession,
   adoptSession,
   bootstrapAuth,
   clearSessionAndBroadcast,

@@ -1,9 +1,11 @@
 import type { TranslationKey } from '../../../core/i18n/locales/id.ts'
 import type { RegistrationMode } from '../../iam/registration/types.ts'
 import type {
+  AuthSettings,
   SmtpEncryption,
   SmtpFailure,
   SmtpSettings,
+  UpdateAuthSettingsRequest,
   UpdateSmtpSettingsRequest,
 } from './types.ts'
 
@@ -22,8 +24,8 @@ export function isSmtpEncryption(value: unknown): value is SmtpEncryption {
   return value === 'starttls' || value === 'tls' || value === 'none'
 }
 
-/** What happens to the stored password on saving. It can never be read back. */
-export type PasswordAction = 'keep' | 'replace' | 'clear'
+/** What happens to a stored password or secret on saving. It can never be read back. */
+export type SecretAction = 'keep' | 'replace' | 'clear'
 
 export interface SmtpDraft {
   readonly enabled: boolean
@@ -31,7 +33,7 @@ export interface SmtpDraft {
   readonly port: string
   readonly encryption: SmtpEncryption
   readonly username: string
-  readonly passwordAction: PasswordAction
+  readonly passwordAction: SecretAction
   readonly password: string
   readonly fromName: string
   readonly fromAddress: string
@@ -125,7 +127,80 @@ export function parseDomains(text: string): string[] {
   return [...new Set(domains)]
 }
 
-/** A mode that lets visitors in does nothing while the server cannot send email. */
+/** Registering by email does nothing while the server cannot send email. */
 export function isRegistrationBlocked(mode: RegistrationMode, smtpConfigured: boolean): boolean {
   return mode !== 'closed' && !smtpConfigured
+}
+
+export interface AuthDraft {
+  readonly mode: RegistrationMode
+  readonly domains: string
+  readonly googleEnabled: boolean
+  readonly googleClientId: string
+  readonly googleSecretAction: SecretAction
+  readonly googleSecret: string
+}
+
+export function authDraftOf(settings: AuthSettings): AuthDraft {
+  return {
+    mode: settings.registration_mode,
+    domains: settings.allowed_email_domains.join('\n'),
+    googleEnabled: settings.google_oauth_enabled,
+    googleClientId: settings.google_client_id,
+    googleSecretAction: settings.has_google_client_secret ? 'keep' : 'replace',
+    googleSecret: '',
+  }
+}
+
+export function authRequestOf(draft: AuthDraft): UpdateAuthSettingsRequest {
+  // Google's secrets hold no blanks, so any around one came with the copying.
+  const secret = draft.googleSecret.trim()
+  return {
+    registration_mode: draft.mode,
+    allowed_email_domains: parseDomains(draft.domains),
+    google_oauth_enabled: draft.googleEnabled,
+    google_client_id: draft.googleClientId.trim(),
+    // Left out, the server keeps the secret it has.
+    ...(draft.googleSecretAction === 'replace' && secret !== ''
+      ? { google_client_secret: secret }
+      : {}),
+    ...(draft.googleSecretAction === 'clear' ? { clear_google_client_secret: true } : {}),
+  }
+}
+
+/** Whether saving the draft would change anything. */
+export function isAuthDraftDirty(draft: AuthDraft, settings: AuthSettings): boolean {
+  return (
+    JSON.stringify(authRequestOf(draft)) !== JSON.stringify(authRequestOf(authDraftOf(settings)))
+  )
+}
+
+export type GoogleField = 'google_client_id' | 'google_client_secret'
+
+/**
+ * What is missing before Google sign-in can be turned on, by the names the
+ * server uses. It would refuse the same; turned off, both may stay empty.
+ */
+export function validateGoogle(
+  draft: AuthDraft,
+  hasStoredSecret: boolean,
+): Readonly<Partial<Record<GoogleField, TranslationKey>>> {
+  if (!draft.googleEnabled) {
+    return {}
+  }
+  const request = authRequestOf(draft)
+  const hasSecret =
+    request.google_client_secret !== undefined ||
+    (hasStoredSecret && request.clear_google_client_secret !== true)
+  return {
+    ...(request.google_client_id === '' ? { google_client_id: 'admin.auth.googleIdMissing' } : {}),
+    ...(hasSecret ? {} : { google_client_secret: 'admin.auth.googleSecretMissing' }),
+  }
+}
+
+/** Turned on and saved, yet unusable: the stored secret can no longer be read. */
+export function isGoogleSecretUnreadable(settings: AuthSettings): boolean {
+  return (
+    settings.google_oauth_enabled && settings.has_google_client_secret && !settings.google_configured
+  )
 }

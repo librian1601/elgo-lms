@@ -23,12 +23,18 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.authDb': 'External database',
   'userForm.authLdap': 'LDAP server',
   'userForm.authLti': 'LTI',
-  'userForm.authOauth2': 'OAuth 2',
+  'userForm.authOauth2': 'OAuth 2 (Google)',
   'userForm.authShibboleth': 'Shibboleth',
   'userForm.authWebservice': 'Web services authentication',
   'userForm.notConfigured': '{method} (not configured)',
   'userForm.authHint':
     'Manual and self-registration accounts sign in with a password. “No login” keeps the account from signing in at all.',
+  'userForm.authOauth2Hint':
+    'The user signs in with the Google account that has the same email address as this one.',
+  'userForm.authSwitchToOauth2Hint':
+    'The user signs in with the Google account that has the same email address. The old password is removed and their sessions end, unless you enter a new password.',
+  'userForm.oauth2Inactive':
+    'Signing in with Google is not active on this portal, so this account cannot sign in through Google yet.',
   'userForm.cannotChangeOwnAuth': 'You cannot change how your own account signs in.',
   'userForm.suspended': 'Suspended account',
   'userForm.suspendedHint':
@@ -42,10 +48,14 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.password': 'Password',
   'userForm.newPassword': 'New password',
   'userForm.passwordNotNeeded': 'An account with no login needs no password.',
+  'userForm.passwordOptionalOauth2':
+    'Optional. Enter one only if the user also needs to sign in without Google.',
   'userForm.clickToEditPassword': 'Click to enter a new password',
   'userForm.keepPassword': 'Cancel, keep the current password',
   'userForm.forcePasswordChange': 'Force password change',
   'userForm.forcePasswordChangeHint': 'The user must change their password before using the portal.',
+  'userForm.forceNeedsPassword':
+    'This account signs in with Google. Enter a new password first to use this option.',
   'userForm.forcedByGeneratedPassword': 'Always on for a generated password.',
   'userForm.firstName': 'First name',
   'userForm.lastName': 'Last name',
@@ -119,6 +129,8 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'account.profile.roles': 'Roles',
   'account.profile.noRole': 'No role yet',
   'account.profile.changePassword': 'Change password',
+  'account.profile.googlePassword':
+    'This account signs in with Google. Its password is managed in your Google account, not on this portal.',
 
   'account.password.title': 'Change password',
   'account.password.description': 'Changing your password ends your sessions on other devices.',
