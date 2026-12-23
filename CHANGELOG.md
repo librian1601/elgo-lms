@@ -22,6 +22,9 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - `frontend/README.md` describes the frontend instead of the Vite template.
 - `.gitignore` also ignores `deploy/k8s/secret.yaml` and `deploy/k8s/configmap.yaml` copied from the example templates.
 
+### Fixed
+- Blackboard and ExamView imports read each question's **points** and **explanation**, including explanations that are only an image. Both were lost before, so every question was worth 1 point. The import preview and result now show them.
+
 ## [1.8.1] - 2026-12-20
 
 ### Added

@@ -5955,6 +5955,16 @@ export interface components {
             options_preview?: string[];
             /** @description The weight of each option of a weighted_mcq item, in the order of options_preview. */
             option_weights?: number[];
+            /**
+             * Format: double
+             * @description The points read from the file, 1 when it states none. Absent for an item that cannot be imported.
+             */
+            default_points?: number;
+            /**
+             * @description The explanation as plain text, shortened, with every image as its
+             *     file name in square brackets. Absent when the item has none.
+             */
+            explanation_preview?: string;
             messages: string[];
         };
         QuestionImportPreviewResponse: {
@@ -5985,6 +5995,16 @@ export interface components {
             options_preview?: string[];
             /** @description The weight of each option of a weighted_mcq item, in the order of options_preview. */
             option_weights?: number[];
+            /**
+             * Format: double
+             * @description The points read from the file, 1 when it states none. Absent for an item that cannot be imported.
+             */
+            default_points?: number;
+            /**
+             * @description The explanation as plain text, shortened, with every image as its
+             *     file name in square brackets. Absent when the item has none.
+             */
+            explanation_preview?: string;
             messages: string[];
         };
         QuestionImportExecuteResponse: {

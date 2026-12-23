@@ -595,3 +595,140 @@ func TestQuestionImportExamViewBlackboardZipEndToEnd(t *testing.T) {
 	wantCode(t, it.uploadQuestionImport(t, http.StatusBadRequest, c.teacher.token, previewPath, "many.zip", buildIntegrationZip(t, tooMany),
 		map[string]string{"format": "blackboard"}), qformat.ErrCodeZipTooManyEntries)
 }
+
+// TestQuestionImportExamViewPointsAndExplanation covers the legacy <POOL>
+// packages ExamView writes: points on the question list, and the rationale
+// repeated as the feedback for a correct and for an incorrect answer.
+func TestQuestionImportExamViewPointsAndExplanation(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	c := newQuizClassroom(t, it)
+	other := newQuizClassroom(t, it)
+	previewPath := coursePath(c.course.Id, "questions", "import", "preview")
+	executePath := coursePath(c.course.Id, "questions", "import")
+
+	const (
+		exifSecret = "GPS_LAT_SECRET_RATIONALE_777"
+		imageDir   = "ppg/examview/Contoh_Paket/"
+	)
+	question := func(id, feedback string) string {
+		gradable := ""
+		if feedback != "" {
+			gradable = "<FEEDBACK_WHEN_CORRECT><![CDATA[" + feedback + "]]></FEEDBACK_WHEN_CORRECT>" +
+				"<FEEDBACK_WHEN_INCORRECT><![CDATA[" + feedback + "]]></FEEDBACK_WHEN_INCORRECT>"
+		}
+		return fmt.Sprintf(`<QUESTION_MULTIPLECHOICE id='%[1]s'><BODY><TEXT><![CDATA[<p>Soal %[1]s</p>]]></TEXT></BODY>
+  <ANSWER id='%[1]s_a1'><TEXT>Besaran P</TEXT></ANSWER><ANSWER id='%[1]s_a2'><TEXT>Besaran Q</TEXT></ANSWER>
+  <GRADABLE>%[2]s<CORRECTANSWER answer_id='%[1]s_a2'/></GRADABLE></QUESTION_MULTIPLECHOICE>`, id, gradable)
+	}
+	img := func(name string) string {
+		return fmt.Sprintf(`<img width="527" height="245" alt="%[1]s" src="%[2]s%[1]s" border="0">`, name, imageDir)
+	}
+	pool := `<?xml version="1.0" encoding="UTF-8"?><POOL><TITLE value='Contoh Paket'/><QUESTIONLIST>
+<QUESTION id='q1' class='QUESTION_MULTIPLECHOICE' points='5'/><QUESTION id='q2' class='QUESTION_MULTIPLECHOICE' points='2.5'/>
+<QUESTION id='q3' class='QUESTION_MULTIPLECHOICE'/></QUESTIONLIST>` +
+		question("q1", "Nilai Q lebih besar. "+img("mc003-3.jpg")) + question("q2", img("mc004-3.jpg")) + question("q3", "") + `</POOL>`
+	jpg := makeIntegrationJPEGWithEXIF(t, exifSecret)
+	examViewZip := buildIntegrationZip(t, map[string][]byte{
+		"imsmanifest.xml":                      []byte(`<?xml version="1.0"?><manifest identifier="m1"/>`),
+		"res00000.dat":                         []byte(pool),
+		"res00000/" + imageDir + "mc003-3.jpg": jpg,
+		"res00000/" + imageDir + "mc004-3.jpg": jpg,
+	})
+
+	wantPoints := []float64{5, 2.5, 1}
+	wantPreviews := []string{"Nilai Q lebih besar. [mc003-3.jpg]", "[mc004-3.jpg]", ""}
+	checkReport := func(stage string, i int, points *float64, explanation *string) {
+		t.Helper()
+		if points == nil || *points != wantPoints[i] {
+			t.Errorf("%s item %d default_points = %v, want %v", stage, i+1, points, wantPoints[i])
+		}
+		got := ""
+		if explanation != nil {
+			got = *explanation
+		}
+		if got != wantPreviews[i] {
+			t.Errorf("%s item %d explanation_preview = %q, want %q", stage, i+1, got, wantPreviews[i])
+		}
+	}
+	countRows := func(table string) int64 {
+		t.Helper()
+		var n int64
+		if err := it.pool.QueryRow(t.Context(), "SELECT COUNT(*) FROM "+table+" WHERE course_id = $1", c.course.Id).Scan(&n); err != nil {
+			t.Fatalf("count %s: %v", table, err)
+		}
+		return n
+	}
+
+	// 1. The preview reports points and explanations, counts their images, and writes nothing.
+	fields := map[string]string{"format": "blackboard"}
+	preview := decode[generated.QuestionImportPreviewResponse](t, it.uploadQuestionImport(
+		t, http.StatusOK, c.teacher.token, previewPath, "contoh.zip", examViewZip, fields))
+	if preview.ValidItems != 3 || preview.BundledMediaCount == nil || *preview.BundledMediaCount != 2 {
+		t.Fatalf("preview = %d valid with %v images, want 3 with 2", preview.ValidItems, preview.BundledMediaCount)
+	}
+	for i, item := range preview.Items {
+		checkReport("preview", i, item.DefaultPoints, item.ExplanationPreview)
+	}
+	if questions, media := countRows("questions"), countRows("course_media"); questions != 0 || media != 0 {
+		t.Fatalf("preview wrote %d questions and %d images", questions, media)
+	}
+
+	// 2. The import stores the same.
+	executed := decode[generated.QuestionImportExecuteResponse](t, it.uploadQuestionImport(
+		t, http.StatusOK, c.teacher.token, executePath, "contoh.zip", examViewZip, fields))
+	if executed.CreatedCount != 3 || executed.ImportedMediaCount == nil || *executed.ImportedMediaCount != 2 {
+		t.Fatalf("import = %d created with %v images, want 3 with 2", executed.CreatedCount, executed.ImportedMediaCount)
+	}
+	if media := countRows("course_media"); media != 2 {
+		t.Fatalf("course_media rows = %d, want 2", media)
+	}
+
+	imageRe := regexp.MustCompile(`<img [^>]*src="(/api/v1/course-media/[0-9a-f-]{36}\.jpg)"[^>]*>`)
+	for i, item := range executed.Items {
+		checkReport("import", i, item.DefaultPoints, item.ExplanationPreview)
+		stored := decode[generated.Question](t, it.expect(t, http.StatusOK, call{
+			method: http.MethodGet, path: "/api/v1/questions/" + item.QuestionId.String(), token: c.teacher.token,
+		}))
+		if stored.DefaultPoints != wantPoints[i] {
+			t.Errorf("stored item %d default_points = %v, want %v", i+1, stored.DefaultPoints, wantPoints[i])
+		}
+		if wantPreviews[i] == "" {
+			if stored.Payload.Explanation != nil {
+				t.Errorf("stored item %d explanation = %q, want none", i+1, *stored.Payload.Explanation)
+			}
+			continue
+		}
+		if stored.Payload.Explanation == nil {
+			t.Fatalf("stored item %d has no explanation", i+1)
+		}
+		images := imageRe.FindAllStringSubmatch(*stored.Payload.Explanation, -1)
+		if len(images) != 1 || strings.Contains(*stored.Payload.Explanation, "ppg/examview") {
+			t.Fatalf("stored item %d explanation = %q, want one course media image", i+1, *stored.Payload.Explanation)
+		}
+
+		// 3. Enrolled students can load the image, without its EXIF; others cannot.
+		served := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: images[0][1], token: c.student.token})
+		if served.header.Get("Content-Type") != "image/jpeg" || bytes.Contains(served.body, []byte(exifSecret)) {
+			t.Errorf("explanation image: type %q, EXIF kept: %t",
+				served.header.Get("Content-Type"), bytes.Contains(served.body, []byte(exifSecret)))
+		}
+		it.expect(t, http.StatusForbidden, call{method: http.MethodGet, path: images[0][1], token: other.student.token})
+	}
+
+	// 4. A format that states neither still reports 1 point and no explanation.
+	aiken := decode[generated.QuestionImportPreviewResponse](t, it.uploadQuestionImport(
+		t, http.StatusOK, c.teacher.token, previewPath, "aiken.txt", readQFormatFixture(t, "aiken.txt"),
+		map[string]string{"format": "aiken"}))
+	for _, item := range aiken.Items {
+		if item.Status == generated.QuestionImportPreviewStatus(qformat.StatusError) {
+			if item.DefaultPoints != nil {
+				t.Errorf("aiken item %d in error reports %v points", item.ItemNumber, *item.DefaultPoints)
+			}
+			continue
+		}
+		if item.DefaultPoints == nil || *item.DefaultPoints != 1 || item.ExplanationPreview != nil {
+			t.Errorf("aiken item %d = %v points, explanation %v, want 1 and none", item.ItemNumber, item.DefaultPoints, item.ExplanationPreview)
+		}
+	}
+}

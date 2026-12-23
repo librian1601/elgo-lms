@@ -31,6 +31,9 @@ const (
 	exportBatchSize = 500
 	maxExportItems  = 5000
 
+	// previewRunes bounds the prompt and explanation previews of a report.
+	previewRunes = 240
+
 	importExecuteCreated = "created"
 	importExecuteSkipped = "skipped"
 	importExecuteFailed  = "failed"
@@ -60,6 +63,10 @@ type ImportPreviewItem struct {
 	OptionsPreview []string
 	// OptionWeights follows OptionsPreview for a weighted_mcq.
 	OptionWeights []float64
+	// DefaultPoints is nil for an item that cannot be imported.
+	DefaultPoints *float64
+	// ExplanationPreview is plain text; empty when the item has no explanation.
+	ExplanationPreview string
 }
 
 // ImportPreviewReport is the zero-write dry-run result of PreviewQuestionImport.
@@ -88,6 +95,10 @@ type ImportExecuteItem struct {
 	OptionsPreview []string
 	// OptionWeights follows OptionsPreview for a weighted_mcq.
 	OptionWeights []float64
+	// DefaultPoints is nil for an item that cannot be imported.
+	DefaultPoints *float64
+	// ExplanationPreview is plain text; empty when the item has no explanation.
+	ExplanationPreview string
 }
 
 // ImportExecuteReport is the execution summary returned by ImportQuestions.
@@ -164,11 +175,7 @@ func (s *Service) PreviewQuestionImport(ctx context.Context, actorID, courseID u
 	}
 	plan, categoriesToCreate := buildImportPlan(courseID, actorID, existing, baseCat, input, parsed)
 
-	placeholderToName := make(map[string]string, len(parsed.BundledMediaURLs))
-	for archiveKey, placeholderURL := range parsed.BundledMediaURLs {
-		placeholderToName[placeholderURL] = path.Base(archiveKey)
-	}
-
+	placeholderToName := bundledImageNames(parsed)
 	neededMedia := collectNeededMediaKeys(plan)
 	report := ImportPreviewReport{
 		Format:             input.Format,
@@ -196,7 +203,7 @@ func (s *Service) PreviewQuestionImport(ctx context.Context, actorID, courseID u
 		report.Items[i] = ImportPreviewItem{
 			ItemNumber:     item.parsed.ItemNumber,
 			Kind:           item.parsed.Kind,
-			PromptPreview:  truncatePreview(item.parsed.Prompt, 240),
+			PromptPreview:  truncatePreview(item.parsed.Prompt, previewRunes),
 			TargetCategory: item.targetCategoryPath,
 			Status:         item.status,
 			ErrorCode:      item.errorCode,
@@ -206,6 +213,8 @@ func (s *Service) PreviewQuestionImport(ctx context.Context, actorID, courseID u
 		}
 		if item.question != nil {
 			report.Items[i].OptionWeights = optionWeights(item.question.Payload.Options)
+			report.Items[i].DefaultPoints = &item.question.DefaultPoints
+			report.Items[i].ExplanationPreview = explanationPreview(item.question.Payload.Explanation, placeholderToName)
 		}
 	}
 	return report, nil
@@ -276,6 +285,7 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 			}
 		}
 	}
+	placeholderToName := bundledImageNames(parsed)
 	var urlReplacer *strings.Replacer
 	if len(urlRewrites) > 0 {
 		urlReplacer = strings.NewReplacer(urlRewrites...)
@@ -324,7 +334,7 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 			execItem := ImportExecuteItem{
 				ItemNumber:     item.parsed.ItemNumber,
 				Kind:           item.parsed.Kind,
-				PromptPreview:  truncatePreview(item.parsed.Prompt, 240),
+				PromptPreview:  truncatePreview(item.parsed.Prompt, previewRunes),
 				TargetCategory: item.targetCategoryPath,
 				ErrorCode:      item.errorCode,
 				Messages:       nonNilStrings(item.messages),
@@ -399,6 +409,9 @@ func (s *Service) ImportQuestions(ctx context.Context, actorID, courseID uuid.UU
 				execItem.OptionsPreview = opts
 			}
 			execItem.OptionWeights = optionWeights(persisted.Payload.Options)
+			execItem.DefaultPoints = &persisted.DefaultPoints
+			// Taken before the rewrite, where images still map to their file names.
+			execItem.ExplanationPreview = explanationPreview(item.question.Payload.Explanation, placeholderToName)
 			report.CreatedCount++
 			report.Items[i] = execItem
 		}
@@ -696,6 +709,54 @@ func renderPreviewOption(optText string, placeholderToName map[string]string) st
 		b.Write(z.Raw())
 	}
 	return strings.TrimSpace(b.String())
+}
+
+// bundledImageNames maps the dry-run URL of every bundled image to its file name.
+func bundledImageNames(parsed qformat.ParseResult) map[string]string {
+	names := make(map[string]string, len(parsed.BundledMediaURLs))
+	for archiveKey, placeholderURL := range parsed.BundledMediaURLs {
+		names[placeholderURL] = path.Base(archiveKey)
+	}
+	return names
+}
+
+// wordBreakTags are the elements that separate words when markup is dropped.
+var wordBreakTags = []string{"p", "br", "hr", "h2", "h3", "h4", "li", "td", "th", "blockquote", "pre"}
+
+// explanationPreview renders a sanitized explanation as one line of text, with
+// each image as its file name in square brackets, so that an explanation that is
+// only an image still shows. It returns "" when there is no explanation.
+func explanationPreview(explanation *string, placeholderToName map[string]string) string {
+	if explanation == nil {
+		return ""
+	}
+	var b strings.Builder
+	z := xnethtml.NewTokenizer(strings.NewReader(*explanation))
+	for {
+		tt := z.Next()
+		if tt == xnethtml.ErrorToken {
+			break
+		}
+		tok := z.Token()
+		switch {
+		case tt == xnethtml.TextToken:
+			b.WriteString(tok.Data)
+		case tok.Data == "img":
+			for _, attr := range tok.Attr {
+				if attr.Key != "src" {
+					continue
+				}
+				name, ok := placeholderToName[attr.Val]
+				if !ok {
+					name = path.Base(attr.Val)
+				}
+				b.WriteString(" [" + name + "] ")
+			}
+		case slices.Contains(wordBreakTags, tok.Data):
+			b.WriteByte(' ')
+		}
+	}
+	return truncatePreview(strings.Join(strings.Fields(b.String()), " "), previewRunes)
 }
 
 func (s *Service) cleanupImportedMedia(ctx context.Context, ids []uuid.UUID) {
