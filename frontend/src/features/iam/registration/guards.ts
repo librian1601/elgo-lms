@@ -26,7 +26,8 @@ export function isAuthConfig(value: unknown): value is AuthConfig {
     isRecord(value) &&
     isRegistrationMode(value['registration_mode']) &&
     typeof value['smtp_configured'] === 'boolean' &&
-    isDomainList(value['allowed_email_domains'])
+    isDomainList(value['allowed_email_domains']) &&
+    typeof value['google_oauth_enabled'] === 'boolean'
   )
 }
 

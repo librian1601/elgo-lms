@@ -41,7 +41,10 @@ export function sessionNoticeKey(code: string): TranslationKey | undefined {
   return lookup(NOTICE_KEYS, code)
 }
 
-/** Without email nobody could verify an address, so registration needs both. */
+/**
+ * Registering with an email address and a password. Without email nobody could
+ * verify the address, so it needs both.
+ */
 export function canRegister(config: AuthConfig): boolean {
   return config.registration_mode !== 'closed' && config.smtp_configured
 }

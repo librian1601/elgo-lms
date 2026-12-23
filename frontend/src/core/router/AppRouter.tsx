@@ -12,6 +12,7 @@ import {
   ACCOUNT_PROFILE_ROUTE,
   CHANGE_PASSWORD_ROUTE,
   IMPORT_USERS_ROUTE,
+  OAUTH_CALLBACK_ROUTE,
   REGISTER_ROUTE,
   VERIFY_EMAIL_ROUTE,
 } from '../../features/iam/utils/routes.ts'
@@ -39,6 +40,11 @@ const LoginPage = lazy(async () => {
 const RegisterPage = lazy(async () => {
   const module = await import('../../features/iam/pages/RegisterPage.tsx')
   return { default: module.RegisterPage }
+})
+
+const OAuthCallbackPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/OAuthCallbackPage.tsx')
+  return { default: module.OAuthCallbackPage }
 })
 
 const VerifyEmailPage = lazy(async () => {
@@ -439,6 +445,14 @@ const router = createBrowserRouter(
         element={
           <Suspense fallback={<FullscreenFallback labelKey="verify.checking" />}>
             <VerifyEmailPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path={OAUTH_CALLBACK_ROUTE}
+        element={
+          <Suspense fallback={<FullscreenFallback labelKey="oauth.completing" />}>
+            <OAuthCallbackPage />
           </Suspense>
         }
       />

@@ -15,10 +15,14 @@ export function userRolesRoute(userId: string): string {
 /** The list of registrations that wait for an administrator. */
 export const PENDING_USERS_ROUTE = `${USERS_ROUTE}?approval=pending`
 
-/** Public pages, outside the app's layout. The verification email links to the last. */
+/**
+ * Public pages, outside the app's layout. The server writes the last two: into
+ * the verification email, and into the redirect after signing in with Google.
+ */
 export const LOGIN_ROUTE = '/login'
 export const REGISTER_ROUTE = '/register'
 export const VERIFY_EMAIL_ROUTE = '/verify-email'
+export const OAUTH_CALLBACK_ROUTE = '/auth/oauth/callback'
 
 /** The signed-in user's own profile. */
 export const ACCOUNT_PROFILE_ROUTE = '/account/profile'

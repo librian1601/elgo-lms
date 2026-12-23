@@ -91,7 +91,14 @@ function UserEditForm({ user, initial, breadcrumbs }: UserEditFormProps) {
       {(errors) => (
         <>
           <FormSection title={t('userForm.sectionGeneral')}>
-            <AccessFields mode="edit" isSelf={isSelf} draft={draft} change={change} errors={errors} />
+            <AccessFields
+              mode="edit"
+              initial={initial}
+              isSelf={isSelf}
+              draft={draft}
+              change={change}
+              errors={errors}
+            />
             <PersonalFields mode="edit" draft={draft} change={change} errors={errors} />
           </FormSection>
 

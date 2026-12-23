@@ -232,6 +232,22 @@ Restart `elgo-lms` after editing `elgo.yaml`:
 sudo systemctl restart elgo-lms
 ```
 
+### Sign-in with Google (Optional)
+
+1. In the Google Cloud Console, configure the OAuth consent screen and create an OAuth client of the type **Web application**.
+2. Add the **Authorized redirect URI** shown at `/admin/people/auth`, exactly as written: `https://lms.example.edu/api/v1/auth/oauth/google/callback`.
+3. Enter the Client ID and Client Secret on the same page and enable Google sign-in. No restart is needed.
+
+Google accepts only HTTPS addresses on public domains, and `http://localhost` for development. The URI is built from `frontend_origin`. Only when browsers reach the API on another origin than the portal, name that origin as well:
+
+```yaml
+app:
+  frontend_origin: https://lms.example.edu
+  api_origin: https://api.lms.example.edu
+```
+
+The Client Secret is encrypted with a key derived from `JWT_SECRET`, so enter it again after changing that. The server itself must be able to reach `oauth2.googleapis.com` and `www.googleapis.com`.
+
 ---
 
 ## 6. S3-Compatible Object Storage

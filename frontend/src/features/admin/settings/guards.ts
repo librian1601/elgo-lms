@@ -41,6 +41,11 @@ export function isAuthSettings(value: unknown): value is AuthSettings {
     isRegistrationMode(value['registration_mode']) &&
     isDomainList(value['allowed_email_domains']) &&
     typeof value['smtp_configured'] === 'boolean' &&
+    typeof value['google_oauth_enabled'] === 'boolean' &&
+    typeof value['google_client_id'] === 'string' &&
+    typeof value['has_google_client_secret'] === 'boolean' &&
+    typeof value['google_configured'] === 'boolean' &&
+    typeof value['google_redirect_uri'] === 'string' &&
     typeof value['updated_at'] === 'string'
   )
 }

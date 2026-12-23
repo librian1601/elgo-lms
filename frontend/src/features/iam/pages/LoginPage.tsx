@@ -7,6 +7,8 @@ import { loginWithCredentials, useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { AuthPageLayout } from '../components/AuthPageLayout.tsx'
 import { ResendVerification } from '../components/ResendVerification.tsx'
+import { GoogleSignIn } from '../oauth/GoogleSignIn.tsx'
+import { canRegisterWithGoogle, isGoogleCancelled } from '../oauth/oauthLogic.ts'
 import { useAuthConfigQuery } from '../registration/hooks.ts'
 import {
   canRegister,
@@ -55,8 +57,11 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({})
   // The login that was refused for an unverified email, as typed.
   const [unverifiedLogin, setUnverifiedLogin] = useState<string | null>(null)
+  const [showsCancelled, setShowsCancelled] = useState(() => isGoogleCancelled(location.state))
 
   const authConfig = useAuthConfigQuery().data
+  const canCreateAccount =
+    authConfig !== undefined && (canRegister(authConfig) || canRegisterWithGoogle(authConfig))
 
   const redirectTarget = resolveRedirectTarget(location.state)
   const noticeKey = sessionNotice !== null ? sessionNoticeKey(sessionNotice) : undefined
@@ -79,6 +84,7 @@ export function LoginPage() {
     setErrorMessage(null)
     setFieldErrors({})
     setUnverifiedLogin(null)
+    setShowsCancelled(false)
     clearSessionNotice()
     setIsSubmitting(true)
 
@@ -116,6 +122,15 @@ export function LoginPage() {
           >
             {noticeText}
           </div>
+        )}
+
+        {showsCancelled && (
+          <p
+            role="status"
+            className="rounded-sm border border-border bg-surface-muted px-3.5 py-2.5 text-sm text-foreground"
+          >
+            {t('oauth.cancelled')}
+          </p>
         )}
 
         {errorMessage !== null && (
@@ -184,7 +199,9 @@ export function LoginPage() {
           </div>
         </form>
 
-        {authConfig !== undefined && canRegister(authConfig) && (
+        {authConfig?.google_oauth_enabled === true && <GoogleSignIn divided />}
+
+        {canCreateAccount && (
           <div className="space-y-2.5 border-t border-border pt-5 text-center">
             <p className="text-sm text-text-muted">{t('auth.noAccount')}</p>
             <Link to={REGISTER_ROUTE} className={buttonClassName('secondary', 'md', 'w-full')}>

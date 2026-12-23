@@ -31,6 +31,7 @@ import {
 } from '../components/UserFormSections.tsx'
 import { iamQueryKeys, useAccountProfileQuery } from '../hooks/useIamQueries.ts'
 import { useUserDraft } from '../hooks/useUserDraft.ts'
+import { GoogleIcon } from '../oauth/GoogleSignIn.tsx'
 import { ACCOUNT_PROFILE_ROUTE, CHANGE_PASSWORD_ROUTE } from '../utils/routes.ts'
 import { accountRequest, draftOf, isDraftDirty, isEmptyRequest } from '../utils/userDraft.ts'
 import type { UserDraft } from '../utils/userDraft.ts'
@@ -47,6 +48,7 @@ interface AccountFormProps {
 const AUTH_METHOD_LABELS: Readonly<Record<AuthMethod, TranslationKey>> = {
   manual: 'userForm.authManual',
   email: 'userForm.authEmail',
+  oauth2: 'userForm.authOauth2',
   nologin: 'userForm.authNoLogin',
 }
 
@@ -77,10 +79,20 @@ function AccountFacts({ user }: { readonly user: UserDetail }) {
           </div>
         ))}
       </dl>
-      <Link to={CHANGE_PASSWORD_ROUTE} className={buttonClassName('secondary', 'md')}>
-        <KeyRound className="h-4 w-4" aria-hidden="true" />
-        {t('account.profile.changePassword')}
-      </Link>
+      {user.auth_method === 'oauth2' ? (
+        <div className="space-y-0.5 border-t border-border pt-4">
+          <p className="text-xs font-medium text-text-muted">{t('auth.password')}</p>
+          <p className="flex items-start gap-2 text-sm text-foreground">
+            <GoogleIcon className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
+            {t('account.profile.googlePassword')}
+          </p>
+        </div>
+      ) : (
+        <Link to={CHANGE_PASSWORD_ROUTE} className={buttonClassName('secondary', 'md')}>
+          <KeyRound className="h-4 w-4" aria-hidden="true" />
+          {t('account.profile.changePassword')}
+        </Link>
+      )}
     </div>
   )
 }

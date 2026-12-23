@@ -1,7 +1,7 @@
 -- Queries owned by modules/iam: users, user_profiles, interest_tags,
 -- user_interests, refresh_tokens, email_verification_tokens, roles,
--- capabilities, role_capabilities, role_assignments, smtp_settings and
--- auth_settings.
+-- capabilities, role_capabilities, role_assignments, smtp_settings,
+-- auth_settings and user_oauth_identities.
 
 -- name: GetUserByID :one
 SELECT id, email, username, first_name, last_name, full_name, password_hash, auth_method,
@@ -599,14 +599,59 @@ WHERE id = 1
 RETURNING enabled, host, port, encryption, username, password_encrypted, from_name, from_address, updated_at;
 
 -- name: GetAuthSettings :one
-SELECT registration_mode, allowed_email_domains, updated_at
+SELECT registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
+       google_client_secret_encrypted, updated_at
 FROM auth_settings
 WHERE id = 1;
+
+-- name: LockAuthSettings :one
+SELECT registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
+       google_client_secret_encrypted, updated_at
+FROM auth_settings
+WHERE id = 1
+FOR UPDATE;
 
 -- name: UpdateAuthSettings :one
 UPDATE auth_settings
 SET registration_mode = @registration_mode,
     allowed_email_domains = @allowed_email_domains::text[],
+    google_oauth_enabled = @google_oauth_enabled,
+    google_client_id = @google_client_id,
+    google_client_secret_encrypted = @google_client_secret_encrypted,
     updated_at = NOW()
 WHERE id = 1
-RETURNING registration_mode, allowed_email_domains, updated_at;
+RETURNING registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
+       google_client_secret_encrypted, updated_at;
+
+-- name: GetOAuthIdentityUserID :one
+-- The account a provider's user belongs to. One whose account was deleted
+-- belongs to nobody, until the account is restored.
+SELECT i.user_id
+FROM user_oauth_identities i
+JOIN users u ON u.id = i.user_id AND u.deleted_at IS NULL
+WHERE i.provider = @provider AND i.provider_subject = @provider_subject;
+
+-- name: LinkOAuthIdentity :execrows
+-- Changes no row when the provider's user belongs to another account that is not
+-- deleted; from a deleted account it is taken over. An account that is linked to
+-- another user of the provider already violates uq_user_oauth_identities_user.
+INSERT INTO user_oauth_identities (id, user_id, provider, provider_subject, provider_email)
+VALUES (@id, @user_id, @provider, @provider_subject, @provider_email)
+ON CONFLICT (provider, provider_subject) DO UPDATE
+SET user_id = EXCLUDED.user_id, provider_email = EXCLUDED.provider_email, updated_at = NOW()
+WHERE user_oauth_identities.user_id = EXCLUDED.user_id
+   OR EXISTS (
+       SELECT 1 FROM users u
+       WHERE u.id = user_oauth_identities.user_id AND u.deleted_at IS NOT NULL
+   );
+
+-- name: UpdateOAuthIdentityEmail :exec
+-- Keeps the address the provider last reported, for administrators to see.
+UPDATE user_oauth_identities
+SET provider_email = @provider_email, updated_at = NOW()
+WHERE provider = @provider AND provider_subject = @provider_subject AND provider_email <> @provider_email;
+
+-- name: UserHasOAuthIdentity :one
+SELECT EXISTS (
+    SELECT 1 FROM user_oauth_identities WHERE user_id = @user_id AND provider = @provider
+) AS linked;

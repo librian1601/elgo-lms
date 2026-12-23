@@ -13,6 +13,35 @@ export const registrationEnMessages: RegistrationTranslationDictionary = {
   'auth.haveAccount': 'Already have an account?',
   'auth.goToSignIn': 'Sign in',
   'auth.backToSignIn': 'Back to sign-in',
+  'auth.or': 'or',
+  'auth.continueWithGoogle': 'Continue with Google',
+
+  // Back from Google
+  'oauth.title': 'Sign in with Google',
+  'oauth.completing': 'Completing sign-in…',
+  'oauth.cancelled': 'Signing in with Google was cancelled.',
+  'oauth.sessionFailed':
+    'Google confirmed your account, but the portal session could not be opened yet. Try again in a moment.',
+  'oauth.pendingTitle': 'Waiting for approval',
+  'oauth.pendingBody':
+    'Your Google account is registered and waiting for an administrator to approve it. Once it is approved, sign in with Google again.',
+  'oauth.errorTitle': 'Could not sign in',
+  'oauth.error.disabled':
+    'Signing in with Google is not available on this portal at the moment. Use your email or username.',
+  'oauth.error.unavailable':
+    'Signing in with Google cannot be reached at the moment. Try again in a little while.',
+  'oauth.error.failed':
+    'Signing in with Google did not work. Try again, or contact a portal administrator if it keeps failing.',
+  'oauth.error.invalidState':
+    'This sign-in has expired, was already used, or was started in another browser. Start again from the sign-in page.',
+  'oauth.error.emailUnverified':
+    'The email address of your Google account is not verified. Verify it at Google first, then try again.',
+  'oauth.error.registrationClosed':
+    'There is no portal account with this Google email address, and self-registration is not open. Contact a portal administrator if you need an account.',
+  'oauth.error.domain':
+    'Registration is only for email addresses of certain domains. Choose a Google account of an allowed domain.',
+  'oauth.error.identityConflict':
+    'The portal account with this email address is already linked to another Google account. Contact a portal administrator.',
 
   // Asking for another verification email
   'resend.action': 'Resend verification email',
@@ -25,6 +54,7 @@ export const registrationEnMessages: RegistrationTranslationDictionary = {
   // Registration page
   'register.title': 'Create an account',
   'register.subtitle': 'Enter your details. We will send a verification link to your email address.',
+  'register.googleSubtitle': 'Use your Google account to register on this portal.',
   'register.loading': 'Loading the registration form…',
   'register.loadError': 'The registration form could not be loaded.',
   'register.closedTitle': 'Registration is not open',
@@ -164,13 +194,39 @@ export const registrationEnMessages: RegistrationTranslationDictionary = {
   'admin.auth.modeApprovalHint':
     'Anyone can register, but can sign in only after verifying the email and being approved by an administrator.',
   'admin.auth.smtpWarning':
-    'SMTP is not active, so verification emails cannot be sent. Registration stays closed to visitors until SMTP is enabled.',
+    'SMTP is not active, so verification emails cannot be sent. Registration by email stays closed to visitors until SMTP is enabled.',
   'admin.auth.smtpLink': 'Open the Email (SMTP) settings',
   'admin.auth.domains': 'Allowed email domains (optional)',
   'admin.auth.domainsPlaceholder': 'One domain per line…',
   'admin.auth.domainsHint':
     'Leave empty to allow every domain. Subdomains have to be listed separately.',
   'admin.auth.queueLink': 'See the registrations waiting for approval',
+  'admin.auth.googleHeading': 'Sign in with Google (OAuth 2)',
+  'admin.auth.googleModes':
+    'Follows the self-registration setting above. “Closed” takes only accounts that already exist, “Open to everyone” creates accounts automatically, and “Needs administrator approval” puts new accounts in the approval queue.',
+  'admin.auth.googleEnabled': 'Enable Google OAuth 2',
+  'admin.auth.googleEnabledHint':
+    'Shows the “Continue with Google” button on the sign-in and registration pages.',
+  'admin.auth.googleRedirectUri': 'Authorized Redirect URI',
+  'admin.auth.googleRedirectHint':
+    'Paste this address in the Google Cloud Console, in an OAuth client of the type Web application.',
+  'admin.auth.googleRedirectMismatch':
+    'Your browser reaches the API at {address}, which differs from the address above. Signing in with Google will fail until API_ORIGIN in the server configuration matches.',
+  'admin.auth.googleCopy': 'Copy',
+  'admin.auth.googleCopied': 'Copied',
+  'admin.auth.googleCopyFailed':
+    'Could not copy automatically. The address is selected, so you can copy it yourself.',
+  'admin.auth.googleClientId': 'Google Client ID',
+  'admin.auth.googleClientIdPlaceholder': 'Enter the Client ID…',
+  'admin.auth.googleClientSecret': 'Google Client Secret',
+  'admin.auth.googleSecretHint': 'Stored encrypted and never shown again.',
+  'admin.auth.googleSecretStored': 'Secret stored',
+  'admin.auth.googleSecretRemoving': 'The secret will be removed on saving',
+  'admin.auth.googleSecretKeep': 'Keep the stored secret',
+  'admin.auth.googleSecretUnreadable':
+    'The stored Client Secret can no longer be read, usually because JWT_SECRET has changed. Signing in with Google is inactive until you enter it again.',
+  'admin.auth.googleIdMissing': 'Enter the Client ID to enable Google.',
+  'admin.auth.googleSecretMissing': 'Enter the Client Secret to enable Google.',
 
   // Approval queue on the user list
   'users.tabsAria': 'Filter users by approval status',

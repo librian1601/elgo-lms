@@ -61,6 +61,7 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/auth/refresh", echo)
 	limited.Post("/api/v1/auth/register", echo)
 	limited.Post("/api/v1/auth/resend-verification", echo)
+	limited.Get("/api/v1/auth/oauth/google/start", echo)
 	limited.Get("/api/v1/courses/{courseId}/enrolments/candidates", echo)
 	limited.Get("/api/v1/cohorts/{id}/candidates", echo)
 	limited.Post("/api/v1/forums/{id}/threads", echo)
@@ -172,6 +173,28 @@ func TestRateLimitEnrol(t *testing.T) {
 	}
 	if _, ok := counter.counts[ratelimit.KeyPrefix+"enrol:"+enrolKey(userID, courseID)]; !ok {
 		t.Errorf("counted keys = %v, want the user and course", counter.counts)
+	}
+}
+
+func TestRateLimitOAuthStart(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(1, 0)
+	handler := limitedRouter(limits, uuid.New())
+	start := func(address string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/auth/oauth/google/start", http.NoBody)
+		req.RemoteAddr = address
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	for i := range oauthStartsPerLogin {
+		if rec := start("198.51.100.7:4000"); rec.Code != http.StatusOK {
+			t.Fatalf("attempt %d = %d", i+1, rec.Code)
+		}
+	}
+	assertRateLimited(t, start("198.51.100.7:4001"))
+	if rec := start("203.0.113.9:4000"); rec.Code != http.StatusOK {
+		t.Errorf("another address = %d", rec.Code)
 	}
 }
 
