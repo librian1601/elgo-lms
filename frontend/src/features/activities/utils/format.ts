@@ -53,6 +53,10 @@ export function activityKindLabel(
         return 'Choice'
       case 'attendance':
         return 'Attendance'
+      case 'feedback':
+        return 'Feedback'
+      case 'glossary':
+        return 'Glossary'
     }
   }
   switch (activity.kind) {
@@ -76,6 +80,10 @@ export function activityKindLabel(
       return 'Pilihan'
     case 'attendance':
       return 'Presensi'
+    case 'feedback':
+      return 'Umpan balik'
+    case 'glossary':
+      return 'Glosarium'
   }
 }
 
@@ -160,6 +168,30 @@ export function takeAttendanceSessionRoute(
   sessionId: string,
 ): string {
   return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/attendance/sessions/${encodeURIComponent(sessionId)}/take`
+}
+
+export function newFeedbackQuestionRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/questions/new`
+}
+
+export function editFeedbackQuestionRoute(
+  courseId: string,
+  activityId: string,
+  questionId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/questions/${encodeURIComponent(questionId)}/edit`
+}
+
+export function newGlossaryEntryRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/entries/new`
+}
+
+export function editGlossaryEntryRoute(
+  courseId: string,
+  activityId: string,
+  entryId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/entries/${encodeURIComponent(entryId)}/edit`
 }
 
 const NUMBER_FORMATTERS = new Map<string, Intl.NumberFormat>()

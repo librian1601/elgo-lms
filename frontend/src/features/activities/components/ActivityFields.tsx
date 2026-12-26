@@ -26,6 +26,8 @@ import {
 } from '../utils/folderFiles.ts'
 import { formatBytes, getSubmissionTypeLabel } from '../utils/format.ts'
 import { ChoiceFields } from './ChoiceFields.tsx'
+import { FeedbackFields } from './FeedbackFields.tsx'
+import { GlossaryFields } from './GlossaryFields.tsx'
 import { MultiFileDropzone } from './MultiFileDropzone.tsx'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -207,6 +209,12 @@ export function ActivityFields({
       {draft.type === 'choice' && (
         <ChoiceFields draft={draft} onChange={onChange} errors={errors} />
       )}
+
+      {draft.type === 'feedback' && (
+        <FeedbackFields draft={draft} onChange={onChange} errors={errors} editing={editing} />
+      )}
+
+      {draft.type === 'glossary' && <GlossaryFields draft={draft} onChange={onChange} />}
 
       <Checkbox
         label={t('activity.field.visible')}

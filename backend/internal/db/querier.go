@@ -16,6 +16,8 @@ type Querier interface {
 	// Idempotent: users already in the group are left as they are.
 	AddCourseGroupMembers(ctx context.Context, arg AddCourseGroupMembersParams) (int64, error)
 	AddCourseTag(ctx context.Context, arg AddCourseTagParams) error
+	// Affects no row when the participant has responded before.
+	AddFeedbackRespondent(ctx context.Context, arg AddFeedbackRespondentParams) (int64, error)
 	AddUserInterest(ctx context.Context, arg AddUserInterestParams) error
 	// Writes what the grader decided, for many answers of one attempt at once. A
 	// NULL in is_correct (an unanswered essay) is passed as the text 'null'.
@@ -60,8 +62,14 @@ type Querier interface {
 	CountDeletedSections(ctx context.Context, searchPattern string) (int64, error)
 	CountDeletedUsers(ctx context.Context, searchPattern string) (int64, error)
 	CountEnrollments(ctx context.Context, arg CountEnrollmentsParams) (int64, error)
+	CountFeedbackAnswers(ctx context.Context, activityID uuid.UUID) ([]CountFeedbackAnswersRow, error)
+	CountFeedbackOptionAnswers(ctx context.Context, activityID uuid.UUID) ([]CountFeedbackOptionAnswersRow, error)
+	CountFeedbackRatings(ctx context.Context, activityID uuid.UUID) ([]CountFeedbackRatingsRow, error)
+	CountFeedbackSubmissions(ctx context.Context, activityID uuid.UUID) (int64, error)
 	CountForumPosts(ctx context.Context, threadID uuid.UUID) (int64, error)
 	CountForumThreads(ctx context.Context, arg CountForumThreadsParams) (int64, error)
+	CountGlossaryEntries(ctx context.Context, arg CountGlossaryEntriesParams) (int64, error)
+	CountGlossaryEntriesByStatus(ctx context.Context, arg CountGlossaryEntriesByStatusParams) (CountGlossaryEntriesByStatusRow, error)
 	CountMyCourses(ctx context.Context, arg CountMyCoursesParams) (int64, error)
 	// Students who hold a seat against max_students. Call it under LockCourse.
 	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
@@ -112,6 +120,11 @@ type Querier interface {
 	CreateCourseMedia(ctx context.Context, arg CreateCourseMediaParams) (CreateCourseMediaRow, error)
 	CreateEmailVerificationToken(ctx context.Context, arg CreateEmailVerificationTokenParams) error
 	CreateEnrollment(ctx context.Context, arg CreateEnrollmentParams) (CreateEnrollmentRow, error)
+	CreateFeedbackAnswer(ctx context.Context, arg CreateFeedbackAnswerParams) error
+	// Appends the question. The caller holds the lock of the settings.
+	CreateFeedbackQuestion(ctx context.Context, arg CreateFeedbackQuestionParams) (FeedbackQuestion, error)
+	CreateFeedbackSettings(ctx context.Context, arg CreateFeedbackSettingsParams) (FeedbackSetting, error)
+	CreateFeedbackSubmission(ctx context.Context, arg CreateFeedbackSubmissionParams) error
 	// ---- Folder Files ----
 	CreateFolderFile(ctx context.Context, arg CreateFolderFileParams) (CreateFolderFileRow, error)
 	CreateForumPost(ctx context.Context, arg CreateForumPostParams) (CreateForumPostRow, error)
@@ -123,6 +136,8 @@ type Querier interface {
 	// group_id is a group of the forum's course, which the service checked
 	// through the course module.
 	CreateForumThread(ctx context.Context, arg CreateForumThreadParams) (CreateForumThreadRow, error)
+	CreateGlossaryEntry(ctx context.Context, arg CreateGlossaryEntryParams) (GlossaryEntry, error)
+	CreateGlossarySettings(ctx context.Context, arg CreateGlossarySettingsParams) (GlossarySetting, error)
 	CreateGradeCategory(ctx context.Context, arg CreateGradeCategoryParams) (CreateGradeCategoryRow, error)
 	// A nil position appends the item.
 	CreateManualGradeItem(ctx context.Context, arg CreateManualGradeItemParams) (CreateManualGradeItemRow, error)
@@ -163,7 +178,9 @@ type Querier interface {
 	DeleteCourseMedia(ctx context.Context, id uuid.UUID) (string, error)
 	DeleteCourseTags(ctx context.Context, courseID uuid.UUID) error
 	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
+	DeleteFeedbackQuestion(ctx context.Context, arg DeleteFeedbackQuestionParams) (int64, error)
 	DeleteFolderFile(ctx context.Context, arg DeleteFolderFileParams) (DeleteFolderFileRow, error)
+	DeleteGlossaryEntry(ctx context.Context, arg DeleteGlossaryEntryParams) (int64, error)
 	// Its items stay, without a category.
 	DeleteGradeCategory(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteGradeItem(ctx context.Context, id uuid.UUID) (int64, error)
@@ -196,6 +213,7 @@ type Querier interface {
 	EnsureInterestTag(ctx context.Context, arg EnsureInterestTagParams) (uuid.UUID, error)
 	// Atomically extends the deadline of an active in-progress attempt.
 	ExtendAttemptDeadline(ctx context.Context, arg ExtendAttemptDeadlineParams) (ExtendAttemptDeadlineRow, error)
+	FeedbackQuestionHasAnswers(ctx context.Context, questionID uuid.UUID) (bool, error)
 	FindSourceGradeItem(ctx context.Context, arg FindSourceGradeItemParams) (FindSourceGradeItemRow, error)
 	GetActivity(ctx context.Context, id uuid.UUID) (GetActivityRow, error)
 	GetActivityChoice(ctx context.Context, activityID uuid.UUID) (ActivityChoice, error)
@@ -231,10 +249,14 @@ type Querier interface {
 	GetDeletedSectionCourseID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetEnrollment(ctx context.Context, arg GetEnrollmentParams) (GetEnrollmentRow, error)
 	GetEnrollmentByUser(ctx context.Context, arg GetEnrollmentByUserParams) (GetEnrollmentByUserRow, error)
+	GetFeedbackQuestion(ctx context.Context, arg GetFeedbackQuestionParams) (FeedbackQuestion, error)
+	GetFeedbackSettings(ctx context.Context, activityID uuid.UUID) (FeedbackSetting, error)
 	GetFolderFile(ctx context.Context, arg GetFolderFileParams) (GetFolderFileRow, error)
 	GetForumPost(ctx context.Context, id uuid.UUID) (GetForumPostRow, error)
 	GetForumSettings(ctx context.Context, activityID uuid.UUID) (GetForumSettingsRow, error)
 	GetForumThread(ctx context.Context, id uuid.UUID) (GetForumThreadRow, error)
+	GetGlossaryEntry(ctx context.Context, arg GetGlossaryEntryParams) (GlossaryEntry, error)
+	GetGlossarySettings(ctx context.Context, activityID uuid.UUID) (GlossarySetting, error)
 	GetGradeCategory(ctx context.Context, id uuid.UUID) (GetGradeCategoryRow, error)
 	GetGradeItem(ctx context.Context, id uuid.UUID) (GetGradeItemRow, error)
 	// 0 when nothing has been graded.
@@ -295,6 +317,7 @@ type Querier interface {
 	GetUserByLogin(ctx context.Context, login string) (GetUserByLoginRow, error)
 	GetUserPreferredLanguage(ctx context.Context, userID uuid.UUID) (string, error)
 	GetUserProfile(ctx context.Context, userID uuid.UUID) (GetUserProfileRow, error)
+	GlossaryConceptTaken(ctx context.Context, arg GlossaryConceptTakenParams) (bool, error)
 	GradeAttempt(ctx context.Context, arg GradeAttemptParams) (GradeAttemptRow, error)
 	GradeResponse(ctx context.Context, arg GradeResponseParams) (GradeResponseRow, error)
 	GradeSubmission(ctx context.Context, arg GradeSubmissionParams) (GradeSubmissionRow, error)
@@ -302,6 +325,7 @@ type Querier interface {
 	GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams) (int64, error)
 	// Asked by modules/course before it deletes a section.
 	HasActiveSectionActivities(ctx context.Context, sectionID uuid.UUID) (bool, error)
+	HasFeedbackRespondent(ctx context.Context, arg HasFeedbackRespondentParams) (bool, error)
 	HealthCheck(ctx context.Context) (int32, error)
 	InsertActivityPrerequisite(ctx context.Context, arg InsertActivityPrerequisiteParams) error
 	// Gives every unanswered question of a closed attempt a row to grade.
@@ -328,6 +352,9 @@ type Querier interface {
 	// activities included: both keep them from being purged (ON DELETE RESTRICT).
 	ListActivityAuthors(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error)
 	ListActivityPrerequisites(ctx context.Context, activityID uuid.UUID) ([]uuid.UUID, error)
+	ListAllFeedbackAnswers(ctx context.Context, activityID uuid.UUID) ([]FeedbackAnswer, error)
+	// Oldest first, and anonymous submissions in the order of their random ids.
+	ListAllFeedbackSubmissions(ctx context.Context, activityID uuid.UUID) ([]FeedbackSubmission, error)
 	// Proctoring ------------------------------------------------------------------
 	// Lists every real attempt of a quiz for the live proctoring snapshot, active
 	// first. Previews never reach proctoring.
@@ -436,11 +463,23 @@ type Querier interface {
 	// Lower-cased usernames held by accounts that are not deleted: a deleted
 	// account frees its username (uq_users_username_active).
 	ListExistingUsernames(ctx context.Context, usernames []string) ([]string, error)
+	ListFeedbackAnswersOf(ctx context.Context, submissionIds []uuid.UUID) ([]FeedbackAnswer, error)
+	ListFeedbackQuestions(ctx context.Context, activityID uuid.UUID) ([]FeedbackQuestion, error)
+	// Newest first. Anonymous submissions come in the order of their random ids,
+	// which says nothing about who sent them when.
+	ListFeedbackSubmissions(ctx context.Context, arg ListFeedbackSubmissionsParams) ([]FeedbackSubmission, error)
+	// The latest texts of every question, at most per_question of each. The ids of
+	// anonymous answers are random, so there the order says nothing.
+	ListFeedbackTextAnswers(ctx context.Context, arg ListFeedbackTextAnswersParams) ([]ListFeedbackTextAnswersRow, error)
 	ListFolderFiles(ctx context.Context, activityID uuid.UUID) ([]ListFolderFilesRow, error)
 	// Deleted posts that still have live replies stay in the list, so that the
 	// replies keep their place; the service blanks them.
 	ListForumPosts(ctx context.Context, arg ListForumPostsParams) ([]ListForumPostsRow, error)
 	ListForumThreads(ctx context.Context, arg ListForumThreadsParams) ([]ListForumThreadsRow, error)
+	// viewer_id limits pending entries to those of one author; null shows them all.
+	// pattern is an escaped ILIKE pattern. letter is A to Z, or # for every concept
+	// that starts with something else.
+	ListGlossaryEntries(ctx context.Context, arg ListGlossaryEntriesParams) ([]GlossaryEntry, error)
 	// Queries owned by modules/gradebook: grade_categories, grade_items,
 	// grade_entries and grade_entry_sources. Courses, enrolments and users are
 	// asked for through the module's interfaces, never joined here.
@@ -604,7 +643,13 @@ type Querier interface {
 	LockDeletedCourse(ctx context.Context, id uuid.UUID) (LockDeletedCourseRow, error)
 	LockDeletedSection(ctx context.Context, id uuid.UUID) (LockDeletedSectionRow, error)
 	LockDeletedUser(ctx context.Context, id uuid.UUID) (LockDeletedUserRow, error)
+	// Changes to the settings and the questions wait for one another and for the
+	// submissions under way.
+	LockFeedbackSettings(ctx context.Context, activityID uuid.UUID) (FeedbackSetting, error)
 	LockForumThread(ctx context.Context, id uuid.UUID) (LockForumThreadRow, error)
+	// Entries are written one at a time, so that two of them cannot take the same
+	// concept at once.
+	LockGlossarySettings(ctx context.Context, activityID uuid.UUID) (GlossarySetting, error)
 	// Entries ---------------------------------------------------------------------
 	// Serializes the source records of one user for one item, including the first,
 	// when there is no row to lock yet.
@@ -705,6 +750,7 @@ type Querier interface {
 	// One statement, so the new order appears atomically.
 	ReorderActivities(ctx context.Context, arg ReorderActivitiesParams) (int64, error)
 	ReorderBookChapters(ctx context.Context, arg ReorderBookChaptersParams) (int64, error)
+	ReorderFeedbackQuestions(ctx context.Context, arg ReorderFeedbackQuestionsParams) (int64, error)
 	ReorderFolderFiles(ctx context.Context, arg ReorderFolderFilesParams) (int64, error)
 	// Numbers the sub-tests of a quiz 0, 1, 2 and so on, in the order of ids.
 	ReorderQuizSections(ctx context.Context, arg ReorderQuizSectionsParams) error
@@ -755,6 +801,8 @@ type Querier interface {
 	SetGradeEntryOverride(ctx context.Context, arg SetGradeEntryOverrideParams) (SetGradeEntryOverrideRow, error)
 	SetQuizMaxScore(ctx context.Context, arg SetQuizMaxScoreParams) (SetQuizMaxScoreRow, error)
 	SetUserApproval(ctx context.Context, arg SetUserApprovalParams) (SetUserApprovalRow, error)
+	// Submissions run side by side, but not while the form changes.
+	ShareFeedbackSettings(ctx context.Context, activityID uuid.UUID) (FeedbackSetting, error)
 	// For modules/activity, in the transaction that adds an activity: waits for a
 	// change of the course in progress, which holds LockCourse, and keeps the next
 	// one waiting until commit. Read the section in a later statement, whose
@@ -796,9 +844,13 @@ type Querier interface {
 	UpdateCourse(ctx context.Context, arg UpdateCourseParams) (UpdateCourseRow, error)
 	UpdateCourseGroup(ctx context.Context, arg UpdateCourseGroupParams) (UpdateCourseGroupRow, error)
 	UpdateEnrollment(ctx context.Context, arg UpdateEnrollmentParams) (UpdateEnrollmentRow, error)
+	UpdateFeedbackQuestion(ctx context.Context, arg UpdateFeedbackQuestionParams) (FeedbackQuestion, error)
+	UpdateFeedbackSettings(ctx context.Context, arg UpdateFeedbackSettingsParams) (FeedbackSetting, error)
 	UpdateForumPost(ctx context.Context, arg UpdateForumPostParams) (UpdateForumPostRow, error)
 	UpdateForumSettings(ctx context.Context, arg UpdateForumSettingsParams) (UpdateForumSettingsRow, error)
 	UpdateForumThread(ctx context.Context, arg UpdateForumThreadParams) (UpdateForumThreadRow, error)
+	UpdateGlossaryEntry(ctx context.Context, arg UpdateGlossaryEntryParams) (GlossaryEntry, error)
+	UpdateGlossarySettings(ctx context.Context, arg UpdateGlossarySettingsParams) (GlossarySetting, error)
 	UpdateGradeCategory(ctx context.Context, arg UpdateGradeCategoryParams) (UpdateGradeCategoryRow, error)
 	UpdateGradeItem(ctx context.Context, arg UpdateGradeItemParams) (UpdateGradeItemRow, error)
 	UpdateLanguagePackMeta(ctx context.Context, arg UpdateLanguagePackMetaParams) (UpdateLanguagePackMetaRow, error)

@@ -46,6 +46,10 @@
   --color-activity-choice-fg: #8B2F42;
   --color-activity-attendance-bg: #E7F3EC;
   --color-activity-attendance-fg: #1F5C3B;
+  --color-activity-feedback-bg: #EBEDF8;
+  --color-activity-feedback-fg: #3A4389;
+  --color-activity-glossary-bg: #F1F2E0;
+  --color-activity-glossary-fg: #555A14;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -117,6 +121,10 @@
   --color-activity-choice-fg: #8B2F42;
   --color-activity-attendance-bg: #E7F3EC;
   --color-activity-attendance-fg: #1F5C3B;
+  --color-activity-feedback-bg: #EBEDF8;
+  --color-activity-feedback-fg: #3A4389;
+  --color-activity-glossary-bg: #F1F2E0;
+  --color-activity-glossary-fg: #555A14;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -182,6 +190,10 @@
   --color-activity-choice-fg: #E8A6B4;
   --color-activity-attendance-bg: #1A2B22;
   --color-activity-attendance-fg: #8ED4AE;
+  --color-activity-feedback-bg: #1F2135;
+  --color-activity-feedback-fg: #B3BBF0;
+  --color-activity-glossary-bg: #282A18;
+  --color-activity-glossary-fg: #D2D68A;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.24);
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 4px 14px -4px rgb(0 0 0 / 0.36);

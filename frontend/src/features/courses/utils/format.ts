@@ -268,6 +268,10 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must list at most 100 domains': 'Maksimal 100 domain.',
   'must be at most 500 characters': 'Maksimal 500 karakter.',
   'must be approved, pending or rejected': 'Pilih status persetujuan dari daftar.',
+  // Feedback surveys
+  'must be after open_at': 'Waktu tutup harus lebih lambat daripada waktu buka.',
+  'contains an unknown or repeated option': 'Opsi ini sudah berubah. Pilih lagi.',
+  'does not match the kind of the question': 'Jenis pertanyaan ini sudah berubah. Jawab lagi.',
 }
 
 const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
@@ -397,6 +401,10 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must list at most 100 domains': 'At most 100 domains.',
   'must be at most 500 characters': 'At most 500 characters.',
   'must be approved, pending or rejected': 'Choose an approval status from the list.',
+  // Feedback surveys
+  'must be after open_at': 'Closing time must be later than opening time.',
+  'contains an unknown or repeated option': 'The options have changed. Select again.',
+  'does not match the kind of the question': 'The kind of question has changed. Answer again.',
 }
 
 function activeDocumentLocale(): SiteLocale {

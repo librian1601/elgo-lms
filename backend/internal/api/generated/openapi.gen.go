@@ -25,8 +25,10 @@ const (
 	ActivityKindAttendance ActivityKind = "attendance"
 	ActivityKindBook       ActivityKind = "book"
 	ActivityKindChoice     ActivityKind = "choice"
+	ActivityKindFeedback   ActivityKind = "feedback"
 	ActivityKindFolder     ActivityKind = "folder"
 	ActivityKindForum      ActivityKind = "forum"
+	ActivityKindGlossary   ActivityKind = "glossary"
 	ActivityKindPage       ActivityKind = "page"
 	ActivityKindQuiz       ActivityKind = "quiz"
 	ActivityKindResource   ActivityKind = "resource"
@@ -44,9 +46,13 @@ func (e ActivityKind) Valid() bool {
 		return true
 	case ActivityKindChoice:
 		return true
+	case ActivityKindFeedback:
+		return true
 	case ActivityKindFolder:
 		return true
 	case ActivityKindForum:
+		return true
+	case ActivityKindGlossary:
 		return true
 	case ActivityKindPage:
 		return true
@@ -691,6 +697,36 @@ func (e ExamMode) Valid() bool {
 	}
 }
 
+// Defines values for FeedbackQuestionKind.
+const (
+	FeedbackQuestionKindLabel        FeedbackQuestionKind = "label"
+	FeedbackQuestionKindLongText     FeedbackQuestionKind = "long_text"
+	FeedbackQuestionKindMultiChoice  FeedbackQuestionKind = "multi_choice"
+	FeedbackQuestionKindRating       FeedbackQuestionKind = "rating"
+	FeedbackQuestionKindShortText    FeedbackQuestionKind = "short_text"
+	FeedbackQuestionKindSingleChoice FeedbackQuestionKind = "single_choice"
+)
+
+// Valid indicates whether the value is a known member of the FeedbackQuestionKind enum.
+func (e FeedbackQuestionKind) Valid() bool {
+	switch e {
+	case FeedbackQuestionKindLabel:
+		return true
+	case FeedbackQuestionKindLongText:
+		return true
+	case FeedbackQuestionKindMultiChoice:
+		return true
+	case FeedbackQuestionKindRating:
+		return true
+	case FeedbackQuestionKindShortText:
+		return true
+	case FeedbackQuestionKindSingleChoice:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ForumType.
 const (
 	ForumTypeAnnouncements ForumType = "announcements"
@@ -703,6 +739,24 @@ func (e ForumType) Valid() bool {
 	case ForumTypeAnnouncements:
 		return true
 	case ForumTypeGeneral:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GlossaryEntryStatus.
+const (
+	GlossaryEntryStatusApproved GlossaryEntryStatus = "approved"
+	GlossaryEntryStatusPending  GlossaryEntryStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the GlossaryEntryStatus enum.
+func (e GlossaryEntryStatus) Valid() bool {
+	switch e {
+	case GlossaryEntryStatusApproved:
+		return true
+	case GlossaryEntryStatusPending:
 		return true
 	default:
 		return false
@@ -2832,6 +2886,18 @@ type CreateEnrollmentRequest struct {
 	UserId   openapi_types.UUID `json:"user_id"`
 }
 
+// CreateFeedbackRequest defines model for CreateFeedbackRequest.
+type CreateFeedbackRequest struct {
+	AllowMultiple         *bool                        `json:"allow_multiple,omitempty"`
+	Anonymous             *bool                        `json:"anonymous,omitempty"`
+	CloseAt               nullable.Nullable[time.Time] `json:"close_at,omitempty"`
+	IsVisible             *bool                        `json:"is_visible,omitempty"`
+	OpenAt                nullable.Nullable[time.Time] `json:"open_at,omitempty"`
+	ShowSummaryToStudents *bool                        `json:"show_summary_to_students,omitempty"`
+	Summary               *string                      `json:"summary,omitempty"`
+	Title                 string                       `json:"title"`
+}
+
 // CreateFileActivityRequest defines model for CreateFileActivityRequest.
 type CreateFileActivityRequest struct {
 	File      openapi_types.File `json:"file"`
@@ -2866,6 +2932,16 @@ type CreateForumThreadRequest struct {
 	// GroupId Scopes the discussion to a group of the course (400 if it is not one). Staff may pick any group, or none for every participant. Participants may pick only their own groups (403 otherwise); while the course's `group_mode` is `separate` or `visible` they must post into one of them, which is chosen for them when they have only one (403 with code `group_membership_required` when they have none).
 	GroupId *openapi_types.UUID `json:"group_id,omitempty"`
 	Title   string              `json:"title"`
+}
+
+// CreateGlossaryRequest defines model for CreateGlossaryRequest.
+type CreateGlossaryRequest struct {
+	AllowDuplicateConcepts *bool   `json:"allow_duplicate_concepts,omitempty"`
+	AllowStudentEntries    *bool   `json:"allow_student_entries,omitempty"`
+	IsVisible              *bool   `json:"is_visible,omitempty"`
+	RequireApproval        *bool   `json:"require_approval,omitempty"`
+	Summary                *string `json:"summary,omitempty"`
+	Title                  string  `json:"title"`
 }
 
 // CreateGradeCategoryRequest defines model for CreateGradeCategoryRequest.
@@ -3144,6 +3220,169 @@ type EnrollmentStatus string
 // ExamMode The exam page type of a quiz. `standard` keeps the usual navigation back to the quiz and course. `strict` hides that navigation and asks the browser to stay in fullscreen while an attempt is in progress; previews are exempt. Defaults to `standard`.
 type ExamMode string
 
+// Feedback defines model for Feedback.
+type Feedback struct {
+	Activity       Activity                     `json:"activity"`
+	AllowMultiple  bool                         `json:"allow_multiple"`
+	Anonymous      bool                         `json:"anonymous"`
+	CanManage      bool                         `json:"can_manage"`
+	CanRespond     bool                         `json:"can_respond"`
+	CanViewSummary bool                         `json:"can_view_summary"`
+	CloseAt        nullable.Nullable[time.Time] `json:"close_at"`
+	HasResponded   bool                         `json:"has_responded"`
+	IsOpen         bool                         `json:"is_open"`
+	OpenAt         nullable.Nullable[time.Time] `json:"open_at"`
+	Questions      []FeedbackQuestion           `json:"questions"`
+
+	// ResponseCount Only for `activity:manage`.
+	ResponseCount         *int `json:"response_count,omitempty"`
+	ShowSummaryToStudents bool `json:"show_summary_to_students"`
+}
+
+// FeedbackAnswer defines model for FeedbackAnswer.
+type FeedbackAnswer struct {
+	OptionIds  *[]openapi_types.UUID `json:"option_ids,omitempty"`
+	QuestionId openapi_types.UUID    `json:"question_id"`
+	Rating     *int                  `json:"rating,omitempty"`
+	Text       *string               `json:"text,omitempty"`
+}
+
+// FeedbackAnswerInput Exactly one of `option_ids` (one id for `single_choice`), `rating` and `text`, by the kind of the question. Questions left open are omitted.
+type FeedbackAnswerInput struct {
+	OptionIds  *[]openapi_types.UUID `json:"option_ids,omitempty"`
+	QuestionId openapi_types.UUID    `json:"question_id"`
+	Rating     *int                  `json:"rating,omitempty"`
+	Text       *string               `json:"text,omitempty"`
+}
+
+// FeedbackOption defines model for FeedbackOption.
+type FeedbackOption struct {
+	Id    openapi_types.UUID `json:"id"`
+	Label string             `json:"label"`
+}
+
+// FeedbackOptionCount defines model for FeedbackOptionCount.
+type FeedbackOptionCount struct {
+	Count    int                `json:"count"`
+	Label    string             `json:"label"`
+	OptionId openapi_types.UUID `json:"option_id"`
+}
+
+// FeedbackOptionInput defines model for FeedbackOptionInput.
+type FeedbackOptionInput struct {
+	// Id Of an option the question has already; omitted for a new one.
+	Id    *openapi_types.UUID `json:"id,omitempty"`
+	Label string              `json:"label"`
+}
+
+// FeedbackQuestion defines model for FeedbackQuestion.
+type FeedbackQuestion struct {
+	CreatedAt time.Time            `json:"created_at"`
+	Id        openapi_types.UUID   `json:"id"`
+	Kind      FeedbackQuestionKind `json:"kind"`
+
+	// Options Empty for every kind but `single_choice` and `multi_choice`.
+	Options  []FeedbackOption `json:"options"`
+	Position int              `json:"position"`
+
+	// Prompt Plain text.
+	Prompt string `json:"prompt"`
+
+	// RatingMax Highest score of a `rating`, which starts at 1.
+	RatingMax *int      `json:"rating_max,omitempty"`
+	Required  bool      `json:"required"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// FeedbackQuestionInput defines model for FeedbackQuestionInput.
+type FeedbackQuestionInput struct {
+	Kind FeedbackQuestionKind `json:"kind"`
+
+	// Options 2 to 50 for `single_choice` and `multi_choice`, none for the other kinds.
+	Options *[]FeedbackOptionInput `json:"options,omitempty"`
+	Prompt  string                 `json:"prompt"`
+
+	// RatingMax Only for `rating`, where it is 5 when omitted.
+	RatingMax *int `json:"rating_max,omitempty"`
+
+	// Required Ignored for a `label`, which asks nothing.
+	Required *bool `json:"required,omitempty"`
+}
+
+// FeedbackQuestionKind defines model for FeedbackQuestionKind.
+type FeedbackQuestionKind string
+
+// FeedbackQuestionList defines model for FeedbackQuestionList.
+type FeedbackQuestionList struct {
+	Items []FeedbackQuestion `json:"items"`
+}
+
+// FeedbackQuestionSummary defines model for FeedbackQuestionSummary.
+type FeedbackQuestionSummary struct {
+	AnswerCount int `json:"answer_count"`
+
+	// AverageRating For a `rating` with answers.
+	AverageRating *float64             `json:"average_rating,omitempty"`
+	Kind          FeedbackQuestionKind `json:"kind"`
+
+	// Options For `single_choice` and `multi_choice`, every option in order.
+	Options    *[]FeedbackOptionCount `json:"options,omitempty"`
+	Prompt     string                 `json:"prompt"`
+	QuestionId openapi_types.UUID     `json:"question_id"`
+
+	// Ratings For `rating`, every score from 1 up.
+	Ratings *[]FeedbackRatingCount `json:"ratings,omitempty"`
+
+	// Texts For `short_text` and `long_text`, at most 200 answers; `answer_count` counts them all.
+	Texts *[]string `json:"texts,omitempty"`
+}
+
+// FeedbackRatingCount defines model for FeedbackRatingCount.
+type FeedbackRatingCount struct {
+	Count  int `json:"count"`
+	Rating int `json:"rating"`
+}
+
+// FeedbackRespondent defines model for FeedbackRespondent.
+type FeedbackRespondent struct {
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+
+	// Email Absent when the user hides it from the caller.
+	Email    *string            `json:"email,omitempty"`
+	FullName string             `json:"full_name"`
+	UserId   openapi_types.UUID `json:"user_id"`
+}
+
+// FeedbackSubmission defines model for FeedbackSubmission.
+type FeedbackSubmission struct {
+	Answers []FeedbackAnswer   `json:"answers"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Respondent Always null in an anonymous survey.
+	Respondent nullable.Nullable[FeedbackRespondent] `json:"respondent"`
+
+	// SubmittedAt Always null in an anonymous survey.
+	SubmittedAt nullable.Nullable[time.Time] `json:"submitted_at"`
+}
+
+// FeedbackSubmissionPage defines model for FeedbackSubmissionPage.
+type FeedbackSubmissionPage struct {
+	Anonymous bool                 `json:"anonymous"`
+	Items     []FeedbackSubmission `json:"items"`
+	Limit     int                  `json:"limit"`
+	Offset    int                  `json:"offset"`
+	Total     int                  `json:"total"`
+}
+
+// FeedbackSummary defines model for FeedbackSummary.
+type FeedbackSummary struct {
+	Anonymous bool `json:"anonymous"`
+
+	// Questions Every question but the labels, in order.
+	Questions     []FeedbackQuestionSummary `json:"questions"`
+	ResponseCount int                       `json:"response_count"`
+}
+
 // FolderFile defines model for FolderFile.
 type FolderFile struct {
 	ActivityId        openapi_types.UUID `json:"activity_id"`
@@ -3249,6 +3488,70 @@ type ForumThreadList struct {
 
 // ForumType `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
 type ForumType string
+
+// Glossary defines model for Glossary.
+type Glossary struct {
+	Activity               Activity `json:"activity"`
+	AllowDuplicateConcepts bool     `json:"allow_duplicate_concepts"`
+	AllowStudentEntries    bool     `json:"allow_student_entries"`
+	CanAddEntry            bool     `json:"can_add_entry"`
+	CanManage              bool     `json:"can_manage"`
+
+	// EntryCount Number of approved entries.
+	EntryCount int `json:"entry_count"`
+
+	// PendingCount Entries waiting for approval that the caller can see.
+	PendingCount    int  `json:"pending_count"`
+	RequireApproval bool `json:"require_approval"`
+}
+
+// GlossaryAuthor defines model for GlossaryAuthor.
+type GlossaryAuthor struct {
+	AvatarUrl *string            `json:"avatar_url,omitempty"`
+	FullName  string             `json:"full_name"`
+	Id        openapi_types.UUID `json:"id"`
+}
+
+// GlossaryEntry defines model for GlossaryEntry.
+type GlossaryEntry struct {
+	ActivityId openapi_types.UUID `json:"activity_id"`
+	Aliases    []string           `json:"aliases"`
+	ApprovedAt *time.Time         `json:"approved_at,omitempty"`
+
+	// Author Absent when the account no longer exists.
+	Author     *GlossaryAuthor `json:"author,omitempty"`
+	CanApprove bool            `json:"can_approve"`
+
+	// CanEdit Whether the caller may change and delete the entry.
+	CanEdit   bool      `json:"can_edit"`
+	Concept   string    `json:"concept"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// DefinitionHtml Sanitized rich text.
+	DefinitionHtml string              `json:"definition_html"`
+	Id             openapi_types.UUID  `json:"id"`
+	Status         GlossaryEntryStatus `json:"status"`
+	UpdatedAt      time.Time           `json:"updated_at"`
+}
+
+// GlossaryEntryInput defines model for GlossaryEntryInput.
+type GlossaryEntryInput struct {
+	// Aliases Other names of the concept. Repeated ones are stored once.
+	Aliases        *[]string `json:"aliases,omitempty"`
+	Concept        string    `json:"concept"`
+	DefinitionHtml string    `json:"definition_html"`
+}
+
+// GlossaryEntryPage defines model for GlossaryEntryPage.
+type GlossaryEntryPage struct {
+	Items  []GlossaryEntry `json:"items"`
+	Limit  int             `json:"limit"`
+	Offset int             `json:"offset"`
+	Total  int             `json:"total"`
+}
+
+// GlossaryEntryStatus defines model for GlossaryEntryStatus.
+type GlossaryEntryStatus string
 
 // GradeCategory defines model for GradeCategory.
 type GradeCategory struct {
@@ -4196,6 +4499,11 @@ type ReorderBookChaptersRequest struct {
 	ChapterIds []openapi_types.UUID `json:"chapter_ids"`
 }
 
+// ReorderFeedbackQuestionsRequest defines model for ReorderFeedbackQuestionsRequest.
+type ReorderFeedbackQuestionsRequest struct {
+	QuestionIds []openapi_types.UUID `json:"question_ids"`
+}
+
 // ReorderFolderFilesRequest defines model for ReorderFolderFilesRequest.
 type ReorderFolderFilesRequest struct {
 	FileIds []openapi_types.UUID `json:"file_ids"`
@@ -4543,6 +4851,13 @@ type SubmitChoiceResponseRequest struct {
 	OptionIds []openapi_types.UUID `json:"option_ids"`
 }
 
+// SubmitFeedbackRequest defines model for SubmitFeedbackRequest.
+type SubmitFeedbackRequest struct {
+	// Anonymous Whether the form told the participant that the survey is anonymous.
+	Anonymous bool                  `json:"anonymous"`
+	Answers   []FeedbackAnswerInput `json:"answers"`
+}
+
 // SubmitReason Who ended the attempt: the student, the timer (`time_expired`, also when the student submits after the deadline) or an instructor.
 type SubmitReason string
 
@@ -4887,6 +5202,18 @@ type UpdateEnrollmentRequest struct {
 	Status   *EnrollmentStatus `json:"status,omitempty"`
 }
 
+// UpdateFeedbackRequest Omitted fields are left unchanged. `open_at` and `close_at` are cleared with null.
+type UpdateFeedbackRequest struct {
+	AllowMultiple         *bool                        `json:"allow_multiple,omitempty"`
+	Anonymous             *bool                        `json:"anonymous,omitempty"`
+	CloseAt               nullable.Nullable[time.Time] `json:"close_at,omitempty"`
+	IsVisible             *bool                        `json:"is_visible,omitempty"`
+	OpenAt                nullable.Nullable[time.Time] `json:"open_at,omitempty"`
+	ShowSummaryToStudents *bool                        `json:"show_summary_to_students,omitempty"`
+	Summary               *string                      `json:"summary,omitempty"`
+	Title                 *string                      `json:"title,omitempty"`
+}
+
 // UpdateForumPostRequest defines model for UpdateForumPostRequest.
 type UpdateForumPostRequest struct {
 	BodyHtml string `json:"body_html"`
@@ -4909,6 +5236,16 @@ type UpdateForumThreadRequest struct {
 	Locked   *bool   `json:"locked,omitempty"`
 	Pinned   *bool   `json:"pinned,omitempty"`
 	Title    *string `json:"title,omitempty"`
+}
+
+// UpdateGlossaryRequest Omitted fields are left unchanged.
+type UpdateGlossaryRequest struct {
+	AllowDuplicateConcepts *bool   `json:"allow_duplicate_concepts,omitempty"`
+	AllowStudentEntries    *bool   `json:"allow_student_entries,omitempty"`
+	IsVisible              *bool   `json:"is_visible,omitempty"`
+	RequireApproval        *bool   `json:"require_approval,omitempty"`
+	Summary                *string `json:"summary,omitempty"`
+	Title                  *string `json:"title,omitempty"`
 }
 
 // UpdateGradeCategoryRequest Omitted fields are left unchanged.
@@ -5629,6 +5966,12 @@ type ListEnrollmentsParams struct {
 	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
 }
 
+// ListFeedbackSubmissionsParams defines parameters for ListFeedbackSubmissions.
+type ListFeedbackSubmissionsParams struct {
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListForumPostsParams defines parameters for ListForumPosts.
 type ListForumPostsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -5642,6 +5985,18 @@ type ListForumThreadsParams struct {
 
 	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
 	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
+}
+
+// ListGlossaryEntriesParams defines parameters for ListGlossaryEntries.
+type ListGlossaryEntriesParams struct {
+	// Q Case-insensitive search in the concept, the aliases and the text of the definition.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Letter First letter of the concept, or `#` for those that start with anything but A to Z.
+	Letter *string              `form:"letter,omitempty" json:"letter,omitempty"`
+	Status *GlossaryEntryStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *PageLimit           `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset          `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
 // ListInterestsParams defines parameters for ListInterests.
@@ -5914,8 +6269,14 @@ type CreateAttendanceJSONRequestBody = CreateAttendanceRequest
 // CreateChoiceJSONRequestBody defines body for CreateChoice for application/json ContentType.
 type CreateChoiceJSONRequestBody = CreateChoiceRequest
 
+// CreateFeedbackJSONRequestBody defines body for CreateFeedback for application/json ContentType.
+type CreateFeedbackJSONRequestBody = CreateFeedbackRequest
+
 // CreateForumJSONRequestBody defines body for CreateForum for application/json ContentType.
 type CreateForumJSONRequestBody = CreateForumRequest
+
+// CreateGlossaryJSONRequestBody defines body for CreateGlossary for application/json ContentType.
+type CreateGlossaryJSONRequestBody = CreateGlossaryRequest
 
 // CreateQuizJSONRequestBody defines body for CreateQuiz for application/json ContentType.
 type CreateQuizJSONRequestBody = CreateQuizRequest
@@ -5941,6 +6302,21 @@ type ReorderSectionsJSONRequestBody = ReorderSectionsRequest
 // UpdateSectionJSONRequestBody defines body for UpdateSection for application/json ContentType.
 type UpdateSectionJSONRequestBody = UpdateSectionRequest
 
+// UpdateFeedbackJSONRequestBody defines body for UpdateFeedback for application/json ContentType.
+type UpdateFeedbackJSONRequestBody = UpdateFeedbackRequest
+
+// CreateFeedbackQuestionJSONRequestBody defines body for CreateFeedbackQuestion for application/json ContentType.
+type CreateFeedbackQuestionJSONRequestBody = FeedbackQuestionInput
+
+// ReorderFeedbackQuestionsJSONRequestBody defines body for ReorderFeedbackQuestions for application/json ContentType.
+type ReorderFeedbackQuestionsJSONRequestBody = ReorderFeedbackQuestionsRequest
+
+// UpdateFeedbackQuestionJSONRequestBody defines body for UpdateFeedbackQuestion for application/json ContentType.
+type UpdateFeedbackQuestionJSONRequestBody = FeedbackQuestionInput
+
+// SubmitFeedbackJSONRequestBody defines body for SubmitFeedback for application/json ContentType.
+type SubmitFeedbackJSONRequestBody = SubmitFeedbackRequest
+
 // UpdateForumPostJSONRequestBody defines body for UpdateForumPost for application/json ContentType.
 type UpdateForumPostJSONRequestBody = UpdateForumPostRequest
 
@@ -5955,6 +6331,15 @@ type UpdateForumJSONRequestBody = UpdateForumRequest
 
 // CreateForumThreadJSONRequestBody defines body for CreateForumThread for application/json ContentType.
 type CreateForumThreadJSONRequestBody = CreateForumThreadRequest
+
+// UpdateGlossaryJSONRequestBody defines body for UpdateGlossary for application/json ContentType.
+type UpdateGlossaryJSONRequestBody = UpdateGlossaryRequest
+
+// CreateGlossaryEntryJSONRequestBody defines body for CreateGlossaryEntry for application/json ContentType.
+type CreateGlossaryEntryJSONRequestBody = GlossaryEntryInput
+
+// UpdateGlossaryEntryJSONRequestBody defines body for UpdateGlossaryEntry for application/json ContentType.
+type UpdateGlossaryEntryJSONRequestBody = GlossaryEntryInput
 
 // UpdateGradeCategoryJSONRequestBody defines body for UpdateGradeCategory for application/json ContentType.
 type UpdateGradeCategoryJSONRequestBody = UpdateGradeCategoryRequest
@@ -6459,9 +6844,15 @@ type ServerInterface interface {
 	// CreateChoice Add a choice poll
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/choices)
 	CreateChoice(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateFeedback Add a feedback survey
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/feedback)
+	CreateFeedback(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
 	// CreateForum Add a forum
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/forums)
 	CreateForum(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateGlossary Add a glossary
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/glossaries)
+	CreateGlossary(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
@@ -6507,6 +6898,36 @@ type ServerInterface interface {
 	// UpdateSection Update a section
 	// (PATCH /api/v1/courses/{id}/sections/{sectionId})
 	UpdateSection(w http.ResponseWriter, r *http.Request, id CourseId, sectionId openapi_types.UUID)
+	// GetFeedback Get a feedback survey and its questions
+	// (GET /api/v1/feedback/{activityId})
+	GetFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// UpdateFeedback Update a feedback survey
+	// (PATCH /api/v1/feedback/{activityId})
+	UpdateFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ExportFeedbackCsv Export the responses as CSV
+	// (GET /api/v1/feedback/{activityId}/export)
+	ExportFeedbackCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// CreateFeedbackQuestion Add a question
+	// (POST /api/v1/feedback/{activityId}/questions)
+	CreateFeedbackQuestion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ReorderFeedbackQuestions Reorder the questions
+	// (PUT /api/v1/feedback/{activityId}/questions/reorder)
+	ReorderFeedbackQuestions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// DeleteFeedbackQuestion Delete a question
+	// (DELETE /api/v1/feedback/{activityId}/questions/{questionId})
+	DeleteFeedbackQuestion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, questionId openapi_types.UUID)
+	// UpdateFeedbackQuestion Replace a question
+	// (PUT /api/v1/feedback/{activityId}/questions/{questionId})
+	UpdateFeedbackQuestion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, questionId openapi_types.UUID)
+	// ListFeedbackSubmissions List the responses
+	// (GET /api/v1/feedback/{activityId}/submissions)
+	ListFeedbackSubmissions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListFeedbackSubmissionsParams)
+	// SubmitFeedback Send a response
+	// (POST /api/v1/feedback/{activityId}/submissions)
+	SubmitFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// GetFeedbackSummary Summarize the responses
+	// (GET /api/v1/feedback/{activityId}/summary)
+	GetFeedbackSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
 	// DeleteForumPost Delete a reply
 	// (DELETE /api/v1/forum-posts/{id})
 	DeleteForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -6543,6 +6964,33 @@ type ServerInterface interface {
 	// IssueForumTicket Get a ticket for the forum socket
 	// (POST /api/v1/forums/{id}/ws-ticket)
 	IssueForumTicket(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetGlossary Get a glossary
+	// (GET /api/v1/glossaries/{activityId})
+	GetGlossary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// UpdateGlossary Update a glossary
+	// (PATCH /api/v1/glossaries/{activityId})
+	UpdateGlossary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ListGlossaryEntries List and search entries
+	// (GET /api/v1/glossaries/{activityId}/entries)
+	ListGlossaryEntries(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListGlossaryEntriesParams)
+	// CreateGlossaryEntry Add an entry
+	// (POST /api/v1/glossaries/{activityId}/entries)
+	CreateGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// DeleteGlossaryEntry Delete an entry
+	// (DELETE /api/v1/glossaries/{activityId}/entries/{entryId})
+	DeleteGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID)
+	// GetGlossaryEntry Get an entry
+	// (GET /api/v1/glossaries/{activityId}/entries/{entryId})
+	GetGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID)
+	// UpdateGlossaryEntry Replace an entry
+	// (PUT /api/v1/glossaries/{activityId}/entries/{entryId})
+	UpdateGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID)
+	// ApproveGlossaryEntry Approve an entry
+	// (POST /api/v1/glossaries/{activityId}/entries/{entryId}/approve)
+	ApproveGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID)
+	// RejectGlossaryEntry Reject an entry
+	// (POST /api/v1/glossaries/{activityId}/entries/{entryId}/reject)
+	RejectGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID)
 	// DeleteGradeCategory Remove a grade category
 	// (DELETE /api/v1/grade-categories/{id})
 	DeleteGradeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -7568,9 +8016,21 @@ func (_ Unimplemented) CreateChoice(w http.ResponseWriter, r *http.Request, cour
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateFeedback Add a feedback survey
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/feedback)
+func (_ Unimplemented) CreateFeedback(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CreateForum Add a forum
 // (POST /api/v1/courses/{courseId}/sections/{sectionId}/forums)
 func (_ Unimplemented) CreateForum(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateGlossary Add a glossary
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/glossaries)
+func (_ Unimplemented) CreateGlossary(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7664,6 +8124,66 @@ func (_ Unimplemented) UpdateSection(w http.ResponseWriter, r *http.Request, id 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetFeedback Get a feedback survey and its questions
+// (GET /api/v1/feedback/{activityId})
+func (_ Unimplemented) GetFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateFeedback Update a feedback survey
+// (PATCH /api/v1/feedback/{activityId})
+func (_ Unimplemented) UpdateFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportFeedbackCsv Export the responses as CSV
+// (GET /api/v1/feedback/{activityId}/export)
+func (_ Unimplemented) ExportFeedbackCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateFeedbackQuestion Add a question
+// (POST /api/v1/feedback/{activityId}/questions)
+func (_ Unimplemented) CreateFeedbackQuestion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReorderFeedbackQuestions Reorder the questions
+// (PUT /api/v1/feedback/{activityId}/questions/reorder)
+func (_ Unimplemented) ReorderFeedbackQuestions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteFeedbackQuestion Delete a question
+// (DELETE /api/v1/feedback/{activityId}/questions/{questionId})
+func (_ Unimplemented) DeleteFeedbackQuestion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, questionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateFeedbackQuestion Replace a question
+// (PUT /api/v1/feedback/{activityId}/questions/{questionId})
+func (_ Unimplemented) UpdateFeedbackQuestion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, questionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListFeedbackSubmissions List the responses
+// (GET /api/v1/feedback/{activityId}/submissions)
+func (_ Unimplemented) ListFeedbackSubmissions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListFeedbackSubmissionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitFeedback Send a response
+// (POST /api/v1/feedback/{activityId}/submissions)
+func (_ Unimplemented) SubmitFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetFeedbackSummary Summarize the responses
+// (GET /api/v1/feedback/{activityId}/summary)
+func (_ Unimplemented) GetFeedbackSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteForumPost Delete a reply
 // (DELETE /api/v1/forum-posts/{id})
 func (_ Unimplemented) DeleteForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -7733,6 +8253,60 @@ func (_ Unimplemented) CreateForumThread(w http.ResponseWriter, r *http.Request,
 // IssueForumTicket Get a ticket for the forum socket
 // (POST /api/v1/forums/{id}/ws-ticket)
 func (_ Unimplemented) IssueForumTicket(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetGlossary Get a glossary
+// (GET /api/v1/glossaries/{activityId})
+func (_ Unimplemented) GetGlossary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateGlossary Update a glossary
+// (PATCH /api/v1/glossaries/{activityId})
+func (_ Unimplemented) UpdateGlossary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListGlossaryEntries List and search entries
+// (GET /api/v1/glossaries/{activityId}/entries)
+func (_ Unimplemented) ListGlossaryEntries(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListGlossaryEntriesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateGlossaryEntry Add an entry
+// (POST /api/v1/glossaries/{activityId}/entries)
+func (_ Unimplemented) CreateGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteGlossaryEntry Delete an entry
+// (DELETE /api/v1/glossaries/{activityId}/entries/{entryId})
+func (_ Unimplemented) DeleteGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetGlossaryEntry Get an entry
+// (GET /api/v1/glossaries/{activityId}/entries/{entryId})
+func (_ Unimplemented) GetGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateGlossaryEntry Replace an entry
+// (PUT /api/v1/glossaries/{activityId}/entries/{entryId})
+func (_ Unimplemented) UpdateGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveGlossaryEntry Approve an entry
+// (POST /api/v1/glossaries/{activityId}/entries/{entryId}/approve)
+func (_ Unimplemented) ApproveGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectGlossaryEntry Reject an entry
+// (POST /api/v1/glossaries/{activityId}/entries/{entryId}/reject)
+func (_ Unimplemented) RejectGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -12325,6 +12899,41 @@ func (siw *ServerInterfaceWrapper) CreateChoice(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// CreateFeedback operation middleware
+func (siw *ServerInterfaceWrapper) CreateFeedback(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateFeedback(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateForum operation middleware
 func (siw *ServerInterfaceWrapper) CreateForum(w http.ResponseWriter, r *http.Request) {
 
@@ -12351,6 +12960,41 @@ func (siw *ServerInterfaceWrapper) CreateForum(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateForum(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateGlossary operation middleware
+func (siw *ServerInterfaceWrapper) CreateGlossary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateGlossary(w, r, courseId, sectionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12837,6 +13481,313 @@ func (siw *ServerInterfaceWrapper) UpdateSection(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetFeedback operation middleware
+func (siw *ServerInterfaceWrapper) GetFeedback(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFeedback(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFeedback operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFeedback(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFeedback(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportFeedbackCsv operation middleware
+func (siw *ServerInterfaceWrapper) ExportFeedbackCsv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportFeedbackCsv(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateFeedbackQuestion operation middleware
+func (siw *ServerInterfaceWrapper) CreateFeedbackQuestion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateFeedbackQuestion(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReorderFeedbackQuestions operation middleware
+func (siw *ServerInterfaceWrapper) ReorderFeedbackQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReorderFeedbackQuestions(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteFeedbackQuestion operation middleware
+func (siw *ServerInterfaceWrapper) DeleteFeedbackQuestion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "questionId" -------------
+	var questionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "questionId", chi.URLParam(r, "questionId"), &questionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "questionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteFeedbackQuestion(w, r, activityId, questionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateFeedbackQuestion operation middleware
+func (siw *ServerInterfaceWrapper) UpdateFeedbackQuestion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "questionId" -------------
+	var questionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "questionId", chi.URLParam(r, "questionId"), &questionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "questionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateFeedbackQuestion(w, r, activityId, questionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFeedbackSubmissions operation middleware
+func (siw *ServerInterfaceWrapper) ListFeedbackSubmissions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFeedbackSubmissionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFeedbackSubmissions(w, r, activityId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitFeedback operation middleware
+func (siw *ServerInterfaceWrapper) SubmitFeedback(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitFeedback(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFeedbackSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetFeedbackSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFeedbackSummary(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteForumPost operation middleware
 func (siw *ServerInterfaceWrapper) DeleteForumPost(w http.ResponseWriter, r *http.Request) {
 
@@ -13211,6 +14162,353 @@ func (siw *ServerInterfaceWrapper) IssueForumTicket(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.IssueForumTicket(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGlossary operation middleware
+func (siw *ServerInterfaceWrapper) GetGlossary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGlossary(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateGlossary operation middleware
+func (siw *ServerInterfaceWrapper) UpdateGlossary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateGlossary(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGlossaryEntries operation middleware
+func (siw *ServerInterfaceWrapper) ListGlossaryEntries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGlossaryEntriesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "letter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "letter", r.URL.Query(), &params.Letter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "letter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "letter", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGlossaryEntries(w, r, activityId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateGlossaryEntry operation middleware
+func (siw *ServerInterfaceWrapper) CreateGlossaryEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateGlossaryEntry(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteGlossaryEntry operation middleware
+func (siw *ServerInterfaceWrapper) DeleteGlossaryEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteGlossaryEntry(w, r, activityId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGlossaryEntry operation middleware
+func (siw *ServerInterfaceWrapper) GetGlossaryEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGlossaryEntry(w, r, activityId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateGlossaryEntry operation middleware
+func (siw *ServerInterfaceWrapper) UpdateGlossaryEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateGlossaryEntry(w, r, activityId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveGlossaryEntry operation middleware
+func (siw *ServerInterfaceWrapper) ApproveGlossaryEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveGlossaryEntry(w, r, activityId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectGlossaryEntry operation middleware
+func (siw *ServerInterfaceWrapper) RejectGlossaryEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectGlossaryEntry(w, r, activityId, entryId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15967,6 +17265,69 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/attendance/{activityId}/export", wrapper.ExportAttendanceCsv)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/feedback", wrapper.CreateFeedback)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/feedback/{activityId}", wrapper.GetFeedback)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/feedback/{activityId}", wrapper.UpdateFeedback)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/feedback/{activityId}/questions", wrapper.CreateFeedbackQuestion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/feedback/{activityId}/questions/reorder", wrapper.ReorderFeedbackQuestions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/feedback/{activityId}/questions/{questionId}", wrapper.DeleteFeedbackQuestion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/feedback/{activityId}/questions/{questionId}", wrapper.UpdateFeedbackQuestion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/feedback/{activityId}/submissions", wrapper.ListFeedbackSubmissions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/feedback/{activityId}/submissions", wrapper.SubmitFeedback)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/feedback/{activityId}/summary", wrapper.GetFeedbackSummary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/feedback/{activityId}/export", wrapper.ExportFeedbackCsv)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/glossaries", wrapper.CreateGlossary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/glossaries/{activityId}", wrapper.GetGlossary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/glossaries/{activityId}", wrapper.UpdateGlossary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/glossaries/{activityId}/entries", wrapper.ListGlossaryEntries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/glossaries/{activityId}/entries", wrapper.CreateGlossaryEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/glossaries/{activityId}/entries/{entryId}", wrapper.DeleteGlossaryEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/glossaries/{activityId}/entries/{entryId}", wrapper.GetGlossaryEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/glossaries/{activityId}/entries/{entryId}", wrapper.UpdateGlossaryEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/glossaries/{activityId}/entries/{entryId}/approve", wrapper.ApproveGlossaryEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/glossaries/{activityId}/entries/{entryId}/reject", wrapper.RejectGlossaryEntry)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/portal/announcements", wrapper.ListPortalAnnouncements)
@@ -29904,6 +31265,111 @@ func (response CreateChoicedefaultApplicationProblemPlusJSONResponse) VisitCreat
 	return err
 }
 
+type CreateFeedbackRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *CreateFeedbackJSONRequestBody
+}
+
+type CreateFeedbackResponseObject interface {
+	VisitCreateFeedbackResponse(w http.ResponseWriter) error
+}
+
+type CreateFeedback201JSONResponse Feedback
+
+func (response CreateFeedback201JSONResponse) VisitCreateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedback400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFeedback400ApplicationProblemPlusJSONResponse) VisitCreateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedback401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFeedback401ApplicationProblemPlusJSONResponse) VisitCreateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedback403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFeedback403ApplicationProblemPlusJSONResponse) VisitCreateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedback404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFeedback404ApplicationProblemPlusJSONResponse) VisitCreateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedbackdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateFeedbackdefaultApplicationProblemPlusJSONResponse) VisitCreateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateForumRequestObject struct {
 	CourseId  openapi_types.UUID `json:"courseId"`
 	SectionId openapi_types.UUID `json:"sectionId"`
@@ -29998,6 +31464,111 @@ type CreateForumdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateForumdefaultApplicationProblemPlusJSONResponse) VisitCreateForumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossaryRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *CreateGlossaryJSONRequestBody
+}
+
+type CreateGlossaryResponseObject interface {
+	VisitCreateGlossaryResponse(w http.ResponseWriter) error
+}
+
+type CreateGlossary201JSONResponse Glossary
+
+func (response CreateGlossary201JSONResponse) VisitCreateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossary400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossary400ApplicationProblemPlusJSONResponse) VisitCreateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossary401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossary401ApplicationProblemPlusJSONResponse) VisitCreateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossary403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossary403ApplicationProblemPlusJSONResponse) VisitCreateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossary404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossary404ApplicationProblemPlusJSONResponse) VisitCreateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateGlossarydefaultApplicationProblemPlusJSONResponse) VisitCreateGlossaryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -31639,6 +33210,1173 @@ func (response UpdateSectiondefaultApplicationProblemPlusJSONResponse) VisitUpda
 	return err
 }
 
+type GetFeedbackRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetFeedbackResponseObject interface {
+	VisitGetFeedbackResponse(w http.ResponseWriter) error
+}
+
+type GetFeedback200JSONResponse Feedback
+
+func (response GetFeedback200JSONResponse) VisitGetFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedback400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetFeedback400ApplicationProblemPlusJSONResponse) VisitGetFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedback401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetFeedback401ApplicationProblemPlusJSONResponse) VisitGetFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedback403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetFeedback403ApplicationProblemPlusJSONResponse) VisitGetFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedback404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetFeedback404ApplicationProblemPlusJSONResponse) VisitGetFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedbackdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetFeedbackdefaultApplicationProblemPlusJSONResponse) VisitGetFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedbackRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *UpdateFeedbackJSONRequestBody
+}
+
+type UpdateFeedbackResponseObject interface {
+	VisitUpdateFeedbackResponse(w http.ResponseWriter) error
+}
+
+type UpdateFeedback200JSONResponse Feedback
+
+func (response UpdateFeedback200JSONResponse) VisitUpdateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedback400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedback400ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedback401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedback401ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedback403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedback403ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedback404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedback404ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedback409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedback409ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedbackdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateFeedbackdefaultApplicationProblemPlusJSONResponse) VisitUpdateFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportFeedbackCsvRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type ExportFeedbackCsvResponseObject interface {
+	VisitExportFeedbackCsvResponse(w http.ResponseWriter) error
+}
+
+type ExportFeedbackCsv200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+}
+
+type ExportFeedbackCsv200TextcsvCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportFeedbackCsv200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportFeedbackCsv200TextcsvCharsetUtf8Response) VisitExportFeedbackCsvResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportFeedbackCsv400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportFeedbackCsv400ApplicationProblemPlusJSONResponse) VisitExportFeedbackCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportFeedbackCsv401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportFeedbackCsv401ApplicationProblemPlusJSONResponse) VisitExportFeedbackCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportFeedbackCsv403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportFeedbackCsv403ApplicationProblemPlusJSONResponse) VisitExportFeedbackCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportFeedbackCsv404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportFeedbackCsv404ApplicationProblemPlusJSONResponse) VisitExportFeedbackCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportFeedbackCsvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ExportFeedbackCsvdefaultApplicationProblemPlusJSONResponse) VisitExportFeedbackCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedbackQuestionRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *CreateFeedbackQuestionJSONRequestBody
+}
+
+type CreateFeedbackQuestionResponseObject interface {
+	VisitCreateFeedbackQuestionResponse(w http.ResponseWriter) error
+}
+
+type CreateFeedbackQuestion201JSONResponse FeedbackQuestion
+
+func (response CreateFeedbackQuestion201JSONResponse) VisitCreateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedbackQuestion400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFeedbackQuestion400ApplicationProblemPlusJSONResponse) VisitCreateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedbackQuestion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFeedbackQuestion401ApplicationProblemPlusJSONResponse) VisitCreateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedbackQuestion403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFeedbackQuestion403ApplicationProblemPlusJSONResponse) VisitCreateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedbackQuestion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFeedbackQuestion404ApplicationProblemPlusJSONResponse) VisitCreateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedbackQuestion409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateFeedbackQuestion409ApplicationProblemPlusJSONResponse) VisitCreateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateFeedbackQuestiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateFeedbackQuestiondefaultApplicationProblemPlusJSONResponse) VisitCreateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderFeedbackQuestionsRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *ReorderFeedbackQuestionsJSONRequestBody
+}
+
+type ReorderFeedbackQuestionsResponseObject interface {
+	VisitReorderFeedbackQuestionsResponse(w http.ResponseWriter) error
+}
+
+type ReorderFeedbackQuestions200JSONResponse FeedbackQuestionList
+
+func (response ReorderFeedbackQuestions200JSONResponse) VisitReorderFeedbackQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderFeedbackQuestions400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderFeedbackQuestions400ApplicationProblemPlusJSONResponse) VisitReorderFeedbackQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderFeedbackQuestions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderFeedbackQuestions401ApplicationProblemPlusJSONResponse) VisitReorderFeedbackQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderFeedbackQuestions403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderFeedbackQuestions403ApplicationProblemPlusJSONResponse) VisitReorderFeedbackQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderFeedbackQuestions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderFeedbackQuestions404ApplicationProblemPlusJSONResponse) VisitReorderFeedbackQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderFeedbackQuestionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ReorderFeedbackQuestionsdefaultApplicationProblemPlusJSONResponse) VisitReorderFeedbackQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteFeedbackQuestionRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	QuestionId openapi_types.UUID `json:"questionId"`
+}
+
+type DeleteFeedbackQuestionResponseObject interface {
+	VisitDeleteFeedbackQuestionResponse(w http.ResponseWriter) error
+}
+
+type DeleteFeedbackQuestion204Response struct {
+}
+
+func (response DeleteFeedbackQuestion204Response) VisitDeleteFeedbackQuestionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteFeedbackQuestion400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteFeedbackQuestion400ApplicationProblemPlusJSONResponse) VisitDeleteFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteFeedbackQuestion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteFeedbackQuestion401ApplicationProblemPlusJSONResponse) VisitDeleteFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteFeedbackQuestion403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteFeedbackQuestion403ApplicationProblemPlusJSONResponse) VisitDeleteFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteFeedbackQuestion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteFeedbackQuestion404ApplicationProblemPlusJSONResponse) VisitDeleteFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteFeedbackQuestion409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteFeedbackQuestion409ApplicationProblemPlusJSONResponse) VisitDeleteFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteFeedbackQuestiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteFeedbackQuestiondefaultApplicationProblemPlusJSONResponse) VisitDeleteFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedbackQuestionRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	QuestionId openapi_types.UUID `json:"questionId"`
+	Body       *UpdateFeedbackQuestionJSONRequestBody
+}
+
+type UpdateFeedbackQuestionResponseObject interface {
+	VisitUpdateFeedbackQuestionResponse(w http.ResponseWriter) error
+}
+
+type UpdateFeedbackQuestion200JSONResponse FeedbackQuestion
+
+func (response UpdateFeedbackQuestion200JSONResponse) VisitUpdateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedbackQuestion400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedbackQuestion400ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedbackQuestion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedbackQuestion401ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedbackQuestion403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedbackQuestion403ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedbackQuestion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedbackQuestion404ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedbackQuestion409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateFeedbackQuestion409ApplicationProblemPlusJSONResponse) VisitUpdateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateFeedbackQuestiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateFeedbackQuestiondefaultApplicationProblemPlusJSONResponse) VisitUpdateFeedbackQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFeedbackSubmissionsRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Params     ListFeedbackSubmissionsParams
+}
+
+type ListFeedbackSubmissionsResponseObject interface {
+	VisitListFeedbackSubmissionsResponse(w http.ResponseWriter) error
+}
+
+type ListFeedbackSubmissions200JSONResponse FeedbackSubmissionPage
+
+func (response ListFeedbackSubmissions200JSONResponse) VisitListFeedbackSubmissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFeedbackSubmissions400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListFeedbackSubmissions400ApplicationProblemPlusJSONResponse) VisitListFeedbackSubmissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFeedbackSubmissions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListFeedbackSubmissions401ApplicationProblemPlusJSONResponse) VisitListFeedbackSubmissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFeedbackSubmissions403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListFeedbackSubmissions403ApplicationProblemPlusJSONResponse) VisitListFeedbackSubmissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFeedbackSubmissions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListFeedbackSubmissions404ApplicationProblemPlusJSONResponse) VisitListFeedbackSubmissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFeedbackSubmissionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListFeedbackSubmissionsdefaultApplicationProblemPlusJSONResponse) VisitListFeedbackSubmissionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitFeedbackRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *SubmitFeedbackJSONRequestBody
+}
+
+type SubmitFeedbackResponseObject interface {
+	VisitSubmitFeedbackResponse(w http.ResponseWriter) error
+}
+
+type SubmitFeedback201JSONResponse Feedback
+
+func (response SubmitFeedback201JSONResponse) VisitSubmitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitFeedback400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitFeedback400ApplicationProblemPlusJSONResponse) VisitSubmitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitFeedback401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitFeedback401ApplicationProblemPlusJSONResponse) VisitSubmitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitFeedback403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitFeedback403ApplicationProblemPlusJSONResponse) VisitSubmitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitFeedback404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitFeedback404ApplicationProblemPlusJSONResponse) VisitSubmitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitFeedback409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitFeedback409ApplicationProblemPlusJSONResponse) VisitSubmitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitFeedback429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitFeedback429ApplicationProblemPlusJSONResponse) VisitSubmitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitFeedbackdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SubmitFeedbackdefaultApplicationProblemPlusJSONResponse) VisitSubmitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedbackSummaryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetFeedbackSummaryResponseObject interface {
+	VisitGetFeedbackSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetFeedbackSummary200JSONResponse FeedbackSummary
+
+func (response GetFeedbackSummary200JSONResponse) VisitGetFeedbackSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedbackSummary400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetFeedbackSummary400ApplicationProblemPlusJSONResponse) VisitGetFeedbackSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedbackSummary401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetFeedbackSummary401ApplicationProblemPlusJSONResponse) VisitGetFeedbackSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedbackSummary403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetFeedbackSummary403ApplicationProblemPlusJSONResponse) VisitGetFeedbackSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedbackSummary404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetFeedbackSummary404ApplicationProblemPlusJSONResponse) VisitGetFeedbackSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFeedbackSummarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetFeedbackSummarydefaultApplicationProblemPlusJSONResponse) VisitGetFeedbackSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteForumPostRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -32909,6 +35647,1019 @@ type IssueForumTicketdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response IssueForumTicketdefaultApplicationProblemPlusJSONResponse) VisitIssueForumTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossaryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetGlossaryResponseObject interface {
+	VisitGetGlossaryResponse(w http.ResponseWriter) error
+}
+
+type GetGlossary200JSONResponse Glossary
+
+func (response GetGlossary200JSONResponse) VisitGetGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossary400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetGlossary400ApplicationProblemPlusJSONResponse) VisitGetGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossary401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetGlossary401ApplicationProblemPlusJSONResponse) VisitGetGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossary403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetGlossary403ApplicationProblemPlusJSONResponse) VisitGetGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossary404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetGlossary404ApplicationProblemPlusJSONResponse) VisitGetGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetGlossarydefaultApplicationProblemPlusJSONResponse) VisitGetGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossaryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *UpdateGlossaryJSONRequestBody
+}
+
+type UpdateGlossaryResponseObject interface {
+	VisitUpdateGlossaryResponse(w http.ResponseWriter) error
+}
+
+type UpdateGlossary200JSONResponse Glossary
+
+func (response UpdateGlossary200JSONResponse) VisitUpdateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossary400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGlossary400ApplicationProblemPlusJSONResponse) VisitUpdateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossary401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGlossary401ApplicationProblemPlusJSONResponse) VisitUpdateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossary403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGlossary403ApplicationProblemPlusJSONResponse) VisitUpdateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossary404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGlossary404ApplicationProblemPlusJSONResponse) VisitUpdateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateGlossarydefaultApplicationProblemPlusJSONResponse) VisitUpdateGlossaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGlossaryEntriesRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Params     ListGlossaryEntriesParams
+}
+
+type ListGlossaryEntriesResponseObject interface {
+	VisitListGlossaryEntriesResponse(w http.ResponseWriter) error
+}
+
+type ListGlossaryEntries200JSONResponse GlossaryEntryPage
+
+func (response ListGlossaryEntries200JSONResponse) VisitListGlossaryEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGlossaryEntries400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListGlossaryEntries400ApplicationProblemPlusJSONResponse) VisitListGlossaryEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGlossaryEntries401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListGlossaryEntries401ApplicationProblemPlusJSONResponse) VisitListGlossaryEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGlossaryEntries403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListGlossaryEntries403ApplicationProblemPlusJSONResponse) VisitListGlossaryEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGlossaryEntries404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListGlossaryEntries404ApplicationProblemPlusJSONResponse) VisitListGlossaryEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGlossaryEntriesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListGlossaryEntriesdefaultApplicationProblemPlusJSONResponse) VisitListGlossaryEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossaryEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *CreateGlossaryEntryJSONRequestBody
+}
+
+type CreateGlossaryEntryResponseObject interface {
+	VisitCreateGlossaryEntryResponse(w http.ResponseWriter) error
+}
+
+type CreateGlossaryEntry201JSONResponse GlossaryEntry
+
+func (response CreateGlossaryEntry201JSONResponse) VisitCreateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossaryEntry400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossaryEntry400ApplicationProblemPlusJSONResponse) VisitCreateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossaryEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossaryEntry401ApplicationProblemPlusJSONResponse) VisitCreateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossaryEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossaryEntry403ApplicationProblemPlusJSONResponse) VisitCreateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossaryEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossaryEntry404ApplicationProblemPlusJSONResponse) VisitCreateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossaryEntry409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossaryEntry409ApplicationProblemPlusJSONResponse) VisitCreateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossaryEntry429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGlossaryEntry429ApplicationProblemPlusJSONResponse) VisitCreateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGlossaryEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateGlossaryEntrydefaultApplicationProblemPlusJSONResponse) VisitCreateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGlossaryEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	EntryId    openapi_types.UUID `json:"entryId"`
+}
+
+type DeleteGlossaryEntryResponseObject interface {
+	VisitDeleteGlossaryEntryResponse(w http.ResponseWriter) error
+}
+
+type DeleteGlossaryEntry204Response struct {
+}
+
+func (response DeleteGlossaryEntry204Response) VisitDeleteGlossaryEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteGlossaryEntry400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGlossaryEntry400ApplicationProblemPlusJSONResponse) VisitDeleteGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGlossaryEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGlossaryEntry401ApplicationProblemPlusJSONResponse) VisitDeleteGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGlossaryEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGlossaryEntry403ApplicationProblemPlusJSONResponse) VisitDeleteGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGlossaryEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGlossaryEntry404ApplicationProblemPlusJSONResponse) VisitDeleteGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGlossaryEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteGlossaryEntrydefaultApplicationProblemPlusJSONResponse) VisitDeleteGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossaryEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	EntryId    openapi_types.UUID `json:"entryId"`
+}
+
+type GetGlossaryEntryResponseObject interface {
+	VisitGetGlossaryEntryResponse(w http.ResponseWriter) error
+}
+
+type GetGlossaryEntry200JSONResponse GlossaryEntry
+
+func (response GetGlossaryEntry200JSONResponse) VisitGetGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossaryEntry400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetGlossaryEntry400ApplicationProblemPlusJSONResponse) VisitGetGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossaryEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetGlossaryEntry401ApplicationProblemPlusJSONResponse) VisitGetGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossaryEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetGlossaryEntry403ApplicationProblemPlusJSONResponse) VisitGetGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossaryEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetGlossaryEntry404ApplicationProblemPlusJSONResponse) VisitGetGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGlossaryEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetGlossaryEntrydefaultApplicationProblemPlusJSONResponse) VisitGetGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossaryEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	EntryId    openapi_types.UUID `json:"entryId"`
+	Body       *UpdateGlossaryEntryJSONRequestBody
+}
+
+type UpdateGlossaryEntryResponseObject interface {
+	VisitUpdateGlossaryEntryResponse(w http.ResponseWriter) error
+}
+
+type UpdateGlossaryEntry200JSONResponse GlossaryEntry
+
+func (response UpdateGlossaryEntry200JSONResponse) VisitUpdateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossaryEntry400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGlossaryEntry400ApplicationProblemPlusJSONResponse) VisitUpdateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossaryEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGlossaryEntry401ApplicationProblemPlusJSONResponse) VisitUpdateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossaryEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGlossaryEntry403ApplicationProblemPlusJSONResponse) VisitUpdateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossaryEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGlossaryEntry404ApplicationProblemPlusJSONResponse) VisitUpdateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossaryEntry409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGlossaryEntry409ApplicationProblemPlusJSONResponse) VisitUpdateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGlossaryEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateGlossaryEntrydefaultApplicationProblemPlusJSONResponse) VisitUpdateGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveGlossaryEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	EntryId    openapi_types.UUID `json:"entryId"`
+}
+
+type ApproveGlossaryEntryResponseObject interface {
+	VisitApproveGlossaryEntryResponse(w http.ResponseWriter) error
+}
+
+type ApproveGlossaryEntry200JSONResponse GlossaryEntry
+
+func (response ApproveGlossaryEntry200JSONResponse) VisitApproveGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveGlossaryEntry400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveGlossaryEntry400ApplicationProblemPlusJSONResponse) VisitApproveGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveGlossaryEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveGlossaryEntry401ApplicationProblemPlusJSONResponse) VisitApproveGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveGlossaryEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveGlossaryEntry403ApplicationProblemPlusJSONResponse) VisitApproveGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveGlossaryEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveGlossaryEntry404ApplicationProblemPlusJSONResponse) VisitApproveGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveGlossaryEntry409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveGlossaryEntry409ApplicationProblemPlusJSONResponse) VisitApproveGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveGlossaryEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ApproveGlossaryEntrydefaultApplicationProblemPlusJSONResponse) VisitApproveGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectGlossaryEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	EntryId    openapi_types.UUID `json:"entryId"`
+}
+
+type RejectGlossaryEntryResponseObject interface {
+	VisitRejectGlossaryEntryResponse(w http.ResponseWriter) error
+}
+
+type RejectGlossaryEntry204Response struct {
+}
+
+func (response RejectGlossaryEntry204Response) VisitRejectGlossaryEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RejectGlossaryEntry400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RejectGlossaryEntry400ApplicationProblemPlusJSONResponse) VisitRejectGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectGlossaryEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RejectGlossaryEntry401ApplicationProblemPlusJSONResponse) VisitRejectGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectGlossaryEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RejectGlossaryEntry403ApplicationProblemPlusJSONResponse) VisitRejectGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectGlossaryEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RejectGlossaryEntry404ApplicationProblemPlusJSONResponse) VisitRejectGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectGlossaryEntry409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RejectGlossaryEntry409ApplicationProblemPlusJSONResponse) VisitRejectGlossaryEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectGlossaryEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RejectGlossaryEntrydefaultApplicationProblemPlusJSONResponse) VisitRejectGlossaryEntryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -40406,9 +44157,15 @@ type StrictServerInterface interface {
 	// CreateChoice Add a choice poll
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/choices)
 	CreateChoice(ctx context.Context, request CreateChoiceRequestObject) (CreateChoiceResponseObject, error)
+	// CreateFeedback Add a feedback survey
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/feedback)
+	CreateFeedback(ctx context.Context, request CreateFeedbackRequestObject) (CreateFeedbackResponseObject, error)
 	// CreateForum Add a forum
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/forums)
 	CreateForum(ctx context.Context, request CreateForumRequestObject) (CreateForumResponseObject, error)
+	// CreateGlossary Add a glossary
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/glossaries)
+	CreateGlossary(ctx context.Context, request CreateGlossaryRequestObject) (CreateGlossaryResponseObject, error)
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(ctx context.Context, request CreateQuizRequestObject) (CreateQuizResponseObject, error)
@@ -40454,6 +44211,36 @@ type StrictServerInterface interface {
 	// UpdateSection Update a section
 	// (PATCH /api/v1/courses/{id}/sections/{sectionId})
 	UpdateSection(ctx context.Context, request UpdateSectionRequestObject) (UpdateSectionResponseObject, error)
+	// GetFeedback Get a feedback survey and its questions
+	// (GET /api/v1/feedback/{activityId})
+	GetFeedback(ctx context.Context, request GetFeedbackRequestObject) (GetFeedbackResponseObject, error)
+	// UpdateFeedback Update a feedback survey
+	// (PATCH /api/v1/feedback/{activityId})
+	UpdateFeedback(ctx context.Context, request UpdateFeedbackRequestObject) (UpdateFeedbackResponseObject, error)
+	// ExportFeedbackCsv Export the responses as CSV
+	// (GET /api/v1/feedback/{activityId}/export)
+	ExportFeedbackCsv(ctx context.Context, request ExportFeedbackCsvRequestObject) (ExportFeedbackCsvResponseObject, error)
+	// CreateFeedbackQuestion Add a question
+	// (POST /api/v1/feedback/{activityId}/questions)
+	CreateFeedbackQuestion(ctx context.Context, request CreateFeedbackQuestionRequestObject) (CreateFeedbackQuestionResponseObject, error)
+	// ReorderFeedbackQuestions Reorder the questions
+	// (PUT /api/v1/feedback/{activityId}/questions/reorder)
+	ReorderFeedbackQuestions(ctx context.Context, request ReorderFeedbackQuestionsRequestObject) (ReorderFeedbackQuestionsResponseObject, error)
+	// DeleteFeedbackQuestion Delete a question
+	// (DELETE /api/v1/feedback/{activityId}/questions/{questionId})
+	DeleteFeedbackQuestion(ctx context.Context, request DeleteFeedbackQuestionRequestObject) (DeleteFeedbackQuestionResponseObject, error)
+	// UpdateFeedbackQuestion Replace a question
+	// (PUT /api/v1/feedback/{activityId}/questions/{questionId})
+	UpdateFeedbackQuestion(ctx context.Context, request UpdateFeedbackQuestionRequestObject) (UpdateFeedbackQuestionResponseObject, error)
+	// ListFeedbackSubmissions List the responses
+	// (GET /api/v1/feedback/{activityId}/submissions)
+	ListFeedbackSubmissions(ctx context.Context, request ListFeedbackSubmissionsRequestObject) (ListFeedbackSubmissionsResponseObject, error)
+	// SubmitFeedback Send a response
+	// (POST /api/v1/feedback/{activityId}/submissions)
+	SubmitFeedback(ctx context.Context, request SubmitFeedbackRequestObject) (SubmitFeedbackResponseObject, error)
+	// GetFeedbackSummary Summarize the responses
+	// (GET /api/v1/feedback/{activityId}/summary)
+	GetFeedbackSummary(ctx context.Context, request GetFeedbackSummaryRequestObject) (GetFeedbackSummaryResponseObject, error)
 	// DeleteForumPost Delete a reply
 	// (DELETE /api/v1/forum-posts/{id})
 	DeleteForumPost(ctx context.Context, request DeleteForumPostRequestObject) (DeleteForumPostResponseObject, error)
@@ -40490,6 +44277,33 @@ type StrictServerInterface interface {
 	// IssueForumTicket Get a ticket for the forum socket
 	// (POST /api/v1/forums/{id}/ws-ticket)
 	IssueForumTicket(ctx context.Context, request IssueForumTicketRequestObject) (IssueForumTicketResponseObject, error)
+	// GetGlossary Get a glossary
+	// (GET /api/v1/glossaries/{activityId})
+	GetGlossary(ctx context.Context, request GetGlossaryRequestObject) (GetGlossaryResponseObject, error)
+	// UpdateGlossary Update a glossary
+	// (PATCH /api/v1/glossaries/{activityId})
+	UpdateGlossary(ctx context.Context, request UpdateGlossaryRequestObject) (UpdateGlossaryResponseObject, error)
+	// ListGlossaryEntries List and search entries
+	// (GET /api/v1/glossaries/{activityId}/entries)
+	ListGlossaryEntries(ctx context.Context, request ListGlossaryEntriesRequestObject) (ListGlossaryEntriesResponseObject, error)
+	// CreateGlossaryEntry Add an entry
+	// (POST /api/v1/glossaries/{activityId}/entries)
+	CreateGlossaryEntry(ctx context.Context, request CreateGlossaryEntryRequestObject) (CreateGlossaryEntryResponseObject, error)
+	// DeleteGlossaryEntry Delete an entry
+	// (DELETE /api/v1/glossaries/{activityId}/entries/{entryId})
+	DeleteGlossaryEntry(ctx context.Context, request DeleteGlossaryEntryRequestObject) (DeleteGlossaryEntryResponseObject, error)
+	// GetGlossaryEntry Get an entry
+	// (GET /api/v1/glossaries/{activityId}/entries/{entryId})
+	GetGlossaryEntry(ctx context.Context, request GetGlossaryEntryRequestObject) (GetGlossaryEntryResponseObject, error)
+	// UpdateGlossaryEntry Replace an entry
+	// (PUT /api/v1/glossaries/{activityId}/entries/{entryId})
+	UpdateGlossaryEntry(ctx context.Context, request UpdateGlossaryEntryRequestObject) (UpdateGlossaryEntryResponseObject, error)
+	// ApproveGlossaryEntry Approve an entry
+	// (POST /api/v1/glossaries/{activityId}/entries/{entryId}/approve)
+	ApproveGlossaryEntry(ctx context.Context, request ApproveGlossaryEntryRequestObject) (ApproveGlossaryEntryResponseObject, error)
+	// RejectGlossaryEntry Reject an entry
+	// (POST /api/v1/glossaries/{activityId}/entries/{entryId}/reject)
+	RejectGlossaryEntry(ctx context.Context, request RejectGlossaryEntryRequestObject) (RejectGlossaryEntryResponseObject, error)
 	// DeleteGradeCategory Remove a grade category
 	// (DELETE /api/v1/grade-categories/{id})
 	DeleteGradeCategory(ctx context.Context, request DeleteGradeCategoryRequestObject) (DeleteGradeCategoryResponseObject, error)
@@ -44694,6 +48508,40 @@ func (sh *strictHandler) CreateChoice(w http.ResponseWriter, r *http.Request, co
 	}
 }
 
+// CreateFeedback operation middleware
+func (sh *strictHandler) CreateFeedback(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateFeedbackRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	var body CreateFeedbackJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateFeedback(ctx, request.(CreateFeedbackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateFeedback")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateFeedbackResponseObject); ok {
+		if err := validResponse.VisitCreateFeedbackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateForum operation middleware
 func (sh *strictHandler) CreateForum(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
 	var request CreateForumRequestObject
@@ -44721,6 +48569,40 @@ func (sh *strictHandler) CreateForum(w http.ResponseWriter, r *http.Request, cou
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateForumResponseObject); ok {
 		if err := validResponse.VisitCreateForumResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateGlossary operation middleware
+func (sh *strictHandler) CreateGlossary(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateGlossaryRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	var body CreateGlossaryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateGlossary(ctx, request.(CreateGlossaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateGlossary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateGlossaryResponseObject); ok {
+		if err := validResponse.VisitCreateGlossaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -45183,6 +49065,304 @@ func (sh *strictHandler) UpdateSection(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
+// GetFeedback operation middleware
+func (sh *strictHandler) GetFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetFeedbackRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFeedback(ctx, request.(GetFeedbackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFeedback")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFeedbackResponseObject); ok {
+		if err := validResponse.VisitGetFeedbackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateFeedback operation middleware
+func (sh *strictHandler) UpdateFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request UpdateFeedbackRequestObject
+
+	request.ActivityId = activityId
+
+	var body UpdateFeedbackJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateFeedback(ctx, request.(UpdateFeedbackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateFeedback")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateFeedbackResponseObject); ok {
+		if err := validResponse.VisitUpdateFeedbackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportFeedbackCsv operation middleware
+func (sh *strictHandler) ExportFeedbackCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ExportFeedbackCsvRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportFeedbackCsv(ctx, request.(ExportFeedbackCsvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportFeedbackCsv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportFeedbackCsvResponseObject); ok {
+		if err := validResponse.VisitExportFeedbackCsvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateFeedbackQuestion operation middleware
+func (sh *strictHandler) CreateFeedbackQuestion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request CreateFeedbackQuestionRequestObject
+
+	request.ActivityId = activityId
+
+	var body CreateFeedbackQuestionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateFeedbackQuestion(ctx, request.(CreateFeedbackQuestionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateFeedbackQuestion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateFeedbackQuestionResponseObject); ok {
+		if err := validResponse.VisitCreateFeedbackQuestionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReorderFeedbackQuestions operation middleware
+func (sh *strictHandler) ReorderFeedbackQuestions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ReorderFeedbackQuestionsRequestObject
+
+	request.ActivityId = activityId
+
+	var body ReorderFeedbackQuestionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReorderFeedbackQuestions(ctx, request.(ReorderFeedbackQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReorderFeedbackQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReorderFeedbackQuestionsResponseObject); ok {
+		if err := validResponse.VisitReorderFeedbackQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteFeedbackQuestion operation middleware
+func (sh *strictHandler) DeleteFeedbackQuestion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, questionId openapi_types.UUID) {
+	var request DeleteFeedbackQuestionRequestObject
+
+	request.ActivityId = activityId
+	request.QuestionId = questionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteFeedbackQuestion(ctx, request.(DeleteFeedbackQuestionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteFeedbackQuestion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteFeedbackQuestionResponseObject); ok {
+		if err := validResponse.VisitDeleteFeedbackQuestionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateFeedbackQuestion operation middleware
+func (sh *strictHandler) UpdateFeedbackQuestion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, questionId openapi_types.UUID) {
+	var request UpdateFeedbackQuestionRequestObject
+
+	request.ActivityId = activityId
+	request.QuestionId = questionId
+
+	var body UpdateFeedbackQuestionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateFeedbackQuestion(ctx, request.(UpdateFeedbackQuestionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateFeedbackQuestion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateFeedbackQuestionResponseObject); ok {
+		if err := validResponse.VisitUpdateFeedbackQuestionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListFeedbackSubmissions operation middleware
+func (sh *strictHandler) ListFeedbackSubmissions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListFeedbackSubmissionsParams) {
+	var request ListFeedbackSubmissionsRequestObject
+
+	request.ActivityId = activityId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListFeedbackSubmissions(ctx, request.(ListFeedbackSubmissionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFeedbackSubmissions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFeedbackSubmissionsResponseObject); ok {
+		if err := validResponse.VisitListFeedbackSubmissionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitFeedback operation middleware
+func (sh *strictHandler) SubmitFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request SubmitFeedbackRequestObject
+
+	request.ActivityId = activityId
+
+	var body SubmitFeedbackJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitFeedback(ctx, request.(SubmitFeedbackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitFeedback")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitFeedbackResponseObject); ok {
+		if err := validResponse.VisitSubmitFeedbackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFeedbackSummary operation middleware
+func (sh *strictHandler) GetFeedbackSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetFeedbackSummaryRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFeedbackSummary(ctx, request.(GetFeedbackSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFeedbackSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFeedbackSummaryResponseObject); ok {
+		if err := validResponse.VisitGetFeedbackSummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteForumPost operation middleware
 func (sh *strictHandler) DeleteForumPost(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request DeleteForumPostRequestObject
@@ -45525,6 +49705,267 @@ func (sh *strictHandler) IssueForumTicket(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(IssueForumTicketResponseObject); ok {
 		if err := validResponse.VisitIssueForumTicketResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGlossary operation middleware
+func (sh *strictHandler) GetGlossary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetGlossaryRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGlossary(ctx, request.(GetGlossaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGlossary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGlossaryResponseObject); ok {
+		if err := validResponse.VisitGetGlossaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateGlossary operation middleware
+func (sh *strictHandler) UpdateGlossary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request UpdateGlossaryRequestObject
+
+	request.ActivityId = activityId
+
+	var body UpdateGlossaryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateGlossary(ctx, request.(UpdateGlossaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateGlossary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateGlossaryResponseObject); ok {
+		if err := validResponse.VisitUpdateGlossaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGlossaryEntries operation middleware
+func (sh *strictHandler) ListGlossaryEntries(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListGlossaryEntriesParams) {
+	var request ListGlossaryEntriesRequestObject
+
+	request.ActivityId = activityId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGlossaryEntries(ctx, request.(ListGlossaryEntriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGlossaryEntries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGlossaryEntriesResponseObject); ok {
+		if err := validResponse.VisitListGlossaryEntriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateGlossaryEntry operation middleware
+func (sh *strictHandler) CreateGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request CreateGlossaryEntryRequestObject
+
+	request.ActivityId = activityId
+
+	var body CreateGlossaryEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateGlossaryEntry(ctx, request.(CreateGlossaryEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateGlossaryEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateGlossaryEntryResponseObject); ok {
+		if err := validResponse.VisitCreateGlossaryEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteGlossaryEntry operation middleware
+func (sh *strictHandler) DeleteGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	var request DeleteGlossaryEntryRequestObject
+
+	request.ActivityId = activityId
+	request.EntryId = entryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteGlossaryEntry(ctx, request.(DeleteGlossaryEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteGlossaryEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteGlossaryEntryResponseObject); ok {
+		if err := validResponse.VisitDeleteGlossaryEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGlossaryEntry operation middleware
+func (sh *strictHandler) GetGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	var request GetGlossaryEntryRequestObject
+
+	request.ActivityId = activityId
+	request.EntryId = entryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGlossaryEntry(ctx, request.(GetGlossaryEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGlossaryEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGlossaryEntryResponseObject); ok {
+		if err := validResponse.VisitGetGlossaryEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateGlossaryEntry operation middleware
+func (sh *strictHandler) UpdateGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	var request UpdateGlossaryEntryRequestObject
+
+	request.ActivityId = activityId
+	request.EntryId = entryId
+
+	var body UpdateGlossaryEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateGlossaryEntry(ctx, request.(UpdateGlossaryEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateGlossaryEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateGlossaryEntryResponseObject); ok {
+		if err := validResponse.VisitUpdateGlossaryEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveGlossaryEntry operation middleware
+func (sh *strictHandler) ApproveGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	var request ApproveGlossaryEntryRequestObject
+
+	request.ActivityId = activityId
+	request.EntryId = entryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveGlossaryEntry(ctx, request.(ApproveGlossaryEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveGlossaryEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveGlossaryEntryResponseObject); ok {
+		if err := validResponse.VisitApproveGlossaryEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectGlossaryEntry operation middleware
+func (sh *strictHandler) RejectGlossaryEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	var request RejectGlossaryEntryRequestObject
+
+	request.ActivityId = activityId
+	request.EntryId = entryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectGlossaryEntry(ctx, request.(RejectGlossaryEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectGlossaryEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectGlossaryEntryResponseObject); ok {
+		if err := validResponse.VisitRejectGlossaryEntryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -25,7 +25,14 @@ export const EMPTY_COMPLETION_DRAFT: CompletionFormDraft = Object.freeze({
 
 /** Activity kinds that produce submissions or learner responses tracked by eventbus. */
 export function activitySupportsSubmit(kind: string): boolean {
-  return kind === 'assignment' || kind === 'quiz' || kind === 'choice' || kind === 'forum'
+  return (
+    kind === 'assignment' ||
+    kind === 'quiz' ||
+    kind === 'choice' ||
+    kind === 'forum' ||
+    kind === 'feedback' ||
+    kind === 'glossary'
+  )
 }
 
 /** Activity kinds that produce numeric grades tracked by eventbus. */

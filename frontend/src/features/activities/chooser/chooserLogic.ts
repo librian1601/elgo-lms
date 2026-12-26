@@ -15,6 +15,8 @@ export type ActivityModuleKey =
   | 'forum'
   | 'choice'
   | 'attendance'
+  | 'feedback'
+  | 'glossary'
 
 export type ActivityToneToken =
   | 'assignment'
@@ -27,6 +29,8 @@ export type ActivityToneToken =
   | 'forum'
   | 'choice'
   | 'attendance'
+  | 'feedback'
+  | 'glossary'
 
 export interface ModuleRegistryMeta {
   readonly type: ActivityModuleKey
@@ -65,8 +69,8 @@ export function buildModuleCreateRoute(
 }
 
 /**
- * Frontend Activity Registry metadata for all 11 active modules
- * (Core 5 + Wave 1A + Wave 1B: forum, choice, attendance).
+ * Frontend Activity Registry metadata for all 13 active modules
+ * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary).
  */
 export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, ModuleRegistryMeta>> = {
   assignment: {
@@ -183,6 +187,28 @@ export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, Module
     available: true,
     buildCreateRoute: (courseId, sectionId) =>
       buildModuleCreateRoute(courseId, sectionId, 'attendance'),
+  },
+  feedback: {
+    type: 'feedback',
+    tone: 'feedback',
+    nameKey: 'activity.module.feedback.name',
+    summaryKey: 'activity.module.feedback.description',
+    infoKey: 'activity.module.feedback.info',
+    tipsKey: 'activity.module.feedback.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'feedback'),
+  },
+  glossary: {
+    type: 'glossary',
+    tone: 'glossary',
+    nameKey: 'activity.module.glossary.name',
+    summaryKey: 'activity.module.glossary.description',
+    infoKey: 'activity.module.glossary.info',
+    tipsKey: 'activity.module.glossary.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'glossary'),
   },
 }
 

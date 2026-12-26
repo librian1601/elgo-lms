@@ -18,7 +18,9 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -156,6 +158,8 @@ type (
 	forumHandler      = forum.Handler
 	choiceHandler     = choice.Handler
 	attendanceHandler = attendance.Handler
+	feedbackHandler   = feedback.Handler
+	glossaryHandler   = glossary.Handler
 	completionHandler = completion.Handler
 	workerHandler     = worker.Handler
 	trashHandler      = trash.Handler
@@ -176,6 +180,8 @@ type Server struct {
 	*forumHandler
 	*choiceHandler
 	*attendanceHandler
+	*feedbackHandler
+	*glossaryHandler
 	*completionHandler
 	*workerHandler
 	*trashHandler
@@ -190,14 +196,16 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	courseModule *course.Handler, activityModule *activity.Handler, assignmentModule *assignment.Handler,
 	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
 	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
-	attendanceModule *attendance.Handler, completionModule *completion.Handler,
+	attendanceModule *attendance.Handler, feedbackModule *feedback.Handler,
+	glossaryModule *glossary.Handler, completionModule *completion.Handler,
 	workerModule *worker.Handler, trashModule *trash.Handler, downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
 		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
 		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
 		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
-		attendanceHandler: attendanceModule, completionHandler: completionModule,
+		attendanceHandler: attendanceModule, feedbackHandler: feedbackModule,
+		glossaryHandler: glossaryModule, completionHandler: completionModule,
 		workerHandler: workerModule, trashHandler: trashModule, downloadHandler: downloadHandler{files: downloads},
 	}
 }

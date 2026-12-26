@@ -32,6 +32,8 @@ const (
 	forumThreadCreateRoute  = "POST /api/v1/forums/{id}/threads"
 	forumPostCreateRoute    = "POST /api/v1/forum-threads/{id}/posts"
 	attendanceSelfMarkRoute = "POST /api/v1/attendance/sessions/{sessionId}/self-mark"
+	feedbackSubmitRoute     = "POST /api/v1/feedback/{activityId}/submissions"
+	glossaryEntryRoute      = "POST /api/v1/glossaries/{activityId}/entries"
 	registerRoute           = "POST /api/v1/auth/register"
 	resendVerificationRoute = "POST /api/v1/auth/resend-verification"
 	oauthStartRoute         = "GET /api/v1/auth/oauth/google/start"
@@ -59,6 +61,8 @@ type RateLimits struct {
 	CandidateSearch    ratelimit.Rule
 	ForumWrite         ratelimit.Rule
 	AttendanceSelfMark ratelimit.Rule
+	FeedbackSubmit     ratelimit.Rule
+	GlossaryWrite      ratelimit.Rule
 	Register           ratelimit.Rule
 	// Resend counts per client address, ResendTo per recipient.
 	Resend   ratelimit.Rule
@@ -69,9 +73,10 @@ type RateLimits struct {
 }
 
 // NewRateLimits limits logins per client address and login name, password
-// changes per user like logins, self enrolments and attendance self-mark PIN
-// attempts per user and target, and candidate directory searches and forum
-// writes per user, to the attempts per minute given; 0 turns one of them off.
+// changes per user like logins, self enrolments, attendance self-mark PIN
+// attempts and feedback responses per user and target, and candidate directory
+// searches, forum writes and new glossary entries per user, to the attempts per
+// minute given; 0 turns one of them off.
 // Registrations are limited per client address like logins, and requests for
 // another verification email to half of that, and to a few per recipient.
 // Attempts to sign in with Google are limited per client address too, to ten
@@ -94,6 +99,8 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		CandidateSearch:    ratelimit.PerMinute("candidates", enrolmentsPerMinute*2),
 		ForumWrite:         ratelimit.PerMinute("forum_write", enrolmentsPerMinute*2),
 		AttendanceSelfMark: ratelimit.PerMinute("attendance_self_mark", enrolmentsPerMinute),
+		FeedbackSubmit:     ratelimit.PerMinute("feedback_submit", enrolmentsPerMinute),
+		GlossaryWrite:      ratelimit.PerMinute("glossary_write", enrolmentsPerMinute*2),
 		Register:           ratelimit.PerMinute("register", loginsPerMinute),
 		Resend:             ratelimit.PerMinute("resend_verification", (loginsPerMinute+1)/2),
 		ResendTo:           resendTo,
@@ -197,6 +204,22 @@ func (l RateLimits) check(r *http.Request) error {
 			return apperr.Invalid("sessionId", "must be a UUID")
 		}
 		return l.Limiter.Allow(r.Context(), l.AttendanceSelfMark, enrolKey(userID, sessionID))
+	case feedbackSubmitRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		activityID, err := uuid.Parse(chi.URLParam(r, "activityId"))
+		if err != nil {
+			return apperr.Invalid("activityId", "must be a UUID")
+		}
+		return l.Limiter.Allow(r.Context(), l.FeedbackSubmit, enrolKey(userID, activityID))
+	case glossaryEntryRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.GlossaryWrite, userID.String())
 	default:
 		return nil
 	}

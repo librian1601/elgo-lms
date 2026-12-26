@@ -34,6 +34,10 @@ const (
 	KindChoice = "choice"
 	// KindAttendance is created and configured through the attendance module.
 	KindAttendance = "attendance"
+	// KindFeedback is created and configured through the feedback module.
+	KindFeedback = "feedback"
+	// KindGlossary is created and configured through the glossary module.
+	KindGlossary = "glossary"
 )
 
 // Resource types.

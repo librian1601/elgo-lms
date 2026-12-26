@@ -43,6 +43,10 @@ tags:
     description: Quick polls and group choices inside courses.
   - name: Attendance
     description: Attendance sessions, teacher roll-call, student self-marking and summaries.
+  - name: Feedback
+    description: Surveys with optional anonymity, their responses, summaries and exports.
+  - name: Glossaries
+    description: Glossaries of a course, their entries, search and approval.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -8219,6 +8223,855 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/sections/{sectionId}/feedback:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Feedback
+      operationId: createFeedback
+      summary: Add a feedback survey
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of kind
+        `feedback` without questions to the section.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFeedbackRequest"
+      responses:
+        "201":
+          description: Feedback created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Feedback"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/feedback/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Feedback
+      operationId: getFeedback
+      summary: Get a feedback survey and its questions
+      description: >-
+        For participants and staff of the course. `response_count` is only
+        present for `activity:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Feedback detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Feedback"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Feedback
+      operationId: updateFeedback
+      summary: Update a feedback survey
+      description: >-
+        Requires `activity:manage` on the activity. Omitted fields are left
+        unchanged; `open_at` and `close_at` are cleared with null. `anonymous`
+        is fixed once there are responses (409 `feedback_anonymity_locked`),
+        because participants answered under it.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateFeedbackRequest"
+      responses:
+        "200":
+          description: Feedback updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Feedback"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/feedback/{activityId}/questions:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Feedback
+      operationId: createFeedbackQuestion
+      summary: Add a question
+      description: >-
+        Requires `activity:manage` on the activity. Appends the question to the
+        survey.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackQuestionInput"
+      responses:
+        "201":
+          description: Question added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackQuestion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/feedback/{activityId}/questions/reorder:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Feedback
+      operationId: reorderFeedbackQuestions
+      summary: Reorder the questions
+      description: >-
+        Requires `activity:manage` on the activity. `question_ids` must list
+        every question of the survey exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderFeedbackQuestionsRequest"
+      responses:
+        "200":
+          description: Questions in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackQuestionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/feedback/{activityId}/questions/{questionId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: questionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Feedback
+      operationId: updateFeedbackQuestion
+      summary: Replace a question
+      description: >-
+        Requires `activity:manage` on the activity. Options sent with their `id`
+        keep their answers. Once the question has answers its kind and rating
+        scale are fixed and none of its options can be removed (409
+        `feedback_question_has_answers`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedbackQuestionInput"
+      responses:
+        "200":
+          description: Question updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackQuestion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Feedback
+      operationId: deleteFeedbackQuestion
+      summary: Delete a question
+      description: >-
+        Requires `activity:manage` on the activity. A question with answers
+        cannot be deleted (409 `feedback_question_has_answers`).
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Question deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/feedback/{activityId}/submissions:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Feedback
+      operationId: listFeedbackSubmissions
+      summary: List the responses
+      description: >-
+        Requires `activity:manage` on the activity. In an anonymous survey
+        `respondent` and `submitted_at` are always null and the responses come
+        in no meaningful order.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of responses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackSubmissionPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Feedback
+      operationId: submitFeedback
+      summary: Send a response
+      description: >-
+        For actively enrolled participants without `activity:manage`, while the
+        survey is open (409 `feedback_not_open`, `feedback_closed`). Without
+        `allow_multiple` a second response is refused (409
+        `feedback_already_submitted`), also under concurrent requests.
+        `anonymous` repeats what the form told the participant; when the survey
+        changed since, nothing is stored (409 `feedback_anonymity_changed`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitFeedbackRequest"
+      responses:
+        "201":
+          description: Response stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Feedback"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/feedback/{activityId}/summary:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Feedback
+      operationId: getFeedbackSummary
+      summary: Summarize the responses
+      description: >-
+        Counts, option distributions, average ratings and text answers, never
+        with a name. For `activity:manage`, and with `show_summary_to_students`
+        also for participants who have responded or once the survey is closed;
+        403 `feedback_summary_hidden` otherwise.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Summary of the responses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedbackSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/feedback/{activityId}/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Feedback
+      operationId: exportFeedbackCsv
+      summary: Export the responses as CSV
+      description: >-
+        Requires `activity:manage` on the activity. One row per response, UTF-8
+        with BOM; cells starting with a spreadsheet formula character (`=`, `+`,
+        `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+        The file of an anonymous survey has no name, email, user id or time.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Feedback responses CSV
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/glossaries:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Glossaries
+      operationId: createGlossary
+      summary: Add a glossary
+      description: >-
+        Requires `activity:manage` on the course. Appends an empty activity of
+        kind `glossary` to the section.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGlossaryRequest"
+      responses:
+        "201":
+          description: Glossary created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Glossary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/glossaries/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Glossaries
+      operationId: getGlossary
+      summary: Get a glossary
+      description: >-
+        For participants and staff of the course. `pending_count` counts every
+        entry waiting for approval for `activity:manage`, and the caller's own
+        ones for everyone else.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Glossary detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Glossary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Glossaries
+      operationId: updateGlossary
+      summary: Update a glossary
+      description: >-
+        Requires `activity:manage` on the activity. Omitted fields are left
+        unchanged. Entries that exist keep their status.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGlossaryRequest"
+      responses:
+        "200":
+          description: Glossary updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Glossary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/glossaries/{activityId}/entries:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Glossaries
+      operationId: listGlossaryEntries
+      summary: List and search entries
+      description: >-
+        In alphabetical order. Entries waiting for approval are only listed for
+        `activity:manage` and their author.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive search in the concept, the aliases and the text of the definition.
+          schema:
+            type: string
+            maxLength: 200
+        - name: letter
+          in: query
+          required: false
+          description: First letter of the concept, or `#` for those that start with anything but A to Z.
+          schema:
+            type: string
+            pattern: "^([A-Z]|#)$"
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/GlossaryEntryStatus"
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GlossaryEntryPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Glossaries
+      operationId: createGlossaryEntry
+      summary: Add an entry
+      description: >-
+        For `activity:manage`, and with `allow_student_entries` for actively
+        enrolled participants. With `require_approval` the entry of a
+        participant starts as `pending`. A concept that exists already is
+        refused unless `allow_duplicate_concepts` (409
+        `glossary_concept_exists`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GlossaryEntryInput"
+      responses:
+        "201":
+          description: Entry added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GlossaryEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/glossaries/{activityId}/entries/{entryId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Glossaries
+      operationId: getGlossaryEntry
+      summary: Get an entry
+      description: >-
+        404 for an entry waiting for approval unless the caller wrote it or has
+        `activity:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Glossary entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GlossaryEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Glossaries
+      operationId: updateGlossaryEntry
+      summary: Replace an entry
+      description: >-
+        For `activity:manage`, and with `allow_student_entries` for the author.
+        With `require_approval` an entry its author changes goes back to
+        `pending`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GlossaryEntryInput"
+      responses:
+        "200":
+          description: Entry updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GlossaryEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Glossaries
+      operationId: deleteGlossaryEntry
+      summary: Delete an entry
+      description: >-
+        For `activity:manage`, and with `allow_student_entries` for the author.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Entry deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/glossaries/{activityId}/entries/{entryId}/approve:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Glossaries
+      operationId: approveGlossaryEntry
+      summary: Approve an entry
+      description: >-
+        Requires `activity:manage` on the activity. 409
+        `glossary_entry_not_pending` when the entry is not waiting for approval.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Entry approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GlossaryEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/glossaries/{activityId}/entries/{entryId}/reject:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Glossaries
+      operationId: rejectGlossaryEntry
+      summary: Reject an entry
+      description: >-
+        Requires `activity:manage` on the activity. Deletes an entry that waits
+        for approval; 409 `glossary_entry_not_pending` for any other.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Entry rejected and deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/portal/announcements:
     get:
       tags:
@@ -11949,6 +12802,8 @@ components:
         - forum
         - choice
         - attendance
+        - feedback
+        - glossary
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
@@ -11960,6 +12815,8 @@ components:
         - ActivityKindForum
         - ActivityKindChoice
         - ActivityKindAttendance
+        - ActivityKindFeedback
+        - ActivityKindGlossary
 
     ForumType:
       type: string
@@ -12512,6 +13369,669 @@ components:
           items:
             type: string
             format: uuid
+
+    FeedbackQuestionKind:
+      type: string
+      enum:
+        - single_choice
+        - multi_choice
+        - rating
+        - short_text
+        - long_text
+        - label
+      x-enum-varnames:
+        - FeedbackQuestionKindSingleChoice
+        - FeedbackQuestionKindMultiChoice
+        - FeedbackQuestionKindRating
+        - FeedbackQuestionKindShortText
+        - FeedbackQuestionKindLongText
+        - FeedbackQuestionKindLabel
+
+    FeedbackOption:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+
+    FeedbackOptionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - label
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Of an option the question has already; omitted for a new one.
+        label:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    FeedbackQuestion:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - position
+        - kind
+        - prompt
+        - required
+        - options
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        kind:
+          $ref: "#/components/schemas/FeedbackQuestionKind"
+        prompt:
+          type: string
+          description: Plain text.
+        required:
+          type: boolean
+        options:
+          type: array
+          description: Empty for every kind but `single_choice` and `multi_choice`.
+          items:
+            $ref: "#/components/schemas/FeedbackOption"
+        rating_max:
+          type: integer
+          description: Highest score of a `rating`, which starts at 1.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    FeedbackQuestionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedbackQuestion"
+
+    FeedbackQuestionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - prompt
+      properties:
+        kind:
+          $ref: "#/components/schemas/FeedbackQuestionKind"
+        prompt:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        required:
+          type: boolean
+          default: false
+          description: Ignored for a `label`, which asks nothing.
+        options:
+          type: array
+          description: 2 to 50 for `single_choice` and `multi_choice`, none for the other kinds.
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/FeedbackOptionInput"
+        rating_max:
+          type: integer
+          minimum: 2
+          maximum: 10
+          description: Only for `rating`, where it is 5 when omitted.
+
+    ReorderFeedbackQuestionsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - question_ids
+      properties:
+        question_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+
+    Feedback:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - anonymous
+        - allow_multiple
+        - show_summary_to_students
+        - open_at
+        - close_at
+        - questions
+        - is_open
+        - has_responded
+        - can_respond
+        - can_view_summary
+        - can_manage
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        anonymous:
+          type: boolean
+        allow_multiple:
+          type: boolean
+        show_summary_to_students:
+          type: boolean
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedbackQuestion"
+        is_open:
+          type: boolean
+        has_responded:
+          type: boolean
+        can_respond:
+          type: boolean
+        can_view_summary:
+          type: boolean
+        can_manage:
+          type: boolean
+        response_count:
+          type: integer
+          description: Only for `activity:manage`.
+
+    CreateFeedbackRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+        anonymous:
+          type: boolean
+          default: true
+        allow_multiple:
+          type: boolean
+          default: false
+        show_summary_to_students:
+          type: boolean
+          default: false
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    UpdateFeedbackRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `open_at` and `close_at` are cleared with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+        anonymous:
+          type: boolean
+        allow_multiple:
+          type: boolean
+        show_summary_to_students:
+          type: boolean
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    FeedbackAnswerInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        Exactly one of `option_ids` (one id for `single_choice`), `rating` and `text`,
+        by the kind of the question. Questions left open are omitted.
+      required:
+        - question_id
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        option_ids:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            format: uuid
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 10
+        text:
+          type: string
+          maxLength: 10000
+
+    SubmitFeedbackRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - anonymous
+        - answers
+      properties:
+        anonymous:
+          type: boolean
+          description: Whether the form told the participant that the survey is anonymous.
+        answers:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/FeedbackAnswerInput"
+
+    FeedbackRespondent:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+
+    FeedbackAnswer:
+      type: object
+      additionalProperties: false
+      required:
+        - question_id
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        option_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        rating:
+          type: integer
+        text:
+          type: string
+
+    FeedbackSubmission:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - respondent
+        - submitted_at
+        - answers
+      properties:
+        id:
+          type: string
+          format: uuid
+        respondent:
+          nullable: true
+          description: Always null in an anonymous survey.
+          allOf:
+            - $ref: "#/components/schemas/FeedbackRespondent"
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Always null in an anonymous survey.
+        answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedbackAnswer"
+
+    FeedbackSubmissionPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - anonymous
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedbackSubmission"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+        anonymous:
+          type: boolean
+
+    FeedbackOptionCount:
+      type: object
+      additionalProperties: false
+      required:
+        - option_id
+        - label
+        - count
+      properties:
+        option_id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        count:
+          type: integer
+
+    FeedbackRatingCount:
+      type: object
+      additionalProperties: false
+      required:
+        - rating
+        - count
+      properties:
+        rating:
+          type: integer
+        count:
+          type: integer
+
+    FeedbackQuestionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - question_id
+        - kind
+        - prompt
+        - answer_count
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/FeedbackQuestionKind"
+        prompt:
+          type: string
+        answer_count:
+          type: integer
+        options:
+          type: array
+          description: For `single_choice` and `multi_choice`, every option in order.
+          items:
+            $ref: "#/components/schemas/FeedbackOptionCount"
+        ratings:
+          type: array
+          description: For `rating`, every score from 1 up.
+          items:
+            $ref: "#/components/schemas/FeedbackRatingCount"
+        average_rating:
+          type: number
+          format: double
+          description: For a `rating` with answers.
+        texts:
+          type: array
+          description: For `short_text` and `long_text`, at most 200 answers; `answer_count` counts them all.
+          items:
+            type: string
+
+    FeedbackSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - anonymous
+        - response_count
+        - questions
+      properties:
+        anonymous:
+          type: boolean
+        response_count:
+          type: integer
+        questions:
+          type: array
+          description: Every question but the labels, in order.
+          items:
+            $ref: "#/components/schemas/FeedbackQuestionSummary"
+
+    GlossaryEntryStatus:
+      type: string
+      enum:
+        - approved
+        - pending
+      x-enum-varnames:
+        - GlossaryEntryStatusApproved
+        - GlossaryEntryStatusPending
+
+    Glossary:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - require_approval
+        - allow_student_entries
+        - allow_duplicate_concepts
+        - entry_count
+        - pending_count
+        - can_add_entry
+        - can_manage
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        require_approval:
+          type: boolean
+        allow_student_entries:
+          type: boolean
+        allow_duplicate_concepts:
+          type: boolean
+        entry_count:
+          type: integer
+          description: Number of approved entries.
+        pending_count:
+          type: integer
+          description: Entries waiting for approval that the caller can see.
+        can_add_entry:
+          type: boolean
+        can_manage:
+          type: boolean
+
+    CreateGlossaryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+        require_approval:
+          type: boolean
+          default: true
+        allow_student_entries:
+          type: boolean
+          default: true
+        allow_duplicate_concepts:
+          type: boolean
+          default: false
+
+    UpdateGlossaryRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+        require_approval:
+          type: boolean
+        allow_student_entries:
+          type: boolean
+        allow_duplicate_concepts:
+          type: boolean
+
+    GlossaryAuthor:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - full_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        avatar_url:
+          type: string
+
+    GlossaryEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - concept
+        - definition_html
+        - aliases
+        - status
+        - can_edit
+        - can_approve
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        concept:
+          type: string
+        definition_html:
+          type: string
+          description: Sanitized rich text.
+        aliases:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: "#/components/schemas/GlossaryEntryStatus"
+        author:
+          description: Absent when the account no longer exists.
+          allOf:
+            - $ref: "#/components/schemas/GlossaryAuthor"
+        approved_at:
+          type: string
+          format: date-time
+        can_edit:
+          type: boolean
+          description: Whether the caller may change and delete the entry.
+        can_approve:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    GlossaryEntryPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GlossaryEntry"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    GlossaryEntryInput:
+      type: object
+      additionalProperties: false
+      required:
+        - concept
+        - definition_html
+      properties:
+        concept:
+          type: string
+          minLength: 1
+          maxLength: 200
+        definition_html:
+          type: string
+          minLength: 1
+          maxLength: 50000
+        aliases:
+          type: array
+          description: Other names of the concept. Repeated ones are stored once.
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
 
     AttendanceStatus:
       type: string
