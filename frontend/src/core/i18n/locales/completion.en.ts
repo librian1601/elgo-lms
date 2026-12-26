@@ -49,7 +49,7 @@ export const completionEnMessages: Readonly<Record<keyof typeof completionIdMess
     'Marked complete automatically once the selected requirements are satisfied.',
   'completion.form.conditionsLegend': 'Automatic completion conditions',
   'completion.form.requireView': 'Learner must view this activity',
-  'completion.form.requireSubmit': 'Learner must submit an assignment, quiz, choice, or forum post',
+  'completion.form.requireSubmit': 'Learner must submit an assignment, quiz, choice, forum post, feedback, or glossary entry',
   'completion.form.requireGrade': 'Learner must receive a grade',
   'completion.form.minGradeLabel': 'Minimum passing grade (%) (optional)',
   'completion.form.minGradeHint': 'Leave blank if any grade satisfies completion (0–100).',

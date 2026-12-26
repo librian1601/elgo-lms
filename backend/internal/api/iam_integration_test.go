@@ -41,7 +41,9 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -71,7 +73,10 @@ const (
 	integrationPassword = "integration-password"
 	refreshCookie       = "elgo_refresh_token"
 	cleanupTimeout      = 10 * time.Second
-	frontendOrigin      = "http://localhost:5173"
+	// bulkCleanupTimeout covers deleting 1,000 users, which fires every foreign
+	// key trigger per row and competes for CPU with the parallel -race tests.
+	bulkCleanupTimeout = 60 * time.Second
+	frontendOrigin     = "http://localhost:5173"
 )
 
 // ---- harness ----
@@ -218,6 +223,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	quizRepo := quiz.NewRepository(pool, NewQuizActivityWriter(activityRepo))
 	forumRepo := forum.NewRepository(pool, NewForumActivityWriter(activityRepo))
 	choiceRepo := choice.NewRepository(pool, NewChoiceActivityWriter(activityRepo))
+	feedbackRepo := feedback.NewRepository(pool, NewFeedbackActivityWriter(activityRepo))
+	glossaryRepo := glossary.NewRepository(pool, NewGlossaryActivityWriter(activityRepo))
 	attendanceRepo := attendance.NewRepository(pool, NewAttendanceActivityWriter(activityRepo))
 	courseRepo := course.NewRepository(pool, repo, activityRepo)
 	activityRepo.SetSectionGuard(courseRepo)
@@ -291,6 +298,22 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Activities: NewChoiceActivities(activityService),
 		Enrolments: NewEnrolments(courseRepo),
 		Directory:  NewChoiceDirectory(service),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	feedbackService := feedback.NewService(feedback.Dependencies{
+		Store:      feedbackRepo,
+		Activities: NewFeedbackActivities(activityService),
+		Enrolments: NewEnrolments(courseRepo),
+		Directory:  NewFeedbackDirectory(service),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	glossaryService := glossary.NewService(glossary.Dependencies{
+		Store:      glossaryRepo,
+		Activities: NewGlossaryActivities(activityService),
+		Enrolments: NewEnrolments(courseRepo),
+		Directory:  NewGlossaryDirectory(service),
 		Publisher:  bus,
 		Logger:     logger,
 	})
@@ -396,14 +419,16 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	streamKey := "elgo:test:jobs:stream:" + streamSuffix
 	dlqKey := "elgo:test:jobs:dlq:" + streamSuffix
 	workerEngine := worker.New(worker.NewRepository(pool), redisClient, logger, worker.Options{
-		StreamKey:     streamKey,
-		DLQStreamKey:  dlqKey,
-		GroupName:     "elgo:test:workers:" + streamSuffix,
-		Concurrency:   2,
-		BaseBackoff:   25 * time.Millisecond,
-		MaxBackoff:    100 * time.Millisecond,
-		ReadBlock:     50 * time.Millisecond,
-		ClaimIdle:     time.Second,
+		StreamKey:    streamKey,
+		DLQStreamKey: dlqKey,
+		GroupName:    "elgo:test:workers:" + streamSuffix,
+		Concurrency:  2,
+		BaseBackoff:  25 * time.Millisecond,
+		MaxBackoff:   100 * time.Millisecond,
+		ReadBlock:    50 * time.Millisecond,
+		// Longer than any job here takes, even on a busy machine: the worker runs
+		// a job a second time once it has been pending for ClaimIdle.
+		ClaimIdle:     30 * time.Second,
 		ClaimInterval: 500 * time.Millisecond,
 		Enabled:       true,
 	})
@@ -496,6 +521,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		forum.NewHandler(forumService),
 		choice.NewHandler(choiceService),
 		attendance.NewHandler(attendanceService),
+		feedback.NewHandler(feedbackService),
+		glossary.NewHandler(glossaryService),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),

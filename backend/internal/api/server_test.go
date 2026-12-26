@@ -19,7 +19,9 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -52,7 +54,8 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		cohort.NewHandler(nil), course.NewHandler(nil),
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
 		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), forum.NewHandler(nil),
-		choice.NewHandler(nil), attendance.NewHandler(nil), completion.NewHandler(nil),
+		choice.NewHandler(nil), attendance.NewHandler(nil), feedback.NewHandler(nil),
+		glossary.NewHandler(nil), completion.NewHandler(nil),
 		worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
@@ -119,8 +122,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// change and test the SMTP settings, read and change the registration
 	// settings, and approve and reject a registration (the 4 of /api/v1/auth are
 	// public).
-	if protected != 209 {
-		t.Errorf("protected routes = %d, want 209", protected)
+	// 209 before the 21 protected operations of M7-01 Wave 2A: 11 feedback
+	// operations and 10 glossary operations.
+	if protected != 230 {
+		t.Errorf("protected routes = %d, want 230", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

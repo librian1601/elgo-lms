@@ -3547,6 +3547,348 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a feedback survey
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `feedback` without questions to the section.
+         */
+        post: operations["createFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a feedback survey and its questions
+         * @description For participants and staff of the course. `response_count` is only present for `activity:manage`.
+         */
+        get: operations["getFeedback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a feedback survey
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged; `open_at` and `close_at` are cleared with null. `anonymous` is fixed once there are responses (409 `feedback_anonymity_locked`), because participants answered under it.
+         */
+        patch: operations["updateFeedback"];
+        trace?: never;
+    };
+    "/api/v1/feedback/{activityId}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a question
+         * @description Requires `activity:manage` on the activity. Appends the question to the survey.
+         */
+        post: operations["createFeedbackQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{activityId}/questions/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the questions
+         * @description Requires `activity:manage` on the activity. `question_ids` must list every question of the survey exactly once.
+         */
+        put: operations["reorderFeedbackQuestions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{activityId}/questions/{questionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a question
+         * @description Requires `activity:manage` on the activity. Options sent with their `id` keep their answers. Once the question has answers its kind and rating scale are fixed and none of its options can be removed (409 `feedback_question_has_answers`).
+         */
+        put: operations["updateFeedbackQuestion"];
+        post?: never;
+        /**
+         * Delete a question
+         * @description Requires `activity:manage` on the activity. A question with answers cannot be deleted (409 `feedback_question_has_answers`).
+         */
+        delete: operations["deleteFeedbackQuestion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{activityId}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the responses
+         * @description Requires `activity:manage` on the activity. In an anonymous survey `respondent` and `submitted_at` are always null and the responses come in no meaningful order.
+         */
+        get: operations["listFeedbackSubmissions"];
+        put?: never;
+        /**
+         * Send a response
+         * @description For actively enrolled participants without `activity:manage`, while the survey is open (409 `feedback_not_open`, `feedback_closed`). Without `allow_multiple` a second response is refused (409 `feedback_already_submitted`), also under concurrent requests. `anonymous` repeats what the form told the participant; when the survey changed since, nothing is stored (409 `feedback_anonymity_changed`).
+         */
+        post: operations["submitFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{activityId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Summarize the responses
+         * @description Counts, option distributions, average ratings and text answers, never with a name. For `activity:manage`, and with `show_summary_to_students` also for participants who have responded or once the survey is closed; 403 `feedback_summary_hidden` otherwise.
+         */
+        get: operations["getFeedbackSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export the responses as CSV
+         * @description Requires `activity:manage` on the activity. One row per response, UTF-8 with BOM; cells starting with a spreadsheet formula character (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe. The file of an anonymous survey has no name, email, user id or time.
+         */
+        get: operations["exportFeedbackCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/glossaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a glossary
+         * @description Requires `activity:manage` on the course. Appends an empty activity of kind `glossary` to the section.
+         */
+        post: operations["createGlossary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/glossaries/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a glossary
+         * @description For participants and staff of the course. `pending_count` counts every entry waiting for approval for `activity:manage`, and the caller's own ones for everyone else.
+         */
+        get: operations["getGlossary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a glossary
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged. Entries that exist keep their status.
+         */
+        patch: operations["updateGlossary"];
+        trace?: never;
+    };
+    "/api/v1/glossaries/{activityId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List and search entries
+         * @description In alphabetical order. Entries waiting for approval are only listed for `activity:manage` and their author.
+         */
+        get: operations["listGlossaryEntries"];
+        put?: never;
+        /**
+         * Add an entry
+         * @description For `activity:manage`, and with `allow_student_entries` for actively enrolled participants. With `require_approval` the entry of a participant starts as `pending`. A concept that exists already is refused unless `allow_duplicate_concepts` (409 `glossary_concept_exists`).
+         */
+        post: operations["createGlossaryEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/glossaries/{activityId}/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an entry
+         * @description 404 for an entry waiting for approval unless the caller wrote it or has `activity:manage`.
+         */
+        get: operations["getGlossaryEntry"];
+        /**
+         * Replace an entry
+         * @description For `activity:manage`, and with `allow_student_entries` for the author. With `require_approval` an entry its author changes goes back to `pending`.
+         */
+        put: operations["updateGlossaryEntry"];
+        post?: never;
+        /**
+         * Delete an entry
+         * @description For `activity:manage`, and with `allow_student_entries` for the author.
+         */
+        delete: operations["deleteGlossaryEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/glossaries/{activityId}/entries/{entryId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an entry
+         * @description Requires `activity:manage` on the activity. 409 `glossary_entry_not_pending` when the entry is not waiting for approval.
+         */
+        post: operations["approveGlossaryEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/glossaries/{activityId}/entries/{entryId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject an entry
+         * @description Requires `activity:manage` on the activity. Deletes an entry that waits for approval; 409 `glossary_entry_not_pending` for any other.
+         */
+        post: operations["rejectGlossaryEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/announcements": {
         parameters: {
             query?: never;
@@ -5048,7 +5390,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary";
         /**
          * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
          * @enum {string}
@@ -5256,6 +5598,260 @@ export interface components {
         };
         SubmitChoiceResponseRequest: {
             option_ids: string[];
+        };
+        /** @enum {string} */
+        FeedbackQuestionKind: "single_choice" | "multi_choice" | "rating" | "short_text" | "long_text" | "label";
+        FeedbackOption: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+        };
+        FeedbackOptionInput: {
+            /**
+             * Format: uuid
+             * @description Of an option the question has already; omitted for a new one.
+             */
+            id?: string;
+            label: string;
+        };
+        FeedbackQuestion: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            kind: components["schemas"]["FeedbackQuestionKind"];
+            /** @description Plain text. */
+            prompt: string;
+            required: boolean;
+            /** @description Empty for every kind but `single_choice` and `multi_choice`. */
+            options: components["schemas"]["FeedbackOption"][];
+            /** @description Highest score of a `rating`, which starts at 1. */
+            rating_max?: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        FeedbackQuestionList: {
+            items: components["schemas"]["FeedbackQuestion"][];
+        };
+        FeedbackQuestionInput: {
+            kind: components["schemas"]["FeedbackQuestionKind"];
+            prompt: string;
+            /**
+             * @description Ignored for a `label`, which asks nothing.
+             * @default false
+             */
+            required: boolean;
+            /** @description 2 to 50 for `single_choice` and `multi_choice`, none for the other kinds. */
+            options?: components["schemas"]["FeedbackOptionInput"][];
+            /** @description Only for `rating`, where it is 5 when omitted. */
+            rating_max?: number;
+        };
+        ReorderFeedbackQuestionsRequest: {
+            question_ids: string[];
+        };
+        Feedback: {
+            activity: components["schemas"]["Activity"];
+            anonymous: boolean;
+            allow_multiple: boolean;
+            show_summary_to_students: boolean;
+            /** Format: date-time */
+            open_at: string | null;
+            /** Format: date-time */
+            close_at: string | null;
+            questions: components["schemas"]["FeedbackQuestion"][];
+            is_open: boolean;
+            has_responded: boolean;
+            can_respond: boolean;
+            can_view_summary: boolean;
+            can_manage: boolean;
+            /** @description Only for `activity:manage`. */
+            response_count?: number;
+        };
+        CreateFeedbackRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /** @default true */
+            anonymous: boolean;
+            /** @default false */
+            allow_multiple: boolean;
+            /** @default false */
+            show_summary_to_students: boolean;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+        };
+        /** @description Omitted fields are left unchanged. `open_at` and `close_at` are cleared with null. */
+        UpdateFeedbackRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            anonymous?: boolean;
+            allow_multiple?: boolean;
+            show_summary_to_students?: boolean;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+        };
+        /** @description Exactly one of `option_ids` (one id for `single_choice`), `rating` and `text`, by the kind of the question. Questions left open are omitted. */
+        FeedbackAnswerInput: {
+            /** Format: uuid */
+            question_id: string;
+            option_ids?: string[];
+            rating?: number;
+            text?: string;
+        };
+        SubmitFeedbackRequest: {
+            /** @description Whether the form told the participant that the survey is anonymous. */
+            anonymous: boolean;
+            answers: components["schemas"]["FeedbackAnswerInput"][];
+        };
+        FeedbackRespondent: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            /** @description Absent when the user hides it from the caller. */
+            email?: string;
+            avatar_url?: string;
+        };
+        FeedbackAnswer: {
+            /** Format: uuid */
+            question_id: string;
+            option_ids?: string[];
+            rating?: number;
+            text?: string;
+        };
+        FeedbackSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** @description Always null in an anonymous survey. */
+            respondent: components["schemas"]["FeedbackRespondent"] | null;
+            /**
+             * Format: date-time
+             * @description Always null in an anonymous survey.
+             */
+            submitted_at: string | null;
+            answers: components["schemas"]["FeedbackAnswer"][];
+        };
+        FeedbackSubmissionPage: {
+            items: components["schemas"]["FeedbackSubmission"][];
+            total: number;
+            limit: number;
+            offset: number;
+            anonymous: boolean;
+        };
+        FeedbackOptionCount: {
+            /** Format: uuid */
+            option_id: string;
+            label: string;
+            count: number;
+        };
+        FeedbackRatingCount: {
+            rating: number;
+            count: number;
+        };
+        FeedbackQuestionSummary: {
+            /** Format: uuid */
+            question_id: string;
+            kind: components["schemas"]["FeedbackQuestionKind"];
+            prompt: string;
+            answer_count: number;
+            /** @description For `single_choice` and `multi_choice`, every option in order. */
+            options?: components["schemas"]["FeedbackOptionCount"][];
+            /** @description For `rating`, every score from 1 up. */
+            ratings?: components["schemas"]["FeedbackRatingCount"][];
+            /**
+             * Format: double
+             * @description For a `rating` with answers.
+             */
+            average_rating?: number;
+            /** @description For `short_text` and `long_text`, at most 200 answers; `answer_count` counts them all. */
+            texts?: string[];
+        };
+        FeedbackSummary: {
+            anonymous: boolean;
+            response_count: number;
+            /** @description Every question but the labels, in order. */
+            questions: components["schemas"]["FeedbackQuestionSummary"][];
+        };
+        /** @enum {string} */
+        GlossaryEntryStatus: "approved" | "pending";
+        Glossary: {
+            activity: components["schemas"]["Activity"];
+            require_approval: boolean;
+            allow_student_entries: boolean;
+            allow_duplicate_concepts: boolean;
+            /** @description Number of approved entries. */
+            entry_count: number;
+            /** @description Entries waiting for approval that the caller can see. */
+            pending_count: number;
+            can_add_entry: boolean;
+            can_manage: boolean;
+        };
+        CreateGlossaryRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /** @default true */
+            require_approval: boolean;
+            /** @default true */
+            allow_student_entries: boolean;
+            /** @default false */
+            allow_duplicate_concepts: boolean;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateGlossaryRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            require_approval?: boolean;
+            allow_student_entries?: boolean;
+            allow_duplicate_concepts?: boolean;
+        };
+        GlossaryAuthor: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            avatar_url?: string;
+        };
+        GlossaryEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            concept: string;
+            /** @description Sanitized rich text. */
+            definition_html: string;
+            aliases: string[];
+            status: components["schemas"]["GlossaryEntryStatus"];
+            /** @description Absent when the account no longer exists. */
+            author?: components["schemas"]["GlossaryAuthor"];
+            /** Format: date-time */
+            approved_at?: string;
+            /** @description Whether the caller may change and delete the entry. */
+            can_edit: boolean;
+            can_approve: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        GlossaryEntryPage: {
+            items: components["schemas"]["GlossaryEntry"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        GlossaryEntryInput: {
+            concept: string;
+            definition_html: string;
+            /** @description Other names of the concept. Repeated ones are stored once. */
+            aliases?: string[];
         };
         /** @enum {string} */
         AttendanceStatus: "present" | "late" | "excused" | "absent";
@@ -13904,6 +14500,640 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Feedback created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feedback detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Feedback updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createFeedbackQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackQuestionInput"];
+            };
+        };
+        responses: {
+            /** @description Question added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackQuestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderFeedbackQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderFeedbackQuestionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Questions in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackQuestionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateFeedbackQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackQuestionInput"];
+            };
+        };
+        responses: {
+            /** @description Question updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackQuestion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteFeedbackQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                questionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Question deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listFeedbackSubmissions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of responses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackSubmissionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    submitFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Response stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Feedback"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getFeedbackSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary of the responses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackSummary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportFeedbackCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feedback responses CSV */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createGlossary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGlossaryRequest"];
+            };
+        };
+        responses: {
+            /** @description Glossary created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Glossary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getGlossary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Glossary detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Glossary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateGlossary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGlossaryRequest"];
+            };
+        };
+        responses: {
+            /** @description Glossary updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Glossary"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listGlossaryEntries: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive search in the concept, the aliases and the text of the definition. */
+                q?: string;
+                /** @description First letter of the concept, or `#` for those that start with anything but A to Z. */
+                letter?: string;
+                status?: components["schemas"]["GlossaryEntryStatus"];
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryEntryPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createGlossaryEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GlossaryEntryInput"];
+            };
+        };
+        responses: {
+            /** @description Entry added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getGlossaryEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Glossary entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateGlossaryEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GlossaryEntryInput"];
+            };
+        };
+        responses: {
+            /** @description Entry updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteGlossaryEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entry deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    approveGlossaryEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entry approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GlossaryEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    rejectGlossaryEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entry rejected and deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };

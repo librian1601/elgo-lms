@@ -67,6 +67,8 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/forums/{id}/threads", echo)
 	limited.Post("/api/v1/forum-threads/{id}/posts", echo)
 	limited.Post("/api/v1/attendance/sessions/{sessionId}/self-mark", echo)
+	limited.Post("/api/v1/feedback/{activityId}/submissions", echo)
+	limited.Post("/api/v1/glossaries/{activityId}/entries", echo)
 	return router
 }
 
@@ -334,6 +336,41 @@ func TestRateLimitAttendanceSelfMark(t *testing.T) {
 	if rec := post(t, handler, otherSessionPath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
 		t.Fatalf("other session self-mark = %d", rec.Code)
 	}
+}
+
+func TestRateLimitFeedbackSubmit(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // FeedbackSubmit = 1/min per user + feedback
+	activityID := uuid.New()
+	handler := limitedRouter(limits, uuid.New())
+
+	path := func(id string) string { return "/api/v1/feedback/" + id + "/submissions" }
+	if rec := post(t, handler, path(activityID.String()), "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("first response = %d", rec.Code)
+	}
+	assertRateLimited(t, post(t, handler, path(strings.ToUpper(activityID.String())), "198.51.100.7:4000", `{}`))
+
+	// Another feedback, and another participant, have buckets of their own.
+	if rec := post(t, handler, path(uuid.NewString()), "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("other feedback = %d", rec.Code)
+	}
+	if rec := post(t, limitedRouter(limits, uuid.New()), path(activityID.String()), "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("other participant = %d", rec.Code)
+	}
+}
+
+func TestRateLimitGlossaryEntries(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // GlossaryWrite = 2/min per user
+	handler := limitedRouter(limits, uuid.New())
+
+	path := func() string { return "/api/v1/glossaries/" + uuid.NewString() + "/entries" }
+	for range 2 {
+		if rec := post(t, handler, path(), "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+			t.Fatalf("new entry = %d", rec.Code)
+		}
+	}
+	assertRateLimited(t, post(t, handler, path(), "198.51.100.7:4000", `{}`))
 }
 
 func TestRateLimitRegistration(t *testing.T) {

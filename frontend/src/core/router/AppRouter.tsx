@@ -166,6 +166,16 @@ const AttendanceTakePage = lazy(async () => {
   return { default: module.AttendanceTakePage }
 })
 
+const FeedbackQuestionFormPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/FeedbackQuestionFormPage.tsx')
+  return { default: module.FeedbackQuestionFormPage }
+})
+
+const GlossaryEntryFormPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/GlossaryEntryFormPage.tsx')
+  return { default: module.GlossaryEntryFormPage }
+})
+
 const SubmissionGradePage = lazy(async () => {
   const module = await import('../../features/activities/pages/SubmissionGradePage.tsx')
   return { default: module.SubmissionGradePage }
@@ -705,6 +715,38 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <AttendanceTakePage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/questions/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <FeedbackQuestionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/questions/:questionId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <FeedbackQuestionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/entries/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GlossaryEntryFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/entries/:entryId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <GlossaryEntryFormPage />
               </Suspense>
             }
           />

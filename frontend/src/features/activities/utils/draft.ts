@@ -4,7 +4,10 @@ import type { QuizSettingsDraft } from '../../quizzes/utils/quizDraft.ts'
 import type { ActivityChange, NewActivityInput } from '../hooks/useActivityQueries.ts'
 import { parseChoiceOptionsDraft } from '../choice/guards.ts'
 import type { Choice, ChoiceOptionDraft, ChoiceShowResults } from '../choice/types.ts'
+import { closesBeforeOpening } from '../feedback/guards.ts'
+import type { Feedback } from '../feedback/types.ts'
 import type { Forum, ForumType } from '../forum/types.ts'
+import type { Glossary } from '../glossary/types.ts'
 import type {
   ActivityDetail,
   AssignmentDetail,
@@ -43,6 +46,8 @@ export type DraftType =
   | 'forum'
   | 'choice'
   | 'attendance'
+  | 'feedback'
+  | 'glossary'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
@@ -81,6 +86,16 @@ export interface ActivityDraft {
   readonly choiceShowNames: boolean
   readonly choiceOpenAt: string
   readonly choiceCloseAt: string
+  /** Feedback settings. Questions are managed on the activity's own page. */
+  readonly feedbackAnonymous: boolean
+  readonly feedbackAllowMultiple: boolean
+  readonly feedbackShowSummary: boolean
+  readonly feedbackOpenAt: string
+  readonly feedbackCloseAt: string
+  /** Glossary settings. Entries are managed on the activity's own page. */
+  readonly glossaryRequireApproval: boolean
+  readonly glossaryAllowStudentEntries: boolean
+  readonly glossaryAllowDuplicates: boolean
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -113,6 +128,14 @@ export const EMPTY_DRAFT: ActivityDraft = {
   choiceShowNames: false,
   choiceOpenAt: '',
   choiceCloseAt: '',
+  feedbackAnonymous: true,
+  feedbackAllowMultiple: false,
+  feedbackShowSummary: false,
+  feedbackOpenAt: '',
+  feedbackCloseAt: '',
+  glossaryRequireApproval: true,
+  glossaryAllowStudentEntries: true,
+  glossaryAllowDuplicates: false,
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -206,6 +229,57 @@ export function draftFromChoice(choice: Choice): ActivityDraft {
   }
 }
 
+export function draftFromFeedback(feedback: Feedback): ActivityDraft {
+  return {
+    ...EMPTY_DRAFT,
+    type: 'feedback',
+    title: feedback.activity.title,
+    summary: feedback.activity.summary,
+    isVisible: feedback.activity.is_visible,
+    feedbackAnonymous: feedback.anonymous,
+    feedbackAllowMultiple: feedback.allow_multiple,
+    feedbackShowSummary: feedback.show_summary_to_students,
+    feedbackOpenAt: toLocalInput(feedback.open_at ?? undefined),
+    feedbackCloseAt: toLocalInput(feedback.close_at ?? undefined),
+  }
+}
+
+export function draftFromGlossary(glossary: Glossary): ActivityDraft {
+  return {
+    ...EMPTY_DRAFT,
+    type: 'glossary',
+    title: glossary.activity.title,
+    summary: glossary.activity.summary,
+    isVisible: glossary.activity.is_visible,
+    glossaryRequireApproval: glossary.require_approval,
+    glossaryAllowStudentEntries: glossary.allow_student_entries,
+    glossaryAllowDuplicates: glossary.allow_duplicate_concepts,
+  }
+}
+
+function validateWindow(openAt: string, closeAt: string, locale: SiteLocale): void {
+  if (closesBeforeOpening(openAt, closeAt)) {
+    throw invalidField(
+      'close_at',
+      locale === 'en'
+        ? 'Closing time must be later than opening time.'
+        : 'Waktu tutup harus lebih lambat daripada waktu buka.',
+    )
+  }
+}
+
+const feedbackSettings = (draft: ActivityDraft) => ({
+  anonymous: draft.feedbackAnonymous,
+  allow_multiple: draft.feedbackAllowMultiple,
+  show_summary_to_students: draft.feedbackShowSummary,
+})
+
+const glossarySettings = (draft: ActivityDraft) => ({
+  require_approval: draft.glossaryRequireApproval,
+  allow_student_entries: draft.glossaryAllowStudentEntries,
+  allow_duplicate_concepts: draft.glossaryAllowDuplicates,
+})
+
 function validateChoiceFields(draft: ActivityDraft, locale: SiteLocale) {
   const isEn = locale === 'en'
   const parsed = parseChoiceOptionsDraft(draft.choiceOptions)
@@ -232,16 +306,7 @@ function validateChoiceFields(draft: ActivityDraft, locale: SiteLocale) {
         : `Kuota opsi ke-${number} harus berupa bilangan bulat minimal 1.`,
     )
   }
-  if (draft.choiceOpenAt !== '' && draft.choiceCloseAt !== '') {
-    if (new Date(draft.choiceCloseAt).getTime() <= new Date(draft.choiceOpenAt).getTime()) {
-      throw invalidField(
-        'close_at',
-        isEn
-          ? 'Closing time must be later than opening time.'
-          : 'Waktu tutup harus lebih lambat daripada waktu buka.',
-      )
-    }
-  }
+  validateWindow(draft.choiceOpenAt, draft.choiceCloseAt, locale)
   return parsed.items
 }
 
@@ -376,6 +441,19 @@ export function toNewActivity(
         type: 'attendance',
         body: base,
       }
+    case 'feedback':
+      validateWindow(draft.feedbackOpenAt, draft.feedbackCloseAt, active)
+      return {
+        type: 'feedback',
+        body: {
+          ...base,
+          ...feedbackSettings(draft),
+          open_at: draft.feedbackOpenAt !== '' ? toIso(draft.feedbackOpenAt) : null,
+          close_at: draft.feedbackCloseAt !== '' ? toIso(draft.feedbackCloseAt) : null,
+        },
+      }
+    case 'glossary':
+      return { type: 'glossary', body: { ...base, ...glossarySettings(draft) } }
   }
 }
 
@@ -463,6 +541,26 @@ export function toActivityChange(
       id,
       body: base,
     }
+  }
+
+  if (draft.type === 'feedback') {
+    validateWindow(draft.feedbackOpenAt, draft.feedbackCloseAt, active)
+    const openAt = changedTime(draft.feedbackOpenAt, original.feedbackOpenAt)
+    const closeAt = changedTime(draft.feedbackCloseAt, original.feedbackCloseAt)
+    return {
+      type: 'feedback',
+      id,
+      body: {
+        ...base,
+        ...feedbackSettings(draft),
+        ...(openAt !== undefined ? { open_at: openAt } : {}),
+        ...(closeAt !== undefined ? { close_at: closeAt } : {}),
+      },
+    }
+  }
+
+  if (draft.type === 'glossary') {
+    return { type: 'glossary', id, body: { ...base, ...glossarySettings(draft) } }
   }
 
   return {

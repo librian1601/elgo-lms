@@ -20,7 +20,8 @@ const (
 // Canonical module type keys for active Activity Chooser entries.
 // Only modules that are fully implemented end-to-end are registered in
 // defaultModules. Wave 1A (M6B-03) adds text_media, folder, and book; Wave 1B
-// (M6B-04) adds forum, choice, and attendance.
+// (M6B-04) adds forum, choice, and attendance; Wave 2A (M7-01) adds feedback and
+// glossary.
 const (
 	ModuleTypeAssignment = "assignment"
 	ModuleTypeQuiz       = "quiz"
@@ -33,6 +34,8 @@ const (
 	ModuleTypeForum      = "forum"
 	ModuleTypeChoice     = "choice"
 	ModuleTypeAttendance = "attendance"
+	ModuleTypeFeedback   = "feedback"
+	ModuleTypeGlossary   = "glossary"
 )
 
 // ModuleDefinition describes one registered activity or resource module.
@@ -279,6 +282,28 @@ var defaultModules = []ModuleDefinition{
 		NameKey:            "activity.module.attendance.name",
 		DescriptionKey:     "activity.module.attendance.description",
 		TipsKey:            "activity.module.attendance.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeFeedback,
+		Kind:               KindFeedback,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       120,
+		NameKey:            "activity.module.feedback.name",
+		DescriptionKey:     "activity.module.feedback.description",
+		TipsKey:            "activity.module.feedback.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeGlossary,
+		Kind:               KindGlossary,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       130,
+		NameKey:            "activity.module.glossary.name",
+		DescriptionKey:     "activity.module.glossary.description",
+		TipsKey:            "activity.module.glossary.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          true,
 	},

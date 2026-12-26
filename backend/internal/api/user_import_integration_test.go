@@ -68,7 +68,7 @@ func (it *integration) removeUsersBulkAfterTest(t *testing.T, ids []uuid.UUID) {
 		return
 	}
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		ctx, cancel := context.WithTimeout(context.Background(), bulkCleanupTimeout)
 		defer cancel()
 		if _, err := it.pool.Exec(ctx, "DELETE FROM users WHERE id = ANY($1)", ids); err != nil {
 			t.Errorf("delete bulk imported users: %v", err)

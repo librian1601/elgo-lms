@@ -249,3 +249,25 @@ func checkHref(t *testing.T, href, out string) {
 		t.Fatalf("href scheme %q in %q", parsed.Scheme, out)
 	}
 }
+
+func TestText(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, in, want string }{
+		{"empty", ``, ``},
+		{"blocks are apart", `<p>satu</p><p>dua</p><ul><li>tiga</li><li>empat</li></ul>`, `satu dua tiga empat`},
+		{"inline marks do not split words", `<p>foto<strong>sin</strong><em>tesis</em></p>`, `fotosintesis`},
+		{"line breaks and cells are apart", `<p>a<br>b</p><table><tr><td>c</td><td>d</td></tr></table>`, `a b c d`},
+		{"entities are decoded", `<p>R&amp;D, x &lt; y, it&#39;s</p>`, `R&D, x < y, it's`},
+		{"white space collapses", "<p>  a \n\t b&nbsp; </p>", `a b`},
+		{"attributes are not text", `<p><a href="https://example.com/rahasia">tautan</a></p>`, `tautan`},
+		{"images say nothing", `<p>x<img src="/api/v1/course-media/018f0000-0000-7000-8000-000000000000.png" alt="y">z</p>`, `x z`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := Text(tt.in); got != tt.want {
+				t.Errorf("Text(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
