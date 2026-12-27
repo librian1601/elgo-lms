@@ -21,7 +21,8 @@ const (
 // Only modules that are fully implemented end-to-end are registered in
 // defaultModules. Wave 1A (M6B-03) adds text_media, folder, and book; Wave 1B
 // (M6B-04) adds forum, choice, and attendance; Wave 2A (M7-01) adds feedback and
-// glossary; Wave 2B (M7-01) adds sticky_notes and wiki.
+// glossary; Wave 2B (M7-01) adds sticky_notes and wiki; Wave 3 (M7-02) adds
+// lesson, workshop, and database.
 const (
 	ModuleTypeAssignment  = "assignment"
 	ModuleTypeQuiz        = "quiz"
@@ -38,6 +39,9 @@ const (
 	ModuleTypeGlossary    = "glossary"
 	ModuleTypeStickyNotes = "sticky_notes"
 	ModuleTypeWiki        = "wiki"
+	ModuleTypeLesson      = "lesson"
+	ModuleTypeWorkshop    = "workshop"
+	ModuleTypeDatabase    = "database"
 )
 
 // ModuleDefinition describes one registered activity or resource module.
@@ -328,6 +332,39 @@ var defaultModules = []ModuleDefinition{
 		NameKey:            "activity.module.wiki.name",
 		DescriptionKey:     "activity.module.wiki.description",
 		TipsKey:            "activity.module.wiki.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeLesson,
+		Kind:               KindLesson,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       160,
+		NameKey:            "activity.module.lesson.name",
+		DescriptionKey:     "activity.module.lesson.description",
+		TipsKey:            "activity.module.lesson.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeWorkshop,
+		Kind:               KindWorkshop,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       170,
+		NameKey:            "activity.module.workshop.name",
+		DescriptionKey:     "activity.module.workshop.description",
+		TipsKey:            "activity.module.workshop.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeDatabase,
+		Kind:               KindDatabase,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       180,
+		NameKey:            "activity.module.database.name",
+		DescriptionKey:     "activity.module.database.description",
+		TipsKey:            "activity.module.database.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          true,
 	},

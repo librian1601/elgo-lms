@@ -33,13 +33,16 @@ export function activitySupportsSubmit(kind: string): boolean {
     kind === 'feedback' ||
     kind === 'glossary' ||
     kind === 'sticky_notes' ||
-    kind === 'wiki'
+    kind === 'wiki' ||
+    kind === 'lesson' ||
+    kind === 'workshop' ||
+    kind === 'database'
   )
 }
 
 /** Activity kinds that produce numeric grades tracked by eventbus. */
 export function activitySupportsGrade(kind: string): boolean {
-  return kind === 'assignment' || kind === 'quiz'
+  return kind === 'assignment' || kind === 'quiz' || kind === 'lesson' || kind === 'workshop'
 }
 
 /** Whether an activity kind can serve as a prerequisite for other activities. */

@@ -41,11 +41,13 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	dbmod "github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
@@ -53,6 +55,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
@@ -229,6 +232,9 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	glossaryRepo := glossary.NewRepository(pool, NewGlossaryActivityWriter(activityRepo))
 	stickyNotesRepo := stickynotes.NewRepository(pool, NewStickyNotesActivityWriter(activityRepo))
 	wikiRepo := wiki.NewRepository(pool, NewWikiActivityWriter(activityRepo))
+	lessonRepo := lesson.NewRepository(pool, NewLessonActivityWriter(activityRepo))
+	workshopRepo := workshop.NewRepository(pool, NewWorkshopActivityWriter(activityRepo))
+	databaseRepo := dbmod.NewRepository(pool, NewDatabaseActivityWriter(activityRepo))
 	attendanceRepo := attendance.NewRepository(pool, NewAttendanceActivityWriter(activityRepo))
 	courseRepo := course.NewRepository(pool, repo, activityRepo)
 	activityRepo.SetSectionGuard(courseRepo)
@@ -336,6 +342,34 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Directory:  NewWikiDirectory(service),
 		Publisher:  bus,
 		Logger:     logger,
+	})
+	lessonService := lesson.NewService(lesson.Dependencies{
+		Store:      lessonRepo,
+		Activities: NewLessonActivities(activityService),
+		Enrolments: NewEnrolments(courseRepo),
+		Directory:  NewLessonDirectory(service),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	workshopService := workshop.NewService(workshop.Dependencies{
+		Store:        workshopRepo,
+		Activities:   NewWorkshopActivities(activityService),
+		Roster:       NewWorkshopRoster(courseRepo),
+		CourseLimits: NewCourseSections(courseRepo),
+		Directory:    NewWorkshopDirectory(service),
+		Files:        files,
+		Publisher:    bus,
+		Logger:       logger,
+	})
+	databaseService := dbmod.NewService(dbmod.Dependencies{
+		Store:        databaseRepo,
+		Activities:   NewDatabaseActivities(activityService),
+		Enrolments:   NewEnrolments(courseRepo),
+		CourseLimits: NewCourseSections(courseRepo),
+		Directory:    NewDatabaseDirectory(service),
+		Files:        files,
+		Publisher:    bus,
+		Logger:       logger,
 	})
 	attendanceService := attendance.NewService(attendance.Dependencies{
 		Store:      attendanceRepo,
@@ -452,17 +486,21 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 	workerEngine.Register(worker.JobTypeIAMUserImport, service.HandleAsyncUserImportJob)
 	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
-	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, themeService}
+	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, themeService}
 	workerEngine.Register(worker.JobTypeStorageOrphanCleanup,
 		worker.NewOrphanCleaner(files, files, reporters, worker.MinManualCleanupGrace, logger).Handler())
 	t.Cleanup(assignmentService.Subscribe(bus))
 	t.Cleanup(quizService.Subscribe(bus))
+	t.Cleanup(lessonService.Subscribe(bus))
+	t.Cleanup(workshopService.Subscribe(bus))
 	trashModules := TrashModules{
 		Courses:     courseRepo,
 		Activities:  activityRepo,
 		Restorer:    activityService,
 		Users:       repo,
 		Submissions: assignmentRepo,
+		Workshops:   workshopRepo,
+		Databases:   databaseRepo,
 		Questions:   quizRepo,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
@@ -543,6 +581,9 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		glossary.NewHandler(glossaryService),
 		stickynotes.NewHandler(stickyNotesService),
 		wiki.NewHandler(wikiService),
+		lesson.NewHandler(lessonService),
+		workshop.NewHandler(workshopService, logger),
+		dbmod.NewHandler(databaseService, logger),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),

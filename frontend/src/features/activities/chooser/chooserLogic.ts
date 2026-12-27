@@ -19,6 +19,9 @@ export type ActivityModuleKey =
   | 'glossary'
   | 'sticky_notes'
   | 'wiki'
+  | 'lesson'
+  | 'workshop'
+  | 'database'
 
 export type ActivityToneToken =
   | 'assignment'
@@ -35,6 +38,9 @@ export type ActivityToneToken =
   | 'glossary'
   | 'sticky_notes'
   | 'wiki'
+  | 'lesson'
+  | 'workshop'
+  | 'database'
 
 export interface ModuleRegistryMeta {
   readonly type: ActivityModuleKey
@@ -73,8 +79,8 @@ export function buildModuleCreateRoute(
 }
 
 /**
- * Frontend Activity Registry metadata for all 15 active modules
- * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary + Wave 2B: sticky_notes, wiki).
+ * Frontend Activity Registry metadata for all 18 active modules
+ * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary + Wave 2B: sticky_notes, wiki + Wave 3: lesson, workshop, database).
  */
 export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, ModuleRegistryMeta>> = {
   assignment: {
@@ -234,6 +240,38 @@ export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, Module
     tipsKey: 'activity.module.wiki.tips',
     available: true,
     buildCreateRoute: (courseId, sectionId) => buildModuleCreateRoute(courseId, sectionId, 'wiki'),
+  },
+  lesson: {
+    type: 'lesson',
+    tone: 'lesson',
+    nameKey: 'activity.module.lesson.name',
+    summaryKey: 'activity.module.lesson.description',
+    infoKey: 'activity.module.lesson.info',
+    tipsKey: 'activity.module.lesson.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) => buildModuleCreateRoute(courseId, sectionId, 'lesson'),
+  },
+  workshop: {
+    type: 'workshop',
+    tone: 'workshop',
+    nameKey: 'activity.module.workshop.name',
+    summaryKey: 'activity.module.workshop.description',
+    infoKey: 'activity.module.workshop.info',
+    tipsKey: 'activity.module.workshop.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'workshop'),
+  },
+  database: {
+    type: 'database',
+    tone: 'database',
+    nameKey: 'activity.module.database.name',
+    summaryKey: 'activity.module.database.description',
+    infoKey: 'activity.module.database.info',
+    tipsKey: 'activity.module.database.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'database'),
   },
 }
 

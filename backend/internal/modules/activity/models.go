@@ -42,6 +42,12 @@ const (
 	KindStickyNotes = "sticky_notes"
 	// KindWiki is created and configured through the wiki module.
 	KindWiki = "wiki"
+	// KindLesson is created and configured through the lesson module.
+	KindLesson = "lesson"
+	// KindWorkshop is created and configured through the workshop module.
+	KindWorkshop = "workshop"
+	// KindDatabase is created and configured through the database module.
+	KindDatabase = "database"
 )
 
 // Resource types.

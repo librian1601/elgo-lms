@@ -152,6 +152,21 @@ function ActivityCreateForm({
       label: t('activity.create.optWikiLabel'),
       hint: t('activity.create.optWikiHint'),
     },
+    {
+      value: 'lesson',
+      label: t('activity.create.optLessonLabel'),
+      hint: t('activity.create.optLessonHint'),
+    },
+    {
+      value: 'workshop',
+      label: t('activity.create.optWorkshopLabel'),
+      hint: t('activity.create.optWorkshopHint'),
+    },
+    {
+      value: 'database',
+      label: t('activity.create.optDatabaseLabel'),
+      hint: t('activity.create.optDatabaseHint'),
+    },
   ]
 
   const submitLabels: Readonly<Record<DraftType, string>> = {
@@ -170,6 +185,9 @@ function ActivityCreateForm({
     glossary: t('activity.create.submitGlossary'),
     sticky_notes: t('activity.create.submitStickyNotes'),
     wiki: t('activity.create.submitWiki'),
+    lesson: t('activity.create.submitLesson'),
+    workshop: t('activity.create.submitWorkshop'),
+    database: t('activity.create.submitDatabase'),
   }
 
   const submit = async (): Promise<string> => {

@@ -76,7 +76,11 @@ func checkOverride(override Override) error {
 // checkGrade refuses a grade the tables cannot hold, which no retry would fix.
 func checkGrade(grade Grade) error {
 	switch {
-	case grade.SourceType != SourceAssignment && grade.SourceType != SourceQuiz:
+	case grade.SourceType != SourceAssignment &&
+		grade.SourceType != SourceQuiz &&
+		grade.SourceType != SourceLesson &&
+		grade.SourceType != SourceWorkshopSubmission &&
+		grade.SourceType != SourceWorkshopAssessment:
 		return errors.New("unknown source type " + grade.SourceType)
 	case !finite(grade.MaxScore) || grade.MaxScore <= 0 || grade.MaxScore > MaxScoreLimit:
 		return errors.New("max score out of range")

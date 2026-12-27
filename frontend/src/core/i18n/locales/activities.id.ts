@@ -16,6 +16,9 @@ export const activitiesIdMessages = {
   'activity.kind.glossary': 'Glosarium',
   'activity.kind.sticky_notes': 'Papan Catatan',
   'activity.kind.wiki': 'Wiki',
+  'activity.kind.lesson': 'Pelajaran',
+  'activity.kind.workshop': 'Lokakarya',
+  'activity.kind.database': 'Basis Data',
   'activity.loadingList': 'Memuat materi…',
   'activity.emptyTeacher': 'Belum ada materi, tugas, atau kuis di bagian ini.',
   'activity.emptyStudent': 'Belum ada materi di bagian ini.',
@@ -86,6 +89,15 @@ export const activitiesIdMessages = {
   'activity.create.optWikiLabel': 'Wiki',
   'activity.create.optWikiHint':
     'Kumpulan halaman kolaboratif dengan riwayat versi lengkap dan pemulihan versi lama.',
+  'activity.create.optLessonLabel': 'Pelajaran',
+  'activity.create.optLessonHint':
+    'Materi dan soal bertahap yang alurnya bercabang mengikuti jawaban peserta.',
+  'activity.create.optWorkshopLabel': 'Lokakarya (Workshop)',
+  'activity.create.optWorkshopHint':
+    'Pengumpulan karya, penilaian sejawat berbasis rubrik, dan dua nilai terpisah di Buku Nilai.',
+  'activity.create.optDatabaseLabel': 'Basis Data (Database)',
+  'activity.create.optDatabaseHint':
+    'Kumpulan entri terstruktur dengan skema kolom/field dinamis yang dapat dicari dan disaring.',
   'activity.create.submitFile': 'Unggah file',
   'activity.create.submitUrl': 'Tambah tautan',
   'activity.create.submitPage': 'Tambah halaman',
@@ -101,6 +113,9 @@ export const activitiesIdMessages = {
   'activity.create.submitGlossary': 'Buat glosarium',
   'activity.create.submitStickyNotes': 'Buat papan catatan',
   'activity.create.submitWiki': 'Buat wiki',
+  'activity.create.submitLesson': 'Buat pelajaran',
+  'activity.create.submitWorkshop': 'Buat lokakarya',
+  'activity.create.submitDatabase': 'Buat basis data',
 
   'activity.edit.titleMaterial': 'Edit materi',
   'activity.edit.titleAssignment': 'Edit tugas',
@@ -111,6 +126,9 @@ export const activitiesIdMessages = {
   'activity.edit.titleGlossary': 'Edit glosarium',
   'activity.edit.titleStickyNotes': 'Edit papan catatan',
   'activity.edit.titleWiki': 'Edit wiki',
+  'activity.edit.titleLesson': 'Edit pelajaran',
+  'activity.edit.titleWorkshop': 'Edit lokakarya',
+  'activity.edit.titleDatabase': 'Edit basis data',
   'activity.edit.loadingLatest': 'Memuat isi terbaru…',
   'activity.edit.forbidden': 'Anda tidak berwenang mengubah materi ini.',
   'activity.edit.fileImmutable':
@@ -127,6 +145,9 @@ export const activitiesIdMessages = {
   'activity.delete.titleGlossary': 'Hapus glosarium',
   'activity.delete.titleStickyNotes': 'Hapus papan catatan',
   'activity.delete.titleWiki': 'Hapus wiki',
+  'activity.delete.titleLesson': 'Hapus pelajaran',
+  'activity.delete.titleWorkshop': 'Hapus lokakarya',
+  'activity.delete.titleDatabase': 'Hapus basis data',
   'activity.delete.forbidden': 'Anda tidak berwenang menghapus materi ini.',
   'activity.delete.bodyPrefix': 'Hapus',
   'activity.delete.bodySuffix': 'dari silabus?',
@@ -144,6 +165,12 @@ export const activitiesIdMessages = {
   'activity.delete.glossaryNote': 'Seluruh entri pada glosarium ini tidak dapat lagi dibuka.',
   'activity.delete.stickyNotesNote': 'Seluruh kolom, catatan, dan suara pada papan ini tidak dapat lagi dibuka.',
   'activity.delete.wikiNote': 'Seluruh halaman beserta riwayat versinya pada wiki ini tidak dapat lagi dibuka.',
+  'activity.delete.lessonNote':
+    'Seluruh halaman, hasil pengerjaan peserta, dan nilainya di Buku Nilai tidak dapat lagi dibuka.',
+  'activity.delete.workshopNote':
+    'Seluruh rubrik, karya peserta, penilaian sejawat, serta dua item nilainya di Buku Nilai tidak dapat lagi dibuka.',
+  'activity.delete.databaseNote':
+    'Seluruh definisi kolom, entri peserta, beserta berkas dan gambar di dalam basis data ini tidak dapat lagi dibuka.',
 
   'activity.field.file': 'File materi',
   'activity.field.fileHint': 'Maksimal 25 MB.',
@@ -413,6 +440,30 @@ export const activitiesIdMessages = {
     'Modul Wiki memungkinkan pengajar dan peserta membangun kumpulan halaman bacaan secara kolaboratif dengan editor teks kaya. Setiap perubahan tersimpan sebagai versi baru, dilindungi deteksi konflik versi agar suntingan tidak saling menimpa, serta mendukung peninjauan dan pemulihan versi lama.',
   'activity.module.wiki.tips':
     'Gunakan untuk proyek penulisan kelompok, buku panduan praktikum yang terus berkembang, atau rangkuman materi kelas bersama. Kunci halaman tertentu bila isinya sudah final.',
+
+  'activity.module.lesson.name': 'Pelajaran',
+  'activity.module.lesson.description':
+    'Materi dan soal bertahap dengan alur bercabang yang mengikuti jawaban peserta.',
+  'activity.module.lesson.info':
+    'Modul Pelajaran menyajikan materi satu halaman demi satu halaman. Setiap tombol atau jawaban dapat menampilkan umpan balik lalu membawa peserta ke halaman berikutnya, kembali mengulang, melompat ke halaman tertentu, atau langsung selesai. Nilainya dihitung otomatis dan masuk ke Buku Nilai.',
+  'activity.module.lesson.tips':
+    'Cocok untuk pembelajaran mandiri, remedial, dan simulasi kasus. Arahkan jawaban yang salah ke halaman penjelasan sebelum peserta mencoba lagi.',
+
+  'activity.module.workshop.name': 'Lokakarya',
+  'activity.module.workshop.description':
+    'Penilaian sejawat multi-fase berbasis rubrik dengan dua nilai terpisah (karya & penilaian).',
+  'activity.module.workshop.info':
+    'Modul Lokakarya (Workshop) memandu kelas melalui 5 fase terstruktur: Pengaturan, Pengumpulan, Penilaian Sejawat, Evaluasi Nilai, dan Ditutup. Peserta mengumpulkan karya (teks kaya dan/atau berkas), menilai karya rekan secara anonim atau terbuka memakai rubrik berbobot, lalu menerima dua kolom nilai terpisah di Buku Nilai: nilai karya dan nilai kualitas penilaian.',
+  'activity.module.workshop.tips':
+    'Sangat efektif untuk ulasan makalah, kritik desain, proyek studio, atau praktikum menulis. Susun rubrik penilaian sebelum berpindah ke fase Penilaian Sejawat dan gunakan Alokasi Otomatis agar beban penilai seimbang.',
+
+  'activity.module.database.name': 'Basis Data',
+  'activity.module.database.description':
+    'Kumpulkan entri terstruktur dengan skema kolom dinamis, pencarian, filter, dan alur persetujuan opsional.',
+  'activity.module.database.info':
+    'Modul Basis Data (Database) memungkinkan pengajar mendefinisikan skema kolom sendiri (teks, teks kaya, angka, tanggal, URL, pilihan tunggal/ganda, kotak centang, berkas, hingga gambar aman). Pengajar dan peserta mengisi entri yang dapat dicari, disaring, diurutkan, dilihat dalam tampilan daftar maupun detail entri tunggal, serta diekspor ke CSV.',
+  'activity.module.database.tips':
+    'Cocok untuk katalog proyek mahasiswa, log pengamatan praktikum, galeri karya visual, atau direktori referensi kelas. Aktifkan persetujuan pengajar bila entri peserta perlu ditinjau terlebih dahulu.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'Area teks & media ini belum berisi konten.',
@@ -1145,6 +1196,626 @@ export const activitiesIdMessages = {
   'activity.wiki.errAlreadyCurrent': 'Versi tersebut sudah menjadi versi aktif saat ini.',
   'activity.wiki.errRateLimited':
     'Terlalu banyak penyimpanan halaman dalam waktu singkat. Tunggu sebentar lalu coba lagi.',
+
+  // Lesson
+  'activity.lesson.loading': 'Memuat pelajaran…',
+  'activity.lesson.settingsLegend': 'Pengaturan pelajaran',
+  'activity.lesson.maxScoreHint': 'Nilai untuk peserta yang meraih seluruh poin.',
+  'activity.lesson.maxScoreEditHint':
+    'Bila diubah, nilai yang sudah ada disesuaikan secara proporsional.',
+  'activity.lesson.maxAttemptsLabel': 'Batas percobaan',
+  'activity.lesson.maxAttemptsPlaceholder': 'Tanpa batas',
+  'activity.lesson.maxAttemptsHint': 'Kosongkan agar peserta dapat mengerjakan berulang kali.',
+  'activity.lesson.gradingMethodLabel': 'Metode penilaian',
+  'activity.lesson.gradingMethodHint':
+    'Menentukan nilai yang masuk ke Buku Nilai bila ada beberapa percobaan.',
+  'activity.lesson.grading_highest': 'Nilai tertinggi',
+  'activity.lesson.grading_latest': 'Nilai terakhir',
+  'activity.lesson.grading_average': 'Nilai rata-rata',
+  'activity.lesson.gradingExplain_highest':
+    'Nilai akhir diambil dari percobaan dengan nilai tertinggi.',
+  'activity.lesson.gradingExplain_latest':
+    'Nilai akhir diambil dari percobaan terakhir yang selesai.',
+  'activity.lesson.gradingExplain_average':
+    'Nilai akhir adalah rata-rata dari semua percobaan yang selesai.',
+  'activity.lesson.allowReviewLabel': 'Izinkan peserta meninjau percobaannya',
+  'activity.lesson.allowReviewHint':
+    'Setelah selesai, peserta dapat melihat kembali jawabannya beserta umpan baliknya. Jawaban benar yang tidak dipilih tetap tersembunyi.',
+  'activity.lesson.openAtLabel': 'Dibuka mulai (opsional)',
+  'activity.lesson.closeAtLabel': 'Ditutup pada (opsional)',
+  'activity.lesson.pagesAfterCreate': 'Halaman materi dan soal disusun setelah pelajaran dibuat.',
+  'activity.lesson.statusOpen': 'Dibuka',
+  'activity.lesson.statusNotOpen': 'Belum dibuka',
+  'activity.lesson.statusClosed': 'Sudah ditutup',
+  'activity.lesson.metaScore': 'Maksimal {max}, {method}',
+  'activity.lesson.metaUnlimited': 'Percobaan tanpa batas',
+  'activity.lesson.metaAttempts': 'Maksimal {count} percobaan',
+  'activity.lesson.windowOpenFrom': 'Dibuka {date}',
+  'activity.lesson.windowCloseAt': 'Ditutup {date}',
+  'activity.lesson.tabsAria': 'Bagian pelajaran',
+  'activity.lesson.tabPages': 'Halaman ({count})',
+  'activity.lesson.tabAttempts': 'Hasil & percobaan ({count})',
+  'activity.lesson.exportCsv': 'Unduh CSV',
+  'activity.lesson.exportingCsv': 'Menyiapkan CSV…',
+  'activity.lesson.exportForbidden': 'Anda tidak berwenang mengunduh hasil pelajaran ini.',
+  'activity.lesson.pagesHeading': 'Peta halaman',
+  'activity.lesson.pagesLoading': 'Memuat halaman…',
+  'activity.lesson.pagesEmpty':
+    'Belum ada halaman. Tambahkan halaman materi atau soal, lalu atur ke mana setiap tombol dan jawaban membawa peserta.',
+  'activity.lesson.addPage': 'Tambah halaman',
+  'activity.lesson.kindContent': 'Konten',
+  'activity.lesson.kindQuestion': 'Soal',
+  'activity.lesson.type_content': 'Konten',
+  'activity.lesson.type_mcq': 'Pilihan ganda',
+  'activity.lesson.type_true_false': 'Benar / salah',
+  'activity.lesson.type_short_text': 'Jawaban singkat',
+  'activity.lesson.typeHint_content': 'Materi bacaan dengan tombol pilihan jalur bila diperlukan.',
+  'activity.lesson.typeHint_mcq': 'Peserta memilih satu dari beberapa jawaban.',
+  'activity.lesson.typeHint_true_false': 'Dua pilihan, tepat satu yang benar.',
+  'activity.lesson.typeHint_short_text': 'Peserta mengetik jawaban yang dicocokkan otomatis.',
+  'activity.lesson.answerCount': 'Dikerjakan {count} kali',
+  'activity.lesson.leadsTo': 'menuju',
+  'activity.lesson.jump_next_page': 'Halaman berikutnya',
+  'activity.lesson.jump_previous_page': 'Halaman sebelumnya',
+  'activity.lesson.jump_this_page': 'Ulangi halaman ini',
+  'activity.lesson.jump_end_of_lesson': 'Selesai',
+  'activity.lesson.jump_specific_page': 'Halaman tertentu',
+  'activity.lesson.jumpToPage': 'Halaman {number}: {title}',
+  'activity.lesson.jumpMissing': 'Halaman berikutnya (tujuan semula sudah dihapus)',
+  'activity.lesson.points': '{points} poin',
+  'activity.lesson.movePageUp': 'Naikkan halaman {title}',
+  'activity.lesson.movePageDown': 'Turunkan halaman {title}',
+  'activity.lesson.editPage': 'Edit halaman {title}',
+  'activity.lesson.deletePage': 'Hapus halaman {title}',
+  'activity.lesson.reorderFailed': 'Urutan halaman gagal disimpan. Coba lagi.',
+  'activity.lesson.deletePageTitle': 'Hapus halaman',
+  'activity.lesson.deletePageBody': 'Halaman beserta tombol atau jawabannya dihapus permanen.',
+  'activity.lesson.pageForbidden': 'Anda tidak berwenang mengubah halaman pelajaran ini.',
+  'activity.lesson.errPageAnswered':
+    'Peserta sudah mengerjakan halaman ini, jadi halaman tidak dapat dihapus.',
+  'activity.lesson.errPageReferenced':
+    'Halaman lain masih menuju ke halaman ini. Ubah tujuan lompatannya terlebih dahulu.',
+  'activity.lesson.pageCreateTitle': 'Tambah halaman pelajaran',
+  'activity.lesson.pageEditTitle': 'Edit halaman pelajaran',
+  'activity.lesson.pageFormDesc': 'Pelajaran: {activity}',
+  'activity.lesson.pageNotFoundTitle': 'Halaman tidak ditemukan',
+  'activity.lesson.pageNotFoundBody':
+    'Halaman ini mungkin sudah dihapus. Kembali ke pelajaran untuk melihat daftar terbaru.',
+  'activity.lesson.typeLegend': 'Jenis halaman',
+  'activity.lesson.kindFixed': 'Jenis halaman: {type}',
+  'activity.lesson.answersLockNotice':
+    'Peserta sudah mengerjakan halaman ini, jadi jenisnya tidak dapat diubah. Perubahan lain hanya berlaku untuk pengerjaan berikutnya.',
+  'activity.lesson.errKindLocked':
+    'Peserta baru saja mengerjakan halaman ini, jadi jenisnya tidak dapat diubah lagi.',
+  'activity.lesson.errTooManyPages': 'Satu pelajaran memuat maksimal 200 halaman.',
+  'activity.lesson.pageTitleLabel': 'Judul halaman',
+  'activity.lesson.pageTitlePlaceholder': 'mis. Mengenal pecahan',
+  'activity.lesson.pageTitleRequired': 'Isi judul halaman.',
+  'activity.lesson.bodyLabel': 'Isi materi',
+  'activity.lesson.questionBodyLabel': 'Pertanyaan',
+  'activity.lesson.bodyPlaceholder': 'Tulis penjelasan, contoh, atau pertanyaan di sini…',
+  'activity.lesson.buttonsLegend': 'Tombol navigasi',
+  'activity.lesson.answersLegend': 'Jawaban dan alur',
+  'activity.lesson.branchesHint_content':
+    'Tanpa tombol, peserta cukup menekan “Lanjut” ke halaman berikutnya. Tambahkan beberapa tombol untuk menawarkan jalur berbeda.',
+  'activity.lesson.branchesHint_mcq':
+    'Isi 2 sampai 10 pilihan dan tandai yang benar. Tentukan ke mana setiap pilihan membawa peserta.',
+  'activity.lesson.branchesHint_true_false':
+    'Tandai satu pilihan yang benar, lalu tentukan ke mana setiap pilihan membawa peserta.',
+  'activity.lesson.branchesHint_short_text':
+    'Huruf besar-kecil dan spasi berlebih diabaikan. Jawaban yang tidak cocok dianggap salah dan lanjut ke halaman berikutnya, kecuali Anda mengatur “jawaban lainnya”.',
+  'activity.lesson.buttonNumber': 'Tombol {number}',
+  'activity.lesson.answerNumber': 'Jawaban {number}',
+  'activity.lesson.moveBranchUp': 'Naikkan {name}',
+  'activity.lesson.moveBranchDown': 'Turunkan {name}',
+  'activity.lesson.removeBranch': 'Hapus {name}',
+  'activity.lesson.buttonTextLabel': 'Teks tombol',
+  'activity.lesson.choiceTextLabel': 'Teks jawaban',
+  'activity.lesson.acceptedLabel': 'Jawaban yang diterima',
+  'activity.lesson.acceptedHint': 'Harus sama persis selain huruf besar-kecil dan spasi berlebih.',
+  'activity.lesson.anyOtherAnswer': 'Jawaban lainnya',
+  'activity.lesson.anyOtherHint':
+    'berlaku untuk setiap jawaban yang tidak cocok dengan daftar ini.',
+  'activity.lesson.correctLabel': 'Jawaban benar',
+  'activity.lesson.scoreLabel': 'Poin',
+  'activity.lesson.jumpLabel': 'Setelah dipilih, menuju',
+  'activity.lesson.targetLabel': 'Halaman tujuan',
+  'activity.lesson.targetPlaceholder': 'Pilih halaman',
+  'activity.lesson.responseLabel': 'Umpan balik',
+  'activity.lesson.responsePlaceholder': 'Ditampilkan setelah peserta memilih jawaban ini…',
+  'activity.lesson.addResponse': 'Tambah umpan balik',
+  'activity.lesson.addButton': 'Tambah tombol',
+  'activity.lesson.addAnswer': 'Tambah jawaban',
+  'activity.lesson.addAnyOther': 'Tambah “jawaban lainnya”',
+  'activity.lesson.trueDefault': 'Benar',
+  'activity.lesson.falseDefault': 'Salah',
+  'activity.lesson.errLabelRequired': 'Isi teks nomor {number}.',
+  'activity.lesson.errAnswerRequired': 'Isi jawaban nomor {number}.',
+  'activity.lesson.errScore': 'Isi poin 0 sampai 1000, maksimal dua desimal.',
+  'activity.lesson.errTargetRequired': 'Pilih halaman tujuan.',
+  'activity.lesson.errMinChoices': 'Isi minimal dua pilihan jawaban.',
+  'activity.lesson.errNoAnswers': 'Tambahkan minimal satu jawaban.',
+  'activity.lesson.errNoCorrect': 'Tandai minimal satu jawaban benar.',
+  'activity.lesson.errOneCorrect': 'Tandai tepat satu pilihan sebagai jawaban benar.',
+  'activity.lesson.errDuplicateAnswer': 'Ada jawaban yang sama. Hapus salah satunya.',
+  'activity.lesson.attemptsHeading': 'Hasil peserta',
+  'activity.lesson.attemptsDesc':
+    'Nilai akhir di Buku Nilai memakai {method} dari percobaan yang selesai.',
+  'activity.lesson.attemptsLoading': 'Memuat hasil…',
+  'activity.lesson.attemptsEmpty': 'Belum ada peserta yang mengerjakan pelajaran ini.',
+  'activity.lesson.statParticipants': 'Peserta mengerjakan',
+  'activity.lesson.statCompleted': 'Percobaan selesai',
+  'activity.lesson.statAverage': 'Rata-rata nilai akhir',
+  'activity.lesson.statHighest': 'Nilai akhir tertinggi',
+  'activity.lesson.colParticipant': 'Peserta',
+  'activity.lesson.colAttempt': 'Percobaan',
+  'activity.lesson.colStatus': 'Status',
+  'activity.lesson.colPoints': 'Poin',
+  'activity.lesson.colScore': 'Nilai',
+  'activity.lesson.colFinal': 'Nilai akhir',
+  'activity.lesson.colSteps': 'Langkah',
+  'activity.lesson.colAction': 'Aksi',
+  'activity.lesson.status_in_progress': 'Sedang dikerjakan',
+  'activity.lesson.status_completed': 'Selesai',
+  'activity.lesson.showSteps': 'Lihat langkah',
+  'activity.lesson.hideSteps': 'Tutup langkah',
+  'activity.lesson.attemptNumber': 'Percobaan {number}',
+  'activity.lesson.stepsLoading': 'Memuat langkah…',
+  'activity.lesson.stepsEmpty': 'Belum ada langkah pada percobaan ini.',
+  'activity.lesson.pageGone': 'Halaman sudah dihapus',
+  'activity.lesson.showPageBody': 'Lihat isi halaman',
+  'activity.lesson.correct': 'Benar',
+  'activity.lesson.incorrect': 'Belum tepat',
+  'activity.lesson.pointsOf': '{earned} dari {possible} poin',
+  'activity.lesson.answerLabel': 'Jawaban',
+  'activity.lesson.choiceLabel': 'Pilihan',
+  'activity.lesson.errReviewDisabled': 'Pengajar tidak mengizinkan peninjauan untuk pelajaran ini.',
+  'activity.lesson.errAttemptInProgress': 'Percobaan ini belum selesai, jadi belum dapat ditinjau.',
+  'activity.lesson.overviewHeading': 'Kemajuan Anda',
+  'activity.lesson.finalScore': 'Nilai akhir',
+  'activity.lesson.attemptsLeft': 'Sisa kesempatan',
+  'activity.lesson.unlimited': 'Tanpa batas',
+  'activity.lesson.leftOf': '{left} dari {max}',
+  'activity.lesson.pageTotal': 'Jumlah halaman',
+  'activity.lesson.start': 'Mulai pelajaran',
+  'activity.lesson.resume': 'Lanjutkan pelajaran',
+  'activity.lesson.startAgain': 'Kerjakan lagi',
+  'activity.lesson.opening': 'Membuka…',
+  'activity.lesson.historyHeading': 'Riwayat percobaan',
+  'activity.lesson.review': 'Tinjau',
+  'activity.lesson.viewResult': 'Lihat hasil',
+  'activity.lesson.blocked_not_open': 'Pelajaran ini belum dibuka.',
+  'activity.lesson.blocked_closed': 'Pelajaran ini sudah ditutup.',
+  'activity.lesson.blocked_no_pages': 'Pengajar belum menambahkan halaman ke pelajaran ini.',
+  'activity.lesson.blocked_exhausted': 'Semua kesempatan Anda sudah terpakai.',
+  'activity.lesson.blocked_participants_only':
+    'Hanya peserta yang terdaftar di kelas ini yang dapat mengerjakan pelajaran.',
+  'activity.lesson.errRateLimited':
+    'Terlalu banyak percobaan dalam waktu singkat. Tunggu sebentar, lalu coba lagi.',
+  'activity.lesson.attemptLoading': 'Memuat halaman pelajaran…',
+  'activity.lesson.attemptNotFound':
+    'Percobaan ini tidak ditemukan. Buka pelajaran untuk memulai atau melanjutkan.',
+  'activity.lesson.backToLesson': 'Kembali ke pelajaran',
+  'activity.lesson.progressAria': 'Kemajuan pelajaran',
+  'activity.lesson.progressText': 'Langkah {step} · {done} dari {total} halaman dilalui',
+  'activity.lesson.chooseAnswer': 'Pilih jawaban Anda',
+  'activity.lesson.chooseAnswerFirst': 'Pilih salah satu jawaban terlebih dahulu.',
+  'activity.lesson.yourAnswer': 'Jawaban Anda',
+  'activity.lesson.typeAnswerFirst': 'Tulis jawaban terlebih dahulu.',
+  'activity.lesson.sendAnswer': 'Kirim jawaban',
+  'activity.lesson.sendingAnswer': 'Mengirim…',
+  'activity.lesson.continue': 'Lanjut',
+  'activity.lesson.tryAgain': 'Coba lagi',
+  'activity.lesson.showResult': 'Lihat hasil',
+  'activity.lesson.stepLimitTitle': 'Batas langkah tercapai',
+  'activity.lesson.stepLimitBody':
+    'Percobaan ini diakhiri karena jumlah langkahnya sudah mencapai batas. Nilai dihitung dari jawaban yang sudah masuk.',
+  'activity.lesson.errPageChanged':
+    'Halaman ini sudah berubah atau sudah dijawab di tab lain. Halaman terbaru telah dimuat.',
+  'activity.lesson.errAttemptCompleted': 'Percobaan ini sudah selesai.',
+  'activity.lesson.errClosedMidway':
+    'Pelajaran ini sudah ditutup, jadi percobaan tidak dapat dilanjutkan.',
+  'activity.lesson.resultHeading': 'Pelajaran selesai',
+  'activity.lesson.scoreOfAttempt': 'Nilai percobaan ini',
+  'activity.lesson.reviewHeading': 'Tinjau jawaban',
+
+  // Workshop (Peer Assessment)
+  'activity.workshop.loading': 'Memuat lokakarya…',
+  'activity.workshop.loadingAllocations': 'Memuat daftar karya dan alokasi penilai…',
+  'activity.workshop.loadingGrades': 'Memuat rekap nilai lokakarya…',
+  'activity.workshop.loadingAssessment': 'Memuat formulir penilaian sejawat…',
+  'activity.workshop.forbidden': 'Anda tidak berwenang mengelola lokakarya ini.',
+  'activity.workshop.submissionForbidden':
+    'Hanya peserta terdaftar yang dapat mengumpulkan karya pada lokakarya ini.',
+  'activity.workshop.assessmentForbidden':
+    'Anda tidak berwenang mengakses atau mengirim penilaian sejawat ini.',
+  'activity.workshop.backToWorkshop': 'Kembali ke lokakarya',
+
+  // Workshop settings form
+  'activity.workshop.settingsLegend': 'Pengaturan lokakarya',
+  'activity.workshop.submissionMaxScoreLabel': 'Nilai maks. karya',
+  'activity.workshop.submissionMaxScoreHint': 'Skala kolom nilai karya di Buku Nilai (mis. 80).',
+  'activity.workshop.assessmentMaxScoreLabel': 'Nilai maks. penilaian sejawat',
+  'activity.workshop.assessmentMaxScoreHint':
+    'Skala kolom nilai kualitas penilaian di Buku Nilai (mis. 20).',
+  'activity.workshop.peersPerSubmissionLabel': 'Penilai per karya',
+  'activity.workshop.peersPerSubmissionHint': 'Jumlah penilai sejawat yang dialokasikan (1–20).',
+  'activity.workshop.anonymousLabel': 'Penilaian sejawat anonim',
+  'activity.workshop.anonymousHint':
+    'Sembunyikan identitas penulis dan penilai dari sesama peserta (pengajar tetap melihat identitas penuh).',
+  'activity.workshop.allowLateLabel': 'Terima pengumpulan terlambat',
+  'activity.workshop.allowLateHint':
+    'Peserta tetap dapat mengumpulkan setelah batas waktu selama fase Pengumpulan masih aktif.',
+  'activity.workshop.submissionStartLabel': 'Mulai pengumpulan (opsional)',
+  'activity.workshop.submissionEndLabel': 'Batas akhir pengumpulan (opsional)',
+  'activity.workshop.assessmentStartLabel': 'Mulai penilaian sejawat (opsional)',
+  'activity.workshop.assessmentEndLabel': 'Batas akhir penilaian sejawat (opsional)',
+  'activity.workshop.instructionsLabel': 'Instruksi pengumpulan karya',
+  'activity.workshop.instructionsHint': 'Ditampilkan kepada peserta saat menulis atau mengunggah karya.',
+  'activity.workshop.instructionsPlaceholder':
+    'Jelaskan format karya, struktur yang diharapkan, dan hal penting yang perlu diperhatikan…',
+  'activity.workshop.assessmentInstructionsLabel': 'Instruksi penilaian sejawat',
+  'activity.workshop.assessmentInstructionsHint':
+    'Panduan bagi peserta saat memberi skor dan umpan balik kepada rekan.',
+  'activity.workshop.assessmentInstructionsPlaceholder':
+    'Jelaskan standar pemberian skor dan cara menulis umpan balik yang konstruktif…',
+  'activity.workshop.rubricAfterCreate':
+    'Kriteria rubrik penilaian dan alokasi penilai dapat diatur langsung di halaman lokakarya setelah dibuat.',
+
+  // Phase stepper & metadata
+  'activity.workshop.stepperAria': 'Tahapan fase lokakarya',
+  'activity.workshop.phaseCurrentLabel': 'Fase aktif',
+  'activity.workshop.phaseActiveBadge': 'Aktif',
+  'activity.workshop.phase_setup': 'Pengaturan',
+  'activity.workshop.phase_submission': 'Pengumpulan',
+  'activity.workshop.phase_assessment': 'Penilaian Sejawat',
+  'activity.workshop.phase_grading': 'Evaluasi Nilai',
+  'activity.workshop.phase_closed': 'Ditutup',
+  'activity.workshop.phaseHint_setup': 'Susun rubrik dan instruksi sebelum dibuka.',
+  'activity.workshop.phaseHint_submission': 'Peserta mengumpulkan dan merevisi karya.',
+  'activity.workshop.phaseHint_assessment': 'Peserta menilai karya rekan sesuai alokasi.',
+  'activity.workshop.phaseHint_grading': 'Hitung, tinjau, dan publikasikan dua nilai.',
+  'activity.workshop.phaseHint_closed': 'Nilai dan umpan balik tampil bagi peserta.',
+  'activity.workshop.metaDualMax': 'Karya maks. {sub} · Penilaian maks. {ass}',
+  'activity.workshop.metaPeers': '{count} penilai/karya',
+  'activity.workshop.metaAnonymous': 'Penilaian anonim',
+
+  // Teacher tabs
+  'activity.workshop.tabsAria': 'Bagian pengelolaan lokakarya',
+  'activity.workshop.tabRubric': 'Rubrik & Pengaturan ({count})',
+  'activity.workshop.tabAllocations': 'Pengumpulan & Alokasi ({submissions} · {allocations})',
+  'activity.workshop.tabGrading': 'Penilaian & Nilai ({done}/{total})',
+
+  // Rubric management
+  'activity.workshop.rubricHeading': 'Rubrik penilaian sejawat',
+  'activity.workshop.rubricDesc':
+    'Susun minimal satu kriteria sebelum membuka fase Penilaian Sejawat. Skor karya dihitung dari rata-rata berbobot seluruh kriteria.',
+  'activity.workshop.addCriterion': 'Tambah kriteria',
+  'activity.workshop.rubricEmpty':
+    'Belum ada kriteria rubrik. Tambahkan kriteria agar lokakarya dapat masuk ke fase Penilaian Sejawat.',
+  'activity.workshop.rubricLockedNotice':
+    'Sebagian kriteria sudah memiliki penilaian masuk sehingga poin maksimal dan penghapusannya dikunci untuk menjaga keadilan nilai.',
+  'activity.workshop.criterionLockedBadge': 'Terkunci',
+  'activity.workshop.criterionMaxPointsSummary': 'Maks. {points} poin',
+  'activity.workshop.criterionWeightSummary': 'Bobot {weight}',
+  'activity.workshop.moveUpAria': 'Naikkan kriteria {title}',
+  'activity.workshop.moveDownAria': 'Turunkan kriteria {title}',
+  'activity.workshop.editCriterionAria': 'Edit kriteria {title}',
+  'activity.workshop.deleteCriterionAria': 'Hapus kriteria {title}',
+  'activity.workshop.newCriterionTitle': 'Tambah kriteria rubrik',
+  'activity.workshop.editCriterionTitle': 'Edit kriteria rubrik',
+  'activity.workshop.criterionTitleLabel': 'Nama kriteria',
+  'activity.workshop.criterionDescLabel': 'Deskripsi / indikator (opsional)',
+  'activity.workshop.criterionMaxPointsLabel': 'Poin maksimal',
+  'activity.workshop.criterionWeightLabel': 'Bobot',
+  'activity.workshop.criterionScoreLockedHint':
+    'Poin maksimal tidak dapat diubah karena kriteria ini sudah memiliki skor penilaian.',
+  'activity.workshop.deleteCriterionTitle': 'Hapus kriteria rubrik',
+  'activity.workshop.deleteCriterionConfirm': 'Hapus kriteria “{title}” dari rubrik?',
+  'activity.workshop.criterionFallback': 'Kriteria',
+
+  // Submissions & allocations
+  'activity.workshop.submissionsHeading': 'Karya peserta ({count})',
+  'activity.workshop.submissionsDesc':
+    'Pratinjau karya yang sudah dikumpulkan dan unduh lampirannya.',
+  'activity.workshop.submissionsEmpty': 'Belum ada peserta yang mengumpulkan karya.',
+  'activity.workshop.colAuthor': 'Penulis',
+  'activity.workshop.colSubmission': 'Karya',
+  'activity.workshop.colAssessmentProgress': 'Penilaian',
+  'activity.workshop.reviewsProgress': '{done}/{total} selesai',
+  'activity.workshop.showPreview': 'Pratinjau',
+  'activity.workshop.hidePreview': 'Tutup',
+  'activity.workshop.noSubmissionText': 'Tidak ada isi teks tertulis.',
+  'activity.workshop.allocationsHeading': 'Alokasi penilai sejawat ({count})',
+  'activity.workshop.allocationsDesc':
+    'Bagikan {peers} penilai per karya secara seimbang tanpa menilai diri sendiri, atau tambahkan pasangan secara manual.',
+  'activity.workshop.autoAllocateBtn': 'Alokasi Otomatis',
+  'activity.workshop.autoAllocateSuccess':
+    'Alokasi selesai: {created} penugasan baru ditambahkan (total {total} alokasi).',
+  'activity.workshop.manualSubmissionLabel': 'Karya yang dinilai',
+  'activity.workshop.selectSubmissionPlaceholder': 'Pilih karya…',
+  'activity.workshop.manualReviewerLabel': 'Penilai sejawat',
+  'activity.workshop.selectReviewerPlaceholder': 'Pilih penilai…',
+  'activity.workshop.addAllocationBtn': 'Tambah alokasi',
+  'activity.workshop.manualAllocateSuccess': 'Alokasi penilai manual berhasil ditambahkan.',
+  'activity.workshop.allocationsEmpty':
+    'Belum ada alokasi penilai. Gunakan Alokasi Otomatis atau tambahkan pasangan penilai secara manual.',
+  'activity.workshop.colReviewer': 'Penilai',
+  'activity.workshop.colStatus': 'Status',
+  'activity.workshop.colScore': 'Skor diberikan',
+  'activity.workshop.assessmentStatusPending': 'Menunggu penilaian',
+  'activity.workshop.assessmentStatusSubmitted': 'Sudah dinilai',
+  'activity.workshop.deleteAllocationAria': 'Hapus alokasi {reviewer} untuk {submission}',
+  'activity.workshop.deleteAllocationTitle': 'Hapus alokasi penilai',
+  'activity.workshop.deleteAllocationConfirm':
+    'Hapus penugasan {reviewer} untuk menilai karya “{submission}”?',
+
+  // Grading & dual gradebook
+  'activity.workshop.gradingHeading': 'Evaluasi & publikasi dua nilai',
+  'activity.workshop.gradingDesc':
+    'Nilai karya (maks. {subMax}) dan nilai kualitas penilaian sejawat (maks. {assMax}) disinkronkan sebagai dua item terpisah di Buku Nilai kelas.',
+  'activity.workshop.calculateGradesBtn': 'Hitung & Publikasikan Nilai',
+  'activity.workshop.calculatePhaseHint':
+    'Pindah ke fase Evaluasi Nilai atau Ditutup untuk menghitung dan memublikasikan nilai.',
+  'activity.workshop.exportCsvBtn': 'Unduh CSV',
+  'activity.workshop.exportingCsv': 'Menyiapkan CSV…',
+  'activity.workshop.gradesPublishedNotice':
+    'Nilai karya dan nilai penilaian berhasil dihitung serta disinkronkan ke Buku Nilai kelas.',
+  'activity.workshop.lastCalculated': 'Terakhir dihitung: {date}',
+  'activity.workshop.gradesEmpty': 'Belum ada peserta aktif atau karya yang dapat dievaluasi.',
+  'activity.workshop.colParticipant': 'Peserta',
+  'activity.workshop.colSubmissionGrade': 'Nilai karya (/{max})',
+  'activity.workshop.colAssessmentGrade': 'Nilai penilaian (/{max})',
+  'activity.workshop.overriddenShort': 'Disesuaikan',
+  'activity.workshop.overrideBtn': 'Sesuaikan',
+  'activity.workshop.overrideHeading': 'Sesuaikan nilai — {student}',
+  'activity.workshop.overrideSubmissionLabel': 'Override nilai karya (0–{max})',
+  'activity.workshop.overrideAssessmentLabel': 'Override nilai penilaian (0–{max})',
+  'activity.workshop.overrideBlankHint':
+    'Kosongkan untuk kembali memakai hasil perhitungan otomatis.',
+  'activity.workshop.teacherFeedbackLabel': 'Catatan pengajar (opsional)',
+  'activity.workshop.overrideSavedNotice': 'Penyesuaian nilai berhasil disimpan.',
+
+  // Student view & forms
+  'activity.workshop.waitingForSubmissionPhase':
+    'Lokakarya masih dalam tahap Pengaturan oleh pengajar. Pengumpulan akan dibuka saat fase Pengumpulan dimulai.',
+  'activity.workshop.mySubmissionHeading': 'Karya Anda',
+  'activity.workshop.submissionDeadline': 'Batas pengumpulan: {date}',
+  'activity.workshop.submitWorkBtn': 'Kumpulkan karya',
+  'activity.workshop.editSubmissionBtn': 'Edit karya',
+  'activity.workshop.submittedAt': 'Dikumpulkan pada {date}',
+  'activity.workshop.noSubmissionYetOpen':
+    'Anda belum mengumpulkan karya. Klik tombol di atas untuk mulai menulis atau melampirkan berkas.',
+  'activity.workshop.noSubmissionYetClosed': 'Anda tidak mengumpulkan karya pada lokakarya ini.',
+  'activity.workshop.createSubmissionTitle': 'Kumpulkan karya lokakarya',
+  'activity.workshop.editSubmissionTitle': 'Edit karya lokakarya',
+  'activity.workshop.submissionFormDesc': 'Untuk lokakarya “{activity}”.',
+  'activity.workshop.submissionTitleLabel': 'Judul karya',
+  'activity.workshop.submissionBodyLabel': 'Isi karya',
+  'activity.workshop.submissionBodyPlaceholder': 'Tulis karya atau penjelasan Anda di sini…',
+  'activity.workshop.attachmentLabel': 'Lampiran berkas (opsional)',
+  'activity.workshop.attachmentHint': 'Satu berkas, maksimal {limit}.',
+  'activity.workshop.removeAttachmentBtn': 'Hapus lampiran',
+
+  'activity.workshop.peerReviewsHeading': 'Penilaian sejawat yang ditugaskan ({count})',
+  'activity.workshop.peerReviewsAnonymousHint':
+    'Identitas penulis disembunyikan untuk menjaga objektivitas penilaian.',
+  'activity.workshop.peerReviewsNamedHint': 'Nilai setiap karya berdasarkan kriteria rubrik di bawah.',
+  'activity.workshop.assessmentDeadline': 'Batas penilaian: {date}',
+  'activity.workshop.noAssignedReviews':
+    'Belum ada karya rekan yang dialokasikan kepada Anda untuk dinilai.',
+  'activity.workshop.anonymousAuthor': 'Penulis anonim',
+  'activity.workshop.anonymousReviewerNumber': 'Penilai anonim #{number}',
+  'activity.workshop.scoreGiven': 'Skor diberikan: {score} / {max}',
+  'activity.workshop.assessNowBtn': 'Nilai sekarang',
+  'activity.workshop.editAssessmentBtn': 'Ubah penilaian',
+  'activity.workshop.viewAssessmentBtn': 'Lihat penilaian',
+  'activity.workshop.assessPageTitle': 'Penilaian sejawat',
+  'activity.workshop.viewAssessmentTitle': 'Detail penilaian sejawat',
+  'activity.workshop.assessPageDesc': 'Lokakarya “{activity}”.',
+  'activity.workshop.rubricFormHeading': 'Penilaian berdasarkan rubrik',
+  'activity.workshop.pointsRangeLabel': 'Skor (0–{max})',
+  'activity.workshop.criterionCommentLabel': 'Komentar kriteria (opsional)',
+  'activity.workshop.overallFeedbackLabel': 'Umpan balik umum untuk penulis (opsional)',
+  'activity.workshop.weightedPreviewLabel': 'Pratinjau total skor berbobot',
+  'activity.workshop.submitAssessmentBtn': 'Kirim penilaian',
+
+  'activity.workshop.resultsHeading': 'Ringkasan nilai & umpan balik',
+  'activity.workshop.yourSubmissionGrade': 'Nilai karya Anda',
+  'activity.workshop.yourAssessmentGrade': 'Nilai penilaian sejawat Anda',
+  'activity.workshop.notGradedYet': 'Belum dipublikasikan',
+  'activity.workshop.receivedFeedbackHeading': 'Umpan balik sejawat yang diterima ({count})',
+
+  // Validation & conflict messages
+  'activity.workshop.errCriteriaRequired':
+    'Tambahkan minimal satu kriteria rubrik sebelum masuk ke fase Penilaian Sejawat.',
+  'activity.workshop.errCriterionLocked':
+    'Kriteria ini sudah memiliki penilaian masuk sehingga tidak dapat dihapus atau diubah poin maksimalnya.',
+  'activity.workshop.errCriterionTitleRequired': 'Nama kriteria wajib diisi.',
+  'activity.workshop.errCriterionMaxPoints':
+    'Poin maksimal harus lebih dari 0 sampai 9999,99 (maks. dua desimal).',
+  'activity.workshop.errCriterionWeight':
+    'Bobot harus lebih dari 0 sampai 999,99 (maks. dua desimal).',
+  'activity.workshop.errCriterionScoreRequired': 'Isi skor untuk setiap kriteria rubrik.',
+  'activity.workshop.errGradeRange': 'Isi nilai antara 0 sampai {max} (maks. dua desimal).',
+  'activity.workshop.errSubmissionTitleRequired': 'Judul karya wajib diisi.',
+  'activity.workshop.errAttachmentTooLarge': 'Ukuran berkas melebihi batas kelas ({limit}).',
+  'activity.workshop.errSubmissionNotOpen': 'Pengumpulan karya belum dibuka.',
+  'activity.workshop.errSubmissionClosed': 'Pengumpulan karya sudah ditutup.',
+  'activity.workshop.errAssessmentNotOpen': 'Penilaian sejawat belum dibuka.',
+  'activity.workshop.errAssessmentClosed': 'Penilaian sejawat sudah ditutup.',
+  'activity.workshop.errPhaseClosed': 'Lokakarya sudah ditutup dan tidak menerima perubahan lagi.',
+  'activity.workshop.errInsufficientSubmissions':
+    'Minimal diperlukan 2 karya masuk agar alokasi otomatis tanpa menilai diri sendiri dapat dilakukan.',
+  'activity.workshop.errSelfReview': 'Peserta tidak dapat ditugaskan menilai karyanya sendiri.',
+  'activity.workshop.errAllocationExists': 'Penilai tersebut sudah dialokasikan ke karya ini.',
+  'activity.workshop.errAssessmentSubmitted':
+    'Alokasi tidak dapat dihapus karena penilaiannya sudah dikirim.',
+  'activity.workshop.errCalculatePhase':
+    'Perhitungan dan publikasi nilai hanya dapat dijalankan pada fase Evaluasi Nilai atau Ditutup.',
+
+  // Database (Structured Entries)
+  'activity.database.loading': 'Memuat basis data…',
+  'activity.database.loadingEntries': 'Memuat daftar entri…',
+  'activity.database.loadingEntry': 'Memuat detail entri…',
+  'activity.database.forbidden': 'Anda tidak berwenang mengelola basis data ini.',
+  'activity.database.entryForbidden': 'Anda tidak berwenang menambah atau mengubah entri ini.',
+  'activity.database.backToDatabase': 'Kembali ke basis data',
+
+  // Database settings
+  'activity.database.settingsLegend': 'Pengaturan basis data',
+  'activity.database.allowStudentEntriesLabel': 'Izinkan peserta menambah entri',
+  'activity.database.allowStudentEntriesHint':
+    'Jika nonaktif, hanya pengajar yang dapat menambah dan menyunting entri.',
+  'activity.database.requireApprovalLabel': 'Perlu persetujuan pengajar',
+  'activity.database.requireApprovalHint':
+    'Entri dari peserta berstatus menunggu persetujuan sampai ditinjau dan disetujui pengajar.',
+  'activity.database.maxEntriesLabel': 'Batas entri per peserta (opsional)',
+  'activity.database.maxEntriesHint': 'Kosongkan bila tidak dibatasi (1–1000).',
+  'activity.database.openAtLabel': 'Waktu dibuka (opsional)',
+  'activity.database.closeAtLabel': 'Waktu ditutup (opsional)',
+  'activity.database.fieldsAfterCreate':
+    'Anda dapat menambahkan dan mengatur kolom/field dinamis langsung di halaman basis data setelah dibuat.',
+
+  // Window & status metadata
+  'activity.database.window_open': 'Terbuka',
+  'activity.database.window_not_open': 'Belum dibuka',
+  'activity.database.window_closed': 'Ditutup',
+  'activity.database.windowOpensAt': 'Dibuka pada {date}.',
+  'activity.database.windowClosesAt': 'Ditutup pada {date}.',
+  'activity.database.windowClosedAt': 'Sudah ditutup pada {date}.',
+  'activity.database.countsSummary': '{approved} disetujui · {pending} menunggu',
+  'activity.database.myQuotaSummary': 'Entri Anda: {used}/{max}',
+  'activity.database.studentEntriesDisabledHint': 'Penambahan entri peserta sedang dinonaktifkan.',
+  'activity.database.maxEntriesReachedHint': 'Anda telah mencapai batas maksimal entri.',
+  'activity.database.windowBlockedHint': 'Penambahan entri tidak tersedia di luar jendela waktu.',
+
+  // Tabs & field manager
+  'activity.database.tabsAria': 'Bagian basis data',
+  'activity.database.tabEntries': 'Daftar Entri ({count})',
+  'activity.database.tabFields': 'Pengelola Field ({count})',
+  'activity.database.fieldsHeading': 'Skema kolom / field',
+  'activity.database.fieldsDesc':
+    'Tentukan kolom data yang wajib atau opsional diisi pada setiap entri. Urutan di sini menentukan urutan formulir dan tabel.',
+  'activity.database.fieldsLockedHint':
+    'Field yang sudah memiliki data dikunci tipenya agar nilai yang tersimpan tetap konsisten.',
+  'activity.database.addFieldBtn': 'Tambah field',
+  'activity.database.fieldsEmpty':
+    'Belum ada field yang didefinisikan. Tambahkan minimal satu field agar entri dapat mulai diisi.',
+  'activity.database.newFieldTitle': 'Tambah field baru',
+  'activity.database.editFieldTitle': 'Edit field',
+  'activity.database.fieldNameLabel': 'Nama field',
+  'activity.database.fieldTypeLabel': 'Tipe field',
+  'activity.database.fieldTypeLockedHint':
+    'Tipe field terkunci karena sudah digunakan oleh entri yang tersimpan.',
+  'activity.database.fieldDescLabel': 'Deskripsi / petunjuk isian (opsional)',
+  'activity.database.fieldOptionsLabel': 'Daftar opsi (satu per baris)',
+  'activity.database.fieldOptionsHint':
+    'Setiap baris menjadi satu pilihan unik (minimal 1, maksimal 100 opsi).',
+  'activity.database.fieldRequiredLabel': 'Wajib diisi',
+  'activity.database.fieldShowInListLabel': 'Tampilkan pada tampilan daftar',
+  'activity.database.badgeRequired': 'Wajib',
+  'activity.database.badgeDetailOnly': 'Detail saja',
+  'activity.database.badgeTypeLocked': 'Tipe terkunci',
+  'activity.database.optionsPreview': 'Opsi: {list}',
+  'activity.database.moveFieldUpAria': 'Naikkan field {name}',
+  'activity.database.moveFieldDownAria': 'Turunkan field {name}',
+  'activity.database.editFieldAria': 'Edit field {name}',
+  'activity.database.deleteFieldAria': 'Hapus field {name}',
+  'activity.database.deleteFieldTitle': 'Hapus field',
+  'activity.database.deleteFieldConfirm':
+    'Hapus field “{name}” beserta seluruh nilainya pada entri yang ada? Tindakan ini tidak dapat dibatalkan.',
+
+  // Field types
+  'activity.database.type_text': 'Teks singkat',
+  'activity.database.type_textarea': 'Teks kaya',
+  'activity.database.type_number': 'Angka',
+  'activity.database.type_date': 'Tanggal',
+  'activity.database.type_url': 'Tautan URL',
+  'activity.database.type_select': 'Pilihan tunggal',
+  'activity.database.type_multiselect': 'Pilihan ganda',
+  'activity.database.type_checkbox': 'Kotak centang',
+  'activity.database.type_file': 'Berkas',
+  'activity.database.type_image': 'Gambar',
+
+  // Entries list, search, filter, sort & export
+  'activity.database.noFieldsTeacherHint':
+    'Tambahkan field terlebih dahulu di tab Pengelola Field sebelum menambah entri.',
+  'activity.database.noFieldsStudentHint':
+    'Pengajar belum menyiapkan skema kolom untuk basis data ini.',
+  'activity.database.searchLabel': 'Cari entri',
+  'activity.database.searchPlaceholder': 'Cari isi entri…',
+  'activity.database.statusFilterLabel': 'Status',
+  'activity.database.filterStatusAll': 'Semua status',
+  'activity.database.filterStatusApproved': 'Disetujui',
+  'activity.database.filterStatusPending': 'Menunggu persetujuan',
+  'activity.database.filterFieldLabel': 'Saring field',
+  'activity.database.filterFieldNone': 'Semua field',
+  'activity.database.filterValueLabel': 'Nilai filter',
+  'activity.database.filterValueAll': 'Semua nilai',
+  'activity.database.sortLabel': 'Urutkan',
+  'activity.database.sortNewest': 'Terbaru',
+  'activity.database.sortOldest': 'Terlama',
+  'activity.database.sortFieldAsc': '{name} (A–Z / Kecil–Besar)',
+  'activity.database.sortFieldDesc': '{name} (Z–A / Besar–Kecil)',
+  'activity.database.exportCsvBtn': 'Unduh CSV',
+  'activity.database.exportingCsv': 'Menyiapkan CSV…',
+  'activity.database.entriesEmpty': 'Belum ada entri di dalam basis data ini.',
+  'activity.database.entriesEmptyFiltered': 'Tidak ada entri yang cocok dengan pencarian atau filter.',
+  'activity.database.colAuthor': 'Penulis',
+  'activity.database.statusPending': 'Menunggu persetujuan',
+  'activity.database.boolYes': 'Ya',
+  'activity.database.boolNo': 'Tidak',
+  'activity.database.viewEntryBtn': 'Lihat',
+  'activity.database.viewEntryAria': 'Lihat detail entri',
+  'activity.database.editEntryAria': 'Edit entri',
+  'activity.database.deleteEntryAria': 'Hapus entri',
+  'activity.database.approveBtn': 'Setujui',
+  'activity.database.paginationSummary': 'Menampilkan {from}–{to} dari {total} entri',
+  'activity.database.prevPage': 'Sebelumnya',
+  'activity.database.nextPage': 'Berikutnya',
+
+  // Single-entry view & entry form
+  'activity.database.addEntryBtn': 'Tambah entri',
+  'activity.database.newEntryTitle': 'Tambah entri baru',
+  'activity.database.editEntryTitle': 'Edit entri',
+  'activity.database.entryDetailTitle': 'Detail entri',
+  'activity.database.entryFormDesc': 'Untuk basis data “{activity}”.',
+  'activity.database.entryMeta': 'Ditulis oleh {author} · {date}',
+  'activity.database.approvedMeta': 'Disetujui oleh {approver} pada {date}',
+  'activity.database.entryNavAria': 'Navigasi antar entri',
+  'activity.database.prevEntryBtn': 'Entri sebelumnya',
+  'activity.database.nextEntryBtn': 'Entri berikutnya',
+  'activity.database.approvalNotice':
+    'Entri Anda akan masuk antrean persetujuan pengajar sebelum terlihat oleh peserta lain.',
+  'activity.database.reapprovalEditNotice':
+    'Menyimpan perubahan pada entri ini akan mengembalikannya ke status menunggu persetujuan pengajar.',
+  'activity.database.selectPlaceholder': 'Pilih salah satu…',
+  'activity.database.fileHint': 'Satu berkas, maksimal {limit}.',
+  'activity.database.imageHint': 'Gambar PNG, JPEG, atau WebP, maksimal {limit}.',
+  'activity.database.removeFileBtn': 'Hapus lampiran',
+  'activity.database.submitEntryBtn': 'Simpan entri',
+  'activity.database.deleteEntryTitle': 'Hapus entri',
+  'activity.database.deleteEntryConfirm': 'Hapus entri milik {author} secara permanen?',
+
+  // Validation & conflict messages
+  'activity.database.errFieldNameRequired': 'Nama field wajib diisi.',
+  'activity.database.errFieldNameTooLong': 'Nama field maksimal 120 karakter.',
+  'activity.database.errFieldNameTaken': 'Nama field tersebut sudah digunakan pada basis data ini.',
+  'activity.database.errFieldTypeLocked':
+    'Tipe field tidak dapat diubah karena sudah memiliki data tersimpan.',
+  'activity.database.errOptionsRequired': 'Tambahkan minimal satu opsi (satu per baris).',
+  'activity.database.errOptionsDuplicate': 'Ada opsi yang sama. Pastikan setiap opsi unik.',
+  'activity.database.errOptionsTooMany': 'Maksimal 100 opsi per field.',
+  'activity.database.errFieldRequired': 'Field ini wajib diisi.',
+  'activity.database.errInvalidNumber': 'Masukkan angka yang valid.',
+  'activity.database.errInvalidDate': 'Masukkan tanggal yang valid (YYYY-MM-DD).',
+  'activity.database.errInvalidUrl': 'Masukkan alamat URL lengkap yang diawali http:// atau https://.',
+  'activity.database.errInvalidOption': 'Pilih opsi yang tersedia.',
+  'activity.database.errInvalidImageType': 'Gunakan gambar raster PNG, JPEG, atau WebP (SVG tidak diizinkan).',
+  'activity.database.errFileTooLarge': 'Ukuran berkas melebihi batas ({limit}).',
+  'activity.database.errNotOpen': 'Basis data ini belum dibuka untuk penambahan entri.',
+  'activity.database.errClosed': 'Basis data ini sudah ditutup.',
 } as const
 
 export type ActivitiesTranslationKey = keyof typeof activitiesIdMessages
