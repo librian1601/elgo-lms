@@ -488,9 +488,18 @@ function activeDocumentLocale(): SiteLocale {
   return 'id'
 }
 
+/** `fetch` rejects with a TypeError when it gets no answer, and a DOMException when cut off. */
+function isConnectionFailure(error: unknown): boolean {
+  return (
+    error instanceof TypeError ||
+    (error instanceof DOMException && ['AbortError', 'TimeoutError'].includes(error.name))
+  )
+}
+
 /**
  * Turns a failed request into form feedback. `byCode` and `byStatus` replace the
- * default message where the screen knows what the failure means.
+ * default message where the screen knows what the failure means. Any other error
+ * is a fault of the app itself and is not blamed on the connection.
  */
 export function toFormError(
   error: unknown,
@@ -498,12 +507,21 @@ export function toFormError(
   byCode: Readonly<Record<string, string>> = {},
   locale: SiteLocale = activeDocumentLocale(),
 ): FormError {
-  if (!(error instanceof ApiError)) {
+  if (isConnectionFailure(error)) {
     return {
       message:
         locale === 'en'
           ? 'Unable to connect to the server. Check your connection and try again.'
           : 'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.',
+      fields: NO_FIELD_ERRORS,
+    }
+  }
+  if (!(error instanceof ApiError)) {
+    return {
+      message:
+        locale === 'en'
+          ? 'Something went wrong in the app. Try again, and contact your administrator if it keeps happening.'
+          : 'Terjadi kesalahan tak terduga di aplikasi. Coba lagi, dan hubungi administrator jika terus berulang.',
       fields: NO_FIELD_ERRORS,
     }
   }

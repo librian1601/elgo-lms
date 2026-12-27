@@ -27,6 +27,7 @@ import {
   BYTES_PER_MB,
   formatBytes,
   invalidField,
+  localInputToIso,
   MAX_UPLOAD_BYTES,
   parseDecimal,
   toLocalInput,
@@ -471,8 +472,6 @@ function lessonSettings(draft: ActivityDraft, locale: SiteLocale) {
     max_attempts: maxAttempts.value,
     grading_method: draft.lessonGradingMethod,
     allow_review: draft.lessonAllowReview,
-    open_at: toIso(draft.lessonOpenAt),
-    close_at: toIso(draft.lessonCloseAt),
   }
 }
 
@@ -607,7 +606,10 @@ function parseMaxFileBytes(input: string, locale?: SiteLocale): number {
   return bytes
 }
 
-const toIso = (local: string): string => new Date(local).toISOString()
+/** Null when the input is blank: the activity has no such time. */
+function optionalTime(local: string, field: string, locale: SiteLocale): string | null {
+  return local === '' ? null : localInputToIso(local, field, locale)
+}
 
 export function toNewActivity(
   draft: ActivityDraft,
@@ -669,9 +671,9 @@ export function toNewActivity(
           submission_type: draft.submissionType,
           max_score: parseMaxScore(draft.maxScore, active),
           allow_late: draft.allowLate,
-          ...(draft.dueAt !== '' ? { due_at: toIso(draft.dueAt) } : {}),
+          ...(draft.dueAt !== '' ? { due_at: localInputToIso(draft.dueAt, 'due_at', active) } : {}),
           ...(draft.allowLate && draft.lateCutoffAt !== ''
-            ? { late_cutoff_at: toIso(draft.lateCutoffAt) }
+            ? { late_cutoff_at: localInputToIso(draft.lateCutoffAt, 'late_cutoff_at', active) }
             : {}),
           ...(draft.submissionType !== 'text'
             ? { max_file_size_bytes: parseMaxFileBytes(draft.maxFileMb, active) }
@@ -700,8 +702,8 @@ export function toNewActivity(
           allow_multiple: draft.choiceAllowMultiple,
           show_results: draft.choiceShowResults,
           show_names: draft.choiceShowNames,
-          open_at: draft.choiceOpenAt !== '' ? toIso(draft.choiceOpenAt) : null,
-          close_at: draft.choiceCloseAt !== '' ? toIso(draft.choiceCloseAt) : null,
+          open_at: optionalTime(draft.choiceOpenAt, 'open_at', active),
+          close_at: optionalTime(draft.choiceCloseAt, 'close_at', active),
           options: options.map(({ label, max_answers }) => ({ label, max_answers })),
         },
       }
@@ -718,8 +720,8 @@ export function toNewActivity(
         body: {
           ...base,
           ...feedbackSettings(draft),
-          open_at: draft.feedbackOpenAt !== '' ? toIso(draft.feedbackOpenAt) : null,
-          close_at: draft.feedbackCloseAt !== '' ? toIso(draft.feedbackCloseAt) : null,
+          open_at: optionalTime(draft.feedbackOpenAt, 'open_at', active),
+          close_at: optionalTime(draft.feedbackCloseAt, 'close_at', active),
         },
       }
     case 'glossary':
@@ -747,7 +749,15 @@ export function toNewActivity(
       }
     }
     case 'lesson':
-      return { type: 'lesson', body: { ...base, ...lessonSettings(draft, active) } }
+      return {
+        type: 'lesson',
+        body: {
+          ...base,
+          ...lessonSettings(draft, active),
+          open_at: optionalTime(draft.lessonOpenAt, 'open_at', active),
+          close_at: optionalTime(draft.lessonCloseAt, 'close_at', active),
+        },
+      }
     case 'workshop': {
       const ws = validateWorkshopBase(draft, active)
       return {
@@ -756,16 +766,40 @@ export function toNewActivity(
           ...base,
           ...ws,
           ...(draft.workshopSubmissionStartAt !== ''
-            ? { submission_start_at: toIso(draft.workshopSubmissionStartAt) }
+            ? {
+                submission_start_at: localInputToIso(
+                  draft.workshopSubmissionStartAt,
+                  'submission_start_at',
+                  active,
+                ),
+              }
             : {}),
           ...(draft.workshopSubmissionEndAt !== ''
-            ? { submission_end_at: toIso(draft.workshopSubmissionEndAt) }
+            ? {
+                submission_end_at: localInputToIso(
+                  draft.workshopSubmissionEndAt,
+                  'submission_end_at',
+                  active,
+                ),
+              }
             : {}),
           ...(draft.workshopAssessmentStartAt !== ''
-            ? { assessment_start_at: toIso(draft.workshopAssessmentStartAt) }
+            ? {
+                assessment_start_at: localInputToIso(
+                  draft.workshopAssessmentStartAt,
+                  'assessment_start_at',
+                  active,
+                ),
+              }
             : {}),
           ...(draft.workshopAssessmentEndAt !== ''
-            ? { assessment_end_at: toIso(draft.workshopAssessmentEndAt) }
+            ? {
+                assessment_end_at: localInputToIso(
+                  draft.workshopAssessmentEndAt,
+                  'assessment_end_at',
+                  active,
+                ),
+              }
             : {}),
         },
       }
@@ -777,8 +811,12 @@ export function toNewActivity(
         body: {
           ...base,
           ...db,
-          ...(draft.databaseOpenAt !== '' ? { open_at: toIso(draft.databaseOpenAt) } : {}),
-          ...(draft.databaseCloseAt !== '' ? { close_at: toIso(draft.databaseCloseAt) } : {}),
+          ...(draft.databaseOpenAt !== ''
+            ? { open_at: localInputToIso(draft.databaseOpenAt, 'open_at', active) }
+            : {}),
+          ...(draft.databaseCloseAt !== ''
+            ? { close_at: localInputToIso(draft.databaseCloseAt, 'close_at', active) }
+            : {}),
         },
       }
     }
@@ -786,11 +824,13 @@ export function toNewActivity(
 }
 
 /** Undefined leaves a time as it is, so that its seconds survive an edit. */
-function changedTime(next: string, original: string): string | null | undefined {
-  if (next === original) {
-    return undefined
-  }
-  return next === '' ? null : toIso(next)
+function changedTime(
+  next: string,
+  original: string,
+  field: string,
+  locale: SiteLocale,
+): string | null | undefined {
+  return next === original ? undefined : optionalTime(next, field, locale)
 }
 
 export function toActivityChange(
@@ -803,10 +843,12 @@ export function toActivityChange(
   const base = { title: draft.title, summary: draft.summary, is_visible: draft.isVisible }
 
   if (draft.type === 'assignment') {
-    const dueAt = changedTime(draft.dueAt, original.dueAt)
+    const dueAt = changedTime(draft.dueAt, original.dueAt, 'due_at', active)
     const lateCutoffAt = changedTime(
       draft.allowLate ? draft.lateCutoffAt : '',
       original.lateCutoffAt,
+      'late_cutoff_at',
+      active,
     )
     return {
       type: 'assignment',
@@ -841,8 +883,8 @@ export function toActivityChange(
 
   if (draft.type === 'choice') {
     const options = validateChoiceFields(draft, active)
-    const openAt = changedTime(draft.choiceOpenAt, original.choiceOpenAt)
-    const closeAt = changedTime(draft.choiceCloseAt, original.choiceCloseAt)
+    const openAt = changedTime(draft.choiceOpenAt, original.choiceOpenAt, 'open_at', active)
+    const closeAt = changedTime(draft.choiceCloseAt, original.choiceCloseAt, 'close_at', active)
     return {
       type: 'choice',
       id,
@@ -873,8 +915,8 @@ export function toActivityChange(
 
   if (draft.type === 'feedback') {
     validateWindow(draft.feedbackOpenAt, draft.feedbackCloseAt, active)
-    const openAt = changedTime(draft.feedbackOpenAt, original.feedbackOpenAt)
-    const closeAt = changedTime(draft.feedbackCloseAt, original.feedbackCloseAt)
+    const openAt = changedTime(draft.feedbackOpenAt, original.feedbackOpenAt, 'open_at', active)
+    const closeAt = changedTime(draft.feedbackCloseAt, original.feedbackCloseAt, 'close_at', active)
     return {
       type: 'feedback',
       id,
@@ -919,7 +961,18 @@ export function toActivityChange(
   }
 
   if (draft.type === 'lesson') {
-    return { type: 'lesson', id, body: { ...base, ...lessonSettings(draft, active) } }
+    const openAt = changedTime(draft.lessonOpenAt, original.lessonOpenAt, 'open_at', active)
+    const closeAt = changedTime(draft.lessonCloseAt, original.lessonCloseAt, 'close_at', active)
+    return {
+      type: 'lesson',
+      id,
+      body: {
+        ...base,
+        ...lessonSettings(draft, active),
+        ...(openAt !== undefined ? { open_at: openAt } : {}),
+        ...(closeAt !== undefined ? { close_at: closeAt } : {}),
+      },
+    }
   }
 
   if (draft.type === 'workshop') {
@@ -927,18 +980,26 @@ export function toActivityChange(
     const submissionStartAt = changedTime(
       draft.workshopSubmissionStartAt,
       original.workshopSubmissionStartAt,
+      'submission_start_at',
+      active,
     )
     const submissionEndAt = changedTime(
       draft.workshopSubmissionEndAt,
       original.workshopSubmissionEndAt,
+      'submission_end_at',
+      active,
     )
     const assessmentStartAt = changedTime(
       draft.workshopAssessmentStartAt,
       original.workshopAssessmentStartAt,
+      'assessment_start_at',
+      active,
     )
     const assessmentEndAt = changedTime(
       draft.workshopAssessmentEndAt,
       original.workshopAssessmentEndAt,
+      'assessment_end_at',
+      active,
     )
     return {
       type: 'workshop',
@@ -956,8 +1017,8 @@ export function toActivityChange(
 
   if (draft.type === 'database') {
     const db = validateDatabaseBase(draft, active)
-    const openAt = changedTime(draft.databaseOpenAt, original.databaseOpenAt)
-    const closeAt = changedTime(draft.databaseCloseAt, original.databaseCloseAt)
+    const openAt = changedTime(draft.databaseOpenAt, original.databaseOpenAt, 'open_at', active)
+    const closeAt = changedTime(draft.databaseCloseAt, original.databaseCloseAt, 'close_at', active)
     return {
       type: 'database',
       id,

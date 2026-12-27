@@ -388,6 +388,28 @@ export function toLocalInput(timestamp: string | undefined): string {
   return shifted.toISOString().slice(0, 16)
 }
 
+/**
+ * The value of a filled `datetime-local` input as an ISO timestamp. Callers
+ * handle a blank one. Browsers let people type years that `Date` cannot read,
+ * so those are reported on the field.
+ */
+export function localInputToIso(
+  local: string,
+  field: string,
+  locale: SiteLocale = activeDocumentLocale(),
+): string {
+  const date = new Date(local)
+  if (Number.isNaN(date.getTime())) {
+    throw invalidField(
+      field,
+      locale === 'en'
+        ? 'Enter a valid date and time, or leave blank.'
+        : 'Isi tanggal dan waktu yang valid, atau kosongkan.',
+    )
+  }
+  return date.toISOString()
+}
+
 /** Accepts a comma or a point before the decimals. */
 export function parseDecimal(input: string): number | null {
   const normalized = input.trim().replace(',', '.')

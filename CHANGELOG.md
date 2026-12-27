@@ -30,6 +30,9 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - `.gitignore` also ignores `deploy/k8s/secret.yaml` and `deploy/k8s/configmap.yaml` copied from the example templates.
 
 ### Fixed
+- Creating or updating a lesson with an empty opening or closing time works. The form failed before it sent anything.
+- A date that cannot be read, such as one with a five-digit year, is reported on its own field in activity and quiz forms.
+- Forms no longer blame the connection for an error inside the app itself.
 - Background worker jobs running longer than the initial visibility lease now automatically renew their lease while active and fence completion/failure updates with an attempt token (Redis + PostgreSQL), preventing duplicate concurrent execution of long-running imports while preserving at-least-once reclaim on worker crash.
 - Blackboard and ExamView imports read each question's **points** and **explanation**, including explanations that are only an image. Both were lost before, so every question was worth 1 point. The import preview and result now show them.
 
