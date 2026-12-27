@@ -272,6 +272,10 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be after open_at': 'Waktu tutup harus lebih lambat daripada waktu buka.',
   'contains an unknown or repeated option': 'Opsi ini sudah berubah. Pilih lagi.',
   'does not match the kind of the question': 'Jenis pertanyaan ini sudah berubah. Jawab lagi.',
+  // Sticky Notes & Wiki
+  'must be between 1 and 200': 'Isi bilangan bulat antara 1 sampai 200.',
+  'must be neutral, accent, info, success or warning': 'Pilih warna aksen kolom yang tersedia.',
+  'must be at least 1': 'Nomor versi minimal 1.',
 }
 
 const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
@@ -405,6 +409,10 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be after open_at': 'Closing time must be later than opening time.',
   'contains an unknown or repeated option': 'The options have changed. Select again.',
   'does not match the kind of the question': 'The kind of question has changed. Answer again.',
+  // Sticky Notes & Wiki
+  'must be between 1 and 200': 'Enter a whole number between 1 and 200.',
+  'must be neutral, accent, info, success or warning': 'Choose a supported column accent tone.',
+  'must be at least 1': 'Version number must be at least 1.',
 }
 
 function activeDocumentLocale(): SiteLocale {

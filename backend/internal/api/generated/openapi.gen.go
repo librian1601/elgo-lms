@@ -21,18 +21,20 @@ import (
 
 // Defines values for ActivityKind.
 const (
-	ActivityKindAssignment ActivityKind = "assignment"
-	ActivityKindAttendance ActivityKind = "attendance"
-	ActivityKindBook       ActivityKind = "book"
-	ActivityKindChoice     ActivityKind = "choice"
-	ActivityKindFeedback   ActivityKind = "feedback"
-	ActivityKindFolder     ActivityKind = "folder"
-	ActivityKindForum      ActivityKind = "forum"
-	ActivityKindGlossary   ActivityKind = "glossary"
-	ActivityKindPage       ActivityKind = "page"
-	ActivityKindQuiz       ActivityKind = "quiz"
-	ActivityKindResource   ActivityKind = "resource"
-	ActivityKindTextMedia  ActivityKind = "text_media"
+	ActivityKindAssignment  ActivityKind = "assignment"
+	ActivityKindAttendance  ActivityKind = "attendance"
+	ActivityKindBook        ActivityKind = "book"
+	ActivityKindChoice      ActivityKind = "choice"
+	ActivityKindFeedback    ActivityKind = "feedback"
+	ActivityKindFolder      ActivityKind = "folder"
+	ActivityKindForum       ActivityKind = "forum"
+	ActivityKindGlossary    ActivityKind = "glossary"
+	ActivityKindPage        ActivityKind = "page"
+	ActivityKindQuiz        ActivityKind = "quiz"
+	ActivityKindResource    ActivityKind = "resource"
+	ActivityKindStickyNotes ActivityKind = "sticky_notes"
+	ActivityKindTextMedia   ActivityKind = "text_media"
+	ActivityKindWiki        ActivityKind = "wiki"
 )
 
 // Valid indicates whether the value is a known member of the ActivityKind enum.
@@ -60,7 +62,11 @@ func (e ActivityKind) Valid() bool {
 		return true
 	case ActivityKindResource:
 		return true
+	case ActivityKindStickyNotes:
+		return true
 	case ActivityKindTextMedia:
+		return true
+	case ActivityKindWiki:
 		return true
 	default:
 		return false
@@ -1264,6 +1270,33 @@ func (e SmtpFailure) Valid() bool {
 	case Timeout:
 		return true
 	case TlsFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StickyNoteColumnTone.
+const (
+	StickyNoteColumnToneAccent  StickyNoteColumnTone = "accent"
+	StickyNoteColumnToneInfo    StickyNoteColumnTone = "info"
+	StickyNoteColumnToneNeutral StickyNoteColumnTone = "neutral"
+	StickyNoteColumnToneSuccess StickyNoteColumnTone = "success"
+	StickyNoteColumnToneWarning StickyNoteColumnTone = "warning"
+)
+
+// Valid indicates whether the value is a known member of the StickyNoteColumnTone enum.
+func (e StickyNoteColumnTone) Valid() bool {
+	switch e {
+	case StickyNoteColumnToneAccent:
+		return true
+	case StickyNoteColumnToneInfo:
+		return true
+	case StickyNoteColumnToneNeutral:
+		return true
+	case StickyNoteColumnToneSuccess:
+		return true
+	case StickyNoteColumnToneWarning:
 		return true
 	default:
 		return false
@@ -3060,6 +3093,29 @@ type CreateSectionRequest struct {
 	Title     string  `json:"title"`
 }
 
+// CreateStickyNoteColumnRequest defines model for CreateStickyNoteColumnRequest.
+type CreateStickyNoteColumnRequest struct {
+	Title string                `json:"title"`
+	Tone  *StickyNoteColumnTone `json:"tone,omitempty"`
+}
+
+// CreateStickyNoteRequest defines model for CreateStickyNoteRequest.
+type CreateStickyNoteRequest struct {
+	Body     string             `json:"body"`
+	ColumnId openapi_types.UUID `json:"column_id"`
+}
+
+// CreateStickyNotesRequest defines model for CreateStickyNotesRequest.
+type CreateStickyNotesRequest struct {
+	AllowVotes       *bool                  `json:"allow_votes,omitempty"`
+	AnonymousAuthors *bool                  `json:"anonymous_authors,omitempty"`
+	IsVisible        *bool                  `json:"is_visible,omitempty"`
+	Locked           *bool                  `json:"locked,omitempty"`
+	MaxNotesPerUser  nullable.Nullable[int] `json:"max_notes_per_user,omitempty"`
+	Summary          *string                `json:"summary,omitempty"`
+	Title            string                 `json:"title"`
+}
+
 // CreateUserRequest defines model for CreateUserRequest.
 type CreateUserRequest struct {
 	Address       *string `json:"address,omitempty"`
@@ -3160,6 +3216,23 @@ type CreateUserResponse struct {
 	Suspended       bool             `json:"suspended"`
 	UpdatedAt       time.Time        `json:"updated_at"`
 	Username        string           `json:"username"`
+}
+
+// CreateWikiPageRequest defines model for CreateWikiPageRequest.
+type CreateWikiPageRequest struct {
+	ContentHtml string  `json:"content_html"`
+	EditSummary *string `json:"edit_summary,omitempty"`
+	Slug        *string `json:"slug,omitempty"`
+	Title       string  `json:"title"`
+}
+
+// CreateWikiRequest defines model for CreateWikiRequest.
+type CreateWikiRequest struct {
+	FirstPageTitle *string `json:"first_page_title,omitempty"`
+	IsVisible      *bool   `json:"is_visible,omitempty"`
+	Locked         *bool   `json:"locked,omitempty"`
+	Summary        *string `json:"summary,omitempty"`
+	Title          string  `json:"title"`
 }
 
 // DependencyStatus Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
@@ -4519,6 +4592,11 @@ type ReorderSectionsRequest struct {
 	SectionIds []openapi_types.UUID `json:"section_ids"`
 }
 
+// ReorderStickyNoteColumnsRequest defines model for ReorderStickyNoteColumnsRequest.
+type ReorderStickyNoteColumnsRequest struct {
+	ColumnIds []openapi_types.UUID `json:"column_ids"`
+}
+
 // RepaginateQuizRequest defines model for RepaginateQuizRequest.
 type RepaginateQuizRequest struct {
 	// QuestionsPerPage 0 puts every question on page 1.
@@ -4537,6 +4615,12 @@ type ResendVerificationResponse struct {
 
 // ResourceType defines model for ResourceType.
 type ResourceType string
+
+// RevertWikiPageRequest defines model for RevertWikiPageRequest.
+type RevertWikiPageRequest struct {
+	EditSummary     *string `json:"edit_summary,omitempty"`
+	ExpectedVersion *int    `json:"expected_version,omitempty"`
+}
 
 // Role defines model for Role.
 type Role struct {
@@ -4657,6 +4741,11 @@ type SetQuizQuestionsRequest struct {
 	Questions []QuizSlotInput `json:"questions"`
 }
 
+// SetWikiPageLockRequest defines model for SetWikiPageLockRequest.
+type SetWikiPageLockRequest struct {
+	Locked bool `json:"locked"`
+}
+
 // ShowResultsMode When students see their score, which answers were right and the answer keys. `immediately`: once the attempt is submitted. `after_close`: once `close_at` has passed, so never without a `close_at`. `never`: not at all. Staff always see everything.
 type ShowResultsMode string
 
@@ -4723,6 +4812,74 @@ type SmtpTestResponse struct {
 	// ServerReply What the SMTP server answered, if it refused.
 	ServerReply *string `json:"server_reply,omitempty"`
 	Success     bool    `json:"success"`
+}
+
+// StickyNote defines model for StickyNote.
+type StickyNote struct {
+	ActivityId openapi_types.UUID `json:"activity_id"`
+
+	// Author Omitted when anonymous_authors hides another author from participants, or when the account is gone.
+	Author    *StickyNoteAuthor  `json:"author,omitempty"`
+	Body      string             `json:"body"`
+	CanDelete bool               `json:"can_delete"`
+	CanEdit   bool               `json:"can_edit"`
+	CanMove   bool               `json:"can_move"`
+	ColumnId  openapi_types.UUID `json:"column_id"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	IsMine    bool               `json:"is_mine"`
+	MyVoted   bool               `json:"my_voted"`
+	Position  int                `json:"position"`
+	UpdatedAt time.Time          `json:"updated_at"`
+	VoteCount int                `json:"vote_count"`
+}
+
+// StickyNoteAuthor defines model for StickyNoteAuthor.
+type StickyNoteAuthor struct {
+	AvatarUrl *string            `json:"avatar_url,omitempty"`
+	FullName  string             `json:"full_name"`
+	Id        openapi_types.UUID `json:"id"`
+}
+
+// StickyNoteColumn defines model for StickyNoteColumn.
+type StickyNoteColumn struct {
+	ActivityId openapi_types.UUID   `json:"activity_id"`
+	CreatedAt  time.Time            `json:"created_at"`
+	Id         openapi_types.UUID   `json:"id"`
+	Notes      []StickyNote         `json:"notes"`
+	Position   int                  `json:"position"`
+	Title      string               `json:"title"`
+	Tone       StickyNoteColumnTone `json:"tone"`
+	UpdatedAt  time.Time            `json:"updated_at"`
+}
+
+// StickyNoteColumnList defines model for StickyNoteColumnList.
+type StickyNoteColumnList struct {
+	Items []StickyNoteColumn `json:"items"`
+}
+
+// StickyNoteColumnTone defines model for StickyNoteColumnTone.
+type StickyNoteColumnTone string
+
+// StickyNoteVoteResult defines model for StickyNoteVoteResult.
+type StickyNoteVoteResult struct {
+	NoteId    openapi_types.UUID `json:"note_id"`
+	VoteCount int                `json:"vote_count"`
+	Voted     bool               `json:"voted"`
+}
+
+// StickyNotesBoard defines model for StickyNotesBoard.
+type StickyNotesBoard struct {
+	Activity         Activity               `json:"activity"`
+	AllowVotes       bool                   `json:"allow_votes"`
+	AnonymousAuthors bool                   `json:"anonymous_authors"`
+	CanAddNote       bool                   `json:"can_add_note"`
+	CanManage        bool                   `json:"can_manage"`
+	CanVote          bool                   `json:"can_vote"`
+	Columns          []StickyNoteColumn     `json:"columns"`
+	Locked           bool                   `json:"locked"`
+	MaxNotesPerUser  nullable.Nullable[int] `json:"max_notes_per_user,omitempty"`
+	MyNoteCount      int                    `json:"my_note_count"`
 }
 
 // StudentGradeCategory defines model for StudentGradeCategory.
@@ -5378,6 +5535,29 @@ type UpdateSmtpSettingsRequest struct {
 	Username string  `json:"username"`
 }
 
+// UpdateStickyNoteColumnRequest defines model for UpdateStickyNoteColumnRequest.
+type UpdateStickyNoteColumnRequest struct {
+	Title *string               `json:"title,omitempty"`
+	Tone  *StickyNoteColumnTone `json:"tone,omitempty"`
+}
+
+// UpdateStickyNoteRequest defines model for UpdateStickyNoteRequest.
+type UpdateStickyNoteRequest struct {
+	Body     *string             `json:"body,omitempty"`
+	ColumnId *openapi_types.UUID `json:"column_id,omitempty"`
+}
+
+// UpdateStickyNotesRequest Omitted fields are left unchanged. `max_notes_per_user` is cleared with null.
+type UpdateStickyNotesRequest struct {
+	AllowVotes       *bool                  `json:"allow_votes,omitempty"`
+	AnonymousAuthors *bool                  `json:"anonymous_authors,omitempty"`
+	IsVisible        *bool                  `json:"is_visible,omitempty"`
+	Locked           *bool                  `json:"locked,omitempty"`
+	MaxNotesPerUser  nullable.Nullable[int] `json:"max_notes_per_user,omitempty"`
+	Summary          *string                `json:"summary,omitempty"`
+	Title            *string                `json:"title,omitempty"`
+}
+
 // UpdateThemeRequest defines model for UpdateThemeRequest.
 type UpdateThemeRequest struct {
 	Dark ThemePalette `json:"dark"`
@@ -5435,6 +5615,23 @@ type UpdateUserRequest struct {
 	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
 	Suspended         *bool       `json:"suspended,omitempty"`
 	Timezone          *string     `json:"timezone,omitempty"`
+}
+
+// UpdateWikiPageRequest defines model for UpdateWikiPageRequest.
+type UpdateWikiPageRequest struct {
+	ContentHtml     string  `json:"content_html"`
+	EditSummary     *string `json:"edit_summary,omitempty"`
+	ExpectedVersion int     `json:"expected_version"`
+	Title           string  `json:"title"`
+}
+
+// UpdateWikiRequest Omitted fields are left unchanged.
+type UpdateWikiRequest struct {
+	FirstPageTitle *string `json:"first_page_title,omitempty"`
+	IsVisible      *bool   `json:"is_visible,omitempty"`
+	Locked         *bool   `json:"locked,omitempty"`
+	Summary        *string `json:"summary,omitempty"`
+	Title          *string `json:"title,omitempty"`
 }
 
 // UploadAvatarRequest defines model for UploadAvatarRequest.
@@ -5708,6 +5905,88 @@ type VerifyEmailResponse struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
 	ApprovalStatus ApprovalStatus `json:"approval_status"`
 	Verified       bool           `json:"verified"`
+}
+
+// Wiki defines model for Wiki.
+type Wiki struct {
+	Activity       Activity           `json:"activity"`
+	CanCreatePage  bool               `json:"can_create_page"`
+	CanManage      bool               `json:"can_manage"`
+	FirstPageTitle string             `json:"first_page_title"`
+	HomePageId     openapi_types.UUID `json:"home_page_id"`
+	Locked         bool               `json:"locked"`
+	PageCount      int                `json:"page_count"`
+	Pages          []WikiPageSummary  `json:"pages"`
+}
+
+// WikiAuthor defines model for WikiAuthor.
+type WikiAuthor struct {
+	AvatarUrl *string            `json:"avatar_url,omitempty"`
+	FullName  string             `json:"full_name"`
+	Id        openapi_types.UUID `json:"id"`
+}
+
+// WikiPage defines model for WikiPage.
+type WikiPage struct {
+	ActivityId openapi_types.UUID `json:"activity_id"`
+
+	// Author Author of the latest version; absent when the account no longer exists.
+	Author    *WikiAuthor `json:"author,omitempty"`
+	CanDelete bool        `json:"can_delete"`
+	CanEdit   bool        `json:"can_edit"`
+	CanLock   bool        `json:"can_lock"`
+
+	// ContentHtml Sanitized rich text of the current version.
+	ContentHtml          string             `json:"content_html"`
+	CreatedAt            time.Time          `json:"created_at"`
+	CurrentVersionNumber int                `json:"current_version_number"`
+	EditSummary          string             `json:"edit_summary"`
+	Id                   openapi_types.UUID `json:"id"`
+	IsHome               bool               `json:"is_home"`
+	Locked               bool               `json:"locked"`
+	Slug                 string             `json:"slug"`
+	Title                string             `json:"title"`
+	UpdatedAt            time.Time          `json:"updated_at"`
+}
+
+// WikiPageSummary defines model for WikiPageSummary.
+type WikiPageSummary struct {
+	ActivityId           openapi_types.UUID `json:"activity_id"`
+	CreatedAt            time.Time          `json:"created_at"`
+	CurrentVersionNumber int                `json:"current_version_number"`
+	Id                   openapi_types.UUID `json:"id"`
+	IsHome               bool               `json:"is_home"`
+	Locked               bool               `json:"locked"`
+	Slug                 string             `json:"slug"`
+	Title                string             `json:"title"`
+	UpdatedAt            time.Time          `json:"updated_at"`
+}
+
+// WikiPageVersionDetail defines model for WikiPageVersionDetail.
+type WikiPageVersionDetail struct {
+	Author        *WikiAuthor        `json:"author,omitempty"`
+	ContentHtml   string             `json:"content_html"`
+	CreatedAt     time.Time          `json:"created_at"`
+	EditSummary   string             `json:"edit_summary"`
+	Id            openapi_types.UUID `json:"id"`
+	PageId        openapi_types.UUID `json:"page_id"`
+	VersionNumber int                `json:"version_number"`
+}
+
+// WikiPageVersionList defines model for WikiPageVersionList.
+type WikiPageVersionList struct {
+	Items []WikiPageVersionSummary `json:"items"`
+}
+
+// WikiPageVersionSummary defines model for WikiPageVersionSummary.
+type WikiPageVersionSummary struct {
+	Author        *WikiAuthor        `json:"author,omitempty"`
+	ContentLength int                `json:"content_length"`
+	CreatedAt     time.Time          `json:"created_at"`
+	EditSummary   string             `json:"edit_summary"`
+	Id            openapi_types.UUID `json:"id"`
+	PageId        openapi_types.UUID `json:"page_id"`
+	VersionNumber int                `json:"version_number"`
 }
 
 // CategoryId defines model for CategoryId.
@@ -6281,6 +6560,12 @@ type CreateGlossaryJSONRequestBody = CreateGlossaryRequest
 // CreateQuizJSONRequestBody defines body for CreateQuiz for application/json ContentType.
 type CreateQuizJSONRequestBody = CreateQuizRequest
 
+// CreateStickyNotesJSONRequestBody defines body for CreateStickyNotes for application/json ContentType.
+type CreateStickyNotesJSONRequestBody = CreateStickyNotesRequest
+
+// CreateWikiJSONRequestBody defines body for CreateWiki for application/json ContentType.
+type CreateWikiJSONRequestBody = CreateWikiRequest
+
 // UpdateCourseJSONRequestBody defines body for UpdateCourse for application/json ContentType.
 type UpdateCourseJSONRequestBody = UpdateCourseRequest
 
@@ -6401,6 +6686,24 @@ type ProctorForceSubmitAttemptJSONRequestBody = ProctorForceSubmitRequest
 // UpdateSiteSettingsJSONRequestBody defines body for UpdateSiteSettings for application/json ContentType.
 type UpdateSiteSettingsJSONRequestBody = UpdateSiteSettingsRequest
 
+// UpdateStickyNotesJSONRequestBody defines body for UpdateStickyNotes for application/json ContentType.
+type UpdateStickyNotesJSONRequestBody = UpdateStickyNotesRequest
+
+// CreateStickyNoteColumnJSONRequestBody defines body for CreateStickyNoteColumn for application/json ContentType.
+type CreateStickyNoteColumnJSONRequestBody = CreateStickyNoteColumnRequest
+
+// ReorderStickyNoteColumnsJSONRequestBody defines body for ReorderStickyNoteColumns for application/json ContentType.
+type ReorderStickyNoteColumnsJSONRequestBody = ReorderStickyNoteColumnsRequest
+
+// UpdateStickyNoteColumnJSONRequestBody defines body for UpdateStickyNoteColumn for application/json ContentType.
+type UpdateStickyNoteColumnJSONRequestBody = UpdateStickyNoteColumnRequest
+
+// CreateStickyNoteJSONRequestBody defines body for CreateStickyNote for application/json ContentType.
+type CreateStickyNoteJSONRequestBody = CreateStickyNoteRequest
+
+// UpdateStickyNoteJSONRequestBody defines body for UpdateStickyNote for application/json ContentType.
+type UpdateStickyNoteJSONRequestBody = UpdateStickyNoteRequest
+
 // UpdateThemeJSONRequestBody defines body for UpdateTheme for application/json ContentType.
 type UpdateThemeJSONRequestBody = UpdateThemeRequest
 
@@ -6433,6 +6736,21 @@ type RejectUserJSONRequestBody = RejectUserRequest
 
 // AssignRoleJSONRequestBody defines body for AssignRole for application/json ContentType.
 type AssignRoleJSONRequestBody = AssignRoleRequest
+
+// UpdateWikiJSONRequestBody defines body for UpdateWiki for application/json ContentType.
+type UpdateWikiJSONRequestBody = UpdateWikiRequest
+
+// CreateWikiPageJSONRequestBody defines body for CreateWikiPage for application/json ContentType.
+type CreateWikiPageJSONRequestBody = CreateWikiPageRequest
+
+// UpdateWikiPageJSONRequestBody defines body for UpdateWikiPage for application/json ContentType.
+type UpdateWikiPageJSONRequestBody = UpdateWikiPageRequest
+
+// SetWikiPageLockJSONRequestBody defines body for SetWikiPageLock for application/json ContentType.
+type SetWikiPageLockJSONRequestBody = SetWikiPageLockRequest
+
+// RevertWikiPageVersionJSONRequestBody defines body for RevertWikiPageVersion for application/json ContentType.
+type RevertWikiPageVersionJSONRequestBody = RevertWikiPageRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -6856,6 +7174,12 @@ type ServerInterface interface {
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateStickyNotes Add a sticky notes board
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/sticky-notes)
+	CreateStickyNotes(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateWiki Add a wiki
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/wikis)
+	CreateWiki(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
 	// DeleteCourse Delete a course
 	// (DELETE /api/v1/courses/{id})
 	DeleteCourse(w http.ResponseWriter, r *http.Request, id CourseId)
@@ -7132,6 +7456,36 @@ type ServerInterface interface {
 	// UpdateSiteSettings Save institution site and locale settings
 	// (PUT /api/v1/site)
 	UpdateSiteSettings(w http.ResponseWriter, r *http.Request)
+	// GetStickyNotes Get a sticky notes board
+	// (GET /api/v1/sticky-notes/{activityId})
+	GetStickyNotes(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// UpdateStickyNotes Update a sticky notes board
+	// (PATCH /api/v1/sticky-notes/{activityId})
+	UpdateStickyNotes(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// CreateStickyNoteColumn Add a column to a sticky notes board
+	// (POST /api/v1/sticky-notes/{activityId}/columns)
+	CreateStickyNoteColumn(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ReorderStickyNoteColumns Reorder columns of a sticky notes board
+	// (PUT /api/v1/sticky-notes/{activityId}/columns/reorder)
+	ReorderStickyNoteColumns(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// DeleteStickyNoteColumn Delete a sticky notes column
+	// (DELETE /api/v1/sticky-notes/{activityId}/columns/{columnId})
+	DeleteStickyNoteColumn(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, columnId openapi_types.UUID)
+	// UpdateStickyNoteColumn Update a sticky notes column
+	// (PATCH /api/v1/sticky-notes/{activityId}/columns/{columnId})
+	UpdateStickyNoteColumn(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, columnId openapi_types.UUID)
+	// CreateStickyNote Add a note to a column
+	// (POST /api/v1/sticky-notes/{activityId}/notes)
+	CreateStickyNote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// DeleteStickyNote Delete a sticky note
+	// (DELETE /api/v1/sticky-notes/{activityId}/notes/{noteId})
+	DeleteStickyNote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, noteId openapi_types.UUID)
+	// UpdateStickyNote Edit or move a sticky note
+	// (PATCH /api/v1/sticky-notes/{activityId}/notes/{noteId})
+	UpdateStickyNote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, noteId openapi_types.UUID)
+	// ToggleStickyNoteVote Toggle vote on a sticky note
+	// (POST /api/v1/sticky-notes/{activityId}/notes/{noteId}/vote)
+	ToggleStickyNoteVote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, noteId openapi_types.UUID)
 	// DownloadFile Download a file with a signed URL
 	// (GET /api/v1/storage/download)
 	DownloadFile(w http.ResponseWriter, r *http.Request, params DownloadFileParams)
@@ -7195,6 +7549,36 @@ type ServerInterface interface {
 	// RevokeRole Revoke a role assignment
 	// (DELETE /api/v1/users/{id}/roles/{assignmentId})
 	RevokeRole(w http.ResponseWriter, r *http.Request, id UserId, assignmentId openapi_types.UUID)
+	// GetWiki Get a wiki and its page list
+	// (GET /api/v1/wikis/{activityId})
+	GetWiki(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// UpdateWiki Update wiki settings
+	// (PATCH /api/v1/wikis/{activityId})
+	UpdateWiki(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// CreateWikiPage Create a wiki page
+	// (POST /api/v1/wikis/{activityId}/pages)
+	CreateWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// DeleteWikiPage Delete a non-home wiki page
+	// (DELETE /api/v1/wikis/{activityId}/pages/{pageId})
+	DeleteWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID)
+	// GetWikiPage Get a wiki page
+	// (GET /api/v1/wikis/{activityId}/pages/{pageId})
+	GetWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID)
+	// UpdateWikiPage Edit a wiki page
+	// (PUT /api/v1/wikis/{activityId}/pages/{pageId})
+	UpdateWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID)
+	// SetWikiPageLock Lock or unlock a wiki page
+	// (PATCH /api/v1/wikis/{activityId}/pages/{pageId}/lock)
+	SetWikiPageLock(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID)
+	// ListWikiPageVersions List versions of a wiki page
+	// (GET /api/v1/wikis/{activityId}/pages/{pageId}/versions)
+	ListWikiPageVersions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID)
+	// GetWikiPageVersion Get a specific version of a wiki page
+	// (GET /api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber})
+	GetWikiPageVersion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID, versionNumber int)
+	// RevertWikiPageVersion Revert a wiki page to an older version
+	// (POST /api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}/revert)
+	RevertWikiPageVersion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID, versionNumber int)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -8040,6 +8424,18 @@ func (_ Unimplemented) CreateQuiz(w http.ResponseWriter, r *http.Request, course
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateStickyNotes Add a sticky notes board
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/sticky-notes)
+func (_ Unimplemented) CreateStickyNotes(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateWiki Add a wiki
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/wikis)
+func (_ Unimplemented) CreateWiki(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteCourse Delete a course
 // (DELETE /api/v1/courses/{id})
 func (_ Unimplemented) DeleteCourse(w http.ResponseWriter, r *http.Request, id CourseId) {
@@ -8592,6 +8988,66 @@ func (_ Unimplemented) UpdateSiteSettings(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetStickyNotes Get a sticky notes board
+// (GET /api/v1/sticky-notes/{activityId})
+func (_ Unimplemented) GetStickyNotes(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateStickyNotes Update a sticky notes board
+// (PATCH /api/v1/sticky-notes/{activityId})
+func (_ Unimplemented) UpdateStickyNotes(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateStickyNoteColumn Add a column to a sticky notes board
+// (POST /api/v1/sticky-notes/{activityId}/columns)
+func (_ Unimplemented) CreateStickyNoteColumn(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReorderStickyNoteColumns Reorder columns of a sticky notes board
+// (PUT /api/v1/sticky-notes/{activityId}/columns/reorder)
+func (_ Unimplemented) ReorderStickyNoteColumns(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteStickyNoteColumn Delete a sticky notes column
+// (DELETE /api/v1/sticky-notes/{activityId}/columns/{columnId})
+func (_ Unimplemented) DeleteStickyNoteColumn(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, columnId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateStickyNoteColumn Update a sticky notes column
+// (PATCH /api/v1/sticky-notes/{activityId}/columns/{columnId})
+func (_ Unimplemented) UpdateStickyNoteColumn(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, columnId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateStickyNote Add a note to a column
+// (POST /api/v1/sticky-notes/{activityId}/notes)
+func (_ Unimplemented) CreateStickyNote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteStickyNote Delete a sticky note
+// (DELETE /api/v1/sticky-notes/{activityId}/notes/{noteId})
+func (_ Unimplemented) DeleteStickyNote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, noteId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateStickyNote Edit or move a sticky note
+// (PATCH /api/v1/sticky-notes/{activityId}/notes/{noteId})
+func (_ Unimplemented) UpdateStickyNote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, noteId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ToggleStickyNoteVote Toggle vote on a sticky note
+// (POST /api/v1/sticky-notes/{activityId}/notes/{noteId}/vote)
+func (_ Unimplemented) ToggleStickyNoteVote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, noteId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DownloadFile Download a file with a signed URL
 // (GET /api/v1/storage/download)
 func (_ Unimplemented) DownloadFile(w http.ResponseWriter, r *http.Request, params DownloadFileParams) {
@@ -8715,6 +9171,66 @@ func (_ Unimplemented) AssignRole(w http.ResponseWriter, r *http.Request, id Use
 // RevokeRole Revoke a role assignment
 // (DELETE /api/v1/users/{id}/roles/{assignmentId})
 func (_ Unimplemented) RevokeRole(w http.ResponseWriter, r *http.Request, id UserId, assignmentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWiki Get a wiki and its page list
+// (GET /api/v1/wikis/{activityId})
+func (_ Unimplemented) GetWiki(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateWiki Update wiki settings
+// (PATCH /api/v1/wikis/{activityId})
+func (_ Unimplemented) UpdateWiki(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateWikiPage Create a wiki page
+// (POST /api/v1/wikis/{activityId}/pages)
+func (_ Unimplemented) CreateWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteWikiPage Delete a non-home wiki page
+// (DELETE /api/v1/wikis/{activityId}/pages/{pageId})
+func (_ Unimplemented) DeleteWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWikiPage Get a wiki page
+// (GET /api/v1/wikis/{activityId}/pages/{pageId})
+func (_ Unimplemented) GetWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateWikiPage Edit a wiki page
+// (PUT /api/v1/wikis/{activityId}/pages/{pageId})
+func (_ Unimplemented) UpdateWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetWikiPageLock Lock or unlock a wiki page
+// (PATCH /api/v1/wikis/{activityId}/pages/{pageId}/lock)
+func (_ Unimplemented) SetWikiPageLock(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWikiPageVersions List versions of a wiki page
+// (GET /api/v1/wikis/{activityId}/pages/{pageId}/versions)
+func (_ Unimplemented) ListWikiPageVersions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWikiPageVersion Get a specific version of a wiki page
+// (GET /api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber})
+func (_ Unimplemented) GetWikiPageVersion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID, versionNumber int) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevertWikiPageVersion Revert a wiki page to an older version
+// (POST /api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}/revert)
+func (_ Unimplemented) RevertWikiPageVersion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID, versionNumber int) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -13039,6 +13555,76 @@ func (siw *ServerInterfaceWrapper) CreateQuiz(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// CreateStickyNotes operation middleware
+func (siw *ServerInterfaceWrapper) CreateStickyNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateStickyNotes(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWiki operation middleware
+func (siw *ServerInterfaceWrapper) CreateWiki(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWiki(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteCourse operation middleware
 func (siw *ServerInterfaceWrapper) DeleteCourse(w http.ResponseWriter, r *http.Request) {
 
@@ -15959,6 +16545,311 @@ func (siw *ServerInterfaceWrapper) UpdateSiteSettings(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetStickyNotes operation middleware
+func (siw *ServerInterfaceWrapper) GetStickyNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStickyNotes(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateStickyNotes operation middleware
+func (siw *ServerInterfaceWrapper) UpdateStickyNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateStickyNotes(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateStickyNoteColumn operation middleware
+func (siw *ServerInterfaceWrapper) CreateStickyNoteColumn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateStickyNoteColumn(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReorderStickyNoteColumns operation middleware
+func (siw *ServerInterfaceWrapper) ReorderStickyNoteColumns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReorderStickyNoteColumns(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteStickyNoteColumn operation middleware
+func (siw *ServerInterfaceWrapper) DeleteStickyNoteColumn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "columnId" -------------
+	var columnId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "columnId", chi.URLParam(r, "columnId"), &columnId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "columnId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteStickyNoteColumn(w, r, activityId, columnId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateStickyNoteColumn operation middleware
+func (siw *ServerInterfaceWrapper) UpdateStickyNoteColumn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "columnId" -------------
+	var columnId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "columnId", chi.URLParam(r, "columnId"), &columnId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "columnId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateStickyNoteColumn(w, r, activityId, columnId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateStickyNote operation middleware
+func (siw *ServerInterfaceWrapper) CreateStickyNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateStickyNote(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteStickyNote operation middleware
+func (siw *ServerInterfaceWrapper) DeleteStickyNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", chi.URLParam(r, "noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteStickyNote(w, r, activityId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateStickyNote operation middleware
+func (siw *ServerInterfaceWrapper) UpdateStickyNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", chi.URLParam(r, "noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateStickyNote(w, r, activityId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ToggleStickyNoteVote operation middleware
+func (siw *ServerInterfaceWrapper) ToggleStickyNoteVote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "noteId" -------------
+	var noteId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "noteId", chi.URLParam(r, "noteId"), &noteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "noteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ToggleStickyNoteVote(w, r, activityId, noteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DownloadFile operation middleware
 func (siw *ServerInterfaceWrapper) DownloadFile(w http.ResponseWriter, r *http.Request) {
 
@@ -16516,6 +17407,347 @@ func (siw *ServerInterfaceWrapper) RevokeRole(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeRole(w, r, id, assignmentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWiki operation middleware
+func (siw *ServerInterfaceWrapper) GetWiki(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWiki(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWiki operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWiki(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWiki(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWikiPage operation middleware
+func (siw *ServerInterfaceWrapper) CreateWikiPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWikiPage(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWikiPage operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWikiPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", chi.URLParam(r, "pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWikiPage(w, r, activityId, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWikiPage operation middleware
+func (siw *ServerInterfaceWrapper) GetWikiPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", chi.URLParam(r, "pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWikiPage(w, r, activityId, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWikiPage operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWikiPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", chi.URLParam(r, "pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWikiPage(w, r, activityId, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetWikiPageLock operation middleware
+func (siw *ServerInterfaceWrapper) SetWikiPageLock(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", chi.URLParam(r, "pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetWikiPageLock(w, r, activityId, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWikiPageVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListWikiPageVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", chi.URLParam(r, "pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWikiPageVersions(w, r, activityId, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWikiPageVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetWikiPageVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", chi.URLParam(r, "pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "versionNumber" -------------
+	var versionNumber int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionNumber", chi.URLParam(r, "versionNumber"), &versionNumber, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionNumber", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWikiPageVersion(w, r, activityId, pageId, versionNumber)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevertWikiPageVersion operation middleware
+func (siw *ServerInterfaceWrapper) RevertWikiPageVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", chi.URLParam(r, "pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "versionNumber" -------------
+	var versionNumber int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionNumber", chi.URLParam(r, "versionNumber"), &versionNumber, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionNumber", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevertWikiPageVersion(w, r, activityId, pageId, versionNumber)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17328,6 +18560,72 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/glossaries/{activityId}/entries/{entryId}/reject", wrapper.RejectGlossaryEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/sticky-notes", wrapper.CreateStickyNotes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sticky-notes/{activityId}", wrapper.GetStickyNotes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/sticky-notes/{activityId}", wrapper.UpdateStickyNotes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/sticky-notes/{activityId}/columns", wrapper.CreateStickyNoteColumn)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/sticky-notes/{activityId}/columns/reorder", wrapper.ReorderStickyNoteColumns)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/sticky-notes/{activityId}/columns/{columnId}", wrapper.DeleteStickyNoteColumn)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/sticky-notes/{activityId}/columns/{columnId}", wrapper.UpdateStickyNoteColumn)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/sticky-notes/{activityId}/notes", wrapper.CreateStickyNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/sticky-notes/{activityId}/notes/{noteId}", wrapper.DeleteStickyNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/sticky-notes/{activityId}/notes/{noteId}", wrapper.UpdateStickyNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/sticky-notes/{activityId}/notes/{noteId}/vote", wrapper.ToggleStickyNoteVote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/wikis", wrapper.CreateWiki)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/wikis/{activityId}", wrapper.GetWiki)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/wikis/{activityId}", wrapper.UpdateWiki)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/wikis/{activityId}/pages", wrapper.CreateWikiPage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/wikis/{activityId}/pages/{pageId}", wrapper.DeleteWikiPage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/wikis/{activityId}/pages/{pageId}", wrapper.GetWikiPage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/wikis/{activityId}/pages/{pageId}", wrapper.UpdateWikiPage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/wikis/{activityId}/pages/{pageId}/lock", wrapper.SetWikiPageLock)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/wikis/{activityId}/pages/{pageId}/versions", wrapper.ListWikiPageVersions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}", wrapper.GetWikiPageVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}/revert", wrapper.RevertWikiPageVersion)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/portal/announcements", wrapper.ListPortalAnnouncements)
@@ -31685,6 +32983,216 @@ func (response CreateQuizdefaultApplicationProblemPlusJSONResponse) VisitCreateQ
 	return err
 }
 
+type CreateStickyNotesRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *CreateStickyNotesJSONRequestBody
+}
+
+type CreateStickyNotesResponseObject interface {
+	VisitCreateStickyNotesResponse(w http.ResponseWriter) error
+}
+
+type CreateStickyNotes201JSONResponse StickyNotesBoard
+
+func (response CreateStickyNotes201JSONResponse) VisitCreateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNotes400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNotes400ApplicationProblemPlusJSONResponse) VisitCreateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNotes401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNotes401ApplicationProblemPlusJSONResponse) VisitCreateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNotes403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNotes403ApplicationProblemPlusJSONResponse) VisitCreateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNotes404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNotes404ApplicationProblemPlusJSONResponse) VisitCreateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNotesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateStickyNotesdefaultApplicationProblemPlusJSONResponse) VisitCreateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikiRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *CreateWikiJSONRequestBody
+}
+
+type CreateWikiResponseObject interface {
+	VisitCreateWikiResponse(w http.ResponseWriter) error
+}
+
+type CreateWiki201JSONResponse Wiki
+
+func (response CreateWiki201JSONResponse) VisitCreateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWiki400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWiki400ApplicationProblemPlusJSONResponse) VisitCreateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWiki401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWiki401ApplicationProblemPlusJSONResponse) VisitCreateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWiki403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWiki403ApplicationProblemPlusJSONResponse) VisitCreateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWiki404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWiki404ApplicationProblemPlusJSONResponse) VisitCreateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikidefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateWikidefaultApplicationProblemPlusJSONResponse) VisitCreateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteCourseRequestObject struct {
 	Id CourseId `json:"id"`
 }
@@ -41558,6 +43066,1117 @@ func (response UpdateSiteSettingsdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type GetStickyNotesRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetStickyNotesResponseObject interface {
+	VisitGetStickyNotesResponse(w http.ResponseWriter) error
+}
+
+type GetStickyNotes200JSONResponse StickyNotesBoard
+
+func (response GetStickyNotes200JSONResponse) VisitGetStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStickyNotes400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetStickyNotes400ApplicationProblemPlusJSONResponse) VisitGetStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStickyNotes401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetStickyNotes401ApplicationProblemPlusJSONResponse) VisitGetStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStickyNotes403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetStickyNotes403ApplicationProblemPlusJSONResponse) VisitGetStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStickyNotes404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetStickyNotes404ApplicationProblemPlusJSONResponse) VisitGetStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStickyNotesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetStickyNotesdefaultApplicationProblemPlusJSONResponse) VisitGetStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNotesRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *UpdateStickyNotesJSONRequestBody
+}
+
+type UpdateStickyNotesResponseObject interface {
+	VisitUpdateStickyNotesResponse(w http.ResponseWriter) error
+}
+
+type UpdateStickyNotes200JSONResponse StickyNotesBoard
+
+func (response UpdateStickyNotes200JSONResponse) VisitUpdateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNotes400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNotes400ApplicationProblemPlusJSONResponse) VisitUpdateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNotes401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNotes401ApplicationProblemPlusJSONResponse) VisitUpdateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNotes403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNotes403ApplicationProblemPlusJSONResponse) VisitUpdateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNotes404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNotes404ApplicationProblemPlusJSONResponse) VisitUpdateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNotesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateStickyNotesdefaultApplicationProblemPlusJSONResponse) VisitUpdateStickyNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNoteColumnRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *CreateStickyNoteColumnJSONRequestBody
+}
+
+type CreateStickyNoteColumnResponseObject interface {
+	VisitCreateStickyNoteColumnResponse(w http.ResponseWriter) error
+}
+
+type CreateStickyNoteColumn201JSONResponse StickyNoteColumn
+
+func (response CreateStickyNoteColumn201JSONResponse) VisitCreateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNoteColumn400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNoteColumn400ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNoteColumn401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNoteColumn401ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNoteColumn403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNoteColumn403ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNoteColumn404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNoteColumn404ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNoteColumn409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNoteColumn409ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNoteColumndefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateStickyNoteColumndefaultApplicationProblemPlusJSONResponse) VisitCreateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderStickyNoteColumnsRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *ReorderStickyNoteColumnsJSONRequestBody
+}
+
+type ReorderStickyNoteColumnsResponseObject interface {
+	VisitReorderStickyNoteColumnsResponse(w http.ResponseWriter) error
+}
+
+type ReorderStickyNoteColumns200JSONResponse StickyNoteColumnList
+
+func (response ReorderStickyNoteColumns200JSONResponse) VisitReorderStickyNoteColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderStickyNoteColumns400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderStickyNoteColumns400ApplicationProblemPlusJSONResponse) VisitReorderStickyNoteColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderStickyNoteColumns401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderStickyNoteColumns401ApplicationProblemPlusJSONResponse) VisitReorderStickyNoteColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderStickyNoteColumns403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderStickyNoteColumns403ApplicationProblemPlusJSONResponse) VisitReorderStickyNoteColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderStickyNoteColumns404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderStickyNoteColumns404ApplicationProblemPlusJSONResponse) VisitReorderStickyNoteColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderStickyNoteColumnsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ReorderStickyNoteColumnsdefaultApplicationProblemPlusJSONResponse) VisitReorderStickyNoteColumnsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNoteColumnRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	ColumnId   openapi_types.UUID `json:"columnId"`
+}
+
+type DeleteStickyNoteColumnResponseObject interface {
+	VisitDeleteStickyNoteColumnResponse(w http.ResponseWriter) error
+}
+
+type DeleteStickyNoteColumn204Response struct {
+}
+
+func (response DeleteStickyNoteColumn204Response) VisitDeleteStickyNoteColumnResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteStickyNoteColumn400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteStickyNoteColumn400ApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNoteColumn401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteStickyNoteColumn401ApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNoteColumn403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteStickyNoteColumn403ApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNoteColumn404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteStickyNoteColumn404ApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNoteColumndefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteStickyNoteColumndefaultApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNoteColumnRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	ColumnId   openapi_types.UUID `json:"columnId"`
+	Body       *UpdateStickyNoteColumnJSONRequestBody
+}
+
+type UpdateStickyNoteColumnResponseObject interface {
+	VisitUpdateStickyNoteColumnResponse(w http.ResponseWriter) error
+}
+
+type UpdateStickyNoteColumn200JSONResponse StickyNoteColumn
+
+func (response UpdateStickyNoteColumn200JSONResponse) VisitUpdateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNoteColumn400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNoteColumn400ApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNoteColumn401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNoteColumn401ApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNoteColumn403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNoteColumn403ApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNoteColumn404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNoteColumn404ApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNoteColumndefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateStickyNoteColumndefaultApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteColumnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNoteRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *CreateStickyNoteJSONRequestBody
+}
+
+type CreateStickyNoteResponseObject interface {
+	VisitCreateStickyNoteResponse(w http.ResponseWriter) error
+}
+
+type CreateStickyNote201JSONResponse StickyNote
+
+func (response CreateStickyNote201JSONResponse) VisitCreateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNote400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNote400ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNote401ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNote403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNote403ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNote404ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNote409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNote409ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNote429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateStickyNote429ApplicationProblemPlusJSONResponse) VisitCreateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStickyNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateStickyNotedefaultApplicationProblemPlusJSONResponse) VisitCreateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNoteRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	NoteId     openapi_types.UUID `json:"noteId"`
+}
+
+type DeleteStickyNoteResponseObject interface {
+	VisitDeleteStickyNoteResponse(w http.ResponseWriter) error
+}
+
+type DeleteStickyNote204Response struct {
+}
+
+func (response DeleteStickyNote204Response) VisitDeleteStickyNoteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteStickyNote400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteStickyNote400ApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteStickyNote401ApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNote403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteStickyNote403ApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteStickyNote404ApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteStickyNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteStickyNotedefaultApplicationProblemPlusJSONResponse) VisitDeleteStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNoteRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	NoteId     openapi_types.UUID `json:"noteId"`
+	Body       *UpdateStickyNoteJSONRequestBody
+}
+
+type UpdateStickyNoteResponseObject interface {
+	VisitUpdateStickyNoteResponse(w http.ResponseWriter) error
+}
+
+type UpdateStickyNote200JSONResponse StickyNote
+
+func (response UpdateStickyNote200JSONResponse) VisitUpdateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNote400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNote400ApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNote401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNote401ApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNote403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNote403ApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateStickyNote404ApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStickyNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateStickyNotedefaultApplicationProblemPlusJSONResponse) VisitUpdateStickyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ToggleStickyNoteVoteRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	NoteId     openapi_types.UUID `json:"noteId"`
+}
+
+type ToggleStickyNoteVoteResponseObject interface {
+	VisitToggleStickyNoteVoteResponse(w http.ResponseWriter) error
+}
+
+type ToggleStickyNoteVote200JSONResponse StickyNoteVoteResult
+
+func (response ToggleStickyNoteVote200JSONResponse) VisitToggleStickyNoteVoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ToggleStickyNoteVote400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ToggleStickyNoteVote400ApplicationProblemPlusJSONResponse) VisitToggleStickyNoteVoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ToggleStickyNoteVote401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ToggleStickyNoteVote401ApplicationProblemPlusJSONResponse) VisitToggleStickyNoteVoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ToggleStickyNoteVote403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ToggleStickyNoteVote403ApplicationProblemPlusJSONResponse) VisitToggleStickyNoteVoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ToggleStickyNoteVote404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ToggleStickyNoteVote404ApplicationProblemPlusJSONResponse) VisitToggleStickyNoteVoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ToggleStickyNoteVote429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ToggleStickyNoteVote429ApplicationProblemPlusJSONResponse) VisitToggleStickyNoteVoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ToggleStickyNoteVotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ToggleStickyNoteVotedefaultApplicationProblemPlusJSONResponse) VisitToggleStickyNoteVoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DownloadFileRequestObject struct {
 	Params DownloadFileParams
 }
@@ -43747,6 +46366,1158 @@ func (response RevokeRoledefaultApplicationProblemPlusJSONResponse) VisitRevokeR
 	return err
 }
 
+type GetWikiRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetWikiResponseObject interface {
+	VisitGetWikiResponse(w http.ResponseWriter) error
+}
+
+type GetWiki200JSONResponse Wiki
+
+func (response GetWiki200JSONResponse) VisitGetWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWiki400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetWiki400ApplicationProblemPlusJSONResponse) VisitGetWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWiki401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetWiki401ApplicationProblemPlusJSONResponse) VisitGetWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWiki403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetWiki403ApplicationProblemPlusJSONResponse) VisitGetWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWiki404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetWiki404ApplicationProblemPlusJSONResponse) VisitGetWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikidefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetWikidefaultApplicationProblemPlusJSONResponse) VisitGetWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikiRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *UpdateWikiJSONRequestBody
+}
+
+type UpdateWikiResponseObject interface {
+	VisitUpdateWikiResponse(w http.ResponseWriter) error
+}
+
+type UpdateWiki200JSONResponse Wiki
+
+func (response UpdateWiki200JSONResponse) VisitUpdateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWiki400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWiki400ApplicationProblemPlusJSONResponse) VisitUpdateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWiki401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWiki401ApplicationProblemPlusJSONResponse) VisitUpdateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWiki403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWiki403ApplicationProblemPlusJSONResponse) VisitUpdateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWiki404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWiki404ApplicationProblemPlusJSONResponse) VisitUpdateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikidefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateWikidefaultApplicationProblemPlusJSONResponse) VisitUpdateWikiResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikiPageRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *CreateWikiPageJSONRequestBody
+}
+
+type CreateWikiPageResponseObject interface {
+	VisitCreateWikiPageResponse(w http.ResponseWriter) error
+}
+
+type CreateWikiPage201JSONResponse WikiPage
+
+func (response CreateWikiPage201JSONResponse) VisitCreateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikiPage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWikiPage400ApplicationProblemPlusJSONResponse) VisitCreateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikiPage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWikiPage401ApplicationProblemPlusJSONResponse) VisitCreateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikiPage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWikiPage403ApplicationProblemPlusJSONResponse) VisitCreateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikiPage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWikiPage404ApplicationProblemPlusJSONResponse) VisitCreateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikiPage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWikiPage409ApplicationProblemPlusJSONResponse) VisitCreateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikiPage429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateWikiPage429ApplicationProblemPlusJSONResponse) VisitCreateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWikiPagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateWikiPagedefaultApplicationProblemPlusJSONResponse) VisitCreateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWikiPageRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	PageId     openapi_types.UUID `json:"pageId"`
+}
+
+type DeleteWikiPageResponseObject interface {
+	VisitDeleteWikiPageResponse(w http.ResponseWriter) error
+}
+
+type DeleteWikiPage204Response struct {
+}
+
+func (response DeleteWikiPage204Response) VisitDeleteWikiPageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteWikiPage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteWikiPage400ApplicationProblemPlusJSONResponse) VisitDeleteWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWikiPage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteWikiPage401ApplicationProblemPlusJSONResponse) VisitDeleteWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWikiPage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteWikiPage403ApplicationProblemPlusJSONResponse) VisitDeleteWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWikiPage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteWikiPage404ApplicationProblemPlusJSONResponse) VisitDeleteWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWikiPage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteWikiPage409ApplicationProblemPlusJSONResponse) VisitDeleteWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWikiPagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteWikiPagedefaultApplicationProblemPlusJSONResponse) VisitDeleteWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPageRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	PageId     openapi_types.UUID `json:"pageId"`
+}
+
+type GetWikiPageResponseObject interface {
+	VisitGetWikiPageResponse(w http.ResponseWriter) error
+}
+
+type GetWikiPage200JSONResponse WikiPage
+
+func (response GetWikiPage200JSONResponse) VisitGetWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetWikiPage400ApplicationProblemPlusJSONResponse) VisitGetWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetWikiPage401ApplicationProblemPlusJSONResponse) VisitGetWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetWikiPage403ApplicationProblemPlusJSONResponse) VisitGetWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetWikiPage404ApplicationProblemPlusJSONResponse) VisitGetWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetWikiPagedefaultApplicationProblemPlusJSONResponse) VisitGetWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikiPageRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	PageId     openapi_types.UUID `json:"pageId"`
+	Body       *UpdateWikiPageJSONRequestBody
+}
+
+type UpdateWikiPageResponseObject interface {
+	VisitUpdateWikiPageResponse(w http.ResponseWriter) error
+}
+
+type UpdateWikiPage200JSONResponse WikiPage
+
+func (response UpdateWikiPage200JSONResponse) VisitUpdateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikiPage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWikiPage400ApplicationProblemPlusJSONResponse) VisitUpdateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikiPage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWikiPage401ApplicationProblemPlusJSONResponse) VisitUpdateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikiPage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWikiPage403ApplicationProblemPlusJSONResponse) VisitUpdateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikiPage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWikiPage404ApplicationProblemPlusJSONResponse) VisitUpdateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikiPage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWikiPage409ApplicationProblemPlusJSONResponse) VisitUpdateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikiPage429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWikiPage429ApplicationProblemPlusJSONResponse) VisitUpdateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWikiPagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateWikiPagedefaultApplicationProblemPlusJSONResponse) VisitUpdateWikiPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWikiPageLockRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	PageId     openapi_types.UUID `json:"pageId"`
+	Body       *SetWikiPageLockJSONRequestBody
+}
+
+type SetWikiPageLockResponseObject interface {
+	VisitSetWikiPageLockResponse(w http.ResponseWriter) error
+}
+
+type SetWikiPageLock200JSONResponse WikiPage
+
+func (response SetWikiPageLock200JSONResponse) VisitSetWikiPageLockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWikiPageLock400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SetWikiPageLock400ApplicationProblemPlusJSONResponse) VisitSetWikiPageLockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWikiPageLock401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetWikiPageLock401ApplicationProblemPlusJSONResponse) VisitSetWikiPageLockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWikiPageLock403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetWikiPageLock403ApplicationProblemPlusJSONResponse) VisitSetWikiPageLockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWikiPageLock404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetWikiPageLock404ApplicationProblemPlusJSONResponse) VisitSetWikiPageLockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWikiPageLockdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SetWikiPageLockdefaultApplicationProblemPlusJSONResponse) VisitSetWikiPageLockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWikiPageVersionsRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	PageId     openapi_types.UUID `json:"pageId"`
+}
+
+type ListWikiPageVersionsResponseObject interface {
+	VisitListWikiPageVersionsResponse(w http.ResponseWriter) error
+}
+
+type ListWikiPageVersions200JSONResponse WikiPageVersionList
+
+func (response ListWikiPageVersions200JSONResponse) VisitListWikiPageVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWikiPageVersions400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListWikiPageVersions400ApplicationProblemPlusJSONResponse) VisitListWikiPageVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWikiPageVersions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListWikiPageVersions401ApplicationProblemPlusJSONResponse) VisitListWikiPageVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWikiPageVersions403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListWikiPageVersions403ApplicationProblemPlusJSONResponse) VisitListWikiPageVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWikiPageVersions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListWikiPageVersions404ApplicationProblemPlusJSONResponse) VisitListWikiPageVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWikiPageVersionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListWikiPageVersionsdefaultApplicationProblemPlusJSONResponse) VisitListWikiPageVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPageVersionRequestObject struct {
+	ActivityId    openapi_types.UUID `json:"activityId"`
+	PageId        openapi_types.UUID `json:"pageId"`
+	VersionNumber int                `json:"versionNumber"`
+}
+
+type GetWikiPageVersionResponseObject interface {
+	VisitGetWikiPageVersionResponse(w http.ResponseWriter) error
+}
+
+type GetWikiPageVersion200JSONResponse WikiPageVersionDetail
+
+func (response GetWikiPageVersion200JSONResponse) VisitGetWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPageVersion400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetWikiPageVersion400ApplicationProblemPlusJSONResponse) VisitGetWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPageVersion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetWikiPageVersion401ApplicationProblemPlusJSONResponse) VisitGetWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPageVersion403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetWikiPageVersion403ApplicationProblemPlusJSONResponse) VisitGetWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPageVersion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetWikiPageVersion404ApplicationProblemPlusJSONResponse) VisitGetWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWikiPageVersiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetWikiPageVersiondefaultApplicationProblemPlusJSONResponse) VisitGetWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevertWikiPageVersionRequestObject struct {
+	ActivityId    openapi_types.UUID `json:"activityId"`
+	PageId        openapi_types.UUID `json:"pageId"`
+	VersionNumber int                `json:"versionNumber"`
+	Body          *RevertWikiPageVersionJSONRequestBody
+}
+
+type RevertWikiPageVersionResponseObject interface {
+	VisitRevertWikiPageVersionResponse(w http.ResponseWriter) error
+}
+
+type RevertWikiPageVersion200JSONResponse WikiPage
+
+func (response RevertWikiPageVersion200JSONResponse) VisitRevertWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevertWikiPageVersion400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RevertWikiPageVersion400ApplicationProblemPlusJSONResponse) VisitRevertWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevertWikiPageVersion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RevertWikiPageVersion401ApplicationProblemPlusJSONResponse) VisitRevertWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevertWikiPageVersion403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RevertWikiPageVersion403ApplicationProblemPlusJSONResponse) VisitRevertWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevertWikiPageVersion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RevertWikiPageVersion404ApplicationProblemPlusJSONResponse) VisitRevertWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevertWikiPageVersion409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RevertWikiPageVersion409ApplicationProblemPlusJSONResponse) VisitRevertWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevertWikiPageVersiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RevertWikiPageVersiondefaultApplicationProblemPlusJSONResponse) VisitRevertWikiPageVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// DeleteAccountAvatar Remove the caller's own picture
@@ -44169,6 +47940,12 @@ type StrictServerInterface interface {
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(ctx context.Context, request CreateQuizRequestObject) (CreateQuizResponseObject, error)
+	// CreateStickyNotes Add a sticky notes board
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/sticky-notes)
+	CreateStickyNotes(ctx context.Context, request CreateStickyNotesRequestObject) (CreateStickyNotesResponseObject, error)
+	// CreateWiki Add a wiki
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/wikis)
+	CreateWiki(ctx context.Context, request CreateWikiRequestObject) (CreateWikiResponseObject, error)
 	// DeleteCourse Delete a course
 	// (DELETE /api/v1/courses/{id})
 	DeleteCourse(ctx context.Context, request DeleteCourseRequestObject) (DeleteCourseResponseObject, error)
@@ -44445,6 +48222,36 @@ type StrictServerInterface interface {
 	// UpdateSiteSettings Save institution site and locale settings
 	// (PUT /api/v1/site)
 	UpdateSiteSettings(ctx context.Context, request UpdateSiteSettingsRequestObject) (UpdateSiteSettingsResponseObject, error)
+	// GetStickyNotes Get a sticky notes board
+	// (GET /api/v1/sticky-notes/{activityId})
+	GetStickyNotes(ctx context.Context, request GetStickyNotesRequestObject) (GetStickyNotesResponseObject, error)
+	// UpdateStickyNotes Update a sticky notes board
+	// (PATCH /api/v1/sticky-notes/{activityId})
+	UpdateStickyNotes(ctx context.Context, request UpdateStickyNotesRequestObject) (UpdateStickyNotesResponseObject, error)
+	// CreateStickyNoteColumn Add a column to a sticky notes board
+	// (POST /api/v1/sticky-notes/{activityId}/columns)
+	CreateStickyNoteColumn(ctx context.Context, request CreateStickyNoteColumnRequestObject) (CreateStickyNoteColumnResponseObject, error)
+	// ReorderStickyNoteColumns Reorder columns of a sticky notes board
+	// (PUT /api/v1/sticky-notes/{activityId}/columns/reorder)
+	ReorderStickyNoteColumns(ctx context.Context, request ReorderStickyNoteColumnsRequestObject) (ReorderStickyNoteColumnsResponseObject, error)
+	// DeleteStickyNoteColumn Delete a sticky notes column
+	// (DELETE /api/v1/sticky-notes/{activityId}/columns/{columnId})
+	DeleteStickyNoteColumn(ctx context.Context, request DeleteStickyNoteColumnRequestObject) (DeleteStickyNoteColumnResponseObject, error)
+	// UpdateStickyNoteColumn Update a sticky notes column
+	// (PATCH /api/v1/sticky-notes/{activityId}/columns/{columnId})
+	UpdateStickyNoteColumn(ctx context.Context, request UpdateStickyNoteColumnRequestObject) (UpdateStickyNoteColumnResponseObject, error)
+	// CreateStickyNote Add a note to a column
+	// (POST /api/v1/sticky-notes/{activityId}/notes)
+	CreateStickyNote(ctx context.Context, request CreateStickyNoteRequestObject) (CreateStickyNoteResponseObject, error)
+	// DeleteStickyNote Delete a sticky note
+	// (DELETE /api/v1/sticky-notes/{activityId}/notes/{noteId})
+	DeleteStickyNote(ctx context.Context, request DeleteStickyNoteRequestObject) (DeleteStickyNoteResponseObject, error)
+	// UpdateStickyNote Edit or move a sticky note
+	// (PATCH /api/v1/sticky-notes/{activityId}/notes/{noteId})
+	UpdateStickyNote(ctx context.Context, request UpdateStickyNoteRequestObject) (UpdateStickyNoteResponseObject, error)
+	// ToggleStickyNoteVote Toggle vote on a sticky note
+	// (POST /api/v1/sticky-notes/{activityId}/notes/{noteId}/vote)
+	ToggleStickyNoteVote(ctx context.Context, request ToggleStickyNoteVoteRequestObject) (ToggleStickyNoteVoteResponseObject, error)
 	// DownloadFile Download a file with a signed URL
 	// (GET /api/v1/storage/download)
 	DownloadFile(ctx context.Context, request DownloadFileRequestObject) (DownloadFileResponseObject, error)
@@ -44508,6 +48315,36 @@ type StrictServerInterface interface {
 	// RevokeRole Revoke a role assignment
 	// (DELETE /api/v1/users/{id}/roles/{assignmentId})
 	RevokeRole(ctx context.Context, request RevokeRoleRequestObject) (RevokeRoleResponseObject, error)
+	// GetWiki Get a wiki and its page list
+	// (GET /api/v1/wikis/{activityId})
+	GetWiki(ctx context.Context, request GetWikiRequestObject) (GetWikiResponseObject, error)
+	// UpdateWiki Update wiki settings
+	// (PATCH /api/v1/wikis/{activityId})
+	UpdateWiki(ctx context.Context, request UpdateWikiRequestObject) (UpdateWikiResponseObject, error)
+	// CreateWikiPage Create a wiki page
+	// (POST /api/v1/wikis/{activityId}/pages)
+	CreateWikiPage(ctx context.Context, request CreateWikiPageRequestObject) (CreateWikiPageResponseObject, error)
+	// DeleteWikiPage Delete a non-home wiki page
+	// (DELETE /api/v1/wikis/{activityId}/pages/{pageId})
+	DeleteWikiPage(ctx context.Context, request DeleteWikiPageRequestObject) (DeleteWikiPageResponseObject, error)
+	// GetWikiPage Get a wiki page
+	// (GET /api/v1/wikis/{activityId}/pages/{pageId})
+	GetWikiPage(ctx context.Context, request GetWikiPageRequestObject) (GetWikiPageResponseObject, error)
+	// UpdateWikiPage Edit a wiki page
+	// (PUT /api/v1/wikis/{activityId}/pages/{pageId})
+	UpdateWikiPage(ctx context.Context, request UpdateWikiPageRequestObject) (UpdateWikiPageResponseObject, error)
+	// SetWikiPageLock Lock or unlock a wiki page
+	// (PATCH /api/v1/wikis/{activityId}/pages/{pageId}/lock)
+	SetWikiPageLock(ctx context.Context, request SetWikiPageLockRequestObject) (SetWikiPageLockResponseObject, error)
+	// ListWikiPageVersions List versions of a wiki page
+	// (GET /api/v1/wikis/{activityId}/pages/{pageId}/versions)
+	ListWikiPageVersions(ctx context.Context, request ListWikiPageVersionsRequestObject) (ListWikiPageVersionsResponseObject, error)
+	// GetWikiPageVersion Get a specific version of a wiki page
+	// (GET /api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber})
+	GetWikiPageVersion(ctx context.Context, request GetWikiPageVersionRequestObject) (GetWikiPageVersionResponseObject, error)
+	// RevertWikiPageVersion Revert a wiki page to an older version
+	// (POST /api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}/revert)
+	RevertWikiPageVersion(ctx context.Context, request RevertWikiPageVersionRequestObject) (RevertWikiPageVersionResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -48644,6 +52481,74 @@ func (sh *strictHandler) CreateQuiz(w http.ResponseWriter, r *http.Request, cour
 	}
 }
 
+// CreateStickyNotes operation middleware
+func (sh *strictHandler) CreateStickyNotes(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateStickyNotesRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	var body CreateStickyNotesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateStickyNotes(ctx, request.(CreateStickyNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateStickyNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateStickyNotesResponseObject); ok {
+		if err := validResponse.VisitCreateStickyNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateWiki operation middleware
+func (sh *strictHandler) CreateWiki(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateWikiRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	var body CreateWikiJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateWiki(ctx, request.(CreateWikiRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateWiki")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateWikiResponseObject); ok {
+		if err := validResponse.VisitCreateWikiResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteCourse operation middleware
 func (sh *strictHandler) DeleteCourse(w http.ResponseWriter, r *http.Request, id CourseId) {
 	var request DeleteCourseRequestObject
@@ -51341,6 +55246,313 @@ func (sh *strictHandler) UpdateSiteSettings(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetStickyNotes operation middleware
+func (sh *strictHandler) GetStickyNotes(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetStickyNotesRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStickyNotes(ctx, request.(GetStickyNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStickyNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStickyNotesResponseObject); ok {
+		if err := validResponse.VisitGetStickyNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateStickyNotes operation middleware
+func (sh *strictHandler) UpdateStickyNotes(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request UpdateStickyNotesRequestObject
+
+	request.ActivityId = activityId
+
+	var body UpdateStickyNotesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateStickyNotes(ctx, request.(UpdateStickyNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateStickyNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateStickyNotesResponseObject); ok {
+		if err := validResponse.VisitUpdateStickyNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateStickyNoteColumn operation middleware
+func (sh *strictHandler) CreateStickyNoteColumn(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request CreateStickyNoteColumnRequestObject
+
+	request.ActivityId = activityId
+
+	var body CreateStickyNoteColumnJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateStickyNoteColumn(ctx, request.(CreateStickyNoteColumnRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateStickyNoteColumn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateStickyNoteColumnResponseObject); ok {
+		if err := validResponse.VisitCreateStickyNoteColumnResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReorderStickyNoteColumns operation middleware
+func (sh *strictHandler) ReorderStickyNoteColumns(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ReorderStickyNoteColumnsRequestObject
+
+	request.ActivityId = activityId
+
+	var body ReorderStickyNoteColumnsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReorderStickyNoteColumns(ctx, request.(ReorderStickyNoteColumnsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReorderStickyNoteColumns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReorderStickyNoteColumnsResponseObject); ok {
+		if err := validResponse.VisitReorderStickyNoteColumnsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteStickyNoteColumn operation middleware
+func (sh *strictHandler) DeleteStickyNoteColumn(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, columnId openapi_types.UUID) {
+	var request DeleteStickyNoteColumnRequestObject
+
+	request.ActivityId = activityId
+	request.ColumnId = columnId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteStickyNoteColumn(ctx, request.(DeleteStickyNoteColumnRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteStickyNoteColumn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteStickyNoteColumnResponseObject); ok {
+		if err := validResponse.VisitDeleteStickyNoteColumnResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateStickyNoteColumn operation middleware
+func (sh *strictHandler) UpdateStickyNoteColumn(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, columnId openapi_types.UUID) {
+	var request UpdateStickyNoteColumnRequestObject
+
+	request.ActivityId = activityId
+	request.ColumnId = columnId
+
+	var body UpdateStickyNoteColumnJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateStickyNoteColumn(ctx, request.(UpdateStickyNoteColumnRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateStickyNoteColumn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateStickyNoteColumnResponseObject); ok {
+		if err := validResponse.VisitUpdateStickyNoteColumnResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateStickyNote operation middleware
+func (sh *strictHandler) CreateStickyNote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request CreateStickyNoteRequestObject
+
+	request.ActivityId = activityId
+
+	var body CreateStickyNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateStickyNote(ctx, request.(CreateStickyNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateStickyNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateStickyNoteResponseObject); ok {
+		if err := validResponse.VisitCreateStickyNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteStickyNote operation middleware
+func (sh *strictHandler) DeleteStickyNote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, noteId openapi_types.UUID) {
+	var request DeleteStickyNoteRequestObject
+
+	request.ActivityId = activityId
+	request.NoteId = noteId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteStickyNote(ctx, request.(DeleteStickyNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteStickyNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteStickyNoteResponseObject); ok {
+		if err := validResponse.VisitDeleteStickyNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateStickyNote operation middleware
+func (sh *strictHandler) UpdateStickyNote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, noteId openapi_types.UUID) {
+	var request UpdateStickyNoteRequestObject
+
+	request.ActivityId = activityId
+	request.NoteId = noteId
+
+	var body UpdateStickyNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateStickyNote(ctx, request.(UpdateStickyNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateStickyNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateStickyNoteResponseObject); ok {
+		if err := validResponse.VisitUpdateStickyNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ToggleStickyNoteVote operation middleware
+func (sh *strictHandler) ToggleStickyNoteVote(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, noteId openapi_types.UUID) {
+	var request ToggleStickyNoteVoteRequestObject
+
+	request.ActivityId = activityId
+	request.NoteId = noteId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ToggleStickyNoteVote(ctx, request.(ToggleStickyNoteVoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ToggleStickyNoteVote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ToggleStickyNoteVoteResponseObject); ok {
+		if err := validResponse.VisitToggleStickyNoteVoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DownloadFile operation middleware
 func (sh *strictHandler) DownloadFile(w http.ResponseWriter, r *http.Request, params DownloadFileParams) {
 	var request DownloadFileRequestObject
@@ -51948,6 +56160,313 @@ func (sh *strictHandler) RevokeRole(w http.ResponseWriter, r *http.Request, id U
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeRoleResponseObject); ok {
 		if err := validResponse.VisitRevokeRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWiki operation middleware
+func (sh *strictHandler) GetWiki(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetWikiRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWiki(ctx, request.(GetWikiRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWiki")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWikiResponseObject); ok {
+		if err := validResponse.VisitGetWikiResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateWiki operation middleware
+func (sh *strictHandler) UpdateWiki(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request UpdateWikiRequestObject
+
+	request.ActivityId = activityId
+
+	var body UpdateWikiJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateWiki(ctx, request.(UpdateWikiRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateWiki")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateWikiResponseObject); ok {
+		if err := validResponse.VisitUpdateWikiResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateWikiPage operation middleware
+func (sh *strictHandler) CreateWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request CreateWikiPageRequestObject
+
+	request.ActivityId = activityId
+
+	var body CreateWikiPageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateWikiPage(ctx, request.(CreateWikiPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateWikiPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateWikiPageResponseObject); ok {
+		if err := validResponse.VisitCreateWikiPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteWikiPage operation middleware
+func (sh *strictHandler) DeleteWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	var request DeleteWikiPageRequestObject
+
+	request.ActivityId = activityId
+	request.PageId = pageId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteWikiPage(ctx, request.(DeleteWikiPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteWikiPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteWikiPageResponseObject); ok {
+		if err := validResponse.VisitDeleteWikiPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWikiPage operation middleware
+func (sh *strictHandler) GetWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	var request GetWikiPageRequestObject
+
+	request.ActivityId = activityId
+	request.PageId = pageId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWikiPage(ctx, request.(GetWikiPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWikiPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWikiPageResponseObject); ok {
+		if err := validResponse.VisitGetWikiPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateWikiPage operation middleware
+func (sh *strictHandler) UpdateWikiPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	var request UpdateWikiPageRequestObject
+
+	request.ActivityId = activityId
+	request.PageId = pageId
+
+	var body UpdateWikiPageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateWikiPage(ctx, request.(UpdateWikiPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateWikiPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateWikiPageResponseObject); ok {
+		if err := validResponse.VisitUpdateWikiPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetWikiPageLock operation middleware
+func (sh *strictHandler) SetWikiPageLock(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	var request SetWikiPageLockRequestObject
+
+	request.ActivityId = activityId
+	request.PageId = pageId
+
+	var body SetWikiPageLockJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetWikiPageLock(ctx, request.(SetWikiPageLockRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetWikiPageLock")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetWikiPageLockResponseObject); ok {
+		if err := validResponse.VisitSetWikiPageLockResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWikiPageVersions operation middleware
+func (sh *strictHandler) ListWikiPageVersions(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	var request ListWikiPageVersionsRequestObject
+
+	request.ActivityId = activityId
+	request.PageId = pageId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWikiPageVersions(ctx, request.(ListWikiPageVersionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWikiPageVersions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWikiPageVersionsResponseObject); ok {
+		if err := validResponse.VisitListWikiPageVersionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWikiPageVersion operation middleware
+func (sh *strictHandler) GetWikiPageVersion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID, versionNumber int) {
+	var request GetWikiPageVersionRequestObject
+
+	request.ActivityId = activityId
+	request.PageId = pageId
+	request.VersionNumber = versionNumber
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWikiPageVersion(ctx, request.(GetWikiPageVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWikiPageVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWikiPageVersionResponseObject); ok {
+		if err := validResponse.VisitGetWikiPageVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevertWikiPageVersion operation middleware
+func (sh *strictHandler) RevertWikiPageVersion(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID, versionNumber int) {
+	var request RevertWikiPageVersionRequestObject
+
+	request.ActivityId = activityId
+	request.PageId = pageId
+	request.VersionNumber = versionNumber
+
+	var body RevertWikiPageVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevertWikiPageVersion(ctx, request.(RevertWikiPageVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevertWikiPageVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevertWikiPageVersionResponseObject); ok {
+		if err := validResponse.VisitRevertWikiPageVersionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

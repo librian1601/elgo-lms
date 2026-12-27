@@ -14,6 +14,8 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 )
@@ -24,7 +26,7 @@ type Bus interface {
 }
 
 // Subscribe wires post-commit domain events from assignment, quiz, choice, forum,
-// feedback, and glossary into automatic completion evaluation.
+// feedback, glossary, stickynotes, and wiki into automatic completion evaluation.
 func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 	removers := []func(){
 		bus.Subscribe(assignment.EventAssignmentSubmitted, s.onAssignmentSubmitted),
@@ -37,6 +39,8 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(feedback.EventResponseSubmitted, s.onFeedbackResponded),
 		bus.Subscribe(glossary.EventEntrySubmitted, s.onGlossaryEntrySubmitted),
 		bus.Subscribe(glossary.EventEntryApproved, s.onGlossaryEntryApproved),
+		bus.Subscribe(stickynotes.EventNoteCreated, s.onStickyNoteCreated),
+		bus.Subscribe(wiki.EventPageSaved, s.onWikiPageSaved),
 	}
 	return func() {
 		for _, remove := range removers {
@@ -126,6 +130,26 @@ func (s *Service) onGlossaryEntrySubmitted(ctx context.Context, event eventbus.E
 
 func (s *Service) onGlossaryEntryApproved(ctx context.Context, event eventbus.Event) error {
 	ev, ok := event.(glossary.EntryApproved)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onStickyNoteCreated(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(stickynotes.NoteCreated)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onWikiPageSaved(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(wiki.PageSaved)
 	if !ok {
 		return unexpectedEvent(event)
 	}

@@ -47,6 +47,10 @@ tags:
     description: Surveys with optional anonymity, their responses, summaries and exports.
   - name: Glossaries
     description: Glossaries of a course, their entries, search and approval.
+  - name: Sticky Notes
+    description: Collaborative multi-column sticky note boards with optional voting and anonymous authors.
+  - name: Wikis
+    description: Collaborative course wikis with version history, optimistic concurrency and revert.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -9072,6 +9076,900 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/sections/{sectionId}/sticky-notes:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Sticky Notes
+      operationId: createStickyNotes
+      summary: Add a sticky notes board
+      description: >-
+        Requires `activity:manage` on the course. Appends an empty activity of
+        kind `sticky_notes` to the section.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStickyNotesRequest"
+      responses:
+        "201":
+          description: Sticky notes board created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StickyNotesBoard"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/sticky-notes/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Sticky Notes
+      operationId: getStickyNotes
+      summary: Get a sticky notes board
+      description: >-
+        Returns the board settings, ordered columns and their notes with vote
+        counts. When `anonymous_authors` is enabled, other participants' author
+        identities are omitted for non-managing viewers while `is_mine` stays
+        accurate.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Sticky notes board
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StickyNotesBoard"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Sticky Notes
+      operationId: updateStickyNotes
+      summary: Update a sticky notes board
+      description: >-
+        Requires `activity:manage` on the activity. Omitted fields are left
+        unchanged. `max_notes_per_user` is cleared with null.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStickyNotesRequest"
+      responses:
+        "200":
+          description: Sticky notes board updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StickyNotesBoard"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/sticky-notes/{activityId}/columns:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Sticky Notes
+      operationId: createStickyNoteColumn
+      summary: Add a column to a sticky notes board
+      description: >-
+        Requires `activity:manage` on the activity. Appends a column to the
+        board (up to 20 columns).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStickyNoteColumnRequest"
+      responses:
+        "201":
+          description: Column created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StickyNoteColumn"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/sticky-notes/{activityId}/columns/reorder:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Sticky Notes
+      operationId: reorderStickyNoteColumns
+      summary: Reorder columns of a sticky notes board
+      description: >-
+        Requires `activity:manage` on the activity. `column_ids` must list
+        every column of the board exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderStickyNoteColumnsRequest"
+      responses:
+        "200":
+          description: Columns in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StickyNoteColumnList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/sticky-notes/{activityId}/columns/{columnId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: columnId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Sticky Notes
+      operationId: updateStickyNoteColumn
+      summary: Update a sticky notes column
+      description: >-
+        Requires `activity:manage` on the activity. Updates column title and/or
+        semantic tone.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStickyNoteColumnRequest"
+      responses:
+        "200":
+          description: Column updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StickyNoteColumn"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Sticky Notes
+      operationId: deleteStickyNoteColumn
+      summary: Delete a sticky notes column
+      description: >-
+        Requires `activity:manage` on the activity. Deletes the column together
+        with every note inside it.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Column deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/sticky-notes/{activityId}/notes:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Sticky Notes
+      operationId: createStickyNote
+      summary: Add a note to a column
+      description: >-
+        For `activity:manage`, and for actively enrolled participants while the
+        board is unlocked and below `max_notes_per_user`. Rate-limited per user.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStickyNoteRequest"
+      responses:
+        "201":
+          description: Note created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StickyNote"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/sticky-notes/{activityId}/notes/{noteId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: noteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Sticky Notes
+      operationId: updateStickyNote
+      summary: Edit or move a sticky note
+      description: >-
+        Updates a note's text and/or moves it to another column of the same
+        board. Participants may update or move their own notes while the board
+        is unlocked; `activity:manage` may update or move any note.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStickyNoteRequest"
+      responses:
+        "200":
+          description: Note updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StickyNote"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Sticky Notes
+      operationId: deleteStickyNote
+      summary: Delete a sticky note
+      description: >-
+        Participants may delete their own notes while the board is unlocked;
+        `activity:manage` may delete any note.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Note deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/sticky-notes/{activityId}/notes/{noteId}/vote:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: noteId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Sticky Notes
+      operationId: toggleStickyNoteVote
+      summary: Toggle vote on a sticky note
+      description: >-
+        Adds or removes the caller's vote on the note when `allow_votes` is
+        enabled and the board is unlocked (managers may vote while unlocked too
+        when `allow_votes` is enabled). Rate-limited per user.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Updated vote state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StickyNoteVoteResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/wikis:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Wikis
+      operationId: createWiki
+      summary: Add a wiki
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of kind
+        `wiki` and creates its initial home page.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWikiRequest"
+      responses:
+        "201":
+          description: Wiki created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wiki"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/wikis/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Wikis
+      operationId: getWiki
+      summary: Get a wiki and its page list
+      description: >-
+        For participants and staff of the course. Ensures the initial home page
+        exists and lists all pages with the home page first.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Wiki detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wiki"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Wikis
+      operationId: updateWiki
+      summary: Update wiki settings
+      description: >-
+        Requires `activity:manage` on the activity. Omitted fields are left
+        unchanged.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWikiRequest"
+      responses:
+        "200":
+          description: Wiki updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wiki"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/wikis/{activityId}/pages:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Wikis
+      operationId: createWikiPage
+      summary: Create a wiki page
+      description: >-
+        For `activity:manage`, and for actively enrolled participants while the
+        wiki is unlocked. Sanitizes HTML and stores version 1.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWikiPageRequest"
+      responses:
+        "201":
+          description: Wiki page created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WikiPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/wikis/{activityId}/pages/{pageId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: pageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Wikis
+      operationId: getWikiPage
+      summary: Get a wiki page
+      description: Returns the latest version of the wiki page.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Wiki page detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WikiPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Wikis
+      operationId: updateWikiPage
+      summary: Edit a wiki page
+      description: >-
+        Creates a new version (`current_version_number + 1`) after checking
+        `expected_version` for optimistic concurrency (409
+        `wiki_version_conflict` if stale) and sanitizing HTML.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateWikiPageRequest"
+      responses:
+        "200":
+          description: Wiki page updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WikiPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Wikis
+      operationId: deleteWikiPage
+      summary: Delete a non-home wiki page
+      description: >-
+        Requires `activity:manage` on the activity. Refuses deletion of the
+        wiki's home page (409 `wiki_home_page_protected`).
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Wiki page deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/wikis/{activityId}/pages/{pageId}/lock:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: pageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags:
+        - Wikis
+      operationId: setWikiPageLock
+      summary: Lock or unlock a wiki page
+      description: Requires `activity:manage` on the activity.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetWikiPageLockRequest"
+      responses:
+        "200":
+          description: Wiki page lock state updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WikiPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/wikis/{activityId}/pages/{pageId}/versions:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: pageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Wikis
+      operationId: listWikiPageVersions
+      summary: List versions of a wiki page
+      description: Returns all recorded versions newest first.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Version history list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WikiPageVersionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: pageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: versionNumber
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags:
+        - Wikis
+      operationId: getWikiPageVersion
+      summary: Get a specific version of a wiki page
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Version detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WikiPageVersionDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}/revert:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: pageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: versionNumber
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      tags:
+        - Wikis
+      operationId: revertWikiPageVersion
+      summary: Revert a wiki page to an older version
+      description: >-
+        Creates a new version (`current_version_number + 1`) copying the target
+        version's content without deleting history. Allowed for
+        `activity:manage`, or actively enrolled participants when neither the
+        wiki nor the page is locked.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevertWikiPageRequest"
+      responses:
+        "200":
+          description: Page reverted via a new version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WikiPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/portal/announcements:
     get:
       tags:
@@ -12804,6 +13702,8 @@ components:
         - attendance
         - feedback
         - glossary
+        - sticky_notes
+        - wiki
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
@@ -12817,6 +13717,8 @@ components:
         - ActivityKindAttendance
         - ActivityKindFeedback
         - ActivityKindGlossary
+        - ActivityKindStickyNotes
+        - ActivityKindWiki
 
     ForumType:
       type: string
@@ -14032,6 +14934,635 @@ components:
             type: string
             minLength: 1
             maxLength: 100
+
+    StickyNoteColumnTone:
+      type: string
+      enum:
+        - neutral
+        - accent
+        - info
+        - success
+        - warning
+      x-enum-varnames:
+        - StickyNoteColumnToneNeutral
+        - StickyNoteColumnToneAccent
+        - StickyNoteColumnToneInfo
+        - StickyNoteColumnToneSuccess
+        - StickyNoteColumnToneWarning
+
+    StickyNoteAuthor:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - full_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        avatar_url:
+          type: string
+
+    StickyNote:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - column_id
+        - body
+        - position
+        - vote_count
+        - my_voted
+        - is_mine
+        - can_edit
+        - can_delete
+        - can_move
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        column_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        position:
+          type: integer
+        author:
+          description: Omitted when anonymous_authors hides another author from participants, or when the account is gone.
+          allOf:
+            - $ref: "#/components/schemas/StickyNoteAuthor"
+        vote_count:
+          type: integer
+        my_voted:
+          type: boolean
+        is_mine:
+          type: boolean
+        can_edit:
+          type: boolean
+        can_delete:
+          type: boolean
+        can_move:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    StickyNoteColumn:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - title
+        - position
+        - tone
+        - notes
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        position:
+          type: integer
+        tone:
+          $ref: "#/components/schemas/StickyNoteColumnTone"
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/StickyNote"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    StickyNoteColumnList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/StickyNoteColumn"
+
+    StickyNotesBoard:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - allow_votes
+        - anonymous_authors
+        - locked
+        - my_note_count
+        - can_add_note
+        - can_vote
+        - can_manage
+        - columns
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        allow_votes:
+          type: boolean
+        anonymous_authors:
+          type: boolean
+        max_notes_per_user:
+          type: integer
+          nullable: true
+        locked:
+          type: boolean
+        my_note_count:
+          type: integer
+        can_add_note:
+          type: boolean
+        can_vote:
+          type: boolean
+        can_manage:
+          type: boolean
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/StickyNoteColumn"
+
+    CreateStickyNotesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+        allow_votes:
+          type: boolean
+          default: true
+        anonymous_authors:
+          type: boolean
+          default: false
+        max_notes_per_user:
+          type: integer
+          minimum: 1
+          maximum: 200
+          nullable: true
+        locked:
+          type: boolean
+          default: false
+
+    UpdateStickyNotesRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged. `max_notes_per_user` is cleared with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+        allow_votes:
+          type: boolean
+        anonymous_authors:
+          type: boolean
+        max_notes_per_user:
+          type: integer
+          minimum: 1
+          maximum: 200
+          nullable: true
+        locked:
+          type: boolean
+
+    CreateStickyNoteColumnRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        tone:
+          $ref: "#/components/schemas/StickyNoteColumnTone"
+
+    UpdateStickyNoteColumnRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        tone:
+          $ref: "#/components/schemas/StickyNoteColumnTone"
+
+    ReorderStickyNoteColumnsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - column_ids
+      properties:
+        column_ids:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
+
+    CreateStickyNoteRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - column_id
+        - body
+      properties:
+        column_id:
+          type: string
+          format: uuid
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+
+    UpdateStickyNoteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        column_id:
+          type: string
+          format: uuid
+
+    StickyNoteVoteResult:
+      type: object
+      additionalProperties: false
+      required:
+        - note_id
+        - voted
+        - vote_count
+      properties:
+        note_id:
+          type: string
+          format: uuid
+        voted:
+          type: boolean
+        vote_count:
+          type: integer
+
+    WikiAuthor:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - full_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        avatar_url:
+          type: string
+
+    WikiPageSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - slug
+        - title
+        - is_home
+        - current_version_number
+        - locked
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        is_home:
+          type: boolean
+        current_version_number:
+          type: integer
+        locked:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Wiki:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - first_page_title
+        - locked
+        - page_count
+        - home_page_id
+        - can_create_page
+        - can_manage
+        - pages
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        first_page_title:
+          type: string
+        locked:
+          type: boolean
+        page_count:
+          type: integer
+        home_page_id:
+          type: string
+          format: uuid
+        can_create_page:
+          type: boolean
+        can_manage:
+          type: boolean
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/WikiPageSummary"
+
+    CreateWikiRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+        first_page_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          default: Home
+        locked:
+          type: boolean
+          default: false
+
+    UpdateWikiRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+        first_page_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        locked:
+          type: boolean
+
+    WikiPage:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - slug
+        - title
+        - is_home
+        - current_version_number
+        - locked
+        - content_html
+        - edit_summary
+        - can_edit
+        - can_lock
+        - can_delete
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        is_home:
+          type: boolean
+        current_version_number:
+          type: integer
+        locked:
+          type: boolean
+        content_html:
+          type: string
+          description: Sanitized rich text of the current version.
+        edit_summary:
+          type: string
+        author:
+          description: Author of the latest version; absent when the account no longer exists.
+          allOf:
+            - $ref: "#/components/schemas/WikiAuthor"
+        can_edit:
+          type: boolean
+        can_lock:
+          type: boolean
+        can_delete:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateWikiPageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - content_html
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        slug:
+          type: string
+          maxLength: 120
+        content_html:
+          type: string
+          maxLength: 200000
+        edit_summary:
+          type: string
+          maxLength: 300
+
+    UpdateWikiPageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - content_html
+        - expected_version
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content_html:
+          type: string
+          maxLength: 200000
+        edit_summary:
+          type: string
+          maxLength: 300
+        expected_version:
+          type: integer
+          minimum: 1
+
+    SetWikiPageLockRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - locked
+      properties:
+        locked:
+          type: boolean
+
+    WikiPageVersionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - page_id
+        - version_number
+        - edit_summary
+        - content_length
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        page_id:
+          type: string
+          format: uuid
+        version_number:
+          type: integer
+        edit_summary:
+          type: string
+        content_length:
+          type: integer
+        author:
+          allOf:
+            - $ref: "#/components/schemas/WikiAuthor"
+        created_at:
+          type: string
+          format: date-time
+
+    WikiPageVersionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WikiPageVersionSummary"
+
+    WikiPageVersionDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - page_id
+        - version_number
+        - content_html
+        - edit_summary
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        page_id:
+          type: string
+          format: uuid
+        version_number:
+          type: integer
+        content_html:
+          type: string
+        edit_summary:
+          type: string
+        author:
+          allOf:
+            - $ref: "#/components/schemas/WikiAuthor"
+        created_at:
+          type: string
+          format: date-time
+
+    RevertWikiPageRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        edit_summary:
+          type: string
+          maxLength: 300
 
     AttendanceStatus:
       type: string

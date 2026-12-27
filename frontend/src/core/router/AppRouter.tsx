@@ -176,6 +176,11 @@ const GlossaryEntryFormPage = lazy(async () => {
   return { default: module.GlossaryEntryFormPage }
 })
 
+const WikiPageFormPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/WikiPageFormPage.tsx')
+  return { default: module.WikiPageFormPage }
+})
+
 const SubmissionGradePage = lazy(async () => {
   const module = await import('../../features/activities/pages/SubmissionGradePage.tsx')
   return { default: module.SubmissionGradePage }
@@ -747,6 +752,22 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <GlossaryEntryFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/wiki/pages/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <WikiPageFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/wiki/pages/:pageId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <WikiPageFormPage />
               </Suspense>
             }
           />

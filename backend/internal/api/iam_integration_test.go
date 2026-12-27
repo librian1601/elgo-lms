@@ -48,9 +48,11 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
@@ -225,6 +227,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	choiceRepo := choice.NewRepository(pool, NewChoiceActivityWriter(activityRepo))
 	feedbackRepo := feedback.NewRepository(pool, NewFeedbackActivityWriter(activityRepo))
 	glossaryRepo := glossary.NewRepository(pool, NewGlossaryActivityWriter(activityRepo))
+	stickyNotesRepo := stickynotes.NewRepository(pool, NewStickyNotesActivityWriter(activityRepo))
+	wikiRepo := wiki.NewRepository(pool, NewWikiActivityWriter(activityRepo))
 	attendanceRepo := attendance.NewRepository(pool, NewAttendanceActivityWriter(activityRepo))
 	courseRepo := course.NewRepository(pool, repo, activityRepo)
 	activityRepo.SetSectionGuard(courseRepo)
@@ -314,6 +318,22 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Activities: NewGlossaryActivities(activityService),
 		Enrolments: NewEnrolments(courseRepo),
 		Directory:  NewGlossaryDirectory(service),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	stickyNotesService := stickynotes.NewService(stickynotes.Dependencies{
+		Store:      stickyNotesRepo,
+		Activities: NewStickyNotesActivities(activityService),
+		Enrolments: NewEnrolments(courseRepo),
+		Directory:  NewStickyNotesDirectory(service),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	wikiService := wiki.NewService(wiki.Dependencies{
+		Store:      wikiRepo,
+		Activities: NewWikiActivities(activityService),
+		Enrolments: NewEnrolments(courseRepo),
+		Directory:  NewWikiDirectory(service),
 		Publisher:  bus,
 		Logger:     logger,
 	})
@@ -523,6 +543,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		attendance.NewHandler(attendanceService),
 		feedback.NewHandler(feedbackService),
 		glossary.NewHandler(glossaryService),
+		stickynotes.NewHandler(stickyNotesService),
+		wiki.NewHandler(wikiService),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),

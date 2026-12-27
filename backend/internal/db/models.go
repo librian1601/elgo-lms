@@ -800,6 +800,46 @@ type SmtpSetting struct {
 	UpdatedAt         time.Time `json:"updated_at"`
 }
 
+type StickyNote struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+	ColumnID   uuid.UUID `json:"column_id"`
+	AuthorID   uuid.UUID `json:"author_id"`
+	Body       string    `json:"body"`
+	Position   int32     `json:"position"`
+	Metadata   []byte    `json:"metadata"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type StickyNoteColumn struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+	Title      string    `json:"title"`
+	Position   int32     `json:"position"`
+	Tone       string    `json:"tone"`
+	Metadata   []byte    `json:"metadata"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type StickyNoteVote struct {
+	NoteID    uuid.UUID `json:"note_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type StickyNotesSetting struct {
+	ActivityID       uuid.UUID `json:"activity_id"`
+	AllowVotes       bool      `json:"allow_votes"`
+	AnonymousAuthors bool      `json:"anonymous_authors"`
+	MaxNotesPerUser  *int32    `json:"max_notes_per_user"`
+	Locked           bool      `json:"locked"`
+	Metadata         []byte    `json:"metadata"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
 type TrashSetting struct {
 	ID                 bool       `json:"id"`
 	TrashRetentionDays int32      `json:"trash_retention_days"`
@@ -879,4 +919,38 @@ type UserStarredActivityModule struct {
 	UserID     uuid.UUID `json:"user_id"`
 	ModuleType string    `json:"module_type"`
 	CreatedAt  time.Time `json:"created_at"`
+}
+
+type WikiPage struct {
+	ID                   uuid.UUID `json:"id"`
+	ActivityID           uuid.UUID `json:"activity_id"`
+	Slug                 string    `json:"slug"`
+	Title                string    `json:"title"`
+	IsHome               bool      `json:"is_home"`
+	CurrentVersionNumber int32     `json:"current_version_number"`
+	Locked               bool      `json:"locked"`
+	CreatedBy            uuid.UUID `json:"created_by"`
+	Metadata             []byte    `json:"metadata"`
+	CreatedAt            time.Time `json:"created_at"`
+	UpdatedAt            time.Time `json:"updated_at"`
+}
+
+type WikiPageVersion struct {
+	ID            uuid.UUID `json:"id"`
+	PageID        uuid.UUID `json:"page_id"`
+	VersionNumber int32     `json:"version_number"`
+	ContentHtml   string    `json:"content_html"`
+	EditSummary   string    `json:"edit_summary"`
+	AuthorID      uuid.UUID `json:"author_id"`
+	Metadata      []byte    `json:"metadata"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
+type WikiSetting struct {
+	ActivityID     uuid.UUID `json:"activity_id"`
+	FirstPageTitle string    `json:"first_page_title"`
+	Locked         bool      `json:"locked"`
+	Metadata       []byte    `json:"metadata"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }

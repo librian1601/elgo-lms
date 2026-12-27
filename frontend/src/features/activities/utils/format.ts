@@ -57,6 +57,10 @@ export function activityKindLabel(
         return 'Feedback'
       case 'glossary':
         return 'Glossary'
+      case 'sticky_notes':
+        return 'Sticky Notes'
+      case 'wiki':
+        return 'Wiki'
     }
   }
   switch (activity.kind) {
@@ -84,6 +88,10 @@ export function activityKindLabel(
       return 'Umpan balik'
     case 'glossary':
       return 'Glosarium'
+    case 'sticky_notes':
+      return 'Papan catatan'
+    case 'wiki':
+      return 'Wiki'
   }
 }
 
@@ -192,6 +200,25 @@ export function editGlossaryEntryRoute(
   entryId: string,
 ): string {
   return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/entries/${encodeURIComponent(entryId)}/edit`
+}
+
+export function wikiPageRoute(
+  wiki: Pick<Activity, 'course_id' | 'id'>,
+  pageId: string,
+): string {
+  return `${activityRoute(wiki)}?page=${encodeURIComponent(pageId)}`
+}
+
+export function newWikiPageRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/wiki/pages/new`
+}
+
+export function editWikiPageRoute(
+  courseId: string,
+  activityId: string,
+  pageId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/wiki/pages/${encodeURIComponent(pageId)}/edit`
 }
 
 const NUMBER_FORMATTERS = new Map<string, Intl.NumberFormat>()

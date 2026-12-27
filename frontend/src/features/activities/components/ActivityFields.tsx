@@ -29,6 +29,8 @@ import { ChoiceFields } from './ChoiceFields.tsx'
 import { FeedbackFields } from './FeedbackFields.tsx'
 import { GlossaryFields } from './GlossaryFields.tsx'
 import { MultiFileDropzone } from './MultiFileDropzone.tsx'
+import { StickyNotesFields } from './StickyNotesFields.tsx'
+import { WikiFields } from './WikiFields.tsx'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -215,6 +217,14 @@ export function ActivityFields({
       )}
 
       {draft.type === 'glossary' && <GlossaryFields draft={draft} onChange={onChange} />}
+
+      {draft.type === 'sticky_notes' && (
+        <StickyNotesFields draft={draft} onChange={onChange} errors={errors} editing={editing} />
+      )}
+
+      {draft.type === 'wiki' && (
+        <WikiFields draft={draft} onChange={onChange} errors={errors} />
+      )}
 
       <Checkbox
         label={t('activity.field.visible')}

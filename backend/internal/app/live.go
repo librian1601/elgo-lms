@@ -31,9 +31,11 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
@@ -224,6 +226,8 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	choiceRepository := choice.NewRepository(pool, api.NewChoiceActivityWriter(activityRepository))
 	feedbackRepository := feedback.NewRepository(pool, api.NewFeedbackActivityWriter(activityRepository))
 	glossaryRepository := glossary.NewRepository(pool, api.NewGlossaryActivityWriter(activityRepository))
+	stickyNotesRepository := stickynotes.NewRepository(pool, api.NewStickyNotesActivityWriter(activityRepository))
+	wikiRepository := wiki.NewRepository(pool, api.NewWikiActivityWriter(activityRepository))
 	attendanceRepository := attendance.NewRepository(pool, api.NewAttendanceActivityWriter(activityRepository))
 	courseRepository := course.NewRepository(pool, iamRepository, activityRepository)
 	// Adding an activity asks the course module whether its section is live.
@@ -316,6 +320,22 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Activities: api.NewGlossaryActivities(activityService),
 		Enrolments: api.NewEnrolments(courseRepository),
 		Directory:  api.NewGlossaryDirectory(iamService),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	stickyNotesService := stickynotes.NewService(stickynotes.Dependencies{
+		Store:      stickyNotesRepository,
+		Activities: api.NewStickyNotesActivities(activityService),
+		Enrolments: api.NewEnrolments(courseRepository),
+		Directory:  api.NewStickyNotesDirectory(iamService),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	wikiService := wiki.NewService(wiki.Dependencies{
+		Store:      wikiRepository,
+		Activities: api.NewWikiActivities(activityService),
+		Enrolments: api.NewEnrolments(courseRepository),
+		Directory:  api.NewWikiDirectory(iamService),
 		Publisher:  bus,
 		Logger:     logger,
 	})
@@ -541,6 +561,8 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		attendance.NewHandler(attendanceService),
 		feedback.NewHandler(feedbackService),
 		glossary.NewHandler(glossaryService),
+		stickynotes.NewHandler(stickyNotesService),
+		wiki.NewHandler(wikiService),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),

@@ -25,9 +25,11 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
@@ -145,24 +147,26 @@ var routeAccess = map[string]iam.Access{
 
 // The aliases give the embedded handlers distinct field names.
 type (
-	systemHandler     = system.Handler
-	iamHandler        = iam.Handler
-	cohortHandler     = cohort.Handler
-	courseHandler     = course.Handler
-	activityHandler   = activity.Handler
-	assignmentHandler = assignment.Handler
-	quizHandler       = quiz.Handler
-	gradebookHandler  = gradebook.Handler
-	themeHandler      = theme.Handler
-	siteHandler       = site.Handler
-	forumHandler      = forum.Handler
-	choiceHandler     = choice.Handler
-	attendanceHandler = attendance.Handler
-	feedbackHandler   = feedback.Handler
-	glossaryHandler   = glossary.Handler
-	completionHandler = completion.Handler
-	workerHandler     = worker.Handler
-	trashHandler      = trash.Handler
+	systemHandler      = system.Handler
+	iamHandler         = iam.Handler
+	cohortHandler      = cohort.Handler
+	courseHandler      = course.Handler
+	activityHandler    = activity.Handler
+	assignmentHandler  = assignment.Handler
+	quizHandler        = quiz.Handler
+	gradebookHandler   = gradebook.Handler
+	themeHandler       = theme.Handler
+	siteHandler        = site.Handler
+	forumHandler       = forum.Handler
+	choiceHandler      = choice.Handler
+	attendanceHandler  = attendance.Handler
+	feedbackHandler    = feedback.Handler
+	glossaryHandler    = glossary.Handler
+	stickyNotesHandler = stickynotes.Handler
+	wikiHandler        = wiki.Handler
+	completionHandler  = completion.Handler
+	workerHandler      = worker.Handler
+	trashHandler       = trash.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -182,6 +186,8 @@ type Server struct {
 	*attendanceHandler
 	*feedbackHandler
 	*glossaryHandler
+	*stickyNotesHandler
+	*wikiHandler
 	*completionHandler
 	*workerHandler
 	*trashHandler
@@ -197,16 +203,18 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
 	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
 	attendanceModule *attendance.Handler, feedbackModule *feedback.Handler,
-	glossaryModule *glossary.Handler, completionModule *completion.Handler,
-	workerModule *worker.Handler, trashModule *trash.Handler, downloads storage.SelfServed) *Server {
+	glossaryModule *glossary.Handler, stickyNotesModule *stickynotes.Handler, wikiModule *wiki.Handler,
+	completionModule *completion.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
+	downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
 		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
 		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
 		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
 		attendanceHandler: attendanceModule, feedbackHandler: feedbackModule,
-		glossaryHandler: glossaryModule, completionHandler: completionModule,
-		workerHandler: workerModule, trashHandler: trashModule, downloadHandler: downloadHandler{files: downloads},
+		glossaryHandler: glossaryModule, stickyNotesHandler: stickyNotesModule, wikiHandler: wikiModule,
+		completionHandler: completionModule, workerHandler: workerModule, trashHandler: trashModule,
+		downloadHandler: downloadHandler{files: downloads},
 	}
 }
 

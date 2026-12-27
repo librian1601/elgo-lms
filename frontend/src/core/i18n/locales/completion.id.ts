@@ -47,7 +47,8 @@ export const completionIdMessages = {
     'Sistem menandai selesai otomatis setelah peserta memenuhi syarat yang dipilih.',
   'completion.form.conditionsLegend': 'Kondisi penyelesaian otomatis',
   'completion.form.requireView': 'Peserta harus membuka / melihat aktivitas ini',
-  'completion.form.requireSubmit': 'Peserta harus mengumpulkan tugas, kuis, pilihan, kiriman forum, umpan balik, atau entri glosarium',
+  'completion.form.requireSubmit':
+    'Peserta harus mengumpulkan tugas, kuis, pilihan, kiriman forum, umpan balik, entri glosarium, catatan, atau suntingan wiki',
   'completion.form.requireGrade': 'Peserta harus menerima nilai',
   'completion.form.minGradeLabel': 'Nilai minimal (%) (opsional)',
   'completion.form.minGradeHint': 'Kosongkan bila nilai berapa pun dianggap memenuhi syarat (0–100).',

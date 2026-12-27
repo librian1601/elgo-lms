@@ -34,6 +34,10 @@ const (
 	attendanceSelfMarkRoute = "POST /api/v1/attendance/sessions/{sessionId}/self-mark"
 	feedbackSubmitRoute     = "POST /api/v1/feedback/{activityId}/submissions"
 	glossaryEntryRoute      = "POST /api/v1/glossaries/{activityId}/entries"
+	stickyNoteCreateRoute   = "POST /api/v1/sticky-notes/{activityId}/notes"
+	stickyNoteVoteRoute     = "POST /api/v1/sticky-notes/{activityId}/notes/{noteId}/vote"
+	wikiPageCreateRoute     = "POST /api/v1/wikis/{activityId}/pages"
+	wikiPageUpdateRoute     = "PUT /api/v1/wikis/{activityId}/pages/{pageId}"
 	registerRoute           = "POST /api/v1/auth/register"
 	resendVerificationRoute = "POST /api/v1/auth/resend-verification"
 	oauthStartRoute         = "GET /api/v1/auth/oauth/google/start"
@@ -63,6 +67,9 @@ type RateLimits struct {
 	AttendanceSelfMark ratelimit.Rule
 	FeedbackSubmit     ratelimit.Rule
 	GlossaryWrite      ratelimit.Rule
+	StickyNoteWrite    ratelimit.Rule
+	StickyNoteVote     ratelimit.Rule
+	WikiWrite          ratelimit.Rule
 	Register           ratelimit.Rule
 	// Resend counts per client address, ResendTo per recipient.
 	Resend   ratelimit.Rule
@@ -101,6 +108,9 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		AttendanceSelfMark: ratelimit.PerMinute("attendance_self_mark", enrolmentsPerMinute),
 		FeedbackSubmit:     ratelimit.PerMinute("feedback_submit", enrolmentsPerMinute),
 		GlossaryWrite:      ratelimit.PerMinute("glossary_write", enrolmentsPerMinute*2),
+		StickyNoteWrite:    ratelimit.PerMinute("sticky_note_write", enrolmentsPerMinute*2),
+		StickyNoteVote:     ratelimit.PerMinute("sticky_note_vote", enrolmentsPerMinute*4),
+		WikiWrite:          ratelimit.PerMinute("wiki_write", enrolmentsPerMinute*2),
 		Register:           ratelimit.PerMinute("register", loginsPerMinute),
 		Resend:             ratelimit.PerMinute("resend_verification", (loginsPerMinute+1)/2),
 		ResendTo:           resendTo,
@@ -220,6 +230,24 @@ func (l RateLimits) check(r *http.Request) error {
 			return nil
 		}
 		return l.Limiter.Allow(r.Context(), l.GlossaryWrite, userID.String())
+	case stickyNoteCreateRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.StickyNoteWrite, userID.String())
+	case stickyNoteVoteRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.StickyNoteVote, userID.String())
+	case wikiPageCreateRoute, wikiPageUpdateRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.WikiWrite, userID.String())
 	default:
 		return nil
 	}

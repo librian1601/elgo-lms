@@ -3889,6 +3889,391 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/sticky-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a sticky notes board
+         * @description Requires `activity:manage` on the course. Appends an empty activity of kind `sticky_notes` to the section.
+         */
+        post: operations["createStickyNotes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sticky-notes/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a sticky notes board
+         * @description Returns the board settings, ordered columns and their notes with vote counts. When `anonymous_authors` is enabled, other participants' author identities are omitted for non-managing viewers while `is_mine` stays accurate.
+         */
+        get: operations["getStickyNotes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a sticky notes board
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged. `max_notes_per_user` is cleared with null.
+         */
+        patch: operations["updateStickyNotes"];
+        trace?: never;
+    };
+    "/api/v1/sticky-notes/{activityId}/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a column to a sticky notes board
+         * @description Requires `activity:manage` on the activity. Appends a column to the board (up to 20 columns).
+         */
+        post: operations["createStickyNoteColumn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sticky-notes/{activityId}/columns/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder columns of a sticky notes board
+         * @description Requires `activity:manage` on the activity. `column_ids` must list every column of the board exactly once.
+         */
+        put: operations["reorderStickyNoteColumns"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sticky-notes/{activityId}/columns/{columnId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                columnId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a sticky notes column
+         * @description Requires `activity:manage` on the activity. Deletes the column together with every note inside it.
+         */
+        delete: operations["deleteStickyNoteColumn"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a sticky notes column
+         * @description Requires `activity:manage` on the activity. Updates column title and/or semantic tone.
+         */
+        patch: operations["updateStickyNoteColumn"];
+        trace?: never;
+    };
+    "/api/v1/sticky-notes/{activityId}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a note to a column
+         * @description For `activity:manage`, and for actively enrolled participants while the board is unlocked and below `max_notes_per_user`. Rate-limited per user.
+         */
+        post: operations["createStickyNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sticky-notes/{activityId}/notes/{noteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                noteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a sticky note
+         * @description Participants may delete their own notes while the board is unlocked; `activity:manage` may delete any note.
+         */
+        delete: operations["deleteStickyNote"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit or move a sticky note
+         * @description Updates a note's text and/or moves it to another column of the same board. Participants may update or move their own notes while the board is unlocked; `activity:manage` may update or move any note.
+         */
+        patch: operations["updateStickyNote"];
+        trace?: never;
+    };
+    "/api/v1/sticky-notes/{activityId}/notes/{noteId}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                noteId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Toggle vote on a sticky note
+         * @description Adds or removes the caller's vote on the note when `allow_votes` is enabled and the board is unlocked (managers may vote while unlocked too when `allow_votes` is enabled). Rate-limited per user.
+         */
+        post: operations["toggleStickyNoteVote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/wikis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a wiki
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `wiki` and creates its initial home page.
+         */
+        post: operations["createWiki"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wikis/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a wiki and its page list
+         * @description For participants and staff of the course. Ensures the initial home page exists and lists all pages with the home page first.
+         */
+        get: operations["getWiki"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update wiki settings
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged.
+         */
+        patch: operations["updateWiki"];
+        trace?: never;
+    };
+    "/api/v1/wikis/{activityId}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a wiki page
+         * @description For `activity:manage`, and for actively enrolled participants while the wiki is unlocked. Sanitizes HTML and stores version 1.
+         */
+        post: operations["createWikiPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wikis/{activityId}/pages/{pageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a wiki page
+         * @description Returns the latest version of the wiki page.
+         */
+        get: operations["getWikiPage"];
+        /**
+         * Edit a wiki page
+         * @description Creates a new version (`current_version_number + 1`) after checking `expected_version` for optimistic concurrency (409 `wiki_version_conflict` if stale) and sanitizing HTML.
+         */
+        put: operations["updateWikiPage"];
+        post?: never;
+        /**
+         * Delete a non-home wiki page
+         * @description Requires `activity:manage` on the activity. Refuses deletion of the wiki's home page (409 `wiki_home_page_protected`).
+         */
+        delete: operations["deleteWikiPage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wikis/{activityId}/pages/{pageId}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Lock or unlock a wiki page
+         * @description Requires `activity:manage` on the activity.
+         */
+        patch: operations["setWikiPageLock"];
+        trace?: never;
+    };
+    "/api/v1/wikis/{activityId}/pages/{pageId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List versions of a wiki page
+         * @description Returns all recorded versions newest first.
+         */
+        get: operations["listWikiPageVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+                versionNumber: number;
+            };
+            cookie?: never;
+        };
+        /** Get a specific version of a wiki page */
+        get: operations["getWikiPageVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+                versionNumber: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revert a wiki page to an older version
+         * @description Creates a new version (`current_version_number + 1`) copying the target version's content without deleting history. Allowed for `activity:manage`, or actively enrolled participants when neither the wiki nor the page is locked.
+         */
+        post: operations["revertWikiPageVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/announcements": {
         parameters: {
             query?: never;
@@ -5390,7 +5775,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki";
         /**
          * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
          * @enum {string}
@@ -5852,6 +6237,234 @@ export interface components {
             definition_html: string;
             /** @description Other names of the concept. Repeated ones are stored once. */
             aliases?: string[];
+        };
+        /** @enum {string} */
+        StickyNoteColumnTone: "neutral" | "accent" | "info" | "success" | "warning";
+        StickyNoteAuthor: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            avatar_url?: string;
+        };
+        StickyNote: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            /** Format: uuid */
+            column_id: string;
+            body: string;
+            position: number;
+            /** @description Omitted when anonymous_authors hides another author from participants, or when the account is gone. */
+            author?: components["schemas"]["StickyNoteAuthor"];
+            vote_count: number;
+            my_voted: boolean;
+            is_mine: boolean;
+            can_edit: boolean;
+            can_delete: boolean;
+            can_move: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        StickyNoteColumn: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            title: string;
+            position: number;
+            tone: components["schemas"]["StickyNoteColumnTone"];
+            notes: components["schemas"]["StickyNote"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        StickyNoteColumnList: {
+            items: components["schemas"]["StickyNoteColumn"][];
+        };
+        StickyNotesBoard: {
+            activity: components["schemas"]["Activity"];
+            allow_votes: boolean;
+            anonymous_authors: boolean;
+            max_notes_per_user?: number | null;
+            locked: boolean;
+            my_note_count: number;
+            can_add_note: boolean;
+            can_vote: boolean;
+            can_manage: boolean;
+            columns: components["schemas"]["StickyNoteColumn"][];
+        };
+        CreateStickyNotesRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /** @default true */
+            allow_votes: boolean;
+            /** @default false */
+            anonymous_authors: boolean;
+            max_notes_per_user?: number | null;
+            /** @default false */
+            locked: boolean;
+        };
+        /** @description Omitted fields are left unchanged. `max_notes_per_user` is cleared with null. */
+        UpdateStickyNotesRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            allow_votes?: boolean;
+            anonymous_authors?: boolean;
+            max_notes_per_user?: number | null;
+            locked?: boolean;
+        };
+        CreateStickyNoteColumnRequest: {
+            title: string;
+            tone?: components["schemas"]["StickyNoteColumnTone"];
+        };
+        UpdateStickyNoteColumnRequest: {
+            title?: string;
+            tone?: components["schemas"]["StickyNoteColumnTone"];
+        };
+        ReorderStickyNoteColumnsRequest: {
+            column_ids: string[];
+        };
+        CreateStickyNoteRequest: {
+            /** Format: uuid */
+            column_id: string;
+            body: string;
+        };
+        UpdateStickyNoteRequest: {
+            body?: string;
+            /** Format: uuid */
+            column_id?: string;
+        };
+        StickyNoteVoteResult: {
+            /** Format: uuid */
+            note_id: string;
+            voted: boolean;
+            vote_count: number;
+        };
+        WikiAuthor: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            avatar_url?: string;
+        };
+        WikiPageSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            slug: string;
+            title: string;
+            is_home: boolean;
+            current_version_number: number;
+            locked: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        Wiki: {
+            activity: components["schemas"]["Activity"];
+            first_page_title: string;
+            locked: boolean;
+            page_count: number;
+            /** Format: uuid */
+            home_page_id: string;
+            can_create_page: boolean;
+            can_manage: boolean;
+            pages: components["schemas"]["WikiPageSummary"][];
+        };
+        CreateWikiRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /** @default Home */
+            first_page_title: string;
+            /** @default false */
+            locked: boolean;
+        };
+        /** @description Omitted fields are left unchanged. */
+        UpdateWikiRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            first_page_title?: string;
+            locked?: boolean;
+        };
+        WikiPage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            slug: string;
+            title: string;
+            is_home: boolean;
+            current_version_number: number;
+            locked: boolean;
+            /** @description Sanitized rich text of the current version. */
+            content_html: string;
+            edit_summary: string;
+            /** @description Author of the latest version; absent when the account no longer exists. */
+            author?: components["schemas"]["WikiAuthor"];
+            can_edit: boolean;
+            can_lock: boolean;
+            can_delete: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CreateWikiPageRequest: {
+            title: string;
+            slug?: string;
+            content_html: string;
+            edit_summary?: string;
+        };
+        UpdateWikiPageRequest: {
+            title: string;
+            content_html: string;
+            edit_summary?: string;
+            expected_version: number;
+        };
+        SetWikiPageLockRequest: {
+            locked: boolean;
+        };
+        WikiPageVersionSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            page_id: string;
+            version_number: number;
+            edit_summary: string;
+            content_length: number;
+            author?: components["schemas"]["WikiAuthor"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        WikiPageVersionList: {
+            items: components["schemas"]["WikiPageVersionSummary"][];
+        };
+        WikiPageVersionDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            page_id: string;
+            version_number: number;
+            content_html: string;
+            edit_summary: string;
+            author?: components["schemas"]["WikiAuthor"];
+            /** Format: date-time */
+            created_at: string;
+        };
+        RevertWikiPageRequest: {
+            expected_version?: number;
+            edit_summary?: string;
         };
         /** @enum {string} */
         AttendanceStatus: "present" | "late" | "excused" | "absent";
@@ -15128,6 +15741,672 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createStickyNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStickyNotesRequest"];
+            };
+        };
+        responses: {
+            /** @description Sticky notes board created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StickyNotesBoard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getStickyNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sticky notes board */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StickyNotesBoard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateStickyNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStickyNotesRequest"];
+            };
+        };
+        responses: {
+            /** @description Sticky notes board updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StickyNotesBoard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createStickyNoteColumn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStickyNoteColumnRequest"];
+            };
+        };
+        responses: {
+            /** @description Column created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StickyNoteColumn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderStickyNoteColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderStickyNoteColumnsRequest"];
+            };
+        };
+        responses: {
+            /** @description Columns in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StickyNoteColumnList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteStickyNoteColumn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                columnId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Column deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateStickyNoteColumn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                columnId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStickyNoteColumnRequest"];
+            };
+        };
+        responses: {
+            /** @description Column updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StickyNoteColumn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createStickyNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStickyNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Note created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StickyNote"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteStickyNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                noteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Note deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateStickyNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                noteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateStickyNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Note updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StickyNote"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    toggleStickyNoteVote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                noteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated vote state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StickyNoteVoteResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createWiki: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWikiRequest"];
+            };
+        };
+        responses: {
+            /** @description Wiki created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wiki"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getWiki: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Wiki detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wiki"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateWiki: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWikiRequest"];
+            };
+        };
+        responses: {
+            /** @description Wiki updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wiki"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWikiPageRequest"];
+            };
+        };
+        responses: {
+            /** @description Wiki page created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Wiki page detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWikiPageRequest"];
+            };
+        };
+        responses: {
+            /** @description Wiki page updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteWikiPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Wiki page deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setWikiPageLock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWikiPageLockRequest"];
+            };
+        };
+        responses: {
+            /** @description Wiki page lock state updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listWikiPageVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Version history list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPageVersionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getWikiPageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+                versionNumber: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Version detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPageVersionDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revertWikiPageVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+                versionNumber: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RevertWikiPageRequest"];
+            };
+        };
+        responses: {
+            /** @description Page reverted via a new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WikiPage"];
+                };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];

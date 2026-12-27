@@ -18,6 +18,7 @@ type Querier interface {
 	AddCourseTag(ctx context.Context, arg AddCourseTagParams) error
 	// Affects no row when the participant has responded before.
 	AddFeedbackRespondent(ctx context.Context, arg AddFeedbackRespondentParams) (int64, error)
+	AddStickyNoteVote(ctx context.Context, arg AddStickyNoteVoteParams) (int64, error)
 	AddUserInterest(ctx context.Context, arg AddUserInterestParams) error
 	// Writes what the grader decided, for many answers of one attempt at once. A
 	// NULL in is_correct (an unanswered essay) is passed as the text 'null'.
@@ -47,6 +48,8 @@ type Querier interface {
 	CloseBookChapterGap(ctx context.Context, arg CloseBookChapterGapParams) error
 	CloseFolderFileGap(ctx context.Context, arg CloseFolderFileGapParams) error
 	CloseSectionGap(ctx context.Context, arg CloseSectionGapParams) error
+	CloseStickyNoteColumnGap(ctx context.Context, arg CloseStickyNoteColumnGapParams) error
+	CloseStickyNoteGap(ctx context.Context, arg CloseStickyNoteGapParams) error
 	CountActiveCoursesInCategory(ctx context.Context, categoryID uuid.UUID) (int64, error)
 	CountActiveSubcategories(ctx context.Context, categoryID uuid.UUID) (int64, error)
 	CountActiveUserSummaries(ctx context.Context, arg CountActiveUserSummariesParams) (int64, error)
@@ -80,11 +83,15 @@ type Querier interface {
 	CountQuestionCategorySubcategories(ctx context.Context, arg CountQuestionCategorySubcategoriesParams) (int64, error)
 	CountQuestions(ctx context.Context, arg CountQuestionsParams) (int64, error)
 	CountQuizAttempts(ctx context.Context, arg CountQuizAttemptsParams) (int64, error)
+	CountStickyNoteColumns(ctx context.Context, activityID uuid.UUID) (int64, error)
+	CountStickyNoteVotes(ctx context.Context, noteID uuid.UUID) (int32, error)
 	CountSubmissions(ctx context.Context, arg CountSubmissionsParams) (int64, error)
 	// The real attempts of a user: previews never use one up.
 	CountUserAttempts(ctx context.Context, arg CountUserAttemptsParams) (int32, error)
+	CountUserStickyNotes(ctx context.Context, arg CountUserStickyNotesParams) (int64, error)
 	CountUserSummariesInSet(ctx context.Context, arg CountUserSummariesInSetParams) (int64, error)
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
+	CountWikiPages(ctx context.Context, activityID uuid.UUID) (int64, error)
 	// Whether a live course other than id already holds the code or the ID number.
 	CourseIdentityTaken(ctx context.Context, arg CourseIdentityTakenParams) (CourseIdentityTakenRow, error)
 	// Appends. The caller holds LockSectionActivities, so positions cannot collide.
@@ -168,9 +175,17 @@ type Querier interface {
 	// Returns no row when the source already has an item: concurrent events of one
 	// activity create it once.
 	CreateSourceGradeItem(ctx context.Context, arg CreateSourceGradeItemParams) (CreateSourceGradeItemRow, error)
+	// Appends a note inside column_id. The caller holds LockStickyNotesSettings.
+	CreateStickyNote(ctx context.Context, arg CreateStickyNoteParams) (StickyNote, error)
+	// Appends a column. The caller holds LockStickyNotesSettings.
+	CreateStickyNoteColumn(ctx context.Context, arg CreateStickyNoteColumnParams) (StickyNoteColumn, error)
+	CreateStickyNotesSettings(ctx context.Context, arg CreateStickyNotesSettingsParams) (StickyNotesSetting, error)
 	CreateSubmission(ctx context.Context, arg CreateSubmissionParams) (CreateSubmissionRow, error)
 	// full_name and is_active are derived by the database.
 	CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error)
+	CreateWikiPage(ctx context.Context, arg CreateWikiPageParams) (WikiPage, error)
+	CreateWikiPageVersion(ctx context.Context, arg CreateWikiPageVersionParams) (WikiPageVersion, error)
+	CreateWikiSettings(ctx context.Context, arg CreateWikiSettingsParams) (WikiSetting, error)
 	DeleteActivityPrerequisites(ctx context.Context, activityID uuid.UUID) error
 	DeleteBookChapter(ctx context.Context, arg DeleteBookChapterParams) (DeleteBookChapterRow, error)
 	DeleteChoiceOption(ctx context.Context, arg DeleteChoiceOptionParams) error
@@ -193,6 +208,9 @@ type Querier interface {
 	DeleteQuizSection(ctx context.Context, arg DeleteQuizSectionParams) (int64, error)
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteSourceGradeItems(ctx context.Context, arg DeleteSourceGradeItemsParams) (int64, error)
+	DeleteStickyNote(ctx context.Context, arg DeleteStickyNoteParams) (DeleteStickyNoteRow, error)
+	DeleteStickyNoteColumn(ctx context.Context, arg DeleteStickyNoteColumnParams) (int32, error)
+	DeleteStickyNoteVote(ctx context.Context, arg DeleteStickyNoteVoteParams) (int64, error)
 	DeleteSyncsByCohort(ctx context.Context, cohortID uuid.UUID) ([]DeleteSyncsByCohortRow, error)
 	// Takes back a registration whose verification email could not be sent, so that
 	// its username and email are free for another try.
@@ -204,6 +222,7 @@ type Querier interface {
 	DeleteUserInterests(ctx context.Context, userID uuid.UUID) error
 	// closed_only keeps a running preview.
 	DeleteUserPreviewAttempts(ctx context.Context, arg DeleteUserPreviewAttemptsParams) (int64, error)
+	DeleteWikiPage(ctx context.Context, arg DeleteWikiPageParams) (int64, error)
 	// Returns the tag spelled like name in any case, creating it if needed. The
 	// no-op update locks an existing tag, so the id stays valid until commit.
 	EnsureCourseTag(ctx context.Context, arg EnsureCourseTagParams) (uuid.UUID, error)
@@ -299,6 +318,10 @@ type Querier interface {
 	// table. The key is fixed in every query so this module can never read or
 	// overwrite another module's row (such as the theme's 'active_theme').
 	GetSiteSettings(ctx context.Context) (InstitutionSetting, error)
+	GetStickyNote(ctx context.Context, arg GetStickyNoteParams) (StickyNote, error)
+	GetStickyNoteColumn(ctx context.Context, arg GetStickyNoteColumnParams) (StickyNoteColumn, error)
+	GetStickyNoteVoteStats(ctx context.Context, arg GetStickyNoteVoteStatsParams) (GetStickyNoteVoteStatsRow, error)
+	GetStickyNotesSettings(ctx context.Context, activityID uuid.UUID) (StickyNotesSetting, error)
 	GetSubmissionByUser(ctx context.Context, arg GetSubmissionByUserParams) (GetSubmissionByUserRow, error)
 	// Queries owned by modules/trash: its single trash_settings row.
 	//
@@ -317,6 +340,9 @@ type Querier interface {
 	GetUserByLogin(ctx context.Context, login string) (GetUserByLoginRow, error)
 	GetUserPreferredLanguage(ctx context.Context, userID uuid.UUID) (string, error)
 	GetUserProfile(ctx context.Context, userID uuid.UUID) (GetUserProfileRow, error)
+	GetWikiPage(ctx context.Context, arg GetWikiPageParams) (WikiPage, error)
+	GetWikiPageVersion(ctx context.Context, arg GetWikiPageVersionParams) (WikiPageVersion, error)
+	GetWikiSettings(ctx context.Context, activityID uuid.UUID) (WikiSetting, error)
 	GlossaryConceptTaken(ctx context.Context, arg GlossaryConceptTakenParams) (bool, error)
 	GradeAttempt(ctx context.Context, arg GradeAttemptParams) (GradeAttemptRow, error)
 	GradeResponse(ctx context.Context, arg GradeResponseParams) (GradeResponseRow, error)
@@ -573,6 +599,8 @@ type Querier interface {
 	ListSectionsDeletedBefore(ctx context.Context, arg ListSectionsDeletedBeforeParams) ([]uuid.UUID, error)
 	ListSessionAttendanceRecords(ctx context.Context, sessionID uuid.UUID) ([]AttendanceRecord, error)
 	ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error)
+	ListStickyNoteColumns(ctx context.Context, activityID uuid.UUID) ([]StickyNoteColumn, error)
+	ListStickyNotesWithVotes(ctx context.Context, arg ListStickyNotesWithVotesParams) ([]ListStickyNotesWithVotesRow, error)
 	// Oldest first. An empty status lists every submission. filter_users keeps
 	// the submissions of user_ids, the members of a group the course module named.
 	ListSubmissions(ctx context.Context, arg ListSubmissionsParams) ([]ListSubmissionsRow, error)
@@ -595,6 +623,8 @@ type Querier interface {
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
 	// Oldest first, the order purges go in.
 	ListUsersDeletedBefore(ctx context.Context, arg ListUsersDeletedBeforeParams) ([]uuid.UUID, error)
+	ListWikiPageVersions(ctx context.Context, pageID uuid.UUID) ([]ListWikiPageVersionsRow, error)
+	ListWikiPages(ctx context.Context, activityID uuid.UUID) ([]WikiPage, error)
 	LockActivity(ctx context.Context, id uuid.UUID) (LockActivityRow, error)
 	LockActivityChoice(ctx context.Context, activityID uuid.UUID) (ActivityChoice, error)
 	LockActivityCompletion(ctx context.Context, arg LockActivityCompletionParams) (ActivityCompletion, error)
@@ -688,6 +718,10 @@ type Querier interface {
 	// Lock order inside a transaction: section (advisory) before activity rows.
 	// Serializes the ordering of the activities of one section until commit.
 	LockSectionActivities(ctx context.Context, lockName string) error
+	LockStickyNote(ctx context.Context, arg LockStickyNoteParams) (StickyNote, error)
+	// Serializes writes on one board so note quotas, column ordering, and lock
+	// state remain consistent under concurrent requests.
+	LockStickyNotesSettings(ctx context.Context, activityID uuid.UUID) (StickyNotesSetting, error)
 	LockSubmission(ctx context.Context, arg LockSubmissionParams) (LockSubmissionRow, error)
 	LockSubmissionByUser(ctx context.Context, arg LockSubmissionByUserParams) (LockSubmissionByUserRow, error)
 	// Submissions -----------------------------------------------------------------
@@ -696,12 +730,17 @@ type Querier interface {
 	LockSubmissionSlot(ctx context.Context, lockName string) error
 	// Serializes every change to a user's sessions until the transaction ends.
 	LockUserByID(ctx context.Context, id uuid.UUID) (LockUserByIDRow, error)
+	LockWikiPage(ctx context.Context, arg LockWikiPageParams) (WikiPage, error)
+	// Serializes wiki settings changes, page creation, and page deletion.
+	LockWikiSettings(ctx context.Context, activityID uuid.UUID) (WikiSetting, error)
 	MarkBackgroundJobCompleted(ctx context.Context, arg MarkBackgroundJobCompletedParams) (BackgroundJob, error)
 	MarkBackgroundJobFailed(ctx context.Context, arg MarkBackgroundJobFailedParams) (BackgroundJob, error)
 	MarkBackgroundJobRetry(ctx context.Context, arg MarkBackgroundJobRetryParams) (BackgroundJob, error)
 	MarkBackgroundJobRunning(ctx context.Context, id uuid.UUID) (BackgroundJob, error)
 	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
 	MarkUserEmailVerified(ctx context.Context, arg MarkUserEmailVerifiedParams) (MarkUserEmailVerifiedRow, error)
+	// Moves a note to the end of target column_id. The caller holds LockStickyNotesSettings.
+	MoveStickyNote(ctx context.Context, arg MoveStickyNoteParams) (StickyNote, error)
 	// Its details, submissions, attempts, threads, responses and records go with it,
 	// by ON DELETE CASCADE.
 	PurgeActivity(ctx context.Context, id uuid.UUID) (int64, error)
@@ -756,6 +795,7 @@ type Querier interface {
 	ReorderQuizSections(ctx context.Context, arg ReorderQuizSectionsParams) error
 	// One statement, so the new order appears atomically.
 	ReorderSections(ctx context.Context, arg ReorderSectionsParams) (int64, error)
+	ReorderStickyNoteColumns(ctx context.Context, arg ReorderStickyNoteColumnsParams) (int64, error)
 	// Puts per_page slots on each page in the quiz's order; 0 puts all on page 1.
 	RepaginateQuizQuestions(ctx context.Context, arg RepaginateQuizQuestionsParams) (int64, error)
 	ReparentQuestionCategoryChildren(ctx context.Context, arg ReparentQuestionCategoryChildrenParams) (int64, error)
@@ -801,6 +841,7 @@ type Querier interface {
 	SetGradeEntryOverride(ctx context.Context, arg SetGradeEntryOverrideParams) (SetGradeEntryOverrideRow, error)
 	SetQuizMaxScore(ctx context.Context, arg SetQuizMaxScoreParams) (SetQuizMaxScoreRow, error)
 	SetUserApproval(ctx context.Context, arg SetUserApprovalParams) (SetUserApprovalRow, error)
+	SetWikiPageLocked(ctx context.Context, arg SetWikiPageLockedParams) (WikiPage, error)
 	// Submissions run side by side, but not while the form changes.
 	ShareFeedbackSettings(ctx context.Context, activityID uuid.UUID) (FeedbackSetting, error)
 	// For modules/activity, in the transaction that adds an activity: waits for a
@@ -808,6 +849,10 @@ type Querier interface {
 	// one waiting until commit. Read the section in a later statement, whose
 	// snapshot sees what the change committed.
 	ShareLockCourse(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// Allows concurrent votes while blocking board lock or setting changes.
+	ShareStickyNotesSettings(ctx context.Context, activityID uuid.UUID) (StickyNotesSetting, error)
+	// Lets edits on different pages run side by side while blocking wiki lock changes.
+	ShareWikiSettings(ctx context.Context, activityID uuid.UUID) (WikiSetting, error)
 	SoftDeleteActivity(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteAttendanceSession(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteCategory(ctx context.Context, id uuid.UUID) (int64, error)
@@ -864,8 +909,13 @@ type Querier interface {
 	UpdateQuizSection(ctx context.Context, arg UpdateQuizSectionParams) (UpdateQuizSectionRow, error)
 	UpdateSMTPSettings(ctx context.Context, arg UpdateSMTPSettingsParams) (UpdateSMTPSettingsRow, error)
 	UpdateSection(ctx context.Context, arg UpdateSectionParams) (UpdateSectionRow, error)
+	UpdateStickyNoteBody(ctx context.Context, arg UpdateStickyNoteBodyParams) (StickyNote, error)
+	UpdateStickyNoteColumn(ctx context.Context, arg UpdateStickyNoteColumnParams) (StickyNoteColumn, error)
+	UpdateStickyNotesSettings(ctx context.Context, arg UpdateStickyNotesSettingsParams) (StickyNotesSetting, error)
 	UpdateTrashSettings(ctx context.Context, arg UpdateTrashSettingsParams) (UpdateTrashSettingsRow, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
+	UpdateWikiPageVersion(ctx context.Context, arg UpdateWikiPageVersionParams) (WikiPage, error)
+	UpdateWikiSettings(ctx context.Context, arg UpdateWikiSettingsParams) (WikiSetting, error)
 	UpsertActivityCompletion(ctx context.Context, arg UpsertActivityCompletionParams) (ActivityCompletion, error)
 	UpsertActivityCompletionRule(ctx context.Context, arg UpsertActivityCompletionRuleParams) (ActivityCompletionRule, error)
 	UpsertAttendanceRecord(ctx context.Context, arg UpsertAttendanceRecordParams) (AttendanceRecord, error)
@@ -881,6 +931,7 @@ type Querier interface {
 	UseEmailVerificationToken(ctx context.Context, arg UseEmailVerificationTokenParams) (uuid.UUID, error)
 	UserHasOAuthIdentity(ctx context.Context, arg UserHasOAuthIdentityParams) (bool, error)
 	UserNamesTaken(ctx context.Context, arg UserNamesTakenParams) (UserNamesTakenRow, error)
+	WikiSlugTaken(ctx context.Context, arg WikiSlugTakenParams) (bool, error)
 }
 
 var _ Querier = (*Queries)(nil)

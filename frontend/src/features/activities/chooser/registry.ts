@@ -2,6 +2,7 @@ import {
   BookA,
   BookMarked,
   BookOpenText,
+  BookText,
   CalendarCheck2,
   ClipboardList,
   FileImage,
@@ -11,6 +12,7 @@ import {
   ListChecks,
   MessagesSquare,
   Smile,
+  StickyNote,
   Vote,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -29,6 +31,8 @@ export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = 
   attendance: 'bg-activity-attendance-bg text-activity-attendance-fg',
   feedback: 'bg-activity-feedback-bg text-activity-feedback-fg',
   glossary: 'bg-activity-glossary-bg text-activity-glossary-fg',
+  sticky_notes: 'bg-activity-sticky-notes-bg text-activity-sticky-notes-fg',
+  wiki: 'bg-activity-wiki-bg text-activity-wiki-fg',
 }
 
 export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
@@ -45,4 +49,6 @@ export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
   attendance: CalendarCheck2,
   feedback: Smile,
   glossary: BookA,
+  sticky_notes: StickyNote,
+  wiki: BookText,
 }
