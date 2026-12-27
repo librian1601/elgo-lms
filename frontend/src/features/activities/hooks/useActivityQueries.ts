@@ -20,6 +20,12 @@ import { forumKeys } from '../forum/useForumQueries.ts'
 import { createGlossary, updateGlossary } from '../glossary/api.ts'
 import type { CreateGlossaryRequest, UpdateGlossaryRequest } from '../glossary/types.ts'
 import { glossaryKeys } from '../glossary/useGlossaryQueries.ts'
+import { createStickyNotes, updateStickyNotes } from '../stickynotes/api.ts'
+import type { CreateStickyNotesRequest, UpdateStickyNotesRequest } from '../stickynotes/types.ts'
+import { stickyNotesKeys } from '../stickynotes/useStickyNotesQueries.ts'
+import { createWiki, updateWiki } from '../wiki/api.ts'
+import type { CreateWikiRequest, UpdateWikiRequest } from '../wiki/types.ts'
+import { wikiKeys } from '../wiki/useWikiQueries.ts'
 import type {
   Activity,
   ActivityList,
@@ -146,6 +152,8 @@ export type NewActivityInput =
   | { readonly type: 'attendance'; readonly body: CreateAttendanceRequest }
   | { readonly type: 'feedback'; readonly body: CreateFeedbackRequest }
   | { readonly type: 'glossary'; readonly body: CreateGlossaryRequest }
+  | { readonly type: 'sticky_notes'; readonly body: CreateStickyNotesRequest }
+  | { readonly type: 'wiki'; readonly body: CreateWikiRequest }
 
 export type ActivityChange =
   | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
@@ -155,6 +163,8 @@ export type ActivityChange =
   | { readonly type: 'attendance'; readonly id: string; readonly body: UpdateAttendanceRequest }
   | { readonly type: 'feedback'; readonly id: string; readonly body: UpdateFeedbackRequest }
   | { readonly type: 'glossary'; readonly id: string; readonly body: UpdateGlossaryRequest }
+  | { readonly type: 'sticky_notes'; readonly id: string; readonly body: UpdateStickyNotesRequest }
+  | { readonly type: 'wiki'; readonly id: string; readonly body: UpdateWikiRequest }
 
 export function useActivityMutations(courseId: string) {
   const client = useQueryClient()
@@ -187,6 +197,10 @@ export function useActivityMutations(courseId: string) {
             return (await createFeedback(courseId, sectionId, input.body)).activity.id
           case 'glossary':
             return (await createGlossary(courseId, sectionId, input.body)).activity.id
+          case 'sticky_notes':
+            return (await createStickyNotes(courseId, sectionId, input.body)).activity.id
+          case 'wiki':
+            return (await createWiki(courseId, sectionId, input.body)).activity.id
           case 'json':
             return (await api.createActivity(courseId, sectionId, input.body)).id
         }
@@ -207,6 +221,10 @@ export function useActivityMutations(courseId: string) {
           await updateFeedback(change.id, change.body)
         } else if (change.type === 'glossary') {
           await updateGlossary(change.id, change.body)
+        } else if (change.type === 'sticky_notes') {
+          await updateStickyNotes(change.id, change.body)
+        } else if (change.type === 'wiki') {
+          await updateWiki(change.id, change.body)
         } else {
           await api.updateActivity(change.id, change.body)
         }
@@ -222,6 +240,8 @@ export function useActivityMutations(courseId: string) {
           client.invalidateQueries({ queryKey: attendanceKeys.sessions(change.id) }),
           client.invalidateQueries({ queryKey: feedbackKeys.activity(change.id) }),
           client.invalidateQueries({ queryKey: glossaryKeys.activity(change.id) }),
+          client.invalidateQueries({ queryKey: stickyNotesKeys.activity(change.id) }),
+          client.invalidateQueries({ queryKey: wikiKeys.activity(change.id) }),
         ]),
     }),
     // The deleted activity's own queries are left alone: they would answer 404.

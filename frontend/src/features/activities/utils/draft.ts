@@ -8,6 +8,9 @@ import { closesBeforeOpening } from '../feedback/guards.ts'
 import type { Feedback } from '../feedback/types.ts'
 import type { Forum, ForumType } from '../forum/types.ts'
 import type { Glossary } from '../glossary/types.ts'
+import { parseMaxNotesInput } from '../stickynotes/guards.ts'
+import type { StickyNotesBoard } from '../stickynotes/types.ts'
+import type { Wiki } from '../wiki/types.ts'
 import type {
   ActivityDetail,
   AssignmentDetail,
@@ -48,6 +51,8 @@ export type DraftType =
   | 'attendance'
   | 'feedback'
   | 'glossary'
+  | 'sticky_notes'
+  | 'wiki'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
@@ -96,6 +101,14 @@ export interface ActivityDraft {
   readonly glossaryRequireApproval: boolean
   readonly glossaryAllowStudentEntries: boolean
   readonly glossaryAllowDuplicates: boolean
+  /** Sticky Notes board settings. Columns & notes live on the board view. */
+  readonly stickyNotesAllowVotes: boolean
+  readonly stickyNotesAnonymousAuthors: boolean
+  readonly stickyNotesMaxNotesPerUser: string
+  readonly stickyNotesLocked: boolean
+  /** Wiki settings. Pages & revisions live on the wiki view. */
+  readonly wikiFirstPageTitle: string
+  readonly wikiLocked: boolean
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -136,6 +149,12 @@ export const EMPTY_DRAFT: ActivityDraft = {
   glossaryRequireApproval: true,
   glossaryAllowStudentEntries: true,
   glossaryAllowDuplicates: false,
+  stickyNotesAllowVotes: true,
+  stickyNotesAnonymousAuthors: false,
+  stickyNotesMaxNotesPerUser: '',
+  stickyNotesLocked: false,
+  wikiFirstPageTitle: '',
+  wikiLocked: false,
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -257,6 +276,35 @@ export function draftFromGlossary(glossary: Glossary): ActivityDraft {
   }
 }
 
+export function draftFromStickyNotes(board: StickyNotesBoard): ActivityDraft {
+  return {
+    ...EMPTY_DRAFT,
+    type: 'sticky_notes',
+    title: board.activity.title,
+    summary: board.activity.summary,
+    isVisible: board.activity.is_visible,
+    stickyNotesAllowVotes: board.allow_votes,
+    stickyNotesAnonymousAuthors: board.anonymous_authors,
+    stickyNotesMaxNotesPerUser:
+      board.max_notes_per_user !== null && board.max_notes_per_user !== undefined
+        ? String(board.max_notes_per_user)
+        : '',
+    stickyNotesLocked: board.locked,
+  }
+}
+
+export function draftFromWiki(wiki: Wiki): ActivityDraft {
+  return {
+    ...EMPTY_DRAFT,
+    type: 'wiki',
+    title: wiki.activity.title,
+    summary: wiki.activity.summary,
+    isVisible: wiki.activity.is_visible,
+    wikiFirstPageTitle: wiki.first_page_title,
+    wikiLocked: wiki.locked,
+  }
+}
+
 function validateWindow(openAt: string, closeAt: string, locale: SiteLocale): void {
   if (closesBeforeOpening(openAt, closeAt)) {
     throw invalidField(
@@ -279,6 +327,19 @@ const glossarySettings = (draft: ActivityDraft) => ({
   allow_student_entries: draft.glossaryAllowStudentEntries,
   allow_duplicate_concepts: draft.glossaryAllowDuplicates,
 })
+
+function validateStickyNotesMax(raw: string, locale: SiteLocale): number | null {
+  const parsed = parseMaxNotesInput(raw)
+  if (!parsed.ok) {
+    throw invalidField(
+      'max_notes_per_user',
+      locale === 'en'
+        ? 'Enter a whole number between 1 and 200, or leave blank.'
+        : 'Isi bilangan bulat antara 1 sampai 200, atau kosongkan.',
+    )
+  }
+  return parsed.value
+}
 
 function validateChoiceFields(draft: ActivityDraft, locale: SiteLocale) {
   const isEn = locale === 'en'
@@ -454,6 +515,28 @@ export function toNewActivity(
       }
     case 'glossary':
       return { type: 'glossary', body: { ...base, ...glossarySettings(draft) } }
+    case 'sticky_notes':
+      return {
+        type: 'sticky_notes',
+        body: {
+          ...base,
+          allow_votes: draft.stickyNotesAllowVotes,
+          anonymous_authors: draft.stickyNotesAnonymousAuthors,
+          max_notes_per_user: validateStickyNotesMax(draft.stickyNotesMaxNotesPerUser, active),
+          locked: draft.stickyNotesLocked,
+        },
+      }
+    case 'wiki': {
+      const firstTitle = draft.wikiFirstPageTitle.trim()
+      return {
+        type: 'wiki',
+        body: {
+          ...base,
+          first_page_title: firstTitle !== '' ? firstTitle : active === 'en' ? 'Home' : 'Beranda',
+          locked: draft.wikiLocked,
+        },
+      }
+    }
   }
 }
 
@@ -561,6 +644,33 @@ export function toActivityChange(
 
   if (draft.type === 'glossary') {
     return { type: 'glossary', id, body: { ...base, ...glossarySettings(draft) } }
+  }
+
+  if (draft.type === 'sticky_notes') {
+    return {
+      type: 'sticky_notes',
+      id,
+      body: {
+        ...base,
+        allow_votes: draft.stickyNotesAllowVotes,
+        anonymous_authors: draft.stickyNotesAnonymousAuthors,
+        max_notes_per_user: validateStickyNotesMax(draft.stickyNotesMaxNotesPerUser, active),
+        locked: draft.stickyNotesLocked,
+      },
+    }
+  }
+
+  if (draft.type === 'wiki') {
+    const firstTitle = draft.wikiFirstPageTitle.trim()
+    return {
+      type: 'wiki',
+      id,
+      body: {
+        ...base,
+        ...(firstTitle !== '' ? { first_page_title: firstTitle } : {}),
+        locked: draft.wikiLocked,
+      },
+    }
   }
 
   return {

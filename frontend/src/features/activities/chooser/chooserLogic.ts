@@ -17,6 +17,8 @@ export type ActivityModuleKey =
   | 'attendance'
   | 'feedback'
   | 'glossary'
+  | 'sticky_notes'
+  | 'wiki'
 
 export type ActivityToneToken =
   | 'assignment'
@@ -31,6 +33,8 @@ export type ActivityToneToken =
   | 'attendance'
   | 'feedback'
   | 'glossary'
+  | 'sticky_notes'
+  | 'wiki'
 
 export interface ModuleRegistryMeta {
   readonly type: ActivityModuleKey
@@ -69,8 +73,8 @@ export function buildModuleCreateRoute(
 }
 
 /**
- * Frontend Activity Registry metadata for all 13 active modules
- * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary).
+ * Frontend Activity Registry metadata for all 15 active modules
+ * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary + Wave 2B: sticky_notes, wiki).
  */
 export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, ModuleRegistryMeta>> = {
   assignment: {
@@ -209,6 +213,27 @@ export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, Module
     available: true,
     buildCreateRoute: (courseId, sectionId) =>
       buildModuleCreateRoute(courseId, sectionId, 'glossary'),
+  },
+  sticky_notes: {
+    type: 'sticky_notes',
+    tone: 'sticky_notes',
+    nameKey: 'activity.module.sticky_notes.name',
+    summaryKey: 'activity.module.sticky_notes.description',
+    infoKey: 'activity.module.sticky_notes.info',
+    tipsKey: 'activity.module.sticky_notes.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'sticky_notes'),
+  },
+  wiki: {
+    type: 'wiki',
+    tone: 'wiki',
+    nameKey: 'activity.module.wiki.name',
+    summaryKey: 'activity.module.wiki.description',
+    infoKey: 'activity.module.wiki.info',
+    tipsKey: 'activity.module.wiki.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) => buildModuleCreateRoute(courseId, sectionId, 'wiki'),
   },
 }
 

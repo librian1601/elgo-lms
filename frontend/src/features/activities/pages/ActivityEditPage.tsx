@@ -25,6 +25,8 @@ import { useChoiceQuery } from '../choice/useChoiceQueries.ts'
 import { useFeedbackQuery } from '../feedback/useFeedbackQueries.ts'
 import { useForumQuery } from '../forum/useForumQueries.ts'
 import { useGlossaryQuery } from '../glossary/useGlossaryQueries.ts'
+import { useStickyNotesQuery } from '../stickynotes/useStickyNotesQueries.ts'
+import { useWikiQuery } from '../wiki/useWikiQueries.ts'
 import { useActivityManagedCourse } from '../hooks/useActivityFormAccess.ts'
 import {
   useActivityMutations,
@@ -40,6 +42,8 @@ import {
   draftFromFeedback,
   draftFromForum,
   draftFromGlossary,
+  draftFromStickyNotes,
+  draftFromWiki,
   toActivityChange,
 } from '../utils/draft.ts'
 import type { ActivityDraft } from '../utils/draft.ts'
@@ -76,6 +80,12 @@ function editTitleKey(activity: Pick<Activity, 'kind'>) {
   }
   if (activity.kind === 'glossary') {
     return 'activity.edit.titleGlossary'
+  }
+  if (activity.kind === 'sticky_notes') {
+    return 'activity.edit.titleStickyNotes'
+  }
+  if (activity.kind === 'wiki') {
+    return 'activity.edit.titleWiki'
   }
   return 'activity.edit.titleMaterial'
 }
@@ -221,12 +231,16 @@ function ActivityEditor({
   const isChoice = activity.kind === 'choice'
   const isFeedback = activity.kind === 'feedback'
   const isGlossary = activity.kind === 'glossary'
+  const isStickyNotes = activity.kind === 'sticky_notes'
+  const isWiki = activity.kind === 'wiki'
   const detail = useActivityQuery(activity.id)
   const assignment = useAssignmentQuery(activity.id, isAssignment)
   const forum = useForumQuery(activity.id, isForum)
   const choice = useChoiceQuery(activity.id, isChoice)
   const feedback = useFeedbackQuery(activity.id, isFeedback)
   const glossary = useGlossaryQuery(activity.id, isGlossary)
+  const stickyNotes = useStickyNotesQuery(activity.id, isStickyNotes)
+  const wiki = useWikiQuery(activity.id, isWiki)
   const completionQuery = useCourseCompletionQuery(activity.course_id, completionEnabled)
   const query = isAssignment
     ? assignment
@@ -238,7 +252,11 @@ function ActivityEditor({
           ? feedback
           : isGlossary
             ? glossary
-            : detail
+            : isStickyNotes
+              ? stickyNotes
+              : isWiki
+                ? wiki
+                : detail
   // Taken once, from a read made now, so that an old cached copy is never saved
   // back. Later refetches, failed ones included, leave the open form alone.
   const [initial, setInitial] = useState<ActivityDraft | null>(null)
@@ -258,6 +276,10 @@ function ActivityEditor({
       nextDraft = draftFromFeedback(feedback.data)
     } else if (isGlossary && glossary.data !== undefined) {
       nextDraft = draftFromGlossary(glossary.data)
+    } else if (isStickyNotes && stickyNotes.data !== undefined) {
+      nextDraft = draftFromStickyNotes(stickyNotes.data)
+    } else if (isWiki && wiki.data !== undefined) {
+      nextDraft = draftFromWiki(wiki.data)
     } else if (query === detail && detail.data !== undefined) {
       nextDraft = draftFromActivity(detail.data)
     }

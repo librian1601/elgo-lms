@@ -21,21 +21,23 @@ const (
 // Only modules that are fully implemented end-to-end are registered in
 // defaultModules. Wave 1A (M6B-03) adds text_media, folder, and book; Wave 1B
 // (M6B-04) adds forum, choice, and attendance; Wave 2A (M7-01) adds feedback and
-// glossary.
+// glossary; Wave 2B (M7-01) adds sticky_notes and wiki.
 const (
-	ModuleTypeAssignment = "assignment"
-	ModuleTypeQuiz       = "quiz"
-	ModuleTypeFile       = "file"
-	ModuleTypePage       = "page"
-	ModuleTypeURL        = "url"
-	ModuleTypeTextMedia  = "text_media"
-	ModuleTypeFolder     = "folder"
-	ModuleTypeBook       = "book"
-	ModuleTypeForum      = "forum"
-	ModuleTypeChoice     = "choice"
-	ModuleTypeAttendance = "attendance"
-	ModuleTypeFeedback   = "feedback"
-	ModuleTypeGlossary   = "glossary"
+	ModuleTypeAssignment  = "assignment"
+	ModuleTypeQuiz        = "quiz"
+	ModuleTypeFile        = "file"
+	ModuleTypePage        = "page"
+	ModuleTypeURL         = "url"
+	ModuleTypeTextMedia   = "text_media"
+	ModuleTypeFolder      = "folder"
+	ModuleTypeBook        = "book"
+	ModuleTypeForum       = "forum"
+	ModuleTypeChoice      = "choice"
+	ModuleTypeAttendance  = "attendance"
+	ModuleTypeFeedback    = "feedback"
+	ModuleTypeGlossary    = "glossary"
+	ModuleTypeStickyNotes = "sticky_notes"
+	ModuleTypeWiki        = "wiki"
 )
 
 // ModuleDefinition describes one registered activity or resource module.
@@ -304,6 +306,28 @@ var defaultModules = []ModuleDefinition{
 		NameKey:            "activity.module.glossary.name",
 		DescriptionKey:     "activity.module.glossary.description",
 		TipsKey:            "activity.module.glossary.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeStickyNotes,
+		Kind:               KindStickyNotes,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       140,
+		NameKey:            "activity.module.sticky_notes.name",
+		DescriptionKey:     "activity.module.sticky_notes.description",
+		TipsKey:            "activity.module.sticky_notes.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeWiki,
+		Kind:               KindWiki,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       150,
+		NameKey:            "activity.module.wiki.name",
+		DescriptionKey:     "activity.module.wiki.description",
+		TipsKey:            "activity.module.wiki.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          true,
 	},

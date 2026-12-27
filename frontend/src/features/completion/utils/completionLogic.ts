@@ -31,7 +31,9 @@ export function activitySupportsSubmit(kind: string): boolean {
     kind === 'choice' ||
     kind === 'forum' ||
     kind === 'feedback' ||
-    kind === 'glossary'
+    kind === 'glossary' ||
+    kind === 'sticky_notes' ||
+    kind === 'wiki'
   )
 }
 

@@ -26,9 +26,11 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
@@ -55,8 +57,8 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
 		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), forum.NewHandler(nil),
 		choice.NewHandler(nil), attendance.NewHandler(nil), feedback.NewHandler(nil),
-		glossary.NewHandler(nil), completion.NewHandler(nil),
-		worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
+		glossary.NewHandler(nil), stickynotes.NewHandler(nil), wiki.NewHandler(nil),
+		completion.NewHandler(nil), worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
 	registered := map[string]bool{}
@@ -77,7 +79,12 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		case iam.AccessRequired, iam.AccessSession:
 			protected++
 		}
-		path := pathParam.ReplaceAllString(route, uuid.NewString())
+		path := pathParam.ReplaceAllStringFunc(route, func(param string) string {
+			if param == "{versionNumber}" {
+				return "1"
+			}
+			return uuid.NewString()
+		})
 		for _, authorization := range headers {
 			req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
 			if authorization != "" {
@@ -124,8 +131,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// public).
 	// 209 before the 21 protected operations of M7-01 Wave 2A: 11 feedback
 	// operations and 10 glossary operations.
-	if protected != 230 {
-		t.Errorf("protected routes = %d, want 230", protected)
+	// 230 before the 22 protected operations of M7-01 Wave 2B: 11 sticky notes
+	// operations and 11 wiki operations.
+	if protected != 252 {
+		t.Errorf("protected routes = %d, want 252", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {
