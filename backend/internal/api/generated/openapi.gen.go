@@ -29,6 +29,7 @@ const (
 	ActivityKindFolder      ActivityKind = "folder"
 	ActivityKindForum       ActivityKind = "forum"
 	ActivityKindGlossary    ActivityKind = "glossary"
+	ActivityKindLesson      ActivityKind = "lesson"
 	ActivityKindPage        ActivityKind = "page"
 	ActivityKindQuiz        ActivityKind = "quiz"
 	ActivityKindResource    ActivityKind = "resource"
@@ -55,6 +56,8 @@ func (e ActivityKind) Valid() bool {
 	case ActivityKindForum:
 		return true
 	case ActivityKindGlossary:
+		return true
+	case ActivityKindLesson:
 		return true
 	case ActivityKindPage:
 		return true
@@ -799,6 +802,7 @@ func (e GradeLetter) Valid() bool {
 // Defines values for GradeSourceType.
 const (
 	GradeSourceAssignment GradeSourceType = "assignment"
+	GradeSourceLesson     GradeSourceType = "lesson"
 	GradeSourceManual     GradeSourceType = "manual"
 	GradeSourceQuiz       GradeSourceType = "quiz"
 )
@@ -807,6 +811,8 @@ const (
 func (e GradeSourceType) Valid() bool {
 	switch e {
 	case GradeSourceAssignment:
+		return true
+	case GradeSourceLesson:
 		return true
 	case GradeSourceManual:
 		return true
@@ -850,6 +856,111 @@ func (e LanguageImportMode) Valid() bool {
 	case Merge:
 		return true
 	case Replace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LessonAttemptStatus.
+const (
+	LessonAttemptCompleted  LessonAttemptStatus = "completed"
+	LessonAttemptInProgress LessonAttemptStatus = "in_progress"
+)
+
+// Valid indicates whether the value is a known member of the LessonAttemptStatus enum.
+func (e LessonAttemptStatus) Valid() bool {
+	switch e {
+	case LessonAttemptCompleted:
+		return true
+	case LessonAttemptInProgress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LessonGradingMethod.
+const (
+	LessonGradingAverage LessonGradingMethod = "average"
+	LessonGradingHighest LessonGradingMethod = "highest"
+	LessonGradingLatest  LessonGradingMethod = "latest"
+)
+
+// Valid indicates whether the value is a known member of the LessonGradingMethod enum.
+func (e LessonGradingMethod) Valid() bool {
+	switch e {
+	case LessonGradingAverage:
+		return true
+	case LessonGradingHighest:
+		return true
+	case LessonGradingLatest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LessonJumpType.
+const (
+	LessonJumpEndOfLesson  LessonJumpType = "end_of_lesson"
+	LessonJumpNextPage     LessonJumpType = "next_page"
+	LessonJumpPreviousPage LessonJumpType = "previous_page"
+	LessonJumpSpecificPage LessonJumpType = "specific_page"
+	LessonJumpThisPage     LessonJumpType = "this_page"
+)
+
+// Valid indicates whether the value is a known member of the LessonJumpType enum.
+func (e LessonJumpType) Valid() bool {
+	switch e {
+	case LessonJumpEndOfLesson:
+		return true
+	case LessonJumpNextPage:
+		return true
+	case LessonJumpPreviousPage:
+		return true
+	case LessonJumpSpecificPage:
+		return true
+	case LessonJumpThisPage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LessonPageKind.
+const (
+	LessonPageKindContent  LessonPageKind = "content"
+	LessonPageKindQuestion LessonPageKind = "question"
+)
+
+// Valid indicates whether the value is a known member of the LessonPageKind enum.
+func (e LessonPageKind) Valid() bool {
+	switch e {
+	case LessonPageKindContent:
+		return true
+	case LessonPageKindQuestion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LessonQuestionType.
+const (
+	LessonQuestionMcq       LessonQuestionType = "mcq"
+	LessonQuestionShortText LessonQuestionType = "short_text"
+	LessonQuestionTrueFalse LessonQuestionType = "true_false"
+)
+
+// Valid indicates whether the value is a known member of the LessonQuestionType enum.
+func (e LessonQuestionType) Valid() bool {
+	switch e {
+	case LessonQuestionMcq:
+		return true
+	case LessonQuestionShortText:
+		return true
+	case LessonQuestionTrueFalse:
 		return true
 	default:
 		return false
@@ -3000,6 +3111,21 @@ type CreateGradeItemRequest struct {
 	Weight *float64 `json:"weight,omitempty"`
 }
 
+// CreateLessonRequest `grading_method` is `highest` when omitted.
+type CreateLessonRequest struct {
+	AllowReview *bool                        `json:"allow_review,omitempty"`
+	CloseAt     nullable.Nullable[time.Time] `json:"close_at,omitempty"`
+
+	// GradingMethod Which completed attempts make up the grade of a participant.
+	GradingMethod *LessonGradingMethod         `json:"grading_method,omitempty"`
+	IsVisible     *bool                        `json:"is_visible,omitempty"`
+	MaxAttempts   nullable.Nullable[int]       `json:"max_attempts,omitempty"`
+	MaxScore      *float64                     `json:"max_score,omitempty"`
+	OpenAt        nullable.Nullable[time.Time] `json:"open_at,omitempty"`
+	Summary       *string                      `json:"summary,omitempty"`
+	Title         string                       `json:"title"`
+}
+
 // CreatePortalAgendaItemRequest `published` defaults to true. `ends_at` must not be before `starts_at`.
 type CreatePortalAgendaItemRequest struct {
 	Description *string    `json:"description,omitempty"`
@@ -3674,7 +3800,7 @@ type GradeItem struct {
 	MaxScore float64 `json:"max_score"`
 	Position int     `json:"position"`
 
-	// SourceId The assignment or quiz activity; absent for manual items.
+	// SourceId The assignment, quiz or lesson activity; absent for manual items.
 	SourceId *openapi_types.UUID `json:"source_id,omitempty"`
 
 	// SourceType Where the scores of a grade item come from.
@@ -3730,7 +3856,7 @@ type GradebookItem struct {
 	NominalWeight float64 `json:"nominal_weight"`
 	Position      int     `json:"position"`
 
-	// SourceId The assignment or quiz activity; absent for manual items.
+	// SourceId The assignment, quiz or lesson activity; absent for manual items.
 	SourceId *openapi_types.UUID `json:"source_id,omitempty"`
 
 	// SourceType Where the scores of a grade item come from.
@@ -3829,6 +3955,294 @@ type LanguagePackSummary struct {
 	NativeName string        `json:"native_name"`
 	UpdatedAt  *time.Time    `json:"updated_at,omitempty"`
 	Version    int           `json:"version"`
+}
+
+// Lesson defines model for Lesson.
+type Lesson struct {
+	Activity Activity `json:"activity"`
+
+	// AllowReview Whether participants may look back at the steps of a completed attempt.
+	AllowReview bool `json:"allow_review"`
+
+	// AttemptCount Attempts of all participants. Only for `activity:manage`.
+	AttemptCount *int `json:"attempt_count,omitempty"`
+
+	// Attempts The caller's own attempts, in order.
+	Attempts []LessonAttempt `json:"attempts"`
+
+	// AttemptsLeft Null when attempts are not limited.
+	AttemptsLeft nullable.Nullable[int] `json:"attempts_left"`
+	CanManage    bool                   `json:"can_manage"`
+
+	// CanStart Whether the caller can start or resume an attempt now.
+	CanStart bool                         `json:"can_start"`
+	CloseAt  nullable.Nullable[time.Time] `json:"close_at"`
+
+	// FinalScore The grade of the caller by `grading_method`; null before the first completed attempt.
+	FinalScore nullable.Nullable[float64] `json:"final_score"`
+
+	// GradingMethod Which completed attempts make up the grade of a participant.
+	GradingMethod LessonGradingMethod `json:"grading_method"`
+	IsOpen        bool                `json:"is_open"`
+
+	// MaxAttempts Null allows any number of attempts.
+	MaxAttempts nullable.Nullable[int]       `json:"max_attempts"`
+	MaxScore    float64                      `json:"max_score"`
+	OpenAt      nullable.Nullable[time.Time] `json:"open_at"`
+
+	// OpenAttemptId The attempt under way; absent without one.
+	OpenAttemptId *openapi_types.UUID `json:"open_attempt_id,omitempty"`
+	PageCount     int                 `json:"page_count"`
+}
+
+// LessonAttempt defines model for LessonAttempt.
+type LessonAttempt struct {
+	AttemptNumber int                          `json:"attempt_number"`
+	CompletedAt   nullable.Nullable[time.Time] `json:"completed_at"`
+	EarnedPoints  float64                      `json:"earned_points"`
+	Id            openapi_types.UUID           `json:"id"`
+
+	// MaxPoints What the question pages of this attempt could earn so far.
+	MaxPoints float64 `json:"max_points"`
+
+	// Score On the scale of `max_score`; null until the attempt is completed.
+	Score     nullable.Nullable[float64] `json:"score"`
+	StartedAt time.Time                  `json:"started_at"`
+
+	// Status State of an attempt.
+	Status    LessonAttemptStatus `json:"status"`
+	StepCount int                 `json:"step_count"`
+}
+
+// LessonAttemptDetail `participant` is only present for `activity:manage`.
+type LessonAttemptDetail struct {
+	Attempt LessonAttempt `json:"attempt"`
+
+	// Pages The pages the steps refer to.
+	Pages       []LessonReviewPage  `json:"pages"`
+	Participant *LessonParticipant  `json:"participant,omitempty"`
+	Steps       []LessonAttemptStep `json:"steps"`
+}
+
+// LessonAttemptPage defines model for LessonAttemptPage.
+type LessonAttemptPage struct {
+	Items  []LessonAttemptRow `json:"items"`
+	Limit  int                `json:"limit"`
+	Offset int                `json:"offset"`
+	Stats  LessonAttemptStats `json:"stats"`
+	Total  int                `json:"total"`
+}
+
+// LessonAttemptRow defines model for LessonAttemptRow.
+type LessonAttemptRow struct {
+	Attempt LessonAttempt `json:"attempt"`
+
+	// FinalScore The grade of the participant by `grading_method`.
+	FinalScore  nullable.Nullable[float64] `json:"final_score"`
+	Participant LessonParticipant          `json:"participant"`
+}
+
+// LessonAttemptStats defines model for LessonAttemptStats.
+type LessonAttemptStats struct {
+	AttemptCount int `json:"attempt_count"`
+
+	// AverageScore Of the completed attempts.
+	AverageScore     nullable.Nullable[float64] `json:"average_score"`
+	CompletedCount   int                        `json:"completed_count"`
+	HighestScore     nullable.Nullable[float64] `json:"highest_score"`
+	ParticipantCount int                        `json:"participant_count"`
+}
+
+// LessonAttemptStatus State of an attempt.
+type LessonAttemptStatus string
+
+// LessonAttemptStep defines model for LessonAttemptStep.
+type LessonAttemptStep struct {
+	// AnswerText What was chosen or typed; null for a page that only goes on.
+	AnswerText     nullable.Nullable[string] `json:"answer_text"`
+	AnsweredAt     time.Time                 `json:"answered_at"`
+	Id             openapi_types.UUID        `json:"id"`
+	IsCorrect      nullable.Nullable[bool]   `json:"is_correct"`
+	PageId         openapi_types.UUID        `json:"page_id"`
+	PointsAwarded  float64                   `json:"points_awarded"`
+	PointsPossible float64                   `json:"points_possible"`
+	ResponseHtml   string                    `json:"response_html"`
+	StepOrder      int                       `json:"step_order"`
+}
+
+// LessonBranch defines model for LessonBranch.
+type LessonBranch struct {
+	// AnswerText For `short_text`: the accepted answer, compared without regard to case and surrounding spaces; null matches any other answer.
+	AnswerText nullable.Nullable[string] `json:"answer_text"`
+	Id         openapi_types.UUID        `json:"id"`
+	IsCorrect  bool                      `json:"is_correct"`
+
+	// JumpTargetPageId Set for `specific_page`. When its target is gone, the branch leads to the next page.
+	JumpTargetPageId nullable.Nullable[openapi_types.UUID] `json:"jump_target_page_id"`
+
+	// JumpType Where a branch leads.
+	JumpType LessonJumpType `json:"jump_type"`
+
+	// Label The button of a content page or the choice of a question.
+	Label    string `json:"label"`
+	Position int    `json:"position"`
+
+	// ResponseHtml Sanitized feedback shown after the branch was chosen.
+	ResponseHtml string  `json:"response_html"`
+	Score        float64 `json:"score"`
+}
+
+// LessonBranchInput `answer_text` is for `short_text` questions, which need no `label`; every other branch needs one. `is_correct` and `score` are for question pages, `jump_target_page_id` for `specific_page`.
+type LessonBranchInput struct {
+	AnswerText nullable.Nullable[string] `json:"answer_text,omitempty"`
+
+	// Id Of the branch to keep; omitted for a new one.
+	Id               *openapi_types.UUID                   `json:"id,omitempty"`
+	IsCorrect        *bool                                 `json:"is_correct,omitempty"`
+	JumpTargetPageId nullable.Nullable[openapi_types.UUID] `json:"jump_target_page_id,omitempty"`
+
+	// JumpType Where a branch leads.
+	JumpType     LessonJumpType `json:"jump_type"`
+	Label        *string        `json:"label,omitempty"`
+	ResponseHtml *string        `json:"response_html,omitempty"`
+
+	// Score 1 for a correct branch and 0 for any other when omitted.
+	Score *float64 `json:"score,omitempty"`
+}
+
+// LessonGradingMethod Which completed attempts make up the grade of a participant.
+type LessonGradingMethod string
+
+// LessonJumpType Where a branch leads.
+type LessonJumpType string
+
+// LessonPage A page as `activity:manage` sees it. `question_type` is set for `question` pages.
+type LessonPage struct {
+	// AnswerCount Steps participants have taken on this page.
+	AnswerCount int `json:"answer_count"`
+
+	// BodyHtml Sanitized HTML.
+	BodyHtml  string             `json:"body_html"`
+	Branches  []LessonBranch     `json:"branches"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Kind Pages to read, and pages that ask something.
+	Kind     LessonPageKind `json:"kind"`
+	Position int            `json:"position"`
+
+	// QuestionType How a question page is answered: one of several choices, one of two, or a short typed answer.
+	QuestionType *LessonQuestionType `json:"question_type,omitempty"`
+	Title        string              `json:"title"`
+	UpdatedAt    time.Time           `json:"updated_at"`
+}
+
+// LessonPageInput The whole content of a page. A content page without branches leads to the next page. `mcq` takes 2 to 10 choices with a correct one, `true_false` two with exactly one correct, `short_text` at least one accepted or any other answer.
+type LessonPageInput struct {
+	BodyHtml *string             `json:"body_html,omitempty"`
+	Branches []LessonBranchInput `json:"branches"`
+
+	// Kind Pages to read, and pages that ask something.
+	Kind LessonPageKind `json:"kind"`
+
+	// QuestionType How a question page is answered: one of several choices, one of two, or a short typed answer.
+	QuestionType *LessonQuestionType `json:"question_type,omitempty"`
+	Title        string              `json:"title"`
+}
+
+// LessonPageKind Pages to read, and pages that ask something.
+type LessonPageKind string
+
+// LessonPageList defines model for LessonPageList.
+type LessonPageList struct {
+	Items []LessonPage `json:"items"`
+}
+
+// LessonParticipant defines model for LessonParticipant.
+type LessonParticipant struct {
+	AvatarUrl *string            `json:"avatar_url,omitempty"`
+	Email     *string            `json:"email,omitempty"`
+	FullName  string             `json:"full_name"`
+	UserId    openapi_types.UUID `json:"user_id"`
+}
+
+// LessonPlayChoice defines model for LessonPlayChoice.
+type LessonPlayChoice struct {
+	Id    openapi_types.UUID `json:"id"`
+	Label string             `json:"label"`
+}
+
+// LessonPlayPage A page as participants see it, without anything that gives the answer away.
+type LessonPlayPage struct {
+	BodyHtml string `json:"body_html"`
+
+	// Choices The buttons or choices; empty for `short_text` and for a content page that only goes on.
+	Choices []LessonPlayChoice `json:"choices"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Kind Pages to read, and pages that ask something.
+	Kind LessonPageKind `json:"kind"`
+
+	// QuestionType How a question page is answered: one of several choices, one of two, or a short typed answer.
+	QuestionType *LessonQuestionType `json:"question_type,omitempty"`
+	Title        string              `json:"title"`
+}
+
+// LessonPlayState `page` is absent once the attempt is completed.
+type LessonPlayState struct {
+	Attempt LessonAttempt `json:"attempt"`
+
+	// Page A page as participants see it, without anything that gives the answer away.
+	Page      *LessonPlayPage `json:"page,omitempty"`
+	PageCount int             `json:"page_count"`
+
+	// PagesDone Different pages the participant has been through.
+	PagesDone int `json:"pages_done"`
+}
+
+// LessonQuestionType How a question page is answered: one of several choices, one of two, or a short typed answer.
+type LessonQuestionType string
+
+// LessonReviewPage defines model for LessonReviewPage.
+type LessonReviewPage struct {
+	BodyHtml string             `json:"body_html"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Kind Pages to read, and pages that ask something.
+	Kind     LessonPageKind `json:"kind"`
+	Position int            `json:"position"`
+
+	// QuestionType How a question page is answered: one of several choices, one of two, or a short typed answer.
+	QuestionType *LessonQuestionType `json:"question_type,omitempty"`
+	Title        string              `json:"title"`
+}
+
+// LessonStepInput defines model for LessonStepInput.
+type LessonStepInput struct {
+	// AnswerText The typed answer to a `short_text` question.
+	AnswerText *string `json:"answer_text,omitempty"`
+
+	// BranchId The button or choice.
+	BranchId *openapi_types.UUID `json:"branch_id,omitempty"`
+	PageId   openapi_types.UUID  `json:"page_id"`
+
+	// Step The number of this step: `step_count` of the attempt plus one.
+	Step int `json:"step"`
+}
+
+// LessonStepResult defines model for LessonStepResult.
+type LessonStepResult struct {
+	// IsCorrect Null for a content page.
+	IsCorrect      nullable.Nullable[bool] `json:"is_correct"`
+	PointsAwarded  float64                 `json:"points_awarded"`
+	PointsPossible float64                 `json:"points_possible"`
+	ResponseHtml   string                  `json:"response_html"`
+
+	// State `page` is absent once the attempt is completed.
+	State LessonPlayState `json:"state"`
+
+	// StepLimitReached Whether the attempt ended because of the limit of steps.
+	StepLimitReached bool `json:"step_limit_reached"`
 }
 
 // LoginRequest defines model for LoginRequest.
@@ -4580,6 +4994,11 @@ type ReorderFeedbackQuestionsRequest struct {
 // ReorderFolderFilesRequest defines model for ReorderFolderFilesRequest.
 type ReorderFolderFilesRequest struct {
 	FileIds []openapi_types.UUID `json:"file_ids"`
+}
+
+// ReorderLessonPagesRequest defines model for ReorderLessonPagesRequest.
+type ReorderLessonPagesRequest struct {
+	PageIds []openapi_types.UUID `json:"page_ids"`
 }
 
 // ReorderQuizSectionsRequest defines model for ReorderQuizSectionsRequest.
@@ -5422,6 +5841,21 @@ type UpdateGradeItemRequest struct {
 	// Title Manual items only.
 	Title  *string  `json:"title,omitempty"`
 	Weight *float64 `json:"weight,omitempty"`
+}
+
+// UpdateLessonRequest Omitted fields are left unchanged. `max_attempts`, `open_at` and `close_at` are cleared with null.
+type UpdateLessonRequest struct {
+	AllowReview *bool                        `json:"allow_review,omitempty"`
+	CloseAt     nullable.Nullable[time.Time] `json:"close_at,omitempty"`
+
+	// GradingMethod Which completed attempts make up the grade of a participant.
+	GradingMethod *LessonGradingMethod         `json:"grading_method,omitempty"`
+	IsVisible     *bool                        `json:"is_visible,omitempty"`
+	MaxAttempts   nullable.Nullable[int]       `json:"max_attempts,omitempty"`
+	MaxScore      *float64                     `json:"max_score,omitempty"`
+	OpenAt        nullable.Nullable[time.Time] `json:"open_at,omitempty"`
+	Summary       *string                      `json:"summary,omitempty"`
+	Title         *string                      `json:"title,omitempty"`
 }
 
 // UpdatePortalAgendaItemRequest Omitted fields are left unchanged. `ends_at` is removed with null.
@@ -6288,6 +6722,12 @@ type GetLanguageBundleParams struct {
 	IfNoneMatch *string `json:"If-None-Match,omitempty"`
 }
 
+// ListLessonAttemptsParams defines parameters for ListLessonAttempts.
+type ListLessonAttemptsParams struct {
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListPortalAgendaItemsParams defines parameters for ListPortalAgendaItems.
 type ListPortalAgendaItemsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -6557,6 +6997,9 @@ type CreateForumJSONRequestBody = CreateForumRequest
 // CreateGlossaryJSONRequestBody defines body for CreateGlossary for application/json ContentType.
 type CreateGlossaryJSONRequestBody = CreateGlossaryRequest
 
+// CreateLessonJSONRequestBody defines body for CreateLesson for application/json ContentType.
+type CreateLessonJSONRequestBody = CreateLessonRequest
+
 // CreateQuizJSONRequestBody defines body for CreateQuiz for application/json ContentType.
 type CreateQuizJSONRequestBody = CreateQuizRequest
 
@@ -6634,6 +7077,21 @@ type UpdateGradeItemJSONRequestBody = UpdateGradeItemRequest
 
 // SetGradeEntryJSONRequestBody defines body for SetGradeEntry for application/json ContentType.
 type SetGradeEntryJSONRequestBody = SetGradeEntryRequest
+
+// UpdateLessonJSONRequestBody defines body for UpdateLesson for application/json ContentType.
+type UpdateLessonJSONRequestBody = UpdateLessonRequest
+
+// SubmitLessonStepJSONRequestBody defines body for SubmitLessonStep for application/json ContentType.
+type SubmitLessonStepJSONRequestBody = LessonStepInput
+
+// CreateLessonPageJSONRequestBody defines body for CreateLessonPage for application/json ContentType.
+type CreateLessonPageJSONRequestBody = LessonPageInput
+
+// ReorderLessonPagesJSONRequestBody defines body for ReorderLessonPages for application/json ContentType.
+type ReorderLessonPagesJSONRequestBody = ReorderLessonPagesRequest
+
+// UpdateLessonPageJSONRequestBody defines body for UpdateLessonPage for application/json ContentType.
+type UpdateLessonPageJSONRequestBody = LessonPageInput
 
 // CreatePortalAgendaItemJSONRequestBody defines body for CreatePortalAgendaItem for application/json ContentType.
 type CreatePortalAgendaItemJSONRequestBody = CreatePortalAgendaItemRequest
@@ -7171,6 +7629,9 @@ type ServerInterface interface {
 	// CreateGlossary Add a glossary
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/glossaries)
 	CreateGlossary(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateLesson Add a lesson
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/lessons)
+	CreateLesson(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
@@ -7342,6 +7803,45 @@ type ServerInterface interface {
 	// GetLanguageBundle Get a dynamic language pack message bundle
 	// (GET /api/v1/languages/{code}/bundle)
 	GetLanguageBundle(w http.ResponseWriter, r *http.Request, code SiteLocale, params GetLanguageBundleParams)
+	// GetLesson Get a lesson and the caller's attempts
+	// (GET /api/v1/lessons/{activityId})
+	GetLesson(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// UpdateLesson Update a lesson
+	// (PATCH /api/v1/lessons/{activityId})
+	UpdateLesson(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ListLessonAttempts List the attempts of the participants
+	// (GET /api/v1/lessons/{activityId}/attempts)
+	ListLessonAttempts(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListLessonAttemptsParams)
+	// StartLessonAttempt Start or resume an attempt
+	// (POST /api/v1/lessons/{activityId}/attempts)
+	StartLessonAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// GetLessonAttempt Get the steps of an attempt
+	// (GET /api/v1/lessons/{activityId}/attempts/{attemptId})
+	GetLessonAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID)
+	// PlayLessonAttempt Get the current page of an attempt
+	// (GET /api/v1/lessons/{activityId}/attempts/{attemptId}/play)
+	PlayLessonAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID)
+	// SubmitLessonStep Answer the current page
+	// (POST /api/v1/lessons/{activityId}/attempts/{attemptId}/steps)
+	SubmitLessonStep(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID)
+	// ExportLessonAttemptsCsv Export the attempts as CSV
+	// (GET /api/v1/lessons/{activityId}/export)
+	ExportLessonAttemptsCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ListLessonPages List the pages with their branches
+	// (GET /api/v1/lessons/{activityId}/pages)
+	ListLessonPages(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// CreateLessonPage Add a page
+	// (POST /api/v1/lessons/{activityId}/pages)
+	CreateLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ReorderLessonPages Reorder the pages
+	// (PUT /api/v1/lessons/{activityId}/pages/reorder)
+	ReorderLessonPages(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// DeleteLessonPage Delete a page
+	// (DELETE /api/v1/lessons/{activityId}/pages/{pageId})
+	DeleteLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID)
+	// UpdateLessonPage Replace a page
+	// (PUT /api/v1/lessons/{activityId}/pages/{pageId})
+	UpdateLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID)
 	// ListPortalAgendaItems List portal agenda items
 	// (GET /api/v1/portal/agenda)
 	ListPortalAgendaItems(w http.ResponseWriter, r *http.Request, params ListPortalAgendaItemsParams)
@@ -8418,6 +8918,12 @@ func (_ Unimplemented) CreateGlossary(w http.ResponseWriter, r *http.Request, co
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateLesson Add a lesson
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/lessons)
+func (_ Unimplemented) CreateLesson(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CreateQuiz Add a quiz
 // (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 func (_ Unimplemented) CreateQuiz(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
@@ -8757,6 +9263,84 @@ func (_ Unimplemented) GetBackgroundJob(w http.ResponseWriter, r *http.Request, 
 // GetLanguageBundle Get a dynamic language pack message bundle
 // (GET /api/v1/languages/{code}/bundle)
 func (_ Unimplemented) GetLanguageBundle(w http.ResponseWriter, r *http.Request, code SiteLocale, params GetLanguageBundleParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLesson Get a lesson and the caller's attempts
+// (GET /api/v1/lessons/{activityId})
+func (_ Unimplemented) GetLesson(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateLesson Update a lesson
+// (PATCH /api/v1/lessons/{activityId})
+func (_ Unimplemented) UpdateLesson(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLessonAttempts List the attempts of the participants
+// (GET /api/v1/lessons/{activityId}/attempts)
+func (_ Unimplemented) ListLessonAttempts(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListLessonAttemptsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartLessonAttempt Start or resume an attempt
+// (POST /api/v1/lessons/{activityId}/attempts)
+func (_ Unimplemented) StartLessonAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLessonAttempt Get the steps of an attempt
+// (GET /api/v1/lessons/{activityId}/attempts/{attemptId})
+func (_ Unimplemented) GetLessonAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PlayLessonAttempt Get the current page of an attempt
+// (GET /api/v1/lessons/{activityId}/attempts/{attemptId}/play)
+func (_ Unimplemented) PlayLessonAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitLessonStep Answer the current page
+// (POST /api/v1/lessons/{activityId}/attempts/{attemptId}/steps)
+func (_ Unimplemented) SubmitLessonStep(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportLessonAttemptsCsv Export the attempts as CSV
+// (GET /api/v1/lessons/{activityId}/export)
+func (_ Unimplemented) ExportLessonAttemptsCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLessonPages List the pages with their branches
+// (GET /api/v1/lessons/{activityId}/pages)
+func (_ Unimplemented) ListLessonPages(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateLessonPage Add a page
+// (POST /api/v1/lessons/{activityId}/pages)
+func (_ Unimplemented) CreateLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReorderLessonPages Reorder the pages
+// (PUT /api/v1/lessons/{activityId}/pages/reorder)
+func (_ Unimplemented) ReorderLessonPages(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteLessonPage Delete a page
+// (DELETE /api/v1/lessons/{activityId}/pages/{pageId})
+func (_ Unimplemented) DeleteLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateLessonPage Replace a page
+// (PUT /api/v1/lessons/{activityId}/pages/{pageId})
+func (_ Unimplemented) UpdateLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -13520,6 +14104,41 @@ func (siw *ServerInterfaceWrapper) CreateGlossary(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// CreateLesson operation middleware
+func (siw *ServerInterfaceWrapper) CreateLesson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateLesson(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateQuiz operation middleware
 func (siw *ServerInterfaceWrapper) CreateQuiz(w http.ResponseWriter, r *http.Request) {
 
@@ -15357,6 +15976,418 @@ func (siw *ServerInterfaceWrapper) GetLanguageBundle(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetLanguageBundle(w, r, code, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLesson operation middleware
+func (siw *ServerInterfaceWrapper) GetLesson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLesson(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLesson operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLesson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLesson(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLessonAttempts operation middleware
+func (siw *ServerInterfaceWrapper) ListLessonAttempts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLessonAttemptsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLessonAttempts(w, r, activityId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartLessonAttempt operation middleware
+func (siw *ServerInterfaceWrapper) StartLessonAttempt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartLessonAttempt(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLessonAttempt operation middleware
+func (siw *ServerInterfaceWrapper) GetLessonAttempt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attemptId" -------------
+	var attemptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attemptId", chi.URLParam(r, "attemptId"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attemptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLessonAttempt(w, r, activityId, attemptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PlayLessonAttempt operation middleware
+func (siw *ServerInterfaceWrapper) PlayLessonAttempt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attemptId" -------------
+	var attemptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attemptId", chi.URLParam(r, "attemptId"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attemptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PlayLessonAttempt(w, r, activityId, attemptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitLessonStep operation middleware
+func (siw *ServerInterfaceWrapper) SubmitLessonStep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attemptId" -------------
+	var attemptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attemptId", chi.URLParam(r, "attemptId"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attemptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitLessonStep(w, r, activityId, attemptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportLessonAttemptsCsv operation middleware
+func (siw *ServerInterfaceWrapper) ExportLessonAttemptsCsv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportLessonAttemptsCsv(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLessonPages operation middleware
+func (siw *ServerInterfaceWrapper) ListLessonPages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLessonPages(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateLessonPage operation middleware
+func (siw *ServerInterfaceWrapper) CreateLessonPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateLessonPage(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReorderLessonPages operation middleware
+func (siw *ServerInterfaceWrapper) ReorderLessonPages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReorderLessonPages(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteLessonPage operation middleware
+func (siw *ServerInterfaceWrapper) DeleteLessonPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", chi.URLParam(r, "pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteLessonPage(w, r, activityId, pageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLessonPage operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLessonPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "pageId" -------------
+	var pageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "pageId", chi.URLParam(r, "pageId"), &pageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLessonPage(w, r, activityId, pageId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18626,6 +19657,48 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/wikis/{activityId}/pages/{pageId}/versions/{versionNumber}/revert", wrapper.RevertWikiPageVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/lessons", wrapper.CreateLesson)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/lessons/{activityId}", wrapper.GetLesson)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/lessons/{activityId}", wrapper.UpdateLesson)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/lessons/{activityId}/pages", wrapper.ListLessonPages)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/lessons/{activityId}/pages", wrapper.CreateLessonPage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/lessons/{activityId}/pages/reorder", wrapper.ReorderLessonPages)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/lessons/{activityId}/pages/{pageId}", wrapper.DeleteLessonPage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/lessons/{activityId}/pages/{pageId}", wrapper.UpdateLessonPage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/lessons/{activityId}/attempts", wrapper.ListLessonAttempts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/lessons/{activityId}/attempts", wrapper.StartLessonAttempt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/lessons/{activityId}/attempts/{attemptId}", wrapper.GetLessonAttempt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/lessons/{activityId}/attempts/{attemptId}/play", wrapper.PlayLessonAttempt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/lessons/{activityId}/attempts/{attemptId}/steps", wrapper.SubmitLessonStep)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/lessons/{activityId}/export", wrapper.ExportLessonAttemptsCsv)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/portal/announcements", wrapper.ListPortalAnnouncements)
@@ -32878,6 +33951,111 @@ func (response CreateGlossarydefaultApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
+type CreateLessonRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *CreateLessonJSONRequestBody
+}
+
+type CreateLessonResponseObject interface {
+	VisitCreateLessonResponse(w http.ResponseWriter) error
+}
+
+type CreateLesson201JSONResponse Lesson
+
+func (response CreateLesson201JSONResponse) VisitCreateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLesson400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateLesson400ApplicationProblemPlusJSONResponse) VisitCreateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLesson401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateLesson401ApplicationProblemPlusJSONResponse) VisitCreateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLesson403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateLesson403ApplicationProblemPlusJSONResponse) VisitCreateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLesson404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateLesson404ApplicationProblemPlusJSONResponse) VisitCreateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLessondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateLessondefaultApplicationProblemPlusJSONResponse) VisitCreateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateQuizRequestObject struct {
 	CourseId  openapi_types.UUID `json:"courseId"`
 	SectionId openapi_types.UUID `json:"sectionId"`
@@ -38982,6 +40160,1556 @@ type GetLanguageBundledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetLanguageBundledefaultApplicationProblemPlusJSONResponse) VisitGetLanguageBundleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLessonRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetLessonResponseObject interface {
+	VisitGetLessonResponse(w http.ResponseWriter) error
+}
+
+type GetLesson200JSONResponse Lesson
+
+func (response GetLesson200JSONResponse) VisitGetLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLesson400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetLesson400ApplicationProblemPlusJSONResponse) VisitGetLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLesson401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetLesson401ApplicationProblemPlusJSONResponse) VisitGetLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLesson403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetLesson403ApplicationProblemPlusJSONResponse) VisitGetLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLesson404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetLesson404ApplicationProblemPlusJSONResponse) VisitGetLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLessondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetLessondefaultApplicationProblemPlusJSONResponse) VisitGetLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLessonRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *UpdateLessonJSONRequestBody
+}
+
+type UpdateLessonResponseObject interface {
+	VisitUpdateLessonResponse(w http.ResponseWriter) error
+}
+
+type UpdateLesson200JSONResponse Lesson
+
+func (response UpdateLesson200JSONResponse) VisitUpdateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLesson400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLesson400ApplicationProblemPlusJSONResponse) VisitUpdateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLesson401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLesson401ApplicationProblemPlusJSONResponse) VisitUpdateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLesson403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLesson403ApplicationProblemPlusJSONResponse) VisitUpdateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLesson404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLesson404ApplicationProblemPlusJSONResponse) VisitUpdateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLessondefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateLessondefaultApplicationProblemPlusJSONResponse) VisitUpdateLessonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonAttemptsRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Params     ListLessonAttemptsParams
+}
+
+type ListLessonAttemptsResponseObject interface {
+	VisitListLessonAttemptsResponse(w http.ResponseWriter) error
+}
+
+type ListLessonAttempts200JSONResponse LessonAttemptPage
+
+func (response ListLessonAttempts200JSONResponse) VisitListLessonAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonAttempts400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListLessonAttempts400ApplicationProblemPlusJSONResponse) VisitListLessonAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonAttempts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListLessonAttempts401ApplicationProblemPlusJSONResponse) VisitListLessonAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonAttempts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListLessonAttempts403ApplicationProblemPlusJSONResponse) VisitListLessonAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonAttempts404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListLessonAttempts404ApplicationProblemPlusJSONResponse) VisitListLessonAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonAttemptsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListLessonAttemptsdefaultApplicationProblemPlusJSONResponse) VisitListLessonAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartLessonAttemptRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type StartLessonAttemptResponseObject interface {
+	VisitStartLessonAttemptResponse(w http.ResponseWriter) error
+}
+
+type StartLessonAttempt200JSONResponse LessonPlayState
+
+func (response StartLessonAttempt200JSONResponse) VisitStartLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartLessonAttempt201JSONResponse LessonPlayState
+
+func (response StartLessonAttempt201JSONResponse) VisitStartLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartLessonAttempt400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response StartLessonAttempt400ApplicationProblemPlusJSONResponse) VisitStartLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartLessonAttempt401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StartLessonAttempt401ApplicationProblemPlusJSONResponse) VisitStartLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartLessonAttempt403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StartLessonAttempt403ApplicationProblemPlusJSONResponse) VisitStartLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartLessonAttempt404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response StartLessonAttempt404ApplicationProblemPlusJSONResponse) VisitStartLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartLessonAttempt409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response StartLessonAttempt409ApplicationProblemPlusJSONResponse) VisitStartLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartLessonAttempt429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StartLessonAttempt429ApplicationProblemPlusJSONResponse) VisitStartLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartLessonAttemptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response StartLessonAttemptdefaultApplicationProblemPlusJSONResponse) VisitStartLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLessonAttemptRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	AttemptId  openapi_types.UUID `json:"attemptId"`
+}
+
+type GetLessonAttemptResponseObject interface {
+	VisitGetLessonAttemptResponse(w http.ResponseWriter) error
+}
+
+type GetLessonAttempt200JSONResponse LessonAttemptDetail
+
+func (response GetLessonAttempt200JSONResponse) VisitGetLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLessonAttempt400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetLessonAttempt400ApplicationProblemPlusJSONResponse) VisitGetLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLessonAttempt401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetLessonAttempt401ApplicationProblemPlusJSONResponse) VisitGetLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLessonAttempt403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetLessonAttempt403ApplicationProblemPlusJSONResponse) VisitGetLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLessonAttempt404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetLessonAttempt404ApplicationProblemPlusJSONResponse) VisitGetLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLessonAttempt409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetLessonAttempt409ApplicationProblemPlusJSONResponse) VisitGetLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLessonAttemptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetLessonAttemptdefaultApplicationProblemPlusJSONResponse) VisitGetLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlayLessonAttemptRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	AttemptId  openapi_types.UUID `json:"attemptId"`
+}
+
+type PlayLessonAttemptResponseObject interface {
+	VisitPlayLessonAttemptResponse(w http.ResponseWriter) error
+}
+
+type PlayLessonAttempt200JSONResponse LessonPlayState
+
+func (response PlayLessonAttempt200JSONResponse) VisitPlayLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlayLessonAttempt400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PlayLessonAttempt400ApplicationProblemPlusJSONResponse) VisitPlayLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlayLessonAttempt401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PlayLessonAttempt401ApplicationProblemPlusJSONResponse) VisitPlayLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlayLessonAttempt403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PlayLessonAttempt403ApplicationProblemPlusJSONResponse) VisitPlayLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlayLessonAttempt404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PlayLessonAttempt404ApplicationProblemPlusJSONResponse) VisitPlayLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlayLessonAttempt409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PlayLessonAttempt409ApplicationProblemPlusJSONResponse) VisitPlayLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlayLessonAttemptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response PlayLessonAttemptdefaultApplicationProblemPlusJSONResponse) VisitPlayLessonAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitLessonStepRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	AttemptId  openapi_types.UUID `json:"attemptId"`
+	Body       *SubmitLessonStepJSONRequestBody
+}
+
+type SubmitLessonStepResponseObject interface {
+	VisitSubmitLessonStepResponse(w http.ResponseWriter) error
+}
+
+type SubmitLessonStep200JSONResponse LessonStepResult
+
+func (response SubmitLessonStep200JSONResponse) VisitSubmitLessonStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitLessonStep400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitLessonStep400ApplicationProblemPlusJSONResponse) VisitSubmitLessonStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitLessonStep401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitLessonStep401ApplicationProblemPlusJSONResponse) VisitSubmitLessonStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitLessonStep403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitLessonStep403ApplicationProblemPlusJSONResponse) VisitSubmitLessonStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitLessonStep404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitLessonStep404ApplicationProblemPlusJSONResponse) VisitSubmitLessonStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitLessonStep409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitLessonStep409ApplicationProblemPlusJSONResponse) VisitSubmitLessonStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitLessonStep429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitLessonStep429ApplicationProblemPlusJSONResponse) VisitSubmitLessonStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitLessonStepdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SubmitLessonStepdefaultApplicationProblemPlusJSONResponse) VisitSubmitLessonStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLessonAttemptsCsvRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type ExportLessonAttemptsCsvResponseObject interface {
+	VisitExportLessonAttemptsCsvResponse(w http.ResponseWriter) error
+}
+
+type ExportLessonAttemptsCsv200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+}
+
+type ExportLessonAttemptsCsv200TextcsvCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportLessonAttemptsCsv200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportLessonAttemptsCsv200TextcsvCharsetUtf8Response) VisitExportLessonAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportLessonAttemptsCsv400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLessonAttemptsCsv400ApplicationProblemPlusJSONResponse) VisitExportLessonAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLessonAttemptsCsv401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLessonAttemptsCsv401ApplicationProblemPlusJSONResponse) VisitExportLessonAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLessonAttemptsCsv403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLessonAttemptsCsv403ApplicationProblemPlusJSONResponse) VisitExportLessonAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLessonAttemptsCsv404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportLessonAttemptsCsv404ApplicationProblemPlusJSONResponse) VisitExportLessonAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportLessonAttemptsCsvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ExportLessonAttemptsCsvdefaultApplicationProblemPlusJSONResponse) VisitExportLessonAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonPagesRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type ListLessonPagesResponseObject interface {
+	VisitListLessonPagesResponse(w http.ResponseWriter) error
+}
+
+type ListLessonPages200JSONResponse LessonPageList
+
+func (response ListLessonPages200JSONResponse) VisitListLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonPages400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListLessonPages400ApplicationProblemPlusJSONResponse) VisitListLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonPages401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListLessonPages401ApplicationProblemPlusJSONResponse) VisitListLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonPages403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListLessonPages403ApplicationProblemPlusJSONResponse) VisitListLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonPages404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListLessonPages404ApplicationProblemPlusJSONResponse) VisitListLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLessonPagesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListLessonPagesdefaultApplicationProblemPlusJSONResponse) VisitListLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLessonPageRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *CreateLessonPageJSONRequestBody
+}
+
+type CreateLessonPageResponseObject interface {
+	VisitCreateLessonPageResponse(w http.ResponseWriter) error
+}
+
+type CreateLessonPage201JSONResponse LessonPage
+
+func (response CreateLessonPage201JSONResponse) VisitCreateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLessonPage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateLessonPage400ApplicationProblemPlusJSONResponse) VisitCreateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLessonPage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateLessonPage401ApplicationProblemPlusJSONResponse) VisitCreateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLessonPage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateLessonPage403ApplicationProblemPlusJSONResponse) VisitCreateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLessonPage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateLessonPage404ApplicationProblemPlusJSONResponse) VisitCreateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLessonPage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateLessonPage409ApplicationProblemPlusJSONResponse) VisitCreateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateLessonPagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateLessonPagedefaultApplicationProblemPlusJSONResponse) VisitCreateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderLessonPagesRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *ReorderLessonPagesJSONRequestBody
+}
+
+type ReorderLessonPagesResponseObject interface {
+	VisitReorderLessonPagesResponse(w http.ResponseWriter) error
+}
+
+type ReorderLessonPages200JSONResponse LessonPageList
+
+func (response ReorderLessonPages200JSONResponse) VisitReorderLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderLessonPages400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderLessonPages400ApplicationProblemPlusJSONResponse) VisitReorderLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderLessonPages401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderLessonPages401ApplicationProblemPlusJSONResponse) VisitReorderLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderLessonPages403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderLessonPages403ApplicationProblemPlusJSONResponse) VisitReorderLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderLessonPages404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderLessonPages404ApplicationProblemPlusJSONResponse) VisitReorderLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderLessonPagesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ReorderLessonPagesdefaultApplicationProblemPlusJSONResponse) VisitReorderLessonPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLessonPageRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	PageId     openapi_types.UUID `json:"pageId"`
+}
+
+type DeleteLessonPageResponseObject interface {
+	VisitDeleteLessonPageResponse(w http.ResponseWriter) error
+}
+
+type DeleteLessonPage204Response struct {
+}
+
+func (response DeleteLessonPage204Response) VisitDeleteLessonPageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteLessonPage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLessonPage400ApplicationProblemPlusJSONResponse) VisitDeleteLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLessonPage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLessonPage401ApplicationProblemPlusJSONResponse) VisitDeleteLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLessonPage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLessonPage403ApplicationProblemPlusJSONResponse) VisitDeleteLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLessonPage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLessonPage404ApplicationProblemPlusJSONResponse) VisitDeleteLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLessonPage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteLessonPage409ApplicationProblemPlusJSONResponse) VisitDeleteLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteLessonPagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteLessonPagedefaultApplicationProblemPlusJSONResponse) VisitDeleteLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLessonPageRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	PageId     openapi_types.UUID `json:"pageId"`
+	Body       *UpdateLessonPageJSONRequestBody
+}
+
+type UpdateLessonPageResponseObject interface {
+	VisitUpdateLessonPageResponse(w http.ResponseWriter) error
+}
+
+type UpdateLessonPage200JSONResponse LessonPage
+
+func (response UpdateLessonPage200JSONResponse) VisitUpdateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLessonPage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLessonPage400ApplicationProblemPlusJSONResponse) VisitUpdateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLessonPage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLessonPage401ApplicationProblemPlusJSONResponse) VisitUpdateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLessonPage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLessonPage403ApplicationProblemPlusJSONResponse) VisitUpdateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLessonPage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLessonPage404ApplicationProblemPlusJSONResponse) VisitUpdateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLessonPage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLessonPage409ApplicationProblemPlusJSONResponse) VisitUpdateLessonPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLessonPagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateLessonPagedefaultApplicationProblemPlusJSONResponse) VisitUpdateLessonPageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -47937,6 +50665,9 @@ type StrictServerInterface interface {
 	// CreateGlossary Add a glossary
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/glossaries)
 	CreateGlossary(ctx context.Context, request CreateGlossaryRequestObject) (CreateGlossaryResponseObject, error)
+	// CreateLesson Add a lesson
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/lessons)
+	CreateLesson(ctx context.Context, request CreateLessonRequestObject) (CreateLessonResponseObject, error)
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(ctx context.Context, request CreateQuizRequestObject) (CreateQuizResponseObject, error)
@@ -48108,6 +50839,45 @@ type StrictServerInterface interface {
 	// GetLanguageBundle Get a dynamic language pack message bundle
 	// (GET /api/v1/languages/{code}/bundle)
 	GetLanguageBundle(ctx context.Context, request GetLanguageBundleRequestObject) (GetLanguageBundleResponseObject, error)
+	// GetLesson Get a lesson and the caller's attempts
+	// (GET /api/v1/lessons/{activityId})
+	GetLesson(ctx context.Context, request GetLessonRequestObject) (GetLessonResponseObject, error)
+	// UpdateLesson Update a lesson
+	// (PATCH /api/v1/lessons/{activityId})
+	UpdateLesson(ctx context.Context, request UpdateLessonRequestObject) (UpdateLessonResponseObject, error)
+	// ListLessonAttempts List the attempts of the participants
+	// (GET /api/v1/lessons/{activityId}/attempts)
+	ListLessonAttempts(ctx context.Context, request ListLessonAttemptsRequestObject) (ListLessonAttemptsResponseObject, error)
+	// StartLessonAttempt Start or resume an attempt
+	// (POST /api/v1/lessons/{activityId}/attempts)
+	StartLessonAttempt(ctx context.Context, request StartLessonAttemptRequestObject) (StartLessonAttemptResponseObject, error)
+	// GetLessonAttempt Get the steps of an attempt
+	// (GET /api/v1/lessons/{activityId}/attempts/{attemptId})
+	GetLessonAttempt(ctx context.Context, request GetLessonAttemptRequestObject) (GetLessonAttemptResponseObject, error)
+	// PlayLessonAttempt Get the current page of an attempt
+	// (GET /api/v1/lessons/{activityId}/attempts/{attemptId}/play)
+	PlayLessonAttempt(ctx context.Context, request PlayLessonAttemptRequestObject) (PlayLessonAttemptResponseObject, error)
+	// SubmitLessonStep Answer the current page
+	// (POST /api/v1/lessons/{activityId}/attempts/{attemptId}/steps)
+	SubmitLessonStep(ctx context.Context, request SubmitLessonStepRequestObject) (SubmitLessonStepResponseObject, error)
+	// ExportLessonAttemptsCsv Export the attempts as CSV
+	// (GET /api/v1/lessons/{activityId}/export)
+	ExportLessonAttemptsCsv(ctx context.Context, request ExportLessonAttemptsCsvRequestObject) (ExportLessonAttemptsCsvResponseObject, error)
+	// ListLessonPages List the pages with their branches
+	// (GET /api/v1/lessons/{activityId}/pages)
+	ListLessonPages(ctx context.Context, request ListLessonPagesRequestObject) (ListLessonPagesResponseObject, error)
+	// CreateLessonPage Add a page
+	// (POST /api/v1/lessons/{activityId}/pages)
+	CreateLessonPage(ctx context.Context, request CreateLessonPageRequestObject) (CreateLessonPageResponseObject, error)
+	// ReorderLessonPages Reorder the pages
+	// (PUT /api/v1/lessons/{activityId}/pages/reorder)
+	ReorderLessonPages(ctx context.Context, request ReorderLessonPagesRequestObject) (ReorderLessonPagesResponseObject, error)
+	// DeleteLessonPage Delete a page
+	// (DELETE /api/v1/lessons/{activityId}/pages/{pageId})
+	DeleteLessonPage(ctx context.Context, request DeleteLessonPageRequestObject) (DeleteLessonPageResponseObject, error)
+	// UpdateLessonPage Replace a page
+	// (PUT /api/v1/lessons/{activityId}/pages/{pageId})
+	UpdateLessonPage(ctx context.Context, request UpdateLessonPageRequestObject) (UpdateLessonPageResponseObject, error)
 	// ListPortalAgendaItems List portal agenda items
 	// (GET /api/v1/portal/agenda)
 	ListPortalAgendaItems(ctx context.Context, request ListPortalAgendaItemsRequestObject) (ListPortalAgendaItemsResponseObject, error)
@@ -52447,6 +55217,40 @@ func (sh *strictHandler) CreateGlossary(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// CreateLesson operation middleware
+func (sh *strictHandler) CreateLesson(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateLessonRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	var body CreateLessonJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateLesson(ctx, request.(CreateLessonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateLesson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateLessonResponseObject); ok {
+		if err := validResponse.VisitCreateLessonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateQuiz operation middleware
 func (sh *strictHandler) CreateQuiz(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
 	var request CreateQuizRequestObject
@@ -54126,6 +56930,385 @@ func (sh *strictHandler) GetLanguageBundle(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetLanguageBundleResponseObject); ok {
 		if err := validResponse.VisitGetLanguageBundleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLesson operation middleware
+func (sh *strictHandler) GetLesson(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetLessonRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLesson(ctx, request.(GetLessonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLesson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLessonResponseObject); ok {
+		if err := validResponse.VisitGetLessonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLesson operation middleware
+func (sh *strictHandler) UpdateLesson(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request UpdateLessonRequestObject
+
+	request.ActivityId = activityId
+
+	var body UpdateLessonJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLesson(ctx, request.(UpdateLessonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLesson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLessonResponseObject); ok {
+		if err := validResponse.VisitUpdateLessonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLessonAttempts operation middleware
+func (sh *strictHandler) ListLessonAttempts(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListLessonAttemptsParams) {
+	var request ListLessonAttemptsRequestObject
+
+	request.ActivityId = activityId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLessonAttempts(ctx, request.(ListLessonAttemptsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLessonAttempts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLessonAttemptsResponseObject); ok {
+		if err := validResponse.VisitListLessonAttemptsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartLessonAttempt operation middleware
+func (sh *strictHandler) StartLessonAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request StartLessonAttemptRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartLessonAttempt(ctx, request.(StartLessonAttemptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartLessonAttempt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartLessonAttemptResponseObject); ok {
+		if err := validResponse.VisitStartLessonAttemptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLessonAttempt operation middleware
+func (sh *strictHandler) GetLessonAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	var request GetLessonAttemptRequestObject
+
+	request.ActivityId = activityId
+	request.AttemptId = attemptId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLessonAttempt(ctx, request.(GetLessonAttemptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLessonAttempt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLessonAttemptResponseObject); ok {
+		if err := validResponse.VisitGetLessonAttemptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PlayLessonAttempt operation middleware
+func (sh *strictHandler) PlayLessonAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	var request PlayLessonAttemptRequestObject
+
+	request.ActivityId = activityId
+	request.AttemptId = attemptId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PlayLessonAttempt(ctx, request.(PlayLessonAttemptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PlayLessonAttempt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PlayLessonAttemptResponseObject); ok {
+		if err := validResponse.VisitPlayLessonAttemptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitLessonStep operation middleware
+func (sh *strictHandler) SubmitLessonStep(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	var request SubmitLessonStepRequestObject
+
+	request.ActivityId = activityId
+	request.AttemptId = attemptId
+
+	var body SubmitLessonStepJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitLessonStep(ctx, request.(SubmitLessonStepRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitLessonStep")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitLessonStepResponseObject); ok {
+		if err := validResponse.VisitSubmitLessonStepResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportLessonAttemptsCsv operation middleware
+func (sh *strictHandler) ExportLessonAttemptsCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ExportLessonAttemptsCsvRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportLessonAttemptsCsv(ctx, request.(ExportLessonAttemptsCsvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportLessonAttemptsCsv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportLessonAttemptsCsvResponseObject); ok {
+		if err := validResponse.VisitExportLessonAttemptsCsvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLessonPages operation middleware
+func (sh *strictHandler) ListLessonPages(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ListLessonPagesRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLessonPages(ctx, request.(ListLessonPagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLessonPages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLessonPagesResponseObject); ok {
+		if err := validResponse.VisitListLessonPagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateLessonPage operation middleware
+func (sh *strictHandler) CreateLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request CreateLessonPageRequestObject
+
+	request.ActivityId = activityId
+
+	var body CreateLessonPageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateLessonPage(ctx, request.(CreateLessonPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateLessonPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateLessonPageResponseObject); ok {
+		if err := validResponse.VisitCreateLessonPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReorderLessonPages operation middleware
+func (sh *strictHandler) ReorderLessonPages(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ReorderLessonPagesRequestObject
+
+	request.ActivityId = activityId
+
+	var body ReorderLessonPagesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReorderLessonPages(ctx, request.(ReorderLessonPagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReorderLessonPages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReorderLessonPagesResponseObject); ok {
+		if err := validResponse.VisitReorderLessonPagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteLessonPage operation middleware
+func (sh *strictHandler) DeleteLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	var request DeleteLessonPageRequestObject
+
+	request.ActivityId = activityId
+	request.PageId = pageId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteLessonPage(ctx, request.(DeleteLessonPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteLessonPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteLessonPageResponseObject); ok {
+		if err := validResponse.VisitDeleteLessonPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLessonPage operation middleware
+func (sh *strictHandler) UpdateLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	var request UpdateLessonPageRequestObject
+
+	request.ActivityId = activityId
+	request.PageId = pageId
+
+	var body UpdateLessonPageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLessonPage(ctx, request.(UpdateLessonPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLessonPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLessonPageResponseObject); ok {
+		if err := validResponse.VisitUpdateLessonPageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

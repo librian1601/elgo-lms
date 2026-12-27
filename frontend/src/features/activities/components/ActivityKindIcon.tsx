@@ -11,6 +11,7 @@ import {
   Link2,
   ListChecks,
   MessagesSquare,
+  Route,
   Smile,
   StickyNote,
   Vote,
@@ -41,6 +42,7 @@ const TINT_CLASSES: Readonly<Record<ActivityKind, string>> = {
   glossary: 'bg-activity-glossary-bg text-activity-glossary-fg',
   sticky_notes: 'bg-activity-sticky-notes-bg text-activity-sticky-notes-fg',
   wiki: 'bg-activity-wiki-bg text-activity-wiki-fg',
+  lesson: 'bg-activity-lesson-bg text-activity-lesson-fg',
 }
 
 const BOX_SIZE_CLASSES: Readonly<Record<ActivityIconSize, string>> = {
@@ -82,9 +84,11 @@ export function ActivityKindIcon({ activity, size = 'md', className }: ActivityK
                             ? StickyNote
                             : activity.kind === 'wiki'
                               ? BookText
-                              : activity.resource?.resource_type === 'url'
-                                ? Link2
-                                : FileText
+                              : activity.kind === 'lesson'
+                                ? Route
+                                : activity.resource?.resource_type === 'url'
+                                  ? Link2
+                                  : FileText
 
   return (
     <span

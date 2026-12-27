@@ -10,6 +10,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 )
@@ -21,9 +22,12 @@ type Bus interface {
 
 // Subscribe registers the gradebook on the bus:
 //
-//   - assignment.created gives the assignment its item before anyone is graded;
-//   - assignment.graded and quiz.graded record grades (see RecordGrade);
-//   - activity.deleted removes the item of a deleted assignment or quiz.
+//   - assignment.created and lesson.created give the activity its item before
+//     anyone is graded;
+//   - lesson.updated renames the item and moves its maximum (see FollowSource);
+//   - assignment.graded, quiz.graded and lesson.graded record grades (see
+//     RecordGrade);
+//   - activity.deleted removes the item of a deleted assignment, quiz or lesson.
 //
 // Events are published after their transaction committed, and asynchronously:
 // handlers may run concurrently and in any order, which RecordGrade allows for.
@@ -33,6 +37,9 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(assignment.EventAssignmentCreated, s.onAssignmentCreated),
 		bus.Subscribe(assignment.EventAssignmentGraded, s.onAssignmentGraded),
 		bus.Subscribe(quiz.EventQuizGraded, s.onQuizGraded),
+		bus.Subscribe(lesson.EventLessonCreated, s.onLessonCreated),
+		bus.Subscribe(lesson.EventLessonUpdated, s.onLessonUpdated),
+		bus.Subscribe(lesson.EventLessonGraded, s.onLessonGraded),
 		bus.Subscribe(activity.EventActivityDeleted, s.onActivityDeleted),
 	}
 	return func() {
@@ -79,13 +86,45 @@ func (s *Service) onQuizGraded(ctx context.Context, event eventbus.Event) error 
 	})
 }
 
+func (s *Service) onLessonCreated(ctx context.Context, event eventbus.Event) error {
+	created, ok := event.(lesson.LessonCreated)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.EnsureItem(ctx, SourceLesson, created.CourseID, created.ActivityID, created.Title, created.MaxScore)
+}
+
+func (s *Service) onLessonUpdated(ctx context.Context, event eventbus.Event) error {
+	updated, ok := event.(lesson.LessonUpdated)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.FollowSource(ctx, SourceLesson, updated.CourseID, updated.ActivityID, updated.Title,
+		updated.PreviousMaxScore, updated.MaxScore)
+}
+
+// onLessonGraded records the grade the lesson made of all attempts of the
+// participant with its grading method.
+func (s *Service) onLessonGraded(ctx context.Context, event eventbus.Event) error {
+	graded, ok := event.(lesson.LessonGraded)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.RecordGrade(ctx, Grade{
+		SourceType: SourceLesson, CourseID: graded.CourseID, ActivityID: graded.ActivityID,
+		RecordID: graded.AttemptID, UserID: graded.UserID, Title: graded.Title,
+		Score: graded.Score, MaxScore: graded.MaxScore, GradedAt: graded.GradedAt,
+		ReplaceSources: true,
+	})
+}
+
 func (s *Service) onActivityDeleted(ctx context.Context, event eventbus.Event) error {
 	deleted, ok := event.(activity.ActivityDeleted)
 	if !ok {
 		return unexpected(event)
 	}
 	switch deleted.Kind {
-	case SourceAssignment, SourceQuiz:
+	case SourceAssignment, SourceQuiz, SourceLesson:
 		return s.RemoveSource(ctx, deleted.Kind, deleted.ActivityID)
 	default:
 		return nil

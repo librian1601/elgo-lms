@@ -11,6 +11,7 @@ import {
   Link2,
   ListChecks,
   MessagesSquare,
+  Route,
   Smile,
   StickyNote,
   Vote,
@@ -33,6 +34,7 @@ export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = 
   glossary: 'bg-activity-glossary-bg text-activity-glossary-fg',
   sticky_notes: 'bg-activity-sticky-notes-bg text-activity-sticky-notes-fg',
   wiki: 'bg-activity-wiki-bg text-activity-wiki-fg',
+  lesson: 'bg-activity-lesson-bg text-activity-lesson-fg',
 }
 
 export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
@@ -51,4 +53,5 @@ export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
   glossary: BookA,
   sticky_notes: StickyNote,
   wiki: BookText,
+  lesson: Route,
 }

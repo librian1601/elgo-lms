@@ -24,10 +24,11 @@ function resolveLocale(locale?: SiteLocale): SiteLocale {
 const SOURCE_KEYS: Readonly<Record<GradeSourceType, TranslationKey>> = {
   assignment: 'gradebook.source.assignment',
   quiz: 'gradebook.source.quiz',
+  lesson: 'gradebook.source.lesson',
   manual: 'gradebook.source.manual',
 }
 
-/** Where a grade item's scores come from: an assignment, a quiz, or the teacher. */
+/** Where a grade item's scores come from: an assignment, a quiz, a lesson, or the teacher. */
 export function getSourceLabel(source: GradeSourceType, t: I18nContextValue['t']): string {
   return t(SOURCE_KEYS[source])
 }

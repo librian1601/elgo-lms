@@ -181,6 +181,16 @@ const WikiPageFormPage = lazy(async () => {
   return { default: module.WikiPageFormPage }
 })
 
+const LessonPageFormPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/LessonPageFormPage.tsx')
+  return { default: module.LessonPageFormPage }
+})
+
+const LessonPlayerPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/LessonPlayerPage.tsx')
+  return { default: module.LessonPlayerPage }
+})
+
 const SubmissionGradePage = lazy(async () => {
   const module = await import('../../features/activities/pages/SubmissionGradePage.tsx')
   return { default: module.SubmissionGradePage }
@@ -768,6 +778,30 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <WikiPageFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/lesson/pages/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <LessonPageFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/lesson/pages/:pageId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <LessonPageFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/lesson/attempts/:attemptId"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <LessonPlayerPage />
               </Suspense>
             }
           />

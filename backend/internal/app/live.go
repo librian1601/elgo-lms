@@ -29,6 +29,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
@@ -228,6 +229,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	glossaryRepository := glossary.NewRepository(pool, api.NewGlossaryActivityWriter(activityRepository))
 	stickyNotesRepository := stickynotes.NewRepository(pool, api.NewStickyNotesActivityWriter(activityRepository))
 	wikiRepository := wiki.NewRepository(pool, api.NewWikiActivityWriter(activityRepository))
+	lessonRepository := lesson.NewRepository(pool, api.NewLessonActivityWriter(activityRepository))
 	attendanceRepository := attendance.NewRepository(pool, api.NewAttendanceActivityWriter(activityRepository))
 	courseRepository := course.NewRepository(pool, iamRepository, activityRepository)
 	// Adding an activity asks the course module whether its section is live.
@@ -339,6 +341,14 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	lessonService := lesson.NewService(lesson.Dependencies{
+		Store:      lessonRepository,
+		Activities: api.NewLessonActivities(activityService),
+		Enrolments: api.NewEnrolments(courseRepository),
+		Directory:  api.NewLessonDirectory(iamService),
+		Publisher:  bus,
+		Logger:     logger,
+	})
 	attendanceService := attendance.NewService(attendance.Dependencies{
 		Store:      attendanceRepository,
 		Activities: api.NewAttendanceActivities(activityService),
@@ -359,7 +369,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Authorizer: checker,
 		Logger:     logger,
 	})
-	// The gradebook follows the grades of assignments and quizzes. The bus
+	// The gradebook follows the grades of assignments, quizzes and lessons. The bus
 	// outlives every publisher, so the subscriptions are never removed.
 	gradebookService.Subscribe(bus)
 
@@ -374,10 +384,11 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	})
 	activityService.SetPrerequisiteGuard(completionService)
 	completionService.Subscribe(bus)
-	// An assignment or quiz restored from the recycle bin announces its grades
+	// An assignment, quiz or lesson restored from the recycle bin announces its grades
 	// again, for the gradebook dropped its column on deletion.
 	assignmentService.Subscribe(bus)
 	quizService.Subscribe(bus)
+	lessonService.Subscribe(bus)
 
 	exams := quiz.NewLive(quizService)
 	hub.SetHooks(exams.Hooks())
@@ -563,6 +574,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		glossary.NewHandler(glossaryService),
 		stickynotes.NewHandler(stickyNotesService),
 		wiki.NewHandler(wikiService),
+		lesson.NewHandler(lessonService),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),

@@ -23,6 +23,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
@@ -164,6 +165,7 @@ type (
 	glossaryHandler    = glossary.Handler
 	stickyNotesHandler = stickynotes.Handler
 	wikiHandler        = wiki.Handler
+	lessonHandler      = lesson.Handler
 	completionHandler  = completion.Handler
 	workerHandler      = worker.Handler
 	trashHandler       = trash.Handler
@@ -188,6 +190,7 @@ type Server struct {
 	*glossaryHandler
 	*stickyNotesHandler
 	*wikiHandler
+	*lessonHandler
 	*completionHandler
 	*workerHandler
 	*trashHandler
@@ -204,6 +207,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
 	attendanceModule *attendance.Handler, feedbackModule *feedback.Handler,
 	glossaryModule *glossary.Handler, stickyNotesModule *stickynotes.Handler, wikiModule *wiki.Handler,
+	lessonModule *lesson.Handler,
 	completionModule *completion.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
 	downloads storage.SelfServed) *Server {
 	return &Server{
@@ -213,6 +217,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
 		attendanceHandler: attendanceModule, feedbackHandler: feedbackModule,
 		glossaryHandler: glossaryModule, stickyNotesHandler: stickyNotesModule, wikiHandler: wikiModule,
+		lessonHandler:     lessonModule,
 		completionHandler: completionModule, workerHandler: workerModule, trashHandler: trashModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}

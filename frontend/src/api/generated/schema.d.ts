@@ -4274,6 +4274,247 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a lesson
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `lesson` without pages to the section, and gives it an item in the gradebook.
+         */
+        post: operations["createLesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a lesson and the caller's attempts
+         * @description For participants and staff of the course. The pages are not part of it: `activity:manage` lists them, participants get them one by one while they work through an attempt.
+         */
+        get: operations["getLesson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a lesson
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged; `max_attempts`, `open_at` and `close_at` are cleared with null. Changing `max_score` rescales the scores of completed attempts, and changing it or `grading_method` sends the grades to the gradebook again.
+         */
+        patch: operations["updateLesson"];
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the pages with their branches
+         * @description Requires `activity:manage` on the activity: the branches hold the correct answers.
+         */
+        get: operations["listLessonPages"];
+        put?: never;
+        /**
+         * Add a page
+         * @description Requires `activity:manage` on the activity. Appends the page to the lesson. The target of a `specific_page` jump must be a page of the same lesson.
+         */
+        post: operations["createLessonPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/pages/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the pages
+         * @description Requires `activity:manage` on the activity. `page_ids` must list every page of the lesson exactly once.
+         */
+        put: operations["reorderLessonPages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/pages/{pageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a page
+         * @description Requires `activity:manage` on the activity. Branches sent with their `id` are kept, the others are removed. Steps taken before keep their answer and points. Once participants have been through the page, its `kind` and `question_type` are fixed (409 `lesson_page_has_answers`).
+         */
+        put: operations["updateLessonPage"];
+        post?: never;
+        /**
+         * Delete a page
+         * @description Requires `activity:manage` on the activity. Refused while participants have been through the page (409 `lesson_page_has_answers`) or a branch of another page leads to it (409 `lesson_page_referenced`). A participant who is on the page goes on with the next one.
+         */
+        delete: operations["deleteLessonPage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the attempts of the participants
+         * @description Requires `activity:manage` on the activity. The latest attempts come first.
+         */
+        get: operations["listLessonAttempts"];
+        put?: never;
+        /**
+         * Start or resume an attempt
+         * @description For actively enrolled participants without `activity:manage`, while the lesson is open (409 `lesson_not_open`, `lesson_closed`). An attempt under way is resumed on its current page; otherwise a new one starts, unless `max_attempts` is used up (409 `lesson_attempts_exhausted`), also under concurrent requests, or the lesson has no pages (409 `lesson_no_pages`).
+         */
+        post: operations["startLessonAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/attempts/{attemptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the steps of an attempt
+         * @description For `activity:manage`, and for the participant once the attempt is completed (409 `lesson_attempt_in_progress`) in a lesson with `allow_review` (403 `lesson_review_disabled`). It shows what was answered, never the correct answers that were not given.
+         */
+        get: operations["getLessonAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/attempts/{attemptId}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the current page of an attempt
+         * @description For the participant of the attempt. `page` is absent once the attempt is completed. It never tells which choice is correct, where a choice leads, or the accepted answers of a `short_text` question.
+         */
+        get: operations["playLessonAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/attempts/{attemptId}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the current page
+         * @description For the participant of the attempt, while the lesson is open. Records the choice or answer, and returns its feedback and the page it leads to. `page_id` and `step` must match the attempt (409 `lesson_page_changed`), so that a step sent twice counts once. The attempt is completed at the end of the lesson, or when it reaches the limit of `max(50, 10 * page_count)` steps.
+         */
+        post: operations["submitLessonStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export the attempts as CSV
+         * @description Requires `activity:manage` on the activity. One row per attempt, UTF-8 with BOM; cells starting with a spreadsheet formula character (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+         */
+        get: operations["exportLessonAttemptsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/announcements": {
         parameters: {
             query?: never;
@@ -5775,7 +6016,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson";
         /**
          * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
          * @enum {string}
@@ -6465,6 +6706,314 @@ export interface components {
         RevertWikiPageRequest: {
             expected_version?: number;
             edit_summary?: string;
+        };
+        /**
+         * @description Which completed attempts make up the grade of a participant.
+         * @enum {string}
+         */
+        LessonGradingMethod: "highest" | "latest" | "average";
+        /**
+         * @description Pages to read, and pages that ask something.
+         * @enum {string}
+         */
+        LessonPageKind: "content" | "question";
+        /**
+         * @description How a question page is answered: one of several choices, one of two, or a short typed answer.
+         * @enum {string}
+         */
+        LessonQuestionType: "mcq" | "true_false" | "short_text";
+        /**
+         * @description Where a branch leads.
+         * @enum {string}
+         */
+        LessonJumpType: "next_page" | "previous_page" | "this_page" | "end_of_lesson" | "specific_page";
+        /**
+         * @description State of an attempt.
+         * @enum {string}
+         */
+        LessonAttemptStatus: "in_progress" | "completed";
+        LessonAttempt: {
+            /** Format: uuid */
+            id: string;
+            attempt_number: number;
+            status: components["schemas"]["LessonAttemptStatus"];
+            step_count: number;
+            /** Format: double */
+            earned_points: number;
+            /**
+             * Format: double
+             * @description What the question pages of this attempt could earn so far.
+             */
+            max_points: number;
+            /**
+             * Format: double
+             * @description On the scale of `max_score`; null until the attempt is completed.
+             */
+            score: number | null;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+        };
+        Lesson: {
+            activity: components["schemas"]["Activity"];
+            /** Format: double */
+            max_score: number;
+            /** @description Null allows any number of attempts. */
+            max_attempts: number | null;
+            /** @description Whether participants may look back at the steps of a completed attempt. */
+            allow_review: boolean;
+            grading_method: components["schemas"]["LessonGradingMethod"];
+            /** Format: date-time */
+            open_at: string | null;
+            /** Format: date-time */
+            close_at: string | null;
+            page_count: number;
+            is_open: boolean;
+            can_manage: boolean;
+            /** @description Whether the caller can start or resume an attempt now. */
+            can_start: boolean;
+            /** @description Null when attempts are not limited. */
+            attempts_left: number | null;
+            /**
+             * Format: uuid
+             * @description The attempt under way; absent without one.
+             */
+            open_attempt_id?: string;
+            /**
+             * Format: double
+             * @description The grade of the caller by `grading_method`; null before the first completed attempt.
+             */
+            final_score: number | null;
+            /** @description The caller's own attempts, in order. */
+            attempts: components["schemas"]["LessonAttempt"][];
+            /** @description Attempts of all participants. Only for `activity:manage`. */
+            attempt_count?: number;
+        };
+        /** @description `grading_method` is `highest` when omitted. */
+        CreateLessonRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /**
+             * Format: double
+             * @default 100
+             */
+            max_score: number;
+            max_attempts?: number | null;
+            /** @default true */
+            allow_review: boolean;
+            grading_method?: components["schemas"]["LessonGradingMethod"];
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+        };
+        /** @description Omitted fields are left unchanged. `max_attempts`, `open_at` and `close_at` are cleared with null. */
+        UpdateLessonRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            /** Format: double */
+            max_score?: number;
+            max_attempts?: number | null;
+            allow_review?: boolean;
+            grading_method?: components["schemas"]["LessonGradingMethod"];
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+        };
+        LessonBranch: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            /** @description The button of a content page or the choice of a question. */
+            label: string;
+            /** @description For `short_text`: the accepted answer, compared without regard to case and surrounding spaces; null matches any other answer. */
+            answer_text: string | null;
+            /** @description Sanitized feedback shown after the branch was chosen. */
+            response_html: string;
+            is_correct: boolean;
+            /** Format: double */
+            score: number;
+            jump_type: components["schemas"]["LessonJumpType"];
+            /**
+             * Format: uuid
+             * @description Set for `specific_page`. When its target is gone, the branch leads to the next page.
+             */
+            jump_target_page_id: string | null;
+        };
+        /** @description A page as `activity:manage` sees it. `question_type` is set for `question` pages. */
+        LessonPage: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            kind: components["schemas"]["LessonPageKind"];
+            question_type?: components["schemas"]["LessonQuestionType"];
+            title: string;
+            /** @description Sanitized HTML. */
+            body_html: string;
+            branches: components["schemas"]["LessonBranch"][];
+            /** @description Steps participants have taken on this page. */
+            answer_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LessonPageList: {
+            items: components["schemas"]["LessonPage"][];
+        };
+        /** @description `answer_text` is for `short_text` questions, which need no `label`; every other branch needs one. `is_correct` and `score` are for question pages, `jump_target_page_id` for `specific_page`. */
+        LessonBranchInput: {
+            /**
+             * Format: uuid
+             * @description Of the branch to keep; omitted for a new one.
+             */
+            id?: string;
+            label?: string;
+            answer_text?: string | null;
+            response_html?: string;
+            is_correct?: boolean;
+            /**
+             * Format: double
+             * @description 1 for a correct branch and 0 for any other when omitted.
+             */
+            score?: number;
+            jump_type: components["schemas"]["LessonJumpType"];
+            /** Format: uuid */
+            jump_target_page_id?: string | null;
+        };
+        /** @description The whole content of a page. A content page without branches leads to the next page. `mcq` takes 2 to 10 choices with a correct one, `true_false` two with exactly one correct, `short_text` at least one accepted or any other answer. */
+        LessonPageInput: {
+            kind: components["schemas"]["LessonPageKind"];
+            question_type?: components["schemas"]["LessonQuestionType"];
+            title: string;
+            body_html?: string;
+            branches: components["schemas"]["LessonBranchInput"][];
+        };
+        ReorderLessonPagesRequest: {
+            page_ids: string[];
+        };
+        LessonPlayChoice: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+        };
+        /** @description A page as participants see it, without anything that gives the answer away. */
+        LessonPlayPage: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["LessonPageKind"];
+            question_type?: components["schemas"]["LessonQuestionType"];
+            title: string;
+            body_html: string;
+            /** @description The buttons or choices; empty for `short_text` and for a content page that only goes on. */
+            choices: components["schemas"]["LessonPlayChoice"][];
+        };
+        /** @description `page` is absent once the attempt is completed. */
+        LessonPlayState: {
+            attempt: components["schemas"]["LessonAttempt"];
+            page_count: number;
+            /** @description Different pages the participant has been through. */
+            pages_done: number;
+            page?: components["schemas"]["LessonPlayPage"];
+        };
+        LessonStepInput: {
+            /** Format: uuid */
+            page_id: string;
+            /** @description The number of this step: `step_count` of the attempt plus one. */
+            step: number;
+            /**
+             * Format: uuid
+             * @description The button or choice.
+             */
+            branch_id?: string;
+            /** @description The typed answer to a `short_text` question. */
+            answer_text?: string;
+        };
+        LessonStepResult: {
+            /** @description Null for a content page. */
+            is_correct: boolean | null;
+            /** Format: double */
+            points_awarded: number;
+            /** Format: double */
+            points_possible: number;
+            response_html: string;
+            /** @description Whether the attempt ended because of the limit of steps. */
+            step_limit_reached: boolean;
+            state: components["schemas"]["LessonPlayState"];
+        };
+        LessonParticipant: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            email?: string;
+            avatar_url?: string;
+        };
+        LessonReviewPage: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            kind: components["schemas"]["LessonPageKind"];
+            question_type?: components["schemas"]["LessonQuestionType"];
+            title: string;
+            body_html: string;
+        };
+        LessonAttemptStep: {
+            /** Format: uuid */
+            id: string;
+            step_order: number;
+            /** Format: uuid */
+            page_id: string;
+            /** @description What was chosen or typed; null for a page that only goes on. */
+            answer_text: string | null;
+            is_correct: boolean | null;
+            /** Format: double */
+            points_awarded: number;
+            /** Format: double */
+            points_possible: number;
+            response_html: string;
+            /** Format: date-time */
+            answered_at: string;
+        };
+        /** @description `participant` is only present for `activity:manage`. */
+        LessonAttemptDetail: {
+            attempt: components["schemas"]["LessonAttempt"];
+            participant?: components["schemas"]["LessonParticipant"];
+            /** @description The pages the steps refer to. */
+            pages: components["schemas"]["LessonReviewPage"][];
+            steps: components["schemas"]["LessonAttemptStep"][];
+        };
+        LessonAttemptRow: {
+            attempt: components["schemas"]["LessonAttempt"];
+            participant: components["schemas"]["LessonParticipant"];
+            /**
+             * Format: double
+             * @description The grade of the participant by `grading_method`.
+             */
+            final_score: number | null;
+        };
+        LessonAttemptStats: {
+            participant_count: number;
+            attempt_count: number;
+            completed_count: number;
+            /**
+             * Format: double
+             * @description Of the completed attempts.
+             */
+            average_score: number | null;
+            /** Format: double */
+            highest_score: number | null;
+        };
+        LessonAttemptPage: {
+            items: components["schemas"]["LessonAttemptRow"][];
+            total: number;
+            limit: number;
+            offset: number;
+            stats: components["schemas"]["LessonAttemptStats"];
         };
         /** @enum {string} */
         AttendanceStatus: "present" | "late" | "excused" | "absent";
@@ -7787,7 +8336,7 @@ export interface components {
          * @description Where the scores of a grade item come from.
          * @enum {string}
          */
-        GradeSourceType: "assignment" | "quiz" | "manual";
+        GradeSourceType: "assignment" | "quiz" | "lesson" | "manual";
         /**
          * @description The letter of a final percentage: A from 85, B from 70, C from 55, D from 40, E below.
          * @enum {string}
@@ -7870,7 +8419,7 @@ export interface components {
             source_type: components["schemas"]["GradeSourceType"];
             /**
              * Format: uuid
-             * @description The assignment or quiz activity; absent for manual items.
+             * @description The assignment, quiz or lesson activity; absent for manual items.
              */
             source_id?: string;
             title: string;
@@ -16413,6 +16962,435 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLessonRequest"];
+            };
+        };
+        responses: {
+            /** @description Lesson created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lesson detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLessonRequest"];
+            };
+        };
+        responses: {
+            /** @description Lesson updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listLessonPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pages in order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPageList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createLessonPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonPageInput"];
+            };
+        };
+        responses: {
+            /** @description Page added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderLessonPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderLessonPagesRequest"];
+            };
+        };
+        responses: {
+            /** @description Pages in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPageList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateLessonPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonPageInput"];
+            };
+        };
+        responses: {
+            /** @description Page updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteLessonPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listLessonAttempts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of attempts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonAttemptPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startLessonAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attempt resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPlayState"];
+                };
+            };
+            /** @description Attempt started */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPlayState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getLessonAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attempt with its steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonAttemptDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    playLessonAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State of the attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPlayState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    submitLessonStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonStepInput"];
+            };
+        };
+        responses: {
+            /** @description Step recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonStepResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportLessonAttemptsCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

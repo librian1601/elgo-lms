@@ -22,10 +22,12 @@ describe('completionLogic', () => {
     assert.equal(activitySupportsSubmit('glossary'), true)
     assert.equal(activitySupportsSubmit('sticky_notes'), true)
     assert.equal(activitySupportsSubmit('wiki'), true)
+    assert.equal(activitySupportsSubmit('lesson'), true)
     assert.equal(activitySupportsSubmit('page'), false)
 
     assert.equal(activitySupportsGrade('assignment'), true)
     assert.equal(activitySupportsGrade('quiz'), true)
+    assert.equal(activitySupportsGrade('lesson'), true)
     assert.equal(activitySupportsGrade('forum'), false)
 
     assert.equal(activityCanBePrerequisite('page'), true)

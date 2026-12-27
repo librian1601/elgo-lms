@@ -590,6 +590,80 @@ type LanguagePack struct {
 	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
+type LessonAttempt struct {
+	ID            uuid.UUID  `json:"id"`
+	ActivityID    uuid.UUID  `json:"activity_id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Status        string     `json:"status"`
+	CurrentPageID *uuid.UUID `json:"current_page_id"`
+	StepCount     int32      `json:"step_count"`
+	EarnedPoints  float64    `json:"earned_points"`
+	MaxPoints     float64    `json:"max_points"`
+	Score         float64    `json:"score"`
+	Metadata      []byte     `json:"metadata"`
+	StartedAt     time.Time  `json:"started_at"`
+	CompletedAt   *time.Time `json:"completed_at"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+type LessonAttemptStep struct {
+	ID             uuid.UUID  `json:"id"`
+	AttemptID      uuid.UUID  `json:"attempt_id"`
+	PageID         uuid.UUID  `json:"page_id"`
+	BranchID       *uuid.UUID `json:"branch_id"`
+	AnswerText     *string    `json:"answer_text"`
+	IsCorrect      *bool      `json:"is_correct"`
+	PointsAwarded  float64    `json:"points_awarded"`
+	PointsPossible float64    `json:"points_possible"`
+	StepOrder      int32      `json:"step_order"`
+	Metadata       []byte     `json:"metadata"`
+	AnsweredAt     time.Time  `json:"answered_at"`
+}
+
+type LessonBranch struct {
+	ID               uuid.UUID  `json:"id"`
+	PageID           uuid.UUID  `json:"page_id"`
+	Position         int32      `json:"position"`
+	Label            string     `json:"label"`
+	AnswerText       *string    `json:"answer_text"`
+	ResponseHtml     *string    `json:"response_html"`
+	IsCorrect        bool       `json:"is_correct"`
+	Score            float64    `json:"score"`
+	JumpType         string     `json:"jump_type"`
+	JumpTargetPageID *uuid.UUID `json:"jump_target_page_id"`
+	Metadata         []byte     `json:"metadata"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+type LessonPage struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Position     int32     `json:"position"`
+	Kind         string    `json:"kind"`
+	QuestionType *string   `json:"question_type"`
+	Title        string    `json:"title"`
+	BodyHtml     string    `json:"body_html"`
+	Metadata     []byte    `json:"metadata"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type LessonSetting struct {
+	ActivityID    uuid.UUID  `json:"activity_id"`
+	MaxScore      float64    `json:"max_score"`
+	MaxAttempts   *int32     `json:"max_attempts"`
+	AllowReview   bool       `json:"allow_review"`
+	GradingMethod string     `json:"grading_method"`
+	OpenAt        *time.Time `json:"open_at"`
+	CloseAt       *time.Time `json:"close_at"`
+	Metadata      []byte     `json:"metadata"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
 type PortalAgendaItem struct {
 	ID          uuid.UUID  `json:"id"`
 	Title       string     `json:"title"`

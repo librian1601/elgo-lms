@@ -255,6 +255,24 @@ func (f *fakeStore) RescaleEntries(_ context.Context, itemID uuid.UUID, oldMax, 
 	return nil
 }
 
+func (f *fakeStore) RefreshRawScores(_ context.Context, itemID uuid.UUID, itemMax float64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for key, e := range f.entries {
+		best, found := 0.0, false
+		for source, s := range f.sources {
+			if source[0] == itemID && s.UserID == key[1] {
+				best, found = math.Max(best, math.Min(s.Score/s.MaxScore, 1)), true
+			}
+		}
+		if key[0] == itemID && found {
+			e.RawScore = ptr(round2(best * itemMax))
+			f.entries[key] = e
+		}
+	}
+	return nil
+}
+
 func (f *fakeStore) LockEntrySlot(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 
 func (f *fakeStore) LatestUserSourceTime(_ context.Context, itemID, userID uuid.UUID) (time.Time, bool, error) {

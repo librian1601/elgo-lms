@@ -17,7 +17,7 @@
 ## Features in v1.8.1
 
 ### Teaching and learning
-- **13 activity modules** from one backend registry: 7 activities (`assignment`, `quiz`, `forum`, `choice`, `attendance`, `feedback`, `glossary`) and 6 resources (`file`, `page`, `url`, `text_media`, `folder`, `book`).
+- **16 activity modules** from one backend registry: 10 activities (`assignment`, `quiz`, `forum`, `choice`, `attendance`, `feedback`, `glossary`, `sticky_notes`, `wiki`, `lesson`) and 6 resources (`file`, `page`, `url`, `text_media`, `folder`, `book`).
 - **Courses**: nested categories, sections, tags, cover images, course-level upload caps, forced course language, and full-page course settings.
 - **Enrolment**: manual, self-enrolment with key, and **cohort sync** (system- or category-scoped cohorts).
 - **Course groups and `group_mode`** (`none`, `separate`, `visible`), with round-robin auto-assign and `?group_id=` filters on participants, forums, gradebook, attendance, assignments and quiz results.
@@ -63,10 +63,10 @@
 | :--- | :--- |
 | Backend | Go, `chi/v5`, `pgx/v5` + `sqlc` (no ORM), `goose` migrations, `coder/websocket`, `log/slog` |
 | Frontend | React, Vite, TypeScript (strict), TanStack Query, Zustand, Tailwind CSS with semantic design tokens |
-| Data | PostgreSQL 16+ (24 embedded migrations), Redis 7+ (cache, rate limits, pub/sub, streams, presence) |
+| Data | PostgreSQL 16+ (35 embedded migrations), Redis 7+ (cache, rate limits, pub/sub, streams, presence) |
 | API | Contract-first [`api/openapi.yaml`](api/openapi.yaml), generated Go server and TypeScript types |
 
-The backend is split into **18 domain modules** (`iam`, `cohort`, `course`, `activity`, `assignment`, `quiz`, `forum`, `choice`, `attendance`, `feedback`, `glossary`, `completion`, `gradebook`, `theme`, `site`, `installer`, `system`, `trash`). Modules own their tables and talk to each other only through Go interfaces and a post-commit event bus. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The backend is split into **21 domain modules** (`iam`, `cohort`, `course`, `activity`, `assignment`, `quiz`, `forum`, `choice`, `attendance`, `feedback`, `glossary`, `stickynotes`, `wiki`, `lesson`, `completion`, `gradebook`, `theme`, `site`, `installer`, `system`, `trash`). Modules own their tables and talk to each other only through Go interfaces and a post-commit event bus. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 

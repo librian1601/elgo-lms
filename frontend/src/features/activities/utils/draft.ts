@@ -8,6 +8,8 @@ import { closesBeforeOpening } from '../feedback/guards.ts'
 import type { Feedback } from '../feedback/types.ts'
 import type { Forum, ForumType } from '../forum/types.ts'
 import type { Glossary } from '../glossary/types.ts'
+import { parseMaxAttempts } from '../lesson/guards.ts'
+import type { Lesson, LessonGradingMethod } from '../lesson/types.ts'
 import { parseMaxNotesInput } from '../stickynotes/guards.ts'
 import type { StickyNotesBoard } from '../stickynotes/types.ts'
 import type { Wiki } from '../wiki/types.ts'
@@ -53,6 +55,7 @@ export type DraftType =
   | 'glossary'
   | 'sticky_notes'
   | 'wiki'
+  | 'lesson'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
@@ -109,6 +112,13 @@ export interface ActivityDraft {
   /** Wiki settings. Pages & revisions live on the wiki view. */
   readonly wikiFirstPageTitle: string
   readonly wikiLocked: boolean
+  /** Lesson settings, numbers as typed. Pages live on the lesson view. */
+  readonly lessonMaxScore: string
+  readonly lessonMaxAttempts: string
+  readonly lessonGradingMethod: LessonGradingMethod
+  readonly lessonAllowReview: boolean
+  readonly lessonOpenAt: string
+  readonly lessonCloseAt: string
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -155,6 +165,12 @@ export const EMPTY_DRAFT: ActivityDraft = {
   stickyNotesLocked: false,
   wikiFirstPageTitle: '',
   wikiLocked: false,
+  lessonMaxScore: '100',
+  lessonMaxAttempts: '',
+  lessonGradingMethod: 'highest',
+  lessonAllowReview: true,
+  lessonOpenAt: '',
+  lessonCloseAt: '',
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -305,6 +321,22 @@ export function draftFromWiki(wiki: Wiki): ActivityDraft {
   }
 }
 
+export function draftFromLesson(lesson: Lesson): ActivityDraft {
+  return {
+    ...EMPTY_DRAFT,
+    type: 'lesson',
+    title: lesson.activity.title,
+    summary: lesson.activity.summary,
+    isVisible: lesson.activity.is_visible,
+    lessonMaxScore: String(lesson.max_score),
+    lessonMaxAttempts: lesson.max_attempts !== null ? String(lesson.max_attempts) : '',
+    lessonGradingMethod: lesson.grading_method,
+    lessonAllowReview: lesson.allow_review,
+    lessonOpenAt: lesson.open_at !== null ? toLocalInput(lesson.open_at) : '',
+    lessonCloseAt: lesson.close_at !== null ? toLocalInput(lesson.close_at) : '',
+  }
+}
+
 function validateWindow(openAt: string, closeAt: string, locale: SiteLocale): void {
   if (closesBeforeOpening(openAt, closeAt)) {
     throw invalidField(
@@ -339,6 +371,28 @@ function validateStickyNotesMax(raw: string, locale: SiteLocale): number | null 
     )
   }
   return parsed.value
+}
+
+function lessonSettings(draft: ActivityDraft, locale: SiteLocale) {
+  const maxScore = parseMaxScore(draft.lessonMaxScore, locale)
+  const maxAttempts = parseMaxAttempts(draft.lessonMaxAttempts)
+  if (!maxAttempts.ok) {
+    throw invalidField(
+      'max_attempts',
+      locale === 'en'
+        ? 'Enter a whole number between 1 and 1000, or leave blank.'
+        : 'Isi bilangan bulat antara 1 sampai 1000, atau kosongkan.',
+    )
+  }
+  validateWindow(draft.lessonOpenAt, draft.lessonCloseAt, locale)
+  return {
+    max_score: maxScore,
+    max_attempts: maxAttempts.value,
+    grading_method: draft.lessonGradingMethod,
+    allow_review: draft.lessonAllowReview,
+    open_at: toIso(draft.lessonOpenAt),
+    close_at: toIso(draft.lessonCloseAt),
+  }
 }
 
 function validateChoiceFields(draft: ActivityDraft, locale: SiteLocale) {
@@ -537,6 +591,8 @@ export function toNewActivity(
         },
       }
     }
+    case 'lesson':
+      return { type: 'lesson', body: { ...base, ...lessonSettings(draft, active) } }
   }
 }
 
@@ -671,6 +727,10 @@ export function toActivityChange(
         locked: draft.wikiLocked,
       },
     }
+  }
+
+  if (draft.type === 'lesson') {
+    return { type: 'lesson', id, body: { ...base, ...lessonSettings(draft, active) } }
   }
 
   return {

@@ -38,6 +38,8 @@ const (
 	stickyNoteVoteRoute     = "POST /api/v1/sticky-notes/{activityId}/notes/{noteId}/vote"
 	wikiPageCreateRoute     = "POST /api/v1/wikis/{activityId}/pages"
 	wikiPageUpdateRoute     = "PUT /api/v1/wikis/{activityId}/pages/{pageId}"
+	lessonStartRoute        = "POST /api/v1/lessons/{activityId}/attempts"
+	lessonStepRoute         = "POST /api/v1/lessons/{activityId}/attempts/{attemptId}/steps"
 	registerRoute           = "POST /api/v1/auth/register"
 	resendVerificationRoute = "POST /api/v1/auth/resend-verification"
 	oauthStartRoute         = "GET /api/v1/auth/oauth/google/start"
@@ -47,6 +49,11 @@ const (
 // may start for each login it may try. There is no name to count them by, and a
 // whole school may share one address; each attempt only costs a key in Redis.
 const oauthStartsPerLogin = 10
+
+// lessonStepsPerEnrolment is how many steps one user may take in lessons for each
+// self enrolment they may try. A page of a lesson can be a few lines, so that a
+// quick reader takes many in a minute.
+const lessonStepsPerEnrolment = 6
 
 // Emails a visitor may have sent to one address before they must wait.
 const (
@@ -70,6 +77,8 @@ type RateLimits struct {
 	StickyNoteWrite    ratelimit.Rule
 	StickyNoteVote     ratelimit.Rule
 	WikiWrite          ratelimit.Rule
+	LessonStart        ratelimit.Rule
+	LessonStep         ratelimit.Rule
 	Register           ratelimit.Rule
 	// Resend counts per client address, ResendTo per recipient.
 	Resend   ratelimit.Rule
@@ -81,9 +90,10 @@ type RateLimits struct {
 
 // NewRateLimits limits logins per client address and login name, password
 // changes per user like logins, self enrolments, attendance self-mark PIN
-// attempts and feedback responses per user and target, and candidate directory
-// searches, forum writes and new glossary entries per user, to the attempts per
-// minute given; 0 turns one of them off.
+// attempts, feedback responses and starts of a lesson per user and target, and
+// candidate directory searches, forum writes, new glossary entries and the steps
+// taken in lessons per user, to the attempts per minute given or a multiple of
+// them; 0 turns one of them off.
 // Registrations are limited per client address like logins, and requests for
 // another verification email to half of that, and to a few per recipient.
 // Attempts to sign in with Google are limited per client address too, to ten
@@ -111,6 +121,8 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		StickyNoteWrite:    ratelimit.PerMinute("sticky_note_write", enrolmentsPerMinute*2),
 		StickyNoteVote:     ratelimit.PerMinute("sticky_note_vote", enrolmentsPerMinute*4),
 		WikiWrite:          ratelimit.PerMinute("wiki_write", enrolmentsPerMinute*2),
+		LessonStart:        ratelimit.PerMinute("lesson_start", enrolmentsPerMinute),
+		LessonStep:         ratelimit.PerMinute("lesson_step", enrolmentsPerMinute*lessonStepsPerEnrolment),
 		Register:           ratelimit.PerMinute("register", loginsPerMinute),
 		Resend:             ratelimit.PerMinute("resend_verification", (loginsPerMinute+1)/2),
 		ResendTo:           resendTo,
@@ -248,6 +260,22 @@ func (l RateLimits) check(r *http.Request) error {
 			return nil
 		}
 		return l.Limiter.Allow(r.Context(), l.WikiWrite, userID.String())
+	case lessonStartRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		activityID, err := uuid.Parse(chi.URLParam(r, "activityId"))
+		if err != nil {
+			return apperr.Invalid("activityId", "must be a UUID")
+		}
+		return l.Limiter.Allow(r.Context(), l.LessonStart, enrolKey(userID, activityID))
+	case lessonStepRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.LessonStep, userID.String())
 	default:
 		return nil
 	}
