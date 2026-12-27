@@ -213,6 +213,17 @@ const SERVER_MODULES: readonly ActivityModule[] = [
     required_capability: 'activity:manage',
     starred: false,
   },
+  {
+    type: 'imscp',
+    kind: 'imscp',
+    category: 'resource',
+    default_order: 190,
+    name_key: 'activity.module.imscp.name',
+    description_key: 'activity.module.imscp.description',
+    tips_key: 'activity.module.imscp.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
 ]
 
 describe('activity module runtime type guards', () => {
@@ -257,6 +268,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         'lesson',
         'workshop',
         'database',
+        'imscp',
       ],
     )
     assert.equal(
@@ -336,7 +348,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         type: 'scorm',
         kind: 'resource',
         category: 'activity',
-        default_order: 190,
+        default_order: 200,
         name_key: 'activity.module.scorm.name',
         description_key: 'activity.module.scorm.description',
         tips_key: 'activity.module.scorm.tips',
@@ -373,6 +385,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         'lesson',
         'workshop',
         'database',
+        'imscp',
       ],
     )
   })
@@ -405,6 +418,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         'lesson',
         'workshop',
         'database',
+        'imscp',
       ],
     )
   })
@@ -422,7 +436,7 @@ describe('filterChooserModules & search', () => {
     const allText = (m: (typeof resolved)[number]) =>
       `${activitiesIdMessages[m.nameKey]} ${activitiesIdMessages[m.summaryKey]}`
 
-    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 18)
+    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 19)
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'activity', query: '', getSearchText: allText }).map(
         (m) => m.type,
@@ -433,7 +447,7 @@ describe('filterChooserModules & search', () => {
       filterChooserModules(resolved, { tab: 'resource', query: '', getSearchText: allText }).map(
         (m) => m.type,
       ),
-      ['file', 'page', 'url', 'text_media', 'folder', 'book'],
+      ['file', 'page', 'url', 'text_media', 'folder', 'book', 'imscp'],
     )
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'starred', query: '', getSearchText: allText }).map(
@@ -471,7 +485,13 @@ describe('filterChooserModules & search', () => {
       filterChooserModules(resolved, { tab: 'resource', query: 'zip', getSearchText: enSearch }).map(
         (m) => m.type,
       ),
-      ['folder'],
+      ['folder', 'imscp'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'resource', query: 'paket konten', getSearchText: idSearch }).map(
+        (m) => m.type,
+      ),
+      ['imscp'],
     )
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'resource', query: 'sub-bab', getSearchText: idSearch }).map(
@@ -611,7 +631,9 @@ describe('applyOptimisticModuleStar & isActivityModuleKey', () => {
     assert.equal(isActivityModuleKey('lesson'), true)
     assert.equal(isActivityModuleKey('workshop'), true)
     assert.equal(isActivityModuleKey('database'), true)
+    assert.equal(isActivityModuleKey('imscp'), true)
     assert.equal(isActivityModuleKey('scorm'), false)
+    assert.equal(isActivityModuleKey('h5p'), false)
     assert.equal(isActivityModuleKey(null), false)
   })
 })

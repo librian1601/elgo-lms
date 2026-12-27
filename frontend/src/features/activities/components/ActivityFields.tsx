@@ -34,6 +34,7 @@ import { StickyNotesFields } from './StickyNotesFields.tsx'
 import { WikiFields } from './WikiFields.tsx'
 import { WorkshopFields } from './WorkshopFields.tsx'
 import { DatabaseFields } from './DatabaseFields.tsx'
+import { ImscpFields } from './ImscpFields.tsx'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -97,6 +98,15 @@ export function ActivityFields({
       )}
       {draft.type === 'file' && editing && (
         <p className="text-sm text-text-muted">{t('activity.edit.fileImmutable')}</p>
+      )}
+      {draft.type === 'imscp' && (
+        <ImscpFields
+          draft={draft}
+          onChange={onChange}
+          errors={errors}
+          editing={editing}
+          limitBytes={perFileLimit}
+        />
       )}
 
       <Input

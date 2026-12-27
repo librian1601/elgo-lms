@@ -25,6 +25,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
@@ -62,6 +63,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		choice.NewHandler(nil), attendance.NewHandler(nil), feedback.NewHandler(nil),
 		glossary.NewHandler(nil), stickynotes.NewHandler(nil), wiki.NewHandler(nil), lesson.NewHandler(nil),
 		workshop.NewHandler(nil, logger), database.NewHandler(nil, logger),
+		imscp.NewHandler(nil, logger),
 		completion.NewHandler(nil), worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
@@ -143,8 +145,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// criteria, submissions, allocations, peer assessments, grading, and CSV export.
 	// 288 before the 14 protected operations of M7-02 Wave 3C: Database CRUD, fields,
 	// field reorder, entries CRUD, approval, and dynamic CSV export.
-	if protected != 302 {
-		t.Errorf("protected routes = %d, want 302", protected)
+	// 302 before the 5 protected operations of M7-03 Wave 4A: create, read, update
+	// and launch an IMS Content Package, and record progress in it.
+	if protected != 307 {
+		t.Errorf("protected routes = %d, want 307", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

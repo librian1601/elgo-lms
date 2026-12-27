@@ -42,6 +42,7 @@ const TYPES = Object.keys({
   lesson: true,
   workshop: true,
   database: true,
+  imscp: true,
 } satisfies Record<DraftType, true>) as readonly DraftType[]
 
 /** A draft with only what its type requires; every optional field is blank. */
@@ -51,6 +52,7 @@ function blankDraft(type: DraftType, changes: Partial<ActivityDraft> = {}): Acti
     type,
     title: 'Pecahan',
     ...(type === 'file' ? { file: new File(['isi'], 'materi.txt') } : {}),
+    ...(type === 'imscp' ? { file: new File(['isi'], 'paket.zip') } : {}),
     ...(type === 'choice'
       ? {
           choiceOptions: [
@@ -308,4 +310,32 @@ describe('unreadable times of the other dated modules', () => {
       assert.throws(() => toNewActivity(blankDraft(type, changes), 'id'), rejectsField(field))
     })
   }
+})
+
+describe('IMS content package', () => {
+  const zip = new File(['isi'], 'paket.zip')
+
+  it('needs a .zip file within the course limit to be created', () => {
+    const create = (file: File | null, limit?: number) => () =>
+      toNewActivity(blankDraft('imscp', { file }), 'id', limit)
+    assert.throws(create(null), rejectsField('file', /Pilih paket/))
+    assert.throws(create(new File(['isi'], 'paket.rar')), rejectsField('file', /\.zip/))
+    assert.throws(create(new File([], 'paket.zip')), rejectsField('file', /kosong/))
+    assert.throws(create(zip, 2), rejectsField('file', /maksimal/))
+    assert.doesNotThrow(create(zip, 3))
+  })
+
+  it('keeps the current package unless another file is chosen', () => {
+    const original = blankDraft('imscp', { file: null })
+    assert.deepEqual(changeBody({ ...original, title: 'Baru' }, original), {
+      title: 'Baru',
+      summary: '',
+      is_visible: true,
+    })
+    assert.equal(changeBody({ ...original, file: zip }, original)['file'], zip)
+    assert.throws(
+      () => toActivityChange('a1', { ...original, file: zip }, original, 'id', 2),
+      rejectsField('file', /maksimal/),
+    )
+  })
 })

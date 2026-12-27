@@ -615,6 +615,34 @@ type GradeItem struct {
 	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
+type ImscpPackage struct {
+	ActivityID          uuid.UUID  `json:"activity_id"`
+	RevisionID          uuid.UUID  `json:"revision_id"`
+	PackageFilename     string     `json:"package_filename"`
+	PackageSize         int64      `json:"package_size"`
+	FileCount           int32      `json:"file_count"`
+	TotalExtractedBytes int64      `json:"total_extracted_bytes"`
+	ManifestTitle       string     `json:"manifest_title"`
+	TocJson             []byte     `json:"toc_json"`
+	DefaultEntryPath    string     `json:"default_entry_path"`
+	StoragePrefix       string     `json:"storage_prefix"`
+	FilesJson           []byte     `json:"files_json"`
+	UploadedBy          *uuid.UUID `json:"uploaded_by"`
+	Metadata            []byte     `json:"metadata"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+}
+
+type ImscpProgress struct {
+	ActivityID     uuid.UUID `json:"activity_id"`
+	UserID         uuid.UUID `json:"user_id"`
+	LastItemID     *string   `json:"last_item_id"`
+	VisitedItemIds []byte    `json:"visited_item_ids"`
+	Metadata       []byte    `json:"metadata"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
 type InstitutionSetting struct {
 	Key       string     `json:"key"`
 	Payload   []byte     `json:"payload"`

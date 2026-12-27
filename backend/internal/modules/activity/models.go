@@ -48,6 +48,9 @@ const (
 	KindWorkshop = "workshop"
 	// KindDatabase is created and configured through the database module.
 	KindDatabase = "database"
+	// KindImscp (IMS Content Package) is created and configured through the
+	// imscp module.
+	KindImscp = "imscp"
 )
 
 // Resource types.

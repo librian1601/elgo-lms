@@ -21,6 +21,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.kind.lesson': 'Lesson',
   'activity.kind.workshop': 'Workshop',
   'activity.kind.database': 'Database',
+  'activity.kind.imscp': 'IMS content package',
   'activity.loadingList': 'Loading materials…',
   'activity.emptyTeacher': 'No materials, assignments, or quizzes in this section yet.',
   'activity.emptyStudent': 'No materials in this section yet.',
@@ -101,6 +102,9 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.optDatabaseLabel': 'Database',
   'activity.create.optDatabaseHint':
     'Structured searchable entries built from custom teacher-defined field schemas.',
+  'activity.create.optImscpLabel': 'IMS content package',
+  'activity.create.optImscpHint':
+    'Upload a .zip file with an imsmanifest.xml to read page by page.',
   'activity.create.submitFile': 'Upload file',
   'activity.create.submitUrl': 'Add link',
   'activity.create.submitPage': 'Add page',
@@ -119,6 +123,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.submitLesson': 'Create lesson',
   'activity.create.submitWorkshop': 'Create workshop',
   'activity.create.submitDatabase': 'Create database',
+  'activity.create.submitImscp': 'Upload package',
 
   'activity.edit.titleMaterial': 'Edit material',
   'activity.edit.titleAssignment': 'Edit assignment',
@@ -132,6 +137,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.edit.titleLesson': 'Edit lesson',
   'activity.edit.titleWorkshop': 'Edit workshop',
   'activity.edit.titleDatabase': 'Edit database',
+  'activity.edit.titleImscp': 'Edit IMS content package',
   'activity.edit.loadingLatest': 'Loading latest content…',
   'activity.edit.forbidden': 'You do not have permission to edit this material.',
   'activity.edit.fileImmutable':
@@ -151,6 +157,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.delete.titleLesson': 'Delete lesson',
   'activity.delete.titleWorkshop': 'Delete workshop',
   'activity.delete.titleDatabase': 'Delete database',
+  'activity.delete.titleImscp': 'Delete IMS content package',
   'activity.delete.forbidden': 'You do not have permission to delete this material.',
   'activity.delete.bodyPrefix': 'Remove',
   'activity.delete.bodySuffix': 'from the syllabus?',
@@ -174,6 +181,8 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'All rubric criteria, submissions, peer assessments, and both gradebook items will no longer be accessible.',
   'activity.delete.databaseNote':
     'All field definitions, participant entries, and uploaded files or images in this database will no longer be accessible.',
+  'activity.delete.imscpNote':
+    'All pages in the package and the reading progress of participants will no longer be accessible.',
 
   'activity.field.file': 'Material file',
   'activity.field.fileHint': 'Maximum 25 MB.',
@@ -467,6 +476,13 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'The Database module lets instructors define custom field schemas (short text, rich text, number, date, URL, single/multi-select, checkbox, file, and safe raster image). Instructors and learners contribute searchable, filterable, sortable structured entries with both list and single-entry views plus formula-safe CSV export.',
   'activity.module.database.tips':
     'Great for student project catalogs, field observation logs, visual galleries, or shared course directories. Turn on instructor approval when learner entries should be reviewed before publication.',
+  'activity.module.imscp.name': 'IMS Content Package',
+  'activity.module.imscp.description':
+    'Show web content from an IMS package together with its table of contents.',
+  'activity.module.imscp.info':
+    'The IMS Content Package module shows material made in another tool and exported as an IMS Content Packaging .zip file. The table of contents comes from its imsmanifest.xml, and each participant continues where they stopped. Package content runs apart from the LMS: its scripts can neither read participant accounts nor contact other sites.',
+  'activity.module.imscp.tips':
+    'Good for reading modules from eXeLearning or another LMS. Keep images, styles and videos inside the package, because files from the internet are not loaded.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'This text and media area has no content yet.',
@@ -1816,4 +1832,52 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.database.errFileTooLarge': 'File exceeds the limit ({limit}).',
   'activity.database.errNotOpen': 'This database is not open for new entries yet.',
   'activity.database.errClosed': 'This database is closed.',
+
+  // IMS Content Package
+  'activity.imscp.loading': 'Loading content package…',
+  'activity.imscp.opening': 'Opening page…',
+  'activity.imscp.empty': 'This package has no page to open.',
+  'activity.imscp.tocTitle': 'Table of contents',
+  'activity.imscp.showToc': 'Show',
+  'activity.imscp.hideToc': 'Hide',
+  'activity.imscp.visited': 'Opened',
+  'activity.imscp.progressLabel': 'Reading progress',
+  'activity.imscp.progress': '{visited} of {total} pages opened',
+  'activity.imscp.pagePosition': 'Page {current} of {total}',
+  'activity.imscp.previous': 'Previous',
+  'activity.imscp.next': 'Next',
+  'activity.imscp.fullscreen': 'Full screen',
+  'activity.imscp.exitFullscreen': 'Exit full screen',
+  'activity.imscp.progressFailed': 'Your reading progress was not saved.',
+  'activity.imscp.fileLabel': 'IMS package (.zip)',
+  'activity.imscp.fileHint': 'A .zip file that contains an imsmanifest.xml, up to {size}.',
+  'activity.imscp.replaceLabel': 'Replace package (.zip)',
+  'activity.imscp.replaceHint':
+    'Leave empty to keep the current package. Up to {size}. Participants keep their progress on pages that the new package also has.',
+  'activity.imscp.currentPackage': 'Current package',
+  'activity.imscp.factFile': 'File',
+  'activity.imscp.factTitle': 'Title in the package',
+  'activity.imscp.factContent': 'Content',
+  'activity.imscp.factUploaded': 'Uploaded',
+  'activity.imscp.contentSummary': '{pages} pages, {files} files, {size} unpacked',
+
+  // Refused content packages (IMS, and the package formats after it)
+  'activity.package.errInvalidZip':
+    'The package is not an intact .zip file. Export it again and retry.',
+  'activity.package.errTooLarge': 'The package or a file inside it is over the size limit.',
+  'activity.package.errUnsafePath':
+    'The package contains an unsafe file name, such as a path that leads out of the package.',
+  'activity.package.errUnsafeEntry':
+    'The package contains a symbolic link, a special file, or an encrypted file.',
+  'activity.package.errForbiddenFile': 'The package contains a file type that is not allowed.',
+  'activity.package.errTooManyFiles': 'The package contains too many files.',
+  'activity.package.errExpandsTooMuch': 'The package becomes too large when unpacked.',
+  'activity.package.errUnsafeXml':
+    'The imsmanifest.xml file was refused as unsafe: it must not declare a DOCTYPE or entities, and must be UTF-8 text of a reasonable size.',
+  'activity.package.errManifestMissing':
+    'There is no imsmanifest.xml in the top folder of the package.',
+  'activity.package.errManifestInvalid': 'The imsmanifest.xml file is damaged or cannot be read.',
+  'activity.package.errBrokenReference':
+    'The imsmanifest.xml refers to a file that is not in the package or cannot be shown.',
+  'activity.package.errNoEntry': 'The package has no page to open.',
 }

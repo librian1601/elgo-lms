@@ -79,6 +79,9 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Put("/api/v1/workshops/{activityId}/assessments/{assessmentId}", echo)
 	limited.Post("/api/v1/databases/{activityId}/entries", echo)
 	limited.Put("/api/v1/databases/{activityId}/entries/{entryId}", echo)
+	limited.Post("/api/v1/courses/{courseId}/sections/{sectionId}/imscp", echo)
+	limited.Patch("/api/v1/imscp/{activityId}", echo)
+	limited.Post("/api/v1/imscp/{activityId}/launch", echo)
 	return router
 }
 
@@ -499,6 +502,30 @@ func TestRateLimitDatabase(t *testing.T) {
 		t.Fatalf("second database entry write = %d", rec.Code)
 	}
 	assertRateLimited(t, post(t, handler, createPath, "198.51.100.7:4000", "{}"))
+}
+
+func TestRateLimitContentPackages(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // PackageUpload = 1/min, PackageLaunch = 4/min
+	handler := limitedRouter(limits, uuid.New())
+	const address = "198.51.100.7:4000"
+
+	createPath := "/api/v1/courses/" + uuid.NewString() + "/sections/" + uuid.NewString() + "/imscp"
+	if rec := post(t, handler, createPath, address, "{}"); rec.Code != http.StatusOK {
+		t.Fatalf("first upload = %d", rec.Code)
+	}
+	// Replacing a package counts against the same limit.
+	replace := httptest.NewRequestWithContext(t.Context(), http.MethodPatch, "/api/v1/imscp/"+uuid.NewString(), strings.NewReader("{}"))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, replace)
+	assertRateLimited(t, rec)
+
+	for i := range 4 {
+		if rec = post(t, handler, "/api/v1/imscp/"+uuid.NewString()+"/launch", address, "{}"); rec.Code != http.StatusOK {
+			t.Fatalf("launch %d = %d", i+1, rec.Code)
+		}
+	}
+	assertRateLimited(t, post(t, handler, "/api/v1/imscp/"+uuid.NewString()+"/launch", address, "{}"))
 }
 
 func TestRateLimitRegistration(t *testing.T) {

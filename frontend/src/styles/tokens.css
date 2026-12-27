@@ -60,6 +60,11 @@
   --color-activity-workshop-fg: #8C3B23;
   --color-activity-database-bg: #EFECE7;
   --color-activity-database-fg: #4E3B2B;
+  --color-activity-imscp-bg: #E9EEF0;
+  --color-activity-imscp-fg: #34505C;
+
+  /* The page behind uploaded web content, which is written for a white one */
+  --color-package-canvas: #FFFFFF;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -145,6 +150,11 @@
   --color-activity-workshop-fg: #8C3B23;
   --color-activity-database-bg: #EFECE7;
   --color-activity-database-fg: #4E3B2B;
+  --color-activity-imscp-bg: #E9EEF0;
+  --color-activity-imscp-fg: #34505C;
+
+  /* The page behind uploaded web content, which is written for a white one */
+  --color-package-canvas: #FFFFFF;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -224,6 +234,10 @@
   --color-activity-workshop-fg: #F0AD99;
   --color-activity-database-bg: #2A241E;
   --color-activity-database-fg: #DEC8B4;
+  --color-activity-imscp-bg: #1F282D;
+  --color-activity-imscp-fg: #A9C4CF;
+
+  --color-package-canvas: #FFFFFF;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.24);
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 4px 14px -4px rgb(0 0 0 / 0.36);

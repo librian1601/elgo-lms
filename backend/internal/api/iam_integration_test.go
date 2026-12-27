@@ -47,6 +47,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
@@ -59,6 +60,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/pkgserve"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
@@ -235,6 +237,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	lessonRepo := lesson.NewRepository(pool, NewLessonActivityWriter(activityRepo))
 	workshopRepo := workshop.NewRepository(pool, NewWorkshopActivityWriter(activityRepo))
 	databaseRepo := dbmod.NewRepository(pool, NewDatabaseActivityWriter(activityRepo))
+	imscpRepo := imscp.NewRepository(pool, NewImscpActivityWriter(activityRepo))
 	attendanceRepo := attendance.NewRepository(pool, NewAttendanceActivityWriter(activityRepo))
 	courseRepo := course.NewRepository(pool, repo, activityRepo)
 	activityRepo.SetSectionGuard(courseRepo)
@@ -371,6 +374,19 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Publisher:    bus,
 		Logger:       logger,
 	})
+	packageSigner, err := pkgserve.NewSigner(integrationSecret)
+	if err != nil {
+		t.Fatalf("pkgserve.NewSigner: %v", err)
+	}
+	imscpService := imscp.NewService(imscp.Dependencies{
+		Store:        imscpRepo,
+		Activities:   NewImscpActivities(activityService),
+		CourseLimits: NewCourseSections(courseRepo),
+		Files:        files,
+		Signer:       packageSigner,
+		Publisher:    bus,
+		Logger:       logger,
+	})
 	attendanceService := attendance.NewService(attendance.Dependencies{
 		Store:      attendanceRepo,
 		Activities: NewAttendanceActivities(activityService),
@@ -486,7 +502,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 	workerEngine.Register(worker.JobTypeIAMUserImport, service.HandleAsyncUserImportJob)
 	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
-	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, themeService}
+	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, themeService}
 	workerEngine.Register(worker.JobTypeStorageOrphanCleanup,
 		worker.NewOrphanCleaner(files, files, reporters, worker.MinManualCleanupGrace, logger).Handler())
 	t.Cleanup(assignmentService.Subscribe(bus))
@@ -501,6 +517,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Submissions: assignmentRepo,
 		Workshops:   workshopRepo,
 		Databases:   databaseRepo,
+		Imscp:       imscpRepo,
 		Questions:   quizRepo,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
@@ -584,6 +601,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		lesson.NewHandler(lessonService),
 		workshop.NewHandler(workshopService, logger),
 		dbmod.NewHandler(databaseService, logger),
+		imscp.NewHandler(imscpService, logger),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
@@ -592,6 +610,13 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	MountExamSocket(router, socket)
 	MountProctorSocket(router, proctorSocket)
 	MountForumSocket(router, forumSocket)
+	MountPackages(router, pkgserve.NewHandler(pkgserve.Options{
+		Signer:         packageSigner,
+		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService},
+		Files:          files,
+		FrontendOrigin: frontendOrigin,
+		Logger:         logger,
+	}))
 	// httptest listens on a random loopback port.
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)

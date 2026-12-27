@@ -29,6 +29,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -45,6 +46,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/googleoidc"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/mailer"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/pkgserve"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/realtime"
@@ -234,6 +236,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	lessonRepository := lesson.NewRepository(pool, api.NewLessonActivityWriter(activityRepository))
 	workshopRepository := workshop.NewRepository(pool, api.NewWorkshopActivityWriter(activityRepository))
 	databaseRepository := database.NewRepository(pool, api.NewDatabaseActivityWriter(activityRepository))
+	imscpRepository := imscp.NewRepository(pool, api.NewImscpActivityWriter(activityRepository))
 	attendanceRepository := attendance.NewRepository(pool, api.NewAttendanceActivityWriter(activityRepository))
 	courseRepository := course.NewRepository(pool, iamRepository, activityRepository)
 	// Adding an activity asks the course module whether its section is live.
@@ -373,6 +376,20 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Publisher:    bus,
 		Logger:       logger,
 	})
+	// A purpose of its own keeps launch tokens apart from download URLs.
+	packageSigner, err := pkgserve.NewSigner(cfg.StorageSigningSecret)
+	if err != nil {
+		return nil, err
+	}
+	imscpService := imscp.NewService(imscp.Dependencies{
+		Store:        imscpRepository,
+		Activities:   api.NewImscpActivities(activityService),
+		CourseLimits: api.NewCourseSections(courseRepository),
+		Files:        files,
+		Signer:       packageSigner,
+		Publisher:    bus,
+		Logger:       logger,
+	})
 	attendanceService := attendance.NewService(attendance.Dependencies{
 		Store:      attendanceRepository,
 		Activities: api.NewAttendanceActivities(activityService),
@@ -497,6 +514,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 			assignmentRepository,
 			workshopRepository,
 			databaseRepository,
+			imscpRepository,
 			themeService,
 		}
 		cleaner := worker.NewOrphanCleaner(lister, files, reporters, cfg.OrphanCleanupGrace, logger)
@@ -521,6 +539,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Submissions: assignmentRepository,
 		Workshops:   workshopRepository,
 		Databases:   databaseRepository,
+		Imscp:       imscpRepository,
 		Questions:   quizRepository,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
@@ -606,6 +625,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		lesson.NewHandler(lessonService),
 		workshop.NewHandler(workshopService, logger),
 		database.NewHandler(databaseService, logger),
+		imscp.NewHandler(imscpService, logger),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
@@ -614,6 +634,13 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	api.MountExamSocket(router, examSocket)
 	api.MountProctorSocket(router, proctorSocket)
 	api.MountForumSocket(router, forumSocket)
+	api.MountPackages(router, pkgserve.NewHandler(pkgserve.Options{
+		Signer:         packageSigner,
+		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService},
+		Files:          files,
+		FrontendOrigin: cfg.FrontendOrigin,
+		Logger:         logger,
+	}))
 	live.handler = router
 
 	// Start the background worker and register its graceful drain closer so

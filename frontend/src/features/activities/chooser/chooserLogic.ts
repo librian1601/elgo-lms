@@ -22,6 +22,7 @@ export type ActivityModuleKey =
   | 'lesson'
   | 'workshop'
   | 'database'
+  | 'imscp'
 
 export type ActivityToneToken =
   | 'assignment'
@@ -41,6 +42,7 @@ export type ActivityToneToken =
   | 'lesson'
   | 'workshop'
   | 'database'
+  | 'imscp'
 
 export interface ModuleRegistryMeta {
   readonly type: ActivityModuleKey
@@ -79,8 +81,8 @@ export function buildModuleCreateRoute(
 }
 
 /**
- * Frontend Activity Registry metadata for all 18 active modules
- * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary + Wave 2B: sticky_notes, wiki + Wave 3: lesson, workshop, database).
+ * Frontend Activity Registry metadata for all 19 active modules
+ * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary + Wave 2B: sticky_notes, wiki + Wave 3: lesson, workshop, database + Wave 4A: imscp).
  */
 export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, ModuleRegistryMeta>> = {
   assignment: {
@@ -272,6 +274,17 @@ export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, Module
     available: true,
     buildCreateRoute: (courseId, sectionId) =>
       buildModuleCreateRoute(courseId, sectionId, 'database'),
+  },
+  imscp: {
+    type: 'imscp',
+    tone: 'imscp',
+    nameKey: 'activity.module.imscp.name',
+    summaryKey: 'activity.module.imscp.description',
+    infoKey: 'activity.module.imscp.info',
+    tipsKey: 'activity.module.imscp.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'imscp'),
   },
 }
 

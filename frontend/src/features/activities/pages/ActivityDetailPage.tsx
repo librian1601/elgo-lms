@@ -24,6 +24,7 @@ import { ActivityHeaderCard } from '../components/ActivityHeaderCard.tsx'
 import type { ActivityHeaderSlots } from '../components/ActivityHeaderCard.tsx'
 import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
 import { databaseKeys } from '../database/useDatabaseQueries.ts'
+import { imscpKeys } from '../imscp/useImscpQueries.ts'
 import { feedbackKeys } from '../feedback/useFeedbackQueries.ts'
 import { forumKeys } from '../forum/useForumQueries.ts'
 import { glossaryKeys } from '../glossary/useGlossaryQueries.ts'
@@ -112,6 +113,7 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
     client.removeQueries({ queryKey: lessonKeys.activity(activity.id) })
     client.removeQueries({ queryKey: workshopKeys.activity(activity.id) })
     client.removeQueries({ queryKey: databaseKeys.activity(activity.id) })
+    client.removeQueries({ queryKey: imscpKeys.activity(activity.id) })
     client.removeQueries({ queryKey: quizKeys.detail(activity.id) })
   }
 
@@ -141,7 +143,9 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
                         ? t('activity.workshop.loading')
                         : activity.kind === 'database'
                           ? t('activity.database.loading')
-                          : t('activity.loadingDetail')
+                          : activity.kind === 'imscp'
+                            ? t('activity.imscp.loading')
+                            : t('activity.loadingDetail')
 
   // Quiz settings and deletion live inside the Quiz Settings tab, so the
   // header omits the Edit/Delete bar and edit-mode banner for quizzes only.

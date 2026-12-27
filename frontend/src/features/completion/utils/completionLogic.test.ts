@@ -25,6 +25,7 @@ describe('completionLogic', () => {
     assert.equal(activitySupportsSubmit('lesson'), true)
     assert.equal(activitySupportsSubmit('workshop'), true)
     assert.equal(activitySupportsSubmit('database'), true)
+    assert.equal(activitySupportsSubmit('imscp'), true)
     assert.equal(activitySupportsSubmit('page'), false)
 
     assert.equal(activitySupportsGrade('assignment'), true)
@@ -32,6 +33,7 @@ describe('completionLogic', () => {
     assert.equal(activitySupportsGrade('lesson'), true)
     assert.equal(activitySupportsGrade('workshop'), true)
     assert.equal(activitySupportsGrade('database'), false)
+    assert.equal(activitySupportsGrade('imscp'), false)
     assert.equal(activitySupportsGrade('forum'), false)
 
     assert.equal(activityCanBePrerequisite('page'), true)

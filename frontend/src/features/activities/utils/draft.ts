@@ -17,6 +17,8 @@ import { parseWorkshopPeers, parseWorkshopPositiveScore } from '../workshop/guar
 import type { WorkshopDetail } from '../workshop/types.ts'
 import { parseMaxEntriesPerUser } from '../database/guards.ts'
 import type { DatabaseDetail } from '../database/types.ts'
+import { checkPackageFile } from '../imscp/imscpLogic.ts'
+import type { ImscpDetail, ImscpPackage } from '../imscp/types.ts'
 import type {
   ActivityDetail,
   AssignmentDetail,
@@ -63,6 +65,7 @@ export type DraftType =
   | 'lesson'
   | 'workshop'
   | 'database'
+  | 'imscp'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
@@ -144,6 +147,8 @@ export interface ActivityDraft {
   readonly databaseMaxEntriesPerUser: string
   readonly databaseOpenAt: string
   readonly databaseCloseAt: string
+  /** The package in use, shown while editing. A chosen `file` replaces it. */
+  readonly imscpPackage: ImscpPackage | null
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -212,6 +217,7 @@ export const EMPTY_DRAFT: ActivityDraft = {
   databaseMaxEntriesPerUser: '',
   databaseOpenAt: '',
   databaseCloseAt: '',
+  imscpPackage: null,
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -417,6 +423,51 @@ export function draftFromDatabase(detail: DatabaseDetail): ActivityDraft {
     databaseOpenAt: toLocalInput(settings.open_at),
     databaseCloseAt: toLocalInput(settings.close_at),
   }
+}
+
+export function draftFromImscp(detail: ImscpDetail): ActivityDraft {
+  const { activity } = detail
+  return {
+    ...EMPTY_DRAFT,
+    type: 'imscp',
+    title: activity.title,
+    summary: activity.summary,
+    isVisible: activity.is_visible,
+    imscpPackage: detail.package,
+  }
+}
+
+function validatePackageFile(
+  file: File | null,
+  courseMaxUploadBytes: number | undefined,
+  locale: SiteLocale,
+): File {
+  const isEn = locale === 'en'
+  const limit = effectiveFolderPerFileLimit(courseMaxUploadBytes)
+  const problem = checkPackageFile(file, limit)
+  if (file === null || problem === 'missing') {
+    throw invalidField(
+      'file',
+      isEn ? 'Choose the package to upload.' : 'Pilih paket yang akan diunggah.',
+    )
+  }
+  if (problem === 'not_zip') {
+    throw invalidField(
+      'file',
+      isEn ? 'Choose a package with the .zip extension.' : 'Pilih paket berekstensi .zip.',
+    )
+  }
+  if (problem === 'empty') {
+    throw invalidField('file', isEn ? 'This file is empty.' : 'Berkas ini kosong.')
+  }
+  if (problem === 'too_large') {
+    const formatted = formatBytes(limit, locale)
+    throw invalidField(
+      'file',
+      isEn ? `Maximum package size is ${formatted}.` : `Ukuran paket maksimal ${formatted}.`,
+    )
+  }
+  return file
 }
 
 function validateWindow(openAt: string, closeAt: string, locale: SiteLocale): void {
@@ -820,6 +871,11 @@ export function toNewActivity(
         },
       }
     }
+    case 'imscp':
+      return {
+        type: 'imscp',
+        body: { ...base, file: validatePackageFile(draft.file, courseMaxUploadBytes, active) },
+      }
   }
 }
 
@@ -838,6 +894,7 @@ export function toActivityChange(
   draft: ActivityDraft,
   original: ActivityDraft,
   locale?: SiteLocale,
+  courseMaxUploadBytes?: number,
 ): ActivityChange {
   const active = resolveLocale(locale)
   const base = { title: draft.title, summary: draft.summary, is_visible: draft.isVisible }
@@ -1027,6 +1084,19 @@ export function toActivityChange(
         ...db,
         ...(openAt !== undefined ? { open_at: openAt } : {}),
         ...(closeAt !== undefined ? { close_at: closeAt } : {}),
+      },
+    }
+  }
+
+  if (draft.type === 'imscp') {
+    return {
+      type: 'imscp',
+      id,
+      body: {
+        ...base,
+        ...(draft.file !== null
+          ? { file: validatePackageFile(draft.file, courseMaxUploadBytes, active) }
+          : {}),
       },
     }
   }

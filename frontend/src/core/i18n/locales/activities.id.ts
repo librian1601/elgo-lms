@@ -19,6 +19,7 @@ export const activitiesIdMessages = {
   'activity.kind.lesson': 'Pelajaran',
   'activity.kind.workshop': 'Lokakarya',
   'activity.kind.database': 'Basis Data',
+  'activity.kind.imscp': 'Paket Konten IMS',
   'activity.loadingList': 'Memuat materi…',
   'activity.emptyTeacher': 'Belum ada materi, tugas, atau kuis di bagian ini.',
   'activity.emptyStudent': 'Belum ada materi di bagian ini.',
@@ -98,6 +99,9 @@ export const activitiesIdMessages = {
   'activity.create.optDatabaseLabel': 'Basis Data (Database)',
   'activity.create.optDatabaseHint':
     'Kumpulan entri terstruktur dengan skema kolom/field dinamis yang dapat dicari dan disaring.',
+  'activity.create.optImscpLabel': 'Paket Konten IMS',
+  'activity.create.optImscpHint':
+    'Unggah berkas .zip berisi imsmanifest.xml untuk dibaca halaman demi halaman.',
   'activity.create.submitFile': 'Unggah file',
   'activity.create.submitUrl': 'Tambah tautan',
   'activity.create.submitPage': 'Tambah halaman',
@@ -116,6 +120,7 @@ export const activitiesIdMessages = {
   'activity.create.submitLesson': 'Buat pelajaran',
   'activity.create.submitWorkshop': 'Buat lokakarya',
   'activity.create.submitDatabase': 'Buat basis data',
+  'activity.create.submitImscp': 'Unggah paket',
 
   'activity.edit.titleMaterial': 'Edit materi',
   'activity.edit.titleAssignment': 'Edit tugas',
@@ -129,6 +134,7 @@ export const activitiesIdMessages = {
   'activity.edit.titleLesson': 'Edit pelajaran',
   'activity.edit.titleWorkshop': 'Edit lokakarya',
   'activity.edit.titleDatabase': 'Edit basis data',
+  'activity.edit.titleImscp': 'Edit paket konten IMS',
   'activity.edit.loadingLatest': 'Memuat isi terbaru…',
   'activity.edit.forbidden': 'Anda tidak berwenang mengubah materi ini.',
   'activity.edit.fileImmutable':
@@ -148,6 +154,7 @@ export const activitiesIdMessages = {
   'activity.delete.titleLesson': 'Hapus pelajaran',
   'activity.delete.titleWorkshop': 'Hapus lokakarya',
   'activity.delete.titleDatabase': 'Hapus basis data',
+  'activity.delete.titleImscp': 'Hapus paket konten IMS',
   'activity.delete.forbidden': 'Anda tidak berwenang menghapus materi ini.',
   'activity.delete.bodyPrefix': 'Hapus',
   'activity.delete.bodySuffix': 'dari silabus?',
@@ -171,6 +178,8 @@ export const activitiesIdMessages = {
     'Seluruh rubrik, karya peserta, penilaian sejawat, serta dua item nilainya di Buku Nilai tidak dapat lagi dibuka.',
   'activity.delete.databaseNote':
     'Seluruh definisi kolom, entri peserta, beserta berkas dan gambar di dalam basis data ini tidak dapat lagi dibuka.',
+  'activity.delete.imscpNote':
+    'Semua halaman di dalam paket dan catatan progres baca peserta tidak dapat diakses lagi.',
 
   'activity.field.file': 'File materi',
   'activity.field.fileHint': 'Maksimal 25 MB.',
@@ -464,6 +473,13 @@ export const activitiesIdMessages = {
     'Modul Basis Data (Database) memungkinkan pengajar mendefinisikan skema kolom sendiri (teks, teks kaya, angka, tanggal, URL, pilihan tunggal/ganda, kotak centang, berkas, hingga gambar aman). Pengajar dan peserta mengisi entri yang dapat dicari, disaring, diurutkan, dilihat dalam tampilan daftar maupun detail entri tunggal, serta diekspor ke CSV.',
   'activity.module.database.tips':
     'Cocok untuk katalog proyek mahasiswa, log pengamatan praktikum, galeri karya visual, atau direktori referensi kelas. Aktifkan persetujuan pengajar bila entri peserta perlu ditinjau terlebih dahulu.',
+  'activity.module.imscp.name': 'Paket Konten IMS',
+  'activity.module.imscp.description':
+    'Tampilkan materi web dari paket IMS lengkap dengan daftar isinya.',
+  'activity.module.imscp.info':
+    'Modul Paket Konten IMS menampilkan materi yang dibuat di alat lain dan diekspor sebagai berkas .zip berstandar IMS Content Packaging. Daftar isi dibaca dari imsmanifest.xml, dan posisi baca setiap peserta disimpan. Isi paket berjalan terpisah dari LMS: skripnya tidak dapat membaca akun peserta maupun menghubungi situs lain.',
+  'activity.module.imscp.tips':
+    'Cocok untuk modul bacaan dari eXeLearning atau LMS lain. Pastikan gambar, gaya, dan video ikut berada di dalam paket, karena berkas dari internet tidak dimuat.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'Area teks & media ini belum berisi konten.',
@@ -1816,6 +1832,53 @@ export const activitiesIdMessages = {
   'activity.database.errFileTooLarge': 'Ukuran berkas melebihi batas ({limit}).',
   'activity.database.errNotOpen': 'Basis data ini belum dibuka untuk penambahan entri.',
   'activity.database.errClosed': 'Basis data ini sudah ditutup.',
+
+  // IMS Content Package
+  'activity.imscp.loading': 'Memuat paket konten…',
+  'activity.imscp.opening': 'Membuka halaman…',
+  'activity.imscp.empty': 'Paket ini tidak memiliki halaman yang dapat dibuka.',
+  'activity.imscp.tocTitle': 'Daftar isi',
+  'activity.imscp.showToc': 'Tampilkan',
+  'activity.imscp.hideToc': 'Sembunyikan',
+  'activity.imscp.visited': 'Sudah dibuka',
+  'activity.imscp.progressLabel': 'Progres baca',
+  'activity.imscp.progress': '{visited} dari {total} halaman dibuka',
+  'activity.imscp.pagePosition': 'Halaman {current} dari {total}',
+  'activity.imscp.previous': 'Sebelumnya',
+  'activity.imscp.next': 'Berikutnya',
+  'activity.imscp.fullscreen': 'Layar penuh',
+  'activity.imscp.exitFullscreen': 'Keluar dari layar penuh',
+  'activity.imscp.progressFailed': 'Progres baca belum tersimpan.',
+  'activity.imscp.fileLabel': 'Paket IMS (.zip)',
+  'activity.imscp.fileHint': 'Berkas .zip dengan imsmanifest.xml di dalamnya, maksimal {size}.',
+  'activity.imscp.replaceLabel': 'Ganti paket (.zip)',
+  'activity.imscp.replaceHint':
+    'Kosongkan untuk tetap memakai paket saat ini. Maksimal {size}. Progres peserta tetap tersimpan untuk halaman yang juga ada di paket baru.',
+  'activity.imscp.currentPackage': 'Paket saat ini',
+  'activity.imscp.factFile': 'Berkas',
+  'activity.imscp.factTitle': 'Judul di dalam paket',
+  'activity.imscp.factContent': 'Isi',
+  'activity.imscp.factUploaded': 'Diunggah',
+  'activity.imscp.contentSummary': '{pages} halaman, {files} berkas, {size} setelah diekstrak',
+
+  // Refused content packages (IMS, and the package formats after it)
+  'activity.package.errInvalidZip':
+    'Paket bukan berkas .zip yang utuh. Ekspor ulang, lalu coba lagi.',
+  'activity.package.errTooLarge': 'Paket atau salah satu berkas di dalamnya melebihi batas ukuran.',
+  'activity.package.errUnsafePath':
+    'Paket berisi nama berkas yang tidak aman, misalnya jalur ke luar paket.',
+  'activity.package.errUnsafeEntry':
+    'Paket berisi tautan simbolis, berkas khusus, atau berkas terenkripsi.',
+  'activity.package.errForbiddenFile': 'Paket berisi jenis berkas yang tidak diizinkan.',
+  'activity.package.errTooManyFiles': 'Paket berisi terlalu banyak berkas.',
+  'activity.package.errExpandsTooMuch': 'Isi paket terlalu besar setelah diekstrak.',
+  'activity.package.errUnsafeXml':
+    'Berkas imsmanifest.xml ditolak karena tidak aman: tidak boleh ada DOCTYPE atau entitas, dan harus berupa teks UTF-8 berukuran wajar.',
+  'activity.package.errManifestMissing': 'Tidak ada imsmanifest.xml di folder teratas paket.',
+  'activity.package.errManifestInvalid': 'Berkas imsmanifest.xml rusak atau tidak dapat dibaca.',
+  'activity.package.errBrokenReference':
+    'imsmanifest.xml merujuk ke berkas yang tidak ada di paket atau tidak dapat ditampilkan.',
+  'activity.package.errNoEntry': 'Paket tidak memiliki halaman yang dapat dibuka.',
 } as const
 
 export type ActivitiesTranslationKey = keyof typeof activitiesIdMessages

@@ -49,8 +49,8 @@ func New(files fs.FS, logger *slog.Logger) (*SPA, error) {
 	return &SPA{files: files, logger: logger, index: index, indexETag: `"` + hex.EncodeToString(sum[:16]) + `"`}, nil
 }
 
-// Wrap serves the API paths (/api and /ws, with everything below them) with
-// api, and every other path with ui. A nil ui means no web interface: api
+// Wrap serves the API paths (/api, /ws and the content packages of /pkg, with
+// everything below them) with api, and every other path with ui. A nil ui means no web interface: api
 // serves everything, as in development.
 func Wrap(api, ui http.Handler) http.Handler {
 	if ui == nil {
@@ -72,7 +72,7 @@ func isAPIPath(p string) bool {
 	if p == "/healthz" || p == "/readyz" || p == "/metrics" {
 		return true
 	}
-	for _, prefix := range []string{"/api", "/ws"} {
+	for _, prefix := range []string{"/api", "/ws", "/pkg"} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}

@@ -36,7 +36,8 @@ export function activitySupportsSubmit(kind: string): boolean {
     kind === 'wiki' ||
     kind === 'lesson' ||
     kind === 'workshop' ||
-    kind === 'database'
+    kind === 'database' ||
+    kind === 'imscp'
   )
 }
 
