@@ -17,12 +17,13 @@
 ## Features in v1.8.1
 
 ### Teaching and learning
-- **11 activity modules** from one backend registry: 5 activities (`assignment`, `quiz`, `forum`, `choice`, `attendance`) and 6 resources (`file`, `page`, `url`, `text_media`, `folder`, `book`).
+- **13 activity modules** from one backend registry: 7 activities (`assignment`, `quiz`, `forum`, `choice`, `attendance`, `feedback`, `glossary`) and 6 resources (`file`, `page`, `url`, `text_media`, `folder`, `book`).
 - **Courses**: nested categories, sections, tags, cover images, course-level upload caps, forced course language, and full-page course settings.
 - **Enrolment**: manual, self-enrolment with key, and **cohort sync** (system- or category-scoped cohorts).
 - **Course groups and `group_mode`** (`none`, `separate`, `visible`), with round-robin auto-assign and `?group_id=` filters on participants, forums, gradebook, attendance, assignments and quiz results.
 - **Activity completion and prerequisites**: manual or automatic rules (view, submit, grade with minimum percentage), cycle-checked prerequisite graphs, learner access guard, and teacher completion reports.
 - **Realtime forums** with threaded, sanitized rich-text replies and moderation; **polls** with answer quotas; **attendance** with PIN self-marking.
+- **Feedback surveys**, anonymous or named, with response summaries and CSV export; **glossaries** with aliases, search and optional teacher approval.
 - **Weighted gradebook** with categories, teacher matrix, student breakdown and CSV export.
 
 ### Assessment
@@ -65,7 +66,7 @@
 | Data | PostgreSQL 16+ (24 embedded migrations), Redis 7+ (cache, rate limits, pub/sub, streams, presence) |
 | API | Contract-first [`api/openapi.yaml`](api/openapi.yaml), generated Go server and TypeScript types |
 
-The backend is split into **15 domain modules** (`iam`, `cohort`, `course`, `activity`, `assignment`, `quiz`, `forum`, `choice`, `attendance`, `completion`, `gradebook`, `theme`, `site`, `installer`, `system`). Modules own their tables and talk to each other only through Go interfaces and a post-commit event bus. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The backend is split into **18 domain modules** (`iam`, `cohort`, `course`, `activity`, `assignment`, `quiz`, `forum`, `choice`, `attendance`, `feedback`, `glossary`, `completion`, `gradebook`, `theme`, `site`, `installer`, `system`, `trash`). Modules own their tables and talk to each other only through Go interfaces and a post-commit event bus. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 

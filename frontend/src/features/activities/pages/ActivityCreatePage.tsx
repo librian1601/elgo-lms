@@ -132,6 +132,26 @@ function ActivityCreateForm({
       label: t('activity.create.optAttendanceLabel'),
       hint: t('activity.create.optAttendanceHint'),
     },
+    {
+      value: 'feedback',
+      label: t('activity.create.optFeedbackLabel'),
+      hint: t('activity.create.optFeedbackHint'),
+    },
+    {
+      value: 'glossary',
+      label: t('activity.create.optGlossaryLabel'),
+      hint: t('activity.create.optGlossaryHint'),
+    },
+    {
+      value: 'sticky_notes',
+      label: t('activity.create.optStickyNotesLabel'),
+      hint: t('activity.create.optStickyNotesHint'),
+    },
+    {
+      value: 'wiki',
+      label: t('activity.create.optWikiLabel'),
+      hint: t('activity.create.optWikiHint'),
+    },
   ]
 
   const submitLabels: Readonly<Record<DraftType, string>> = {
@@ -146,6 +166,10 @@ function ActivityCreateForm({
     forum: t('activity.create.submitForum'),
     choice: t('activity.create.submitChoice'),
     attendance: t('activity.create.submitAttendance'),
+    feedback: t('activity.create.submitFeedback'),
+    glossary: t('activity.create.submitGlossary'),
+    sticky_notes: t('activity.create.submitStickyNotes'),
+    wiki: t('activity.create.submitWiki'),
   }
 
   const submit = async (): Promise<string> => {

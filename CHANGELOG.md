@@ -5,6 +5,8 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- **Feedback** activity: surveys with single and multiple choice, rating, text and label questions, an open/close window, one or several responses per participant, a response summary that can be shared with participants, and a formula-safe CSV export. Anonymous surveys do not store names or accounts with the answers.
+- **Glossary** activity: rich-text entries with aliases, search over concepts, aliases and definitions, A–Z filters, entries by participants, and optional teacher approval.
 - **Email (SMTP) settings** at `/admin/general/smtp`: server, STARTTLS or TLS, sender, a password that is stored encrypted and never shown again, and a test email that names the step that failed.
 - **Self-registration** at `/register`, off by default: open to everyone or with administrator approval, optionally limited to certain email domains, always with email verification. The settings are at `/admin/people/auth`.
 - **Sign-in with Google** (OAuth 2 with PKCE and a verified ID token), set up at `/admin/people/auth`. It follows the registration mode: closed admits existing accounts only, open creates accounts, and approval puts them in the queue. Existing accounts are linked by their email address.

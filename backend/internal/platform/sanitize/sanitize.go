@@ -114,6 +114,33 @@ func IsBlank(clean string) bool {
 	}
 }
 
+// inline lists the allowed elements that do not separate words.
+var inline = map[string]bool{
+	"strong": true, "b": true, "em": true, "i": true, "u": true, "s": true,
+	"strike": true, "span": true, "code": true, "a": true,
+}
+
+// Text returns what cleaned HTML says: no markup, entities decoded, and white
+// space collapsed, with a space wherever a block or a line ends. It is for
+// searching, not for display. Call it on the output of HTML.
+func Text(clean string) string {
+	var b strings.Builder
+	b.Grow(len(clean))
+	z := html.NewTokenizer(strings.NewReader(clean))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			return strings.Join(strings.Fields(b.String()), " ")
+		case html.TextToken:
+			b.Write(z.Text())
+		case html.StartTagToken, html.EndTagToken, html.SelfClosingTagToken:
+			if name, _ := z.TagName(); !inline[string(name)] {
+				b.WriteByte(' ')
+			}
+		}
+	}
+}
+
 // dropInvalidImages removes any <img> tag whose src was stripped by bluemonday
 // (for example <img src="https://evil.test/x.png" alt="x"> leaving <img alt="x">)
 // so that every surviving <img> carries a validated /api/v1/course-media/ src.
