@@ -32,7 +32,9 @@ const (
 	// run with the origin of the application either.
 	contentPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
 		"img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'none'; " +
-		"object-src 'none'; base-uri 'self'; form-action 'none'; sandbox allow-scripts allow-forms; frame-ancestors 'self'"
+		"object-src 'none'; base-uri 'self'; form-action 'none'; sandbox allow-scripts allow-forms"
+	// framedBy goes on every page the application frames.
+	framedBy = "; frame-ancestors 'self'"
 )
 
 // Source finds the files of one kind of package. It returns apperr.ErrNotFound
@@ -67,7 +69,7 @@ type Handler struct {
 
 // NewHandler creates a Handler.
 func NewHandler(options Options) *Handler {
-	policy := contentPolicy
+	policy := contentPolicy + framedBy
 	if options.FrontendOrigin != "" {
 		policy += " " + options.FrontendOrigin
 	}
@@ -84,10 +86,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.secure(w.Header())
 
 	// Read from the decoded path: the router matches the escaped one.
-	token, name, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, httpserver.PackagePathPrefix), "/")
+	token, name := splitPath(r)
 	claims, err := h.signer.Verify(token, h.now())
 	if err != nil {
 		refuse(w, http.StatusForbidden, "This link has expired or is not valid. Open the activity again.")
+		return
+	}
+	scripted, hasRuntime := h.sources[claims.Kind].(ScriptedSource)
+	if hasRuntime && name == scripted.Runtime().ScriptName {
+		h.serveScript(w, r, scripted.Runtime())
 		return
 	}
 	file, err := h.find(r.Context(), claims, name)
@@ -95,7 +102,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusNotFound, "This page is not part of the package.")
 		return
 	}
-	if err == nil {
+	switch {
+	case err != nil:
+	case hasRuntime && pkgzip.IsDocument(file.ContentType):
+		err = h.serveScripted(w, r, claims, scripted, name, file)
+	default:
 		err = h.serve(w, r, claims, file)
 	}
 	if errors.Is(err, apperr.ErrNotFound) {
@@ -107,6 +118,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			slog.String("activity_id", claims.ActivityID.String()), slog.Any("error", err))
 		refuse(w, http.StatusInternalServerError, "The page could not be loaded.")
 	}
+}
+
+func splitPath(r *http.Request) (token, name string) {
+	token, name, _ = strings.Cut(strings.TrimPrefix(r.URL.Path, httpserver.PackagePathPrefix), "/")
+	return token, name
+}
+
+func tokenOf(r *http.Request) string {
+	token, _ := splitPath(r)
+	return token
 }
 
 // secure sets the headers of every response, errors included.
@@ -148,29 +169,13 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, claims Claims, f
 	if err != nil {
 		return err
 	}
-	defer func() {
-		// A browser that stops loading a video is not worth a warning.
-		if closeErr := content.Close(); closeErr != nil && ctx.Err() == nil {
-			h.logger.WarnContext(ctx, "send package file",
-				slog.String("activity_id", claims.ActivityID.String()), slog.Any("error", closeErr))
-		}
-	}()
-
-	deadlineErr := http.NewResponseController(w).SetWriteDeadline(h.now().Add(transferTimeout))
-	// Test recorders have no connection to set deadlines on.
-	if deadlineErr != nil && !errors.Is(deadlineErr, http.ErrNotSupported) {
-		h.logger.WarnContext(ctx, "extend package deadline", slog.Any("error", deadlineErr))
-	}
+	defer h.finish(ctx, claims, content)
+	h.extendDeadline(ctx, w)
 
 	header := w.Header()
 	header.Set("Content-Type", file.ContentType)
 	if !pkgzip.IsDocument(file.ContentType) {
-		// A page in a sandboxed frame has an opaque origin, so its own style
-		// sheets, scripts and images are cross-origin requests, and fonts and
-		// module scripts need CORS on top. "same-origin" would block them all.
-		// Whoever knows the token may read the file anyway.
-		header.Set("Cross-Origin-Resource-Policy", "cross-origin")
-		header.Set("Access-Control-Allow-Origin", "*")
+		allowPages(header)
 	}
 	age := min(maxCacheAge, claims.ExpiresAt.Sub(h.now()))
 	header.Set("Cache-Control", fmt.Sprintf("private, max-age=%d", int(age.Seconds())))
@@ -178,6 +183,32 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, claims Claims, f
 	header.Set("ETag", `"`+hex.EncodeToString(sum[:16])+`"`)
 	http.ServeContent(w, r, "", info.ModifiedAt, content)
 	return nil
+}
+
+// allowPages lets the pages of a package load a file. A page in a sandboxed
+// frame has an opaque origin, so its own style sheets, scripts and images are
+// cross-origin requests, and fonts and module scripts need CORS on top.
+// "same-origin" would block them all. Whoever knows the token may read the file
+// anyway.
+func allowPages(header http.Header) {
+	header.Set("Cross-Origin-Resource-Policy", "cross-origin")
+	header.Set("Access-Control-Allow-Origin", "*")
+}
+
+func (h *Handler) finish(ctx context.Context, claims Claims, content io.Closer) {
+	// A browser that stops loading a video is not worth a warning.
+	if err := content.Close(); err != nil && ctx.Err() == nil {
+		h.logger.WarnContext(ctx, "send package file",
+			slog.String("activity_id", claims.ActivityID.String()), slog.Any("error", err))
+	}
+}
+
+func (h *Handler) extendDeadline(ctx context.Context, w http.ResponseWriter) {
+	err := http.NewResponseController(w).SetWriteDeadline(h.now().Add(transferTimeout))
+	// Test recorders have no connection to set deadlines on.
+	if err != nil && !errors.Is(err, http.ErrNotSupported) {
+		h.logger.WarnContext(ctx, "extend package deadline", slog.Any("error", err))
+	}
 }
 
 type readSeekCloser interface {

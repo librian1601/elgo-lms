@@ -36,6 +36,7 @@ const (
 	ActivityKindPage        ActivityKind = "page"
 	ActivityKindQuiz        ActivityKind = "quiz"
 	ActivityKindResource    ActivityKind = "resource"
+	ActivityKindScorm       ActivityKind = "scorm"
 	ActivityKindStickyNotes ActivityKind = "sticky_notes"
 	ActivityKindTextMedia   ActivityKind = "text_media"
 	ActivityKindWiki        ActivityKind = "wiki"
@@ -72,6 +73,8 @@ func (e ActivityKind) Valid() bool {
 	case ActivityKindQuiz:
 		return true
 	case ActivityKindResource:
+		return true
+	case ActivityKindScorm:
 		return true
 	case ActivityKindStickyNotes:
 		return true
@@ -956,6 +959,7 @@ const (
 	GradeSourceLesson             GradeSourceType = "lesson"
 	GradeSourceManual             GradeSourceType = "manual"
 	GradeSourceQuiz               GradeSourceType = "quiz"
+	GradeSourceScorm              GradeSourceType = "scorm"
 	GradeSourceWorkshopAssessment GradeSourceType = "workshop_assessment"
 	GradeSourceWorkshopSubmission GradeSourceType = "workshop_submission"
 )
@@ -970,6 +974,8 @@ func (e GradeSourceType) Valid() bool {
 	case GradeSourceManual:
 		return true
 	case GradeSourceQuiz:
+		return true
+	case GradeSourceScorm:
 		return true
 	case GradeSourceWorkshopAssessment:
 		return true
@@ -1448,6 +1454,126 @@ func (e ResourceType) Valid() bool {
 	case ResourceTypeFile:
 		return true
 	case ResourceTypeUrl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScormAttemptStatus.
+const (
+	ScormAttemptCompleted  ScormAttemptStatus = "completed"
+	ScormAttemptInProgress ScormAttemptStatus = "in_progress"
+)
+
+// Valid indicates whether the value is a known member of the ScormAttemptStatus enum.
+func (e ScormAttemptStatus) Valid() bool {
+	switch e {
+	case ScormAttemptCompleted:
+		return true
+	case ScormAttemptInProgress:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScormCompletionStatus.
+const (
+	ScormCompletionCompleted    ScormCompletionStatus = "completed"
+	ScormCompletionIncomplete   ScormCompletionStatus = "incomplete"
+	ScormCompletionNotAttempted ScormCompletionStatus = "not attempted"
+	ScormCompletionUnknown      ScormCompletionStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ScormCompletionStatus enum.
+func (e ScormCompletionStatus) Valid() bool {
+	switch e {
+	case ScormCompletionCompleted:
+		return true
+	case ScormCompletionIncomplete:
+		return true
+	case ScormCompletionNotAttempted:
+		return true
+	case ScormCompletionUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScormGradingMethod.
+const (
+	ScormGradingAverage ScormGradingMethod = "average"
+	ScormGradingHighest ScormGradingMethod = "highest"
+	ScormGradingLatest  ScormGradingMethod = "latest"
+)
+
+// Valid indicates whether the value is a known member of the ScormGradingMethod enum.
+func (e ScormGradingMethod) Valid() bool {
+	switch e {
+	case ScormGradingAverage:
+		return true
+	case ScormGradingHighest:
+		return true
+	case ScormGradingLatest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScormMode.
+const (
+	ScormModeBrowse ScormMode = "browse"
+	ScormModeNormal ScormMode = "normal"
+)
+
+// Valid indicates whether the value is a known member of the ScormMode enum.
+func (e ScormMode) Valid() bool {
+	switch e {
+	case ScormModeBrowse:
+		return true
+	case ScormModeNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScormSuccessStatus.
+const (
+	ScormSuccessFailed  ScormSuccessStatus = "failed"
+	ScormSuccessPassed  ScormSuccessStatus = "passed"
+	ScormSuccessUnknown ScormSuccessStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ScormSuccessStatus enum.
+func (e ScormSuccessStatus) Valid() bool {
+	switch e {
+	case ScormSuccessFailed:
+		return true
+	case ScormSuccessPassed:
+		return true
+	case ScormSuccessUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScormVersion.
+const (
+	ScormVersion12   ScormVersion = "1.2"
+	ScormVersion2004 ScormVersion = "2004"
+)
+
+// Valid indicates whether the value is a known member of the ScormVersion enum.
+func (e ScormVersion) Valid() bool {
+	switch e {
+	case ScormVersion12:
+		return true
+	case ScormVersion2004:
 		return true
 	default:
 		return false
@@ -2756,6 +2882,14 @@ type CohortMemberList struct {
 // CohortScope defines model for CohortScope.
 type CohortScope string
 
+// CommitScormRequest defines model for CommitScormRequest.
+type CommitScormRequest struct {
+	ScoId string `json:"sco_id"`
+
+	// Values Elements of the data model that an SCO may write, such as `cmi.core.lesson_status` or `cmi.score.scaled`, by name. At most 1000; `cmi.suspend_data` holds up to 64 KiB, any other element 4 KiB.
+	Values ScormValues `json:"values"`
+}
+
 // CompletionReportActivity defines model for CompletionReportActivity.
 type CompletionReportActivity struct {
 	Id    openapi_types.UUID `json:"id"`
@@ -3433,6 +3567,33 @@ type CreateQuizSectionRequest struct {
 	PassingScore     nullable.Nullable[float64] `json:"passing_score,omitempty"`
 	ShuffleQuestions *bool                      `json:"shuffle_questions,omitempty"`
 	Title            string                     `json:"title"`
+}
+
+// CreateScormRequest defines model for CreateScormRequest.
+type CreateScormRequest struct {
+	// CloseAt RFC 3339 time after `open_at`. Empty removes it.
+	CloseAt *string `json:"close_at,omitempty"`
+
+	// File ZIP file of the package.
+	File openapi_types.File `json:"file"`
+
+	// GradingMethod How the attempts of a participant make their grade.
+	GradingMethod *ScormGradingMethod `json:"grading_method,omitempty"`
+	IsVisible     *bool               `json:"is_visible,omitempty"`
+
+	// MaxAttempts Whole number from 1 to 1000. Empty allows any number of attempts.
+	MaxAttempts *string `json:"max_attempts,omitempty"`
+
+	// MaxScore Full marks, with at most two decimals.
+	MaxScore *float64 `json:"max_score,omitempty"`
+
+	// OpenAt RFC 3339 time. Empty removes it.
+	OpenAt *string `json:"open_at,omitempty"`
+
+	// PassingScore Lowest score that passes, from 0 to `max_score`, with at most two decimals. Empty leaves it to the package.
+	PassingScore *string `json:"passing_score,omitempty"`
+	Summary      *string `json:"summary,omitempty"`
+	Title        string  `json:"title"`
 }
 
 // CreateSectionRequest defines model for CreateSectionRequest.
@@ -4397,6 +4558,12 @@ type LanguagePackSummary struct {
 	NativeName string        `json:"native_name"`
 	UpdatedAt  *time.Time    `json:"updated_at,omitempty"`
 	Version    int           `json:"version"`
+}
+
+// LaunchScormRequest defines model for LaunchScormRequest.
+type LaunchScormRequest struct {
+	// ScoId Item to open. By default the SCO after the finished ones, or the first.
+	ScoId *string `json:"sco_id,omitempty"`
 }
 
 // Lesson defines model for Lesson.
@@ -5578,6 +5745,202 @@ type SavedResponse struct {
 	Seq int64 `json:"seq"`
 }
 
+// ScormAttempt defines model for ScormAttempt.
+type ScormAttempt struct {
+	AttemptNumber    int                          `json:"attempt_number"`
+	CompletedAt      nullable.Nullable[time.Time] `json:"completed_at"`
+	CompletionStatus ScormCompletionStatus        `json:"completion_status"`
+	Id               openapi_types.UUID           `json:"id"`
+	LastAccessedAt   time.Time                    `json:"last_accessed_at"`
+
+	// Score On the scale of `max_score`.
+	Score    nullable.Nullable[float64] `json:"score"`
+	ScoreMax nullable.Nullable[float64] `json:"score_max"`
+	ScoreMin nullable.Nullable[float64] `json:"score_min"`
+
+	// ScoreRaw As reported, like the other parts of the score, by a single SCO.
+	ScoreRaw    nullable.Nullable[float64] `json:"score_raw"`
+	ScoreScaled nullable.Nullable[float64] `json:"score_scaled"`
+	StartedAt   time.Time                  `json:"started_at"`
+	Status      ScormAttemptStatus         `json:"status"`
+
+	// SuccessStatus By `passing_score` if there is one, else as reported.
+	SuccessStatus    ScormSuccessStatus `json:"success_status"`
+	TotalTimeSeconds int                `json:"total_time_seconds"`
+}
+
+// ScormAttemptPage defines model for ScormAttemptPage.
+type ScormAttemptPage struct {
+	Items  []ScormAttemptRow `json:"items"`
+	Limit  int               `json:"limit"`
+	Offset int               `json:"offset"`
+	Stats  ScormAttemptStats `json:"stats"`
+	Total  int               `json:"total"`
+}
+
+// ScormAttemptRow defines model for ScormAttemptRow.
+type ScormAttemptRow struct {
+	Attempt ScormAttempt `json:"attempt"`
+
+	// FinalScore The grade of the participant by `grading_method`.
+	FinalScore  nullable.Nullable[float64] `json:"final_score"`
+	Participant ScormParticipant           `json:"participant"`
+}
+
+// ScormAttemptStats defines model for ScormAttemptStats.
+type ScormAttemptStats struct {
+	AttemptCount int `json:"attempt_count"`
+
+	// CompletedCount Attempts whose content was completed or passed.
+	CompletedCount   int `json:"completed_count"`
+	ParticipantCount int `json:"participant_count"`
+}
+
+// ScormAttemptStatus defines model for ScormAttemptStatus.
+type ScormAttemptStatus string
+
+// ScormCompletionStatus defines model for ScormCompletionStatus.
+type ScormCompletionStatus string
+
+// ScormDetail defines model for ScormDetail.
+type ScormDetail struct {
+	Activity Activity `json:"activity"`
+
+	// AttemptCount Attempts of all participants. Only for `activity:manage`.
+	AttemptCount *int `json:"attempt_count,omitempty"`
+
+	// Attempts Attempts of the caller, the first one first.
+	Attempts []ScormAttempt `json:"attempts"`
+
+	// AttemptsLeft Null without a limit.
+	AttemptsLeft nullable.Nullable[int] `json:"attempts_left"`
+	CanManage    bool                   `json:"can_manage"`
+
+	// CanStart The caller can start an attempt or resume one now.
+	CanStart bool `json:"can_start"`
+
+	// FinalScore Grade of the caller by `grading_method`.
+	FinalScore nullable.Nullable[float64] `json:"final_score"`
+	IsOpen     bool                       `json:"is_open"`
+
+	// MaxUploadBytes Largest package the course accepts.
+	MaxUploadBytes int64 `json:"max_upload_bytes"`
+
+	// OpenAttemptId Attempt that a launch resumes.
+	OpenAttemptId nullable.Nullable[openapi_types.UUID] `json:"open_attempt_id"`
+	Package       ScormPackage                          `json:"package"`
+
+	// ScoStates What the SCOs reported in the last attempt of the caller.
+	ScoStates []ScormScoState `json:"sco_states"`
+
+	// Scos The organization of the package.
+	Scos     []ScormItem   `json:"scos"`
+	Settings ScormSettings `json:"settings"`
+}
+
+// ScormGradingMethod How the attempts of a participant make their grade.
+type ScormGradingMethod string
+
+// ScormItem defines model for ScormItem.
+type ScormItem struct {
+	Id string `json:"id"`
+
+	// IsSco Whether the item is tracked. Assets are only shown.
+	IsSco bool        `json:"is_sco"`
+	Items []ScormItem `json:"items"`
+
+	// Launchable False for a heading.
+	Launchable bool   `json:"launchable"`
+	Title      string `json:"title"`
+}
+
+// ScormLaunch defines model for ScormLaunch.
+type ScormLaunch struct {
+	// Attempt Null in `browse` mode.
+	Attempt nullable.Nullable[ScormAttempt] `json:"attempt"`
+
+	// BasePath Address on the API server below which the package is served, ending in a slash.
+	//
+	// Example: /pkg/BXNjb3JtAZ/
+	BasePath  string    `json:"base_path"`
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// Href Escaped address of the item relative to `base_path`.
+	Href string `json:"href"`
+
+	// Mode `browse` records nothing.
+	Mode ScormMode `json:"mode"`
+
+	// Nonce Carried by every message between the runtime and the framing page.
+	Nonce      string             `json:"nonce"`
+	RevisionId openapi_types.UUID `json:"revision_id"`
+	ScoId      string             `json:"sco_id"`
+	Token      string             `json:"token"`
+}
+
+// ScormMode `browse` records nothing.
+type ScormMode string
+
+// ScormPackage defines model for ScormPackage.
+type ScormPackage struct {
+	// DefaultScoId The first SCO.
+	DefaultScoId  string `json:"default_sco_id"`
+	FileCount     int    `json:"file_count"`
+	Filename      string `json:"filename"`
+	ManifestTitle string `json:"manifest_title"`
+
+	// RevisionId Changes whenever the package is replaced.
+	RevisionId openapi_types.UUID `json:"revision_id"`
+	ScoCount   int                `json:"sco_count"`
+
+	// Size Size of the uploaded ZIP file.
+	Size                int64     `json:"size"`
+	TotalExtractedBytes int64     `json:"total_extracted_bytes"`
+	UploadedAt          time.Time `json:"uploaded_at"`
+
+	// Version `2004` stands for the 3rd and the 4th Edition.
+	Version ScormVersion `json:"version"`
+}
+
+// ScormParticipant defines model for ScormParticipant.
+type ScormParticipant struct {
+	AvatarUrl *string            `json:"avatar_url,omitempty"`
+	Email     *string            `json:"email,omitempty"`
+	FullName  string             `json:"full_name"`
+	UserId    openapi_types.UUID `json:"user_id"`
+}
+
+// ScormScoState defines model for ScormScoState.
+type ScormScoState struct {
+	CompletionStatus ScormCompletionStatus `json:"completion_status"`
+	ScoId            string                `json:"sco_id"`
+
+	// Score On the scale of `max_score`.
+	Score         nullable.Nullable[float64] `json:"score"`
+	SuccessStatus ScormSuccessStatus         `json:"success_status"`
+}
+
+// ScormSettings defines model for ScormSettings.
+type ScormSettings struct {
+	CloseAt nullable.Nullable[time.Time] `json:"close_at"`
+
+	// GradingMethod How the attempts of a participant make their grade.
+	GradingMethod ScormGradingMethod           `json:"grading_method"`
+	MaxAttempts   nullable.Nullable[int]       `json:"max_attempts"`
+	MaxScore      float64                      `json:"max_score"`
+	OpenAt        nullable.Nullable[time.Time] `json:"open_at"`
+	PassingScore  nullable.Nullable[float64]   `json:"passing_score"`
+}
+
+// ScormSuccessStatus defines model for ScormSuccessStatus.
+type ScormSuccessStatus string
+
+// ScormValues Elements of the data model that an SCO may write, such as `cmi.core.lesson_status` or `cmi.score.scaled`, by name. At most 1000; `cmi.suspend_data` holds up to 64 KiB, any other element 4 KiB.
+type ScormValues map[string]string
+
+// ScormVersion `2004` stands for the 3rd and the 4th Edition.
+type ScormVersion string
+
 // Section defines model for Section.
 type Section struct {
 	CourseId  openapi_types.UUID `json:"course_id"`
@@ -5948,6 +6311,17 @@ type SupportedLocale struct {
 	Name       string        `json:"name"`
 	NativeName string        `json:"native_name"`
 	Version    int           `json:"version"`
+}
+
+// TerminateScormRequest defines model for TerminateScormRequest.
+type TerminateScormRequest struct {
+	ScoId string `json:"sco_id"`
+
+	// TerminatedBySco The SCO itself called `LMSFinish` or `Terminate`. An SCO that did so without ever reporting a status counts as completed, as SCORM defines, unless it asked to be suspended.
+	TerminatedBySco *bool `json:"terminated_by_sco,omitempty"`
+
+	// Values Elements of the data model that an SCO may write, such as `cmi.core.lesson_status` or `cmi.score.scaled`, by name. At most 1000; `cmi.suspend_data` holds up to 64 KiB, any other element 4 KiB.
+	Values *ScormValues `json:"values,omitempty"`
 }
 
 // TextDirection defines model for TextDirection.
@@ -6455,6 +6829,33 @@ type UpdateQuizSectionRequest struct {
 	PassingScore     nullable.Nullable[float64] `json:"passing_score,omitempty"`
 	ShuffleQuestions *bool                      `json:"shuffle_questions,omitempty"`
 	Title            *string                    `json:"title,omitempty"`
+}
+
+// UpdateScormRequest defines model for UpdateScormRequest.
+type UpdateScormRequest struct {
+	// CloseAt RFC 3339 time after `open_at`. Empty removes it.
+	CloseAt *string `json:"close_at,omitempty"`
+
+	// File ZIP file that replaces the package.
+	File *openapi_types.File `json:"file,omitempty"`
+
+	// GradingMethod How the attempts of a participant make their grade.
+	GradingMethod *ScormGradingMethod `json:"grading_method,omitempty"`
+	IsVisible     *bool               `json:"is_visible,omitempty"`
+
+	// MaxAttempts Whole number from 1 to 1000. Empty allows any number of attempts.
+	MaxAttempts *string `json:"max_attempts,omitempty"`
+
+	// MaxScore Full marks, with at most two decimals.
+	MaxScore *float64 `json:"max_score,omitempty"`
+
+	// OpenAt RFC 3339 time. Empty removes it.
+	OpenAt *string `json:"open_at,omitempty"`
+
+	// PassingScore Lowest score that passes, from 0 to `max_score`, with at most two decimals. Empty leaves it to the package.
+	PassingScore *string `json:"passing_score,omitempty"`
+	Summary      *string `json:"summary,omitempty"`
+	Title        *string `json:"title,omitempty"`
 }
 
 // UpdateSectionRequest Omitted fields are left unchanged.
@@ -7571,6 +7972,12 @@ type ExportQuizAttemptsParams struct {
 	Status  *AttemptStatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
+// ListScormAttemptsParams defines parameters for ListScormAttempts.
+type ListScormAttemptsParams struct {
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // GetSiteSettingsParams defines parameters for GetSiteSettings.
 type GetSiteSettingsParams struct {
 	IfNoneMatch *string `json:"If-None-Match,omitempty"`
@@ -7808,6 +8215,9 @@ type CreateLessonJSONRequestBody = CreateLessonRequest
 // CreateQuizJSONRequestBody defines body for CreateQuiz for application/json ContentType.
 type CreateQuizJSONRequestBody = CreateQuizRequest
 
+// CreateScormMultipartRequestBody defines body for CreateScorm for multipart/form-data ContentType.
+type CreateScormMultipartRequestBody = CreateScormRequest
+
 // CreateStickyNotesJSONRequestBody defines body for CreateStickyNotes for application/json ContentType.
 type CreateStickyNotesJSONRequestBody = CreateStickyNotesRequest
 
@@ -7972,6 +8382,18 @@ type ProctorExtendAttemptTimeJSONRequestBody = ProctorExtendTimeRequest
 
 // ProctorForceSubmitAttemptJSONRequestBody defines body for ProctorForceSubmitAttempt for application/json ContentType.
 type ProctorForceSubmitAttemptJSONRequestBody = ProctorForceSubmitRequest
+
+// UpdateScormMultipartRequestBody defines body for UpdateScorm for multipart/form-data ContentType.
+type UpdateScormMultipartRequestBody = UpdateScormRequest
+
+// CommitScormAttemptJSONRequestBody defines body for CommitScormAttempt for application/json ContentType.
+type CommitScormAttemptJSONRequestBody = CommitScormRequest
+
+// TerminateScormAttemptJSONRequestBody defines body for TerminateScormAttempt for application/json ContentType.
+type TerminateScormAttemptJSONRequestBody = TerminateScormRequest
+
+// LaunchScormJSONRequestBody defines body for LaunchScorm for application/json ContentType.
+type LaunchScormJSONRequestBody = LaunchScormRequest
 
 // UpdateSiteSettingsJSONRequestBody defines body for UpdateSiteSettings for application/json ContentType.
 type UpdateSiteSettingsJSONRequestBody = UpdateSiteSettingsRequest
@@ -8569,6 +8991,9 @@ type ServerInterface interface {
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateScorm Create a SCORM package activity
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/scorm)
+	CreateScorm(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
 	// CreateStickyNotes Add a sticky notes board
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/sticky-notes)
 	CreateStickyNotes(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
@@ -8938,6 +9363,27 @@ type ServerInterface interface {
 	// ListRoles List roles
 	// (GET /api/v1/roles)
 	ListRoles(w http.ResponseWriter, r *http.Request)
+	// GetScorm Get a SCORM package, its SCOs and the attempts of the caller
+	// (GET /api/v1/scorm/{activityId})
+	GetScorm(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// UpdateScorm Change a SCORM package activity
+	// (PATCH /api/v1/scorm/{activityId})
+	UpdateScorm(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ListScormAttempts List the attempts of the participants
+	// (GET /api/v1/scorm/{activityId}/attempts)
+	ListScormAttempts(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListScormAttemptsParams)
+	// CommitScormAttempt Save elements of the data model of an SCO
+	// (POST /api/v1/scorm/{activityId}/attempts/{attemptId}/commit)
+	CommitScormAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID)
+	// TerminateScormAttempt End the session of an SCO
+	// (POST /api/v1/scorm/{activityId}/attempts/{attemptId}/terminate)
+	TerminateScormAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID)
+	// ExportScormAttemptsCsv Export the attempts as CSV
+	// (GET /api/v1/scorm/{activityId}/export)
+	ExportScormAttemptsCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// LaunchScorm Start or resume an attempt and open an SCO
+	// (POST /api/v1/scorm/{activityId}/launch)
+	LaunchScorm(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
 	// GetSiteSettings Get institution site and locale settings
 	// (GET /api/v1/site)
 	GetSiteSettings(w http.ResponseWriter, r *http.Request, params GetSiteSettingsParams)
@@ -9993,6 +10439,12 @@ func (_ Unimplemented) CreateQuiz(w http.ResponseWriter, r *http.Request, course
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateScorm Create a SCORM package activity
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/scorm)
+func (_ Unimplemented) CreateScorm(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CreateStickyNotes Add a sticky notes board
 // (POST /api/v1/courses/{courseId}/sections/{sectionId}/sticky-notes)
 func (_ Unimplemented) CreateStickyNotes(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
@@ -10728,6 +11180,48 @@ func (_ Unimplemented) IssueQuizProctorTicket(w http.ResponseWriter, r *http.Req
 // ListRoles List roles
 // (GET /api/v1/roles)
 func (_ Unimplemented) ListRoles(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetScorm Get a SCORM package, its SCOs and the attempts of the caller
+// (GET /api/v1/scorm/{activityId})
+func (_ Unimplemented) GetScorm(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateScorm Change a SCORM package activity
+// (PATCH /api/v1/scorm/{activityId})
+func (_ Unimplemented) UpdateScorm(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListScormAttempts List the attempts of the participants
+// (GET /api/v1/scorm/{activityId}/attempts)
+func (_ Unimplemented) ListScormAttempts(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListScormAttemptsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CommitScormAttempt Save elements of the data model of an SCO
+// (POST /api/v1/scorm/{activityId}/attempts/{attemptId}/commit)
+func (_ Unimplemented) CommitScormAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TerminateScormAttempt End the session of an SCO
+// (POST /api/v1/scorm/{activityId}/attempts/{attemptId}/terminate)
+func (_ Unimplemented) TerminateScormAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportScormAttemptsCsv Export the attempts as CSV
+// (GET /api/v1/scorm/{activityId}/export)
+func (_ Unimplemented) ExportScormAttemptsCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LaunchScorm Start or resume an attempt and open an SCO
+// (POST /api/v1/scorm/{activityId}/launch)
+func (_ Unimplemented) LaunchScorm(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -15541,6 +16035,41 @@ func (siw *ServerInterfaceWrapper) CreateQuiz(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// CreateScorm operation middleware
+func (siw *ServerInterfaceWrapper) CreateScorm(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateScorm(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateStickyNotes operation middleware
 func (siw *ServerInterfaceWrapper) CreateStickyNotes(w http.ResponseWriter, r *http.Request) {
 
@@ -19539,6 +20068,235 @@ func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetScorm operation middleware
+func (siw *ServerInterfaceWrapper) GetScorm(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetScorm(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateScorm operation middleware
+func (siw *ServerInterfaceWrapper) UpdateScorm(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateScorm(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListScormAttempts operation middleware
+func (siw *ServerInterfaceWrapper) ListScormAttempts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListScormAttemptsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListScormAttempts(w, r, activityId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommitScormAttempt operation middleware
+func (siw *ServerInterfaceWrapper) CommitScormAttempt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attemptId" -------------
+	var attemptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attemptId", chi.URLParam(r, "attemptId"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attemptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommitScormAttempt(w, r, activityId, attemptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TerminateScormAttempt operation middleware
+func (siw *ServerInterfaceWrapper) TerminateScormAttempt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attemptId" -------------
+	var attemptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attemptId", chi.URLParam(r, "attemptId"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attemptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TerminateScormAttempt(w, r, activityId, attemptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportScormAttemptsCsv operation middleware
+func (siw *ServerInterfaceWrapper) ExportScormAttemptsCsv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportScormAttemptsCsv(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LaunchScorm operation middleware
+func (siw *ServerInterfaceWrapper) LaunchScorm(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LaunchScorm(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSiteSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetSiteSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -22458,6 +23216,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/imscp/{activityId}/progress", wrapper.RecordImscpProgress)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/scorm", wrapper.CreateScorm)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/scorm/{activityId}", wrapper.GetScorm)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/scorm/{activityId}", wrapper.UpdateScorm)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scorm/{activityId}/launch", wrapper.LaunchScorm)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/scorm/{activityId}/attempts", wrapper.ListScormAttempts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scorm/{activityId}/attempts/{attemptId}/commit", wrapper.CommitScormAttempt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/scorm/{activityId}/attempts/{attemptId}/terminate", wrapper.TerminateScormAttempt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/scorm/{activityId}/export", wrapper.ExportScormAttemptsCsv)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/portal/announcements", wrapper.ListPortalAnnouncements)
@@ -37155,6 +37937,136 @@ func (response CreateQuizdefaultApplicationProblemPlusJSONResponse) VisitCreateQ
 	return err
 }
 
+type CreateScormRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *multipart.Reader
+}
+
+type CreateScormResponseObject interface {
+	VisitCreateScormResponse(w http.ResponseWriter) error
+}
+
+type CreateScorm201JSONResponse ScormDetail
+
+func (response CreateScorm201JSONResponse) VisitCreateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateScorm400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateScorm400ApplicationProblemPlusJSONResponse) VisitCreateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateScorm401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateScorm401ApplicationProblemPlusJSONResponse) VisitCreateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateScorm403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateScorm403ApplicationProblemPlusJSONResponse) VisitCreateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateScorm404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateScorm404ApplicationProblemPlusJSONResponse) VisitCreateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateScorm429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateScorm429ApplicationProblemPlusJSONResponse) VisitCreateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateScormdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateScormdefaultApplicationProblemPlusJSONResponse) VisitCreateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateStickyNotesRequestObject struct {
 	CourseId  openapi_types.UUID `json:"courseId"`
 	SectionId openapi_types.UUID `json:"sectionId"`
@@ -50513,6 +51425,896 @@ func (response ListRolesdefaultApplicationProblemPlusJSONResponse) VisitListRole
 	return err
 }
 
+type GetScormRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetScormResponseObject interface {
+	VisitGetScormResponse(w http.ResponseWriter) error
+}
+
+type GetScorm200JSONResponse ScormDetail
+
+func (response GetScorm200JSONResponse) VisitGetScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetScorm401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetScorm401ApplicationProblemPlusJSONResponse) VisitGetScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetScorm403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetScorm403ApplicationProblemPlusJSONResponse) VisitGetScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetScorm404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetScorm404ApplicationProblemPlusJSONResponse) VisitGetScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetScormdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetScormdefaultApplicationProblemPlusJSONResponse) VisitGetScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScormRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *multipart.Reader
+}
+
+type UpdateScormResponseObject interface {
+	VisitUpdateScormResponse(w http.ResponseWriter) error
+}
+
+type UpdateScorm200JSONResponse ScormDetail
+
+func (response UpdateScorm200JSONResponse) VisitUpdateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScorm400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScorm400ApplicationProblemPlusJSONResponse) VisitUpdateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScorm401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScorm401ApplicationProblemPlusJSONResponse) VisitUpdateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScorm403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScorm403ApplicationProblemPlusJSONResponse) VisitUpdateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScorm404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScorm404ApplicationProblemPlusJSONResponse) VisitUpdateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScorm429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateScorm429ApplicationProblemPlusJSONResponse) VisitUpdateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateScormdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateScormdefaultApplicationProblemPlusJSONResponse) VisitUpdateScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScormAttemptsRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Params     ListScormAttemptsParams
+}
+
+type ListScormAttemptsResponseObject interface {
+	VisitListScormAttemptsResponse(w http.ResponseWriter) error
+}
+
+type ListScormAttempts200JSONResponse ScormAttemptPage
+
+func (response ListScormAttempts200JSONResponse) VisitListScormAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScormAttempts400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListScormAttempts400ApplicationProblemPlusJSONResponse) VisitListScormAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScormAttempts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListScormAttempts401ApplicationProblemPlusJSONResponse) VisitListScormAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScormAttempts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListScormAttempts403ApplicationProblemPlusJSONResponse) VisitListScormAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScormAttempts404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListScormAttempts404ApplicationProblemPlusJSONResponse) VisitListScormAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListScormAttemptsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListScormAttemptsdefaultApplicationProblemPlusJSONResponse) VisitListScormAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitScormAttemptRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	AttemptId  openapi_types.UUID `json:"attemptId"`
+	Body       *CommitScormAttemptJSONRequestBody
+}
+
+type CommitScormAttemptResponseObject interface {
+	VisitCommitScormAttemptResponse(w http.ResponseWriter) error
+}
+
+type CommitScormAttempt200JSONResponse ScormAttempt
+
+func (response CommitScormAttempt200JSONResponse) VisitCommitScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitScormAttempt400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CommitScormAttempt400ApplicationProblemPlusJSONResponse) VisitCommitScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitScormAttempt401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CommitScormAttempt401ApplicationProblemPlusJSONResponse) VisitCommitScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitScormAttempt403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CommitScormAttempt403ApplicationProblemPlusJSONResponse) VisitCommitScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitScormAttempt404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CommitScormAttempt404ApplicationProblemPlusJSONResponse) VisitCommitScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitScormAttempt409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CommitScormAttempt409ApplicationProblemPlusJSONResponse) VisitCommitScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitScormAttempt429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CommitScormAttempt429ApplicationProblemPlusJSONResponse) VisitCommitScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitScormAttemptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CommitScormAttemptdefaultApplicationProblemPlusJSONResponse) VisitCommitScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TerminateScormAttemptRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	AttemptId  openapi_types.UUID `json:"attemptId"`
+	Body       *TerminateScormAttemptJSONRequestBody
+}
+
+type TerminateScormAttemptResponseObject interface {
+	VisitTerminateScormAttemptResponse(w http.ResponseWriter) error
+}
+
+type TerminateScormAttempt200JSONResponse ScormAttempt
+
+func (response TerminateScormAttempt200JSONResponse) VisitTerminateScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TerminateScormAttempt400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response TerminateScormAttempt400ApplicationProblemPlusJSONResponse) VisitTerminateScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TerminateScormAttempt401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response TerminateScormAttempt401ApplicationProblemPlusJSONResponse) VisitTerminateScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TerminateScormAttempt403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response TerminateScormAttempt403ApplicationProblemPlusJSONResponse) VisitTerminateScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TerminateScormAttempt404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response TerminateScormAttempt404ApplicationProblemPlusJSONResponse) VisitTerminateScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TerminateScormAttempt409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response TerminateScormAttempt409ApplicationProblemPlusJSONResponse) VisitTerminateScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TerminateScormAttempt429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response TerminateScormAttempt429ApplicationProblemPlusJSONResponse) VisitTerminateScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TerminateScormAttemptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response TerminateScormAttemptdefaultApplicationProblemPlusJSONResponse) VisitTerminateScormAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportScormAttemptsCsvRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type ExportScormAttemptsCsvResponseObject interface {
+	VisitExportScormAttemptsCsvResponse(w http.ResponseWriter) error
+}
+
+type ExportScormAttemptsCsv200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+}
+
+type ExportScormAttemptsCsv200TextcsvCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportScormAttemptsCsv200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportScormAttemptsCsv200TextcsvCharsetUtf8Response) VisitExportScormAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportScormAttemptsCsv400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportScormAttemptsCsv400ApplicationProblemPlusJSONResponse) VisitExportScormAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportScormAttemptsCsv401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportScormAttemptsCsv401ApplicationProblemPlusJSONResponse) VisitExportScormAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportScormAttemptsCsv403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportScormAttemptsCsv403ApplicationProblemPlusJSONResponse) VisitExportScormAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportScormAttemptsCsv404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportScormAttemptsCsv404ApplicationProblemPlusJSONResponse) VisitExportScormAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportScormAttemptsCsvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ExportScormAttemptsCsvdefaultApplicationProblemPlusJSONResponse) VisitExportScormAttemptsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchScormRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *LaunchScormJSONRequestBody
+}
+
+type LaunchScormResponseObject interface {
+	VisitLaunchScormResponse(w http.ResponseWriter) error
+}
+
+type LaunchScorm200JSONResponse ScormLaunch
+
+func (response LaunchScorm200JSONResponse) VisitLaunchScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchScorm400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchScorm400ApplicationProblemPlusJSONResponse) VisitLaunchScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchScorm401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchScorm401ApplicationProblemPlusJSONResponse) VisitLaunchScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchScorm403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchScorm403ApplicationProblemPlusJSONResponse) VisitLaunchScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchScorm404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchScorm404ApplicationProblemPlusJSONResponse) VisitLaunchScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchScorm409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchScorm409ApplicationProblemPlusJSONResponse) VisitLaunchScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchScorm429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchScorm429ApplicationProblemPlusJSONResponse) VisitLaunchScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchScormdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response LaunchScormdefaultApplicationProblemPlusJSONResponse) VisitLaunchScormResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSiteSettingsRequestObject struct {
 	Params GetSiteSettingsParams
 }
@@ -57865,6 +59667,9 @@ type StrictServerInterface interface {
 	// CreateQuiz Add a quiz
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/quizzes)
 	CreateQuiz(ctx context.Context, request CreateQuizRequestObject) (CreateQuizResponseObject, error)
+	// CreateScorm Create a SCORM package activity
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/scorm)
+	CreateScorm(ctx context.Context, request CreateScormRequestObject) (CreateScormResponseObject, error)
 	// CreateStickyNotes Add a sticky notes board
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/sticky-notes)
 	CreateStickyNotes(ctx context.Context, request CreateStickyNotesRequestObject) (CreateStickyNotesResponseObject, error)
@@ -58234,6 +60039,27 @@ type StrictServerInterface interface {
 	// ListRoles List roles
 	// (GET /api/v1/roles)
 	ListRoles(ctx context.Context, request ListRolesRequestObject) (ListRolesResponseObject, error)
+	// GetScorm Get a SCORM package, its SCOs and the attempts of the caller
+	// (GET /api/v1/scorm/{activityId})
+	GetScorm(ctx context.Context, request GetScormRequestObject) (GetScormResponseObject, error)
+	// UpdateScorm Change a SCORM package activity
+	// (PATCH /api/v1/scorm/{activityId})
+	UpdateScorm(ctx context.Context, request UpdateScormRequestObject) (UpdateScormResponseObject, error)
+	// ListScormAttempts List the attempts of the participants
+	// (GET /api/v1/scorm/{activityId}/attempts)
+	ListScormAttempts(ctx context.Context, request ListScormAttemptsRequestObject) (ListScormAttemptsResponseObject, error)
+	// CommitScormAttempt Save elements of the data model of an SCO
+	// (POST /api/v1/scorm/{activityId}/attempts/{attemptId}/commit)
+	CommitScormAttempt(ctx context.Context, request CommitScormAttemptRequestObject) (CommitScormAttemptResponseObject, error)
+	// TerminateScormAttempt End the session of an SCO
+	// (POST /api/v1/scorm/{activityId}/attempts/{attemptId}/terminate)
+	TerminateScormAttempt(ctx context.Context, request TerminateScormAttemptRequestObject) (TerminateScormAttemptResponseObject, error)
+	// ExportScormAttemptsCsv Export the attempts as CSV
+	// (GET /api/v1/scorm/{activityId}/export)
+	ExportScormAttemptsCsv(ctx context.Context, request ExportScormAttemptsCsvRequestObject) (ExportScormAttemptsCsvResponseObject, error)
+	// LaunchScorm Start or resume an attempt and open an SCO
+	// (POST /api/v1/scorm/{activityId}/launch)
+	LaunchScorm(ctx context.Context, request LaunchScormRequestObject) (LaunchScormResponseObject, error)
 	// GetSiteSettings Get institution site and locale settings
 	// (GET /api/v1/site)
 	GetSiteSettings(ctx context.Context, request GetSiteSettingsRequestObject) (GetSiteSettingsResponseObject, error)
@@ -62664,6 +64490,40 @@ func (sh *strictHandler) CreateQuiz(w http.ResponseWriter, r *http.Request, cour
 	}
 }
 
+// CreateScorm operation middleware
+func (sh *strictHandler) CreateScorm(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateScormRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateScorm(ctx, request.(CreateScormRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateScorm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateScormResponseObject); ok {
+		if err := validResponse.VisitCreateScormResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateStickyNotes operation middleware
 func (sh *strictHandler) CreateStickyNotes(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
 	var request CreateStickyNotesRequestObject
@@ -66283,6 +68143,219 @@ func (sh *strictHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListRolesResponseObject); ok {
 		if err := validResponse.VisitListRolesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetScorm operation middleware
+func (sh *strictHandler) GetScorm(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetScormRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetScorm(ctx, request.(GetScormRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetScorm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetScormResponseObject); ok {
+		if err := validResponse.VisitGetScormResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateScorm operation middleware
+func (sh *strictHandler) UpdateScorm(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request UpdateScormRequestObject
+
+	request.ActivityId = activityId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateScorm(ctx, request.(UpdateScormRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateScorm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateScormResponseObject); ok {
+		if err := validResponse.VisitUpdateScormResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListScormAttempts operation middleware
+func (sh *strictHandler) ListScormAttempts(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListScormAttemptsParams) {
+	var request ListScormAttemptsRequestObject
+
+	request.ActivityId = activityId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListScormAttempts(ctx, request.(ListScormAttemptsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListScormAttempts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListScormAttemptsResponseObject); ok {
+		if err := validResponse.VisitListScormAttemptsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CommitScormAttempt operation middleware
+func (sh *strictHandler) CommitScormAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	var request CommitScormAttemptRequestObject
+
+	request.ActivityId = activityId
+	request.AttemptId = attemptId
+
+	var body CommitScormAttemptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CommitScormAttempt(ctx, request.(CommitScormAttemptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CommitScormAttempt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CommitScormAttemptResponseObject); ok {
+		if err := validResponse.VisitCommitScormAttemptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TerminateScormAttempt operation middleware
+func (sh *strictHandler) TerminateScormAttempt(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, attemptId openapi_types.UUID) {
+	var request TerminateScormAttemptRequestObject
+
+	request.ActivityId = activityId
+	request.AttemptId = attemptId
+
+	var body TerminateScormAttemptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TerminateScormAttempt(ctx, request.(TerminateScormAttemptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TerminateScormAttempt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TerminateScormAttemptResponseObject); ok {
+		if err := validResponse.VisitTerminateScormAttemptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportScormAttemptsCsv operation middleware
+func (sh *strictHandler) ExportScormAttemptsCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ExportScormAttemptsCsvRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportScormAttemptsCsv(ctx, request.(ExportScormAttemptsCsvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportScormAttemptsCsv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportScormAttemptsCsvResponseObject); ok {
+		if err := validResponse.VisitExportScormAttemptsCsvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LaunchScorm operation middleware
+func (sh *strictHandler) LaunchScorm(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request LaunchScormRequestObject
+
+	request.ActivityId = activityId
+
+	var body LaunchScormJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LaunchScorm(ctx, request.(LaunchScormRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LaunchScorm")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LaunchScormResponseObject); ok {
+		if err := validResponse.VisitLaunchScormResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -25,8 +25,10 @@ const (
 	// tokenPurpose separates this use of the secret from any other.
 	tokenPurpose = "elgo-lms/package/launch/v1" // #nosec G101 -- a label, not a credential
 	maxKindLen   = 32
-	idsLen       = 3 * 16
-	expiryLen    = 8
+	// maxContextLen keeps the address of a page well below what servers accept.
+	maxContextLen = 512
+	idsLen        = 3 * 16
+	expiryLen     = 8
 )
 
 // Errors of Signer.Verify.
@@ -44,6 +46,9 @@ type Claims struct {
 	RevisionID uuid.UUID
 	UserID     uuid.UUID
 	ExpiresAt  time.Time
+	// Context is whatever else the Source wants to know about the launch. It is
+	// signed but not secret: the token is part of the address of every page.
+	Context string
 }
 
 // Signer issues and checks launch tokens.
@@ -72,11 +77,15 @@ func (s *Signer) Sign(claims Claims) (string, error) {
 	if claims.Kind == "" || len(claims.Kind) > maxKindLen {
 		return "", fmt.Errorf("pkgserve.Sign: kind %q: %w", claims.Kind, apperr.ErrValidation)
 	}
+	if len(claims.Context) > maxContextLen {
+		return "", fmt.Errorf("pkgserve.Sign: context of %d bytes: %w", len(claims.Context), apperr.ErrValidation)
+	}
 	payload := append([]byte{byte(len(claims.Kind))}, claims.Kind...) // #nosec G115 -- at most maxKindLen
 	payload = append(payload, claims.ActivityID[:]...)
 	payload = append(payload, claims.RevisionID[:]...)
 	payload = append(payload, claims.UserID[:]...)
 	payload = binary.BigEndian.AppendUint64(payload, uint64(claims.ExpiresAt.Unix())) // #nosec G115 -- read back the same way
+	payload = append(payload, claims.Context...)
 	return base64.RawURLEncoding.EncodeToString(append(payload, s.sum(payload)...)), nil
 }
 
@@ -93,7 +102,7 @@ func (s *Signer) Verify(token string, now time.Time) (Claims, error) {
 		return Claims{}, ErrInvalidToken
 	}
 	kindLen := int(payload[0])
-	if len(payload) != 1+kindLen+idsLen+expiryLen {
+	if len(payload) < 1+kindLen+idsLen+expiryLen {
 		return Claims{}, ErrInvalidToken
 	}
 	ids := payload[1+kindLen:]
@@ -103,6 +112,7 @@ func (s *Signer) Verify(token string, now time.Time) (Claims, error) {
 		RevisionID: uuid.UUID(ids[16:32]),
 		UserID:     uuid.UUID(ids[32:48]),
 		ExpiresAt:  time.Unix(int64(binary.BigEndian.Uint64(ids[idsLen:])), 0).UTC(), // #nosec G115 -- signed by Sign
+		Context:    string(ids[idsLen+expiryLen:]),
 	}
 	if !now.Before(claims.ExpiresAt) {
 		return Claims{}, ErrExpiredToken

@@ -37,13 +37,20 @@ export function activitySupportsSubmit(kind: string): boolean {
     kind === 'lesson' ||
     kind === 'workshop' ||
     kind === 'database' ||
-    kind === 'imscp'
+    kind === 'imscp' ||
+    kind === 'scorm'
   )
 }
 
 /** Activity kinds that produce numeric grades tracked by eventbus. */
 export function activitySupportsGrade(kind: string): boolean {
-  return kind === 'assignment' || kind === 'quiz' || kind === 'lesson' || kind === 'workshop'
+  return (
+    kind === 'assignment' ||
+    kind === 'quiz' ||
+    kind === 'lesson' ||
+    kind === 'workshop' ||
+    kind === 'scorm'
+  )
 }
 
 /** Whether an activity kind can serve as a prerequisite for other activities. */

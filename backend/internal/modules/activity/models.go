@@ -51,6 +51,8 @@ const (
 	// KindImscp (IMS Content Package) is created and configured through the
 	// imscp module.
 	KindImscp = "imscp"
+	// KindScorm is created and configured through the scorm module.
+	KindScorm = "scorm"
 )
 
 // Resource types.

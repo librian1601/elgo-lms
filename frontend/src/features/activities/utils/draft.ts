@@ -19,6 +19,8 @@ import { parseMaxEntriesPerUser } from '../database/guards.ts'
 import type { DatabaseDetail } from '../database/types.ts'
 import { checkPackageFile } from '../imscp/imscpLogic.ts'
 import type { ImscpDetail, ImscpPackage } from '../imscp/types.ts'
+import { parsePassingScore } from '../scorm/scormLogic.ts'
+import type { ScormDetail, ScormGradingMethod, ScormPackage } from '../scorm/types.ts'
 import type {
   ActivityDetail,
   AssignmentDetail,
@@ -66,6 +68,7 @@ export type DraftType =
   | 'workshop'
   | 'database'
   | 'imscp'
+  | 'scorm'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
@@ -149,6 +152,14 @@ export interface ActivityDraft {
   readonly databaseCloseAt: string
   /** The package in use, shown while editing. A chosen `file` replaces it. */
   readonly imscpPackage: ImscpPackage | null
+  readonly scormPackage: ScormPackage | null
+  /** SCORM settings, numbers as typed. */
+  readonly scormMaxScore: string
+  readonly scormMaxAttempts: string
+  readonly scormGradingMethod: ScormGradingMethod
+  readonly scormPassingScore: string
+  readonly scormOpenAt: string
+  readonly scormCloseAt: string
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -218,6 +229,13 @@ export const EMPTY_DRAFT: ActivityDraft = {
   databaseOpenAt: '',
   databaseCloseAt: '',
   imscpPackage: null,
+  scormPackage: null,
+  scormMaxScore: '100',
+  scormMaxAttempts: '',
+  scormGradingMethod: 'highest',
+  scormPassingScore: '',
+  scormOpenAt: '',
+  scormCloseAt: '',
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -437,6 +455,24 @@ export function draftFromImscp(detail: ImscpDetail): ActivityDraft {
   }
 }
 
+export function draftFromScorm(detail: ScormDetail): ActivityDraft {
+  const { activity, settings } = detail
+  return {
+    ...EMPTY_DRAFT,
+    type: 'scorm',
+    title: activity.title,
+    summary: activity.summary,
+    isVisible: activity.is_visible,
+    scormPackage: detail.package,
+    scormMaxScore: String(settings.max_score),
+    scormMaxAttempts: settings.max_attempts !== null ? String(settings.max_attempts) : '',
+    scormGradingMethod: settings.grading_method,
+    scormPassingScore: settings.passing_score !== null ? String(settings.passing_score) : '',
+    scormOpenAt: toLocalInput(settings.open_at ?? undefined),
+    scormCloseAt: toLocalInput(settings.close_at ?? undefined),
+  }
+}
+
 function validatePackageFile(
   file: File | null,
   courseMaxUploadBytes: number | undefined,
@@ -506,9 +542,8 @@ function validateStickyNotesMax(raw: string, locale: SiteLocale): number | null 
   return parsed.value
 }
 
-function lessonSettings(draft: ActivityDraft, locale: SiteLocale) {
-  const maxScore = parseMaxScore(draft.lessonMaxScore, locale)
-  const maxAttempts = parseMaxAttempts(draft.lessonMaxAttempts)
+function validateMaxAttempts(raw: string, locale: SiteLocale): number | null {
+  const maxAttempts = parseMaxAttempts(raw)
   if (!maxAttempts.ok) {
     throw invalidField(
       'max_attempts',
@@ -517,12 +552,39 @@ function lessonSettings(draft: ActivityDraft, locale: SiteLocale) {
         : 'Isi bilangan bulat antara 1 sampai 1000, atau kosongkan.',
     )
   }
+  return maxAttempts.value
+}
+
+function lessonSettings(draft: ActivityDraft, locale: SiteLocale) {
+  const maxScore = parseMaxScore(draft.lessonMaxScore, locale)
+  const maxAttempts = validateMaxAttempts(draft.lessonMaxAttempts, locale)
   validateWindow(draft.lessonOpenAt, draft.lessonCloseAt, locale)
   return {
     max_score: maxScore,
-    max_attempts: maxAttempts.value,
+    max_attempts: maxAttempts,
     grading_method: draft.lessonGradingMethod,
     allow_review: draft.lessonAllowReview,
+  }
+}
+
+function scormSettings(draft: ActivityDraft, locale: SiteLocale) {
+  const maxScore = parseMaxScore(draft.scormMaxScore, locale)
+  const maxAttempts = validateMaxAttempts(draft.scormMaxAttempts, locale)
+  const passingScore = parsePassingScore(draft.scormPassingScore, maxScore)
+  if (!passingScore.ok) {
+    throw invalidField(
+      'passing_score',
+      locale === 'en'
+        ? 'Enter a number from 0 to the maximum score with at most two decimals, or leave blank.'
+        : 'Isi angka dari 0 sampai nilai maksimal, maksimal dua desimal, atau kosongkan.',
+    )
+  }
+  validateWindow(draft.scormOpenAt, draft.scormCloseAt, locale)
+  return {
+    max_score: maxScore,
+    max_attempts: maxAttempts,
+    grading_method: draft.scormGradingMethod,
+    passing_score: passingScore.value,
   }
 }
 
@@ -876,6 +938,17 @@ export function toNewActivity(
         type: 'imscp',
         body: { ...base, file: validatePackageFile(draft.file, courseMaxUploadBytes, active) },
       }
+    case 'scorm':
+      return {
+        type: 'scorm',
+        body: {
+          ...base,
+          ...scormSettings(draft, active),
+          open_at: optionalTime(draft.scormOpenAt, 'open_at', active),
+          close_at: optionalTime(draft.scormCloseAt, 'close_at', active),
+          file: validatePackageFile(draft.file, courseMaxUploadBytes, active),
+        },
+      }
   }
 }
 
@@ -1088,6 +1161,23 @@ export function toActivityChange(
     }
   }
 
+  if (draft.type === 'scorm') {
+    const openAt = changedTime(draft.scormOpenAt, original.scormOpenAt, 'open_at', active)
+    const closeAt = changedTime(draft.scormCloseAt, original.scormCloseAt, 'close_at', active)
+    return {
+      type: 'scorm',
+      id,
+      body: {
+        ...base,
+        ...scormSettings(draft, active),
+        ...(openAt !== undefined ? { open_at: openAt } : {}),
+        ...(closeAt !== undefined ? { close_at: closeAt } : {}),
+        ...(draft.file !== null
+          ? { file: validatePackageFile(draft.file, courseMaxUploadBytes, active) }
+          : {}),
+      },
+    }
+  }
   if (draft.type === 'imscp') {
     return {
       type: 'imscp',

@@ -82,6 +82,11 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/courses/{courseId}/sections/{sectionId}/imscp", echo)
 	limited.Patch("/api/v1/imscp/{activityId}", echo)
 	limited.Post("/api/v1/imscp/{activityId}/launch", echo)
+	limited.Post("/api/v1/courses/{courseId}/sections/{sectionId}/scorm", echo)
+	limited.Patch("/api/v1/scorm/{activityId}", echo)
+	limited.Post("/api/v1/scorm/{activityId}/launch", echo)
+	limited.Post("/api/v1/scorm/{activityId}/attempts/{attemptId}/commit", echo)
+	limited.Post("/api/v1/scorm/{activityId}/attempts/{attemptId}/terminate", echo)
 	return router
 }
 
@@ -526,6 +531,40 @@ func TestRateLimitContentPackages(t *testing.T) {
 		}
 	}
 	assertRateLimited(t, post(t, handler, "/api/v1/imscp/"+uuid.NewString()+"/launch", address, "{}"))
+}
+
+func TestRateLimitScorm(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // PackageUpload = 1/min, PackageLaunch = 4/min, ScormCommit = 12/min
+	handler := limitedRouter(limits, uuid.New())
+	const address = "198.51.100.7:4000"
+	path := func(rest string) string { return "/api/v1/scorm/" + uuid.NewString() + rest }
+
+	// Uploads and launches count together with those of other packages.
+	section := "/api/v1/courses/" + uuid.NewString() + "/sections/" + uuid.NewString()
+	if rec := post(t, handler, section+"/imscp", address, "{}"); rec.Code != http.StatusOK {
+		t.Fatalf("first upload = %d", rec.Code)
+	}
+	assertRateLimited(t, post(t, handler, section+"/scorm", address, "{}"))
+	replace := httptest.NewRequestWithContext(t.Context(), http.MethodPatch, path(""), strings.NewReader("{}"))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, replace)
+	assertRateLimited(t, rec)
+	for i := range 4 {
+		if rec = post(t, handler, path("/launch"), address, "{}"); rec.Code != http.StatusOK {
+			t.Fatalf("launch %d = %d", i+1, rec.Code)
+		}
+	}
+	assertRateLimited(t, post(t, handler, path("/launch"), address, "{}"))
+
+	for i := range 12 {
+		if rec = post(t, handler, path("/attempts/"+uuid.NewString()+"/commit"), address, "{}"); rec.Code != http.StatusOK {
+			t.Fatalf("commit %d = %d", i+1, rec.Code)
+		}
+	}
+	for _, action := range []string{"/commit", "/terminate"} {
+		assertRateLimited(t, post(t, handler, path("/attempts/"+uuid.NewString()+action), address, "{}"))
+	}
 }
 
 func TestRateLimitRegistration(t *testing.T) {

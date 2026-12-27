@@ -128,6 +128,8 @@ const PROBLEM_KEYS: Readonly<Record<string, ActivitiesTranslationKey>> = {
   package_manifest_invalid: 'activity.package.errManifestInvalid',
   package_broken_reference: 'activity.package.errBrokenReference',
   package_no_entry: 'activity.package.errNoEntry',
+  package_not_scorm: 'activity.package.errNotScorm',
+  package_no_sco: 'activity.package.errNoSco',
 }
 
 export interface PackageProblem {

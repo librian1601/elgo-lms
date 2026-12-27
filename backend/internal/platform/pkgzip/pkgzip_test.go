@@ -239,17 +239,28 @@ func TestDecodeXML(t *testing.T) {
 	if err := pkgzip.DecodeXML([]byte("\xEF\xBB\xBF<m><title>A &amp; B</title></m>"), &got); err != nil || got.Title != "A & B" {
 		t.Fatalf("DecodeXML = %+v, %v", got, err)
 	}
+	for name, raw := range map[string]string{
+		"ISO 8859-1":            "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><m><title>Caf\xe9</title></m>",
+		"Windows-1252":          "<?xml version='1.0' encoding='windows-1252' standalone='yes'?><m><title>Caf\xe9</title></m>",
+		"UTF-8 declared Latin1": "<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><m><title>Café</title></m>",
+	} {
+		if err := pkgzip.DecodeXML([]byte(raw), &got); err != nil || got.Title != "Café" {
+			t.Errorf("DecodeXML(%s) = %+v, %v", name, got, err)
+		}
+	}
 	for name, tt := range map[string]struct{ raw, code string }{
-		"external entity":  {`<!DOCTYPE m [<!ENTITY x SYSTEM "file:///etc/passwd">]><m><title>&x;</title></m>`, pkgzip.CodeUnsafeXML},
-		"doctype":          {`<!doctype m><m/>`, pkgzip.CodeUnsafeXML},
-		"external doctype": {`<!DOCTYPE m SYSTEM "http://example.com/m.dtd"><m/>`, pkgzip.CodeUnsafeXML},
-		"spaced entity":    {"<! \n ENTITY x 'y'><m/>", pkgzip.CodeUnsafeXML},
-		"billion laughs":   {`<!DOCTYPE m [<!ENTITY a "ha"><!ENTITY b "&a;&a;&a;">]><m>&b;</m>`, pkgzip.CodeUnsafeXML},
-		"undeclared":       {`<m><title>&x;</title></m>`, pkgzip.CodeManifestInvalid},
-		"UTF-16":           {"\xff\xfe<\x00m\x00/\x00>\x00", pkgzip.CodeUnsafeXML},
-		"too deep":         {strings.Repeat("<m>", 100) + strings.Repeat("</m>", 100), pkgzip.CodeUnsafeXML},
-		"unclosed":         {`<m><title>`, pkgzip.CodeManifestInvalid},
-		"empty":            {``, pkgzip.CodeManifestInvalid},
+		"other encoding":      {`<?xml version="1.0" encoding="Shift_JIS"?><m/>`, pkgzip.CodeManifestInvalid},
+		"Latin1 with doctype": {"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><!DOCTYPE m><m>\xe9</m>", pkgzip.CodeUnsafeXML},
+		"external entity":     {`<!DOCTYPE m [<!ENTITY x SYSTEM "file:///etc/passwd">]><m><title>&x;</title></m>`, pkgzip.CodeUnsafeXML},
+		"doctype":             {`<!doctype m><m/>`, pkgzip.CodeUnsafeXML},
+		"external doctype":    {`<!DOCTYPE m SYSTEM "http://example.com/m.dtd"><m/>`, pkgzip.CodeUnsafeXML},
+		"spaced entity":       {"<! \n ENTITY x 'y'><m/>", pkgzip.CodeUnsafeXML},
+		"billion laughs":      {`<!DOCTYPE m [<!ENTITY a "ha"><!ENTITY b "&a;&a;&a;">]><m>&b;</m>`, pkgzip.CodeUnsafeXML},
+		"undeclared":          {`<m><title>&x;</title></m>`, pkgzip.CodeManifestInvalid},
+		"UTF-16":              {"\xff\xfe<\x00m\x00/\x00>\x00", pkgzip.CodeUnsafeXML},
+		"too deep":            {strings.Repeat("<m>", 100) + strings.Repeat("</m>", 100), pkgzip.CodeUnsafeXML},
+		"unclosed":            {`<m><title>`, pkgzip.CodeManifestInvalid},
+		"empty":               {``, pkgzip.CodeManifestInvalid},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

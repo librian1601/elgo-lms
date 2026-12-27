@@ -470,6 +470,19 @@ type ProblemDetail struct {
 	Message string             `json:"message"`
 }
 
+// ScormItem defines model for ScormItem.
+type ScormItem struct {
+	Id string `json:"id"`
+
+	// IsSco Whether the item is tracked. Assets are only shown.
+	IsSco bool        `json:"is_sco"`
+	Items []ScormItem `json:"items"`
+
+	// Launchable False for a heading.
+	Launchable bool   `json:"launchable"`
+	Title      string `json:"title"`
+}
+
 // SetupTokenVerification defines model for SetupTokenVerification.
 type SetupTokenVerification struct {
 	Valid bool `json:"valid"`

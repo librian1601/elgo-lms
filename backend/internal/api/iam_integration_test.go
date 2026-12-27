@@ -50,6 +50,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -238,6 +239,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	workshopRepo := workshop.NewRepository(pool, NewWorkshopActivityWriter(activityRepo))
 	databaseRepo := dbmod.NewRepository(pool, NewDatabaseActivityWriter(activityRepo))
 	imscpRepo := imscp.NewRepository(pool, NewImscpActivityWriter(activityRepo))
+	scormRepo := scorm.NewRepository(pool, NewScormActivityWriter(activityRepo))
 	attendanceRepo := attendance.NewRepository(pool, NewAttendanceActivityWriter(activityRepo))
 	courseRepo := course.NewRepository(pool, repo, activityRepo)
 	activityRepo.SetSectionGuard(courseRepo)
@@ -387,6 +389,17 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Publisher:    bus,
 		Logger:       logger,
 	})
+	scormService := scorm.NewService(scorm.Dependencies{
+		Store:        scormRepo,
+		Activities:   NewScormActivities(activityService),
+		CourseLimits: NewCourseSections(courseRepo),
+		Enrolments:   NewEnrolments(courseRepo),
+		Directory:    NewScormDirectory(service),
+		Files:        files,
+		Signer:       packageSigner,
+		Publisher:    bus,
+		Logger:       logger,
+	})
 	attendanceService := attendance.NewService(attendance.Dependencies{
 		Store:      attendanceRepo,
 		Activities: NewAttendanceActivities(activityService),
@@ -502,12 +515,13 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 	workerEngine.Register(worker.JobTypeIAMUserImport, service.HandleAsyncUserImportJob)
 	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
-	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, themeService}
+	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, scormRepo, themeService}
 	workerEngine.Register(worker.JobTypeStorageOrphanCleanup,
 		worker.NewOrphanCleaner(files, files, reporters, worker.MinManualCleanupGrace, logger).Handler())
 	t.Cleanup(assignmentService.Subscribe(bus))
 	t.Cleanup(quizService.Subscribe(bus))
 	t.Cleanup(lessonService.Subscribe(bus))
+	t.Cleanup(scormService.Subscribe(bus))
 	t.Cleanup(workshopService.Subscribe(bus))
 	trashModules := TrashModules{
 		Courses:     courseRepo,
@@ -518,6 +532,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Workshops:   workshopRepo,
 		Databases:   databaseRepo,
 		Imscp:       imscpRepo,
+		Scorm:       scormRepo,
 		Questions:   quizRepo,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
@@ -602,6 +617,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		workshop.NewHandler(workshopService, logger),
 		dbmod.NewHandler(databaseService, logger),
 		imscp.NewHandler(imscpService, logger),
+		scorm.NewHandler(scormService, logger),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
@@ -612,7 +628,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	MountForumSocket(router, forumSocket)
 	MountPackages(router, pkgserve.NewHandler(pkgserve.Options{
 		Signer:         packageSigner,
-		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService},
+		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService, scorm.KindScorm: scormService},
 		Files:          files,
 		FrontendOrigin: frontendOrigin,
 		Logger:         logger,

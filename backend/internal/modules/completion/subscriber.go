@@ -17,6 +17,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
@@ -30,8 +31,8 @@ type Bus interface {
 }
 
 // Subscribe wires post-commit domain events from assignment, quiz, choice, forum,
-// feedback, glossary, stickynotes, wiki, lesson, workshop, database, and imscp
-// into automatic completion evaluation.
+// feedback, glossary, stickynotes, wiki, lesson, workshop, database, imscp, and
+// scorm into automatic completion evaluation.
 func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 	removers := []func(){
 		bus.Subscribe(assignment.EventAssignmentSubmitted, s.onAssignmentSubmitted),
@@ -53,6 +54,8 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(database.EventEntrySubmitted, s.onDatabaseEntrySubmitted),
 		bus.Subscribe(database.EventEntryApproved, s.onDatabaseEntryApproved),
 		bus.Subscribe(imscp.EventProgressRecorded, s.onImscpProgressRecorded),
+		bus.Subscribe(scorm.EventScormCompleted, s.onScormCompleted),
+		bus.Subscribe(scorm.EventScormGraded, s.onScormGraded),
 	}
 	return func() {
 		for _, remove := range removers {
@@ -249,6 +252,29 @@ func (s *Service) onImscpProgressRecorded(ctx context.Context, event eventbus.Ev
 	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
 		sig.Viewed = true
 		sig.Submitted = sig.Submitted || ev.Completed
+	})
+}
+
+// onScormCompleted counts content that was completed or passed, with the passing
+// score of the activity if it has one, as the submission of a SCORM package.
+func (s *Service) onScormCompleted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(scorm.ScormCompleted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Viewed = true
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onScormGraded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(scorm.ScormGraded)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		applyGradeSignal(sig, ev.Score, ev.MaxScore)
 	})
 }
 

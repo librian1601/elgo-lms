@@ -13,6 +13,7 @@ import {
   ListChecks,
   MessagesSquare,
   Package,
+  PackageCheck,
   Route,
   Scale,
   Smile,
@@ -41,6 +42,7 @@ export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = 
   workshop: 'bg-activity-workshop-bg text-activity-workshop-fg',
   database: 'bg-activity-database-bg text-activity-database-fg',
   imscp: 'bg-activity-imscp-bg text-activity-imscp-fg',
+  scorm: 'bg-activity-scorm-bg text-activity-scorm-fg',
 }
 
 export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
@@ -63,4 +65,5 @@ export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
   workshop: Scale,
   database: Database,
   imscp: Package,
+  scorm: PackageCheck,
 }

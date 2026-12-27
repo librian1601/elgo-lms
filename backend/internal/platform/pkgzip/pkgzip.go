@@ -33,6 +33,8 @@ const (
 	CodeManifestInvalid = "package_manifest_invalid"
 	CodeBrokenReference = "package_broken_reference"
 	CodeNoEntry         = "package_no_entry"
+	CodeNotSCORM        = "package_not_scorm"
+	CodeNoSCO           = "package_no_sco"
 )
 
 // Field is the form field that package errors are reported on.

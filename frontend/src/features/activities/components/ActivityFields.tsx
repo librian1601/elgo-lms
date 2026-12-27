@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, File, X } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
 import {
   Button,
@@ -35,6 +35,11 @@ import { WikiFields } from './WikiFields.tsx'
 import { WorkshopFields } from './WorkshopFields.tsx'
 import { DatabaseFields } from './DatabaseFields.tsx'
 import { ImscpFields } from './ImscpFields.tsx'
+
+const LazyScormFields = lazy(async () => {
+  const module = await import('./ScormFields.tsx')
+  return { default: module.ScormFields }
+})
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -256,6 +261,24 @@ export function ActivityFields({
 
       {draft.type === 'database' && (
         <DatabaseFields draft={draft} onChange={onChange} errors={errors} editing={editing} />
+      )}
+
+      {draft.type === 'scorm' && (
+        <Suspense
+          fallback={
+            <p role="status" className="text-sm text-text-muted">
+              {t('activity.scorm.loadingForm')}
+            </p>
+          }
+        >
+          <LazyScormFields
+            draft={draft}
+            onChange={onChange}
+            errors={errors}
+            editing={editing}
+            limitBytes={perFileLimit}
+          />
+        </Suspense>
       )}
 
       <Checkbox
