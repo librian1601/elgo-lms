@@ -22,7 +22,8 @@ const (
 // defaultModules. Wave 1A (M6B-03) adds text_media, folder, and book; Wave 1B
 // (M6B-04) adds forum, choice, and attendance; Wave 2A (M7-01) adds feedback and
 // glossary; Wave 2B (M7-01) adds sticky_notes and wiki; Wave 3 (M7-02) adds
-// lesson, workshop, and database; Wave 4 (M7-03) adds imscp and scorm.
+// lesson, workshop, and database; Wave 4 (M7-03) adds imscp, scorm,
+// and h5p.
 const (
 	ModuleTypeAssignment  = "assignment"
 	ModuleTypeQuiz        = "quiz"
@@ -44,6 +45,7 @@ const (
 	ModuleTypeDatabase    = "database"
 	ModuleTypeImscp       = "imscp"
 	ModuleTypeScorm       = "scorm"
+	ModuleTypeH5p         = "h5p"
 )
 
 // ModuleDefinition describes one registered activity or resource module.
@@ -389,6 +391,17 @@ var defaultModules = []ModuleDefinition{
 		NameKey:            "activity.module.scorm.name",
 		DescriptionKey:     "activity.module.scorm.description",
 		TipsKey:            "activity.module.scorm.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeH5p,
+		Kind:               KindH5p,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       210,
+		NameKey:            "activity.module.h5p.name",
+		DescriptionKey:     "activity.module.h5p.description",
+		TipsKey:            "activity.module.h5p.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          true,
 	},

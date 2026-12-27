@@ -183,6 +183,14 @@ const LazyScormActivityView = lazy(async () => {
   return { default: Component }
 })
 
+const LazyH5pActivityView = lazy(async () => {
+  const module = await import('../components/H5pView.tsx')
+  const Component: ComponentType<ActivityRegistryViewProps> = ({ activity }) => (
+    <module.H5pView courseId={activity.course_id} activityId={activity.id} />
+  )
+  return { default: Component }
+})
+
 const VIEW_BY_KIND: Readonly<Record<ActivityKind, ComponentType<ActivityRegistryViewProps>>> = {
   page: LazyActivityContentView,
   resource: LazyActivityContentView,
@@ -203,6 +211,7 @@ const VIEW_BY_KIND: Readonly<Record<ActivityKind, ComponentType<ActivityRegistry
   database: LazyDatabaseActivityView,
   imscp: LazyImscpActivityView,
   scorm: LazyScormActivityView,
+  h5p: LazyH5pActivityView,
 }
 
 /**

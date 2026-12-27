@@ -21,6 +21,7 @@ export const activitiesIdMessages = {
   'activity.kind.database': 'Basis Data',
   'activity.kind.imscp': 'Paket Konten IMS',
   'activity.kind.scorm': 'Paket SCORM',
+  'activity.kind.h5p': 'Konten H5P',
   'activity.loadingList': 'Memuat materi…',
   'activity.emptyTeacher': 'Belum ada materi, tugas, atau kuis di bagian ini.',
   'activity.emptyStudent': 'Belum ada materi di bagian ini.',
@@ -106,6 +107,9 @@ export const activitiesIdMessages = {
   'activity.create.optScormLabel': 'Paket SCORM',
   'activity.create.optScormHint':
     'Unggah modul interaktif SCORM 1.2 atau 2004 yang mencatat progres dan nilai.',
+  'activity.create.optH5pLabel': 'Konten H5P',
+  'activity.create.optH5pHint':
+    'Unggah berkas .h5p seperti kuis, video interaktif, atau permainan kata.',
   'activity.create.submitFile': 'Unggah file',
   'activity.create.submitUrl': 'Tambah tautan',
   'activity.create.submitPage': 'Tambah halaman',
@@ -126,6 +130,7 @@ export const activitiesIdMessages = {
   'activity.create.submitDatabase': 'Buat basis data',
   'activity.create.submitImscp': 'Unggah paket',
   'activity.create.submitScorm': 'Unggah paket',
+  'activity.create.submitH5p': 'Unggah konten',
 
   'activity.edit.titleMaterial': 'Edit materi',
   'activity.edit.titleAssignment': 'Edit tugas',
@@ -141,6 +146,7 @@ export const activitiesIdMessages = {
   'activity.edit.titleDatabase': 'Edit basis data',
   'activity.edit.titleImscp': 'Edit paket konten IMS',
   'activity.edit.titleScorm': 'Edit paket SCORM',
+  'activity.edit.titleH5p': 'Edit konten H5P',
   'activity.edit.loadingLatest': 'Memuat isi terbaru…',
   'activity.edit.forbidden': 'Anda tidak berwenang mengubah materi ini.',
   'activity.edit.fileImmutable':
@@ -162,6 +168,7 @@ export const activitiesIdMessages = {
   'activity.delete.titleDatabase': 'Hapus basis data',
   'activity.delete.titleImscp': 'Hapus paket konten IMS',
   'activity.delete.titleScorm': 'Hapus paket SCORM',
+  'activity.delete.titleH5p': 'Hapus konten H5P',
   'activity.delete.forbidden': 'Anda tidak berwenang menghapus materi ini.',
   'activity.delete.bodyPrefix': 'Hapus',
   'activity.delete.bodySuffix': 'dari silabus?',
@@ -189,6 +196,7 @@ export const activitiesIdMessages = {
     'Semua halaman di dalam paket dan catatan progres baca peserta tidak dapat diakses lagi.',
   'activity.delete.scormNote':
     'Paket, percobaan peserta, dan nilainya di Buku Nilai tidak dapat diakses lagi.',
+  'activity.delete.h5pNote': 'Konten dan hasil semua peserta tidak dapat diakses lagi.',
 
   'activity.field.file': 'File materi',
   'activity.field.fileHint': 'Maksimal 25 MB.',
@@ -486,16 +494,23 @@ export const activitiesIdMessages = {
   'activity.module.imscp.description':
     'Tampilkan materi web dari paket IMS lengkap dengan daftar isinya.',
   'activity.module.imscp.info':
-    'Modul Paket Konten IMS menampilkan materi yang dibuat di alat lain dan diekspor sebagai berkas .zip berstandar IMS Content Packaging. Daftar isi dibaca dari imsmanifest.xml, dan posisi baca setiap peserta disimpan. Isi paket berjalan terpisah dari LMS: skripnya tidak dapat membaca akun peserta maupun menghubungi situs lain.',
+    'Modul Paket Konten IMS menampilkan materi yang dibuat di alat lain dan diekspor sebagai berkas .zip berstandar IMS Content Packaging. Daftar isi dibaca dari imsmanifest.xml, dan posisi baca setiap peserta disimpan. Isi paket berjalan terpisah dari LMS: skripnya tidak dapat membaca akun peserta maupun data LMS, dan situs lain tidak dapat dimuat atau dibuka dari dalamnya.',
   'activity.module.imscp.tips':
     'Cocok untuk modul bacaan dari eXeLearning atau LMS lain. Pastikan gambar, gaya, dan video ikut berada di dalam paket, karena berkas dari internet tidak dimuat.',
   'activity.module.scorm.name': 'Paket SCORM',
   'activity.module.scorm.description':
     'Jalankan modul interaktif SCORM yang mencatat progres, status kelulusan, dan nilai peserta.',
   'activity.module.scorm.info':
-    'Modul Paket SCORM menjalankan materi interaktif berstandar SCORM 1.2 atau SCORM 2004 yang dibuat di alat seperti Articulate, iSpring, atau eXeLearning. Posisi terakhir, status, nilai, dan waktu belajar disimpan per percobaan, lalu nilainya masuk ke Buku Nilai. Isi paket berjalan terpisah dari LMS: skripnya tidak dapat membaca akun peserta maupun menghubungi situs lain.',
+    'Modul Paket SCORM menjalankan materi interaktif berstandar SCORM 1.2 atau SCORM 2004 yang dibuat di alat seperti Articulate, iSpring, atau eXeLearning. Posisi terakhir, status, nilai, dan waktu belajar disimpan per percobaan, lalu nilainya masuk ke Buku Nilai. Isi paket berjalan terpisah dari LMS: selain nama peserta dan progresnya di paket ini, skripnya tidak dapat membaca akun peserta maupun data LMS, dan situs lain tidak dapat dimuat atau dibuka dari dalamnya.',
   'activity.module.scorm.tips':
     'Cocok untuk simulasi, pelatihan wajib, dan kuis interaktif. Ekspor untuk LMS sebagai SCORM 1.2 atau 2004, sertakan semua media di dalam paket, lalu coba dulu lewat Pratinjau pemutar.',
+  'activity.module.h5p.name': 'Konten H5P',
+  'activity.module.h5p.description':
+    'Putar konten interaktif H5P seperti kuis, video interaktif, dan kartu belajar.',
+  'activity.module.h5p.info':
+    'Modul Konten H5P memutar berkas .h5p yang dibuat di Lumi, H5P.com, Moodle, atau WordPress. Status, skor terbaik, lama pengerjaan, dan jumlah interaksi setiap peserta tercatat dalam laporan dan dapat menandai aktivitas selesai, tetapi tidak masuk ke Buku Nilai. Pemutarnya sudah ada di LMS ini. Isi konten berjalan terpisah dari LMS: skripnya tidak dapat membaca akun peserta maupun data LMS, dan situs lain tidak dapat dimuat atau dibuka dari dalamnya.',
+  'activity.module.h5p.tips':
+    'Cocok untuk latihan singkat dan video dengan pertanyaan. Unggah media ke dalam konten, karena video YouTube dan berkas dari internet tidak dimuat. Coba dulu lewat Pratinjau konten.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'Area teks & media ini belum berisi konten.',
@@ -2013,7 +2028,7 @@ export const activitiesIdMessages = {
 
   // Refused content packages (IMS, and the package formats after it)
   'activity.package.errInvalidZip':
-    'Paket bukan berkas .zip yang utuh. Ekspor ulang, lalu coba lagi.',
+    'Paket rusak atau bukan arsip ZIP. Ekspor ulang, lalu coba lagi.',
   'activity.package.errTooLarge': 'Paket atau salah satu berkas di dalamnya melebihi batas ukuran.',
   'activity.package.errUnsafePath':
     'Paket berisi nama berkas yang tidak aman, misalnya jalur ke luar paket.',
@@ -2033,6 +2048,86 @@ export const activitiesIdMessages = {
     'Paket ini bukan paket SCORM 1.2 atau 2004. Ekspor ulang dengan pilihan SCORM.',
   'activity.package.errNoSco':
     'Paket tidak berisi modul SCORM (SCO) dengan halaman HTML yang dapat dijalankan.',
+  'activity.package.errNotH5p':
+    'Berkas ini bukan paket H5P. Unggah berkas .h5p yang diunduh dari alat pembuatnya.',
+  'activity.package.errH5pInvalid':
+    'Berkas h5p.json, content.json, atau library.json di dalam paket rusak atau tidak lengkap.',
+  'activity.package.errLibraryMissing':
+    'Paket tidak menyertakan semua library yang dibutuhkan kontennya. Unduh ulang konten sebagai .h5p, lalu coba lagi.',
+  'activity.package.errLibraryCycle':
+    'Library di dalam paket saling bergantung sehingga tidak dapat dimuat.',
+
+  // H5P content
+  'activity.h5p.loading': 'Memuat konten H5P…',
+  'activity.h5p.loadingForm': 'Memuat pengaturan H5P…',
+  'activity.h5p.settingsLegend': 'Pengaturan konten H5P',
+  'activity.h5p.fileLabel': 'Berkas H5P (.h5p)',
+  'activity.h5p.fileHint': 'Berkas .h5p lengkap dengan library dan medianya, maksimal {size}.',
+  'activity.h5p.replaceLabel': 'Ganti konten (.h5p)',
+  'activity.h5p.replaceHint':
+    'Kosongkan untuk tetap memakai konten saat ini. Maksimal {size}. Hasil peserta tetap tersimpan.',
+  'activity.h5p.currentPackage': 'Konten saat ini',
+  'activity.h5p.factTitle': 'Judul H5P',
+  'activity.h5p.factLibrary': 'Tipe konten',
+  'activity.h5p.factFile': 'Berkas',
+  'activity.h5p.factContent': 'Isi',
+  'activity.h5p.factUploaded': 'Diunggah',
+  'activity.h5p.contentSummary': '{files} berkas, {size} setelah diekstrak',
+  'activity.h5p.openAtLabel': 'Dibuka mulai (opsional)',
+  'activity.h5p.closeAtLabel': 'Ditutup pada (opsional)',
+  'activity.h5p.window_open': 'Dibuka',
+  'activity.h5p.window_not_open': 'Belum dibuka',
+  'activity.h5p.window_closed': 'Sudah ditutup',
+  'activity.h5p.opensAt': 'Dibuka {date}',
+  'activity.h5p.closesAt': 'Ditutup {date}',
+  'activity.h5p.opening': 'Membuka konten…',
+  'activity.h5p.blocked_not_open': 'Konten ini belum dibuka.',
+  'activity.h5p.blocked_closed': 'Konten ini sudah ditutup.',
+  'activity.h5p.blocked_participants_only': 'Hanya peserta kelas yang dapat mengerjakan konten ini.',
+  'activity.h5p.errRateLimited':
+    'Terlalu banyak percobaan membuka konten. Tunggu sebentar lalu coba lagi.',
+  'activity.h5p.ownResult': 'Hasil Anda',
+  'activity.h5p.bestScore': 'Skor terbaik',
+  'activity.h5p.progress_passed': 'Lulus',
+  'activity.h5p.progress_failed': 'Tidak lulus',
+  'activity.h5p.progress_completed': 'Selesai',
+  'activity.h5p.progress_in_progress': 'Sedang dikerjakan',
+  'activity.h5p.progress_not_started': 'Belum dikerjakan',
+  'activity.h5p.fullscreen': 'Layar penuh',
+  'activity.h5p.exitFullscreen': 'Keluar dari layar penuh',
+  'activity.h5p.saveIdle': 'Hasil disimpan otomatis',
+  'activity.h5p.saving': 'Menyimpan…',
+  'activity.h5p.saved': 'Tersimpan',
+  'activity.h5p.saveRetrying': 'Belum tersimpan, mencoba lagi…',
+  'activity.h5p.saveRejected': 'Sebagian data dari konten ini ditolak.',
+  'activity.h5p.saveStopped_closed': 'Konten sudah ditutup, hasil tidak disimpan lagi',
+  'activity.h5p.saveStopped_refused': 'Hasil tidak dapat disimpan. Muat ulang halaman ini.',
+  'activity.h5p.previewNotice': 'Pratinjau: hasil tidak disimpan',
+  'activity.h5p.closedWhilePlaying':
+    'Konten ini sudah ditutup. Jawaban setelah waktu tutup tidak disimpan.',
+  'activity.h5p.expiring':
+    'Gambar, video, dan suara konten ini dapat dimuat sampai {time}. Muat ulang untuk melanjutkan; konten dimulai lagi dari awal, dan hasil yang sudah tersimpan tidak hilang.',
+  'activity.h5p.reload': 'Muat ulang konten',
+  'activity.h5p.tabsAria': 'Bagian konten H5P',
+  'activity.h5p.tabPreview': 'Pratinjau konten',
+  'activity.h5p.tabResults': 'Laporan peserta ({count})',
+  'activity.h5p.resultsHeading': 'Laporan peserta',
+  'activity.h5p.resultsDesc':
+    'Satu baris per peserta dengan skor terbaiknya. Durasi dijumlahkan dari semua sesi pengerjaan.',
+  'activity.h5p.resultsLoading': 'Memuat laporan…',
+  'activity.h5p.resultsEmpty': 'Belum ada peserta yang mengerjakan konten ini.',
+  'activity.h5p.statParticipants': 'Peserta mengerjakan',
+  'activity.h5p.statCompleted': 'Selesai',
+  'activity.h5p.statPassed': 'Lulus',
+  'activity.h5p.colParticipant': 'Peserta',
+  'activity.h5p.colStatus': 'Status',
+  'activity.h5p.colScore': 'Skor',
+  'activity.h5p.colDuration': 'Durasi',
+  'activity.h5p.colInteractions': 'Interaksi',
+  'activity.h5p.colCompletedAt': 'Waktu selesai',
+  'activity.h5p.exportCsv': 'Unduh CSV',
+  'activity.h5p.exportingCsv': 'Menyiapkan CSV…',
+  'activity.h5p.exportForbidden': 'Anda tidak berwenang mengunduh laporan ini.',
 } as const
 
 export type ActivitiesTranslationKey = keyof typeof activitiesIdMessages

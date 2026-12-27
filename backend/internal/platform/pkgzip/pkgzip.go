@@ -35,6 +35,10 @@ const (
 	CodeNoEntry         = "package_no_entry"
 	CodeNotSCORM        = "package_not_scorm"
 	CodeNoSCO           = "package_no_sco"
+	CodeNotH5P          = "package_not_h5p"
+	CodeH5PInvalid      = "package_h5p_invalid"
+	CodeLibraryMissing  = "package_library_missing"
+	CodeLibraryCycle    = "package_library_cycle"
 )
 
 // Field is the form field that package errors are reported on.
@@ -178,17 +182,33 @@ func (a *Archive) add(entry *zip.File, limits Limits, total *int64) error {
 	if _, exists := a.exact[name]; exists {
 		return Err(CodeInvalidZip, "contains the same file twice: "+name)
 	}
-	index := len(a.files)
-	a.files = append(a.files, File{
+	a.append(File{
 		Path: name, Size: int64(declared), ContentType: ContentType(name), entry: entry, // #nosec G115 -- bounded above
 	})
-	a.exact[name] = index
-	fold := strings.ToLower(name)
+	return nil
+}
+
+func (a *Archive) append(file File) {
+	index := len(a.files)
+	a.files = append(a.files, file)
+	a.exact[file.Path] = index
+	fold := strings.ToLower(file.Path)
 	if _, exists := a.folded[fold]; exists {
 		index = -1
 	}
 	a.folded[fold] = index
-	return nil
+}
+
+// Only returns an archive with the files that keep accepts, for packages that
+// bring more than is ever served. It reads from the same source.
+func (a *Archive) Only(keep func(File) bool) *Archive {
+	kept := &Archive{exact: make(map[string]int), folded: make(map[string]int)}
+	for _, file := range a.files {
+		if keep(file) {
+			kept.append(file)
+		}
+	}
+	return kept
 }
 
 // CleanPath returns the clean form of the relative path of a package file. It

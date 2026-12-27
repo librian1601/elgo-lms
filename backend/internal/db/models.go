@@ -615,6 +615,50 @@ type GradeItem struct {
 	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
+type H5pPackage struct {
+	ActivityID          uuid.UUID  `json:"activity_id"`
+	RevisionID          uuid.UUID  `json:"revision_id"`
+	PackageFilename     string     `json:"package_filename"`
+	PackageSize         int64      `json:"package_size"`
+	FileCount           int32      `json:"file_count"`
+	TotalExtractedBytes int64      `json:"total_extracted_bytes"`
+	H5pTitle            string     `json:"h5p_title"`
+	MainLibrary         string     `json:"main_library"`
+	MainLibraryVersion  string     `json:"main_library_version"`
+	LibrariesJson       []byte     `json:"libraries_json"`
+	H5pMetaJson         []byte     `json:"h5p_meta_json"`
+	StoragePrefix       string     `json:"storage_prefix"`
+	FilesJson           []byte     `json:"files_json"`
+	OpenAt              *time.Time `json:"open_at"`
+	CloseAt             *time.Time `json:"close_at"`
+	UploadedBy          *uuid.UUID `json:"uploaded_by"`
+	Metadata            []byte     `json:"metadata"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+}
+
+type H5pResult struct {
+	ID                uuid.UUID  `json:"id"`
+	ActivityID        uuid.UUID  `json:"activity_id"`
+	UserID            uuid.UUID  `json:"user_id"`
+	Status            string     `json:"status"`
+	Completed         bool       `json:"completed"`
+	Success           *bool      `json:"success"`
+	ScoreRaw          *float64   `json:"score_raw"`
+	ScoreMin          *float64   `json:"score_min"`
+	ScoreMax          *float64   `json:"score_max"`
+	ScoreScaled       *float64   `json:"score_scaled"`
+	DurationSeconds   int32      `json:"duration_seconds"`
+	StatementCount    int32      `json:"statement_count"`
+	LastVerb          *string    `json:"last_verb"`
+	SessionsJson      []byte     `json:"sessions_json"`
+	Metadata          []byte     `json:"metadata"`
+	FirstInteractedAt time.Time  `json:"first_interacted_at"`
+	CompletedAt       *time.Time `json:"completed_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+}
+
 type ImscpPackage struct {
 	ActivityID          uuid.UUID  `json:"activity_id"`
 	RevisionID          uuid.UUID  `json:"revision_id"`

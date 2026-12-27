@@ -160,6 +160,14 @@ type Querier interface {
 	CreateGlossaryEntry(ctx context.Context, arg CreateGlossaryEntryParams) (GlossaryEntry, error)
 	CreateGlossarySettings(ctx context.Context, arg CreateGlossarySettingsParams) (GlossarySetting, error)
 	CreateGradeCategory(ctx context.Context, arg CreateGradeCategoryParams) (CreateGradeCategoryRow, error)
+	// Queries owned by modules/h5p (M7-03 Wave 4C): h5p_packages and h5p_results.
+	// Activities, enrolments and users are asked for through the module's
+	// interfaces, never joined here.
+	//
+	// Lock order inside a transaction: the package (FOR SHARE to record statements,
+	// FOR UPDATE to change it), then the result.
+	// Packages --------------------------------------------------------------------
+	CreateH5pPackage(ctx context.Context, arg CreateH5pPackageParams) error
 	// Queries for modules/imscp (M7-03 Wave 4A).
 	CreateImscpPackage(ctx context.Context, arg CreateImscpPackageParams) (CreateImscpPackageRow, error)
 	// Attempts --------------------------------------------------------------------
@@ -347,6 +355,11 @@ type Querier interface {
 	GetGlossarySettings(ctx context.Context, activityID uuid.UUID) (GlossarySetting, error)
 	GetGradeCategory(ctx context.Context, id uuid.UUID) (GetGradeCategoryRow, error)
 	GetGradeItem(ctx context.Context, id uuid.UUID) (GetGradeItemRow, error)
+	GetH5pPackage(ctx context.Context, activityID uuid.UUID) (GetH5pPackageRow, error)
+	// One file of a revision, only while that revision is the current one.
+	GetH5pPackageFile(ctx context.Context, arg GetH5pPackageFileParams) ([]byte, error)
+	GetH5pPackageFiles(ctx context.Context, activityID uuid.UUID) ([]byte, error)
+	GetH5pResult(ctx context.Context, arg GetH5pResultParams) (H5pResult, error)
 	// 0 when nothing has been graded.
 	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
 	GetImscpPackage(ctx context.Context, activityID uuid.UUID) (GetImscpPackageRow, error)
@@ -433,6 +446,7 @@ type Querier interface {
 	GradeSubmission(ctx context.Context, arg GradeSubmissionParams) (GradeSubmissionRow, error)
 	// Idempotent. Not for the system context, which has its own unique index.
 	GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams) (int64, error)
+	H5pResultStats(ctx context.Context, activityID uuid.UUID) (H5pResultStatsRow, error)
 	// Asked by modules/course before it deletes a section.
 	HasActiveSectionActivities(ctx context.Context, sectionID uuid.UUID) (bool, error)
 	HasFeedbackRespondent(ctx context.Context, arg HasFeedbackRespondentParams) (bool, error)
@@ -470,6 +484,7 @@ type Querier interface {
 	ListAllFeedbackAnswers(ctx context.Context, activityID uuid.UUID) ([]FeedbackAnswer, error)
 	// Oldest first, and anonymous submissions in the order of their random ids.
 	ListAllFeedbackSubmissions(ctx context.Context, activityID uuid.UUID) ([]FeedbackSubmission, error)
+	ListAllH5pResults(ctx context.Context, activityID uuid.UUID) ([]H5pResult, error)
 	// Grouped by participant, for the export and to grade everybody again.
 	ListAllLessonAttempts(ctx context.Context, activityID uuid.UUID) ([]LessonAttempt, error)
 	// Proctoring ------------------------------------------------------------------
@@ -628,6 +643,9 @@ type Querier interface {
 	// Users who belong to at least one live group of the course.
 	ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Files of every package, those of activities in the recycle bin included.
+	ListH5pPackageFiles(ctx context.Context) ([][]byte, error)
+	ListH5pResults(ctx context.Context, arg ListH5pResultsParams) ([]H5pResult, error)
+	// Files of every package, those of activities in the recycle bin included.
 	ListImscpPackageFiles(ctx context.Context) ([][]byte, error)
 	// Dynamic Language Packs (owned by modules/site)
 	ListLanguagePacks(ctx context.Context) ([]ListLanguagePacksRow, error)
@@ -695,6 +713,7 @@ type Querier interface {
 	// The inline images of the courses, which belong to no activity.
 	ListScopeCourseMediaFiles(ctx context.Context, courseIds []uuid.UUID) ([]ListScopeCourseMediaFilesRow, error)
 	ListScopeDatabaseFiles(ctx context.Context, arg ListScopeDatabaseFilesParams) ([]ListScopeDatabaseFilesRow, error)
+	ListScopeH5pFiles(ctx context.Context, activityIds []uuid.UUID) ([]ListScopeH5pFilesRow, error)
 	ListScopeImscpFiles(ctx context.Context, activityIds []uuid.UUID) ([]ListScopeImscpFilesRow, error)
 	ListScopeScormFiles(ctx context.Context, activityIds []uuid.UUID) ([]ListScopeScormFilesRow, error)
 	// Recycle bin -----------------------------------------------------------------
@@ -819,6 +838,10 @@ type Querier interface {
 	// Keeps max_score still while a score on its scale is written.
 	LockGradeItemForShare(ctx context.Context, id uuid.UUID) (LockGradeItemForShareRow, error)
 	LockGradeItemForUpdate(ctx context.Context, id uuid.UUID) (LockGradeItemForUpdateRow, error)
+	// Changes to the package wait for one another and for the statements being
+	// recorded.
+	LockH5pPackage(ctx context.Context, activityID uuid.UUID) (LockH5pPackageRow, error)
+	LockH5pResult(ctx context.Context, arg LockH5pResultParams) (H5pResult, error)
 	// Serializes replacements of the package, and progress against them.
 	LockImscpPackageFiles(ctx context.Context, activityID uuid.UUID) ([]byte, error)
 	// Serializes the creation of the first administrator, across servers sharing
@@ -961,6 +984,7 @@ type Querier interface {
 	// Puts per_page slots on each page in the quiz's order; 0 puts all on page 1.
 	RepaginateQuizQuestions(ctx context.Context, arg RepaginateQuizQuestionsParams) (int64, error)
 	ReparentQuestionCategoryChildren(ctx context.Context, arg ReparentQuestionCategoryChildrenParams) (int64, error)
+	ReplaceH5pPackage(ctx context.Context, arg ReplaceH5pPackageParams) error
 	ReplaceImscpPackage(ctx context.Context, arg ReplaceImscpPackageParams) (ReplaceImscpPackageRow, error)
 	ReplaceScormPackage(ctx context.Context, arg ReplaceScormPackageParams) (time.Time, error)
 	// A graded submission is never overwritten.
@@ -988,6 +1012,7 @@ type Querier interface {
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
+	SaveH5pResult(ctx context.Context, arg SaveH5pResultParams) error
 	// Writes where an attempt stands after a step.
 	SaveLessonAttempt(ctx context.Context, arg SaveLessonAttemptParams) (LessonAttempt, error)
 	// Responses -------------------------------------------------------------------
@@ -1019,6 +1044,8 @@ type Querier interface {
 	SetWikiPageLocked(ctx context.Context, arg SetWikiPageLockedParams) (WikiPage, error)
 	// Submissions run side by side, but not while the form changes.
 	ShareFeedbackSettings(ctx context.Context, activityID uuid.UUID) (FeedbackSetting, error)
+	// Statements are recorded side by side, but not while the package changes.
+	ShareH5pWindow(ctx context.Context, activityID uuid.UUID) (ShareH5pWindowRow, error)
 	// Keeps the table of contents from changing until progress on it is saved.
 	ShareImscpPackageToc(ctx context.Context, activityID uuid.UUID) (ShareImscpPackageTocRow, error)
 	// Steps are recorded side by side, but not while the lesson changes.
@@ -1052,6 +1079,9 @@ type Querier interface {
 	SoftDeleteSection(ctx context.Context, arg SoftDeleteSectionParams) (int64, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	StarActivityModule(ctx context.Context, arg StarActivityModuleParams) error
+	// Results ---------------------------------------------------------------------
+	// Makes sure that there is a row to lock.
+	StartH5pResult(ctx context.Context, arg StartH5pResultParams) error
 	SubmitWorkshopAssessment(ctx context.Context, arg SubmitWorkshopAssessmentParams) (WorkshopAssessment, error)
 	// Whether any account, even a deactivated or deleted one, holds system_admin in
 	// the system context: the web installer refuses to touch such a database.
@@ -1085,6 +1115,7 @@ type Querier interface {
 	UpdateGlossarySettings(ctx context.Context, arg UpdateGlossarySettingsParams) (GlossarySetting, error)
 	UpdateGradeCategory(ctx context.Context, arg UpdateGradeCategoryParams) (UpdateGradeCategoryRow, error)
 	UpdateGradeItem(ctx context.Context, arg UpdateGradeItemParams) (UpdateGradeItemRow, error)
+	UpdateH5pWindow(ctx context.Context, arg UpdateH5pWindowParams) error
 	UpdateLanguagePackMeta(ctx context.Context, arg UpdateLanguagePackMetaParams) (UpdateLanguagePackMetaRow, error)
 	UpdateLessonPage(ctx context.Context, arg UpdateLessonPageParams) (LessonPage, error)
 	UpdateLessonSettings(ctx context.Context, arg UpdateLessonSettingsParams) (LessonSetting, error)

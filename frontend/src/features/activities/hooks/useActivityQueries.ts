@@ -21,6 +21,9 @@ import { forumKeys } from '../forum/useForumQueries.ts'
 import { createGlossary, updateGlossary } from '../glossary/api.ts'
 import type { CreateGlossaryRequest, UpdateGlossaryRequest } from '../glossary/types.ts'
 import { glossaryKeys } from '../glossary/useGlossaryQueries.ts'
+import { createH5p, updateH5p } from '../h5p/api.ts'
+import type { H5pChange, NewH5p } from '../h5p/types.ts'
+import { h5pKeys } from '../h5p/useH5pQueries.ts'
 import { createLesson, updateLesson } from '../lesson/api.ts'
 import type { CreateLessonRequest, UpdateLessonRequest } from '../lesson/types.ts'
 import { lessonKeys } from '../lesson/useLessonQueries.ts'
@@ -175,6 +178,7 @@ export type NewActivityInput =
   | { readonly type: 'database'; readonly body: CreateDatabaseRequest }
   | { readonly type: 'imscp'; readonly body: NewImscp }
   | { readonly type: 'scorm'; readonly body: NewScorm }
+  | { readonly type: 'h5p'; readonly body: NewH5p }
 
 export type ActivityChange =
   | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
@@ -191,6 +195,7 @@ export type ActivityChange =
   | { readonly type: 'database'; readonly id: string; readonly body: UpdateDatabaseRequest }
   | { readonly type: 'imscp'; readonly id: string; readonly body: ImscpChange }
   | { readonly type: 'scorm'; readonly id: string; readonly body: ScormChange }
+  | { readonly type: 'h5p'; readonly id: string; readonly body: H5pChange }
 
 export function useActivityMutations(courseId: string) {
   const client = useQueryClient()
@@ -237,6 +242,8 @@ export function useActivityMutations(courseId: string) {
             return (await createImscp(courseId, sectionId, input.body)).activity.id
           case 'scorm':
             return (await createScorm(courseId, sectionId, input.body)).activity.id
+          case 'h5p':
+            return (await createH5p(courseId, sectionId, input.body)).activity.id
           case 'json':
             return (await api.createActivity(courseId, sectionId, input.body)).id
         }
@@ -275,6 +282,8 @@ export function useActivityMutations(courseId: string) {
           await updateImscp(change.id, change.body)
         } else if (change.type === 'scorm') {
           await updateScorm(change.id, change.body)
+        } else if (change.type === 'h5p') {
+          await updateH5p(change.id, change.body)
         } else {
           await api.updateActivity(change.id, change.body)
         }
@@ -298,6 +307,7 @@ export function useActivityMutations(courseId: string) {
           client.invalidateQueries({ queryKey: databaseKeys.activity(change.id) }),
           client.invalidateQueries({ queryKey: imscpKeys.activity(change.id) }),
           client.invalidateQueries({ queryKey: scormKeys.activity(change.id) }),
+          client.invalidateQueries({ queryKey: h5pKeys.activity(change.id) }),
         ]),
     }),
     // The deleted activity's own queries are left alone: they would answer 404.

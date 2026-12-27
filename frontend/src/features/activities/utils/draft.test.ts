@@ -44,6 +44,7 @@ const TYPES = Object.keys({
   database: true,
   imscp: true,
   scorm: true,
+  h5p: true,
 } satisfies Record<DraftType, true>) as readonly DraftType[]
 
 /** A draft with only what its type requires; every optional field is blank. */
@@ -54,6 +55,7 @@ function blankDraft(type: DraftType, changes: Partial<ActivityDraft> = {}): Acti
     title: 'Pecahan',
     ...(type === 'file' ? { file: new File(['isi'], 'materi.txt') } : {}),
     ...(type === 'imscp' || type === 'scorm' ? { file: new File(['isi'], 'paket.zip') } : {}),
+    ...(type === 'h5p' ? { file: new File(['isi'], 'kuis.h5p') } : {}),
     ...(type === 'choice'
       ? {
           choiceOptions: [
@@ -393,5 +395,50 @@ describe('SCORM package', () => {
     const cleared = changeBody({ ...original, scormOpenAt: '', file: zip }, original)
     assert.equal(cleared['open_at'], null)
     assert.equal(cleared['file'], zip)
+  })
+})
+
+describe('H5P content', () => {
+  const h5p = new File(['isi'], 'Kuis.H5P')
+
+  it('sends the package with its window, null where that is open-ended', () => {
+    const closeAt = '2026-12-28T10:00'
+    assert.deepEqual(newBody(blankDraft('h5p', { file: h5p, h5pCloseAt: closeAt })), {
+      title: 'Pecahan',
+      summary: '',
+      is_visible: true,
+      open_at: null,
+      close_at: new Date(closeAt).toISOString(),
+      file: h5p,
+    })
+  })
+
+  it('rejects another file, an empty one, and a window that ends before it starts', () => {
+    const create = (changes: Partial<ActivityDraft>, limit?: number) => () =>
+      toNewActivity(blankDraft('h5p', changes), 'id', limit)
+    assert.throws(create({ file: null }), rejectsField('file', /Pilih paket/))
+    assert.throws(create({ file: new File(['isi'], 'kuis.zip') }), rejectsField('file', /\.h5p/))
+    assert.throws(create({ file: new File([], 'kuis.h5p') }), rejectsField('file', /kosong/))
+    assert.throws(create({ file: h5p }, 2), rejectsField('file', /maksimal/))
+    assert.throws(
+      create({ h5pOpenAt: '2026-12-27T10:00', h5pCloseAt: '2026-12-27T10:00' }),
+      rejectsField('close_at', /lebih lambat/),
+    )
+  })
+
+  it('leaves the package and unchanged times alone when editing', () => {
+    const original = blankDraft('h5p', { file: null, h5pOpenAt: '2026-12-27T10:00' })
+    assert.deepEqual(changeBody({ ...original, title: 'Baru' }, original), {
+      title: 'Baru',
+      summary: '',
+      is_visible: true,
+    })
+    const changed = changeBody({ ...original, h5pOpenAt: '', file: h5p }, original)
+    assert.equal(changed['open_at'], null)
+    assert.equal(changed['file'], h5p)
+    assert.throws(
+      () => changeBody({ ...original, file: new File(['isi'], 'kuis.zip') }, original),
+      rejectsField('file', /\.h5p/),
+    )
   })
 })

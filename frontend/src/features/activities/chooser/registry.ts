@@ -12,6 +12,7 @@ import {
   Link2,
   ListChecks,
   MessagesSquare,
+  MousePointerClick,
   Package,
   PackageCheck,
   Route,
@@ -43,6 +44,7 @@ export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = 
   database: 'bg-activity-database-bg text-activity-database-fg',
   imscp: 'bg-activity-imscp-bg text-activity-imscp-fg',
   scorm: 'bg-activity-scorm-bg text-activity-scorm-fg',
+  h5p: 'bg-activity-h5p-bg text-activity-h5p-fg',
 }
 
 export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
@@ -66,4 +68,5 @@ export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
   database: Database,
   imscp: Package,
   scorm: PackageCheck,
+  h5p: MousePointerClick,
 }

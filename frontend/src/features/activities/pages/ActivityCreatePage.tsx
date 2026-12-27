@@ -178,6 +178,11 @@ function ActivityCreateForm({
       label: t('activity.create.optScormLabel'),
       hint: t('activity.create.optScormHint'),
     },
+    {
+      value: 'h5p',
+      label: t('activity.create.optH5pLabel'),
+      hint: t('activity.create.optH5pHint'),
+    },
   ]
 
   const submitLabels: Readonly<Record<DraftType, string>> = {
@@ -201,6 +206,7 @@ function ActivityCreateForm({
     database: t('activity.create.submitDatabase'),
     imscp: t('activity.create.submitImscp'),
     scorm: t('activity.create.submitScorm'),
+    h5p: t('activity.create.submitH5p'),
   }
 
   const submit = async (): Promise<string> => {
@@ -299,6 +305,7 @@ function ActivityCreateForm({
     draft.type === 'file' ||
     draft.type === 'imscp' ||
     draft.type === 'scorm' ||
+    draft.type === 'h5p' ||
     (draft.type === 'folder' && draft.folderFiles.length > 0)
 
   return (

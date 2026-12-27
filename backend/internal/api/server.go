@@ -23,6 +23,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/h5p"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
@@ -45,7 +46,7 @@ const (
 	// maxUploadBytes leaves room for the other form fields and the boundaries.
 	maxUploadBytes = max(activity.MaxFileSize, assignment.MaxFileSizeLimit) + maxBodyBytes
 	// maxPackageUploadBytes caps content package uploads.
-	maxPackageUploadBytes = max(imscp.MaxPackageBytes, scorm.MaxPackageBytes) + maxBodyBytes
+	maxPackageUploadBytes = max(imscp.MaxPackageBytes, scorm.MaxPackageBytes, h5p.MaxPackageBytes) + maxBodyBytes
 	// maxLogoUploadBytes caps theme logo multipart bodies tightly around 2 MiB.
 	maxLogoUploadBytes = theme.MaxLogoSize + maxBodyBytes
 	// maxAvatarUploadBytes does the same for user pictures.
@@ -110,7 +111,8 @@ func isDatabaseEntryUpload(route string) bool {
 }
 
 func isPackageUpload(route string) bool {
-	return route == imscpCreateRoute || route == imscpUpdateRoute || route == scormCreateRoute || route == scormUpdateRoute
+	return route == imscpCreateRoute || route == imscpUpdateRoute || route == scormCreateRoute || route == scormUpdateRoute ||
+		route == h5pCreateRoute || route == h5pUpdateRoute
 }
 
 func isAvatarUpload(route string) bool {
@@ -188,6 +190,7 @@ type (
 	databaseHandler    = database.Handler
 	imscpHandler       = imscp.Handler
 	scormHandler       = scorm.Handler
+	h5pHandler         = h5p.Handler
 	completionHandler  = completion.Handler
 	workerHandler      = worker.Handler
 	trashHandler       = trash.Handler
@@ -217,6 +220,7 @@ type Server struct {
 	*databaseHandler
 	*imscpHandler
 	*scormHandler
+	*h5pHandler
 	*completionHandler
 	*workerHandler
 	*trashHandler
@@ -234,7 +238,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	attendanceModule *attendance.Handler, feedbackModule *feedback.Handler,
 	glossaryModule *glossary.Handler, stickyNotesModule *stickynotes.Handler, wikiModule *wiki.Handler,
 	lessonModule *lesson.Handler, workshopModule *workshop.Handler, databaseModule *database.Handler,
-	imscpModule *imscp.Handler, scormModule *scorm.Handler,
+	imscpModule *imscp.Handler, scormModule *scorm.Handler, h5pModule *h5p.Handler,
 	completionModule *completion.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
 	downloads storage.SelfServed) *Server {
 	return &Server{
@@ -245,7 +249,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 		attendanceHandler: attendanceModule, feedbackHandler: feedbackModule,
 		glossaryHandler: glossaryModule, stickyNotesHandler: stickyNotesModule, wikiHandler: wikiModule,
 		lessonHandler: lessonModule, workshopHandler: workshopModule, databaseHandler: databaseModule,
-		imscpHandler: imscpModule, scormHandler: scormModule,
+		imscpHandler: imscpModule, scormHandler: scormModule, h5pHandler: h5pModule,
 		completionHandler: completionModule, workerHandler: workerModule, trashHandler: trashModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}

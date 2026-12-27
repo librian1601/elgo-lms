@@ -133,9 +133,9 @@ describe('package file check', () => {
 
   it('names what is wrong', () => {
     assert.equal(checkPackageFile(null, 100), 'missing')
-    assert.equal(checkPackageFile(file('materi.rar'), 100), 'not_zip')
-    assert.equal(checkPackageFile(file('materi.zip.html'), 100), 'not_zip')
-    assert.equal(checkPackageFile(file('zip'), 100), 'not_zip')
+    assert.equal(checkPackageFile(file('materi.rar'), 100), 'wrong_type')
+    assert.equal(checkPackageFile(file('materi.zip.html'), 100), 'wrong_type')
+    assert.equal(checkPackageFile(file('zip'), 100), 'wrong_type')
     assert.equal(checkPackageFile(file('materi.zip', 0), 100), 'empty')
     assert.equal(checkPackageFile(file('materi.zip', 101), 100), 'too_large')
   })

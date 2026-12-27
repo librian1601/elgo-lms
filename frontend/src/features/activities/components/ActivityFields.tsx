@@ -41,6 +41,11 @@ const LazyScormFields = lazy(async () => {
   return { default: module.ScormFields }
 })
 
+const LazyH5pFields = lazy(async () => {
+  const module = await import('./H5pFields.tsx')
+  return { default: module.H5pFields }
+})
+
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 const SUBMISSION_TYPES: readonly SubmissionType[] = ['both', 'text', 'file']
@@ -272,6 +277,24 @@ export function ActivityFields({
           }
         >
           <LazyScormFields
+            draft={draft}
+            onChange={onChange}
+            errors={errors}
+            editing={editing}
+            limitBytes={perFileLimit}
+          />
+        </Suspense>
+      )}
+
+      {draft.type === 'h5p' && (
+        <Suspense
+          fallback={
+            <p role="status" className="text-sm text-text-muted">
+              {t('activity.h5p.loadingForm')}
+            </p>
+          }
+        >
+          <LazyH5pFields
             draft={draft}
             onChange={onChange}
             errors={errors}

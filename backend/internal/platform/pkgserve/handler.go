@@ -31,7 +31,7 @@ const (
 	// of the frame, so that a package address opened directly in a tab does not
 	// run with the origin of the application either.
 	contentPolicy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-		"img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'none'; " +
+		"img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; " + noConnections + "; " +
 		"object-src 'none'; base-uri 'self'; form-action 'none'; sandbox allow-scripts allow-forms"
 	// framedBy goes on every page the application frames.
 	framedBy = "; frame-ancestors 'self'"
@@ -92,24 +92,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusForbidden, "This link has expired or is not valid. Open the activity again.")
 		return
 	}
-	scripted, hasRuntime := h.sources[claims.Kind].(ScriptedSource)
-	if hasRuntime && name == scripted.Runtime().ScriptName {
-		h.serveScript(w, r, scripted.Runtime())
-		return
-	}
-	file, err := h.find(r.Context(), claims, name)
+	err = h.respond(w, r, claims, name)
 	if errors.Is(err, apperr.ErrNotFound) || errors.Is(err, apperr.ErrValidation) {
-		refuse(w, http.StatusNotFound, "This page is not part of the package.")
-		return
-	}
-	switch {
-	case err != nil:
-	case hasRuntime && pkgzip.IsDocument(file.ContentType):
-		err = h.serveScripted(w, r, claims, scripted, name, file)
-	default:
-		err = h.serve(w, r, claims, file)
-	}
-	if errors.Is(err, apperr.ErrNotFound) {
 		refuse(w, http.StatusNotFound, "This page is not part of the package.")
 		return
 	}
@@ -118,6 +102,35 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			slog.String("activity_id", claims.ActivityID.String()), slog.Any("error", err))
 		refuse(w, http.StatusInternalServerError, "The page could not be loaded.")
 	}
+}
+
+// respond serves the file called name. It returns an error only as long as
+// nothing was sent.
+func (h *Handler) respond(w http.ResponseWriter, r *http.Request, claims Claims, name string) error {
+	source := h.sources[claims.Kind]
+	if generating, ok := source.(GeneratingSource); ok {
+		file, found, err := generating.GeneratedFile(r.Context(), claims, BasePath(tokenOf(r)), name)
+		if err != nil {
+			return err
+		}
+		if found {
+			h.serveGenerated(w, r, claims, file)
+			return nil
+		}
+	}
+	scripted, hasRuntime := source.(ScriptedSource)
+	if hasRuntime && name == scripted.Runtime().ScriptName {
+		h.serveScript(w, r, scripted.Runtime())
+		return nil
+	}
+	file, err := h.find(r.Context(), claims, name)
+	if err != nil {
+		return err
+	}
+	if hasRuntime && pkgzip.IsDocument(file.ContentType) {
+		return h.serveScripted(w, r, claims, scripted, name, file)
+	}
+	return h.serve(w, r, claims, file)
 }
 
 func splitPath(r *http.Request) (token, name string) {
@@ -177,12 +190,16 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, claims Claims, f
 	if !pkgzip.IsDocument(file.ContentType) {
 		allowPages(header)
 	}
-	age := min(maxCacheAge, claims.ExpiresAt.Sub(h.now()))
-	header.Set("Cache-Control", fmt.Sprintf("private, max-age=%d", int(age.Seconds())))
+	h.allowCaching(header, claims)
 	sum := sha256.Sum256([]byte(file.Key))
 	header.Set("ETag", `"`+hex.EncodeToString(sum[:16])+`"`)
 	http.ServeContent(w, r, "", info.ModifiedAt, content)
 	return nil
+}
+
+func (h *Handler) allowCaching(header http.Header, claims Claims) {
+	age := min(maxCacheAge, claims.ExpiresAt.Sub(h.now()))
+	header.Set("Cache-Control", fmt.Sprintf("private, max-age=%d", int(age.Seconds())))
 }
 
 // allowPages lets the pages of a package load a file. A page in a sandboxed

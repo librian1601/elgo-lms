@@ -71,6 +71,8 @@ export function activityKindLabel(
         return 'IMS content package'
       case 'scorm':
         return 'SCORM package'
+      case 'h5p':
+        return 'H5P content'
     }
   }
   switch (activity.kind) {
@@ -112,6 +114,8 @@ export function activityKindLabel(
       return 'Paket konten IMS'
     case 'scorm':
       return 'Paket SCORM'
+    case 'h5p':
+      return 'Konten H5P'
   }
 }
 

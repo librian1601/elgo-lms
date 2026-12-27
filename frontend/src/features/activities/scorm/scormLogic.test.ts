@@ -233,7 +233,7 @@ describe('durations and timers', () => {
 describe('files and settings', () => {
   it('checks a package before it is uploaded', () => {
     assert.equal(checkPackageFile({ name: 'modul.ZIP', size: 5 }, 10), null)
-    assert.equal(checkPackageFile({ name: 'modul.pdf', size: 5 }, 10), 'not_zip')
+    assert.equal(checkPackageFile({ name: 'modul.pdf', size: 5 }, 10), 'wrong_type')
     assert.equal(checkPackageFile({ name: 'modul.zip', size: 11 }, 10), 'too_large')
   })
 

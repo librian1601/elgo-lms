@@ -41,7 +41,9 @@ export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteAct
                               ? t('activity.delete.titleImscp')
                               : activity.kind === 'scorm'
                                 ? t('activity.delete.titleScorm')
-                                : t('activity.delete.titleMaterial')
+                                : activity.kind === 'h5p'
+                                  ? t('activity.delete.titleH5p')
+                                  : t('activity.delete.titleMaterial')
 
   return (
     <ConfirmDialog
@@ -100,6 +102,9 @@ export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteAct
       )}
       {activity.kind === 'scorm' && (
         <p className="text-text-muted">{t('activity.delete.scormNote')}</p>
+      )}
+      {activity.kind === 'h5p' && (
+        <p className="text-text-muted">{t('activity.delete.h5pNote')}</p>
       )}
     </ConfirmDialog>
   )
