@@ -4274,6 +4274,879 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a lesson
+         * @description Requires `activity:manage` on the course. Appends an activity of kind `lesson` without pages to the section, and gives it an item in the gradebook.
+         */
+        post: operations["createLesson"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a lesson and the caller's attempts
+         * @description For participants and staff of the course. The pages are not part of it: `activity:manage` lists them, participants get them one by one while they work through an attempt.
+         */
+        get: operations["getLesson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update a lesson
+         * @description Requires `activity:manage` on the activity. Omitted fields are left unchanged; `max_attempts`, `open_at` and `close_at` are cleared with null. Changing `max_score` rescales the scores of completed attempts, and changing it or `grading_method` sends the grades to the gradebook again.
+         */
+        patch: operations["updateLesson"];
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the pages with their branches
+         * @description Requires `activity:manage` on the activity: the branches hold the correct answers.
+         */
+        get: operations["listLessonPages"];
+        put?: never;
+        /**
+         * Add a page
+         * @description Requires `activity:manage` on the activity. Appends the page to the lesson. The target of a `specific_page` jump must be a page of the same lesson.
+         */
+        post: operations["createLessonPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/pages/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the pages
+         * @description Requires `activity:manage` on the activity. `page_ids` must list every page of the lesson exactly once.
+         */
+        put: operations["reorderLessonPages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/pages/{pageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a page
+         * @description Requires `activity:manage` on the activity. Branches sent with their `id` are kept, the others are removed. Steps taken before keep their answer and points. Once participants have been through the page, its `kind` and `question_type` are fixed (409 `lesson_page_has_answers`).
+         */
+        put: operations["updateLessonPage"];
+        post?: never;
+        /**
+         * Delete a page
+         * @description Requires `activity:manage` on the activity. Refused while participants have been through the page (409 `lesson_page_has_answers`) or a branch of another page leads to it (409 `lesson_page_referenced`). A participant who is on the page goes on with the next one.
+         */
+        delete: operations["deleteLessonPage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the attempts of the participants
+         * @description Requires `activity:manage` on the activity. The latest attempts come first.
+         */
+        get: operations["listLessonAttempts"];
+        put?: never;
+        /**
+         * Start or resume an attempt
+         * @description For actively enrolled participants without `activity:manage`, while the lesson is open (409 `lesson_not_open`, `lesson_closed`). An attempt under way is resumed on its current page; otherwise a new one starts, unless `max_attempts` is used up (409 `lesson_attempts_exhausted`), also under concurrent requests, or the lesson has no pages (409 `lesson_no_pages`).
+         */
+        post: operations["startLessonAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/attempts/{attemptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the steps of an attempt
+         * @description For `activity:manage`, and for the participant once the attempt is completed (409 `lesson_attempt_in_progress`) in a lesson with `allow_review` (403 `lesson_review_disabled`). It shows what was answered, never the correct answers that were not given.
+         */
+        get: operations["getLessonAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/attempts/{attemptId}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the current page of an attempt
+         * @description For the participant of the attempt. `page` is absent once the attempt is completed. It never tells which choice is correct, where a choice leads, or the accepted answers of a `short_text` question.
+         */
+        get: operations["playLessonAttempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/attempts/{attemptId}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the current page
+         * @description For the participant of the attempt, while the lesson is open. Records the choice or answer, and returns its feedback and the page it leads to. `page_id` and `step` must match the attempt (409 `lesson_page_changed`), so that a step sent twice counts once. The attempt is completed at the end of the lesson, or when it reaches the limit of `max(50, 10 * page_count)` steps.
+         */
+        post: operations["submitLessonStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lessons/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export the attempts as CSV
+         * @description Requires `activity:manage` on the activity. One row per attempt, UTF-8 with BOM; cells starting with a spreadsheet formula character (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+         */
+        get: operations["exportLessonAttemptsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/workshops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a workshop activity
+         * @description Requires `activity:manage` on the course.
+         */
+        post: operations["createWorkshop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** Get workshop settings, rubric, current phase, and caller state */
+        get: operations["getWorkshop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update workshop title, visibility, or settings
+         * @description Requires `activity:manage`.
+         */
+        patch: operations["updateWorkshop"];
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/phase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Transition the workshop to another phase
+         * @description Requires `activity:manage`. Entering `assessment` requires at least one rubric criterion (`409 workshop_criteria_required`).
+         */
+        put: operations["setWorkshopPhase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a peer-assessment rubric criterion
+         * @description Requires `activity:manage`.
+         */
+        post: operations["createWorkshopCriterion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/criteria/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder workshop rubric criteria
+         * @description Requires `activity:manage`.
+         */
+        put: operations["reorderWorkshopCriteria"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/criteria/{criterionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a rubric criterion
+         * @description Requires `activity:manage`. Deleting a criterion that already has assessment scores returns `409 workshop_criterion_locked`.
+         */
+        delete: operations["deleteWorkshopCriterion"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a rubric criterion
+         * @description Requires `activity:manage`. Changing `max_points` or `weight` once assessment scores exist returns `409 workshop_criterion_locked`.
+         */
+        patch: operations["updateWorkshopCriterion"];
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create or update the caller's workshop submission
+         * @description Requires active course enrolment during the `submission` phase (within submission window unless `allow_late_submissions` is enabled). Enforces the course `max_upload_bytes` limit on optional file attachments.
+         */
+        put: operations["upsertWorkshopSubmission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List all workshop submissions (instructor view)
+         * @description Requires `activity:manage`.
+         */
+        get: operations["listWorkshopSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/submissions/{submissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * View one submission and its received assessments
+         * @description Instructors see full identities. Authors may view their own submission with peer reviewers anonymized when `anonymous_peer_review` is enabled.
+         */
+        get: operations["getWorkshopSubmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/submissions/{submissionId}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Override a submission grade and teacher feedback
+         * @description Requires `activity:manage`.
+         */
+        patch: operations["overrideWorkshopSubmissionGrade"];
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List peer-review allocations and candidate reviewers
+         * @description Requires `activity:manage`.
+         */
+        get: operations["listWorkshopAllocations"];
+        put?: never;
+        /**
+         * Manually assign a reviewer to a submission
+         * @description Requires `activity:manage`. Rejects self-review (`409 workshop_self_review`) and duplicate pairs (`409 workshop_allocation_exists`).
+         */
+        post: operations["createWorkshopAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/allocations/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Automatically allocate peer reviewers across submissions
+         * @description Requires `activity:manage`. Balances `peers_per_submission` reviewers per submission with zero self-reviews and zero duplicates.
+         */
+        post: operations["autoAllocateWorkshop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/allocations/{allocationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                allocationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a pending peer-review allocation
+         * @description Requires `activity:manage`. Rejects deleting an assessment that has already been submitted (`409 workshop_assessment_submitted`).
+         */
+        delete: operations["deleteWorkshopAllocation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/assessments/{assessmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                assessmentId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Load an allocated peer assessment and target submission
+         * @description Accessible to the assigned reviewer or an instructor (`activity:manage`). Omits author identity when `anonymous_peer_review` is true and the caller does not hold `activity:manage`.
+         */
+        get: operations["getWorkshopAssessment"];
+        /**
+         * Submit rubric scores and feedback for an allocated peer submission
+         * @description Accessible only to the assigned reviewer during the `assessment` phase within the assessment window.
+         */
+        put: operations["submitWorkshopAssessment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List per-participant submission and assessment grades
+         * @description Requires `activity:manage`.
+         */
+        get: operations["listWorkshopGrades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/grades/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compute submission and assessment grades and publish them to the gradebook
+         * @description Requires `activity:manage`. Calculates `computed_grade` per submission and `grading_grade` per peer assessment, then publishes dual post-commit events (`workshop_submission` and `workshop_assessment`) to the course gradebook and completion service.
+         */
+        post: operations["calculateWorkshopGrades"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/reviewers/{reviewerId}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                reviewerId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Override a reviewer's assessment grade
+         * @description Requires `activity:manage`.
+         */
+        patch: operations["overrideWorkshopAssessmentGrade"];
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/grades/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export workshop submission and assessment grades as CSV
+         * @description Requires `activity:manage`. UTF-8 with BOM and OWASP formula-injection escaping on every cell.
+         */
+        get: operations["exportWorkshopGradesCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/databases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a database activity
+         * @description Requires `activity:manage` on the course.
+         */
+        post: operations["createDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** Get database settings, dynamic field schema, counts, and caller state */
+        get: operations["getDatabase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update database title, visibility, or settings
+         * @description Requires `activity:manage`. Omitted fields remain unchanged.
+         */
+        patch: operations["updateDatabase"];
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a dynamic field to a database schema
+         * @description Requires `activity:manage`. Field names are unique per database (case-insensitive).
+         */
+        post: operations["createDatabaseField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/fields/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder database fields
+         * @description Requires `activity:manage`. Must list every field ID of the database exactly once.
+         */
+        put: operations["reorderDatabaseFields"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/fields/{fieldId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                fieldId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a database field definition
+         * @description Requires `activity:manage`. Changing `field_type` after entry values exist returns `409 database_field_type_locked`.
+         */
+        put: operations["updateDatabaseField"];
+        post?: never;
+        /**
+         * Delete a database field and its stored entry values
+         * @description Requires `activity:manage`.
+         */
+        delete: operations["deleteDatabaseField"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List, search, filter, and sort database entries
+         * @description Pending entries are visible only to `activity:manage` and their author.
+         */
+        get: operations["listDatabaseEntries"];
+        put?: never;
+        /**
+         * Add a new database entry
+         * @description Accepts `multipart/form-data` with a JSON `payload` part (`DatabaseEntryPayload`) and optional `file_<fieldId>` parts for `file` and `image` fields. Enforces `allow_student_entries`, `open_at`/`close_at`, `max_entries_per_user`, course `max_upload_bytes`, safe-raster validation for images, and `require_approval`.
+         */
+        post: operations["createDatabaseEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/entries/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export all database entries with dynamic field columns as CSV
+         * @description Requires `activity:manage`. UTF-8 with BOM and OWASP formula-injection escaping on every cell.
+         */
+        get: operations["exportDatabaseEntriesCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        /** Get single database entry detail with all field values and prev/next navigation */
+        get: operations["getDatabaseEntry"];
+        /**
+         * Update a database entry
+         * @description Authors may edit their own entries (reverts to `pending` when `require_approval` is enabled); instructors (`activity:manage`) may edit any entry without reverting approval status.
+         */
+        put: operations["updateDatabaseEntry"];
+        post?: never;
+        /**
+         * Delete a database entry
+         * @description Authors may delete their own entries; `activity:manage` may delete any entry.
+         */
+        delete: operations["deleteDatabaseEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/entries/{entryId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending database entry
+         * @description Requires `activity:manage`. Idempotent when already approved; publishes completion event when transitioning from pending to approved.
+         */
+        post: operations["approveDatabaseEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/announcements": {
         parameters: {
             query?: never;
@@ -5775,7 +6648,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson" | "workshop" | "database";
         /**
          * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
          * @enum {string}
@@ -6465,6 +7338,314 @@ export interface components {
         RevertWikiPageRequest: {
             expected_version?: number;
             edit_summary?: string;
+        };
+        /**
+         * @description Which completed attempts make up the grade of a participant.
+         * @enum {string}
+         */
+        LessonGradingMethod: "highest" | "latest" | "average";
+        /**
+         * @description Pages to read, and pages that ask something.
+         * @enum {string}
+         */
+        LessonPageKind: "content" | "question";
+        /**
+         * @description How a question page is answered: one of several choices, one of two, or a short typed answer.
+         * @enum {string}
+         */
+        LessonQuestionType: "mcq" | "true_false" | "short_text";
+        /**
+         * @description Where a branch leads.
+         * @enum {string}
+         */
+        LessonJumpType: "next_page" | "previous_page" | "this_page" | "end_of_lesson" | "specific_page";
+        /**
+         * @description State of an attempt.
+         * @enum {string}
+         */
+        LessonAttemptStatus: "in_progress" | "completed";
+        LessonAttempt: {
+            /** Format: uuid */
+            id: string;
+            attempt_number: number;
+            status: components["schemas"]["LessonAttemptStatus"];
+            step_count: number;
+            /** Format: double */
+            earned_points: number;
+            /**
+             * Format: double
+             * @description What the question pages of this attempt could earn so far.
+             */
+            max_points: number;
+            /**
+             * Format: double
+             * @description On the scale of `max_score`; null until the attempt is completed.
+             */
+            score: number | null;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+        };
+        Lesson: {
+            activity: components["schemas"]["Activity"];
+            /** Format: double */
+            max_score: number;
+            /** @description Null allows any number of attempts. */
+            max_attempts: number | null;
+            /** @description Whether participants may look back at the steps of a completed attempt. */
+            allow_review: boolean;
+            grading_method: components["schemas"]["LessonGradingMethod"];
+            /** Format: date-time */
+            open_at: string | null;
+            /** Format: date-time */
+            close_at: string | null;
+            page_count: number;
+            is_open: boolean;
+            can_manage: boolean;
+            /** @description Whether the caller can start or resume an attempt now. */
+            can_start: boolean;
+            /** @description Null when attempts are not limited. */
+            attempts_left: number | null;
+            /**
+             * Format: uuid
+             * @description The attempt under way; absent without one.
+             */
+            open_attempt_id?: string;
+            /**
+             * Format: double
+             * @description The grade of the caller by `grading_method`; null before the first completed attempt.
+             */
+            final_score: number | null;
+            /** @description The caller's own attempts, in order. */
+            attempts: components["schemas"]["LessonAttempt"][];
+            /** @description Attempts of all participants. Only for `activity:manage`. */
+            attempt_count?: number;
+        };
+        /** @description `grading_method` is `highest` when omitted. */
+        CreateLessonRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /**
+             * Format: double
+             * @default 100
+             */
+            max_score: number;
+            max_attempts?: number | null;
+            /** @default true */
+            allow_review: boolean;
+            grading_method?: components["schemas"]["LessonGradingMethod"];
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+        };
+        /** @description Omitted fields are left unchanged. `max_attempts`, `open_at` and `close_at` are cleared with null. */
+        UpdateLessonRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            /** Format: double */
+            max_score?: number;
+            max_attempts?: number | null;
+            allow_review?: boolean;
+            grading_method?: components["schemas"]["LessonGradingMethod"];
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+        };
+        LessonBranch: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            /** @description The button of a content page or the choice of a question. */
+            label: string;
+            /** @description For `short_text`: the accepted answer, compared without regard to case and surrounding spaces; null matches any other answer. */
+            answer_text: string | null;
+            /** @description Sanitized feedback shown after the branch was chosen. */
+            response_html: string;
+            is_correct: boolean;
+            /** Format: double */
+            score: number;
+            jump_type: components["schemas"]["LessonJumpType"];
+            /**
+             * Format: uuid
+             * @description Set for `specific_page`. When its target is gone, the branch leads to the next page.
+             */
+            jump_target_page_id: string | null;
+        };
+        /** @description A page as `activity:manage` sees it. `question_type` is set for `question` pages. */
+        LessonPage: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            kind: components["schemas"]["LessonPageKind"];
+            question_type?: components["schemas"]["LessonQuestionType"];
+            title: string;
+            /** @description Sanitized HTML. */
+            body_html: string;
+            branches: components["schemas"]["LessonBranch"][];
+            /** @description Steps participants have taken on this page. */
+            answer_count: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LessonPageList: {
+            items: components["schemas"]["LessonPage"][];
+        };
+        /** @description `answer_text` is for `short_text` questions, which need no `label`; every other branch needs one. `is_correct` and `score` are for question pages, `jump_target_page_id` for `specific_page`. */
+        LessonBranchInput: {
+            /**
+             * Format: uuid
+             * @description Of the branch to keep; omitted for a new one.
+             */
+            id?: string;
+            label?: string;
+            answer_text?: string | null;
+            response_html?: string;
+            is_correct?: boolean;
+            /**
+             * Format: double
+             * @description 1 for a correct branch and 0 for any other when omitted.
+             */
+            score?: number;
+            jump_type: components["schemas"]["LessonJumpType"];
+            /** Format: uuid */
+            jump_target_page_id?: string | null;
+        };
+        /** @description The whole content of a page. A content page without branches leads to the next page. `mcq` takes 2 to 10 choices with a correct one, `true_false` two with exactly one correct, `short_text` at least one accepted or any other answer. */
+        LessonPageInput: {
+            kind: components["schemas"]["LessonPageKind"];
+            question_type?: components["schemas"]["LessonQuestionType"];
+            title: string;
+            body_html?: string;
+            branches: components["schemas"]["LessonBranchInput"][];
+        };
+        ReorderLessonPagesRequest: {
+            page_ids: string[];
+        };
+        LessonPlayChoice: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+        };
+        /** @description A page as participants see it, without anything that gives the answer away. */
+        LessonPlayPage: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["LessonPageKind"];
+            question_type?: components["schemas"]["LessonQuestionType"];
+            title: string;
+            body_html: string;
+            /** @description The buttons or choices; empty for `short_text` and for a content page that only goes on. */
+            choices: components["schemas"]["LessonPlayChoice"][];
+        };
+        /** @description `page` is absent once the attempt is completed. */
+        LessonPlayState: {
+            attempt: components["schemas"]["LessonAttempt"];
+            page_count: number;
+            /** @description Different pages the participant has been through. */
+            pages_done: number;
+            page?: components["schemas"]["LessonPlayPage"];
+        };
+        LessonStepInput: {
+            /** Format: uuid */
+            page_id: string;
+            /** @description The number of this step: `step_count` of the attempt plus one. */
+            step: number;
+            /**
+             * Format: uuid
+             * @description The button or choice.
+             */
+            branch_id?: string;
+            /** @description The typed answer to a `short_text` question. */
+            answer_text?: string;
+        };
+        LessonStepResult: {
+            /** @description Null for a content page. */
+            is_correct: boolean | null;
+            /** Format: double */
+            points_awarded: number;
+            /** Format: double */
+            points_possible: number;
+            response_html: string;
+            /** @description Whether the attempt ended because of the limit of steps. */
+            step_limit_reached: boolean;
+            state: components["schemas"]["LessonPlayState"];
+        };
+        LessonParticipant: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            email?: string;
+            avatar_url?: string;
+        };
+        LessonReviewPage: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            kind: components["schemas"]["LessonPageKind"];
+            question_type?: components["schemas"]["LessonQuestionType"];
+            title: string;
+            body_html: string;
+        };
+        LessonAttemptStep: {
+            /** Format: uuid */
+            id: string;
+            step_order: number;
+            /** Format: uuid */
+            page_id: string;
+            /** @description What was chosen or typed; null for a page that only goes on. */
+            answer_text: string | null;
+            is_correct: boolean | null;
+            /** Format: double */
+            points_awarded: number;
+            /** Format: double */
+            points_possible: number;
+            response_html: string;
+            /** Format: date-time */
+            answered_at: string;
+        };
+        /** @description `participant` is only present for `activity:manage`. */
+        LessonAttemptDetail: {
+            attempt: components["schemas"]["LessonAttempt"];
+            participant?: components["schemas"]["LessonParticipant"];
+            /** @description The pages the steps refer to. */
+            pages: components["schemas"]["LessonReviewPage"][];
+            steps: components["schemas"]["LessonAttemptStep"][];
+        };
+        LessonAttemptRow: {
+            attempt: components["schemas"]["LessonAttempt"];
+            participant: components["schemas"]["LessonParticipant"];
+            /**
+             * Format: double
+             * @description The grade of the participant by `grading_method`.
+             */
+            final_score: number | null;
+        };
+        LessonAttemptStats: {
+            participant_count: number;
+            attempt_count: number;
+            completed_count: number;
+            /**
+             * Format: double
+             * @description Of the completed attempts.
+             */
+            average_score: number | null;
+            /** Format: double */
+            highest_score: number | null;
+        };
+        LessonAttemptPage: {
+            items: components["schemas"]["LessonAttemptRow"][];
+            total: number;
+            limit: number;
+            offset: number;
+            stats: components["schemas"]["LessonAttemptStats"];
         };
         /** @enum {string} */
         AttendanceStatus: "present" | "late" | "excused" | "absent";
@@ -7787,7 +8968,7 @@ export interface components {
          * @description Where the scores of a grade item come from.
          * @enum {string}
          */
-        GradeSourceType: "assignment" | "quiz" | "manual";
+        GradeSourceType: "assignment" | "quiz" | "lesson" | "workshop_submission" | "workshop_assessment" | "manual";
         /**
          * @description The letter of a final percentage: A from 85, B from 70, C from 55, D from 40, E below.
          * @enum {string}
@@ -7870,7 +9051,7 @@ export interface components {
             source_type: components["schemas"]["GradeSourceType"];
             /**
              * Format: uuid
-             * @description The assignment or quiz activity; absent for manual items.
+             * @description The assignment, quiz or lesson activity; absent for manual items.
              */
             source_id?: string;
             title: string;
@@ -8718,6 +9899,527 @@ export interface components {
             summary: components["schemas"]["ProctorSummaryCounts"];
             attempts: components["schemas"]["ProctorAttemptRow"][];
             recent_actions: components["schemas"]["ProctorActionRecord"][];
+        };
+        /** @enum {string} */
+        WorkshopPhase: "setup" | "submission" | "assessment" | "grading" | "closed";
+        /** @enum {string} */
+        WorkshopAssessmentStatus: "pending" | "submitted";
+        WorkshopPerson: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            email?: string;
+            avatar_url?: string;
+        };
+        WorkshopSettings: {
+            /** Format: uuid */
+            activity_id: string;
+            phase: components["schemas"]["WorkshopPhase"];
+            /** Format: double */
+            submission_max_score: number;
+            /** Format: double */
+            assessment_max_score: number;
+            peers_per_submission: number;
+            allow_late_submissions: boolean;
+            anonymous_peer_review: boolean;
+            /** Format: date-time */
+            submission_start_at?: string;
+            /** Format: date-time */
+            submission_end_at?: string;
+            /** Format: date-time */
+            assessment_start_at?: string;
+            /** Format: date-time */
+            assessment_end_at?: string;
+            instructions_html: string;
+            assessment_instructions_html: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkshopCriterion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            position: number;
+            title: string;
+            description: string;
+            /** Format: double */
+            max_points: number;
+            /** Format: double */
+            weight: number;
+            /** @description True once peer assessment scores reference this criterion. */
+            locked: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkshopCriterionList: {
+            items: components["schemas"]["WorkshopCriterion"][];
+        };
+        WorkshopCriterionInput: {
+            title: string;
+            description?: string;
+            /** Format: double */
+            max_points: number;
+            /** Format: double */
+            weight?: number;
+        };
+        ReorderWorkshopCriteriaRequest: {
+            criterion_ids: string[];
+        };
+        WorkshopAttachment: {
+            file_name: string;
+            /** Format: int64 */
+            file_size: number;
+            mime_type: string;
+            download_url: string;
+            /** Format: date-time */
+            download_expires_at: string;
+        };
+        WorkshopSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            author?: components["schemas"]["WorkshopPerson"];
+            title: string;
+            content_html: string;
+            attachment?: components["schemas"]["WorkshopAttachment"];
+            /** Format: date-time */
+            submitted_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: double */
+            computed_grade?: number;
+            /** Format: double */
+            override_grade?: number;
+            /** Format: double */
+            effective_grade?: number;
+            teacher_feedback?: string;
+            /** Format: date-time */
+            graded_at?: string;
+            reviews_received_count: number;
+            reviews_assigned_count: number;
+        };
+        WorkshopSubmissionList: {
+            items: components["schemas"]["WorkshopSubmission"][];
+        };
+        WorkshopAssessmentScore: {
+            /** Format: uuid */
+            criterion_id: string;
+            /** Format: double */
+            points: number;
+            comment: string;
+        };
+        WorkshopAssessmentSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            submission_id: string;
+            submission_title: string;
+            author?: components["schemas"]["WorkshopPerson"];
+            reviewer?: components["schemas"]["WorkshopPerson"];
+            status: components["schemas"]["WorkshopAssessmentStatus"];
+            overall_feedback: string;
+            /** Format: double */
+            total_score?: number;
+            /** Format: double */
+            grading_grade?: number;
+            /** Format: double */
+            override_grading_grade?: number;
+            /** Format: date-time */
+            submitted_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            scores?: components["schemas"]["WorkshopAssessmentScore"][];
+        };
+        WorkshopPeerSubmission: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            content_html: string;
+            attachment?: components["schemas"]["WorkshopAttachment"];
+            /** @description Omitted when anonymous peer review is enabled and caller is not an instructor. */
+            author?: components["schemas"]["WorkshopPerson"];
+            /** Format: date-time */
+            submitted_at: string;
+        };
+        WorkshopAssessmentDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            status: components["schemas"]["WorkshopAssessmentStatus"];
+            phase: components["schemas"]["WorkshopPhase"];
+            anonymous_peer_review: boolean;
+            can_edit: boolean;
+            /** Format: double */
+            submission_max_score: number;
+            reviewer?: components["schemas"]["WorkshopPerson"];
+            overall_feedback: string;
+            /** Format: double */
+            total_score?: number;
+            /** Format: double */
+            grading_grade?: number;
+            /** Format: date-time */
+            submitted_at?: string;
+            submission: components["schemas"]["WorkshopPeerSubmission"];
+            criteria: components["schemas"]["WorkshopCriterion"][];
+            scores: components["schemas"]["WorkshopAssessmentScore"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkshopSubmissionDetail: {
+            submission: components["schemas"]["WorkshopSubmission"];
+            criteria: components["schemas"]["WorkshopCriterion"][];
+            assessments: components["schemas"]["WorkshopAssessmentSummary"][];
+        };
+        WorkshopStats: {
+            criteria_count: number;
+            submissions_count: number;
+            allocations_count: number;
+            assessments_submitted_count: number;
+            graded_submissions_count: number;
+        };
+        WorkshopDetail: {
+            activity: components["schemas"]["Activity"];
+            settings: components["schemas"]["WorkshopSettings"];
+            criteria: components["schemas"]["WorkshopCriterion"][];
+            stats: components["schemas"]["WorkshopStats"];
+            my_submission?: components["schemas"]["WorkshopSubmission"];
+            my_assessments: components["schemas"]["WorkshopAssessmentSummary"][];
+            received_assessments: components["schemas"]["WorkshopAssessmentSummary"][];
+            /** Format: double */
+            my_assessment_grade?: number;
+            can_manage: boolean;
+            can_submit: boolean;
+            can_assess: boolean;
+            /** Format: int64 */
+            max_upload_bytes: number;
+        };
+        CreateWorkshopRequest: {
+            title: string;
+            summary?: string;
+            is_visible?: boolean;
+            /** Format: double */
+            submission_max_score?: number;
+            /** Format: double */
+            assessment_max_score?: number;
+            peers_per_submission?: number;
+            allow_late_submissions?: boolean;
+            anonymous_peer_review?: boolean;
+            /** Format: date-time */
+            submission_start_at?: string;
+            /** Format: date-time */
+            submission_end_at?: string;
+            /** Format: date-time */
+            assessment_start_at?: string;
+            /** Format: date-time */
+            assessment_end_at?: string;
+            instructions_html?: string;
+            assessment_instructions_html?: string;
+        };
+        UpdateWorkshopRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            /** Format: double */
+            submission_max_score?: number;
+            /** Format: double */
+            assessment_max_score?: number;
+            peers_per_submission?: number;
+            allow_late_submissions?: boolean;
+            anonymous_peer_review?: boolean;
+            /** Format: date-time */
+            submission_start_at?: string | null;
+            /** Format: date-time */
+            submission_end_at?: string | null;
+            /** Format: date-time */
+            assessment_start_at?: string | null;
+            /** Format: date-time */
+            assessment_end_at?: string | null;
+            instructions_html?: string;
+            assessment_instructions_html?: string;
+        };
+        SetWorkshopPhaseRequest: {
+            phase: components["schemas"]["WorkshopPhase"];
+        };
+        UpsertWorkshopSubmissionRequest: {
+            title: string;
+            content_html?: string;
+            /** @description Set to "true" to remove the existing attachment without uploading a replacement. */
+            remove_attachment?: string;
+            /** Format: binary */
+            file?: string;
+        };
+        WorkshopAllocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            submission_id: string;
+            submission_title: string;
+            author: components["schemas"]["WorkshopPerson"];
+            reviewer: components["schemas"]["WorkshopPerson"];
+            status: components["schemas"]["WorkshopAssessmentStatus"];
+            /** Format: double */
+            total_score?: number;
+            /** Format: date-time */
+            submitted_at?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkshopAllocationList: {
+            allocations: components["schemas"]["WorkshopAllocation"][];
+            submissions: components["schemas"]["WorkshopSubmission"][];
+            reviewers: components["schemas"]["WorkshopPerson"][];
+        };
+        CreateWorkshopAllocationRequest: {
+            /** Format: uuid */
+            submission_id: string;
+            /** Format: uuid */
+            reviewer_id: string;
+        };
+        WorkshopAutoAllocateResult: {
+            created_count: number;
+            total_allocations: number;
+            allocations: components["schemas"]["WorkshopAllocation"][];
+        };
+        SubmitWorkshopAssessmentRequest: {
+            overall_feedback?: string;
+            scores: components["schemas"]["WorkshopAssessmentScore"][];
+        };
+        OverrideWorkshopSubmissionGradeRequest: {
+            /** Format: double */
+            override_grade?: number | null;
+            teacher_feedback?: string | null;
+        };
+        OverrideWorkshopAssessmentGradeRequest: {
+            /** Format: double */
+            override_grade?: number | null;
+        };
+        WorkshopGradeRow: {
+            user: components["schemas"]["WorkshopPerson"];
+            /** Format: uuid */
+            submission_id?: string;
+            submission_title?: string;
+            /** Format: date-time */
+            submitted_at?: string;
+            reviews_received_count: number;
+            /** Format: double */
+            computed_submission_grade?: number;
+            /** Format: double */
+            override_submission_grade?: number;
+            /** Format: double */
+            effective_submission_grade?: number;
+            teacher_feedback?: string;
+            allocations_total: number;
+            allocations_completed: number;
+            /** Format: double */
+            computed_assessment_grade?: number;
+            /** Format: double */
+            override_assessment_grade?: number;
+            /** Format: double */
+            effective_assessment_grade?: number;
+        };
+        WorkshopGradeReport: {
+            /** Format: double */
+            submission_max_score: number;
+            /** Format: double */
+            assessment_max_score: number;
+            /** Format: date-time */
+            calculated_at?: string;
+            rows: components["schemas"]["WorkshopGradeRow"][];
+        };
+        /** @enum {string} */
+        DatabaseFieldType: "text" | "textarea" | "number" | "date" | "url" | "select" | "multiselect" | "checkbox" | "file" | "image";
+        /** @enum {string} */
+        DatabaseEntryStatus: "approved" | "pending";
+        /** @enum {string} */
+        DatabaseEntryStatusFilter: "all" | "approved" | "pending";
+        /** @enum {string} */
+        DatabaseEntrySort: "newest" | "oldest" | "field";
+        /** @enum {string} */
+        DatabaseSortDirection: "asc" | "desc";
+        /** @enum {string} */
+        DatabaseWindowStatus: "open" | "not_open" | "closed";
+        DatabasePerson: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            email?: string;
+            avatar_url?: string;
+        };
+        DatabaseSettings: {
+            /** Format: uuid */
+            activity_id: string;
+            require_approval: boolean;
+            allow_student_entries: boolean;
+            max_entries_per_user?: number | null;
+            /** Format: date-time */
+            open_at?: string;
+            /** Format: date-time */
+            close_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DatabaseField: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            position: number;
+            name: string;
+            field_type: components["schemas"]["DatabaseFieldType"];
+            description: string;
+            required: boolean;
+            show_in_list: boolean;
+            options: string[];
+            /** @description True once entry values reference this field (`field_type` cannot change). */
+            locked: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DatabaseFieldList: {
+            items: components["schemas"]["DatabaseField"][];
+        };
+        DatabaseFieldInput: {
+            name: string;
+            field_type: components["schemas"]["DatabaseFieldType"];
+            description?: string;
+            required?: boolean;
+            show_in_list?: boolean;
+            options?: string[];
+        };
+        ReorderDatabaseFieldsRequest: {
+            field_ids: string[];
+        };
+        DatabaseCounts: {
+            approved_count: number;
+            pending_count: number;
+            my_entries_count: number;
+        };
+        DatabaseDetail: {
+            activity: components["schemas"]["Activity"];
+            settings: components["schemas"]["DatabaseSettings"];
+            fields: components["schemas"]["DatabaseField"][];
+            counts: components["schemas"]["DatabaseCounts"];
+            can_manage: boolean;
+            can_add_entry: boolean;
+            window_status: components["schemas"]["DatabaseWindowStatus"];
+            /** Format: int64 */
+            max_upload_bytes: number;
+            /** Format: int64 */
+            max_image_bytes: number;
+        };
+        CreateDatabaseRequest: {
+            title: string;
+            summary?: string;
+            is_visible?: boolean;
+            require_approval?: boolean;
+            allow_student_entries?: boolean;
+            max_entries_per_user?: number | null;
+            /** Format: date-time */
+            open_at?: string;
+            /** Format: date-time */
+            close_at?: string;
+        };
+        UpdateDatabaseRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            require_approval?: boolean;
+            allow_student_entries?: boolean;
+            max_entries_per_user?: number | null;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+        };
+        DatabaseFileValue: {
+            file_name: string;
+            /** Format: int64 */
+            file_size: number;
+            mime_type: string;
+            download_url: string;
+            /** Format: date-time */
+            download_expires_at: string;
+        };
+        DatabaseEntryValue: {
+            /** Format: uuid */
+            field_id: string;
+            field_type: components["schemas"]["DatabaseFieldType"];
+            value_text?: string;
+            /** Format: double */
+            value_number?: number;
+            value_bool?: boolean;
+            /** @description ISO calendar date (YYYY-MM-DD). */
+            value_date?: string;
+            value_options?: string[];
+            file?: components["schemas"]["DatabaseFileValue"];
+        };
+        DatabaseEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            author: components["schemas"]["DatabasePerson"];
+            status: components["schemas"]["DatabaseEntryStatus"];
+            approved_by?: components["schemas"]["DatabasePerson"];
+            /** Format: date-time */
+            approved_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            can_edit: boolean;
+            can_delete: boolean;
+            can_approve: boolean;
+            values: components["schemas"]["DatabaseEntryValue"][];
+        };
+        DatabaseEntryPage: {
+            items: components["schemas"]["DatabaseEntry"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        DatabaseEntryDetail: {
+            entry: components["schemas"]["DatabaseEntry"];
+            fields: components["schemas"]["DatabaseField"][];
+            /** Format: uuid */
+            previous_entry_id?: string;
+            /** Format: uuid */
+            next_entry_id?: string;
+        };
+        DatabaseEntryValueInput: {
+            /** Format: uuid */
+            field_id: string;
+            value_text?: string | null;
+            /** Format: double */
+            value_number?: number | null;
+            value_bool?: boolean | null;
+            value_date?: string | null;
+            value_options?: string[];
+            remove_file?: boolean;
+        };
+        DatabaseEntryPayload: {
+            values: components["schemas"]["DatabaseEntryValueInput"][];
+        };
+        DatabaseEntryMultipartRequest: {
+            /** @description JSON-encoded `DatabaseEntryPayload`. */
+            payload: string;
+        } & {
+            [key: string]: string;
         };
     };
     responses: {
@@ -16413,6 +18115,1506 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLessonRequest"];
+            };
+        };
+        responses: {
+            /** @description Lesson created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lesson detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLessonRequest"];
+            };
+        };
+        responses: {
+            /** @description Lesson updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listLessonPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pages in order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPageList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createLessonPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonPageInput"];
+            };
+        };
+        responses: {
+            /** @description Page added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderLessonPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderLessonPagesRequest"];
+            };
+        };
+        responses: {
+            /** @description Pages in their new order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPageList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateLessonPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonPageInput"];
+            };
+        };
+        responses: {
+            /** @description Page updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteLessonPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                pageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listLessonAttempts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of attempts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonAttemptPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startLessonAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attempt resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPlayState"];
+                };
+            };
+            /** @description Attempt started */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPlayState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getLessonAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attempt with its steps */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonAttemptDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    playLessonAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State of the attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPlayState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    submitLessonStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonStepInput"];
+            };
+        };
+        responses: {
+            /** @description Step recorded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonStepResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportLessonAttemptsCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkshopRequest"];
+            };
+        };
+        responses: {
+            /** @description Workshop created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workshop detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkshopRequest"];
+            };
+        };
+        responses: {
+            /** @description Workshop updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setWorkshopPhase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWorkshopPhaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated workshop detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createWorkshopCriterion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopCriterionInput"];
+            };
+        };
+        responses: {
+            /** @description Criterion created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCriterion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderWorkshopCriteria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderWorkshopCriteriaRequest"];
+            };
+        };
+        responses: {
+            /** @description Reordered criteria */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCriterionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteWorkshopCriterion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Criterion deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateWorkshopCriterion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopCriterionInput"];
+            };
+        };
+        responses: {
+            /** @description Updated criterion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCriterion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    upsertWorkshopSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UpsertWorkshopSubmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved submission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSubmission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listWorkshopSubmissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submission list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSubmissionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getWorkshopSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submission detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSubmissionDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    overrideWorkshopSubmissionGrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideWorkshopSubmissionGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated submission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSubmission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listWorkshopAllocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Allocation overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAllocationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createWorkshopAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkshopAllocationRequest"];
+            };
+        };
+        responses: {
+            /** @description Allocation created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAllocation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    autoAllocateWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Auto-allocation summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAutoAllocateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteWorkshopAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                allocationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Allocation deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getWorkshopAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                assessmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assessment detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAssessmentDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    submitWorkshopAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                assessmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitWorkshopAssessmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved peer assessment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAssessmentDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listWorkshopGrades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workshop grade report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopGradeReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    calculateWorkshopGrades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated workshop grade report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopGradeReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    overrideWorkshopAssessmentGrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                reviewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideWorkshopAssessmentGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated participant grade row */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopGradeRow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportWorkshopGradesCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDatabaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created database detail */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Database detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDatabaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated database detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createDatabaseField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseFieldInput"];
+            };
+        };
+        responses: {
+            /** @description Created field */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseField"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderDatabaseFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderDatabaseFieldsRequest"];
+            };
+        };
+        responses: {
+            /** @description Reordered fields */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseFieldList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateDatabaseField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                fieldId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseFieldInput"];
+            };
+        };
+        responses: {
+            /** @description Updated field */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseField"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteDatabaseField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                fieldId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listDatabaseEntries: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive search across entry field values and field names. */
+                q?: string;
+                status?: components["schemas"]["DatabaseEntryStatusFilter"];
+                filter_field_id?: string;
+                filter_value?: string;
+                sort?: components["schemas"]["DatabaseEntrySort"];
+                sort_field_id?: string;
+                sort_dir?: components["schemas"]["DatabaseSortDirection"];
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of database entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntryPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DatabaseEntryMultipartRequest"];
+            };
+        };
+        responses: {
+            /** @description Created entry */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportDatabaseEntriesCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Single entry detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DatabaseEntryMultipartRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    approveDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

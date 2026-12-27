@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Activity struct {
@@ -380,6 +381,63 @@ type CourseTagAssignment struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type DatabaseEntry struct {
+	ID         uuid.UUID  `json:"id"`
+	ActivityID uuid.UUID  `json:"activity_id"`
+	AuthorID   uuid.UUID  `json:"author_id"`
+	Status     string     `json:"status"`
+	ApprovedBy *uuid.UUID `json:"approved_by"`
+	ApprovedAt *time.Time `json:"approved_at"`
+	Metadata   []byte     `json:"metadata"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+type DatabaseEntryValue struct {
+	ID          uuid.UUID   `json:"id"`
+	EntryID     uuid.UUID   `json:"entry_id"`
+	FieldID     uuid.UUID   `json:"field_id"`
+	ValueText   *string     `json:"value_text"`
+	ValueNumber *float64    `json:"value_number"`
+	ValueBool   *bool       `json:"value_bool"`
+	ValueDate   pgtype.Date `json:"value_date"`
+	ValueJson   []byte      `json:"value_json"`
+	FileKey     *string     `json:"file_key"`
+	FileName    *string     `json:"file_name"`
+	FileSize    *int64      `json:"file_size"`
+	FileMime    *string     `json:"file_mime"`
+	Metadata    []byte      `json:"metadata"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
+
+type DatabaseField struct {
+	ID          uuid.UUID `json:"id"`
+	ActivityID  uuid.UUID `json:"activity_id"`
+	Position    int32     `json:"position"`
+	Name        string    `json:"name"`
+	FieldType   string    `json:"field_type"`
+	Description string    `json:"description"`
+	Required    bool      `json:"required"`
+	ShowInList  bool      `json:"show_in_list"`
+	Options     []byte    `json:"options"`
+	Metadata    []byte    `json:"metadata"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type DatabaseSetting struct {
+	ActivityID          uuid.UUID  `json:"activity_id"`
+	RequireApproval     bool       `json:"require_approval"`
+	AllowStudentEntries bool       `json:"allow_student_entries"`
+	MaxEntriesPerUser   *int32     `json:"max_entries_per_user"`
+	OpenAt              *time.Time `json:"open_at"`
+	CloseAt             *time.Time `json:"close_at"`
+	Metadata            []byte     `json:"metadata"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+}
+
 type EmailVerificationToken struct {
 	ID        uuid.UUID  `json:"id"`
 	UserID    uuid.UUID  `json:"user_id"`
@@ -588,6 +646,80 @@ type LanguagePack struct {
 	UpdatedBy  *uuid.UUID `json:"updated_by"`
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+type LessonAttempt struct {
+	ID            uuid.UUID  `json:"id"`
+	ActivityID    uuid.UUID  `json:"activity_id"`
+	UserID        uuid.UUID  `json:"user_id"`
+	AttemptNumber int32      `json:"attempt_number"`
+	Status        string     `json:"status"`
+	CurrentPageID *uuid.UUID `json:"current_page_id"`
+	StepCount     int32      `json:"step_count"`
+	EarnedPoints  float64    `json:"earned_points"`
+	MaxPoints     float64    `json:"max_points"`
+	Score         float64    `json:"score"`
+	Metadata      []byte     `json:"metadata"`
+	StartedAt     time.Time  `json:"started_at"`
+	CompletedAt   *time.Time `json:"completed_at"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+type LessonAttemptStep struct {
+	ID             uuid.UUID  `json:"id"`
+	AttemptID      uuid.UUID  `json:"attempt_id"`
+	PageID         uuid.UUID  `json:"page_id"`
+	BranchID       *uuid.UUID `json:"branch_id"`
+	AnswerText     *string    `json:"answer_text"`
+	IsCorrect      *bool      `json:"is_correct"`
+	PointsAwarded  float64    `json:"points_awarded"`
+	PointsPossible float64    `json:"points_possible"`
+	StepOrder      int32      `json:"step_order"`
+	Metadata       []byte     `json:"metadata"`
+	AnsweredAt     time.Time  `json:"answered_at"`
+}
+
+type LessonBranch struct {
+	ID               uuid.UUID  `json:"id"`
+	PageID           uuid.UUID  `json:"page_id"`
+	Position         int32      `json:"position"`
+	Label            string     `json:"label"`
+	AnswerText       *string    `json:"answer_text"`
+	ResponseHtml     *string    `json:"response_html"`
+	IsCorrect        bool       `json:"is_correct"`
+	Score            float64    `json:"score"`
+	JumpType         string     `json:"jump_type"`
+	JumpTargetPageID *uuid.UUID `json:"jump_target_page_id"`
+	Metadata         []byte     `json:"metadata"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+type LessonPage struct {
+	ID           uuid.UUID `json:"id"`
+	ActivityID   uuid.UUID `json:"activity_id"`
+	Position     int32     `json:"position"`
+	Kind         string    `json:"kind"`
+	QuestionType *string   `json:"question_type"`
+	Title        string    `json:"title"`
+	BodyHtml     string    `json:"body_html"`
+	Metadata     []byte    `json:"metadata"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type LessonSetting struct {
+	ActivityID    uuid.UUID  `json:"activity_id"`
+	MaxScore      float64    `json:"max_score"`
+	MaxAttempts   *int32     `json:"max_attempts"`
+	AllowReview   bool       `json:"allow_review"`
+	GradingMethod string     `json:"grading_method"`
+	OpenAt        *time.Time `json:"open_at"`
+	CloseAt       *time.Time `json:"close_at"`
+	Metadata      []byte     `json:"metadata"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
 type PortalAgendaItem struct {
@@ -953,4 +1085,83 @@ type WikiSetting struct {
 	Metadata       []byte    `json:"metadata"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+type WorkshopAssessment struct {
+	ID                   uuid.UUID  `json:"id"`
+	ActivityID           uuid.UUID  `json:"activity_id"`
+	SubmissionID         uuid.UUID  `json:"submission_id"`
+	ReviewerID           uuid.UUID  `json:"reviewer_id"`
+	Status               string     `json:"status"`
+	OverallFeedback      string     `json:"overall_feedback"`
+	TotalScore           *float64   `json:"total_score"`
+	GradingGrade         *float64   `json:"grading_grade"`
+	OverrideGradingGrade *float64   `json:"override_grading_grade"`
+	SubmittedAt          *time.Time `json:"submitted_at"`
+	GradedAt             *time.Time `json:"graded_at"`
+	Metadata             []byte     `json:"metadata"`
+	CreatedAt            time.Time  `json:"created_at"`
+	UpdatedAt            time.Time  `json:"updated_at"`
+}
+
+type WorkshopAssessmentScore struct {
+	ID           uuid.UUID `json:"id"`
+	AssessmentID uuid.UUID `json:"assessment_id"`
+	CriterionID  uuid.UUID `json:"criterion_id"`
+	Points       float64   `json:"points"`
+	Comment      string    `json:"comment"`
+	Metadata     []byte    `json:"metadata"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type WorkshopCriterium struct {
+	ID          uuid.UUID `json:"id"`
+	ActivityID  uuid.UUID `json:"activity_id"`
+	Position    int32     `json:"position"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	MaxPoints   float64   `json:"max_points"`
+	Weight      float64   `json:"weight"`
+	Metadata    []byte    `json:"metadata"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type WorkshopSetting struct {
+	ActivityID                 uuid.UUID  `json:"activity_id"`
+	Phase                      string     `json:"phase"`
+	SubmissionMaxScore         float64    `json:"submission_max_score"`
+	AssessmentMaxScore         float64    `json:"assessment_max_score"`
+	PeersPerSubmission         int32      `json:"peers_per_submission"`
+	AllowLateSubmissions       bool       `json:"allow_late_submissions"`
+	AnonymousPeerReview        bool       `json:"anonymous_peer_review"`
+	SubmissionStartAt          *time.Time `json:"submission_start_at"`
+	SubmissionEndAt            *time.Time `json:"submission_end_at"`
+	AssessmentStartAt          *time.Time `json:"assessment_start_at"`
+	AssessmentEndAt            *time.Time `json:"assessment_end_at"`
+	InstructionsHtml           string     `json:"instructions_html"`
+	AssessmentInstructionsHtml string     `json:"assessment_instructions_html"`
+	Metadata                   []byte     `json:"metadata"`
+	CreatedAt                  time.Time  `json:"created_at"`
+	UpdatedAt                  time.Time  `json:"updated_at"`
+}
+
+type WorkshopSubmission struct {
+	ID              uuid.UUID  `json:"id"`
+	ActivityID      uuid.UUID  `json:"activity_id"`
+	AuthorID        uuid.UUID  `json:"author_id"`
+	Title           string     `json:"title"`
+	ContentHtml     string     `json:"content_html"`
+	AttachmentKey   *string    `json:"attachment_key"`
+	AttachmentName  *string    `json:"attachment_name"`
+	AttachmentSize  *int64     `json:"attachment_size"`
+	AttachmentMime  *string    `json:"attachment_mime"`
+	SubmittedAt     time.Time  `json:"submitted_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	OverrideGrade   *float64   `json:"override_grade"`
+	TeacherFeedback *string    `json:"teacher_feedback"`
+	ComputedGrade   *float64   `json:"computed_grade"`
+	GradedAt        *time.Time `json:"graded_at"`
+	Metadata        []byte     `json:"metadata"`
 }

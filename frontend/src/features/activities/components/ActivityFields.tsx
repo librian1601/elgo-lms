@@ -29,8 +29,11 @@ import { ChoiceFields } from './ChoiceFields.tsx'
 import { FeedbackFields } from './FeedbackFields.tsx'
 import { GlossaryFields } from './GlossaryFields.tsx'
 import { MultiFileDropzone } from './MultiFileDropzone.tsx'
+import { LessonFields } from './LessonFields.tsx'
 import { StickyNotesFields } from './StickyNotesFields.tsx'
 import { WikiFields } from './WikiFields.tsx'
+import { WorkshopFields } from './WorkshopFields.tsx'
+import { DatabaseFields } from './DatabaseFields.tsx'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -224,6 +227,25 @@ export function ActivityFields({
 
       {draft.type === 'wiki' && (
         <WikiFields draft={draft} onChange={onChange} errors={errors} />
+      )}
+
+      {draft.type === 'lesson' && (
+        <LessonFields draft={draft} onChange={onChange} errors={errors} editing={editing} />
+      )}
+
+      {draft.type === 'workshop' && (
+        <WorkshopFields
+          draft={draft}
+          onChange={onChange}
+          errors={errors}
+          editing={editing}
+          courseId={courseId}
+          courseMaxUploadBytes={courseMaxUploadBytes}
+        />
+      )}
+
+      {draft.type === 'database' && (
+        <DatabaseFields draft={draft} onChange={onChange} errors={errors} editing={editing} />
       )}
 
       <Checkbox

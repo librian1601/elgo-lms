@@ -23,12 +23,14 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
@@ -36,6 +38,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
@@ -228,6 +231,9 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	glossaryRepository := glossary.NewRepository(pool, api.NewGlossaryActivityWriter(activityRepository))
 	stickyNotesRepository := stickynotes.NewRepository(pool, api.NewStickyNotesActivityWriter(activityRepository))
 	wikiRepository := wiki.NewRepository(pool, api.NewWikiActivityWriter(activityRepository))
+	lessonRepository := lesson.NewRepository(pool, api.NewLessonActivityWriter(activityRepository))
+	workshopRepository := workshop.NewRepository(pool, api.NewWorkshopActivityWriter(activityRepository))
+	databaseRepository := database.NewRepository(pool, api.NewDatabaseActivityWriter(activityRepository))
 	attendanceRepository := attendance.NewRepository(pool, api.NewAttendanceActivityWriter(activityRepository))
 	courseRepository := course.NewRepository(pool, iamRepository, activityRepository)
 	// Adding an activity asks the course module whether its section is live.
@@ -339,6 +345,34 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	lessonService := lesson.NewService(lesson.Dependencies{
+		Store:      lessonRepository,
+		Activities: api.NewLessonActivities(activityService),
+		Enrolments: api.NewEnrolments(courseRepository),
+		Directory:  api.NewLessonDirectory(iamService),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	workshopService := workshop.NewService(workshop.Dependencies{
+		Store:        workshopRepository,
+		Activities:   api.NewWorkshopActivities(activityService),
+		Roster:       api.NewWorkshopRoster(courseRepository),
+		CourseLimits: api.NewCourseSections(courseRepository),
+		Directory:    api.NewWorkshopDirectory(iamService),
+		Files:        files,
+		Publisher:    bus,
+		Logger:       logger,
+	})
+	databaseService := database.NewService(database.Dependencies{
+		Store:        databaseRepository,
+		Activities:   api.NewDatabaseActivities(activityService),
+		Enrolments:   api.NewEnrolments(courseRepository),
+		CourseLimits: api.NewCourseSections(courseRepository),
+		Directory:    api.NewDatabaseDirectory(iamService),
+		Files:        files,
+		Publisher:    bus,
+		Logger:       logger,
+	})
 	attendanceService := attendance.NewService(attendance.Dependencies{
 		Store:      attendanceRepository,
 		Activities: api.NewAttendanceActivities(activityService),
@@ -359,7 +393,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Authorizer: checker,
 		Logger:     logger,
 	})
-	// The gradebook follows the grades of assignments and quizzes. The bus
+	// The gradebook follows the grades of assignments, quizzes and lessons. The bus
 	// outlives every publisher, so the subscriptions are never removed.
 	gradebookService.Subscribe(bus)
 
@@ -374,10 +408,12 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	})
 	activityService.SetPrerequisiteGuard(completionService)
 	completionService.Subscribe(bus)
-	// An assignment or quiz restored from the recycle bin announces its grades
+	// An assignment, quiz or lesson restored from the recycle bin announces its grades
 	// again, for the gradebook dropped its column on deletion.
 	assignmentService.Subscribe(bus)
 	quizService.Subscribe(bus)
+	lessonService.Subscribe(bus)
+	workshopService.Subscribe(bus)
 
 	exams := quiz.NewLive(quizService)
 	hub.SetHooks(exams.Hooks())
@@ -459,6 +495,8 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 			courseRepository,
 			activityRepository,
 			assignmentRepository,
+			workshopRepository,
+			databaseRepository,
 			themeService,
 		}
 		cleaner := worker.NewOrphanCleaner(lister, files, reporters, cfg.OrphanCleanupGrace, logger)
@@ -481,6 +519,8 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Restorer:    activityService,
 		Users:       iamRepository,
 		Submissions: assignmentRepository,
+		Workshops:   workshopRepository,
+		Databases:   databaseRepository,
 		Questions:   quizRepository,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
@@ -563,6 +603,9 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		glossary.NewHandler(glossaryService),
 		stickynotes.NewHandler(stickyNotesService),
 		wiki.NewHandler(wikiService),
+		lesson.NewHandler(lessonService),
+		workshop.NewHandler(workshopService, logger),
+		database.NewHandler(databaseService, logger),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),

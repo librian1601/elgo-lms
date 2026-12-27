@@ -210,8 +210,8 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
     'Isi angka dari 0 sampai nilai maksimal, maksimal dua desimal.',
   'must not exceed the maximum score of the item': 'Tidak boleh melebihi nilai maksimal item.',
   'is not a category of this course': 'Kategori tidak ditemukan di kelas ini.',
-  'follows the assignment or quiz and cannot be changed here':
-    'Judul mengikuti tugas atau kuis dan tidak dapat diubah di sini.',
+  'follows the assignment, quiz or lesson and cannot be changed here':
+    'Judul mengikuti tugas, kuis, atau pelajaran dan tidak dapat diubah di sini.',
   // Accounts and profiles
   'must be a valid email address': 'Masukkan alamat email yang valid.',
   'must be 8-128 characters': 'Isi 8 sampai 128 karakter.',
@@ -276,6 +276,39 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be between 1 and 200': 'Isi bilangan bulat antara 1 sampai 200.',
   'must be neutral, accent, info, success or warning': 'Pilih warna aksen kolom yang tersedia.',
   'must be at least 1': 'Nomor versi minimal 1.',
+  // Lessons
+  'must be between 1 and 1000': 'Isi bilangan bulat antara 1 sampai 1000.',
+  'must be between 0 and 1000, with two decimals':
+    'Isi poin 0 sampai 1000, maksimal dua desimal.',
+  'must be at most 20': 'Maksimal 20 tombol atau jawaban per halaman.',
+  'must be between 2 and 10 choices': 'Isi 2 sampai 10 pilihan jawaban.',
+  'must have a correct choice': 'Tandai minimal satu jawaban benar.',
+  'must be two choices, exactly one of them correct':
+    'Isi dua pilihan dan tandai tepat satu sebagai jawaban benar.',
+  'must have an answer': 'Tambahkan minimal satu jawaban.',
+  'must not repeat an answer': 'Ada jawaban yang sama. Hapus salah satunya.',
+  'is not a page of this lesson': 'Halaman tujuan sudah tidak ada. Pilih halaman lain.',
+  'has an id that is not a branch of the page':
+    'Halaman ini sudah berubah di tempat lain. Muat ulang lalu coba lagi.',
+  // Workshop
+  'must be above 0 and at most 9999.99, with up to two decimals':
+    'Isi angka di atas 0 sampai 9999,99, maksimal dua desimal.',
+  'must be above 0 and at most 999.99, with up to two decimals':
+    'Isi angka di atas 0 sampai 999,99, maksimal dua desimal.',
+  'must be between 0 and the maximum score, with up to two decimals':
+    'Isi angka dari 0 sampai nilai maksimal, maksimal dua desimal.',
+  'must be between 1 and 20': 'Isi bilangan bulat antara 1 sampai 20.',
+  'must be after submission_start_at': 'Batas akhir pengumpulan harus lebih lambat daripada waktu mulai.',
+  'must be after assessment_start_at': 'Batas akhir penilaian harus lebih lambat daripada waktu mulai.',
+  'must be setup, submission, assessment, grading, or closed': 'Pilih fase lokakarya yang tersedia.',
+  // Database
+  'must include at least one option': 'Tambahkan minimal satu opsi.',
+  'must include at most 100 options': 'Maksimal 100 opsi per field.',
+  'options must not be empty': 'Opsi tidak boleh kosong.',
+  'each option must be at most 200 characters': 'Setiap opsi maksimal 200 karakter.',
+  'must be a valid YYYY-MM-DD date': 'Gunakan tanggal yang valid (YYYY-MM-DD).',
+  'contains an unknown option': 'Opsi yang dipilih sudah berubah. Pilih ulang.',
+  'exceeds the course upload limit': 'Ukuran berkas melebihi batas unggahan kelas.',
 }
 
 const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
@@ -347,8 +380,8 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
     'Enter a number from 0 to the maximum score with at most two decimals.',
   'must not exceed the maximum score of the item': 'Cannot exceed the item maximum score.',
   'is not a category of this course': 'Category not found in this course.',
-  'follows the assignment or quiz and cannot be changed here':
-    'Title follows the linked assignment or quiz and cannot be edited here.',
+  'follows the assignment, quiz or lesson and cannot be changed here':
+    'Title follows the linked assignment, quiz or lesson and cannot be edited here.',
   // Accounts and profiles
   'must be a valid email address': 'Enter a valid email address.',
   'must be 8-128 characters': 'Use 8 to 128 characters.',
@@ -413,6 +446,39 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be between 1 and 200': 'Enter a whole number between 1 and 200.',
   'must be neutral, accent, info, success or warning': 'Choose a supported column accent tone.',
   'must be at least 1': 'Version number must be at least 1.',
+  // Lessons
+  'must be between 1 and 1000': 'Enter a whole number between 1 and 1000.',
+  'must be between 0 and 1000, with two decimals':
+    'Enter points from 0 to 1000, with at most two decimals.',
+  'must be at most 20': 'At most 20 buttons or answers per page.',
+  'must be between 2 and 10 choices': 'Provide between 2 and 10 choices.',
+  'must have a correct choice': 'Mark at least one correct answer.',
+  'must be two choices, exactly one of them correct':
+    'Provide two choices and mark exactly one of them as correct.',
+  'must have an answer': 'Add at least one answer.',
+  'must not repeat an answer': 'Two answers are the same. Remove one of them.',
+  'is not a page of this lesson': 'The target page no longer exists. Choose another page.',
+  'has an id that is not a branch of the page':
+    'This page was changed elsewhere. Reload it and try again.',
+  // Workshop
+  'must be above 0 and at most 9999.99, with up to two decimals':
+    'Enter a number above 0 up to 9999.99, with up to two decimals.',
+  'must be above 0 and at most 999.99, with up to two decimals':
+    'Enter a number above 0 up to 999.99, with up to two decimals.',
+  'must be between 0 and the maximum score, with up to two decimals':
+    'Enter a number from 0 to the maximum score, with up to two decimals.',
+  'must be between 1 and 20': 'Enter a whole number between 1 and 20.',
+  'must be after submission_start_at': 'Submission deadline must be after the start time.',
+  'must be after assessment_start_at': 'Assessment deadline must be after the start time.',
+  'must be setup, submission, assessment, grading, or closed': 'Choose a valid workshop phase.',
+  // Database
+  'must include at least one option': 'Provide at least one option.',
+  'must include at most 100 options': 'At most 100 options per field.',
+  'options must not be empty': 'Options cannot be empty.',
+  'each option must be at most 200 characters': 'Each option must be at most 200 characters.',
+  'must be a valid YYYY-MM-DD date': 'Enter a valid date (YYYY-MM-DD).',
+  'contains an unknown option': 'The selected option is no longer available. Choose again.',
+  'exceeds the course upload limit': 'File exceeds the course upload limit.',
 }
 
 function activeDocumentLocale(): SiteLocale {

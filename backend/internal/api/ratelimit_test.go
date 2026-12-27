@@ -73,6 +73,12 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/sticky-notes/{activityId}/notes/{noteId}/vote", echo)
 	limited.Post("/api/v1/wikis/{activityId}/pages", echo)
 	limited.Put("/api/v1/wikis/{activityId}/pages/{pageId}", echo)
+	limited.Post("/api/v1/lessons/{activityId}/attempts", echo)
+	limited.Post("/api/v1/lessons/{activityId}/attempts/{attemptId}/steps", echo)
+	limited.Put("/api/v1/workshops/{activityId}/submission", echo)
+	limited.Put("/api/v1/workshops/{activityId}/assessments/{assessmentId}", echo)
+	limited.Post("/api/v1/databases/{activityId}/entries", echo)
+	limited.Put("/api/v1/databases/{activityId}/entries/{entryId}", echo)
 	return router
 }
 
@@ -411,6 +417,88 @@ func TestRateLimitStickyNotesAndWiki(t *testing.T) {
 		t.Fatalf("wiki page update = %d", rec.Code)
 	}
 	assertRateLimited(t, post(t, handler, wikiCreatePath, "198.51.100.7:4000", `{}`))
+}
+
+func TestRateLimitLesson(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // LessonStart = 1/min per lesson, LessonStep = 6/min
+	handler := limitedRouter(limits, uuid.New())
+
+	first, second := "/api/v1/lessons/"+uuid.NewString()+"/attempts", "/api/v1/lessons/"+uuid.NewString()+"/attempts"
+	if rec := post(t, handler, first, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("first start = %d", rec.Code)
+	}
+	assertRateLimited(t, post(t, handler, first, "198.51.100.7:4000", `{}`))
+	if rec := post(t, handler, second, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("start of another lesson = %d, want it counted on its own", rec.Code)
+	}
+
+	// Steps count per user, whatever the lesson.
+	for i := range 6 {
+		path := first
+		if i%2 == 1 {
+			path = second
+		}
+		if rec := post(t, handler, path+"/"+uuid.NewString()+"/steps", "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+			t.Fatalf("step %d = %d", i+1, rec.Code)
+		}
+	}
+	assertRateLimited(t, post(t, handler, first+"/"+uuid.NewString()+"/steps", "198.51.100.7:4000", `{}`))
+}
+
+func TestRateLimitWorkshop(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // WorkshopSubmissionWrite = 1/min per workshop, WorkshopAssessmentWrite = 2/min per user
+	handler := limitedRouter(limits, uuid.New())
+
+	putReq := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, path, strings.NewReader(`{}`))
+		req.RemoteAddr = "198.51.100.7:4000"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	sub1 := "/api/v1/workshops/" + uuid.NewString() + "/submission"
+	sub2 := "/api/v1/workshops/" + uuid.NewString() + "/submission"
+	if rec := putReq(sub1); rec.Code != http.StatusOK {
+		t.Fatalf("first submission = %d", rec.Code)
+	}
+	assertRateLimited(t, putReq(sub1))
+	if rec := putReq(sub2); rec.Code != http.StatusOK {
+		t.Fatalf("second workshop submission = %d, want 200 (counted per workshop)", rec.Code)
+	}
+
+	assPath := func() string {
+		return "/api/v1/workshops/" + uuid.NewString() + "/assessments/" + uuid.NewString()
+	}
+	for range 2 {
+		if rec := putReq(assPath()); rec.Code != http.StatusOK {
+			t.Fatalf("workshop assessment submit = %d", rec.Code)
+		}
+	}
+	assertRateLimited(t, putReq(assPath()))
+}
+
+func TestRateLimitDatabase(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // DatabaseEntryWrite = 2/min
+	userID := uuid.New()
+	handler := limitedRouter(limits, userID)
+
+	createPath := "/api/v1/databases/" + uuid.NewString() + "/entries"
+	updatePath := "/api/v1/databases/" + uuid.NewString() + "/entries/" + uuid.NewString()
+
+	if rec := post(t, handler, createPath, "198.51.100.7:4000", "{}"); rec.Code != http.StatusOK {
+		t.Fatalf("first database entry write = %d", rec.Code)
+	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, updatePath, strings.NewReader("{}"))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("second database entry write = %d", rec.Code)
+	}
+	assertRateLimited(t, post(t, handler, createPath, "198.51.100.7:4000", "{}"))
 }
 
 func TestRateLimitRegistration(t *testing.T) {

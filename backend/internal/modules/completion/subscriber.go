@@ -10,12 +10,15 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 )
@@ -26,7 +29,8 @@ type Bus interface {
 }
 
 // Subscribe wires post-commit domain events from assignment, quiz, choice, forum,
-// feedback, glossary, stickynotes, and wiki into automatic completion evaluation.
+// feedback, glossary, stickynotes, wiki, and lesson into automatic completion
+// evaluation.
 func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 	removers := []func(){
 		bus.Subscribe(assignment.EventAssignmentSubmitted, s.onAssignmentSubmitted),
@@ -41,6 +45,12 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(glossary.EventEntryApproved, s.onGlossaryEntryApproved),
 		bus.Subscribe(stickynotes.EventNoteCreated, s.onStickyNoteCreated),
 		bus.Subscribe(wiki.EventPageSaved, s.onWikiPageSaved),
+		bus.Subscribe(lesson.EventLessonGraded, s.onLessonGraded),
+		bus.Subscribe(workshop.EventSubmissionSubmitted, s.onWorkshopSubmissionSubmitted),
+		bus.Subscribe(workshop.EventAssessmentSubmitted, s.onWorkshopAssessmentSubmitted),
+		bus.Subscribe(workshop.EventSubmissionGraded, s.onWorkshopSubmissionGraded),
+		bus.Subscribe(database.EventEntrySubmitted, s.onDatabaseEntrySubmitted),
+		bus.Subscribe(database.EventEntryApproved, s.onDatabaseEntryApproved),
 	}
 	return func() {
 		for _, remove := range removers {
@@ -150,6 +160,75 @@ func (s *Service) onStickyNoteCreated(ctx context.Context, event eventbus.Event)
 
 func (s *Service) onWikiPageSaved(ctx context.Context, event eventbus.Event) error {
 	ev, ok := event.(wiki.PageSaved)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+// onLessonGraded handles the only event of a completed attempt: it is graded in
+// the moment it is completed.
+func (s *Service) onLessonGraded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(lesson.LessonGraded)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Submitted = true
+		applyGradeSignal(sig, ev.Score, ev.MaxScore)
+	})
+}
+
+func (s *Service) onWorkshopSubmissionSubmitted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(workshop.SubmissionSubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onWorkshopAssessmentSubmitted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(workshop.AssessmentSubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	if !ev.AllCompleted {
+		return nil
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.ReviewerID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onWorkshopSubmissionGraded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(workshop.SubmissionGraded)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		applyGradeSignal(sig, ev.Score, ev.MaxScore)
+	})
+}
+
+func (s *Service) onDatabaseEntrySubmitted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(database.EntrySubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	if ev.Status != database.StatusApproved {
+		return nil
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onDatabaseEntryApproved(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(database.EntryApproved)
 	if !ok {
 		return unexpectedEvent(event)
 	}

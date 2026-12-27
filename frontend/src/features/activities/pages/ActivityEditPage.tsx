@@ -22,11 +22,14 @@ import { hasChanges } from '../../courses/utils/changes.ts'
 import { courseCrumb, courseRoute } from '../../courses/utils/routes.ts'
 import { ActivityFields } from '../components/ActivityFields.tsx'
 import { useChoiceQuery } from '../choice/useChoiceQueries.ts'
+import { useDatabaseQuery } from '../database/useDatabaseQueries.ts'
 import { useFeedbackQuery } from '../feedback/useFeedbackQueries.ts'
 import { useForumQuery } from '../forum/useForumQueries.ts'
 import { useGlossaryQuery } from '../glossary/useGlossaryQueries.ts'
+import { useLessonQuery } from '../lesson/useLessonQueries.ts'
 import { useStickyNotesQuery } from '../stickynotes/useStickyNotesQueries.ts'
 import { useWikiQuery } from '../wiki/useWikiQueries.ts'
+import { useWorkshopQuery } from '../workshop/useWorkshopQueries.ts'
 import { useActivityManagedCourse } from '../hooks/useActivityFormAccess.ts'
 import {
   useActivityMutations,
@@ -39,11 +42,14 @@ import {
   draftFromActivity,
   draftFromAssignment,
   draftFromChoice,
+  draftFromDatabase,
   draftFromFeedback,
   draftFromForum,
   draftFromGlossary,
+  draftFromLesson,
   draftFromStickyNotes,
   draftFromWiki,
+  draftFromWorkshop,
   toActivityChange,
 } from '../utils/draft.ts'
 import type { ActivityDraft } from '../utils/draft.ts'
@@ -86,6 +92,15 @@ function editTitleKey(activity: Pick<Activity, 'kind'>) {
   }
   if (activity.kind === 'wiki') {
     return 'activity.edit.titleWiki'
+  }
+  if (activity.kind === 'lesson') {
+    return 'activity.edit.titleLesson'
+  }
+  if (activity.kind === 'workshop') {
+    return 'activity.edit.titleWorkshop'
+  }
+  if (activity.kind === 'database') {
+    return 'activity.edit.titleDatabase'
   }
   return 'activity.edit.titleMaterial'
 }
@@ -233,6 +248,9 @@ function ActivityEditor({
   const isGlossary = activity.kind === 'glossary'
   const isStickyNotes = activity.kind === 'sticky_notes'
   const isWiki = activity.kind === 'wiki'
+  const isLesson = activity.kind === 'lesson'
+  const isWorkshop = activity.kind === 'workshop'
+  const isDatabase = activity.kind === 'database'
   const detail = useActivityQuery(activity.id)
   const assignment = useAssignmentQuery(activity.id, isAssignment)
   const forum = useForumQuery(activity.id, isForum)
@@ -241,6 +259,9 @@ function ActivityEditor({
   const glossary = useGlossaryQuery(activity.id, isGlossary)
   const stickyNotes = useStickyNotesQuery(activity.id, isStickyNotes)
   const wiki = useWikiQuery(activity.id, isWiki)
+  const lesson = useLessonQuery(activity.id, isLesson)
+  const workshop = useWorkshopQuery(activity.id, isWorkshop)
+  const database = useDatabaseQuery(activity.id, isDatabase)
   const completionQuery = useCourseCompletionQuery(activity.course_id, completionEnabled)
   const query = isAssignment
     ? assignment
@@ -256,7 +277,13 @@ function ActivityEditor({
               ? stickyNotes
               : isWiki
                 ? wiki
-                : detail
+                : isLesson
+                  ? lesson
+                  : isWorkshop
+                    ? workshop
+                    : isDatabase
+                      ? database
+                      : detail
   // Taken once, from a read made now, so that an old cached copy is never saved
   // back. Later refetches, failed ones included, leave the open form alone.
   const [initial, setInitial] = useState<ActivityDraft | null>(null)
@@ -280,6 +307,12 @@ function ActivityEditor({
       nextDraft = draftFromStickyNotes(stickyNotes.data)
     } else if (isWiki && wiki.data !== undefined) {
       nextDraft = draftFromWiki(wiki.data)
+    } else if (isLesson && lesson.data !== undefined) {
+      nextDraft = draftFromLesson(lesson.data)
+    } else if (isWorkshop && workshop.data !== undefined) {
+      nextDraft = draftFromWorkshop(workshop.data)
+    } else if (isDatabase && database.data !== undefined) {
+      nextDraft = draftFromDatabase(database.data)
     } else if (query === detail && detail.data !== undefined) {
       nextDraft = draftFromActivity(detail.data)
     }

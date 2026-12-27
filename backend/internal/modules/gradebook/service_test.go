@@ -13,7 +13,9 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 )
@@ -446,4 +448,132 @@ func TestUpdateItemRescalesScores(t *testing.T) {
 	// Later grades land on the new scale.
 	f.record(t, f.grade(SourceAssignment, activityID, uuid.New(), f.other, 10, 50, at(2)))
 	wantScore(t, "raw of a later grade", f.rawScore(t, item.ID, f.other), 20)
+}
+
+// A lesson sends one grade over all attempts, and changes of its maximum.
+func TestSubscriberFollowsLessons(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	bus := eventbus.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	t.Cleanup(f.service.Subscribe(bus))
+	lessonID := f.newActivity()
+	publish := func(event eventbus.Event) {
+		t.Helper()
+		if err := bus.Publish(t.Context(), event); err != nil {
+			t.Fatalf("publish %s: %v", event.EventName(), err)
+		}
+	}
+	graded := func(score, maxScore float64, gradedAt time.Time) lesson.LessonGraded {
+		return lesson.LessonGraded{
+			CourseID: f.course, ActivityID: lessonID, AttemptID: uuid.New(), UserID: f.student,
+			Title: "Pelajaran", Score: score, MaxScore: maxScore, GradedAt: gradedAt,
+		}
+	}
+	updated := func(title string, previous, maxScore float64) lesson.LessonUpdated {
+		return lesson.LessonUpdated{
+			CourseID: f.course, ActivityID: lessonID, Title: title, PreviousMaxScore: previous, MaxScore: maxScore,
+		}
+	}
+
+	publish(lesson.LessonCreated{CourseID: f.course, ActivityID: lessonID, Title: "Pelajaran", MaxScore: 100})
+	if item := f.itemOf(t, SourceLesson, lessonID); item.MaxScore != 100 || item.Title != "Pelajaran" {
+		t.Fatalf("item of a new lesson = %+v", item)
+	}
+
+	// The aggregate replaces the one before, also when it is lower.
+	publish(graded(90, 100, at(1)))
+	publish(graded(66.67, 100, at(2)))
+	item := f.itemOf(t, SourceLesson, lessonID)
+	wantScore(t, "latest aggregate", f.rawScore(t, item.ID, f.student), 66.67)
+
+	// A new maximum reaches the item, whether the grades come before or after.
+	publish(graded(666.67, 1000, at(3)))
+	publish(updated("Pelajaran 1", 100, 1000))
+	if item = f.itemOf(t, SourceLesson, lessonID); item.MaxScore != 1000 || item.Title != "Pelajaran 1" {
+		t.Errorf("item after the change = %+v", item)
+	}
+	wantScore(t, "score on the new scale", f.rawScore(t, item.ID, f.student), 666.67)
+
+	// A teacher who chose another maximum keeps it.
+	if _, err := f.service.UpdateItem(t.Context(), f.teacher, item.ID, ItemChanges{MaxScore: ptr(20.0)}); err != nil {
+		t.Fatalf("UpdateItem: %v", err)
+	}
+	publish(updated("Pelajaran 2", 1000, 50))
+	if item = f.itemOf(t, SourceLesson, lessonID); item.MaxScore != 20 || item.Title != "Pelajaran 2" {
+		t.Errorf("customized item = %+v", item)
+	}
+	wantScore(t, "score on the teacher's scale", f.rawScore(t, item.ID, f.student), 13.33)
+
+	publish(activity.ActivityDeleted{Change: activity.Change{ActivityID: lessonID, Kind: "lesson"}})
+	if _, err := f.store.FindSourceItem(t.Context(), SourceLesson, lessonID); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("item of a deleted lesson: err = %v", err)
+	}
+}
+
+// A workshop provisions and maintains TWO independent grade items (submission
+// and peer assessment) for the same activity_id, and removes both on deletion.
+func TestSubscriberFollowsWorkshopsDualItems(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	bus := eventbus.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	t.Cleanup(f.service.Subscribe(bus))
+	workshopID := f.newActivity()
+	publish := func(event eventbus.Event) {
+		t.Helper()
+		if err := bus.Publish(t.Context(), event); err != nil {
+			t.Fatalf("publish %s: %v", event.EventName(), err)
+		}
+	}
+
+	publish(workshop.WorkshopCreated{
+		CourseID: f.course, ActivityID: workshopID, Title: "Lokakarya Esai",
+		SubmissionMaxScore: 80, AssessmentMaxScore: 20, OccurredAt: at(1),
+	})
+	subItem := f.itemOf(t, SourceWorkshopSubmission, workshopID)
+	assItem := f.itemOf(t, SourceWorkshopAssessment, workshopID)
+	if subItem.ID == assItem.ID {
+		t.Fatal("workshop submission and assessment items must be distinct rows")
+	}
+	if subItem.Title != "Lokakarya Esai (Karya)" || subItem.MaxScore != 80 {
+		t.Fatalf("submission item = %+v", subItem)
+	}
+	if assItem.Title != "Lokakarya Esai (Penilaian)" || assItem.MaxScore != 20 {
+		t.Fatalf("assessment item = %+v", assItem)
+	}
+
+	publish(workshop.SubmissionGraded{
+		CourseID: f.course, ActivityID: workshopID, SubmissionID: uuid.New(), UserID: f.student,
+		Title: "Lokakarya Esai", Score: 72, MaxScore: 80, GradedAt: at(2),
+	})
+	publish(workshop.AssessmentGraded{
+		CourseID: f.course, ActivityID: workshopID, RecordID: uuid.New(), UserID: f.student,
+		Title: "Lokakarya Esai", Score: 18, MaxScore: 20, GradedAt: at(2),
+	})
+	wantScore(t, "workshop submission score", f.rawScore(t, subItem.ID, f.student), 72)
+	wantScore(t, "workshop assessment score", f.rawScore(t, assItem.ID, f.student), 18)
+
+	// Renaming and rescaling updates both items cleanly.
+	publish(workshop.WorkshopUpdated{
+		CourseID: f.course, ActivityID: workshopID, Title: "Lokakarya Final",
+		PreviousSubmissionMaxScore: 80, SubmissionMaxScore: 100,
+		PreviousAssessmentMaxScore: 20, AssessmentMaxScore: 50,
+		OccurredAt: at(3),
+	})
+	subItem = f.itemOf(t, SourceWorkshopSubmission, workshopID)
+	assItem = f.itemOf(t, SourceWorkshopAssessment, workshopID)
+	if subItem.Title != "Lokakarya Final (Karya)" || subItem.MaxScore != 100 {
+		t.Fatalf("updated submission item = %+v", subItem)
+	}
+	if assItem.Title != "Lokakarya Final (Penilaian)" || assItem.MaxScore != 50 {
+		t.Fatalf("updated assessment item = %+v", assItem)
+	}
+
+	// Deleting the workshop activity removes BOTH grade items.
+	publish(activity.ActivityDeleted{Change: activity.Change{ActivityID: workshopID, Kind: workshop.KindWorkshop}})
+	if _, err := f.store.FindSourceItem(t.Context(), SourceWorkshopSubmission, workshopID); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("submission item after delete: err = %v", err)
+	}
+	if _, err := f.store.FindSourceItem(t.Context(), SourceWorkshopAssessment, workshopID); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("assessment item after delete: err = %v", err)
+	}
 }

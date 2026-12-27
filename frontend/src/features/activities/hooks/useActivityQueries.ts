@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '../../../core/auth/index.ts'
 import { courseKeys } from '../../courses/hooks/useCourseQueries.ts'
+import { gradebookKeys } from '../../gradebook/hooks/useGradebookQueries.ts'
 import { createQuiz } from '../../quizzes/api.ts'
 import type { CreateQuizRequest } from '../../quizzes/types.ts'
 import * as api from '../api.ts'
@@ -20,12 +21,21 @@ import { forumKeys } from '../forum/useForumQueries.ts'
 import { createGlossary, updateGlossary } from '../glossary/api.ts'
 import type { CreateGlossaryRequest, UpdateGlossaryRequest } from '../glossary/types.ts'
 import { glossaryKeys } from '../glossary/useGlossaryQueries.ts'
+import { createLesson, updateLesson } from '../lesson/api.ts'
+import type { CreateLessonRequest, UpdateLessonRequest } from '../lesson/types.ts'
+import { lessonKeys } from '../lesson/useLessonQueries.ts'
 import { createStickyNotes, updateStickyNotes } from '../stickynotes/api.ts'
 import type { CreateStickyNotesRequest, UpdateStickyNotesRequest } from '../stickynotes/types.ts'
 import { stickyNotesKeys } from '../stickynotes/useStickyNotesQueries.ts'
 import { createWiki, updateWiki } from '../wiki/api.ts'
 import type { CreateWikiRequest, UpdateWikiRequest } from '../wiki/types.ts'
 import { wikiKeys } from '../wiki/useWikiQueries.ts'
+import { createWorkshop, updateWorkshop } from '../workshop/api.ts'
+import type { CreateWorkshopRequest, UpdateWorkshopRequest } from '../workshop/types.ts'
+import { workshopKeys } from '../workshop/useWorkshopQueries.ts'
+import { createDatabase, updateDatabase } from '../database/api.ts'
+import type { CreateDatabaseRequest, UpdateDatabaseRequest } from '../database/types.ts'
+import { databaseKeys } from '../database/useDatabaseQueries.ts'
 import type {
   Activity,
   ActivityList,
@@ -154,6 +164,9 @@ export type NewActivityInput =
   | { readonly type: 'glossary'; readonly body: CreateGlossaryRequest }
   | { readonly type: 'sticky_notes'; readonly body: CreateStickyNotesRequest }
   | { readonly type: 'wiki'; readonly body: CreateWikiRequest }
+  | { readonly type: 'lesson'; readonly body: CreateLessonRequest }
+  | { readonly type: 'workshop'; readonly body: CreateWorkshopRequest }
+  | { readonly type: 'database'; readonly body: CreateDatabaseRequest }
 
 export type ActivityChange =
   | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
@@ -165,6 +178,9 @@ export type ActivityChange =
   | { readonly type: 'glossary'; readonly id: string; readonly body: UpdateGlossaryRequest }
   | { readonly type: 'sticky_notes'; readonly id: string; readonly body: UpdateStickyNotesRequest }
   | { readonly type: 'wiki'; readonly id: string; readonly body: UpdateWikiRequest }
+  | { readonly type: 'lesson'; readonly id: string; readonly body: UpdateLessonRequest }
+  | { readonly type: 'workshop'; readonly id: string; readonly body: UpdateWorkshopRequest }
+  | { readonly type: 'database'; readonly id: string; readonly body: UpdateDatabaseRequest }
 
 export function useActivityMutations(courseId: string) {
   const client = useQueryClient()
@@ -201,11 +217,21 @@ export function useActivityMutations(courseId: string) {
             return (await createStickyNotes(courseId, sectionId, input.body)).activity.id
           case 'wiki':
             return (await createWiki(courseId, sectionId, input.body)).activity.id
+          case 'lesson':
+            return (await createLesson(courseId, sectionId, input.body)).activity.id
+          case 'workshop':
+            return (await createWorkshop(courseId, sectionId, input.body)).activity.id
+          case 'database':
+            return (await createDatabase(courseId, sectionId, input.body)).activity.id
           case 'json':
             return (await api.createActivity(courseId, sectionId, input.body)).id
         }
       },
-      onSuccess: refreshList,
+      onSuccess: () =>
+        Promise.all([
+          refreshList(),
+          client.invalidateQueries({ queryKey: gradebookKeys.course(courseId) }),
+        ]),
     }),
     update: useMutation({
       mutationFn: async (change: ActivityChange): Promise<void> => {
@@ -225,6 +251,12 @@ export function useActivityMutations(courseId: string) {
           await updateStickyNotes(change.id, change.body)
         } else if (change.type === 'wiki') {
           await updateWiki(change.id, change.body)
+        } else if (change.type === 'lesson') {
+          await updateLesson(change.id, change.body)
+        } else if (change.type === 'workshop') {
+          await updateWorkshop(change.id, change.body)
+        } else if (change.type === 'database') {
+          await updateDatabase(change.id, change.body)
         } else {
           await api.updateActivity(change.id, change.body)
         }
@@ -232,6 +264,7 @@ export function useActivityMutations(courseId: string) {
       onSuccess: (_, change) =>
         Promise.all([
           refreshList(),
+          client.invalidateQueries({ queryKey: gradebookKeys.course(courseId) }),
           client.invalidateQueries({ queryKey: activityKeys.detail(change.id) }),
           client.invalidateQueries({ queryKey: activityKeys.assignment(change.id) }),
           client.invalidateQueries({ queryKey: forumKeys.detail(change.id) }),
@@ -242,10 +275,20 @@ export function useActivityMutations(courseId: string) {
           client.invalidateQueries({ queryKey: glossaryKeys.activity(change.id) }),
           client.invalidateQueries({ queryKey: stickyNotesKeys.activity(change.id) }),
           client.invalidateQueries({ queryKey: wikiKeys.activity(change.id) }),
+          client.invalidateQueries({ queryKey: lessonKeys.activity(change.id) }),
+          client.invalidateQueries({ queryKey: workshopKeys.activity(change.id) }),
+          client.invalidateQueries({ queryKey: databaseKeys.activity(change.id) }),
         ]),
     }),
     // The deleted activity's own queries are left alone: they would answer 404.
-    remove: useMutation({ mutationFn: api.deleteActivity, onSuccess: refreshList }),
+    remove: useMutation({
+      mutationFn: api.deleteActivity,
+      onSuccess: () =>
+        Promise.all([
+          refreshList(),
+          client.invalidateQueries({ queryKey: gradebookKeys.course(courseId) }),
+        ]),
+    }),
     reorder: useMutation({
       mutationFn: ({ sectionId, ordered }: { sectionId: string; ordered: readonly Activity[] }) =>
         api.reorderActivities(courseId, sectionId, {

@@ -61,6 +61,12 @@ export function activityKindLabel(
         return 'Sticky Notes'
       case 'wiki':
         return 'Wiki'
+      case 'lesson':
+        return 'Lesson'
+      case 'workshop':
+        return 'Workshop'
+      case 'database':
+        return 'Database'
     }
   }
   switch (activity.kind) {
@@ -92,6 +98,12 @@ export function activityKindLabel(
       return 'Papan catatan'
     case 'wiki':
       return 'Wiki'
+    case 'lesson':
+      return 'Pelajaran'
+    case 'workshop':
+      return 'Lokakarya'
+    case 'database':
+      return 'Basis data'
   }
 }
 
@@ -219,6 +231,55 @@ export function editWikiPageRoute(
   pageId: string,
 ): string {
   return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/wiki/pages/${encodeURIComponent(pageId)}/edit`
+}
+
+export function newLessonPageRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/lesson/pages/new`
+}
+
+export function editLessonPageRoute(
+  courseId: string,
+  activityId: string,
+  pageId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/lesson/pages/${encodeURIComponent(pageId)}/edit`
+}
+
+/** An attempt of the viewer: the page they are on, or its result. */
+export function lessonAttemptRoute(
+  lesson: Pick<Activity, 'course_id' | 'id'>,
+  attemptId: string,
+  review = false,
+): string {
+  return `${activityRoute(lesson)}/lesson/attempts/${encodeURIComponent(attemptId)}${review ? '?review=1' : ''}`
+}
+
+export function workshopSubmissionRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/workshop/submission`
+}
+
+export function workshopAssessmentRoute(
+  courseId: string,
+  activityId: string,
+  assessmentId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/workshop/assessments/${encodeURIComponent(assessmentId)}`
+}
+
+export function newDatabaseEntryRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/database/entries/new`
+}
+
+export function databaseEntryRoute(courseId: string, activityId: string, entryId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/database/entries/${encodeURIComponent(entryId)}`
+}
+
+export function editDatabaseEntryRoute(
+  courseId: string,
+  activityId: string,
+  entryId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/database/entries/${encodeURIComponent(entryId)}/edit`
 }
 
 const NUMBER_FORMATTERS = new Map<string, Intl.NumberFormat>()
