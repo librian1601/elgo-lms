@@ -68,11 +68,11 @@ func (m *memoryStore) MarkRunning(_ context.Context, id uuid.UUID) (Job, error) 
 	return job, nil
 }
 
-func (m *memoryStore) MarkCompleted(_ context.Context, id uuid.UUID, result json.RawMessage) (Job, error) {
+func (m *memoryStore) MarkCompleted(_ context.Context, id uuid.UUID, attempt int32, result json.RawMessage) (Job, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	job, ok := m.jobs[id]
-	if !ok {
+	if !ok || job.Status != StatusRunning || job.Attempts != attempt {
 		return Job{}, apperr.ErrNotFound
 	}
 	now := time.Now().UTC()
@@ -85,11 +85,11 @@ func (m *memoryStore) MarkCompleted(_ context.Context, id uuid.UUID, result json
 	return job, nil
 }
 
-func (m *memoryStore) MarkRetry(_ context.Context, id uuid.UUID, errMsg string) (Job, error) {
+func (m *memoryStore) MarkRetry(_ context.Context, id uuid.UUID, attempt int32, errMsg string) (Job, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	job, ok := m.jobs[id]
-	if !ok {
+	if !ok || job.Status != StatusRunning || job.Attempts != attempt {
 		return Job{}, apperr.ErrNotFound
 	}
 	now := time.Now().UTC()
@@ -100,11 +100,14 @@ func (m *memoryStore) MarkRetry(_ context.Context, id uuid.UUID, errMsg string) 
 	return job, nil
 }
 
-func (m *memoryStore) MarkFailed(_ context.Context, id uuid.UUID, errMsg string) (Job, error) {
+func (m *memoryStore) MarkFailed(_ context.Context, id uuid.UUID, attempt int32, errMsg string) (Job, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	job, ok := m.jobs[id]
-	if !ok {
+	if !ok || job.Attempts != attempt {
+		return Job{}, apperr.ErrNotFound
+	}
+	if (attempt == 0 && job.Status != StatusQueued) || (attempt > 0 && job.Status != StatusRunning) {
 		return Job{}, apperr.ErrNotFound
 	}
 	now := time.Now().UTC()
@@ -164,9 +167,9 @@ func testRedisClient(t *testing.T) *redis.Client {
 	return client
 }
 
-func waitJobStatus(t *testing.T, store Store, jobID uuid.UUID, want string, timeout time.Duration) Job {
+func waitJobStatus(t *testing.T, store Store, jobID uuid.UUID, want string) Job {
 	t.Helper()
-	deadline := time.Now().Add(timeout)
+	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		job, err := store.GetJob(t.Context(), jobID)
 		if err == nil && job.Status == want {
@@ -233,7 +236,7 @@ func TestWorkerRetryBackoffAndDLQ(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Enqueue flaky: %v", err)
 	}
-	doneFlaky := waitJobStatus(t, store, flakyJob.ID, StatusCompleted, 5*time.Second)
+	doneFlaky := waitJobStatus(t, store, flakyJob.ID, StatusCompleted)
 	if doneFlaky.Attempts != 3 {
 		t.Fatalf("flaky attempts = %d, want 3", doneFlaky.Attempts)
 	}
@@ -242,7 +245,7 @@ func TestWorkerRetryBackoffAndDLQ(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Enqueue dead: %v", err)
 	}
-	doneDead := waitJobStatus(t, store, deadJob.ID, StatusFailed, 5*time.Second)
+	doneDead := waitJobStatus(t, store, deadJob.ID, StatusFailed)
 	if doneDead.Attempts != 2 || doneDead.ErrorMessage == nil {
 		t.Fatalf("dead job = %+v, want failed after 2 attempts", doneDead)
 	}
@@ -410,7 +413,7 @@ func TestWorkerCrashRedeliveryViaXAutoClaim(t *testing.T) {
 		}
 	})
 
-	done := waitJobStatus(t, store, job.ID, StatusCompleted, 5*time.Second)
+	done := waitJobStatus(t, store, job.ID, StatusCompleted)
 	if !reclaimed.Load() || done.Status != StatusCompleted {
 		t.Fatalf("reclaimed=%v job=%+v, want recovered & completed", reclaimed.Load(), done)
 	}
@@ -550,5 +553,585 @@ func TestOrphanCleanerRespectsReferencesGracePeriodAndReporterErrors(t *testing.
 	}
 	if _, ok := store.objects["course-media/recent.png"]; !ok {
 		t.Fatal("recent object within grace period was deleted")
+	}
+}
+
+func TestWorkerLeaseRenewalPreventsDuplicateExecution(t *testing.T) {
+	t.Parallel()
+	client := testRedisClient(t)
+	store := newMemoryStore()
+
+	suffix := uuid.NewString()
+	streamKey := "elgo:unit:lease-renew:" + suffix
+	dlqKey := "elgo:unit:lease-renew:dlq:" + suffix
+	groupName := "g-" + suffix
+	t.Cleanup(func() {
+		if err := client.Del(context.Background(), streamKey, dlqKey).Err(); err != nil {
+			t.Errorf("cleanup lease-renew streams: %v", err)
+		}
+	})
+
+	// Run two competing worker engines in the same consumer group with a short
+	// 240ms lease and aggressive 50ms reclaim polling while executing an 800ms
+	// job. Automatic heartbeat renewal must keep the lease and PEL idle timer
+	// fresh so the job executes strictly once.
+	const leaseTTL = 240 * time.Millisecond
+	const jobDuration = 800 * time.Millisecond
+
+	var executions atomic.Int32
+	handler := func(ctx context.Context, _ Job) (json.RawMessage, error) {
+		n := executions.Add(1)
+		timer := time.NewTimer(jobDuration)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return nil, context.Cause(ctx)
+		case <-timer.C:
+		}
+		return json.RawMessage(fmt.Sprintf(`{"execution":%d}`, n)), nil
+	}
+
+	makeEngine := func(consumer string) *Engine {
+		eng := New(store, client, slog.New(slog.DiscardHandler), Options{
+			StreamKey:     streamKey,
+			DLQStreamKey:  dlqKey,
+			GroupName:     groupName,
+			ConsumerName:  consumer,
+			Concurrency:   2,
+			BaseBackoff:   10 * time.Millisecond,
+			ReadBlock:     30 * time.Millisecond,
+			ClaimIdle:     leaseTTL,
+			ClaimInterval: 50 * time.Millisecond,
+			Enabled:       true,
+		})
+		eng.Register("long.job", handler)
+		return eng
+	}
+
+	workerA := makeEngine("worker-a")
+	workerB := makeEngine("worker-b")
+	for _, eng := range []*Engine{workerA, workerB} {
+		if err := eng.Start(t.Context()); err != nil {
+			t.Fatalf("Start: %v", err)
+		}
+		t.Cleanup(func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if stopErr := eng.Stop(ctx); stopErr != nil {
+				t.Errorf("Stop: %v", stopErr)
+			}
+		})
+	}
+
+	job, err := workerA.Enqueue(t.Context(), EnqueueOptions{JobType: "long.job", MaxAttempts: 1})
+	if err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+
+	done := waitJobStatus(t, store, job.ID, StatusCompleted)
+	// Wait briefly past one more reclaim tick to ensure no delayed duplicate fires.
+	time.Sleep(150 * time.Millisecond)
+
+	if got := executions.Load(); got != 1 {
+		t.Fatalf("long job executed %d times, want 1 (lease renewal failed to prevent reclaim)", got)
+	}
+	if done.Attempts != 1 {
+		t.Fatalf("job attempts = %d, want 1", done.Attempts)
+	}
+	if string(done.Result) != `{"execution":1}` {
+		t.Fatalf("job result = %s, want {\"execution\":1}", string(done.Result))
+	}
+
+	pending, err := client.XPending(t.Context(), streamKey, groupName).Result()
+	if err != nil {
+		t.Fatalf("XPending: %v", err)
+	}
+	if pending.Count != 0 {
+		t.Fatalf("pending PEL count = %d, want 0 after fenced ack", pending.Count)
+	}
+	exists, err := client.Exists(t.Context(), workerA.leaseKey(job.ID)).Result()
+	if err != nil {
+		t.Fatalf("Exists lease key: %v", err)
+	}
+	if exists != 0 {
+		t.Fatalf("lease key still exists after completion")
+	}
+}
+
+func TestWorkerCrashWithoutRenewalReclaimsAfterLeaseExpiry(t *testing.T) {
+	t.Parallel()
+	client := testRedisClient(t)
+	store := newMemoryStore()
+
+	suffix := uuid.NewString()
+	streamKey := "elgo:unit:lease-crash:" + suffix
+	dlqKey := "elgo:unit:lease-crash:dlq:" + suffix
+	groupName := "g-" + suffix
+	t.Cleanup(func() {
+		if err := client.Del(context.Background(), streamKey, dlqKey).Err(); err != nil {
+			t.Errorf("cleanup lease-crash streams: %v", err)
+		}
+	})
+
+	const leaseTTL = 220 * time.Millisecond
+
+	crashed := New(store, client, slog.New(slog.DiscardHandler), Options{
+		StreamKey:    streamKey,
+		DLQStreamKey: dlqKey,
+		GroupName:    groupName,
+		ConsumerName: "crashed-worker",
+		ClaimIdle:    leaseTTL,
+		Enabled:      false,
+	})
+	if err := crashed.ensureGroup(t.Context()); err != nil {
+		t.Fatalf("ensureGroup: %v", err)
+	}
+	job, err := crashed.Enqueue(t.Context(), EnqueueOptions{JobType: "crash.reclaim", MaxAttempts: 2})
+	if err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+
+	// Simulate crashed-worker claiming the message, acquiring its Redis lease,
+	// marking the job running (attempt 1), and then crashing before renewing or
+	// acknowledging.
+	streams, err := client.XReadGroup(t.Context(), &goredis.XReadGroupArgs{
+		Group:    groupName,
+		Consumer: "crashed-worker",
+		Streams:  []string{streamKey, ">"},
+		Count:    1,
+		Block:    time.Second,
+	}).Result()
+	if err != nil || len(streams) == 0 || len(streams[0].Messages) != 1 {
+		t.Fatalf("simulate crashed XReadGroup = (%d, %v), want 1 message", len(streams), err)
+	}
+	msgID := streams[0].Messages[0].ID
+	if _, acquired, leaseErr := crashed.acquireJobLease(t.Context(), job.ID, msgID); leaseErr != nil || !acquired {
+		t.Fatalf("acquireJobLease = (%v, %v), want true", acquired, leaseErr)
+	}
+	if _, runErr := store.MarkRunning(t.Context(), job.ID); runErr != nil {
+		t.Fatalf("MarkRunning crashed attempt: %v", runErr)
+	}
+	crashedAt := time.Now()
+
+	var recoveredAt time.Time
+	var mu sync.Mutex
+	var executions atomic.Int32
+
+	replacement := New(store, client, slog.New(slog.DiscardHandler), Options{
+		StreamKey:     streamKey,
+		DLQStreamKey:  dlqKey,
+		GroupName:     groupName,
+		ConsumerName:  "replacement-worker",
+		Concurrency:   1,
+		BaseBackoff:   10 * time.Millisecond,
+		ReadBlock:     30 * time.Millisecond,
+		ClaimIdle:     leaseTTL,
+		ClaimInterval: 40 * time.Millisecond,
+		Enabled:       true,
+	})
+	replacement.Register("crash.reclaim", func(_ context.Context, got Job) (json.RawMessage, error) {
+		mu.Lock()
+		recoveredAt = time.Now()
+		mu.Unlock()
+		executions.Add(1)
+		return json.RawMessage(fmt.Sprintf(`{"recovered_attempt":%d}`, got.Attempts)), nil
+	})
+	if err = replacement.Start(t.Context()); err != nil {
+		t.Fatalf("replacement.Start: %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if stopErr := replacement.Stop(ctx); stopErr != nil {
+			t.Errorf("replacement.Stop: %v", stopErr)
+		}
+	})
+
+	done := waitJobStatus(t, store, job.ID, StatusCompleted)
+	if got := executions.Load(); got != 1 {
+		t.Fatalf("replacement executions = %d, want 1", got)
+	}
+	if done.Attempts != 2 {
+		t.Fatalf("final attempts = %d, want 2 (1 crashed + 1 recovered)", done.Attempts)
+	}
+	mu.Lock()
+	elapsed := recoveredAt.Sub(crashedAt)
+	mu.Unlock()
+	if elapsed < leaseTTL-25*time.Millisecond {
+		t.Fatalf("replacement ran after %v, before leaseTTL (%v) expired", elapsed, leaseTTL)
+	}
+	pending, err := client.XPending(t.Context(), streamKey, groupName).Result()
+	if err != nil {
+		t.Fatalf("XPending: %v", err)
+	}
+	if pending.Count != 0 {
+		t.Fatalf("pending PEL count = %d, want 0", pending.Count)
+	}
+}
+
+func TestWorkerLostLeaseCancelsContextAndFencesStaleWorker(t *testing.T) {
+	t.Parallel()
+	client := testRedisClient(t)
+	store := newMemoryStore()
+
+	suffix := uuid.NewString()
+	streamKey := "elgo:unit:lease-fence:" + suffix
+	dlqKey := "elgo:unit:lease-fence:dlq:" + suffix
+	groupName := "g-" + suffix
+	t.Cleanup(func() {
+		if err := client.Del(context.Background(), streamKey, dlqKey).Err(); err != nil {
+			t.Errorf("cleanup lease-fence streams: %v", err)
+		}
+	})
+
+	eng := New(store, client, slog.New(slog.DiscardHandler), Options{
+		StreamKey:          streamKey,
+		DLQStreamKey:       dlqKey,
+		GroupName:          groupName,
+		ConsumerName:       "stale-worker",
+		Concurrency:        1,
+		BaseBackoff:        10 * time.Millisecond,
+		ReadBlock:          30 * time.Millisecond,
+		ClaimIdle:          300 * time.Millisecond,
+		ClaimInterval:      5 * time.Second,
+		LeaseRenewInterval: 50 * time.Millisecond,
+		Enabled:            true,
+	})
+
+	started := make(chan uuid.UUID, 1)
+	causeCh := make(chan error, 1)
+	handlerDone := make(chan struct{})
+
+	// Handler intentionally ignores ctx.Done() after observing cancellation and
+	// tries to return a stale success result, proving both cancellation AND
+	// post-handler fencing protect the replacement worker's ownership.
+	eng.Register("fenced.job", func(ctx context.Context, job Job) (json.RawMessage, error) {
+		defer close(handlerDone)
+		started <- job.ID
+		select {
+		case <-ctx.Done():
+			causeCh <- context.Cause(ctx)
+		case <-time.After(3 * time.Second):
+			causeCh <- errors.New("timed out waiting for lease-loss cancellation")
+		}
+		return json.RawMessage(`{"stale":true}`), nil
+	})
+
+	if err := eng.Start(t.Context()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if stopErr := eng.Stop(ctx); stopErr != nil {
+			t.Errorf("Stop: %v", stopErr)
+		}
+	})
+
+	job, err := eng.Enqueue(t.Context(), EnqueueOptions{JobType: "fenced.job", MaxAttempts: 1})
+	if err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("handler never started")
+	}
+
+	// Simulate a replacement worker taking ownership of both the Redis lease
+	// key and the DB attempt counter (as happens after a pause > ClaimIdle).
+	const replacementToken = "replacement-worker-token"
+	leaseKey := eng.leaseKey(job.ID)
+	t.Cleanup(func() {
+		if delErr := client.Del(context.Background(), leaseKey).Err(); delErr != nil {
+			t.Errorf("cleanup lease key: %v", delErr)
+		}
+	})
+	if err = client.Set(t.Context(), leaseKey, replacementToken, 10*time.Second).Err(); err != nil {
+		t.Fatalf("overwrite lease key: %v", err)
+	}
+	if _, err = store.MarkRunning(t.Context(), job.ID); err != nil {
+		t.Fatalf("simulate replacement MarkRunning: %v", err)
+	}
+
+	select {
+	case cause := <-causeCh:
+		if !errors.Is(cause, ErrLeaseLost) {
+			t.Fatalf("context cause = %v, want ErrLeaseLost", cause)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("handler context was not cancelled after lease loss")
+	}
+
+	// Stop the stale engine so its goroutine fully exits before assertions.
+	stopCtx, stopCancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer stopCancel()
+	if err = eng.Stop(stopCtx); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	<-handlerDone
+
+	// Replacement worker's lease key must remain intact.
+	gotToken, err := client.Get(t.Context(), leaseKey).Result()
+	if err != nil || gotToken != replacementToken {
+		t.Fatalf("lease key = (%q, %v), want %q preserved", gotToken, err, replacementToken)
+	}
+	// Stream message must STILL be pending (stale worker must NOT have XACKed it).
+	pending, err := client.XPending(t.Context(), streamKey, groupName).Result()
+	if err != nil {
+		t.Fatalf("XPending: %v", err)
+	}
+	if pending.Count != 1 {
+		t.Fatalf("pending PEL count = %d, want 1 (stale worker acked replacement's message!)", pending.Count)
+	}
+	// Job row in Store must still be running on attempt 2 (not overwritten by stale result).
+	gotJob, err := store.GetJob(t.Context(), job.ID)
+	if err != nil {
+		t.Fatalf("GetJob: %v", err)
+	}
+	if gotJob.Status != StatusRunning || gotJob.Attempts != 2 || len(gotJob.Result) != 0 {
+		t.Fatalf("job state corrupted by stale worker: %+v", gotJob)
+	}
+	dlqLen, err := client.XLen(t.Context(), dlqKey).Result()
+	if err != nil {
+		t.Fatalf("XLen DLQ: %v", err)
+	}
+	if dlqLen != 0 {
+		t.Fatalf("DLQ length = %d, want 0", dlqLen)
+	}
+}
+
+func TestJobLeaseLuaFencingScriptsRejectStaleToken(t *testing.T) {
+	t.Parallel()
+	client := testRedisClient(t)
+	store := newMemoryStore()
+
+	suffix := uuid.NewString()
+	streamKey := "elgo:unit:lua-fence:" + suffix
+	dlqKey := "elgo:unit:lua-fence:dlq:" + suffix
+	groupName := "g-" + suffix
+	t.Cleanup(func() {
+		if err := client.Del(context.Background(), streamKey, dlqKey).Err(); err != nil {
+			t.Errorf("cleanup lua-fence streams: %v", err)
+		}
+	})
+
+	eng := New(store, client, slog.New(slog.DiscardHandler), Options{
+		StreamKey:    streamKey,
+		DLQStreamKey: dlqKey,
+		GroupName:    groupName,
+		ConsumerName: "worker-1",
+		ClaimIdle:    2 * time.Second,
+		Enabled:      false,
+	})
+	if err := eng.ensureGroup(t.Context()); err != nil {
+		t.Fatalf("ensureGroup: %v", err)
+	}
+	job, err := eng.Enqueue(t.Context(), EnqueueOptions{JobType: "lua.job", MaxAttempts: 2})
+	if err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+	streams, err := client.XReadGroup(t.Context(), &goredis.XReadGroupArgs{
+		Group:    groupName,
+		Consumer: "worker-1",
+		Streams:  []string{streamKey, ">"},
+		Count:    1,
+		Block:    time.Second,
+	}).Result()
+	if err != nil || len(streams) == 0 || len(streams[0].Messages) != 1 {
+		t.Fatalf("XReadGroup: %v", err)
+	}
+	msgID := streams[0].Messages[0].ID
+
+	lease1, ok, err := eng.acquireJobLease(t.Context(), job.ID, msgID)
+	if err != nil || !ok {
+		t.Fatalf("acquireJobLease = (%v, %v), want true", ok, err)
+	}
+	// Second concurrent acquire while lease1 is held must return false.
+	if _, ok2, err2 := eng.acquireJobLease(t.Context(), job.ID, msgID); err2 != nil || ok2 {
+		t.Fatalf("duplicate acquireJobLease = (%v, %v), want false", ok2, err2)
+	}
+
+	// Simulate lease takeover by worker-2.
+	const owner2 = "worker-2-token"
+	t.Cleanup(func() {
+		if delErr := client.Del(context.Background(), lease1.key).Err(); delErr != nil {
+			t.Errorf("cleanup lease key: %v", delErr)
+		}
+	})
+	if err = client.Set(t.Context(), lease1.key, owner2, 5*time.Second).Err(); err != nil {
+		t.Fatalf("set owner2 token: %v", err)
+	}
+
+	if renewed, renewErr := lease1.Renew(t.Context()); renewErr != nil || renewed {
+		t.Fatalf("stale Renew = (%v, %v), want (false, nil)", renewed, renewErr)
+	}
+	if acked, ackErr := lease1.Ack(t.Context()); ackErr != nil || acked {
+		t.Fatalf("stale Ack = (%v, %v), want (false, nil)", acked, ackErr)
+	}
+	if reqd, reqErr := lease1.RequeueAndAck(t.Context()); reqErr != nil || reqd {
+		t.Fatalf("stale RequeueAndAck = (%v, %v), want (false, nil)", reqd, reqErr)
+	}
+	if failed, failErr := lease1.FailToDLQ(t.Context(), "lua.job", "boom"); failErr != nil || failed {
+		t.Fatalf("stale FailToDLQ = (%v, %v), want (false, nil)", failed, failErr)
+	}
+	if released, relErr := lease1.Release(t.Context()); relErr != nil || released {
+		t.Fatalf("stale Release = (%v, %v), want (false, nil)", released, relErr)
+	}
+
+	// Verify zero side effects on owner2's lease, PEL, stream, or DLQ.
+	if tok, getErr := client.Get(t.Context(), lease1.key).Result(); getErr != nil || tok != owner2 {
+		t.Fatalf("lease token = (%q, %v), want %q", tok, getErr, owner2)
+	}
+	if pending, pErr := client.XPending(t.Context(), streamKey, groupName).Result(); pErr != nil || pending.Count != 1 {
+		t.Fatalf("pending = (%+v, %v), want count 1", pending, pErr)
+	}
+	if sLen, sErr := client.XLen(t.Context(), streamKey).Result(); sErr != nil || sLen != 1 {
+		t.Fatalf("stream len = (%d, %v), want 1 (stale worker must not requeue)", sLen, sErr)
+	}
+	if dLen, dErr := client.XLen(t.Context(), dlqKey).Result(); dErr != nil || dLen != 0 {
+		t.Fatalf("dlq len = (%d, %v), want 0 (stale worker must not DLQ)", dLen, dErr)
+	}
+}
+
+func TestWorkerLeaseDeadlineCancelsWhenRedisUnreachable(t *testing.T) {
+	t.Parallel()
+	// Point a dedicated client at an unused local port so renewal hits a
+	// transport error rather than a key-mismatch response.
+	deadClient := redis.New(redis.Options{Addr: "127.0.0.1:1"})
+	t.Cleanup(func() {
+		if err := deadClient.Close(); err != nil {
+			t.Errorf("close dead redis client: %v", err)
+		}
+	})
+
+	eng := New(newMemoryStore(), deadClient, slog.New(slog.DiscardHandler), Options{
+		StreamKey:          "elgo:unit:unreachable",
+		GroupName:          "g-unreachable",
+		ClaimIdle:          180 * time.Millisecond,
+		LeaseRenewInterval: 50 * time.Millisecond,
+	})
+	lease := &jobLease{
+		engine:     eng,
+		key:        eng.leaseKey(uuid.New()),
+		token:      "tok",
+		msgID:      "1-0",
+		jobID:      uuid.New(),
+		ttl:        180 * time.Millisecond,
+		interval:   50 * time.Millisecond,
+		acquiredAt: time.Now(),
+	}
+
+	jobCtx, stop := lease.startHeartbeat(t.Context())
+	defer stop()
+
+	select {
+	case <-jobCtx.Done():
+		if !errors.Is(context.Cause(jobCtx), ErrLeaseLost) {
+			t.Fatalf("cause = %v, want ErrLeaseLost", context.Cause(jobCtx))
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("jobCtx was not cancelled after lease TTL expired while Redis was unreachable")
+	}
+	if !lease.Lost() {
+		t.Fatal("lease.Lost() = false, want true")
+	}
+}
+
+func TestWorkerLostLeaseFencesStaleFailureAndRetry(t *testing.T) {
+	t.Parallel()
+	client := testRedisClient(t)
+	store := newMemoryStore()
+
+	suffix := uuid.NewString()
+	streamKey := "elgo:unit:lease-fence-fail:" + suffix
+	dlqKey := "elgo:unit:lease-fence-fail:dlq:" + suffix
+	groupName := "g-" + suffix
+	t.Cleanup(func() {
+		if err := client.Del(context.Background(), streamKey, dlqKey).Err(); err != nil {
+			t.Errorf("cleanup lease-fence-fail streams: %v", err)
+		}
+	})
+
+	eng := New(store, client, slog.New(slog.DiscardHandler), Options{
+		StreamKey:          streamKey,
+		DLQStreamKey:       dlqKey,
+		GroupName:          groupName,
+		ConsumerName:       "stale-fail-worker",
+		Concurrency:        1,
+		BaseBackoff:        10 * time.Millisecond,
+		ReadBlock:          30 * time.Millisecond,
+		ClaimIdle:          300 * time.Millisecond,
+		ClaimInterval:      5 * time.Second,
+		LeaseRenewInterval: 50 * time.Millisecond,
+		Enabled:            true,
+	})
+
+	started := make(chan uuid.UUID, 1)
+	eng.Register("fenced.fail", func(ctx context.Context, job Job) (json.RawMessage, error) {
+		started <- job.ID
+		<-ctx.Done()
+		return nil, errors.New("stale failure after losing lease")
+	})
+
+	if err := eng.Start(t.Context()); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if stopErr := eng.Stop(ctx); stopErr != nil {
+			t.Errorf("Stop: %v", stopErr)
+		}
+	})
+
+	job, err := eng.Enqueue(t.Context(), EnqueueOptions{JobType: "fenced.fail", MaxAttempts: 1})
+	if err != nil {
+		t.Fatalf("Enqueue: %v", err)
+	}
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("handler never started")
+	}
+
+	const replacementToken = "replacement-fail-token"
+	leaseKey := eng.leaseKey(job.ID)
+	t.Cleanup(func() {
+		if delErr := client.Del(context.Background(), leaseKey).Err(); delErr != nil {
+			t.Errorf("cleanup lease key: %v", delErr)
+		}
+	})
+	if err = client.Set(t.Context(), leaseKey, replacementToken, 10*time.Second).Err(); err != nil {
+		t.Fatalf("overwrite lease key: %v", err)
+	}
+	if _, err = store.MarkRunning(t.Context(), job.ID); err != nil {
+		t.Fatalf("simulate replacement MarkRunning: %v", err)
+	}
+
+	stopCtx, stopCancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer stopCancel()
+	if err = eng.Stop(stopCtx); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+
+	// Replacement's lease, PEL entry, and DB running state must be untouched;
+	// stale worker must NOT mark failed or publish to DLQ.
+	if tok, getErr := client.Get(t.Context(), leaseKey).Result(); getErr != nil || tok != replacementToken {
+		t.Fatalf("lease key = (%q, %v), want %q", tok, getErr, replacementToken)
+	}
+	if pending, pErr := client.XPending(t.Context(), streamKey, groupName).Result(); pErr != nil || pending.Count != 1 {
+		t.Fatalf("pending = (%+v, %v), want count 1", pending, pErr)
+	}
+	gotJob, err := store.GetJob(t.Context(), job.ID)
+	if err != nil {
+		t.Fatalf("GetJob: %v", err)
+	}
+	if gotJob.Status != StatusRunning || gotJob.Attempts != 2 || gotJob.ErrorMessage != nil {
+		t.Fatalf("job state corrupted by stale failing worker: %+v", gotJob)
+	}
+	if dlqLen, dErr := client.XLen(t.Context(), dlqKey).Result(); dErr != nil || dlqLen != 0 {
+		t.Fatalf("dlq len = (%d, %v), want 0", dlqLen, dErr)
 	}
 }

@@ -205,17 +205,20 @@ SET status = 'completed',
     finished_at = NOW(),
     updated_at = NOW()
 WHERE id = $2
+  AND status = 'running'
+  AND attempts = $3
 RETURNING id, job_type, status, payload, result, error_message, attempts, max_attempts,
           created_by, started_at, finished_at, metadata, created_at, updated_at
 `
 
 type MarkBackgroundJobCompletedParams struct {
-	Result []byte    `json:"result"`
-	ID     uuid.UUID `json:"id"`
+	Result   []byte    `json:"result"`
+	ID       uuid.UUID `json:"id"`
+	Attempts int32     `json:"attempts"`
 }
 
 func (q *Queries) MarkBackgroundJobCompleted(ctx context.Context, arg MarkBackgroundJobCompletedParams) (BackgroundJob, error) {
-	row := q.db.QueryRow(ctx, markBackgroundJobCompleted, arg.Result, arg.ID)
+	row := q.db.QueryRow(ctx, markBackgroundJobCompleted, arg.Result, arg.ID, arg.Attempts)
 	var i BackgroundJob
 	err := row.Scan(
 		&i.ID,
@@ -243,6 +246,11 @@ SET status = 'failed',
     finished_at = NOW(),
     updated_at = NOW()
 WHERE id = $2
+  AND attempts = $3
+  AND (
+      ($3 = 0 AND status = 'queued')
+      OR ($3 > 0 AND status = 'running')
+  )
 RETURNING id, job_type, status, payload, result, error_message, attempts, max_attempts,
           created_by, started_at, finished_at, metadata, created_at, updated_at
 `
@@ -250,10 +258,11 @@ RETURNING id, job_type, status, payload, result, error_message, attempts, max_at
 type MarkBackgroundJobFailedParams struct {
 	ErrorMessage *string   `json:"error_message"`
 	ID           uuid.UUID `json:"id"`
+	Attempts     int32     `json:"attempts"`
 }
 
 func (q *Queries) MarkBackgroundJobFailed(ctx context.Context, arg MarkBackgroundJobFailedParams) (BackgroundJob, error) {
-	row := q.db.QueryRow(ctx, markBackgroundJobFailed, arg.ErrorMessage, arg.ID)
+	row := q.db.QueryRow(ctx, markBackgroundJobFailed, arg.ErrorMessage, arg.ID, arg.Attempts)
 	var i BackgroundJob
 	err := row.Scan(
 		&i.ID,
@@ -280,6 +289,8 @@ SET status = 'queued',
     error_message = $1,
     updated_at = NOW()
 WHERE id = $2
+  AND status = 'running'
+  AND attempts = $3
 RETURNING id, job_type, status, payload, result, error_message, attempts, max_attempts,
           created_by, started_at, finished_at, metadata, created_at, updated_at
 `
@@ -287,10 +298,11 @@ RETURNING id, job_type, status, payload, result, error_message, attempts, max_at
 type MarkBackgroundJobRetryParams struct {
 	ErrorMessage *string   `json:"error_message"`
 	ID           uuid.UUID `json:"id"`
+	Attempts     int32     `json:"attempts"`
 }
 
 func (q *Queries) MarkBackgroundJobRetry(ctx context.Context, arg MarkBackgroundJobRetryParams) (BackgroundJob, error) {
-	row := q.db.QueryRow(ctx, markBackgroundJobRetry, arg.ErrorMessage, arg.ID)
+	row := q.db.QueryRow(ctx, markBackgroundJobRetry, arg.ErrorMessage, arg.ID, arg.Attempts)
 	var i BackgroundJob
 	err := row.Scan(
 		&i.ID,

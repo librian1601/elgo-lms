@@ -6,6 +6,8 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -18,6 +20,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
 
@@ -453,5 +456,93 @@ func TestIntegrationAsyncCohortSyncViaWorker(t *testing.T) {
 	}))
 	if listed.Total < 1 {
 		t.Fatalf("expected at least 1 completed cohort.sync job, got %d", listed.Total)
+	}
+}
+
+func TestIntegrationWorkerRepositoryAttemptFencing(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	repo := worker.NewRepository(it.pool)
+
+	jobID, err := uuid.NewV7()
+	if err != nil {
+		t.Fatalf("uuid: %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+		if _, delErr := it.pool.Exec(ctx, `DELETE FROM background_jobs WHERE id = $1`, jobID); delErr != nil {
+			t.Errorf("cleanup fenced job: %v", delErr)
+		}
+	})
+
+	created, err := repo.CreateJob(t.Context(), worker.Job{
+		ID:          jobID,
+		JobType:     "test.fencing",
+		Status:      worker.StatusQueued,
+		MaxAttempts: 3,
+	})
+	if err != nil {
+		t.Fatalf("CreateJob: %v", err)
+	}
+
+	// Attempt 1 starts running.
+	attempt1, err := repo.MarkRunning(t.Context(), created.ID)
+	if err != nil || attempt1.Attempts != 1 {
+		t.Fatalf("MarkRunning attempt 1 = (%+v, %v)", attempt1, err)
+	}
+	// Replacement worker reclaims and starts Attempt 2.
+	attempt2, err := repo.MarkRunning(t.Context(), created.ID)
+	if err != nil || attempt2.Attempts != 2 {
+		t.Fatalf("MarkRunning attempt 2 = (%+v, %v)", attempt2, err)
+	}
+
+	// Stale Attempt 1 must be fenced out of Completed, Retry, and Failed.
+	if _, err = repo.MarkCompleted(t.Context(), created.ID, attempt1.Attempts, json.RawMessage(`{"stale":true}`)); !errors.Is(err, apperr.ErrNotFound) {
+		t.Fatalf("stale MarkCompleted err = %v, want apperr.ErrNotFound", err)
+	}
+	if _, err = repo.MarkRetry(t.Context(), created.ID, attempt1.Attempts, "stale retry"); !errors.Is(err, apperr.ErrNotFound) {
+		t.Fatalf("stale MarkRetry err = %v, want apperr.ErrNotFound", err)
+	}
+	if _, err = repo.MarkFailed(t.Context(), created.ID, attempt1.Attempts, "stale fail"); !errors.Is(err, apperr.ErrNotFound) {
+		t.Fatalf("stale MarkFailed err = %v, want apperr.ErrNotFound", err)
+	}
+
+	// Current Attempt 2 completes cleanly.
+	done, err := repo.MarkCompleted(t.Context(), created.ID, attempt2.Attempts, json.RawMessage(`{"owner":2}`))
+	if err != nil || done.Status != worker.StatusCompleted {
+		t.Fatalf("MarkCompleted attempt 2 = (%+v, %v)", done, err)
+	}
+	// Once completed, neither attempt can overwrite the final state.
+	if _, err = repo.MarkFailed(t.Context(), created.ID, attempt2.Attempts, "late fail"); !errors.Is(err, apperr.ErrNotFound) {
+		t.Fatalf("post-complete MarkFailed err = %v, want apperr.ErrNotFound", err)
+	}
+
+	// Enqueue push-failure path: attempt 0 can fail a queued job, while attempt 1 cannot.
+	queuedID, err := uuid.NewV7()
+	if err != nil {
+		t.Fatalf("uuid queued: %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+		defer cancel()
+		if _, delErr := it.pool.Exec(ctx, `DELETE FROM background_jobs WHERE id = $1`, queuedID); delErr != nil {
+			t.Errorf("cleanup queued job: %v", delErr)
+		}
+	})
+	if _, err = repo.CreateJob(t.Context(), worker.Job{
+		ID:          queuedID,
+		JobType:     "test.enqueue_fail",
+		Status:      worker.StatusQueued,
+		MaxAttempts: 1,
+	}); err != nil {
+		t.Fatalf("CreateJob queued: %v", err)
+	}
+	if _, err = repo.MarkFailed(t.Context(), queuedID, 1, "wrong attempt"); !errors.Is(err, apperr.ErrNotFound) {
+		t.Fatalf("MarkFailed(queued, attempt=1) err = %v, want apperr.ErrNotFound", err)
+	}
+	failedQueued, err := repo.MarkFailed(t.Context(), queuedID, 0, "redis down")
+	if err != nil || failedQueued.Status != worker.StatusFailed {
+		t.Fatalf("MarkFailed(queued, attempt=0) = (%+v, %v)", failedQueued, err)
 	}
 }

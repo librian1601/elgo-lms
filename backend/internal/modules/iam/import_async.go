@@ -131,6 +131,12 @@ func (s *Service) HandleAsyncUserImportJob(ctx context.Context, job worker.Job) 
 		return nil, errors.New("iam.HandleAsyncUserImportJob: import blob store not configured")
 	}
 	defer func() {
+		// If this worker lost its job lease mid-flight, leave the ephemeral
+		// blob intact (bounded by importBlobTTL) so the replacement worker can
+		// still execute the job.
+		if errors.Is(context.Cause(ctx), worker.ErrLeaseLost) {
+			return
+		}
 		if delErr := s.importBlobs.DeleteBlob(context.WithoutCancel(ctx), payload.BlobKey); delErr != nil {
 			s.logger.Warn("purge ephemeral import blob", "error", delErr)
 		}

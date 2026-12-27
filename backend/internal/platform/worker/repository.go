@@ -20,9 +20,9 @@ type Store interface {
 	CreateJob(ctx context.Context, job Job) (Job, error)
 	GetJob(ctx context.Context, id uuid.UUID) (Job, error)
 	MarkRunning(ctx context.Context, id uuid.UUID) (Job, error)
-	MarkCompleted(ctx context.Context, id uuid.UUID, result json.RawMessage) (Job, error)
-	MarkRetry(ctx context.Context, id uuid.UUID, errMsg string) (Job, error)
-	MarkFailed(ctx context.Context, id uuid.UUID, errMsg string) (Job, error)
+	MarkCompleted(ctx context.Context, id uuid.UUID, attempt int32, result json.RawMessage) (Job, error)
+	MarkRetry(ctx context.Context, id uuid.UUID, attempt int32, errMsg string) (Job, error)
+	MarkFailed(ctx context.Context, id uuid.UUID, attempt int32, errMsg string) (Job, error)
 	ListJobs(ctx context.Context, status, jobType string, limit, offset int32) (JobList, error)
 }
 
@@ -124,14 +124,15 @@ func (r *Repository) MarkRunning(ctx context.Context, id uuid.UUID) (Job, error)
 	return jobFrom(row), nil
 }
 
-func (r *Repository) MarkCompleted(ctx context.Context, id uuid.UUID, result json.RawMessage) (Job, error) {
+func (r *Repository) MarkCompleted(ctx context.Context, id uuid.UUID, attempt int32, result json.RawMessage) (Job, error) {
 	var resBytes []byte
 	if len(result) > 0 {
 		resBytes = result
 	}
 	row, err := r.q.MarkBackgroundJobCompleted(ctx, sqlcdb.MarkBackgroundJobCompletedParams{
-		ID:     id,
-		Result: resBytes,
+		ID:       id,
+		Attempts: attempt,
+		Result:   resBytes,
 	})
 	if err != nil {
 		return Job{}, translateErr("MarkCompleted", err)
@@ -139,9 +140,10 @@ func (r *Repository) MarkCompleted(ctx context.Context, id uuid.UUID, result jso
 	return jobFrom(row), nil
 }
 
-func (r *Repository) MarkRetry(ctx context.Context, id uuid.UUID, errMsg string) (Job, error) {
+func (r *Repository) MarkRetry(ctx context.Context, id uuid.UUID, attempt int32, errMsg string) (Job, error) {
 	row, err := r.q.MarkBackgroundJobRetry(ctx, sqlcdb.MarkBackgroundJobRetryParams{
 		ID:           id,
+		Attempts:     attempt,
 		ErrorMessage: &errMsg,
 	})
 	if err != nil {
@@ -150,9 +152,10 @@ func (r *Repository) MarkRetry(ctx context.Context, id uuid.UUID, errMsg string)
 	return jobFrom(row), nil
 }
 
-func (r *Repository) MarkFailed(ctx context.Context, id uuid.UUID, errMsg string) (Job, error) {
+func (r *Repository) MarkFailed(ctx context.Context, id uuid.UUID, attempt int32, errMsg string) (Job, error) {
 	row, err := r.q.MarkBackgroundJobFailed(ctx, sqlcdb.MarkBackgroundJobFailedParams{
 		ID:           id,
+		Attempts:     attempt,
 		ErrorMessage: &errMsg,
 	})
 	if err != nil {
