@@ -55,6 +55,8 @@ tags:
     description: Branching lessons of content and question pages, their attempts and grades.
   - name: Workshops
     description: Multi-phase peer-assessment workshops with rubric criteria, peer allocation, and dual submission/assessment grades.
+  - name: Databases
+    description: Structured course databases with instructor-defined dynamic fields, search/filter/sort, optional approval, file/image uploads, and CSV export.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -11415,6 +11417,559 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/sections/{sectionId}/databases:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Databases
+      operationId: createDatabase
+      summary: Create a database activity
+      description: Requires `activity:manage` on the course.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDatabaseRequest"
+      responses:
+        "201":
+          description: Created database detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/databases/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Databases
+      operationId: getDatabase
+      summary: Get database settings, dynamic field schema, counts, and caller state
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Database detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Databases
+      operationId: updateDatabase
+      summary: Update database title, visibility, or settings
+      description: Requires `activity:manage`. Omitted fields remain unchanged.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDatabaseRequest"
+      responses:
+        "200":
+          description: Updated database detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/databases/{activityId}/fields:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Databases
+      operationId: createDatabaseField
+      summary: Add a dynamic field to a database schema
+      description: Requires `activity:manage`. Field names are unique per database (case-insensitive).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatabaseFieldInput"
+      responses:
+        "201":
+          description: Created field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseField"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/databases/{activityId}/fields/order:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Databases
+      operationId: reorderDatabaseFields
+      summary: Reorder database fields
+      description: Requires `activity:manage`. Must list every field ID of the database exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderDatabaseFieldsRequest"
+      responses:
+        "200":
+          description: Reordered fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseFieldList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/databases/{activityId}/fields/{fieldId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fieldId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Databases
+      operationId: updateDatabaseField
+      summary: Update a database field definition
+      description: >-
+        Requires `activity:manage`. Changing `field_type` after entry values
+        exist returns `409 database_field_type_locked`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DatabaseFieldInput"
+      responses:
+        "200":
+          description: Updated field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseField"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Databases
+      operationId: deleteDatabaseField
+      summary: Delete a database field and its stored entry values
+      description: Requires `activity:manage`.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/databases/{activityId}/entries:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Databases
+      operationId: listDatabaseEntries
+      summary: List, search, filter, and sort database entries
+      description: >-
+        Pending entries are visible only to `activity:manage` and their author.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Case-insensitive search across entry field values and field names.
+          schema:
+            type: string
+            maxLength: 200
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/DatabaseEntryStatusFilter"
+        - name: filter_field_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: filter_value
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: sort
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/DatabaseEntrySort"
+        - name: sort_field_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: sort_dir
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/DatabaseSortDirection"
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of database entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseEntryPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Databases
+      operationId: createDatabaseEntry
+      summary: Add a new database entry
+      description: >-
+        Accepts `multipart/form-data` with a JSON `payload` part (`DatabaseEntryPayload`)
+        and optional `file_<fieldId>` parts for `file` and `image` fields. Enforces
+        `allow_student_entries`, `open_at`/`close_at`, `max_entries_per_user`, course
+        `max_upload_bytes`, safe-raster validation for images, and `require_approval`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/DatabaseEntryMultipartRequest"
+      responses:
+        "201":
+          description: Created entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/databases/{activityId}/entries/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Databases
+      operationId: exportDatabaseEntriesCsv
+      summary: Export all database entries with dynamic field columns as CSV
+      description: >-
+        Requires `activity:manage`. UTF-8 with BOM and OWASP formula-injection
+        escaping on every cell.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: CSV file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/databases/{activityId}/entries/{entryId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Databases
+      operationId: getDatabaseEntry
+      summary: Get single database entry detail with all field values and prev/next navigation
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Single entry detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseEntryDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Databases
+      operationId: updateDatabaseEntry
+      summary: Update a database entry
+      description: >-
+        Authors may edit their own entries (reverts to `pending` when
+        `require_approval` is enabled); instructors (`activity:manage`) may edit
+        any entry without reverting approval status.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/DatabaseEntryMultipartRequest"
+      responses:
+        "200":
+          description: Updated entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Databases
+      operationId: deleteDatabaseEntry
+      summary: Delete a database entry
+      description: Authors may delete their own entries; `activity:manage` may delete any entry.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/databases/{activityId}/entries/{entryId}/approve:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Databases
+      operationId: approveDatabaseEntry
+      summary: Approve a pending database entry
+      description: Requires `activity:manage`. Idempotent when already approved; publishes completion event when transitioning from pending to approved.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Approved entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatabaseEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/portal/announcements:
     get:
       tags:
@@ -15151,6 +15706,7 @@ components:
         - wiki
         - lesson
         - workshop
+        - database
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
@@ -15168,6 +15724,7 @@ components:
         - ActivityKindWiki
         - ActivityKindLesson
         - ActivityKindWorkshop
+        - ActivityKindDatabase
 
     ForumType:
       type: string
@@ -16722,634 +17279,215 @@ components:
       properties:
         id:
           type: string
-          format: uuid
-        activity_id:
-          type: string
-          format: uuid
-        slug:
-          type: string
-        title:
-          type: string
-        is_home:
-          type: boolean
-        current_version_number:
-          type: integer
-        locked:
-          type: boolean
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-
-    Wiki:
-      type: object
-      additionalProperties: false
-      required:
-        - activity
-        - first_page_title
-        - locked
-        - page_count
-        - home_page_id
-        - can_create_page
-        - can_manage
-        - pages
-      properties:
-        activity:
-          $ref: "#/components/schemas/Activity"
-        first_page_title:
-          type: string
-        locked:
-          type: boolean
-        page_count:
-          type: integer
-        home_page_id:
-          type: string
-          format: uuid
-        can_create_page:
-          type: boolean
-        can_manage:
-          type: boolean
-        pages:
-          type: array
-          items:
-            $ref: "#/components/schemas/WikiPageSummary"
-
-    CreateWikiRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - title
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        summary:
-          type: string
-          maxLength: 2000
-        is_visible:
-          type: boolean
-          default: true
-        first_page_title:
-          type: string
-          minLength: 1
-          maxLength: 200
-          default: Home
-        locked:
-          type: boolean
-          default: false
-
-    UpdateWikiRequest:
-      type: object
-      additionalProperties: false
-      description: Omitted fields are left unchanged.
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        summary:
-          type: string
-          maxLength: 2000
-        is_visible:
-          type: boolean
-        first_page_title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        locked:
-          type: boolean
-
-    WikiPage:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - activity_id
-        - slug
-        - title
-        - is_home
-        - current_version_number
-        - locked
-        - content_html
-        - edit_summary
-        - can_edit
-        - can_lock
-        - can_delete
-        - created_at
-        - updated_at
-      properties:
-        id:
-          type: string
-          format: uuid
-        activity_id:
-          type: string
-          format: uuid
-        slug:
-          type: string
-        title:
-          type: string
-        is_home:
-          type: boolean
-        current_version_number:
-          type: integer
-        locked:
-          type: boolean
-        content_html:
-          type: string
-          description: Sanitized rich text of the current version.
-        edit_summary:
-          type: string
-        author:
-          description: Author of the latest version; absent when the account no longer exists.
-          allOf:
-            - $ref: "#/components/schemas/WikiAuthor"
-        can_edit:
-          type: boolean
-        can_lock:
-          type: boolean
-        can_delete:
-          type: boolean
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-
-    CreateWikiPageRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - title
-        - content_html
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        slug:
-          type: string
-          maxLength: 120
-        content_html:
-          type: string
-          maxLength: 200000
-        edit_summary:
-          type: string
-          maxLength: 300
-
-    UpdateWikiPageRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - title
-        - content_html
-        - expected_version
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        content_html:
-          type: string
-          maxLength: 200000
-        edit_summary:
-          type: string
-          maxLength: 300
-        expected_version:
-          type: integer
-          minimum: 1
-
-    SetWikiPageLockRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - locked
-      properties:
-        locked:
-          type: boolean
-
-    WikiPageVersionSummary:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - page_id
-        - version_number
-        - edit_summary
-        - content_length
-        - created_at
-      properties:
-        id:
-          type: string
-          format: uuid
-        page_id:
-          type: string
-          format: uuid
-        version_number:
-          type: integer
-        edit_summary:
-          type: string
-        content_length:
-          type: integer
-        author:
-          allOf:
-            - $ref: "#/components/schemas/WikiAuthor"
-        created_at:
-          type: string
-          format: date-time
-
-    WikiPageVersionList:
-      type: object
-      additionalProperties: false
-      required:
-        - items
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/WikiPageVersionSummary"
-
-    WikiPageVersionDetail:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - page_id
-        - version_number
-        - content_html
-        - edit_summary
-        - created_at
-      properties:
-        id:
-          type: string
-          format: uuid
-        page_id:
-          type: string
-          format: uuid
-        version_number:
-          type: integer
-        content_html:
-          type: string
-        edit_summary:
-          type: string
-        author:
-          allOf:
-            - $ref: "#/components/schemas/WikiAuthor"
-        created_at:
-          type: string
-          format: date-time
-
-    RevertWikiPageRequest:
-      type: object
-      additionalProperties: false
-      properties:
-        expected_version:
-          type: integer
-          minimum: 1
-        edit_summary:
-          type: string
-          maxLength: 300
-
-    LessonGradingMethod:
-      type: string
-      description: >-
-        Which completed attempts make up the grade of a participant.
-      enum:
-        - highest
-        - latest
-        - average
-      x-enum-varnames:
-        - LessonGradingHighest
-        - LessonGradingLatest
-        - LessonGradingAverage
-
-    LessonPageKind:
-      type: string
-      description: >-
-        Pages to read, and pages that ask something.
-      enum:
-        - content
-        - question
-      x-enum-varnames:
-        - LessonPageKindContent
-        - LessonPageKindQuestion
-
-    LessonQuestionType:
-      type: string
-      description: >-
-        How a question page is answered: one of several choices, one of two, or
-        a short typed answer.
-      enum:
-        - mcq
-        - true_false
-        - short_text
-      x-enum-varnames:
-        - LessonQuestionMcq
-        - LessonQuestionTrueFalse
-        - LessonQuestionShortText
-
-    LessonJumpType:
-      type: string
-      description: >-
-        Where a branch leads.
-      enum:
-        - next_page
-        - previous_page
-        - this_page
-        - end_of_lesson
-        - specific_page
-      x-enum-varnames:
-        - LessonJumpNextPage
-        - LessonJumpPreviousPage
-        - LessonJumpThisPage
-        - LessonJumpEndOfLesson
-        - LessonJumpSpecificPage
-
-    LessonAttemptStatus:
-      type: string
-      description: >-
-        State of an attempt.
-      enum:
-        - in_progress
-        - completed
-      x-enum-varnames:
-        - LessonAttemptInProgress
-        - LessonAttemptCompleted
-
-    LessonAttempt:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - attempt_number
-        - status
-        - step_count
-        - earned_points
-        - max_points
-        - score
-        - started_at
-        - completed_at
-      properties:
-        id:
-          type: string
-          format: uuid
-        attempt_number:
-          type: integer
-          minimum: 1
-        status:
-          $ref: "#/components/schemas/LessonAttemptStatus"
-        step_count:
-          type: integer
-          minimum: 0
-        earned_points:
-          type: number
-          format: double
-        max_points:
-          type: number
-          format: double
-          description: >-
-            What the question pages of this attempt could earn so far.
-        score:
-          type: number
-          format: double
+          maxLength: 500
           nullable: true
-          description: >-
-            On the scale of `max_score`; null until the attempt is completed.
-        started_at:
-          type: string
-          format: date-time
-        completed_at:
-          type: string
-          format: date-time
-          nullable: true
-
-    Lesson:
-      type: object
-      additionalProperties: false
-      required:
-        - activity
-        - max_score
-        - max_attempts
-        - allow_review
-        - grading_method
-        - open_at
-        - close_at
-        - page_count
-        - is_open
-        - can_manage
-        - can_start
-        - attempts_left
-        - final_score
-        - attempts
-      properties:
-        activity:
-          $ref: "#/components/schemas/Activity"
-        max_score:
-          type: number
-          format: double
-        max_attempts:
-          type: integer
-          nullable: true
-          description: Null allows any number of attempts.
-        allow_review:
-          type: boolean
-          description: >-
-            Whether participants may look back at the steps of a completed
-            attempt.
-        grading_method:
-          $ref: "#/components/schemas/LessonGradingMethod"
-        open_at:
-          type: string
-          format: date-time
-          nullable: true
-        close_at:
-          type: string
-          format: date-time
-          nullable: true
-        page_count:
-          type: integer
-          minimum: 0
-        is_open:
-          type: boolean
-        can_manage:
-          type: boolean
-        can_start:
-          type: boolean
-          description: Whether the caller can start or resume an attempt now.
-        attempts_left:
-          type: integer
-          minimum: 0
-          nullable: true
-          description: Null when attempts are not limited.
-        open_attempt_id:
-          type: string
-          format: uuid
-          description: The attempt under way; absent without one.
-        final_score:
-          type: number
-          format: double
-          nullable: true
-          description: >-
-            The grade of the caller by `grading_method`; null before the first
-            completed attempt.
-        attempts:
-          type: array
-          description: The caller's own attempts, in order.
-          items:
-            $ref: "#/components/schemas/LessonAttempt"
-        attempt_count:
-          type: integer
-          minimum: 0
-          description: Attempts of all participants. Only for `activity:manage`.
-
-    CreateLessonRequest:
-      type: object
-      additionalProperties: false
-      description: >-
-        `grading_method` is `highest` when omitted.
-      required:
-        - title
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        summary:
-          type: string
-          maxLength: 2000
-        is_visible:
-          type: boolean
-          default: true
-        max_score:
-          type: number
-          format: double
-          minimum: 0.01
-          maximum: 9999.99
-          default: 100
-        max_attempts:
-          type: integer
-          nullable: true
-          minimum: 1
-          maximum: 1000
-        allow_review:
-          type: boolean
-          default: true
-        grading_method:
-          $ref: "#/components/schemas/LessonGradingMethod"
-        open_at:
-          type: string
-          format: date-time
-          nullable: true
-        close_at:
-          type: string
-          format: date-time
-          nullable: true
-
-    UpdateLessonRequest:
-      type: object
-      additionalProperties: false
-      description: >-
-        Omitted fields are left unchanged. `max_attempts`, `open_at` and
-        `close_at` are cleared with null.
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        summary:
-          type: string
-          maxLength: 2000
-        is_visible:
-          type: boolean
-        max_score:
-          type: number
-          format: double
-          minimum: 0.01
-          maximum: 9999.99
-        max_attempts:
-          type: integer
-          nullable: true
-          minimum: 1
-          maximum: 1000
-        allow_review:
-          type: boolean
-        grading_method:
-          $ref: "#/components/schemas/LessonGradingMethod"
-        open_at:
-          type: string
-          format: date-time
-          nullable: true
-        close_at:
-          type: string
-          format: date-time
-          nullable: true
-
-    LessonBranch:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - position
-        - label
-        - answer_text
-        - response_html
-        - is_correct
-        - score
-        - jump_type
-        - jump_target_page_id
-      properties:
-        id:
-          type: string
-          format: uuid
-        position:
-          type: integer
-          minimum: 0
-        label:
-          type: string
-          description: The button of a content page or the choice of a question.
-        answer_text:
-          type: string
-          nullable: true
-          description: >-
-            For `short_text`: the accepted answer, compared without regard to
-            case and surrounding spaces; null matches any other answer.
         response_html:
           type: string
-          description: Sanitized feedback shown after the branch was chosen.
+          maxLength: 20000
         is_correct:
           type: boolean
         score:
           type: number
           format: double
+          minimum: 0
+          maximum: 1000
+          description: 1 for a correct branch and 0 for any other when omitted.
         jump_type:
           $ref: "#/components/schemas/LessonJumpType"
         jump_target_page_id:
           type: string
           format: uuid
           nullable: true
-          description: >-
-            Set for `specific_page`. When its target is gone, the branch leads
-            to the next page.
 
-    LessonPage:
+    LessonPageInput:
       type: object
       additionalProperties: false
       description: >-
-        A page as `activity:manage` sees it. `question_type` is set for
-        `question` pages.
+        The whole content of a page. A content page without branches leads to
+        the next page. `mcq` takes 2 to 10 choices with a correct one,
+        `true_false` two with exactly one correct, `short_text` at least one
+        accepted or any other answer.
+      required:
+        - kind
+        - title
+        - branches
+      properties:
+        kind:
+          $ref: "#/components/schemas/LessonPageKind"
+        question_type:
+          $ref: "#/components/schemas/LessonQuestionType"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 200000
+        branches:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/LessonBranchInput"
+
+    ReorderLessonPagesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - page_ids
+      properties:
+        page_ids:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+
+    LessonPlayChoice:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+
+    LessonPlayPage:
+      type: object
+      additionalProperties: false
+      description: >-
+        A page as participants see it, without anything that gives the answer
+        away.
+      required:
+        - id
+        - kind
+        - title
+        - body_html
+        - choices
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/LessonPageKind"
+        question_type:
+          $ref: "#/components/schemas/LessonQuestionType"
+        title:
+          type: string
+        body_html:
+          type: string
+        choices:
+          type: array
+          description: >-
+            The buttons or choices; empty for `short_text` and for a content
+            page that only goes on.
+          items:
+            $ref: "#/components/schemas/LessonPlayChoice"
+
+    LessonPlayState:
+      type: object
+      additionalProperties: false
+      description: >-
+        `page` is absent once the attempt is completed.
+      required:
+        - attempt
+        - page_count
+        - pages_done
+      properties:
+        attempt:
+          $ref: "#/components/schemas/LessonAttempt"
+        page_count:
+          type: integer
+          minimum: 0
+        pages_done:
+          type: integer
+          minimum: 0
+          description: Different pages the participant has been through.
+        page:
+          $ref: "#/components/schemas/LessonPlayPage"
+
+    LessonStepInput:
+      type: object
+      additionalProperties: false
+      required:
+        - page_id
+        - step
+      properties:
+        page_id:
+          type: string
+          format: uuid
+        step:
+          type: integer
+          minimum: 1
+          description: >-
+            The number of this step: `step_count` of the attempt plus one.
+        branch_id:
+          type: string
+          format: uuid
+          description: The button or choice.
+        answer_text:
+          type: string
+          maxLength: 500
+          description: The typed answer to a `short_text` question.
+
+    LessonStepResult:
+      type: object
+      additionalProperties: false
+      required:
+        - is_correct
+        - points_awarded
+        - points_possible
+        - response_html
+        - step_limit_reached
+        - state
+      properties:
+        is_correct:
+          type: boolean
+          nullable: true
+          description: Null for a content page.
+        points_awarded:
+          type: number
+          format: double
+        points_possible:
+          type: number
+          format: double
+        response_html:
+          type: string
+        step_limit_reached:
+          type: boolean
+          description: Whether the attempt ended because of the limit of steps.
+        state:
+          $ref: "#/components/schemas/LessonPlayState"
+
+    LessonParticipant:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+        avatar_url:
+          type: string
+
+    LessonReviewPage:
+      type: object
+      additionalProperties: false
       required:
         - id
         - position
         - kind
         - title
         - body_html
-        - branches
-        - answer_count
-        - created_at
-        - updated_at
       properties:
         id:
           type: string
@@ -17365,15 +17503,303 @@ components:
           type: string
         body_html:
           type: string
-          description: Sanitized HTML.
-        branches:
+
+    LessonAttemptStep:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - step_order
+        - page_id
+        - answer_text
+        - is_correct
+        - points_awarded
+        - points_possible
+        - response_html
+        - answered_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        step_order:
+          type: integer
+          minimum: 1
+        page_id:
+          type: string
+          format: uuid
+        answer_text:
+          type: string
+          nullable: true
+          description: >-
+            What was chosen or typed; null for a page that only goes on.
+        is_correct:
+          type: boolean
+          nullable: true
+        points_awarded:
+          type: number
+          format: double
+        points_possible:
+          type: number
+          format: double
+        response_html:
+          type: string
+        answered_at:
+          type: string
+          format: date-time
+
+    LessonAttemptDetail:
+      type: object
+      additionalProperties: false
+      description: >-
+        `participant` is only present for `activity:manage`.
+      required:
+        - attempt
+        - pages
+        - steps
+      properties:
+        attempt:
+          $ref: "#/components/schemas/LessonAttempt"
+        participant:
+          $ref: "#/components/schemas/LessonParticipant"
+        pages:
+          type: array
+          description: The pages the steps refer to.
+          items:
+            $ref: "#/components/schemas/LessonReviewPage"
+        steps:
           type: array
           items:
-            $ref: "#/components/schemas/LessonBranch"
-        answer_count:
+            $ref: "#/components/schemas/LessonAttemptStep"
+
+    LessonAttemptRow:
+      type: object
+      additionalProperties: false
+      required:
+        - attempt
+        - participant
+        - final_score
+      properties:
+        attempt:
+          $ref: "#/components/schemas/LessonAttempt"
+        participant:
+          $ref: "#/components/schemas/LessonParticipant"
+        final_score:
+          type: number
+          format: double
+          nullable: true
+          description: The grade of the participant by `grading_method`.
+
+    LessonAttemptStats:
+      type: object
+      additionalProperties: false
+      required:
+        - participant_count
+        - attempt_count
+        - completed_count
+        - average_score
+        - highest_score
+      properties:
+        participant_count:
           type: integer
           minimum: 0
-          description: Steps participants have taken on this page.
+        attempt_count:
+          type: integer
+          minimum: 0
+        completed_count:
+          type: integer
+          minimum: 0
+        average_score:
+          type: number
+          format: double
+          nullable: true
+          description: Of the completed attempts.
+        highest_score:
+          type: number
+          format: double
+          nullable: true
+
+    LessonAttemptPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - stats
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonAttemptRow"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+        offset:
+          type: integer
+        stats:
+          $ref: "#/components/schemas/LessonAttemptStats"
+
+    AttendanceStatus:
+      type: string
+      enum:
+        - present
+        - late
+        - excused
+        - absent
+      x-enum-varnames:
+        - AttendanceStatusPresent
+        - AttendanceStatusLate
+        - AttendanceStatusExcused
+        - AttendanceStatusAbsent
+
+    AttendanceActivity:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - can_manage
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        can_manage:
+          type: boolean
+
+    CreateAttendanceRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+
+    UpdateAttendanceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+
+    AttendanceRecord:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - session_id
+        - user_id
+        - status
+        - remarks
+        - marked_by
+        - marked_at
+        - self_marked
+      properties:
+        id:
+          type: string
+          format: uuid
+        session_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        remarks:
+          type: string
+        marked_by:
+          type: string
+          format: uuid
+        marked_at:
+          type: string
+          format: date-time
+        self_marked:
+          type: boolean
+
+    AttendanceSessionCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - present
+        - late
+        - excused
+        - absent
+        - total_marked
+      properties:
+        present:
+          type: integer
+        late:
+          type: integer
+        excused:
+          type: integer
+        absent:
+          type: integer
+        total_marked:
+          type: integer
+
+    AttendanceSession:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - title
+        - description
+        - starts_at
+        - ends_at
+        - allow_self_mark
+        - requires_code
+        - is_open_for_self_mark
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        allow_self_mark:
+          type: boolean
+        requires_code:
+          type: boolean
+        self_mark_code:
+          type: string
+          nullable: true
+          description: Only populated for callers with `activity:manage`.
+        is_open_for_self_mark:
+          type: boolean
+        my_record:
+          $ref: "#/components/schemas/AttendanceRecord"
+        counts:
+          $ref: "#/components/schemas/AttendanceSessionCounts"
         created_at:
           type: string
           format: date-time
@@ -17381,36 +17807,578 @@ components:
           type: string
           format: date-time
 
-    LessonPageList:
+    AttendanceSessionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - can_manage
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceSession"
+        can_manage:
+          type: boolean
+
+    CreateAttendanceSessionRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - starts_at
+        - ends_at
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        allow_self_mark:
+          type: boolean
+          default: false
+        self_mark_code:
+          type: string
+          maxLength: 32
+          nullable: true
+
+    UpdateAttendanceSessionRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `self_mark_code` is cleared with null.
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        allow_self_mark:
+          type: boolean
+        self_mark_code:
+          type: string
+          maxLength: 32
+          nullable: true
+
+    AttendanceRosterEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+        - username
+        - remarks
+        - self_marked
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        remarks:
+          type: string
+        marked_by:
+          type: string
+          format: uuid
+          nullable: true
+        marked_at:
+          type: string
+          format: date-time
+          nullable: true
+        self_marked:
+          type: boolean
+
+    AttendanceSessionRecords:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - items
+      properties:
+        session:
+          $ref: "#/components/schemas/AttendanceSession"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceRosterEntry"
+
+    PutAttendanceRecordItem:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - status
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/AttendanceStatus"
+        remarks:
+          type: string
+          maxLength: 500
+
+    PutAttendanceRecordsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - records
+      properties:
+        records:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/PutAttendanceRecordItem"
+
+    SelfMarkAttendanceRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 32
+
+    AttendanceStudentSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+        - username
+        - present_count
+        - late_count
+        - excused_count
+        - absent_count
+        - unmarked_count
+        - attendance_rate
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        username:
+          type: string
+        email:
+          type: string
+          description: Absent when the user hides it from the caller.
+        avatar_url:
+          type: string
+        present_count:
+          type: integer
+        late_count:
+          type: integer
+        excused_count:
+          type: integer
+        absent_count:
+          type: integer
+        unmarked_count:
+          type: integer
+        attendance_rate:
+          type: number
+          format: double
+
+    AttendanceSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - total_sessions
+        - can_manage
+        - students
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        total_sessions:
+          type: integer
+        can_manage:
+          type: boolean
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceStudentSummary"
+
+    PortalAnnouncement:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - body_html
+        - published
+        - pinned
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body_html:
+          type: string
+        published:
+          type: boolean
+        pinned:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+          description: When the item was first published.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PortalAnnouncementList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalAnnouncement"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreatePortalAnnouncementRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `published` defaults to true and `pinned` to false.
+      required:
+        - title
+        - body_html
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+        published:
+          type: boolean
+        pinned:
+          type: boolean
+
+    UpdatePortalAnnouncementRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 100000
+        published:
+          type: boolean
+        pinned:
+          type: boolean
+
+    PortalAgendaItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - description
+        - starts_at
+        - location
+        - published
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        location:
+          type: string
+        published:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PortalAgendaItemList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalAgendaItem"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreatePortalAgendaItemRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `published` defaults to true. `ends_at` must not be before `starts_at`.
+      required:
+        - title
+        - starts_at
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 10000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        location:
+          type: string
+          maxLength: 200
+        published:
+          type: boolean
+
+    UpdatePortalAgendaItemRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `ends_at` is removed with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 10000
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        location:
+          type: string
+          maxLength: 200
+        published:
+          type: boolean
+
+    ResourceType:
+      type: string
+      enum:
+        - file
+        - url
+      x-enum-varnames:
+        - ResourceTypeFile
+        - ResourceTypeUrl
+
+    ContentFormat:
+      type: string
+      enum:
+        - markdown
+        - html
+      x-enum-varnames:
+        - ContentFormatMarkdown
+        - ContentFormatHtml
+
+    ActivityResource:
+      type: object
+      required:
+        - resource_type
+      properties:
+        resource_type:
+          $ref: "#/components/schemas/ResourceType"
+        external_url:
+          type: string
+          description: Set for `url` resources.
+        file_name:
+          type: string
+          description: Set for `file` resources, as are `mime_type` and `file_size`.
+        mime_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+
+    ActivityPage:
+      type: object
+      required:
+        - content_format
+        - body
+      properties:
+        content_format:
+          $ref: "#/components/schemas/ContentFormat"
+        body:
+          type: string
+          description: >-
+            Stored exactly as the author wrote it. It is NOT sanitized: clients
+            must sanitize before rendering it, for HTML and Markdown alike.
+
+    Activity:
+      type: object
+      required:
+        - id
+        - course_id
+        - section_id
+        - kind
+        - title
+        - summary
+        - position
+        - is_visible
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        section_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/ActivityKind"
+        title:
+          type: string
+        summary:
+          type: string
+        position:
+          type: integer
+          description: Zero-based order within the section.
+        is_visible:
+          type: boolean
+        resource:
+          $ref: "#/components/schemas/ActivityResource"
+        text_media:
+          $ref: "#/components/schemas/ActivityTextMedia"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ActivityTextMedia:
+      type: object
+      additionalProperties: false
+      required:
+        - content_html
+      properties:
+        content_html:
+          type: string
+          description: Sanitized HTML rendered inline inside the course section.
+
+    FolderFile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - original_filename
+        - content_type
+        - size_bytes
+        - position
+        - download_url
+        - download_expires_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        original_filename:
+          type: string
+        content_type:
+          type: string
+        size_bytes:
+          type: integer
+          format: int64
+        position:
+          type: integer
+        download_url:
+          type: string
+          description: Short-lived signed download URL.
+        download_expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    FolderFileList:
       type: object
       additionalProperties: false
       required:
         - items
       properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/LessonPage"
-
-    LessonBranchInput:
-      type: object
-      additionalProperties: false
-      description: >-
-        `answer_text` is for `short_text` questions, which need no `label`;
-        every other branch needs one. `is_correct` and `score` are for question
-        pages, `jump_target_page_id` for `specific_page`.
-      required:
-        - jump_type
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: Of the branch to keep; omitted for a new one.
-        label:
-          type: string
-          maxLength: 500
-        answer_text:
-          type: string
         items:
           type: array
           items:
@@ -22856,3 +23824,535 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WorkshopGradeRow"
+
+    # ---- Database Activity (M7-02 Wave 3C) ----
+    DatabaseFieldType:
+      type: string
+      enum:
+        - text
+        - textarea
+        - number
+        - date
+        - url
+        - select
+        - multiselect
+        - checkbox
+        - file
+        - image
+      x-enum-varnames:
+        - DatabaseFieldTypeText
+        - DatabaseFieldTypeTextarea
+        - DatabaseFieldTypeNumber
+        - DatabaseFieldTypeDate
+        - DatabaseFieldTypeURL
+        - DatabaseFieldTypeSelect
+        - DatabaseFieldTypeMultiselect
+        - DatabaseFieldTypeCheckbox
+        - DatabaseFieldTypeFile
+        - DatabaseFieldTypeImage
+
+    DatabaseEntryStatus:
+      type: string
+      enum:
+        - approved
+        - pending
+      x-enum-varnames:
+        - DatabaseEntryStatusApproved
+        - DatabaseEntryStatusPending
+
+    DatabaseEntryStatusFilter:
+      type: string
+      enum:
+        - all
+        - approved
+        - pending
+      x-enum-varnames:
+        - DatabaseEntryStatusFilterAll
+        - DatabaseEntryStatusFilterApproved
+        - DatabaseEntryStatusFilterPending
+
+    DatabaseEntrySort:
+      type: string
+      enum:
+        - newest
+        - oldest
+        - field
+      x-enum-varnames:
+        - DatabaseEntrySortNewest
+        - DatabaseEntrySortOldest
+        - DatabaseEntrySortField
+
+    DatabaseSortDirection:
+      type: string
+      enum:
+        - asc
+        - desc
+      x-enum-varnames:
+        - DatabaseSortDirectionAsc
+        - DatabaseSortDirectionDesc
+
+    DatabaseWindowStatus:
+      type: string
+      enum:
+        - open
+        - not_open
+        - closed
+      x-enum-varnames:
+        - DatabaseWindowStatusOpen
+        - DatabaseWindowStatusNotOpen
+        - DatabaseWindowStatusClosed
+
+    DatabasePerson:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - full_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+        avatar_url:
+          type: string
+
+    DatabaseSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - activity_id
+        - require_approval
+        - allow_student_entries
+        - created_at
+        - updated_at
+      properties:
+        activity_id:
+          type: string
+          format: uuid
+        require_approval:
+          type: boolean
+        allow_student_entries:
+          type: boolean
+        max_entries_per_user:
+          type: integer
+          nullable: true
+        open_at:
+          type: string
+          format: date-time
+        close_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    DatabaseField:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - position
+        - name
+        - field_type
+        - description
+        - required
+        - show_in_list
+        - options
+        - locked
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        name:
+          type: string
+        field_type:
+          $ref: "#/components/schemas/DatabaseFieldType"
+        description:
+          type: string
+        required:
+          type: boolean
+        show_in_list:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+        locked:
+          type: boolean
+          description: True once entry values reference this field (`field_type` cannot change).
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    DatabaseFieldList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatabaseField"
+
+    DatabaseFieldInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - field_type
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        field_type:
+          $ref: "#/components/schemas/DatabaseFieldType"
+        description:
+          type: string
+          maxLength: 500
+        required:
+          type: boolean
+        show_in_list:
+          type: boolean
+        options:
+          type: array
+          items:
+            type: string
+            maxLength: 200
+
+    ReorderDatabaseFieldsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - field_ids
+      properties:
+        field_ids:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+
+    DatabaseCounts:
+      type: object
+      additionalProperties: false
+      required:
+        - approved_count
+        - pending_count
+        - my_entries_count
+      properties:
+        approved_count:
+          type: integer
+        pending_count:
+          type: integer
+        my_entries_count:
+          type: integer
+
+    DatabaseDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - settings
+        - fields
+        - counts
+        - can_manage
+        - can_add_entry
+        - window_status
+        - max_upload_bytes
+        - max_image_bytes
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        settings:
+          $ref: "#/components/schemas/DatabaseSettings"
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatabaseField"
+        counts:
+          $ref: "#/components/schemas/DatabaseCounts"
+        can_manage:
+          type: boolean
+        can_add_entry:
+          type: boolean
+        window_status:
+          $ref: "#/components/schemas/DatabaseWindowStatus"
+        max_upload_bytes:
+          type: integer
+          format: int64
+        max_image_bytes:
+          type: integer
+          format: int64
+
+    CreateDatabaseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        require_approval:
+          type: boolean
+        allow_student_entries:
+          type: boolean
+        max_entries_per_user:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          nullable: true
+        open_at:
+          type: string
+          format: date-time
+        close_at:
+          type: string
+          format: date-time
+
+    UpdateDatabaseRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        require_approval:
+          type: boolean
+        allow_student_entries:
+          type: boolean
+        max_entries_per_user:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          nullable: true
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    DatabaseFileValue:
+      type: object
+      additionalProperties: false
+      required:
+        - file_name
+        - file_size
+        - mime_type
+        - download_url
+        - download_expires_at
+      properties:
+        file_name:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+        mime_type:
+          type: string
+        download_url:
+          type: string
+        download_expires_at:
+          type: string
+          format: date-time
+
+    DatabaseEntryValue:
+      type: object
+      additionalProperties: false
+      required:
+        - field_id
+        - field_type
+      properties:
+        field_id:
+          type: string
+          format: uuid
+        field_type:
+          $ref: "#/components/schemas/DatabaseFieldType"
+        value_text:
+          type: string
+        value_number:
+          type: number
+          format: double
+        value_bool:
+          type: boolean
+        value_date:
+          type: string
+          description: ISO calendar date (YYYY-MM-DD).
+        value_options:
+          type: array
+          items:
+            type: string
+        file:
+          $ref: "#/components/schemas/DatabaseFileValue"
+
+    DatabaseEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - author
+        - status
+        - created_at
+        - updated_at
+        - can_edit
+        - can_delete
+        - can_approve
+        - values
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        author:
+          $ref: "#/components/schemas/DatabasePerson"
+        status:
+          $ref: "#/components/schemas/DatabaseEntryStatus"
+        approved_by:
+          $ref: "#/components/schemas/DatabasePerson"
+        approved_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        can_edit:
+          type: boolean
+        can_delete:
+          type: boolean
+        can_approve:
+          type: boolean
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatabaseEntryValue"
+
+    DatabaseEntryPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatabaseEntry"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    DatabaseEntryDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - entry
+        - fields
+      properties:
+        entry:
+          $ref: "#/components/schemas/DatabaseEntry"
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatabaseField"
+        previous_entry_id:
+          type: string
+          format: uuid
+        next_entry_id:
+          type: string
+          format: uuid
+
+    DatabaseEntryValueInput:
+      type: object
+      additionalProperties: false
+      required:
+        - field_id
+      properties:
+        field_id:
+          type: string
+          format: uuid
+        value_text:
+          type: string
+          nullable: true
+        value_number:
+          type: number
+          format: double
+          nullable: true
+        value_bool:
+          type: boolean
+          nullable: true
+        value_date:
+          type: string
+          nullable: true
+        value_options:
+          type: array
+          items:
+            type: string
+        remove_file:
+          type: boolean
+
+    DatabaseEntryPayload:
+      type: object
+      additionalProperties: false
+      required:
+        - values
+      properties:
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/DatabaseEntryValueInput"
+
+    DatabaseEntryMultipartRequest:
+      type: object
+      required:
+        - payload
+      properties:
+        payload:
+          type: string
+          description: JSON-encoded `DatabaseEntryPayload`.
+      additionalProperties:
+        type: string
+        format: binary
+        description: Optional uploaded file/image parts keyed as `file_<fieldId>`.

@@ -46,6 +46,8 @@ const (
 	KindLesson = "lesson"
 	// KindWorkshop is created and configured through the workshop module.
 	KindWorkshop = "workshop"
+	// KindDatabase is created and configured through the database module.
+	KindDatabase = "database"
 )
 
 // Resource types.

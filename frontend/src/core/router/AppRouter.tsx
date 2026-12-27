@@ -201,6 +201,16 @@ const WorkshopAssessmentPage = lazy(async () => {
   return { default: module.WorkshopAssessmentPage }
 })
 
+const DatabaseEntryViewPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/DatabaseEntryViewPage.tsx')
+  return { default: module.DatabaseEntryViewPage }
+})
+
+const DatabaseEntryFormPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/DatabaseEntryFormPage.tsx')
+  return { default: module.DatabaseEntryFormPage }
+})
+
 const SubmissionGradePage = lazy(async () => {
   const module = await import('../../features/activities/pages/SubmissionGradePage.tsx')
   return { default: module.SubmissionGradePage }
@@ -828,6 +838,30 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <WorkshopAssessmentPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/database/entries/new"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <DatabaseEntryFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/database/entries/:entryId"
+            element={
+              <Suspense fallback={<WorkspaceFallback labelKey="activity.database.loadingEntry" />}>
+                <DatabaseEntryViewPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/database/entries/:entryId/edit"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <DatabaseEntryFormPage />
               </Suspense>
             }
           />

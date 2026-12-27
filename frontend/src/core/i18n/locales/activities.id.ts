@@ -18,6 +18,7 @@ export const activitiesIdMessages = {
   'activity.kind.wiki': 'Wiki',
   'activity.kind.lesson': 'Pelajaran',
   'activity.kind.workshop': 'Lokakarya',
+  'activity.kind.database': 'Basis Data',
   'activity.loadingList': 'Memuat materi…',
   'activity.emptyTeacher': 'Belum ada materi, tugas, atau kuis di bagian ini.',
   'activity.emptyStudent': 'Belum ada materi di bagian ini.',
@@ -94,6 +95,9 @@ export const activitiesIdMessages = {
   'activity.create.optWorkshopLabel': 'Lokakarya (Workshop)',
   'activity.create.optWorkshopHint':
     'Pengumpulan karya, penilaian sejawat berbasis rubrik, dan dua nilai terpisah di Buku Nilai.',
+  'activity.create.optDatabaseLabel': 'Basis Data (Database)',
+  'activity.create.optDatabaseHint':
+    'Kumpulan entri terstruktur dengan skema kolom/field dinamis yang dapat dicari dan disaring.',
   'activity.create.submitFile': 'Unggah file',
   'activity.create.submitUrl': 'Tambah tautan',
   'activity.create.submitPage': 'Tambah halaman',
@@ -111,6 +115,7 @@ export const activitiesIdMessages = {
   'activity.create.submitWiki': 'Buat wiki',
   'activity.create.submitLesson': 'Buat pelajaran',
   'activity.create.submitWorkshop': 'Buat lokakarya',
+  'activity.create.submitDatabase': 'Buat basis data',
 
   'activity.edit.titleMaterial': 'Edit materi',
   'activity.edit.titleAssignment': 'Edit tugas',
@@ -123,6 +128,7 @@ export const activitiesIdMessages = {
   'activity.edit.titleWiki': 'Edit wiki',
   'activity.edit.titleLesson': 'Edit pelajaran',
   'activity.edit.titleWorkshop': 'Edit lokakarya',
+  'activity.edit.titleDatabase': 'Edit basis data',
   'activity.edit.loadingLatest': 'Memuat isi terbaru…',
   'activity.edit.forbidden': 'Anda tidak berwenang mengubah materi ini.',
   'activity.edit.fileImmutable':
@@ -141,6 +147,7 @@ export const activitiesIdMessages = {
   'activity.delete.titleWiki': 'Hapus wiki',
   'activity.delete.titleLesson': 'Hapus pelajaran',
   'activity.delete.titleWorkshop': 'Hapus lokakarya',
+  'activity.delete.titleDatabase': 'Hapus basis data',
   'activity.delete.forbidden': 'Anda tidak berwenang menghapus materi ini.',
   'activity.delete.bodyPrefix': 'Hapus',
   'activity.delete.bodySuffix': 'dari silabus?',
@@ -162,6 +169,8 @@ export const activitiesIdMessages = {
     'Seluruh halaman, hasil pengerjaan peserta, dan nilainya di Buku Nilai tidak dapat lagi dibuka.',
   'activity.delete.workshopNote':
     'Seluruh rubrik, karya peserta, penilaian sejawat, serta dua item nilainya di Buku Nilai tidak dapat lagi dibuka.',
+  'activity.delete.databaseNote':
+    'Seluruh definisi kolom, entri peserta, beserta berkas dan gambar di dalam basis data ini tidak dapat lagi dibuka.',
 
   'activity.field.file': 'File materi',
   'activity.field.fileHint': 'Maksimal 25 MB.',
@@ -447,6 +456,14 @@ export const activitiesIdMessages = {
     'Modul Lokakarya (Workshop) memandu kelas melalui 5 fase terstruktur: Pengaturan, Pengumpulan, Penilaian Sejawat, Evaluasi Nilai, dan Ditutup. Peserta mengumpulkan karya (teks kaya dan/atau berkas), menilai karya rekan secara anonim atau terbuka memakai rubrik berbobot, lalu menerima dua kolom nilai terpisah di Buku Nilai: nilai karya dan nilai kualitas penilaian.',
   'activity.module.workshop.tips':
     'Sangat efektif untuk ulasan makalah, kritik desain, proyek studio, atau praktikum menulis. Susun rubrik penilaian sebelum berpindah ke fase Penilaian Sejawat dan gunakan Alokasi Otomatis agar beban penilai seimbang.',
+
+  'activity.module.database.name': 'Basis Data',
+  'activity.module.database.description':
+    'Kumpulkan entri terstruktur dengan skema kolom dinamis, pencarian, filter, dan alur persetujuan opsional.',
+  'activity.module.database.info':
+    'Modul Basis Data (Database) memungkinkan pengajar mendefinisikan skema kolom sendiri (teks, teks kaya, angka, tanggal, URL, pilihan tunggal/ganda, kotak centang, berkas, hingga gambar aman). Pengajar dan peserta mengisi entri yang dapat dicari, disaring, diurutkan, dilihat dalam tampilan daftar maupun detail entri tunggal, serta diekspor ke CSV.',
+  'activity.module.database.tips':
+    'Cocok untuk katalog proyek mahasiswa, log pengamatan praktikum, galeri karya visual, atau direktori referensi kelas. Aktifkan persetujuan pengajar bila entri peserta perlu ditinjau terlebih dahulu.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'Area teks & media ini belum berisi konten.',
@@ -1636,6 +1653,169 @@ export const activitiesIdMessages = {
     'Alokasi tidak dapat dihapus karena penilaiannya sudah dikirim.',
   'activity.workshop.errCalculatePhase':
     'Perhitungan dan publikasi nilai hanya dapat dijalankan pada fase Evaluasi Nilai atau Ditutup.',
+
+  // Database (Structured Entries)
+  'activity.database.loading': 'Memuat basis data…',
+  'activity.database.loadingEntries': 'Memuat daftar entri…',
+  'activity.database.loadingEntry': 'Memuat detail entri…',
+  'activity.database.forbidden': 'Anda tidak berwenang mengelola basis data ini.',
+  'activity.database.entryForbidden': 'Anda tidak berwenang menambah atau mengubah entri ini.',
+  'activity.database.backToDatabase': 'Kembali ke basis data',
+
+  // Database settings
+  'activity.database.settingsLegend': 'Pengaturan basis data',
+  'activity.database.allowStudentEntriesLabel': 'Izinkan peserta menambah entri',
+  'activity.database.allowStudentEntriesHint':
+    'Jika nonaktif, hanya pengajar yang dapat menambah dan menyunting entri.',
+  'activity.database.requireApprovalLabel': 'Perlu persetujuan pengajar',
+  'activity.database.requireApprovalHint':
+    'Entri dari peserta berstatus menunggu persetujuan sampai ditinjau dan disetujui pengajar.',
+  'activity.database.maxEntriesLabel': 'Batas entri per peserta (opsional)',
+  'activity.database.maxEntriesHint': 'Kosongkan bila tidak dibatasi (1–1000).',
+  'activity.database.openAtLabel': 'Waktu dibuka (opsional)',
+  'activity.database.closeAtLabel': 'Waktu ditutup (opsional)',
+  'activity.database.fieldsAfterCreate':
+    'Anda dapat menambahkan dan mengatur kolom/field dinamis langsung di halaman basis data setelah dibuat.',
+
+  // Window & status metadata
+  'activity.database.window_open': 'Terbuka',
+  'activity.database.window_not_open': 'Belum dibuka',
+  'activity.database.window_closed': 'Ditutup',
+  'activity.database.windowOpensAt': 'Dibuka pada {date}.',
+  'activity.database.windowClosesAt': 'Ditutup pada {date}.',
+  'activity.database.windowClosedAt': 'Sudah ditutup pada {date}.',
+  'activity.database.countsSummary': '{approved} disetujui · {pending} menunggu',
+  'activity.database.myQuotaSummary': 'Entri Anda: {used}/{max}',
+  'activity.database.studentEntriesDisabledHint': 'Penambahan entri peserta sedang dinonaktifkan.',
+  'activity.database.maxEntriesReachedHint': 'Anda telah mencapai batas maksimal entri.',
+  'activity.database.windowBlockedHint': 'Penambahan entri tidak tersedia di luar jendela waktu.',
+
+  // Tabs & field manager
+  'activity.database.tabsAria': 'Bagian basis data',
+  'activity.database.tabEntries': 'Daftar Entri ({count})',
+  'activity.database.tabFields': 'Pengelola Field ({count})',
+  'activity.database.fieldsHeading': 'Skema kolom / field',
+  'activity.database.fieldsDesc':
+    'Tentukan kolom data yang wajib atau opsional diisi pada setiap entri. Urutan di sini menentukan urutan formulir dan tabel.',
+  'activity.database.fieldsLockedHint':
+    'Field yang sudah memiliki data dikunci tipenya agar nilai yang tersimpan tetap konsisten.',
+  'activity.database.addFieldBtn': 'Tambah field',
+  'activity.database.fieldsEmpty':
+    'Belum ada field yang didefinisikan. Tambahkan minimal satu field agar entri dapat mulai diisi.',
+  'activity.database.newFieldTitle': 'Tambah field baru',
+  'activity.database.editFieldTitle': 'Edit field',
+  'activity.database.fieldNameLabel': 'Nama field',
+  'activity.database.fieldTypeLabel': 'Tipe field',
+  'activity.database.fieldTypeLockedHint':
+    'Tipe field terkunci karena sudah digunakan oleh entri yang tersimpan.',
+  'activity.database.fieldDescLabel': 'Deskripsi / petunjuk isian (opsional)',
+  'activity.database.fieldOptionsLabel': 'Daftar opsi (satu per baris)',
+  'activity.database.fieldOptionsHint':
+    'Setiap baris menjadi satu pilihan unik (minimal 1, maksimal 100 opsi).',
+  'activity.database.fieldRequiredLabel': 'Wajib diisi',
+  'activity.database.fieldShowInListLabel': 'Tampilkan pada tampilan daftar',
+  'activity.database.badgeRequired': 'Wajib',
+  'activity.database.badgeDetailOnly': 'Detail saja',
+  'activity.database.badgeTypeLocked': 'Tipe terkunci',
+  'activity.database.optionsPreview': 'Opsi: {list}',
+  'activity.database.moveFieldUpAria': 'Naikkan field {name}',
+  'activity.database.moveFieldDownAria': 'Turunkan field {name}',
+  'activity.database.editFieldAria': 'Edit field {name}',
+  'activity.database.deleteFieldAria': 'Hapus field {name}',
+  'activity.database.deleteFieldTitle': 'Hapus field',
+  'activity.database.deleteFieldConfirm':
+    'Hapus field “{name}” beserta seluruh nilainya pada entri yang ada? Tindakan ini tidak dapat dibatalkan.',
+
+  // Field types
+  'activity.database.type_text': 'Teks singkat',
+  'activity.database.type_textarea': 'Teks kaya',
+  'activity.database.type_number': 'Angka',
+  'activity.database.type_date': 'Tanggal',
+  'activity.database.type_url': 'Tautan URL',
+  'activity.database.type_select': 'Pilihan tunggal',
+  'activity.database.type_multiselect': 'Pilihan ganda',
+  'activity.database.type_checkbox': 'Kotak centang',
+  'activity.database.type_file': 'Berkas',
+  'activity.database.type_image': 'Gambar',
+
+  // Entries list, search, filter, sort & export
+  'activity.database.noFieldsTeacherHint':
+    'Tambahkan field terlebih dahulu di tab Pengelola Field sebelum menambah entri.',
+  'activity.database.noFieldsStudentHint':
+    'Pengajar belum menyiapkan skema kolom untuk basis data ini.',
+  'activity.database.searchLabel': 'Cari entri',
+  'activity.database.searchPlaceholder': 'Cari isi entri…',
+  'activity.database.statusFilterLabel': 'Status',
+  'activity.database.filterStatusAll': 'Semua status',
+  'activity.database.filterStatusApproved': 'Disetujui',
+  'activity.database.filterStatusPending': 'Menunggu persetujuan',
+  'activity.database.filterFieldLabel': 'Saring field',
+  'activity.database.filterFieldNone': 'Semua field',
+  'activity.database.filterValueLabel': 'Nilai filter',
+  'activity.database.filterValueAll': 'Semua nilai',
+  'activity.database.sortLabel': 'Urutkan',
+  'activity.database.sortNewest': 'Terbaru',
+  'activity.database.sortOldest': 'Terlama',
+  'activity.database.sortFieldAsc': '{name} (A–Z / Kecil–Besar)',
+  'activity.database.sortFieldDesc': '{name} (Z–A / Besar–Kecil)',
+  'activity.database.exportCsvBtn': 'Unduh CSV',
+  'activity.database.exportingCsv': 'Menyiapkan CSV…',
+  'activity.database.entriesEmpty': 'Belum ada entri di dalam basis data ini.',
+  'activity.database.entriesEmptyFiltered': 'Tidak ada entri yang cocok dengan pencarian atau filter.',
+  'activity.database.colAuthor': 'Penulis',
+  'activity.database.statusPending': 'Menunggu persetujuan',
+  'activity.database.boolYes': 'Ya',
+  'activity.database.boolNo': 'Tidak',
+  'activity.database.viewEntryBtn': 'Lihat',
+  'activity.database.viewEntryAria': 'Lihat detail entri',
+  'activity.database.editEntryAria': 'Edit entri',
+  'activity.database.deleteEntryAria': 'Hapus entri',
+  'activity.database.approveBtn': 'Setujui',
+  'activity.database.paginationSummary': 'Menampilkan {from}–{to} dari {total} entri',
+  'activity.database.prevPage': 'Sebelumnya',
+  'activity.database.nextPage': 'Berikutnya',
+
+  // Single-entry view & entry form
+  'activity.database.addEntryBtn': 'Tambah entri',
+  'activity.database.newEntryTitle': 'Tambah entri baru',
+  'activity.database.editEntryTitle': 'Edit entri',
+  'activity.database.entryDetailTitle': 'Detail entri',
+  'activity.database.entryFormDesc': 'Untuk basis data “{activity}”.',
+  'activity.database.entryMeta': 'Ditulis oleh {author} · {date}',
+  'activity.database.approvedMeta': 'Disetujui oleh {approver} pada {date}',
+  'activity.database.entryNavAria': 'Navigasi antar entri',
+  'activity.database.prevEntryBtn': 'Entri sebelumnya',
+  'activity.database.nextEntryBtn': 'Entri berikutnya',
+  'activity.database.approvalNotice':
+    'Entri Anda akan masuk antrean persetujuan pengajar sebelum terlihat oleh peserta lain.',
+  'activity.database.reapprovalEditNotice':
+    'Menyimpan perubahan pada entri ini akan mengembalikannya ke status menunggu persetujuan pengajar.',
+  'activity.database.selectPlaceholder': 'Pilih salah satu…',
+  'activity.database.fileHint': 'Satu berkas, maksimal {limit}.',
+  'activity.database.imageHint': 'Gambar PNG, JPEG, atau WebP, maksimal {limit}.',
+  'activity.database.removeFileBtn': 'Hapus lampiran',
+  'activity.database.submitEntryBtn': 'Simpan entri',
+  'activity.database.deleteEntryTitle': 'Hapus entri',
+  'activity.database.deleteEntryConfirm': 'Hapus entri milik {author} secara permanen?',
+
+  // Validation & conflict messages
+  'activity.database.errFieldNameRequired': 'Nama field wajib diisi.',
+  'activity.database.errFieldNameTooLong': 'Nama field maksimal 120 karakter.',
+  'activity.database.errFieldNameTaken': 'Nama field tersebut sudah digunakan pada basis data ini.',
+  'activity.database.errFieldTypeLocked':
+    'Tipe field tidak dapat diubah karena sudah memiliki data tersimpan.',
+  'activity.database.errOptionsRequired': 'Tambahkan minimal satu opsi (satu per baris).',
+  'activity.database.errOptionsDuplicate': 'Ada opsi yang sama. Pastikan setiap opsi unik.',
+  'activity.database.errOptionsTooMany': 'Maksimal 100 opsi per field.',
+  'activity.database.errFieldRequired': 'Field ini wajib diisi.',
+  'activity.database.errInvalidNumber': 'Masukkan angka yang valid.',
+  'activity.database.errInvalidDate': 'Masukkan tanggal yang valid (YYYY-MM-DD).',
+  'activity.database.errInvalidUrl': 'Masukkan alamat URL lengkap yang diawali http:// atau https://.',
+  'activity.database.errInvalidOption': 'Pilih opsi yang tersedia.',
+  'activity.database.errInvalidImageType': 'Gunakan gambar raster PNG, JPEG, atau WebP (SVG tidak diizinkan).',
+  'activity.database.errFileTooLarge': 'Ukuran berkas melebihi batas ({limit}).',
+  'activity.database.errNotOpen': 'Basis data ini belum dibuka untuk penambahan entri.',
+  'activity.database.errClosed': 'Basis data ini sudah ditutup.',
 } as const
 
 export type ActivitiesTranslationKey = keyof typeof activitiesIdMessages

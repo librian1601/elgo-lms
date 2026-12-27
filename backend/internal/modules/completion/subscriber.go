@@ -10,6 +10,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
@@ -48,6 +49,8 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(workshop.EventSubmissionSubmitted, s.onWorkshopSubmissionSubmitted),
 		bus.Subscribe(workshop.EventAssessmentSubmitted, s.onWorkshopAssessmentSubmitted),
 		bus.Subscribe(workshop.EventSubmissionGraded, s.onWorkshopSubmissionGraded),
+		bus.Subscribe(database.EventEntrySubmitted, s.onDatabaseEntrySubmitted),
+		bus.Subscribe(database.EventEntryApproved, s.onDatabaseEntryApproved),
 	}
 	return func() {
 		for _, remove := range removers {
@@ -208,6 +211,29 @@ func (s *Service) onWorkshopSubmissionGraded(ctx context.Context, event eventbus
 	}
 	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
 		applyGradeSignal(sig, ev.Score, ev.MaxScore)
+	})
+}
+
+func (s *Service) onDatabaseEntrySubmitted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(database.EntrySubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	if ev.Status != database.StatusApproved {
+		return nil
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onDatabaseEntryApproved(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(database.EntryApproved)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
 	})
 }
 

@@ -33,6 +33,7 @@ import { LessonFields } from './LessonFields.tsx'
 import { StickyNotesFields } from './StickyNotesFields.tsx'
 import { WikiFields } from './WikiFields.tsx'
 import { WorkshopFields } from './WorkshopFields.tsx'
+import { DatabaseFields } from './DatabaseFields.tsx'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -241,6 +242,10 @@ export function ActivityFields({
           courseId={courseId}
           courseMaxUploadBytes={courseMaxUploadBytes}
         />
+      )}
+
+      {draft.type === 'database' && (
+        <DatabaseFields draft={draft} onChange={onChange} errors={errors} editing={editing} />
       )}
 
       <Checkbox

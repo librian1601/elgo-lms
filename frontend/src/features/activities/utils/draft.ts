@@ -15,6 +15,8 @@ import type { StickyNotesBoard } from '../stickynotes/types.ts'
 import type { Wiki } from '../wiki/types.ts'
 import { parseWorkshopPeers, parseWorkshopPositiveScore } from '../workshop/guards.ts'
 import type { WorkshopDetail } from '../workshop/types.ts'
+import { parseMaxEntriesPerUser } from '../database/guards.ts'
+import type { DatabaseDetail } from '../database/types.ts'
 import type {
   ActivityDetail,
   AssignmentDetail,
@@ -59,6 +61,7 @@ export type DraftType =
   | 'wiki'
   | 'lesson'
   | 'workshop'
+  | 'database'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
@@ -134,6 +137,12 @@ export interface ActivityDraft {
   readonly workshopAssessmentEndAt: string
   readonly workshopInstructionsHtml: string
   readonly workshopAssessmentInstructionsHtml: string
+  /** Database settings. Dynamic fields and entries live on the database view. */
+  readonly databaseRequireApproval: boolean
+  readonly databaseAllowStudentEntries: boolean
+  readonly databaseMaxEntriesPerUser: string
+  readonly databaseOpenAt: string
+  readonly databaseCloseAt: string
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -197,6 +206,11 @@ export const EMPTY_DRAFT: ActivityDraft = {
   workshopAssessmentEndAt: '',
   workshopInstructionsHtml: '',
   workshopAssessmentInstructionsHtml: '',
+  databaseRequireApproval: false,
+  databaseAllowStudentEntries: true,
+  databaseMaxEntriesPerUser: '',
+  databaseOpenAt: '',
+  databaseCloseAt: '',
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -385,6 +399,25 @@ export function draftFromWorkshop(detail: WorkshopDetail): ActivityDraft {
   }
 }
 
+export function draftFromDatabase(detail: DatabaseDetail): ActivityDraft {
+  const { activity, settings } = detail
+  return {
+    ...EMPTY_DRAFT,
+    type: 'database',
+    title: activity.title,
+    summary: activity.summary,
+    isVisible: activity.is_visible,
+    databaseRequireApproval: settings.require_approval,
+    databaseAllowStudentEntries: settings.allow_student_entries,
+    databaseMaxEntriesPerUser:
+      settings.max_entries_per_user !== null && settings.max_entries_per_user !== undefined
+        ? String(settings.max_entries_per_user)
+        : '',
+    databaseOpenAt: toLocalInput(settings.open_at),
+    databaseCloseAt: toLocalInput(settings.close_at),
+  }
+}
+
 function validateWindow(openAt: string, closeAt: string, locale: SiteLocale): void {
   if (closesBeforeOpening(openAt, closeAt)) {
     throw invalidField(
@@ -496,6 +529,24 @@ function validateWorkshopBase(draft: ActivityDraft, locale: SiteLocale) {
     anonymous_peer_review: draft.workshopAnonymousPeerReview,
     instructions_html: draft.workshopInstructionsHtml,
     assessment_instructions_html: draft.workshopAssessmentInstructionsHtml,
+  }
+}
+
+function validateDatabaseBase(draft: ActivityDraft, locale: SiteLocale) {
+  const maxEntries = parseMaxEntriesPerUser(draft.databaseMaxEntriesPerUser)
+  if (!maxEntries.ok) {
+    throw invalidField(
+      'max_entries_per_user',
+      locale === 'en'
+        ? 'Enter a whole number between 1 and 1000, or leave blank.'
+        : 'Isi bilangan bulat antara 1 sampai 1000, atau kosongkan.',
+    )
+  }
+  validateWindow(draft.databaseOpenAt, draft.databaseCloseAt, locale)
+  return {
+    require_approval: draft.databaseRequireApproval,
+    allow_student_entries: draft.databaseAllowStudentEntries,
+    max_entries_per_user: maxEntries.value,
   }
 }
 
@@ -719,6 +770,18 @@ export function toNewActivity(
         },
       }
     }
+    case 'database': {
+      const db = validateDatabaseBase(draft, active)
+      return {
+        type: 'database',
+        body: {
+          ...base,
+          ...db,
+          ...(draft.databaseOpenAt !== '' ? { open_at: toIso(draft.databaseOpenAt) } : {}),
+          ...(draft.databaseCloseAt !== '' ? { close_at: toIso(draft.databaseCloseAt) } : {}),
+        },
+      }
+    }
   }
 }
 
@@ -887,6 +950,22 @@ export function toActivityChange(
         ...(submissionEndAt !== undefined ? { submission_end_at: submissionEndAt } : {}),
         ...(assessmentStartAt !== undefined ? { assessment_start_at: assessmentStartAt } : {}),
         ...(assessmentEndAt !== undefined ? { assessment_end_at: assessmentEndAt } : {}),
+      },
+    }
+  }
+
+  if (draft.type === 'database') {
+    const db = validateDatabaseBase(draft, active)
+    const openAt = changedTime(draft.databaseOpenAt, original.databaseOpenAt)
+    const closeAt = changedTime(draft.databaseCloseAt, original.databaseCloseAt)
+    return {
+      type: 'database',
+      id,
+      body: {
+        ...base,
+        ...db,
+        ...(openAt !== undefined ? { open_at: openAt } : {}),
+        ...(closeAt !== undefined ? { close_at: closeAt } : {}),
       },
     }
   }

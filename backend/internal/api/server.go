@@ -18,6 +18,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
@@ -51,6 +52,8 @@ const (
 	maxCourseMediaUploadBytes = activity.MaxInlineMediaSize + maxBodyBytes
 	// maxFolderUploadBytes caps multi-file folder multipart uploads tightly around MaxFolderTotalBytes.
 	maxFolderUploadBytes = activity.MaxFolderTotalBytes + maxBodyBytes
+	// maxDatabaseEntryUploadBytes caps multi-field database entry multipart uploads.
+	maxDatabaseEntryUploadBytes = database.MaxEntryUploadTotal + maxBodyBytes
 	// maxCSVUploadBytes caps bulk CSV import multipart bodies tightly around 2 MiB.
 	maxCSVUploadBytes = iam.MaxImportSize + maxBodyBytes
 	// maxQuestionImportUploadBytes caps question bank import multipart bodies tightly around 5 MiB.
@@ -93,9 +96,13 @@ const (
 // acceptsFile reports whether the route receives an uploaded file.
 func acceptsFile(route string) bool {
 	return route == uploadRoute || route == folderUploadRoute || route == submissionRoute ||
-		route == workshopSubmissionRoute ||
+		route == workshopSubmissionRoute || isDatabaseEntryUpload(route) ||
 		route == logoUploadRoute || route == courseImageUploadRoute || route == courseMediaUploadRoute ||
 		isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
+}
+
+func isDatabaseEntryUpload(route string) bool {
+	return route == databaseEntryCreateRoute || route == databaseEntryUpdateRoute
 }
 
 func isAvatarUpload(route string) bool {
@@ -170,6 +177,7 @@ type (
 	wikiHandler        = wiki.Handler
 	lessonHandler      = lesson.Handler
 	workshopHandler    = workshop.Handler
+	databaseHandler    = database.Handler
 	completionHandler  = completion.Handler
 	workerHandler      = worker.Handler
 	trashHandler       = trash.Handler
@@ -196,6 +204,7 @@ type Server struct {
 	*wikiHandler
 	*lessonHandler
 	*workshopHandler
+	*databaseHandler
 	*completionHandler
 	*workerHandler
 	*trashHandler
@@ -212,7 +221,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
 	attendanceModule *attendance.Handler, feedbackModule *feedback.Handler,
 	glossaryModule *glossary.Handler, stickyNotesModule *stickynotes.Handler, wikiModule *wiki.Handler,
-	lessonModule *lesson.Handler, workshopModule *workshop.Handler,
+	lessonModule *lesson.Handler, workshopModule *workshop.Handler, databaseModule *database.Handler,
 	completionModule *completion.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
 	downloads storage.SelfServed) *Server {
 	return &Server{
@@ -222,7 +231,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
 		attendanceHandler: attendanceModule, feedbackHandler: feedbackModule,
 		glossaryHandler: glossaryModule, stickyNotesHandler: stickyNotesModule, wikiHandler: wikiModule,
-		lessonHandler: lessonModule, workshopHandler: workshopModule,
+		lessonHandler: lessonModule, workshopHandler: workshopModule, databaseHandler: databaseModule,
 		completionHandler: completionModule, workerHandler: workerModule, trashHandler: trashModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}
@@ -288,6 +297,8 @@ func limitBody(next http.Handler) http.Handler {
 			limit = maxCourseMediaUploadBytes
 		case route == folderUploadRoute:
 			limit = maxFolderUploadBytes
+		case isDatabaseEntryUpload(route):
+			limit = maxDatabaseEntryUploadBytes
 		case isAvatarUpload(route):
 			limit = maxAvatarUploadBytes
 		case isCSVImportUpload(route):

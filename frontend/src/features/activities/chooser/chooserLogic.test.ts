@@ -202,6 +202,17 @@ const SERVER_MODULES: readonly ActivityModule[] = [
     required_capability: 'activity:manage',
     starred: false,
   },
+  {
+    type: 'database',
+    kind: 'database',
+    category: 'activity',
+    default_order: 180,
+    name_key: 'activity.module.database.name',
+    description_key: 'activity.module.database.description',
+    tips_key: 'activity.module.database.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
 ]
 
 describe('activity module runtime type guards', () => {
@@ -245,6 +256,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         'wiki',
         'lesson',
         'workshop',
+        'database',
       ],
     )
     assert.equal(
@@ -300,6 +312,10 @@ describe('resolveChooserModules & availability enforcement', () => {
       '/courses/course-1/sections/sec-2/activities/new?type=workshop',
     )
     assert.equal(
+      resolved[17]?.createRoute,
+      '/courses/course-1/sections/sec-2/activities/new?type=database',
+    )
+    assert.equal(
       buildModuleCreateRoute('c/1', 's/2', 'quiz'),
       '/courses/c%2F1/sections/s%2F2/activities/new?type=quiz',
     )
@@ -317,13 +333,13 @@ describe('resolveChooserModules & availability enforcement', () => {
     const withUnregistered: readonly ActivityModule[] = [
       ...SERVER_MODULES,
       {
-        type: 'database',
+        type: 'scorm',
         kind: 'resource',
         category: 'activity',
-        default_order: 180,
-        name_key: 'activity.module.database.name',
-        description_key: 'activity.module.database.description',
-        tips_key: 'activity.module.database.tips',
+        default_order: 190,
+        name_key: 'activity.module.scorm.name',
+        description_key: 'activity.module.scorm.description',
+        tips_key: 'activity.module.scorm.tips',
         required_capability: 'activity:manage',
         starred: false,
       },
@@ -356,6 +372,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         'wiki',
         'lesson',
         'workshop',
+        'database',
       ],
     )
   })
@@ -387,6 +404,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         'wiki',
         'lesson',
         'workshop',
+        'database',
       ],
     )
   })
@@ -404,12 +422,12 @@ describe('filterChooserModules & search', () => {
     const allText = (m: (typeof resolved)[number]) =>
       `${activitiesIdMessages[m.nameKey]} ${activitiesIdMessages[m.summaryKey]}`
 
-    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 17)
+    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 18)
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'activity', query: '', getSearchText: allText }).map(
         (m) => m.type,
       ),
-      ['assignment', 'quiz', 'forum', 'choice', 'attendance', 'feedback', 'glossary', 'sticky_notes', 'wiki', 'lesson', 'workshop'],
+      ['assignment', 'quiz', 'forum', 'choice', 'attendance', 'feedback', 'glossary', 'sticky_notes', 'wiki', 'lesson', 'workshop', 'database'],
     )
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'resource', query: '', getSearchText: allText }).map(
@@ -545,6 +563,18 @@ describe('filterChooserModules & search', () => {
       ),
       ['workshop'],
     )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'activity', query: 'basis data', getSearchText: idSearch }).map(
+        (m) => m.type,
+      ),
+      ['database'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'activity', query: 'structured entries', getSearchText: enSearch }).map(
+        (m) => m.type,
+      ),
+      ['database'],
+    )
   })
 })
 
@@ -580,7 +610,8 @@ describe('applyOptimisticModuleStar & isActivityModuleKey', () => {
     assert.equal(isActivityModuleKey('wiki'), true)
     assert.equal(isActivityModuleKey('lesson'), true)
     assert.equal(isActivityModuleKey('workshop'), true)
-    assert.equal(isActivityModuleKey('database'), false)
+    assert.equal(isActivityModuleKey('database'), true)
+    assert.equal(isActivityModuleKey('scorm'), false)
     assert.equal(isActivityModuleKey(null), false)
   })
 })

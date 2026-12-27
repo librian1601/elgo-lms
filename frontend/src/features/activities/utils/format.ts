@@ -65,6 +65,8 @@ export function activityKindLabel(
         return 'Lesson'
       case 'workshop':
         return 'Workshop'
+      case 'database':
+        return 'Database'
     }
   }
   switch (activity.kind) {
@@ -100,6 +102,8 @@ export function activityKindLabel(
       return 'Pelajaran'
     case 'workshop':
       return 'Lokakarya'
+    case 'database':
+      return 'Basis data'
   }
 }
 
@@ -260,6 +264,22 @@ export function workshopAssessmentRoute(
   assessmentId: string,
 ): string {
   return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/workshop/assessments/${encodeURIComponent(assessmentId)}`
+}
+
+export function newDatabaseEntryRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/database/entries/new`
+}
+
+export function databaseEntryRoute(courseId: string, activityId: string, entryId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/database/entries/${encodeURIComponent(entryId)}`
+}
+
+export function editDatabaseEntryRoute(
+  courseId: string,
+  activityId: string,
+  entryId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/database/entries/${encodeURIComponent(entryId)}/edit`
 }
 
 const NUMBER_FORMATTERS = new Map<string, Intl.NumberFormat>()

@@ -7,7 +7,11 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 ### Added
 - **Feedback** activity: surveys with single and multiple choice, rating, text and label questions, an open/close window, one or several responses per participant, a response summary that can be shared with participants, and a formula-safe CSV export. Anonymous surveys do not store names or accounts with the answers.
 - **Glossary** activity: rich-text entries with aliases, search over concepts, aliases and definitions, A–Z filters, entries by participants, and optional teacher approval.
+- **Sticky Notes** activity: multi-column collaborative board with semantic column tones, per-participant note caps, card moves, voting, anonymous authors, and board locking.
+- **Wiki** activity: collaborative rich-text pages with automatic home page creation, version history, optimistic-concurrency conflict detection (`409`), non-destructive revert, and page/wiki locking.
 - **Lesson** activity: content and question pages whose buttons and answers lead to the next page, back, to any chosen page or to the end, with feedback per answer, limited or unlimited attempts, a time window, optional review, an attempt report and a formula-safe CSV export. The highest, latest or average score goes to the gradebook.
+- **Workshop** activity: five-phase peer assessment workflow (`Setup`, `Submission`, `Peer Assessment`, `Grading Evaluation`, `Closed`) with weighted rubrics, balanced auto-allocation and manual pairing (preventing self-review), optional anonymous peer review, teacher overrides, formula-safe CSV export, and two separate gradebook items (submission grade and assessment grade).
+- **Database** activity: teacher-defined dynamic field schemas (10 field types including sanitized rich text, strict HTTP/HTTPS URLs, course-capped files, and safe-raster EXIF-stripped images), searchable/filterable/sortable list and single-entry views, optional instructor approval workflow, formula-safe dynamic CSV export, and Recycle Bin + orphan storage cleanup integration.
 - **Email (SMTP) settings** at `/admin/general/smtp`: server, STARTTLS or TLS, sender, a password that is stored encrypted and never shown again, and a test email that names the step that failed.
 - **Self-registration** at `/register`, off by default: open to everyone or with administrator approval, optionally limited to certain email domains, always with email verification. The settings are at `/admin/people/auth`.
 - **Sign-in with Google** (OAuth 2 with PKCE and a verified ID token), set up at `/admin/people/auth`. It follows the registration mode: closed admits existing accounts only, open creates accounts, and approval puts them in the queue. Existing accounts are linked by their email address.
@@ -26,6 +30,7 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - `.gitignore` also ignores `deploy/k8s/secret.yaml` and `deploy/k8s/configmap.yaml` copied from the example templates.
 
 ### Fixed
+- Background worker jobs running longer than the initial visibility lease now automatically renew their lease while active and fence completion/failure updates with an attempt token (Redis + PostgreSQL), preventing duplicate concurrent execution of long-running imports while preserving at-least-once reclaim on worker crash.
 - Blackboard and ExamView imports read each question's **points** and **explanation**, including explanations that are only an image. Both were lost before, so every question was worth 1 point. The import preview and result now show them.
 
 ## [1.8.1] - 2026-12-20
