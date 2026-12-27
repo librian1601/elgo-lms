@@ -42,6 +42,8 @@ const (
 	lessonStepRoute              = "POST /api/v1/lessons/{activityId}/attempts/{attemptId}/steps"
 	workshopSubmissionWriteRoute = "PUT /api/v1/workshops/{activityId}/submission"
 	workshopAssessmentWriteRoute = "PUT /api/v1/workshops/{activityId}/assessments/{assessmentId}" // #nosec G101 -- a route, not a credential
+	databaseEntryCreateRoute     = "POST /api/v1/databases/{activityId}/entries"
+	databaseEntryUpdateRoute     = "PUT /api/v1/databases/{activityId}/entries/{entryId}"
 	registerRoute                = "POST /api/v1/auth/register"
 	resendVerificationRoute      = "POST /api/v1/auth/resend-verification"
 	oauthStartRoute              = "GET /api/v1/auth/oauth/google/start"
@@ -83,6 +85,7 @@ type RateLimits struct {
 	LessonStep              ratelimit.Rule
 	WorkshopSubmissionWrite ratelimit.Rule
 	WorkshopAssessmentWrite ratelimit.Rule
+	DatabaseEntryWrite      ratelimit.Rule
 	Register                ratelimit.Rule
 	// Resend counts per client address, ResendTo per recipient.
 	Resend   ratelimit.Rule
@@ -129,6 +132,7 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		LessonStep:              ratelimit.PerMinute("lesson_step", enrolmentsPerMinute*lessonStepsPerEnrolment),
 		WorkshopSubmissionWrite: ratelimit.PerMinute("workshop_submission_write", enrolmentsPerMinute),
 		WorkshopAssessmentWrite: ratelimit.PerMinute("workshop_assessment_write", enrolmentsPerMinute*2),
+		DatabaseEntryWrite:      ratelimit.PerMinute("database_entry_write", enrolmentsPerMinute*2),
 		Register:                ratelimit.PerMinute("register", loginsPerMinute),
 		Resend:                  ratelimit.PerMinute("resend_verification", (loginsPerMinute+1)/2),
 		ResendTo:                resendTo,
@@ -298,6 +302,12 @@ func (l RateLimits) check(r *http.Request) error {
 			return nil
 		}
 		return l.Limiter.Allow(r.Context(), l.WorkshopAssessmentWrite, userID.String())
+	case databaseEntryCreateRoute, databaseEntryUpdateRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.DatabaseEntryWrite, userID.String())
 	default:
 		return nil
 	}

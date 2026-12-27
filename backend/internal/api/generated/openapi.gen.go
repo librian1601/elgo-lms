@@ -6,6 +6,7 @@ package generated
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -25,6 +26,7 @@ const (
 	ActivityKindAttendance  ActivityKind = "attendance"
 	ActivityKindBook        ActivityKind = "book"
 	ActivityKindChoice      ActivityKind = "choice"
+	ActivityKindDatabase    ActivityKind = "database"
 	ActivityKindFeedback    ActivityKind = "feedback"
 	ActivityKindFolder      ActivityKind = "folder"
 	ActivityKindForum       ActivityKind = "forum"
@@ -49,6 +51,8 @@ func (e ActivityKind) Valid() bool {
 	case ActivityKindBook:
 		return true
 	case ActivityKindChoice:
+		return true
+	case ActivityKindDatabase:
 		return true
 	case ActivityKindFeedback:
 		return true
@@ -601,6 +605,147 @@ func (e CreateActivityRequestKind) Valid() bool {
 	case CreateActivityKindResource:
 		return true
 	case CreateActivityKindTextMedia:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseEntrySort.
+const (
+	DatabaseEntrySortField  DatabaseEntrySort = "field"
+	DatabaseEntrySortNewest DatabaseEntrySort = "newest"
+	DatabaseEntrySortOldest DatabaseEntrySort = "oldest"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseEntrySort enum.
+func (e DatabaseEntrySort) Valid() bool {
+	switch e {
+	case DatabaseEntrySortField:
+		return true
+	case DatabaseEntrySortNewest:
+		return true
+	case DatabaseEntrySortOldest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseEntryStatus.
+const (
+	DatabaseEntryStatusApproved DatabaseEntryStatus = "approved"
+	DatabaseEntryStatusPending  DatabaseEntryStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseEntryStatus enum.
+func (e DatabaseEntryStatus) Valid() bool {
+	switch e {
+	case DatabaseEntryStatusApproved:
+		return true
+	case DatabaseEntryStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseEntryStatusFilter.
+const (
+	DatabaseEntryStatusFilterAll      DatabaseEntryStatusFilter = "all"
+	DatabaseEntryStatusFilterApproved DatabaseEntryStatusFilter = "approved"
+	DatabaseEntryStatusFilterPending  DatabaseEntryStatusFilter = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseEntryStatusFilter enum.
+func (e DatabaseEntryStatusFilter) Valid() bool {
+	switch e {
+	case DatabaseEntryStatusFilterAll:
+		return true
+	case DatabaseEntryStatusFilterApproved:
+		return true
+	case DatabaseEntryStatusFilterPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseFieldType.
+const (
+	DatabaseFieldTypeCheckbox    DatabaseFieldType = "checkbox"
+	DatabaseFieldTypeDate        DatabaseFieldType = "date"
+	DatabaseFieldTypeFile        DatabaseFieldType = "file"
+	DatabaseFieldTypeImage       DatabaseFieldType = "image"
+	DatabaseFieldTypeMultiselect DatabaseFieldType = "multiselect"
+	DatabaseFieldTypeNumber      DatabaseFieldType = "number"
+	DatabaseFieldTypeSelect      DatabaseFieldType = "select"
+	DatabaseFieldTypeText        DatabaseFieldType = "text"
+	DatabaseFieldTypeTextarea    DatabaseFieldType = "textarea"
+	DatabaseFieldTypeURL         DatabaseFieldType = "url"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseFieldType enum.
+func (e DatabaseFieldType) Valid() bool {
+	switch e {
+	case DatabaseFieldTypeCheckbox:
+		return true
+	case DatabaseFieldTypeDate:
+		return true
+	case DatabaseFieldTypeFile:
+		return true
+	case DatabaseFieldTypeImage:
+		return true
+	case DatabaseFieldTypeMultiselect:
+		return true
+	case DatabaseFieldTypeNumber:
+		return true
+	case DatabaseFieldTypeSelect:
+		return true
+	case DatabaseFieldTypeText:
+		return true
+	case DatabaseFieldTypeTextarea:
+		return true
+	case DatabaseFieldTypeURL:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseSortDirection.
+const (
+	DatabaseSortDirectionAsc  DatabaseSortDirection = "asc"
+	DatabaseSortDirectionDesc DatabaseSortDirection = "desc"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseSortDirection enum.
+func (e DatabaseSortDirection) Valid() bool {
+	switch e {
+	case DatabaseSortDirectionAsc:
+		return true
+	case DatabaseSortDirectionDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatabaseWindowStatus.
+const (
+	DatabaseWindowStatusClosed  DatabaseWindowStatus = "closed"
+	DatabaseWindowStatusNotOpen DatabaseWindowStatus = "not_open"
+	DatabaseWindowStatusOpen    DatabaseWindowStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the DatabaseWindowStatus enum.
+func (e DatabaseWindowStatus) Valid() bool {
+	switch e {
+	case DatabaseWindowStatusClosed:
+		return true
+	case DatabaseWindowStatusNotOpen:
+		return true
+	case DatabaseWindowStatusOpen:
 		return true
 	default:
 		return false
@@ -3077,6 +3222,18 @@ type CreateCourseRequest struct {
 	Visible *bool `json:"visible,omitempty"`
 }
 
+// CreateDatabaseRequest defines model for CreateDatabaseRequest.
+type CreateDatabaseRequest struct {
+	AllowStudentEntries *bool                  `json:"allow_student_entries,omitempty"`
+	CloseAt             *time.Time             `json:"close_at,omitempty"`
+	IsVisible           *bool                  `json:"is_visible,omitempty"`
+	MaxEntriesPerUser   nullable.Nullable[int] `json:"max_entries_per_user,omitempty"`
+	OpenAt              *time.Time             `json:"open_at,omitempty"`
+	RequireApproval     *bool                  `json:"require_approval,omitempty"`
+	Summary             *string                `json:"summary,omitempty"`
+	Title               string                 `json:"title"`
+}
+
 // CreateEnrollmentRequest defines model for CreateEnrollmentRequest.
 type CreateEnrollmentRequest struct {
 	// RoleSlug Roles an enrolment can carry.
@@ -3438,6 +3595,159 @@ type CreateWorkshopRequest struct {
 	Summary                    *string    `json:"summary,omitempty"`
 	Title                      string     `json:"title"`
 }
+
+// DatabaseCounts defines model for DatabaseCounts.
+type DatabaseCounts struct {
+	ApprovedCount  int `json:"approved_count"`
+	MyEntriesCount int `json:"my_entries_count"`
+	PendingCount   int `json:"pending_count"`
+}
+
+// DatabaseDetail defines model for DatabaseDetail.
+type DatabaseDetail struct {
+	Activity       Activity             `json:"activity"`
+	CanAddEntry    bool                 `json:"can_add_entry"`
+	CanManage      bool                 `json:"can_manage"`
+	Counts         DatabaseCounts       `json:"counts"`
+	Fields         []DatabaseField      `json:"fields"`
+	MaxImageBytes  int64                `json:"max_image_bytes"`
+	MaxUploadBytes int64                `json:"max_upload_bytes"`
+	Settings       DatabaseSettings     `json:"settings"`
+	WindowStatus   DatabaseWindowStatus `json:"window_status"`
+}
+
+// DatabaseEntry defines model for DatabaseEntry.
+type DatabaseEntry struct {
+	ActivityId openapi_types.UUID   `json:"activity_id"`
+	ApprovedAt *time.Time           `json:"approved_at,omitempty"`
+	ApprovedBy *DatabasePerson      `json:"approved_by,omitempty"`
+	Author     DatabasePerson       `json:"author"`
+	CanApprove bool                 `json:"can_approve"`
+	CanDelete  bool                 `json:"can_delete"`
+	CanEdit    bool                 `json:"can_edit"`
+	CreatedAt  time.Time            `json:"created_at"`
+	Id         openapi_types.UUID   `json:"id"`
+	Status     DatabaseEntryStatus  `json:"status"`
+	UpdatedAt  time.Time            `json:"updated_at"`
+	Values     []DatabaseEntryValue `json:"values"`
+}
+
+// DatabaseEntryDetail defines model for DatabaseEntryDetail.
+type DatabaseEntryDetail struct {
+	Entry           DatabaseEntry       `json:"entry"`
+	Fields          []DatabaseField     `json:"fields"`
+	NextEntryId     *openapi_types.UUID `json:"next_entry_id,omitempty"`
+	PreviousEntryId *openapi_types.UUID `json:"previous_entry_id,omitempty"`
+}
+
+// DatabaseEntryMultipartRequest defines model for DatabaseEntryMultipartRequest.
+type DatabaseEntryMultipartRequest struct {
+	// Payload JSON-encoded `DatabaseEntryPayload`.
+	Payload              string                        `json:"payload"`
+	AdditionalProperties map[string]openapi_types.File `json:"-"`
+}
+
+// DatabaseEntryPage defines model for DatabaseEntryPage.
+type DatabaseEntryPage struct {
+	Items  []DatabaseEntry `json:"items"`
+	Limit  int             `json:"limit"`
+	Offset int             `json:"offset"`
+	Total  int             `json:"total"`
+}
+
+// DatabaseEntrySort defines model for DatabaseEntrySort.
+type DatabaseEntrySort string
+
+// DatabaseEntryStatus defines model for DatabaseEntryStatus.
+type DatabaseEntryStatus string
+
+// DatabaseEntryStatusFilter defines model for DatabaseEntryStatusFilter.
+type DatabaseEntryStatusFilter string
+
+// DatabaseEntryValue defines model for DatabaseEntryValue.
+type DatabaseEntryValue struct {
+	FieldId   openapi_types.UUID `json:"field_id"`
+	FieldType DatabaseFieldType  `json:"field_type"`
+	File      *DatabaseFileValue `json:"file,omitempty"`
+	ValueBool *bool              `json:"value_bool,omitempty"`
+
+	// ValueDate ISO calendar date (YYYY-MM-DD).
+	ValueDate    *string   `json:"value_date,omitempty"`
+	ValueNumber  *float64  `json:"value_number,omitempty"`
+	ValueOptions *[]string `json:"value_options,omitempty"`
+	ValueText    *string   `json:"value_text,omitempty"`
+}
+
+// DatabaseField defines model for DatabaseField.
+type DatabaseField struct {
+	ActivityId  openapi_types.UUID `json:"activity_id"`
+	CreatedAt   time.Time          `json:"created_at"`
+	Description string             `json:"description"`
+	FieldType   DatabaseFieldType  `json:"field_type"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Locked True once entry values reference this field (`field_type` cannot change).
+	Locked     bool      `json:"locked"`
+	Name       string    `json:"name"`
+	Options    []string  `json:"options"`
+	Position   int       `json:"position"`
+	Required   bool      `json:"required"`
+	ShowInList bool      `json:"show_in_list"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// DatabaseFieldInput defines model for DatabaseFieldInput.
+type DatabaseFieldInput struct {
+	Description *string           `json:"description,omitempty"`
+	FieldType   DatabaseFieldType `json:"field_type"`
+	Name        string            `json:"name"`
+	Options     *[]string         `json:"options,omitempty"`
+	Required    *bool             `json:"required,omitempty"`
+	ShowInList  *bool             `json:"show_in_list,omitempty"`
+}
+
+// DatabaseFieldList defines model for DatabaseFieldList.
+type DatabaseFieldList struct {
+	Items []DatabaseField `json:"items"`
+}
+
+// DatabaseFieldType defines model for DatabaseFieldType.
+type DatabaseFieldType string
+
+// DatabaseFileValue defines model for DatabaseFileValue.
+type DatabaseFileValue struct {
+	DownloadExpiresAt time.Time `json:"download_expires_at"`
+	DownloadUrl       string    `json:"download_url"`
+	FileName          string    `json:"file_name"`
+	FileSize          int64     `json:"file_size"`
+	MimeType          string    `json:"mime_type"`
+}
+
+// DatabasePerson defines model for DatabasePerson.
+type DatabasePerson struct {
+	AvatarUrl *string            `json:"avatar_url,omitempty"`
+	Email     *string            `json:"email,omitempty"`
+	FullName  string             `json:"full_name"`
+	Id        openapi_types.UUID `json:"id"`
+}
+
+// DatabaseSettings defines model for DatabaseSettings.
+type DatabaseSettings struct {
+	ActivityId          openapi_types.UUID     `json:"activity_id"`
+	AllowStudentEntries bool                   `json:"allow_student_entries"`
+	CloseAt             *time.Time             `json:"close_at,omitempty"`
+	CreatedAt           time.Time              `json:"created_at"`
+	MaxEntriesPerUser   nullable.Nullable[int] `json:"max_entries_per_user,omitempty"`
+	OpenAt              *time.Time             `json:"open_at,omitempty"`
+	RequireApproval     bool                   `json:"require_approval"`
+	UpdatedAt           time.Time              `json:"updated_at"`
+}
+
+// DatabaseSortDirection defines model for DatabaseSortDirection.
+type DatabaseSortDirection string
+
+// DatabaseWindowStatus defines model for DatabaseWindowStatus.
+type DatabaseWindowStatus string
 
 // DependencyStatus Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
 type DependencyStatus string
@@ -5075,6 +5385,11 @@ type ReorderBookChaptersRequest struct {
 	ChapterIds []openapi_types.UUID `json:"chapter_ids"`
 }
 
+// ReorderDatabaseFieldsRequest defines model for ReorderDatabaseFieldsRequest.
+type ReorderDatabaseFieldsRequest struct {
+	FieldIds []openapi_types.UUID `json:"field_ids"`
+}
+
 // ReorderFeedbackQuestionsRequest defines model for ReorderFeedbackQuestionsRequest.
 type ReorderFeedbackQuestionsRequest struct {
 	QuestionIds []openapi_types.UUID `json:"question_ids"`
@@ -5874,6 +6189,18 @@ type UpdateCourseRequest struct {
 	Title      *string           `json:"title,omitempty"`
 	Visibility *CourseVisibility `json:"visibility,omitempty"`
 	Visible    *bool             `json:"visible,omitempty"`
+}
+
+// UpdateDatabaseRequest defines model for UpdateDatabaseRequest.
+type UpdateDatabaseRequest struct {
+	AllowStudentEntries *bool                        `json:"allow_student_entries,omitempty"`
+	CloseAt             nullable.Nullable[time.Time] `json:"close_at,omitempty"`
+	IsVisible           *bool                        `json:"is_visible,omitempty"`
+	MaxEntriesPerUser   nullable.Nullable[int]       `json:"max_entries_per_user,omitempty"`
+	OpenAt              nullable.Nullable[time.Time] `json:"open_at,omitempty"`
+	RequireApproval     *bool                        `json:"require_approval,omitempty"`
+	Summary             *string                      `json:"summary,omitempty"`
+	Title               *string                      `json:"title,omitempty"`
 }
 
 // UpdateEnrollmentRequest Omitted fields are left unchanged.
@@ -7048,6 +7375,20 @@ type ListEnrollmentsParams struct {
 	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
 }
 
+// ListDatabaseEntriesParams defines parameters for ListDatabaseEntries.
+type ListDatabaseEntriesParams struct {
+	// Q Case-insensitive search across entry field values and field names.
+	Q             *string                    `form:"q,omitempty" json:"q,omitempty"`
+	Status        *DatabaseEntryStatusFilter `form:"status,omitempty" json:"status,omitempty"`
+	FilterFieldId *openapi_types.UUID        `form:"filter_field_id,omitempty" json:"filter_field_id,omitempty"`
+	FilterValue   *string                    `form:"filter_value,omitempty" json:"filter_value,omitempty"`
+	Sort          *DatabaseEntrySort         `form:"sort,omitempty" json:"sort,omitempty"`
+	SortFieldId   *openapi_types.UUID        `form:"sort_field_id,omitempty" json:"sort_field_id,omitempty"`
+	SortDir       *DatabaseSortDirection     `form:"sort_dir,omitempty" json:"sort_dir,omitempty"`
+	Limit         *PageLimit                 `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset        *PageOffset                `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListFeedbackSubmissionsParams defines parameters for ListFeedbackSubmissions.
 type ListFeedbackSubmissionsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -7357,6 +7698,9 @@ type CreateAttendanceJSONRequestBody = CreateAttendanceRequest
 // CreateChoiceJSONRequestBody defines body for CreateChoice for application/json ContentType.
 type CreateChoiceJSONRequestBody = CreateChoiceRequest
 
+// CreateDatabaseJSONRequestBody defines body for CreateDatabase for application/json ContentType.
+type CreateDatabaseJSONRequestBody = CreateDatabaseRequest
+
 // CreateFeedbackJSONRequestBody defines body for CreateFeedback for application/json ContentType.
 type CreateFeedbackJSONRequestBody = CreateFeedbackRequest
 
@@ -7401,6 +7745,24 @@ type ReorderSectionsJSONRequestBody = ReorderSectionsRequest
 
 // UpdateSectionJSONRequestBody defines body for UpdateSection for application/json ContentType.
 type UpdateSectionJSONRequestBody = UpdateSectionRequest
+
+// UpdateDatabaseJSONRequestBody defines body for UpdateDatabase for application/json ContentType.
+type UpdateDatabaseJSONRequestBody = UpdateDatabaseRequest
+
+// CreateDatabaseEntryMultipartRequestBody defines body for CreateDatabaseEntry for multipart/form-data ContentType.
+type CreateDatabaseEntryMultipartRequestBody = DatabaseEntryMultipartRequest
+
+// UpdateDatabaseEntryMultipartRequestBody defines body for UpdateDatabaseEntry for multipart/form-data ContentType.
+type UpdateDatabaseEntryMultipartRequestBody = DatabaseEntryMultipartRequest
+
+// CreateDatabaseFieldJSONRequestBody defines body for CreateDatabaseField for application/json ContentType.
+type CreateDatabaseFieldJSONRequestBody = DatabaseFieldInput
+
+// ReorderDatabaseFieldsJSONRequestBody defines body for ReorderDatabaseFields for application/json ContentType.
+type ReorderDatabaseFieldsJSONRequestBody = ReorderDatabaseFieldsRequest
+
+// UpdateDatabaseFieldJSONRequestBody defines body for UpdateDatabaseField for application/json ContentType.
+type UpdateDatabaseFieldJSONRequestBody = DatabaseFieldInput
 
 // UpdateFeedbackJSONRequestBody defines body for UpdateFeedback for application/json ContentType.
 type UpdateFeedbackJSONRequestBody = UpdateFeedbackRequest
@@ -7611,6 +7973,72 @@ type UpsertWorkshopSubmissionMultipartRequestBody = UpsertWorkshopSubmissionRequ
 
 // OverrideWorkshopSubmissionGradeJSONRequestBody defines body for OverrideWorkshopSubmissionGrade for application/json ContentType.
 type OverrideWorkshopSubmissionGradeJSONRequestBody = OverrideWorkshopSubmissionGradeRequest
+
+// Getter for additional properties for DatabaseEntryMultipartRequest. Returns the specified
+// element and whether it was found
+func (a DatabaseEntryMultipartRequest) Get(fieldName string) (value openapi_types.File, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for DatabaseEntryMultipartRequest
+func (a *DatabaseEntryMultipartRequest) Set(fieldName string, value openapi_types.File) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]openapi_types.File)
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for DatabaseEntryMultipartRequest to handle AdditionalProperties
+func (a *DatabaseEntryMultipartRequest) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := runtime.JSONUnmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["payload"]; found {
+		err = runtime.JSONUnmarshal(raw, &a.Payload)
+		if err != nil {
+			return fmt.Errorf("error reading 'payload': %w", err)
+		}
+		delete(object, "payload")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]openapi_types.File)
+		for fieldName, fieldBuf := range object {
+			var fieldVal openapi_types.File
+			err := runtime.JSONUnmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for DatabaseEntryMultipartRequest to handle AdditionalProperties
+func (a DatabaseEntryMultipartRequest) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["payload"], err = runtime.JSONMarshal(a.Payload)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'payload': %w", err)
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = runtime.JSONMarshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return runtime.JSONMarshal(object)
+}
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -8022,6 +8450,9 @@ type ServerInterface interface {
 	// CreateChoice Add a choice poll
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/choices)
 	CreateChoice(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateDatabase Create a database activity
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/databases)
+	CreateDatabase(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
 	// CreateFeedback Add a feedback survey
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/feedback)
 	CreateFeedback(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
@@ -8088,6 +8519,45 @@ type ServerInterface interface {
 	// UpdateSection Update a section
 	// (PATCH /api/v1/courses/{id}/sections/{sectionId})
 	UpdateSection(w http.ResponseWriter, r *http.Request, id CourseId, sectionId openapi_types.UUID)
+	// GetDatabase Get database settings, dynamic field schema, counts, and caller state
+	// (GET /api/v1/databases/{activityId})
+	GetDatabase(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// UpdateDatabase Update database title, visibility, or settings
+	// (PATCH /api/v1/databases/{activityId})
+	UpdateDatabase(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ListDatabaseEntries List, search, filter, and sort database entries
+	// (GET /api/v1/databases/{activityId}/entries)
+	ListDatabaseEntries(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListDatabaseEntriesParams)
+	// CreateDatabaseEntry Add a new database entry
+	// (POST /api/v1/databases/{activityId}/entries)
+	CreateDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ExportDatabaseEntriesCsv Export all database entries with dynamic field columns as CSV
+	// (GET /api/v1/databases/{activityId}/entries/export)
+	ExportDatabaseEntriesCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// DeleteDatabaseEntry Delete a database entry
+	// (DELETE /api/v1/databases/{activityId}/entries/{entryId})
+	DeleteDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID)
+	// GetDatabaseEntry Get single database entry detail with all field values and prev/next navigation
+	// (GET /api/v1/databases/{activityId}/entries/{entryId})
+	GetDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID)
+	// UpdateDatabaseEntry Update a database entry
+	// (PUT /api/v1/databases/{activityId}/entries/{entryId})
+	UpdateDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID)
+	// ApproveDatabaseEntry Approve a pending database entry
+	// (POST /api/v1/databases/{activityId}/entries/{entryId}/approve)
+	ApproveDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID)
+	// CreateDatabaseField Add a dynamic field to a database schema
+	// (POST /api/v1/databases/{activityId}/fields)
+	CreateDatabaseField(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ReorderDatabaseFields Reorder database fields
+	// (PUT /api/v1/databases/{activityId}/fields/order)
+	ReorderDatabaseFields(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// DeleteDatabaseField Delete a database field and its stored entry values
+	// (DELETE /api/v1/databases/{activityId}/fields/{fieldId})
+	DeleteDatabaseField(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, fieldId openapi_types.UUID)
+	// UpdateDatabaseField Update a database field definition
+	// (PUT /api/v1/databases/{activityId}/fields/{fieldId})
+	UpdateDatabaseField(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, fieldId openapi_types.UUID)
 	// GetFeedback Get a feedback survey and its questions
 	// (GET /api/v1/feedback/{activityId})
 	GetFeedback(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
@@ -9368,6 +9838,12 @@ func (_ Unimplemented) CreateChoice(w http.ResponseWriter, r *http.Request, cour
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateDatabase Create a database activity
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/databases)
+func (_ Unimplemented) CreateDatabase(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CreateFeedback Add a feedback survey
 // (POST /api/v1/courses/{courseId}/sections/{sectionId}/feedback)
 func (_ Unimplemented) CreateFeedback(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
@@ -9497,6 +9973,84 @@ func (_ Unimplemented) DeleteSection(w http.ResponseWriter, r *http.Request, id 
 // UpdateSection Update a section
 // (PATCH /api/v1/courses/{id}/sections/{sectionId})
 func (_ Unimplemented) UpdateSection(w http.ResponseWriter, r *http.Request, id CourseId, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDatabase Get database settings, dynamic field schema, counts, and caller state
+// (GET /api/v1/databases/{activityId})
+func (_ Unimplemented) GetDatabase(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateDatabase Update database title, visibility, or settings
+// (PATCH /api/v1/databases/{activityId})
+func (_ Unimplemented) UpdateDatabase(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListDatabaseEntries List, search, filter, and sort database entries
+// (GET /api/v1/databases/{activityId}/entries)
+func (_ Unimplemented) ListDatabaseEntries(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListDatabaseEntriesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateDatabaseEntry Add a new database entry
+// (POST /api/v1/databases/{activityId}/entries)
+func (_ Unimplemented) CreateDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportDatabaseEntriesCsv Export all database entries with dynamic field columns as CSV
+// (GET /api/v1/databases/{activityId}/entries/export)
+func (_ Unimplemented) ExportDatabaseEntriesCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteDatabaseEntry Delete a database entry
+// (DELETE /api/v1/databases/{activityId}/entries/{entryId})
+func (_ Unimplemented) DeleteDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetDatabaseEntry Get single database entry detail with all field values and prev/next navigation
+// (GET /api/v1/databases/{activityId}/entries/{entryId})
+func (_ Unimplemented) GetDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateDatabaseEntry Update a database entry
+// (PUT /api/v1/databases/{activityId}/entries/{entryId})
+func (_ Unimplemented) UpdateDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveDatabaseEntry Approve a pending database entry
+// (POST /api/v1/databases/{activityId}/entries/{entryId}/approve)
+func (_ Unimplemented) ApproveDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateDatabaseField Add a dynamic field to a database schema
+// (POST /api/v1/databases/{activityId}/fields)
+func (_ Unimplemented) CreateDatabaseField(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReorderDatabaseFields Reorder database fields
+// (PUT /api/v1/databases/{activityId}/fields/order)
+func (_ Unimplemented) ReorderDatabaseFields(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteDatabaseField Delete a database field and its stored entry values
+// (DELETE /api/v1/databases/{activityId}/fields/{fieldId})
+func (_ Unimplemented) DeleteDatabaseField(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, fieldId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateDatabaseField Update a database field definition
+// (PUT /api/v1/databases/{activityId}/fields/{fieldId})
+func (_ Unimplemented) UpdateDatabaseField(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, fieldId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14599,6 +15153,41 @@ func (siw *ServerInterfaceWrapper) CreateChoice(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// CreateDatabase operation middleware
+func (siw *ServerInterfaceWrapper) CreateDatabase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDatabase(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateFeedback operation middleware
 func (siw *ServerInterfaceWrapper) CreateFeedback(w http.ResponseWriter, r *http.Request) {
 
@@ -15312,6 +15901,518 @@ func (siw *ServerInterfaceWrapper) UpdateSection(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateSection(w, r, id, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDatabase operation middleware
+func (siw *ServerInterfaceWrapper) GetDatabase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatabase(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDatabase operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDatabase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDatabase(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDatabaseEntries operation middleware
+func (siw *ServerInterfaceWrapper) ListDatabaseEntries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDatabaseEntriesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "filter_field_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter_field_id", r.URL.Query(), &params.FilterFieldId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter_field_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter_field_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "filter_value" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter_value", r.URL.Query(), &params.FilterValue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter_value"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter_value", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort_field_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort_field_id", r.URL.Query(), &params.SortFieldId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort_field_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort_field_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort_dir" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort_dir", r.URL.Query(), &params.SortDir, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort_dir"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort_dir", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDatabaseEntries(w, r, activityId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDatabaseEntry operation middleware
+func (siw *ServerInterfaceWrapper) CreateDatabaseEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDatabaseEntry(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportDatabaseEntriesCsv operation middleware
+func (siw *ServerInterfaceWrapper) ExportDatabaseEntriesCsv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportDatabaseEntriesCsv(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDatabaseEntry operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDatabaseEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDatabaseEntry(w, r, activityId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDatabaseEntry operation middleware
+func (siw *ServerInterfaceWrapper) GetDatabaseEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDatabaseEntry(w, r, activityId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDatabaseEntry operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDatabaseEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDatabaseEntry(w, r, activityId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveDatabaseEntry operation middleware
+func (siw *ServerInterfaceWrapper) ApproveDatabaseEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "entryId" -------------
+	var entryId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "entryId", chi.URLParam(r, "entryId"), &entryId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveDatabaseEntry(w, r, activityId, entryId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDatabaseField operation middleware
+func (siw *ServerInterfaceWrapper) CreateDatabaseField(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDatabaseField(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReorderDatabaseFields operation middleware
+func (siw *ServerInterfaceWrapper) ReorderDatabaseFields(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReorderDatabaseFields(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDatabaseField operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDatabaseField(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fieldId" -------------
+	var fieldId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fieldId", chi.URLParam(r, "fieldId"), &fieldId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fieldId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDatabaseField(w, r, activityId, fieldId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDatabaseField operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDatabaseField(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fieldId" -------------
+	var fieldId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fieldId", chi.URLParam(r, "fieldId"), &fieldId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fieldId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDatabaseField(w, r, activityId, fieldId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21018,6 +22119,48 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/workshops/{activityId}/grades/export", wrapper.ExportWorkshopGradesCsv)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/databases", wrapper.CreateDatabase)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/databases/{activityId}", wrapper.GetDatabase)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/databases/{activityId}", wrapper.UpdateDatabase)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/databases/{activityId}/fields", wrapper.CreateDatabaseField)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/databases/{activityId}/fields/order", wrapper.ReorderDatabaseFields)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/databases/{activityId}/fields/{fieldId}", wrapper.DeleteDatabaseField)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/databases/{activityId}/fields/{fieldId}", wrapper.UpdateDatabaseField)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/databases/{activityId}/entries", wrapper.ListDatabaseEntries)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/databases/{activityId}/entries", wrapper.CreateDatabaseEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/databases/{activityId}/entries/export", wrapper.ExportDatabaseEntriesCsv)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/databases/{activityId}/entries/{entryId}", wrapper.DeleteDatabaseEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/databases/{activityId}/entries/{entryId}", wrapper.GetDatabaseEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/databases/{activityId}/entries/{entryId}", wrapper.UpdateDatabaseEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/databases/{activityId}/entries/{entryId}/approve", wrapper.ApproveDatabaseEntry)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/portal/announcements", wrapper.ListPortalAnnouncements)
@@ -34955,6 +36098,111 @@ func (response CreateChoicedefaultApplicationProblemPlusJSONResponse) VisitCreat
 	return err
 }
 
+type CreateDatabaseRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *CreateDatabaseJSONRequestBody
+}
+
+type CreateDatabaseResponseObject interface {
+	VisitCreateDatabaseResponse(w http.ResponseWriter) error
+}
+
+type CreateDatabase201JSONResponse DatabaseDetail
+
+func (response CreateDatabase201JSONResponse) VisitCreateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabase400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabase400ApplicationProblemPlusJSONResponse) VisitCreateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabase401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabase401ApplicationProblemPlusJSONResponse) VisitCreateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabase403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabase403ApplicationProblemPlusJSONResponse) VisitCreateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabase404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabase404ApplicationProblemPlusJSONResponse) VisitCreateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabasedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateDatabasedefaultApplicationProblemPlusJSONResponse) VisitCreateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateFeedbackRequestObject struct {
 	CourseId  openapi_types.UUID `json:"courseId"`
 	SectionId openapi_types.UUID `json:"sectionId"`
@@ -37309,6 +38557,1404 @@ type UpdateSectiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateSectiondefaultApplicationProblemPlusJSONResponse) VisitUpdateSectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabaseRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetDatabaseResponseObject interface {
+	VisitGetDatabaseResponse(w http.ResponseWriter) error
+}
+
+type GetDatabase200JSONResponse DatabaseDetail
+
+func (response GetDatabase200JSONResponse) VisitGetDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabase401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetDatabase401ApplicationProblemPlusJSONResponse) VisitGetDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabase403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetDatabase403ApplicationProblemPlusJSONResponse) VisitGetDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabase404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetDatabase404ApplicationProblemPlusJSONResponse) VisitGetDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabasedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetDatabasedefaultApplicationProblemPlusJSONResponse) VisitGetDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *UpdateDatabaseJSONRequestBody
+}
+
+type UpdateDatabaseResponseObject interface {
+	VisitUpdateDatabaseResponse(w http.ResponseWriter) error
+}
+
+type UpdateDatabase200JSONResponse DatabaseDetail
+
+func (response UpdateDatabase200JSONResponse) VisitUpdateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabase400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabase400ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabase401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabase401ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabase403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabase403ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabase404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabase404ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabasedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateDatabasedefaultApplicationProblemPlusJSONResponse) VisitUpdateDatabaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatabaseEntriesRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Params     ListDatabaseEntriesParams
+}
+
+type ListDatabaseEntriesResponseObject interface {
+	VisitListDatabaseEntriesResponse(w http.ResponseWriter) error
+}
+
+type ListDatabaseEntries200JSONResponse DatabaseEntryPage
+
+func (response ListDatabaseEntries200JSONResponse) VisitListDatabaseEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatabaseEntries400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListDatabaseEntries400ApplicationProblemPlusJSONResponse) VisitListDatabaseEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatabaseEntries401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListDatabaseEntries401ApplicationProblemPlusJSONResponse) VisitListDatabaseEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatabaseEntries403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListDatabaseEntries403ApplicationProblemPlusJSONResponse) VisitListDatabaseEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatabaseEntries404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListDatabaseEntries404ApplicationProblemPlusJSONResponse) VisitListDatabaseEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDatabaseEntriesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListDatabaseEntriesdefaultApplicationProblemPlusJSONResponse) VisitListDatabaseEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *multipart.Reader
+}
+
+type CreateDatabaseEntryResponseObject interface {
+	VisitCreateDatabaseEntryResponse(w http.ResponseWriter) error
+}
+
+type CreateDatabaseEntry201JSONResponse DatabaseEntry
+
+func (response CreateDatabaseEntry201JSONResponse) VisitCreateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseEntry400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseEntry400ApplicationProblemPlusJSONResponse) VisitCreateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseEntry401ApplicationProblemPlusJSONResponse) VisitCreateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseEntry403ApplicationProblemPlusJSONResponse) VisitCreateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseEntry404ApplicationProblemPlusJSONResponse) VisitCreateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseEntry409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseEntry409ApplicationProblemPlusJSONResponse) VisitCreateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseEntry429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseEntry429ApplicationProblemPlusJSONResponse) VisitCreateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateDatabaseEntrydefaultApplicationProblemPlusJSONResponse) VisitCreateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportDatabaseEntriesCsvRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type ExportDatabaseEntriesCsvResponseObject interface {
+	VisitExportDatabaseEntriesCsvResponse(w http.ResponseWriter) error
+}
+
+type ExportDatabaseEntriesCsv200ResponseHeaders struct {
+	CacheControl        *string
+	ContentDisposition  *string
+	XContentTypeOptions *string
+}
+
+type ExportDatabaseEntriesCsv200TextcsvCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportDatabaseEntriesCsv200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportDatabaseEntriesCsv200TextcsvCharsetUtf8Response) VisitExportDatabaseEntriesCsvResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportDatabaseEntriesCsv401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportDatabaseEntriesCsv401ApplicationProblemPlusJSONResponse) VisitExportDatabaseEntriesCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportDatabaseEntriesCsv403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportDatabaseEntriesCsv403ApplicationProblemPlusJSONResponse) VisitExportDatabaseEntriesCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportDatabaseEntriesCsv404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportDatabaseEntriesCsv404ApplicationProblemPlusJSONResponse) VisitExportDatabaseEntriesCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportDatabaseEntriesCsvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ExportDatabaseEntriesCsvdefaultApplicationProblemPlusJSONResponse) VisitExportDatabaseEntriesCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDatabaseEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	EntryId    openapi_types.UUID `json:"entryId"`
+}
+
+type DeleteDatabaseEntryResponseObject interface {
+	VisitDeleteDatabaseEntryResponse(w http.ResponseWriter) error
+}
+
+type DeleteDatabaseEntry204Response struct {
+}
+
+func (response DeleteDatabaseEntry204Response) VisitDeleteDatabaseEntryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDatabaseEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDatabaseEntry401ApplicationProblemPlusJSONResponse) VisitDeleteDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDatabaseEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDatabaseEntry403ApplicationProblemPlusJSONResponse) VisitDeleteDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDatabaseEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDatabaseEntry404ApplicationProblemPlusJSONResponse) VisitDeleteDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDatabaseEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteDatabaseEntrydefaultApplicationProblemPlusJSONResponse) VisitDeleteDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabaseEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	EntryId    openapi_types.UUID `json:"entryId"`
+}
+
+type GetDatabaseEntryResponseObject interface {
+	VisitGetDatabaseEntryResponse(w http.ResponseWriter) error
+}
+
+type GetDatabaseEntry200JSONResponse DatabaseEntryDetail
+
+func (response GetDatabaseEntry200JSONResponse) VisitGetDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabaseEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetDatabaseEntry401ApplicationProblemPlusJSONResponse) VisitGetDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabaseEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetDatabaseEntry403ApplicationProblemPlusJSONResponse) VisitGetDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabaseEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetDatabaseEntry404ApplicationProblemPlusJSONResponse) VisitGetDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDatabaseEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetDatabaseEntrydefaultApplicationProblemPlusJSONResponse) VisitGetDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	EntryId    openapi_types.UUID `json:"entryId"`
+	Body       *multipart.Reader
+}
+
+type UpdateDatabaseEntryResponseObject interface {
+	VisitUpdateDatabaseEntryResponse(w http.ResponseWriter) error
+}
+
+type UpdateDatabaseEntry200JSONResponse DatabaseEntry
+
+func (response UpdateDatabaseEntry200JSONResponse) VisitUpdateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseEntry400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseEntry400ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseEntry401ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseEntry403ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseEntry404ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseEntry409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseEntry409ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseEntry429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseEntry429ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateDatabaseEntrydefaultApplicationProblemPlusJSONResponse) VisitUpdateDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveDatabaseEntryRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	EntryId    openapi_types.UUID `json:"entryId"`
+}
+
+type ApproveDatabaseEntryResponseObject interface {
+	VisitApproveDatabaseEntryResponse(w http.ResponseWriter) error
+}
+
+type ApproveDatabaseEntry200JSONResponse DatabaseEntry
+
+func (response ApproveDatabaseEntry200JSONResponse) VisitApproveDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveDatabaseEntry401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveDatabaseEntry401ApplicationProblemPlusJSONResponse) VisitApproveDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveDatabaseEntry403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveDatabaseEntry403ApplicationProblemPlusJSONResponse) VisitApproveDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveDatabaseEntry404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveDatabaseEntry404ApplicationProblemPlusJSONResponse) VisitApproveDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveDatabaseEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ApproveDatabaseEntrydefaultApplicationProblemPlusJSONResponse) VisitApproveDatabaseEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseFieldRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *CreateDatabaseFieldJSONRequestBody
+}
+
+type CreateDatabaseFieldResponseObject interface {
+	VisitCreateDatabaseFieldResponse(w http.ResponseWriter) error
+}
+
+type CreateDatabaseField201JSONResponse DatabaseField
+
+func (response CreateDatabaseField201JSONResponse) VisitCreateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseField400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseField400ApplicationProblemPlusJSONResponse) VisitCreateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseField401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseField401ApplicationProblemPlusJSONResponse) VisitCreateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseField403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseField403ApplicationProblemPlusJSONResponse) VisitCreateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseField404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseField404ApplicationProblemPlusJSONResponse) VisitCreateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseField409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateDatabaseField409ApplicationProblemPlusJSONResponse) VisitCreateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateDatabaseFielddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateDatabaseFielddefaultApplicationProblemPlusJSONResponse) VisitCreateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderDatabaseFieldsRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *ReorderDatabaseFieldsJSONRequestBody
+}
+
+type ReorderDatabaseFieldsResponseObject interface {
+	VisitReorderDatabaseFieldsResponse(w http.ResponseWriter) error
+}
+
+type ReorderDatabaseFields200JSONResponse DatabaseFieldList
+
+func (response ReorderDatabaseFields200JSONResponse) VisitReorderDatabaseFieldsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderDatabaseFields400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderDatabaseFields400ApplicationProblemPlusJSONResponse) VisitReorderDatabaseFieldsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderDatabaseFields401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderDatabaseFields401ApplicationProblemPlusJSONResponse) VisitReorderDatabaseFieldsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderDatabaseFields403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderDatabaseFields403ApplicationProblemPlusJSONResponse) VisitReorderDatabaseFieldsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderDatabaseFields404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReorderDatabaseFields404ApplicationProblemPlusJSONResponse) VisitReorderDatabaseFieldsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReorderDatabaseFieldsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ReorderDatabaseFieldsdefaultApplicationProblemPlusJSONResponse) VisitReorderDatabaseFieldsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDatabaseFieldRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	FieldId    openapi_types.UUID `json:"fieldId"`
+}
+
+type DeleteDatabaseFieldResponseObject interface {
+	VisitDeleteDatabaseFieldResponse(w http.ResponseWriter) error
+}
+
+type DeleteDatabaseField204Response struct {
+}
+
+func (response DeleteDatabaseField204Response) VisitDeleteDatabaseFieldResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDatabaseField401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDatabaseField401ApplicationProblemPlusJSONResponse) VisitDeleteDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDatabaseField403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDatabaseField403ApplicationProblemPlusJSONResponse) VisitDeleteDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDatabaseField404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteDatabaseField404ApplicationProblemPlusJSONResponse) VisitDeleteDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDatabaseFielddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteDatabaseFielddefaultApplicationProblemPlusJSONResponse) VisitDeleteDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseFieldRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	FieldId    openapi_types.UUID `json:"fieldId"`
+	Body       *UpdateDatabaseFieldJSONRequestBody
+}
+
+type UpdateDatabaseFieldResponseObject interface {
+	VisitUpdateDatabaseFieldResponse(w http.ResponseWriter) error
+}
+
+type UpdateDatabaseField200JSONResponse DatabaseField
+
+func (response UpdateDatabaseField200JSONResponse) VisitUpdateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseField400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseField400ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseField401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseField401ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseField403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseField403ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseField404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseField404ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseField409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateDatabaseField409ApplicationProblemPlusJSONResponse) VisitUpdateDatabaseFieldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateDatabaseFielddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateDatabaseFielddefaultApplicationProblemPlusJSONResponse) VisitUpdateDatabaseFieldResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -54339,6 +56985,9 @@ type StrictServerInterface interface {
 	// CreateChoice Add a choice poll
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/choices)
 	CreateChoice(ctx context.Context, request CreateChoiceRequestObject) (CreateChoiceResponseObject, error)
+	// CreateDatabase Create a database activity
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/databases)
+	CreateDatabase(ctx context.Context, request CreateDatabaseRequestObject) (CreateDatabaseResponseObject, error)
 	// CreateFeedback Add a feedback survey
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/feedback)
 	CreateFeedback(ctx context.Context, request CreateFeedbackRequestObject) (CreateFeedbackResponseObject, error)
@@ -54405,6 +57054,45 @@ type StrictServerInterface interface {
 	// UpdateSection Update a section
 	// (PATCH /api/v1/courses/{id}/sections/{sectionId})
 	UpdateSection(ctx context.Context, request UpdateSectionRequestObject) (UpdateSectionResponseObject, error)
+	// GetDatabase Get database settings, dynamic field schema, counts, and caller state
+	// (GET /api/v1/databases/{activityId})
+	GetDatabase(ctx context.Context, request GetDatabaseRequestObject) (GetDatabaseResponseObject, error)
+	// UpdateDatabase Update database title, visibility, or settings
+	// (PATCH /api/v1/databases/{activityId})
+	UpdateDatabase(ctx context.Context, request UpdateDatabaseRequestObject) (UpdateDatabaseResponseObject, error)
+	// ListDatabaseEntries List, search, filter, and sort database entries
+	// (GET /api/v1/databases/{activityId}/entries)
+	ListDatabaseEntries(ctx context.Context, request ListDatabaseEntriesRequestObject) (ListDatabaseEntriesResponseObject, error)
+	// CreateDatabaseEntry Add a new database entry
+	// (POST /api/v1/databases/{activityId}/entries)
+	CreateDatabaseEntry(ctx context.Context, request CreateDatabaseEntryRequestObject) (CreateDatabaseEntryResponseObject, error)
+	// ExportDatabaseEntriesCsv Export all database entries with dynamic field columns as CSV
+	// (GET /api/v1/databases/{activityId}/entries/export)
+	ExportDatabaseEntriesCsv(ctx context.Context, request ExportDatabaseEntriesCsvRequestObject) (ExportDatabaseEntriesCsvResponseObject, error)
+	// DeleteDatabaseEntry Delete a database entry
+	// (DELETE /api/v1/databases/{activityId}/entries/{entryId})
+	DeleteDatabaseEntry(ctx context.Context, request DeleteDatabaseEntryRequestObject) (DeleteDatabaseEntryResponseObject, error)
+	// GetDatabaseEntry Get single database entry detail with all field values and prev/next navigation
+	// (GET /api/v1/databases/{activityId}/entries/{entryId})
+	GetDatabaseEntry(ctx context.Context, request GetDatabaseEntryRequestObject) (GetDatabaseEntryResponseObject, error)
+	// UpdateDatabaseEntry Update a database entry
+	// (PUT /api/v1/databases/{activityId}/entries/{entryId})
+	UpdateDatabaseEntry(ctx context.Context, request UpdateDatabaseEntryRequestObject) (UpdateDatabaseEntryResponseObject, error)
+	// ApproveDatabaseEntry Approve a pending database entry
+	// (POST /api/v1/databases/{activityId}/entries/{entryId}/approve)
+	ApproveDatabaseEntry(ctx context.Context, request ApproveDatabaseEntryRequestObject) (ApproveDatabaseEntryResponseObject, error)
+	// CreateDatabaseField Add a dynamic field to a database schema
+	// (POST /api/v1/databases/{activityId}/fields)
+	CreateDatabaseField(ctx context.Context, request CreateDatabaseFieldRequestObject) (CreateDatabaseFieldResponseObject, error)
+	// ReorderDatabaseFields Reorder database fields
+	// (PUT /api/v1/databases/{activityId}/fields/order)
+	ReorderDatabaseFields(ctx context.Context, request ReorderDatabaseFieldsRequestObject) (ReorderDatabaseFieldsResponseObject, error)
+	// DeleteDatabaseField Delete a database field and its stored entry values
+	// (DELETE /api/v1/databases/{activityId}/fields/{fieldId})
+	DeleteDatabaseField(ctx context.Context, request DeleteDatabaseFieldRequestObject) (DeleteDatabaseFieldResponseObject, error)
+	// UpdateDatabaseField Update a database field definition
+	// (PUT /api/v1/databases/{activityId}/fields/{fieldId})
+	UpdateDatabaseField(ctx context.Context, request UpdateDatabaseFieldRequestObject) (UpdateDatabaseFieldResponseObject, error)
 	// GetFeedback Get a feedback survey and its questions
 	// (GET /api/v1/feedback/{activityId})
 	GetFeedback(ctx context.Context, request GetFeedbackRequestObject) (GetFeedbackResponseObject, error)
@@ -58864,6 +61552,40 @@ func (sh *strictHandler) CreateChoice(w http.ResponseWriter, r *http.Request, co
 	}
 }
 
+// CreateDatabase operation middleware
+func (sh *strictHandler) CreateDatabase(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateDatabaseRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	var body CreateDatabaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateDatabase(ctx, request.(CreateDatabaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDatabase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDatabaseResponseObject); ok {
+		if err := validResponse.VisitCreateDatabaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateFeedback operation middleware
 func (sh *strictHandler) CreateFeedback(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
 	var request CreateFeedbackRequestObject
@@ -59550,6 +62272,393 @@ func (sh *strictHandler) UpdateSection(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSectionResponseObject); ok {
 		if err := validResponse.VisitUpdateSectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDatabase operation middleware
+func (sh *strictHandler) GetDatabase(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetDatabaseRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDatabase(ctx, request.(GetDatabaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDatabase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDatabaseResponseObject); ok {
+		if err := validResponse.VisitGetDatabaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateDatabase operation middleware
+func (sh *strictHandler) UpdateDatabase(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request UpdateDatabaseRequestObject
+
+	request.ActivityId = activityId
+
+	var body UpdateDatabaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateDatabase(ctx, request.(UpdateDatabaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateDatabase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateDatabaseResponseObject); ok {
+		if err := validResponse.VisitUpdateDatabaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDatabaseEntries operation middleware
+func (sh *strictHandler) ListDatabaseEntries(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListDatabaseEntriesParams) {
+	var request ListDatabaseEntriesRequestObject
+
+	request.ActivityId = activityId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDatabaseEntries(ctx, request.(ListDatabaseEntriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDatabaseEntries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDatabaseEntriesResponseObject); ok {
+		if err := validResponse.VisitListDatabaseEntriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDatabaseEntry operation middleware
+func (sh *strictHandler) CreateDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request CreateDatabaseEntryRequestObject
+
+	request.ActivityId = activityId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateDatabaseEntry(ctx, request.(CreateDatabaseEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDatabaseEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDatabaseEntryResponseObject); ok {
+		if err := validResponse.VisitCreateDatabaseEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportDatabaseEntriesCsv operation middleware
+func (sh *strictHandler) ExportDatabaseEntriesCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ExportDatabaseEntriesCsvRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportDatabaseEntriesCsv(ctx, request.(ExportDatabaseEntriesCsvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportDatabaseEntriesCsv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportDatabaseEntriesCsvResponseObject); ok {
+		if err := validResponse.VisitExportDatabaseEntriesCsvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDatabaseEntry operation middleware
+func (sh *strictHandler) DeleteDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	var request DeleteDatabaseEntryRequestObject
+
+	request.ActivityId = activityId
+	request.EntryId = entryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteDatabaseEntry(ctx, request.(DeleteDatabaseEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDatabaseEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDatabaseEntryResponseObject); ok {
+		if err := validResponse.VisitDeleteDatabaseEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDatabaseEntry operation middleware
+func (sh *strictHandler) GetDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	var request GetDatabaseEntryRequestObject
+
+	request.ActivityId = activityId
+	request.EntryId = entryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDatabaseEntry(ctx, request.(GetDatabaseEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDatabaseEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDatabaseEntryResponseObject); ok {
+		if err := validResponse.VisitGetDatabaseEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateDatabaseEntry operation middleware
+func (sh *strictHandler) UpdateDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	var request UpdateDatabaseEntryRequestObject
+
+	request.ActivityId = activityId
+	request.EntryId = entryId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateDatabaseEntry(ctx, request.(UpdateDatabaseEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateDatabaseEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateDatabaseEntryResponseObject); ok {
+		if err := validResponse.VisitUpdateDatabaseEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveDatabaseEntry operation middleware
+func (sh *strictHandler) ApproveDatabaseEntry(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, entryId openapi_types.UUID) {
+	var request ApproveDatabaseEntryRequestObject
+
+	request.ActivityId = activityId
+	request.EntryId = entryId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveDatabaseEntry(ctx, request.(ApproveDatabaseEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveDatabaseEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveDatabaseEntryResponseObject); ok {
+		if err := validResponse.VisitApproveDatabaseEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateDatabaseField operation middleware
+func (sh *strictHandler) CreateDatabaseField(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request CreateDatabaseFieldRequestObject
+
+	request.ActivityId = activityId
+
+	var body CreateDatabaseFieldJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateDatabaseField(ctx, request.(CreateDatabaseFieldRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateDatabaseField")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateDatabaseFieldResponseObject); ok {
+		if err := validResponse.VisitCreateDatabaseFieldResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReorderDatabaseFields operation middleware
+func (sh *strictHandler) ReorderDatabaseFields(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ReorderDatabaseFieldsRequestObject
+
+	request.ActivityId = activityId
+
+	var body ReorderDatabaseFieldsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReorderDatabaseFields(ctx, request.(ReorderDatabaseFieldsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReorderDatabaseFields")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReorderDatabaseFieldsResponseObject); ok {
+		if err := validResponse.VisitReorderDatabaseFieldsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDatabaseField operation middleware
+func (sh *strictHandler) DeleteDatabaseField(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, fieldId openapi_types.UUID) {
+	var request DeleteDatabaseFieldRequestObject
+
+	request.ActivityId = activityId
+	request.FieldId = fieldId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteDatabaseField(ctx, request.(DeleteDatabaseFieldRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDatabaseField")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDatabaseFieldResponseObject); ok {
+		if err := validResponse.VisitDeleteDatabaseFieldResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateDatabaseField operation middleware
+func (sh *strictHandler) UpdateDatabaseField(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, fieldId openapi_types.UUID) {
+	var request UpdateDatabaseFieldRequestObject
+
+	request.ActivityId = activityId
+	request.FieldId = fieldId
+
+	var body UpdateDatabaseFieldJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateDatabaseField(ctx, request.(UpdateDatabaseFieldRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateDatabaseField")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateDatabaseFieldResponseObject); ok {
+		if err := validResponse.VisitUpdateDatabaseFieldResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -5,6 +5,7 @@ import {
   BookText,
   CalendarCheck2,
   ClipboardList,
+  Database,
   FileImage,
   FileText,
   FolderOpen,
@@ -45,6 +46,7 @@ const TINT_CLASSES: Readonly<Record<ActivityKind, string>> = {
   wiki: 'bg-activity-wiki-bg text-activity-wiki-fg',
   lesson: 'bg-activity-lesson-bg text-activity-lesson-fg',
   workshop: 'bg-activity-workshop-bg text-activity-workshop-fg',
+  database: 'bg-activity-database-bg text-activity-database-fg',
 }
 
 const BOX_SIZE_CLASSES: Readonly<Record<ActivityIconSize, string>> = {
@@ -90,9 +92,11 @@ export function ActivityKindIcon({ activity, size = 'md', className }: ActivityK
                                 ? Route
                                 : activity.kind === 'workshop'
                                   ? Scale
-                                  : activity.resource?.resource_type === 'url'
-                                    ? Link2
-                                    : FileText
+                                  : activity.kind === 'database'
+                                    ? Database
+                                    : activity.resource?.resource_type === 'url'
+                                      ? Link2
+                                      : FileText
 
   return (
     <span

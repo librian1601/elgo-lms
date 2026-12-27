@@ -35,7 +35,8 @@ export function activitySupportsSubmit(kind: string): boolean {
     kind === 'sticky_notes' ||
     kind === 'wiki' ||
     kind === 'lesson' ||
-    kind === 'workshop'
+    kind === 'workshop' ||
+    kind === 'database'
   )
 }
 

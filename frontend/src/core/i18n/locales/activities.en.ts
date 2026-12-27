@@ -20,6 +20,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.kind.wiki': 'Wiki',
   'activity.kind.lesson': 'Lesson',
   'activity.kind.workshop': 'Workshop',
+  'activity.kind.database': 'Database',
   'activity.loadingList': 'Loading materials…',
   'activity.emptyTeacher': 'No materials, assignments, or quizzes in this section yet.',
   'activity.emptyStudent': 'No materials in this section yet.',
@@ -97,6 +98,9 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.optWorkshopLabel': 'Workshop',
   'activity.create.optWorkshopHint':
     'Peer-reviewed submissions using weighted rubrics and two separate gradebook items.',
+  'activity.create.optDatabaseLabel': 'Database',
+  'activity.create.optDatabaseHint':
+    'Structured searchable entries built from custom teacher-defined field schemas.',
   'activity.create.submitFile': 'Upload file',
   'activity.create.submitUrl': 'Add link',
   'activity.create.submitPage': 'Add page',
@@ -114,6 +118,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.submitWiki': 'Create wiki',
   'activity.create.submitLesson': 'Create lesson',
   'activity.create.submitWorkshop': 'Create workshop',
+  'activity.create.submitDatabase': 'Create database',
 
   'activity.edit.titleMaterial': 'Edit material',
   'activity.edit.titleAssignment': 'Edit assignment',
@@ -126,6 +131,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.edit.titleWiki': 'Edit wiki',
   'activity.edit.titleLesson': 'Edit lesson',
   'activity.edit.titleWorkshop': 'Edit workshop',
+  'activity.edit.titleDatabase': 'Edit database',
   'activity.edit.loadingLatest': 'Loading latest content…',
   'activity.edit.forbidden': 'You do not have permission to edit this material.',
   'activity.edit.fileImmutable':
@@ -144,6 +150,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.delete.titleWiki': 'Delete wiki',
   'activity.delete.titleLesson': 'Delete lesson',
   'activity.delete.titleWorkshop': 'Delete workshop',
+  'activity.delete.titleDatabase': 'Delete database',
   'activity.delete.forbidden': 'You do not have permission to delete this material.',
   'activity.delete.bodyPrefix': 'Remove',
   'activity.delete.bodySuffix': 'from the syllabus?',
@@ -165,6 +172,8 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'All pages, participant attempts, and their grades in the gradebook will no longer be accessible.',
   'activity.delete.workshopNote':
     'All rubric criteria, submissions, peer assessments, and both gradebook items will no longer be accessible.',
+  'activity.delete.databaseNote':
+    'All field definitions, participant entries, and uploaded files or images in this database will no longer be accessible.',
 
   'activity.field.file': 'Material file',
   'activity.field.fileHint': 'Maximum 25 MB.',
@@ -450,6 +459,14 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'The Workshop module guides a course through five structured phases: Setup, Submission, Peer Assessment, Grading Evaluation, and Closed. Participants submit rich-text or file work, evaluate peers anonymously or openly using a weighted rubric, and receive two separate Gradebook items: a submission grade and an assessment quality grade.',
   'activity.module.workshop.tips':
     'Ideal for peer-reviewed essays, design critiques, studio projects, or writing labs. Define at least one rubric criterion before switching to Peer Assessment and use Auto-Allocate to balance reviewer workloads.',
+
+  'activity.module.database.name': 'Database',
+  'activity.module.database.description':
+    'Collect structured entries using custom field schemas with search, filters, and optional approval.',
+  'activity.module.database.info':
+    'The Database module lets instructors define custom field schemas (short text, rich text, number, date, URL, single/multi-select, checkbox, file, and safe raster image). Instructors and learners contribute searchable, filterable, sortable structured entries with both list and single-entry views plus formula-safe CSV export.',
+  'activity.module.database.tips':
+    'Great for student project catalogs, field observation logs, visual galleries, or shared course directories. Turn on instructor approval when learner entries should be reviewed before publication.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'This text and media area has no content yet.',
@@ -1636,4 +1653,167 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'This allocation cannot be removed because the assessment has already been submitted.',
   'activity.workshop.errCalculatePhase':
     'Calculating and publishing grades is only available during Grading Evaluation or Closed phase.',
+
+  // Database (Structured Entries)
+  'activity.database.loading': 'Loading database…',
+  'activity.database.loadingEntries': 'Loading entries…',
+  'activity.database.loadingEntry': 'Loading entry details…',
+  'activity.database.forbidden': 'You do not have permission to manage this database.',
+  'activity.database.entryForbidden': 'You do not have permission to add or edit this entry.',
+  'activity.database.backToDatabase': 'Back to database',
+
+  // Database settings
+  'activity.database.settingsLegend': 'Database settings',
+  'activity.database.allowStudentEntriesLabel': 'Allow participants to add entries',
+  'activity.database.allowStudentEntriesHint':
+    'When unchecked, only instructors can create and edit entries.',
+  'activity.database.requireApprovalLabel': 'Require instructor approval',
+  'activity.database.requireApprovalHint':
+    'Participant entries remain pending until reviewed and approved by an instructor.',
+  'activity.database.maxEntriesLabel': 'Maximum entries per participant (optional)',
+  'activity.database.maxEntriesHint': 'Leave blank for unlimited entries (1–1000).',
+  'activity.database.openAtLabel': 'Opens at (optional)',
+  'activity.database.closeAtLabel': 'Closes at (optional)',
+  'activity.database.fieldsAfterCreate':
+    'You can add and order custom fields directly on the database page right after creating it.',
+
+  // Window & status metadata
+  'activity.database.window_open': 'Open',
+  'activity.database.window_not_open': 'Not open yet',
+  'activity.database.window_closed': 'Closed',
+  'activity.database.windowOpensAt': 'Opens on {date}.',
+  'activity.database.windowClosesAt': 'Closes on {date}.',
+  'activity.database.windowClosedAt': 'Closed on {date}.',
+  'activity.database.countsSummary': '{approved} approved · {pending} pending',
+  'activity.database.myQuotaSummary': 'Your entries: {used}/{max}',
+  'activity.database.studentEntriesDisabledHint': 'Participant entries are currently disabled.',
+  'activity.database.maxEntriesReachedHint': 'You have reached the maximum number of entries.',
+  'activity.database.windowBlockedHint': 'Adding entries is unavailable outside the open window.',
+
+  // Tabs & field manager
+  'activity.database.tabsAria': 'Database sections',
+  'activity.database.tabEntries': 'Entries ({count})',
+  'activity.database.tabFields': 'Fields ({count})',
+  'activity.database.fieldsHeading': 'Field schema',
+  'activity.database.fieldsDesc':
+    'Define the fields collected on each entry. The order here controls both the entry form and list columns.',
+  'activity.database.fieldsLockedHint':
+    'Fields that already hold entry data have their type locked to keep existing values consistent.',
+  'activity.database.addFieldBtn': 'Add field',
+  'activity.database.fieldsEmpty':
+    'No fields defined yet. Add at least one field before collecting entries.',
+  'activity.database.newFieldTitle': 'Add new field',
+  'activity.database.editFieldTitle': 'Edit field',
+  'activity.database.fieldNameLabel': 'Field name',
+  'activity.database.fieldTypeLabel': 'Field type',
+  'activity.database.fieldTypeLockedHint':
+    'Field type is locked because existing entries already store values for this field.',
+  'activity.database.fieldDescLabel': 'Description / helper text (optional)',
+  'activity.database.fieldOptionsLabel': 'Options (one per line)',
+  'activity.database.fieldOptionsHint':
+    'Each line becomes one unique choice (at least 1, up to 100 options).',
+  'activity.database.fieldRequiredLabel': 'Required',
+  'activity.database.fieldShowInListLabel': 'Show in list view',
+  'activity.database.badgeRequired': 'Required',
+  'activity.database.badgeDetailOnly': 'Detail only',
+  'activity.database.badgeTypeLocked': 'Type locked',
+  'activity.database.optionsPreview': 'Options: {list}',
+  'activity.database.moveFieldUpAria': 'Move field {name} up',
+  'activity.database.moveFieldDownAria': 'Move field {name} down',
+  'activity.database.editFieldAria': 'Edit field {name}',
+  'activity.database.deleteFieldAria': 'Delete field {name}',
+  'activity.database.deleteFieldTitle': 'Delete field',
+  'activity.database.deleteFieldConfirm':
+    'Delete field “{name}” and all stored values across existing entries? This cannot be undone.',
+
+  // Field types
+  'activity.database.type_text': 'Short text',
+  'activity.database.type_textarea': 'Rich text',
+  'activity.database.type_number': 'Number',
+  'activity.database.type_date': 'Date',
+  'activity.database.type_url': 'URL link',
+  'activity.database.type_select': 'Single select',
+  'activity.database.type_multiselect': 'Multi-select',
+  'activity.database.type_checkbox': 'Checkbox',
+  'activity.database.type_file': 'File',
+  'activity.database.type_image': 'Image',
+
+  // Entries list, search, filter, sort & export
+  'activity.database.noFieldsTeacherHint':
+    'Define at least one field in the Fields tab before adding entries.',
+  'activity.database.noFieldsStudentHint':
+    'The instructor has not set up any fields for this database yet.',
+  'activity.database.searchLabel': 'Search entries',
+  'activity.database.searchPlaceholder': 'Search entry values…',
+  'activity.database.statusFilterLabel': 'Status',
+  'activity.database.filterStatusAll': 'All statuses',
+  'activity.database.filterStatusApproved': 'Approved',
+  'activity.database.filterStatusPending': 'Pending approval',
+  'activity.database.filterFieldLabel': 'Filter by field',
+  'activity.database.filterFieldNone': 'All fields',
+  'activity.database.filterValueLabel': 'Filter value',
+  'activity.database.filterValueAll': 'All values',
+  'activity.database.sortLabel': 'Sort by',
+  'activity.database.sortNewest': 'Newest first',
+  'activity.database.sortOldest': 'Oldest first',
+  'activity.database.sortFieldAsc': '{name} (A–Z / Low–High)',
+  'activity.database.sortFieldDesc': '{name} (Z–A / High–Low)',
+  'activity.database.exportCsvBtn': 'Download CSV',
+  'activity.database.exportingCsv': 'Preparing CSV…',
+  'activity.database.entriesEmpty': 'No entries in this database yet.',
+  'activity.database.entriesEmptyFiltered': 'No entries match your search or filter criteria.',
+  'activity.database.colAuthor': 'Author',
+  'activity.database.statusPending': 'Pending approval',
+  'activity.database.boolYes': 'Yes',
+  'activity.database.boolNo': 'No',
+  'activity.database.viewEntryBtn': 'View',
+  'activity.database.viewEntryAria': 'View entry details',
+  'activity.database.editEntryAria': 'Edit entry',
+  'activity.database.deleteEntryAria': 'Delete entry',
+  'activity.database.approveBtn': 'Approve',
+  'activity.database.paginationSummary': 'Showing {from}–{to} of {total} entries',
+  'activity.database.prevPage': 'Previous',
+  'activity.database.nextPage': 'Next',
+
+  // Single-entry view & entry form
+  'activity.database.addEntryBtn': 'Add entry',
+  'activity.database.newEntryTitle': 'Add new entry',
+  'activity.database.editEntryTitle': 'Edit entry',
+  'activity.database.entryDetailTitle': 'Entry details',
+  'activity.database.entryFormDesc': 'For database “{activity}”.',
+  'activity.database.entryMeta': 'Added by {author} · {date}',
+  'activity.database.approvedMeta': 'Approved by {approver} on {date}',
+  'activity.database.entryNavAria': 'Entry navigation',
+  'activity.database.prevEntryBtn': 'Previous entry',
+  'activity.database.nextEntryBtn': 'Next entry',
+  'activity.database.approvalNotice':
+    'Your entry will remain pending instructor approval before other participants can see it.',
+  'activity.database.reapprovalEditNotice':
+    'Saving edits to this entry will return it to pending approval until reviewed by an instructor.',
+  'activity.database.selectPlaceholder': 'Select an option…',
+  'activity.database.fileHint': 'Single file, up to {limit}.',
+  'activity.database.imageHint': 'PNG, JPEG, or WebP image, up to {limit}.',
+  'activity.database.removeFileBtn': 'Remove attachment',
+  'activity.database.submitEntryBtn': 'Save entry',
+  'activity.database.deleteEntryTitle': 'Delete entry',
+  'activity.database.deleteEntryConfirm': 'Permanently delete the entry by {author}?',
+
+  // Validation & conflict messages
+  'activity.database.errFieldNameRequired': 'Field name is required.',
+  'activity.database.errFieldNameTooLong': 'Field name must be at most 120 characters.',
+  'activity.database.errFieldNameTaken': 'A field with that name already exists in this database.',
+  'activity.database.errFieldTypeLocked':
+    'Field type cannot be changed because entries already store values for it.',
+  'activity.database.errOptionsRequired': 'Provide at least one option (one per line).',
+  'activity.database.errOptionsDuplicate': 'Duplicate options are not allowed. Make each option unique.',
+  'activity.database.errOptionsTooMany': 'At most 100 options per field.',
+  'activity.database.errFieldRequired': 'This field is required.',
+  'activity.database.errInvalidNumber': 'Enter a valid number.',
+  'activity.database.errInvalidDate': 'Enter a valid date (YYYY-MM-DD).',
+  'activity.database.errInvalidUrl': 'Enter a full URL starting with http:// or https://.',
+  'activity.database.errInvalidOption': 'Choose from the available options.',
+  'activity.database.errInvalidImageType': 'Use a PNG, JPEG, or WebP raster image (SVG is not allowed).',
+  'activity.database.errFileTooLarge': 'File exceeds the limit ({limit}).',
+  'activity.database.errNotOpen': 'This database is not open for new entries yet.',
+  'activity.database.errClosed': 'This database is closed.',
 }

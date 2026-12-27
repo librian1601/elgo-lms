@@ -35,7 +35,9 @@ export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteAct
                         ? t('activity.delete.titleLesson')
                         : activity.kind === 'workshop'
                           ? t('activity.delete.titleWorkshop')
-                          : t('activity.delete.titleMaterial')
+                          : activity.kind === 'database'
+                            ? t('activity.delete.titleDatabase')
+                            : t('activity.delete.titleMaterial')
 
   return (
     <ConfirmDialog
@@ -85,6 +87,9 @@ export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteAct
       )}
       {activity.kind === 'workshop' && (
         <p className="text-text-muted">{t('activity.delete.workshopNote')}</p>
+      )}
+      {activity.kind === 'database' && (
+        <p className="text-text-muted">{t('activity.delete.databaseNote')}</p>
       )}
     </ConfirmDialog>
   )

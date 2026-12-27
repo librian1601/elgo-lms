@@ -16,6 +16,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
@@ -90,6 +91,11 @@ type TrashWorkshops interface {
 	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs, authorIDs []uuid.UUID) ([]workshop.StoredFile, error)
 }
 
+// TrashDatabases is the part of the database module the recycle bin needs.
+type TrashDatabases interface {
+	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs, authorIDs []uuid.UUID) ([]database.StoredFile, error)
+}
+
 // TrashQuestionBank is the part of the quiz module the recycle bin needs.
 type TrashQuestionBank interface {
 	PurgeCourseBankInTx(ctx context.Context, tx pgx.Tx, courseID uuid.UUID) error
@@ -109,6 +115,7 @@ type TrashModules struct {
 	Users       TrashUsers
 	Submissions TrashSubmissions
 	Workshops   TrashWorkshops
+	Databases   TrashDatabases
 	Questions   TrashQuestionBank
 }
 
@@ -140,6 +147,9 @@ func NewTrashFileSources(m TrashModules) []trash.FileSource {
 	}
 	if m.Workshops != nil {
 		sources = append(sources, workshopFiles{workshops: m.Workshops})
+	}
+	if m.Databases != nil {
+		sources = append(sources, databaseFiles{databases: m.Databases})
 	}
 	return sources
 }
@@ -494,6 +504,20 @@ func (s workshopFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) 
 	found, err := s.workshops.ScopeFiles(ctx, tx, scope.ActivityIDs, scope.UserIDs)
 	if err != nil {
 		return nil, fmt.Errorf("api.workshopFiles: %w", err)
+	}
+	files := make([]trash.StoredFile, len(found))
+	for i, f := range found {
+		files[i] = trash.StoredFile{Key: f.Key, Size: f.Size, ActivityID: f.ActivityID, UserID: f.AuthorID}
+	}
+	return files, nil
+}
+
+type databaseFiles struct{ databases TrashDatabases }
+
+func (s databaseFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) ([]trash.StoredFile, error) {
+	found, err := s.databases.ScopeFiles(ctx, tx, scope.ActivityIDs, scope.UserIDs)
+	if err != nil {
+		return nil, fmt.Errorf("api.databaseFiles: %w", err)
 	}
 	files := make([]trash.StoredFile, len(found))
 	for i, f := range found {

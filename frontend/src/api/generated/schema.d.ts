@@ -4931,6 +4931,222 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/databases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a database activity
+         * @description Requires `activity:manage` on the course.
+         */
+        post: operations["createDatabase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** Get database settings, dynamic field schema, counts, and caller state */
+        get: operations["getDatabase"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update database title, visibility, or settings
+         * @description Requires `activity:manage`. Omitted fields remain unchanged.
+         */
+        patch: operations["updateDatabase"];
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a dynamic field to a database schema
+         * @description Requires `activity:manage`. Field names are unique per database (case-insensitive).
+         */
+        post: operations["createDatabaseField"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/fields/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder database fields
+         * @description Requires `activity:manage`. Must list every field ID of the database exactly once.
+         */
+        put: operations["reorderDatabaseFields"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/fields/{fieldId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                fieldId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update a database field definition
+         * @description Requires `activity:manage`. Changing `field_type` after entry values exist returns `409 database_field_type_locked`.
+         */
+        put: operations["updateDatabaseField"];
+        post?: never;
+        /**
+         * Delete a database field and its stored entry values
+         * @description Requires `activity:manage`.
+         */
+        delete: operations["deleteDatabaseField"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List, search, filter, and sort database entries
+         * @description Pending entries are visible only to `activity:manage` and their author.
+         */
+        get: operations["listDatabaseEntries"];
+        put?: never;
+        /**
+         * Add a new database entry
+         * @description Accepts `multipart/form-data` with a JSON `payload` part (`DatabaseEntryPayload`) and optional `file_<fieldId>` parts for `file` and `image` fields. Enforces `allow_student_entries`, `open_at`/`close_at`, `max_entries_per_user`, course `max_upload_bytes`, safe-raster validation for images, and `require_approval`.
+         */
+        post: operations["createDatabaseEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/entries/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export all database entries with dynamic field columns as CSV
+         * @description Requires `activity:manage`. UTF-8 with BOM and OWASP formula-injection escaping on every cell.
+         */
+        get: operations["exportDatabaseEntriesCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        /** Get single database entry detail with all field values and prev/next navigation */
+        get: operations["getDatabaseEntry"];
+        /**
+         * Update a database entry
+         * @description Authors may edit their own entries (reverts to `pending` when `require_approval` is enabled); instructors (`activity:manage`) may edit any entry without reverting approval status.
+         */
+        put: operations["updateDatabaseEntry"];
+        post?: never;
+        /**
+         * Delete a database entry
+         * @description Authors may delete their own entries; `activity:manage` may delete any entry.
+         */
+        delete: operations["deleteDatabaseEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/databases/{activityId}/entries/{entryId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending database entry
+         * @description Requires `activity:manage`. Idempotent when already approved; publishes completion event when transitioning from pending to approved.
+         */
+        post: operations["approveDatabaseEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/announcements": {
         parameters: {
             query?: never;
@@ -6432,7 +6648,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson" | "workshop";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson" | "workshop" | "database";
         /**
          * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
          * @enum {string}
@@ -10020,6 +10236,190 @@ export interface components {
             /** Format: date-time */
             calculated_at?: string;
             rows: components["schemas"]["WorkshopGradeRow"][];
+        };
+        /** @enum {string} */
+        DatabaseFieldType: "text" | "textarea" | "number" | "date" | "url" | "select" | "multiselect" | "checkbox" | "file" | "image";
+        /** @enum {string} */
+        DatabaseEntryStatus: "approved" | "pending";
+        /** @enum {string} */
+        DatabaseEntryStatusFilter: "all" | "approved" | "pending";
+        /** @enum {string} */
+        DatabaseEntrySort: "newest" | "oldest" | "field";
+        /** @enum {string} */
+        DatabaseSortDirection: "asc" | "desc";
+        /** @enum {string} */
+        DatabaseWindowStatus: "open" | "not_open" | "closed";
+        DatabasePerson: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            email?: string;
+            avatar_url?: string;
+        };
+        DatabaseSettings: {
+            /** Format: uuid */
+            activity_id: string;
+            require_approval: boolean;
+            allow_student_entries: boolean;
+            max_entries_per_user?: number | null;
+            /** Format: date-time */
+            open_at?: string;
+            /** Format: date-time */
+            close_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DatabaseField: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            position: number;
+            name: string;
+            field_type: components["schemas"]["DatabaseFieldType"];
+            description: string;
+            required: boolean;
+            show_in_list: boolean;
+            options: string[];
+            /** @description True once entry values reference this field (`field_type` cannot change). */
+            locked: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        DatabaseFieldList: {
+            items: components["schemas"]["DatabaseField"][];
+        };
+        DatabaseFieldInput: {
+            name: string;
+            field_type: components["schemas"]["DatabaseFieldType"];
+            description?: string;
+            required?: boolean;
+            show_in_list?: boolean;
+            options?: string[];
+        };
+        ReorderDatabaseFieldsRequest: {
+            field_ids: string[];
+        };
+        DatabaseCounts: {
+            approved_count: number;
+            pending_count: number;
+            my_entries_count: number;
+        };
+        DatabaseDetail: {
+            activity: components["schemas"]["Activity"];
+            settings: components["schemas"]["DatabaseSettings"];
+            fields: components["schemas"]["DatabaseField"][];
+            counts: components["schemas"]["DatabaseCounts"];
+            can_manage: boolean;
+            can_add_entry: boolean;
+            window_status: components["schemas"]["DatabaseWindowStatus"];
+            /** Format: int64 */
+            max_upload_bytes: number;
+            /** Format: int64 */
+            max_image_bytes: number;
+        };
+        CreateDatabaseRequest: {
+            title: string;
+            summary?: string;
+            is_visible?: boolean;
+            require_approval?: boolean;
+            allow_student_entries?: boolean;
+            max_entries_per_user?: number | null;
+            /** Format: date-time */
+            open_at?: string;
+            /** Format: date-time */
+            close_at?: string;
+        };
+        UpdateDatabaseRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            require_approval?: boolean;
+            allow_student_entries?: boolean;
+            max_entries_per_user?: number | null;
+            /** Format: date-time */
+            open_at?: string | null;
+            /** Format: date-time */
+            close_at?: string | null;
+        };
+        DatabaseFileValue: {
+            file_name: string;
+            /** Format: int64 */
+            file_size: number;
+            mime_type: string;
+            download_url: string;
+            /** Format: date-time */
+            download_expires_at: string;
+        };
+        DatabaseEntryValue: {
+            /** Format: uuid */
+            field_id: string;
+            field_type: components["schemas"]["DatabaseFieldType"];
+            value_text?: string;
+            /** Format: double */
+            value_number?: number;
+            value_bool?: boolean;
+            /** @description ISO calendar date (YYYY-MM-DD). */
+            value_date?: string;
+            value_options?: string[];
+            file?: components["schemas"]["DatabaseFileValue"];
+        };
+        DatabaseEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            author: components["schemas"]["DatabasePerson"];
+            status: components["schemas"]["DatabaseEntryStatus"];
+            approved_by?: components["schemas"]["DatabasePerson"];
+            /** Format: date-time */
+            approved_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            can_edit: boolean;
+            can_delete: boolean;
+            can_approve: boolean;
+            values: components["schemas"]["DatabaseEntryValue"][];
+        };
+        DatabaseEntryPage: {
+            items: components["schemas"]["DatabaseEntry"][];
+            total: number;
+            limit: number;
+            offset: number;
+        };
+        DatabaseEntryDetail: {
+            entry: components["schemas"]["DatabaseEntry"];
+            fields: components["schemas"]["DatabaseField"][];
+            /** Format: uuid */
+            previous_entry_id?: string;
+            /** Format: uuid */
+            next_entry_id?: string;
+        };
+        DatabaseEntryValueInput: {
+            /** Format: uuid */
+            field_id: string;
+            value_text?: string | null;
+            /** Format: double */
+            value_number?: number | null;
+            value_bool?: boolean | null;
+            value_date?: string | null;
+            value_options?: string[];
+            remove_file?: boolean;
+        };
+        DatabaseEntryPayload: {
+            values: components["schemas"]["DatabaseEntryValueInput"][];
+        };
+        DatabaseEntryMultipartRequest: {
+            /** @description JSON-encoded `DatabaseEntryPayload`. */
+            payload: string;
+        } & {
+            [key: string]: string;
         };
     };
     responses: {
@@ -18787,6 +19187,429 @@ export interface operations {
                 };
                 content: {
                     "text/csv; charset=utf-8": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDatabaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created database detail */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Database detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateDatabase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDatabaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated database detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createDatabaseField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseFieldInput"];
+            };
+        };
+        responses: {
+            /** @description Created field */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseField"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderDatabaseFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderDatabaseFieldsRequest"];
+            };
+        };
+        responses: {
+            /** @description Reordered fields */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseFieldList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateDatabaseField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                fieldId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DatabaseFieldInput"];
+            };
+        };
+        responses: {
+            /** @description Updated field */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseField"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteDatabaseField: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                fieldId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listDatabaseEntries: {
+        parameters: {
+            query?: {
+                /** @description Case-insensitive search across entry field values and field names. */
+                q?: string;
+                status?: components["schemas"]["DatabaseEntryStatusFilter"];
+                filter_field_id?: string;
+                filter_value?: string;
+                sort?: components["schemas"]["DatabaseEntrySort"];
+                sort_field_id?: string;
+                sort_dir?: components["schemas"]["DatabaseSortDirection"];
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of database entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntryPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DatabaseEntryMultipartRequest"];
+            };
+        };
+        responses: {
+            /** @description Created entry */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportDatabaseEntriesCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Single entry detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DatabaseEntryMultipartRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntry"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    approveDatabaseEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approved entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseEntry"];
                 };
             };
             401: components["responses"]["Unauthorized"];

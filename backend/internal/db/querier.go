@@ -59,6 +59,7 @@ type Querier interface {
 	CountChoiceResponsesByOptionExcludingUser(ctx context.Context, arg CountChoiceResponsesByOptionExcludingUserParams) ([]CountChoiceResponsesByOptionExcludingUserRow, error)
 	CountCohorts(ctx context.Context, arg CountCohortsParams) (int64, error)
 	CountCourses(ctx context.Context, arg CountCoursesParams) (int64, error)
+	CountDatabaseEntriesSummary(ctx context.Context, arg CountDatabaseEntriesSummaryParams) (CountDatabaseEntriesSummaryRow, error)
 	CountDeletedActivities(ctx context.Context, searchPattern string) (int64, error)
 	CountDeletedCategories(ctx context.Context, searchPattern string) (int64, error)
 	CountDeletedCourses(ctx context.Context, searchPattern string) (int64, error)
@@ -69,6 +70,7 @@ type Querier interface {
 	CountFeedbackOptionAnswers(ctx context.Context, activityID uuid.UUID) ([]CountFeedbackOptionAnswersRow, error)
 	CountFeedbackRatings(ctx context.Context, activityID uuid.UUID) ([]CountFeedbackRatingsRow, error)
 	CountFeedbackSubmissions(ctx context.Context, activityID uuid.UUID) (int64, error)
+	CountFilteredDatabaseEntries(ctx context.Context, arg CountFilteredDatabaseEntriesParams) (int64, error)
 	CountForumPosts(ctx context.Context, threadID uuid.UUID) (int64, error)
 	CountForumThreads(ctx context.Context, arg CountForumThreadsParams) (int64, error)
 	CountGlossaryEntries(ctx context.Context, arg CountGlossaryEntriesParams) (int64, error)
@@ -90,6 +92,7 @@ type Querier interface {
 	CountSubmissions(ctx context.Context, arg CountSubmissionsParams) (int64, error)
 	// The real attempts of a user: previews never use one up.
 	CountUserAttempts(ctx context.Context, arg CountUserAttemptsParams) (int32, error)
+	CountUserDatabaseEntries(ctx context.Context, arg CountUserDatabaseEntriesParams) (int64, error)
 	CountUserStickyNotes(ctx context.Context, arg CountUserStickyNotesParams) (int64, error)
 	CountUserSummariesInSet(ctx context.Context, arg CountUserSummariesInSetParams) (int64, error)
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
@@ -128,6 +131,13 @@ type Querier interface {
 	CreateCourseGroup(ctx context.Context, arg CreateCourseGroupParams) (CreateCourseGroupRow, error)
 	// ---- Safe Inline Course Media ----
 	CreateCourseMedia(ctx context.Context, arg CreateCourseMediaParams) (CreateCourseMediaRow, error)
+	CreateDatabaseEntry(ctx context.Context, arg CreateDatabaseEntryParams) (CreateDatabaseEntryRow, error)
+	CreateDatabaseField(ctx context.Context, arg CreateDatabaseFieldParams) (CreateDatabaseFieldRow, error)
+	// Queries for internal/modules/database.
+	// Only database_settings, database_fields, database_entries, and
+	// database_entry_values are touched here; cross-module data flows through Go
+	// interfaces.
+	CreateDatabaseSettings(ctx context.Context, arg CreateDatabaseSettingsParams) (CreateDatabaseSettingsRow, error)
 	CreateEmailVerificationToken(ctx context.Context, arg CreateEmailVerificationTokenParams) error
 	CreateEnrollment(ctx context.Context, arg CreateEnrollmentParams) (CreateEnrollmentRow, error)
 	CreateFeedbackAnswer(ctx context.Context, arg CreateFeedbackAnswerParams) error
@@ -217,12 +227,17 @@ type Querier interface {
 	// Settings --------------------------------------------------------------------
 	CreateWorkshopSettings(ctx context.Context, arg CreateWorkshopSettingsParams) (WorkshopSetting, error)
 	CreateWorkshopSubmission(ctx context.Context, arg CreateWorkshopSubmissionParams) (WorkshopSubmission, error)
+	DatabaseFieldHasValues(ctx context.Context, fieldID uuid.UUID) (bool, error)
+	DatabaseFieldNameTaken(ctx context.Context, arg DatabaseFieldNameTakenParams) (bool, error)
 	DeleteActivityPrerequisites(ctx context.Context, activityID uuid.UUID) error
 	DeleteBookChapter(ctx context.Context, arg DeleteBookChapterParams) (DeleteBookChapterRow, error)
 	DeleteChoiceOption(ctx context.Context, arg DeleteChoiceOptionParams) error
 	DeleteCourseCohortSync(ctx context.Context, arg DeleteCourseCohortSyncParams) (int64, error)
 	DeleteCourseMedia(ctx context.Context, id uuid.UUID) (string, error)
 	DeleteCourseTags(ctx context.Context, courseID uuid.UUID) error
+	DeleteDatabaseEntry(ctx context.Context, arg DeleteDatabaseEntryParams) (int64, error)
+	DeleteDatabaseEntryValue(ctx context.Context, arg DeleteDatabaseEntryValueParams) error
+	DeleteDatabaseField(ctx context.Context, arg DeleteDatabaseFieldParams) (int64, error)
 	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
 	DeleteFeedbackQuestion(ctx context.Context, arg DeleteFeedbackQuestionParams) (int64, error)
 	DeleteFolderFile(ctx context.Context, arg DeleteFolderFileParams) (DeleteFolderFileRow, error)
@@ -299,6 +314,10 @@ type Querier interface {
 	GetCourseCohortSync(ctx context.Context, arg GetCourseCohortSyncParams) (GetCourseCohortSyncRow, error)
 	GetCourseGroup(ctx context.Context, arg GetCourseGroupParams) (GetCourseGroupRow, error)
 	GetCourseMediaByFilename(ctx context.Context, filename string) (GetCourseMediaByFilenameRow, error)
+	GetDatabaseEntry(ctx context.Context, arg GetDatabaseEntryParams) (GetDatabaseEntryRow, error)
+	GetDatabaseEntryNeighbors(ctx context.Context, arg GetDatabaseEntryNeighborsParams) (GetDatabaseEntryNeighborsRow, error)
+	GetDatabaseField(ctx context.Context, arg GetDatabaseFieldParams) (GetDatabaseFieldRow, error)
+	GetDatabaseSettings(ctx context.Context, activityID uuid.UUID) (GetDatabaseSettingsRow, error)
 	GetDefaultQuestionCategory(ctx context.Context, courseID uuid.UUID) (GetDefaultQuestionCategoryRow, error)
 	GetDeletedActivity(ctx context.Context, id uuid.UUID) (GetDeletedActivityRow, error)
 	GetDeletedSectionCourseID(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
@@ -425,6 +444,7 @@ type Querier interface {
 	// activities included: both keep them from being purged (ON DELETE RESTRICT).
 	ListActivityAuthors(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error)
 	ListActivityPrerequisites(ctx context.Context, activityID uuid.UUID) ([]uuid.UUID, error)
+	ListAllDatabaseEntriesForExport(ctx context.Context, activityID uuid.UUID) ([]ListAllDatabaseEntriesForExportRow, error)
 	ListAllFeedbackAnswers(ctx context.Context, activityID uuid.UUID) ([]FeedbackAnswer, error)
 	// Oldest first, and anonymous submissions in the order of their random ids.
 	ListAllFeedbackSubmissions(ctx context.Context, activityID uuid.UUID) ([]FeedbackSubmission, error)
@@ -500,6 +520,11 @@ type Querier interface {
 	ListCourses(ctx context.Context, arg ListCoursesParams) ([]ListCoursesRow, error)
 	// Oldest first, the order purges go in.
 	ListCoursesDeletedBefore(ctx context.Context, arg ListCoursesDeletedBeforeParams) ([]uuid.UUID, error)
+	ListDatabaseEntryStorageKeys(ctx context.Context, entryID uuid.UUID) ([]*string, error)
+	ListDatabaseEntryValuesByEntries(ctx context.Context, entryIds []uuid.UUID) ([]ListDatabaseEntryValuesByEntriesRow, error)
+	ListDatabaseFieldStorageKeys(ctx context.Context, fieldID uuid.UUID) ([]*string, error)
+	ListDatabaseFields(ctx context.Context, activityID uuid.UUID) ([]ListDatabaseFieldsRow, error)
+	ListDatabaseStorageKeys(ctx context.Context) ([]*string, error)
 	// Recycle bin -----------------------------------------------------------------
 	// For modules/trash, through activity.Repository. Unlike every query above,
 	// these read and change deleted activities. Whether the section and course of
@@ -546,6 +571,7 @@ type Querier interface {
 	// The latest texts of every question, at most per_question of each. The ids of
 	// anonymous answers are random, so there the order says nothing.
 	ListFeedbackTextAnswers(ctx context.Context, arg ListFeedbackTextAnswersParams) ([]ListFeedbackTextAnswersRow, error)
+	ListFilteredDatabaseEntries(ctx context.Context, arg ListFilteredDatabaseEntriesParams) ([]ListFilteredDatabaseEntriesRow, error)
 	ListFolderFiles(ctx context.Context, activityID uuid.UUID) ([]ListFolderFilesRow, error)
 	// Deleted posts that still have live replies stay in the list, so that the
 	// replies keep their place; the service blanks them.
@@ -642,6 +668,7 @@ type Querier interface {
 	ListScopeActivityFiles(ctx context.Context, arg ListScopeActivityFilesParams) ([]ListScopeActivityFilesRow, error)
 	// The inline images of the courses, which belong to no activity.
 	ListScopeCourseMediaFiles(ctx context.Context, courseIds []uuid.UUID) ([]ListScopeCourseMediaFilesRow, error)
+	ListScopeDatabaseFiles(ctx context.Context, arg ListScopeDatabaseFilesParams) ([]ListScopeDatabaseFilesRow, error)
 	// Recycle bin -----------------------------------------------------------------
 	// For modules/trash: the submitted files that go when the assignments, or the
 	// accounts of their students, are purged (ON DELETE CASCADE).
@@ -736,6 +763,7 @@ type Querier interface {
 	// The live questions of a course among ids. FOR SHARE keeps them from being
 	// deleted, or soft-deleted, until the quiz that lists them is committed.
 	LockCourseQuestionsForShare(ctx context.Context, arg LockCourseQuestionsForShareParams) ([]LockCourseQuestionsForShareRow, error)
+	LockDatabaseSettings(ctx context.Context, activityID uuid.UUID) (LockDatabaseSettingsRow, error)
 	LockDeletedActivity(ctx context.Context, id uuid.UUID) (LockDeletedActivityRow, error)
 	LockDeletedCategory(ctx context.Context, id uuid.UUID) (LockDeletedCategoryRow, error)
 	LockDeletedCourse(ctx context.Context, id uuid.UUID) (LockDeletedCourseRow, error)
@@ -821,6 +849,7 @@ type Querier interface {
 	MoveLessonAttempts(ctx context.Context, arg MoveLessonAttemptsParams) error
 	// Moves a note to the end of target column_id. The caller holds LockStickyNotesSettings.
 	MoveStickyNote(ctx context.Context, arg MoveStickyNoteParams) (StickyNote, error)
+	NextDatabaseFieldPosition(ctx context.Context, activityID uuid.UUID) (int32, error)
 	// Its details, submissions, attempts, threads, responses and records go with it,
 	// by ON DELETE CASCADE.
 	PurgeActivity(ctx context.Context, id uuid.UUID) (int64, error)
@@ -983,6 +1012,10 @@ type Querier interface {
 	UpdateCohort(ctx context.Context, arg UpdateCohortParams) (UpdateCohortRow, error)
 	UpdateCourse(ctx context.Context, arg UpdateCourseParams) (UpdateCourseRow, error)
 	UpdateCourseGroup(ctx context.Context, arg UpdateCourseGroupParams) (UpdateCourseGroupRow, error)
+	UpdateDatabaseEntry(ctx context.Context, arg UpdateDatabaseEntryParams) (UpdateDatabaseEntryRow, error)
+	UpdateDatabaseField(ctx context.Context, arg UpdateDatabaseFieldParams) (UpdateDatabaseFieldRow, error)
+	UpdateDatabaseFieldPosition(ctx context.Context, arg UpdateDatabaseFieldPositionParams) error
+	UpdateDatabaseSettings(ctx context.Context, arg UpdateDatabaseSettingsParams) (UpdateDatabaseSettingsRow, error)
 	UpdateEnrollment(ctx context.Context, arg UpdateEnrollmentParams) (UpdateEnrollmentRow, error)
 	UpdateFeedbackQuestion(ctx context.Context, arg UpdateFeedbackQuestionParams) (FeedbackQuestion, error)
 	UpdateFeedbackSettings(ctx context.Context, arg UpdateFeedbackSettingsParams) (FeedbackSetting, error)
@@ -1024,6 +1057,7 @@ type Querier interface {
 	UpsertActivityCompletion(ctx context.Context, arg UpsertActivityCompletionParams) (ActivityCompletion, error)
 	UpsertActivityCompletionRule(ctx context.Context, arg UpsertActivityCompletionRuleParams) (ActivityCompletionRule, error)
 	UpsertAttendanceRecord(ctx context.Context, arg UpsertAttendanceRecordParams) (AttendanceRecord, error)
+	UpsertDatabaseEntryValue(ctx context.Context, arg UpsertDatabaseEntryValueParams) (UpsertDatabaseEntryValueRow, error)
 	// Records a grade unless the stored grade of the record is newer: delivery is
 	// asynchronous and unordered. Returns no row for an outdated grade.
 	UpsertGradeEntrySource(ctx context.Context, arg UpsertGradeEntrySourceParams) (UpsertGradeEntrySourceRow, error)

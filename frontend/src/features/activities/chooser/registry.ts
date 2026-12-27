@@ -5,6 +5,7 @@ import {
   BookText,
   CalendarCheck2,
   ClipboardList,
+  Database,
   FileImage,
   FileText,
   FolderOpen,
@@ -37,6 +38,7 @@ export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = 
   wiki: 'bg-activity-wiki-bg text-activity-wiki-fg',
   lesson: 'bg-activity-lesson-bg text-activity-lesson-fg',
   workshop: 'bg-activity-workshop-bg text-activity-workshop-fg',
+  database: 'bg-activity-database-bg text-activity-database-fg',
 }
 
 export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
@@ -57,4 +59,5 @@ export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
   wiki: BookText,
   lesson: Route,
   workshop: Scale,
+  database: Database,
 }

@@ -301,6 +301,14 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be after submission_start_at': 'Batas akhir pengumpulan harus lebih lambat daripada waktu mulai.',
   'must be after assessment_start_at': 'Batas akhir penilaian harus lebih lambat daripada waktu mulai.',
   'must be setup, submission, assessment, grading, or closed': 'Pilih fase lokakarya yang tersedia.',
+  // Database
+  'must include at least one option': 'Tambahkan minimal satu opsi.',
+  'must include at most 100 options': 'Maksimal 100 opsi per field.',
+  'options must not be empty': 'Opsi tidak boleh kosong.',
+  'each option must be at most 200 characters': 'Setiap opsi maksimal 200 karakter.',
+  'must be a valid YYYY-MM-DD date': 'Gunakan tanggal yang valid (YYYY-MM-DD).',
+  'contains an unknown option': 'Opsi yang dipilih sudah berubah. Pilih ulang.',
+  'exceeds the course upload limit': 'Ukuran berkas melebihi batas unggahan kelas.',
 }
 
 const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
@@ -463,6 +471,14 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be after submission_start_at': 'Submission deadline must be after the start time.',
   'must be after assessment_start_at': 'Assessment deadline must be after the start time.',
   'must be setup, submission, assessment, grading, or closed': 'Choose a valid workshop phase.',
+  // Database
+  'must include at least one option': 'Provide at least one option.',
+  'must include at most 100 options': 'At most 100 options per field.',
+  'options must not be empty': 'Options cannot be empty.',
+  'each option must be at most 200 characters': 'Each option must be at most 200 characters.',
+  'must be a valid YYYY-MM-DD date': 'Enter a valid date (YYYY-MM-DD).',
+  'contains an unknown option': 'The selected option is no longer available. Choose again.',
+  'exceeds the course upload limit': 'File exceeds the course upload limit.',
 }
 
 function activeDocumentLocale(): SiteLocale {

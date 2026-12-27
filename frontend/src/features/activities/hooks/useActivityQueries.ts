@@ -33,6 +33,9 @@ import { wikiKeys } from '../wiki/useWikiQueries.ts'
 import { createWorkshop, updateWorkshop } from '../workshop/api.ts'
 import type { CreateWorkshopRequest, UpdateWorkshopRequest } from '../workshop/types.ts'
 import { workshopKeys } from '../workshop/useWorkshopQueries.ts'
+import { createDatabase, updateDatabase } from '../database/api.ts'
+import type { CreateDatabaseRequest, UpdateDatabaseRequest } from '../database/types.ts'
+import { databaseKeys } from '../database/useDatabaseQueries.ts'
 import type {
   Activity,
   ActivityList,
@@ -163,6 +166,7 @@ export type NewActivityInput =
   | { readonly type: 'wiki'; readonly body: CreateWikiRequest }
   | { readonly type: 'lesson'; readonly body: CreateLessonRequest }
   | { readonly type: 'workshop'; readonly body: CreateWorkshopRequest }
+  | { readonly type: 'database'; readonly body: CreateDatabaseRequest }
 
 export type ActivityChange =
   | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
@@ -176,6 +180,7 @@ export type ActivityChange =
   | { readonly type: 'wiki'; readonly id: string; readonly body: UpdateWikiRequest }
   | { readonly type: 'lesson'; readonly id: string; readonly body: UpdateLessonRequest }
   | { readonly type: 'workshop'; readonly id: string; readonly body: UpdateWorkshopRequest }
+  | { readonly type: 'database'; readonly id: string; readonly body: UpdateDatabaseRequest }
 
 export function useActivityMutations(courseId: string) {
   const client = useQueryClient()
@@ -216,6 +221,8 @@ export function useActivityMutations(courseId: string) {
             return (await createLesson(courseId, sectionId, input.body)).activity.id
           case 'workshop':
             return (await createWorkshop(courseId, sectionId, input.body)).activity.id
+          case 'database':
+            return (await createDatabase(courseId, sectionId, input.body)).activity.id
           case 'json':
             return (await api.createActivity(courseId, sectionId, input.body)).id
         }
@@ -248,6 +255,8 @@ export function useActivityMutations(courseId: string) {
           await updateLesson(change.id, change.body)
         } else if (change.type === 'workshop') {
           await updateWorkshop(change.id, change.body)
+        } else if (change.type === 'database') {
+          await updateDatabase(change.id, change.body)
         } else {
           await api.updateActivity(change.id, change.body)
         }
@@ -268,6 +277,7 @@ export function useActivityMutations(courseId: string) {
           client.invalidateQueries({ queryKey: wikiKeys.activity(change.id) }),
           client.invalidateQueries({ queryKey: lessonKeys.activity(change.id) }),
           client.invalidateQueries({ queryKey: workshopKeys.activity(change.id) }),
+          client.invalidateQueries({ queryKey: databaseKeys.activity(change.id) }),
         ]),
     }),
     // The deleted activity's own queries are left alone: they would answer 404.

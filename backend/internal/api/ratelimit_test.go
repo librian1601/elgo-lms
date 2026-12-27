@@ -77,6 +77,8 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/lessons/{activityId}/attempts/{attemptId}/steps", echo)
 	limited.Put("/api/v1/workshops/{activityId}/submission", echo)
 	limited.Put("/api/v1/workshops/{activityId}/assessments/{assessmentId}", echo)
+	limited.Post("/api/v1/databases/{activityId}/entries", echo)
+	limited.Put("/api/v1/databases/{activityId}/entries/{entryId}", echo)
 	return router
 }
 
@@ -476,6 +478,27 @@ func TestRateLimitWorkshop(t *testing.T) {
 		}
 	}
 	assertRateLimited(t, putReq(assPath()))
+}
+
+func TestRateLimitDatabase(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // DatabaseEntryWrite = 2/min
+	userID := uuid.New()
+	handler := limitedRouter(limits, userID)
+
+	createPath := "/api/v1/databases/" + uuid.NewString() + "/entries"
+	updatePath := "/api/v1/databases/" + uuid.NewString() + "/entries/" + uuid.NewString()
+
+	if rec := post(t, handler, createPath, "198.51.100.7:4000", "{}"); rec.Code != http.StatusOK {
+		t.Fatalf("first database entry write = %d", rec.Code)
+	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, updatePath, strings.NewReader("{}"))
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("second database entry write = %d", rec.Code)
+	}
+	assertRateLimited(t, post(t, handler, createPath, "198.51.100.7:4000", "{}"))
 }
 
 func TestRateLimitRegistration(t *testing.T) {

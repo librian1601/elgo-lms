@@ -22,6 +22,7 @@ import { hasChanges } from '../../courses/utils/changes.ts'
 import { courseCrumb, courseRoute } from '../../courses/utils/routes.ts'
 import { ActivityFields } from '../components/ActivityFields.tsx'
 import { useChoiceQuery } from '../choice/useChoiceQueries.ts'
+import { useDatabaseQuery } from '../database/useDatabaseQueries.ts'
 import { useFeedbackQuery } from '../feedback/useFeedbackQueries.ts'
 import { useForumQuery } from '../forum/useForumQueries.ts'
 import { useGlossaryQuery } from '../glossary/useGlossaryQueries.ts'
@@ -41,6 +42,7 @@ import {
   draftFromActivity,
   draftFromAssignment,
   draftFromChoice,
+  draftFromDatabase,
   draftFromFeedback,
   draftFromForum,
   draftFromGlossary,
@@ -96,6 +98,9 @@ function editTitleKey(activity: Pick<Activity, 'kind'>) {
   }
   if (activity.kind === 'workshop') {
     return 'activity.edit.titleWorkshop'
+  }
+  if (activity.kind === 'database') {
+    return 'activity.edit.titleDatabase'
   }
   return 'activity.edit.titleMaterial'
 }
@@ -245,6 +250,7 @@ function ActivityEditor({
   const isWiki = activity.kind === 'wiki'
   const isLesson = activity.kind === 'lesson'
   const isWorkshop = activity.kind === 'workshop'
+  const isDatabase = activity.kind === 'database'
   const detail = useActivityQuery(activity.id)
   const assignment = useAssignmentQuery(activity.id, isAssignment)
   const forum = useForumQuery(activity.id, isForum)
@@ -255,6 +261,7 @@ function ActivityEditor({
   const wiki = useWikiQuery(activity.id, isWiki)
   const lesson = useLessonQuery(activity.id, isLesson)
   const workshop = useWorkshopQuery(activity.id, isWorkshop)
+  const database = useDatabaseQuery(activity.id, isDatabase)
   const completionQuery = useCourseCompletionQuery(activity.course_id, completionEnabled)
   const query = isAssignment
     ? assignment
@@ -274,7 +281,9 @@ function ActivityEditor({
                   ? lesson
                   : isWorkshop
                     ? workshop
-                    : detail
+                    : isDatabase
+                      ? database
+                      : detail
   // Taken once, from a read made now, so that an old cached copy is never saved
   // back. Later refetches, failed ones included, leave the open form alone.
   const [initial, setInitial] = useState<ActivityDraft | null>(null)
@@ -302,6 +311,8 @@ function ActivityEditor({
       nextDraft = draftFromLesson(lesson.data)
     } else if (isWorkshop && workshop.data !== undefined) {
       nextDraft = draftFromWorkshop(workshop.data)
+    } else if (isDatabase && database.data !== undefined) {
+      nextDraft = draftFromDatabase(database.data)
     } else if (query === detail && detail.data !== undefined) {
       nextDraft = draftFromActivity(detail.data)
     }

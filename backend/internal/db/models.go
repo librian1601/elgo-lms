@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Activity struct {
@@ -378,6 +379,63 @@ type CourseTagAssignment struct {
 	TagID     uuid.UUID `json:"tag_id"`
 	Position  int16     `json:"position"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type DatabaseEntry struct {
+	ID         uuid.UUID  `json:"id"`
+	ActivityID uuid.UUID  `json:"activity_id"`
+	AuthorID   uuid.UUID  `json:"author_id"`
+	Status     string     `json:"status"`
+	ApprovedBy *uuid.UUID `json:"approved_by"`
+	ApprovedAt *time.Time `json:"approved_at"`
+	Metadata   []byte     `json:"metadata"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+}
+
+type DatabaseEntryValue struct {
+	ID          uuid.UUID   `json:"id"`
+	EntryID     uuid.UUID   `json:"entry_id"`
+	FieldID     uuid.UUID   `json:"field_id"`
+	ValueText   *string     `json:"value_text"`
+	ValueNumber *float64    `json:"value_number"`
+	ValueBool   *bool       `json:"value_bool"`
+	ValueDate   pgtype.Date `json:"value_date"`
+	ValueJson   []byte      `json:"value_json"`
+	FileKey     *string     `json:"file_key"`
+	FileName    *string     `json:"file_name"`
+	FileSize    *int64      `json:"file_size"`
+	FileMime    *string     `json:"file_mime"`
+	Metadata    []byte      `json:"metadata"`
+	CreatedAt   time.Time   `json:"created_at"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
+
+type DatabaseField struct {
+	ID          uuid.UUID `json:"id"`
+	ActivityID  uuid.UUID `json:"activity_id"`
+	Position    int32     `json:"position"`
+	Name        string    `json:"name"`
+	FieldType   string    `json:"field_type"`
+	Description string    `json:"description"`
+	Required    bool      `json:"required"`
+	ShowInList  bool      `json:"show_in_list"`
+	Options     []byte    `json:"options"`
+	Metadata    []byte    `json:"metadata"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type DatabaseSetting struct {
+	ActivityID          uuid.UUID  `json:"activity_id"`
+	RequireApproval     bool       `json:"require_approval"`
+	AllowStudentEntries bool       `json:"allow_student_entries"`
+	MaxEntriesPerUser   *int32     `json:"max_entries_per_user"`
+	OpenAt              *time.Time `json:"open_at"`
+	CloseAt             *time.Time `json:"close_at"`
+	Metadata            []byte     `json:"metadata"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 type EmailVerificationToken struct {
