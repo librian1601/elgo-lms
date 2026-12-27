@@ -151,6 +151,14 @@ const LazyWikiActivityView = lazy(async () => {
   return { default: Component }
 })
 
+const LazyWorkshopActivityView = lazy(async () => {
+  const module = await import('../components/WorkshopView.tsx')
+  const Component: ComponentType<ActivityRegistryViewProps> = ({ activity }) => (
+    <module.WorkshopView courseId={activity.course_id} activityId={activity.id} />
+  )
+  return { default: Component }
+})
+
 const VIEW_BY_KIND: Readonly<Record<ActivityKind, ComponentType<ActivityRegistryViewProps>>> = {
   page: LazyActivityContentView,
   resource: LazyActivityContentView,
@@ -167,6 +175,7 @@ const VIEW_BY_KIND: Readonly<Record<ActivityKind, ComponentType<ActivityRegistry
   sticky_notes: LazyStickyNotesActivityView,
   wiki: LazyWikiActivityView,
   lesson: LazyLessonActivityView,
+  workshop: LazyWorkshopActivityView,
 }
 
 /**

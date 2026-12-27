@@ -12,6 +12,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 )
 
@@ -40,6 +41,10 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(lesson.EventLessonCreated, s.onLessonCreated),
 		bus.Subscribe(lesson.EventLessonUpdated, s.onLessonUpdated),
 		bus.Subscribe(lesson.EventLessonGraded, s.onLessonGraded),
+		bus.Subscribe(workshop.EventWorkshopCreated, s.onWorkshopCreated),
+		bus.Subscribe(workshop.EventWorkshopUpdated, s.onWorkshopUpdated),
+		bus.Subscribe(workshop.EventSubmissionGraded, s.onWorkshopSubmissionGraded),
+		bus.Subscribe(workshop.EventAssessmentGraded, s.onWorkshopAssessmentGraded),
 		bus.Subscribe(activity.EventActivityDeleted, s.onActivityDeleted),
 	}
 	return func() {
@@ -118,6 +123,58 @@ func (s *Service) onLessonGraded(ctx context.Context, event eventbus.Event) erro
 	})
 }
 
+func (s *Service) onWorkshopCreated(ctx context.Context, event eventbus.Event) error {
+	created, ok := event.(workshop.WorkshopCreated)
+	if !ok {
+		return unexpected(event)
+	}
+	if err := s.EnsureItem(ctx, SourceWorkshopSubmission, created.CourseID, created.ActivityID,
+		workshop.SubmissionGradeTitle(created.Title), created.SubmissionMaxScore); err != nil {
+		return err
+	}
+	return s.EnsureItem(ctx, SourceWorkshopAssessment, created.CourseID, created.ActivityID,
+		workshop.AssessmentGradeTitle(created.Title), created.AssessmentMaxScore)
+}
+
+func (s *Service) onWorkshopUpdated(ctx context.Context, event eventbus.Event) error {
+	updated, ok := event.(workshop.WorkshopUpdated)
+	if !ok {
+		return unexpected(event)
+	}
+	if err := s.FollowSource(ctx, SourceWorkshopSubmission, updated.CourseID, updated.ActivityID,
+		workshop.SubmissionGradeTitle(updated.Title), updated.PreviousSubmissionMaxScore, updated.SubmissionMaxScore); err != nil {
+		return err
+	}
+	return s.FollowSource(ctx, SourceWorkshopAssessment, updated.CourseID, updated.ActivityID,
+		workshop.AssessmentGradeTitle(updated.Title), updated.PreviousAssessmentMaxScore, updated.AssessmentMaxScore)
+}
+
+func (s *Service) onWorkshopSubmissionGraded(ctx context.Context, event eventbus.Event) error {
+	graded, ok := event.(workshop.SubmissionGraded)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.RecordGrade(ctx, Grade{
+		SourceType: SourceWorkshopSubmission, CourseID: graded.CourseID, ActivityID: graded.ActivityID,
+		RecordID: graded.SubmissionID, UserID: graded.UserID, Title: workshop.SubmissionGradeTitle(graded.Title),
+		Score: graded.Score, MaxScore: graded.MaxScore, GradedAt: graded.GradedAt,
+		ReplaceSources: true,
+	})
+}
+
+func (s *Service) onWorkshopAssessmentGraded(ctx context.Context, event eventbus.Event) error {
+	graded, ok := event.(workshop.AssessmentGraded)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.RecordGrade(ctx, Grade{
+		SourceType: SourceWorkshopAssessment, CourseID: graded.CourseID, ActivityID: graded.ActivityID,
+		RecordID: graded.RecordID, UserID: graded.UserID, Title: workshop.AssessmentGradeTitle(graded.Title),
+		Score: graded.Score, MaxScore: graded.MaxScore, GradedAt: graded.GradedAt,
+		ReplaceSources: true,
+	})
+}
+
 func (s *Service) onActivityDeleted(ctx context.Context, event eventbus.Event) error {
 	deleted, ok := event.(activity.ActivityDeleted)
 	if !ok {
@@ -126,6 +183,11 @@ func (s *Service) onActivityDeleted(ctx context.Context, event eventbus.Event) e
 	switch deleted.Kind {
 	case SourceAssignment, SourceQuiz, SourceLesson:
 		return s.RemoveSource(ctx, deleted.Kind, deleted.ActivityID)
+	case workshop.KindWorkshop:
+		if err := s.RemoveSource(ctx, SourceWorkshopSubmission, deleted.ActivityID); err != nil {
+			return err
+		}
+		return s.RemoveSource(ctx, SourceWorkshopAssessment, deleted.ActivityID)
 	default:
 		return nil
 	}

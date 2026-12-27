@@ -19,10 +19,12 @@ const (
 
 // Source types: where the scores of an item come from.
 const (
-	SourceAssignment = "assignment"
-	SourceQuiz       = "quiz"
-	SourceLesson     = "lesson"
-	SourceManual     = "manual"
+	SourceAssignment         = "assignment"
+	SourceQuiz               = "quiz"
+	SourceLesson             = "lesson"
+	SourceWorkshopSubmission = "workshop_submission"
+	SourceWorkshopAssessment = "workshop_assessment"
+	SourceManual             = "manual"
 )
 
 // CodeItemSourced is reported when a change only manual items allow is asked

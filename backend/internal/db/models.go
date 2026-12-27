@@ -1028,3 +1028,82 @@ type WikiSetting struct {
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
+
+type WorkshopAssessment struct {
+	ID                   uuid.UUID  `json:"id"`
+	ActivityID           uuid.UUID  `json:"activity_id"`
+	SubmissionID         uuid.UUID  `json:"submission_id"`
+	ReviewerID           uuid.UUID  `json:"reviewer_id"`
+	Status               string     `json:"status"`
+	OverallFeedback      string     `json:"overall_feedback"`
+	TotalScore           *float64   `json:"total_score"`
+	GradingGrade         *float64   `json:"grading_grade"`
+	OverrideGradingGrade *float64   `json:"override_grading_grade"`
+	SubmittedAt          *time.Time `json:"submitted_at"`
+	GradedAt             *time.Time `json:"graded_at"`
+	Metadata             []byte     `json:"metadata"`
+	CreatedAt            time.Time  `json:"created_at"`
+	UpdatedAt            time.Time  `json:"updated_at"`
+}
+
+type WorkshopAssessmentScore struct {
+	ID           uuid.UUID `json:"id"`
+	AssessmentID uuid.UUID `json:"assessment_id"`
+	CriterionID  uuid.UUID `json:"criterion_id"`
+	Points       float64   `json:"points"`
+	Comment      string    `json:"comment"`
+	Metadata     []byte    `json:"metadata"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+type WorkshopCriterium struct {
+	ID          uuid.UUID `json:"id"`
+	ActivityID  uuid.UUID `json:"activity_id"`
+	Position    int32     `json:"position"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	MaxPoints   float64   `json:"max_points"`
+	Weight      float64   `json:"weight"`
+	Metadata    []byte    `json:"metadata"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type WorkshopSetting struct {
+	ActivityID                 uuid.UUID  `json:"activity_id"`
+	Phase                      string     `json:"phase"`
+	SubmissionMaxScore         float64    `json:"submission_max_score"`
+	AssessmentMaxScore         float64    `json:"assessment_max_score"`
+	PeersPerSubmission         int32      `json:"peers_per_submission"`
+	AllowLateSubmissions       bool       `json:"allow_late_submissions"`
+	AnonymousPeerReview        bool       `json:"anonymous_peer_review"`
+	SubmissionStartAt          *time.Time `json:"submission_start_at"`
+	SubmissionEndAt            *time.Time `json:"submission_end_at"`
+	AssessmentStartAt          *time.Time `json:"assessment_start_at"`
+	AssessmentEndAt            *time.Time `json:"assessment_end_at"`
+	InstructionsHtml           string     `json:"instructions_html"`
+	AssessmentInstructionsHtml string     `json:"assessment_instructions_html"`
+	Metadata                   []byte     `json:"metadata"`
+	CreatedAt                  time.Time  `json:"created_at"`
+	UpdatedAt                  time.Time  `json:"updated_at"`
+}
+
+type WorkshopSubmission struct {
+	ID              uuid.UUID  `json:"id"`
+	ActivityID      uuid.UUID  `json:"activity_id"`
+	AuthorID        uuid.UUID  `json:"author_id"`
+	Title           string     `json:"title"`
+	ContentHtml     string     `json:"content_html"`
+	AttachmentKey   *string    `json:"attachment_key"`
+	AttachmentName  *string    `json:"attachment_name"`
+	AttachmentSize  *int64     `json:"attachment_size"`
+	AttachmentMime  *string    `json:"attachment_mime"`
+	SubmittedAt     time.Time  `json:"submitted_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+	OverrideGrade   *float64   `json:"override_grade"`
+	TeacherFeedback *string    `json:"teacher_feedback"`
+	ComputedGrade   *float64   `json:"computed_grade"`
+	GradedAt        *time.Time `json:"graded_at"`
+	Metadata        []byte     `json:"metadata"`
+}

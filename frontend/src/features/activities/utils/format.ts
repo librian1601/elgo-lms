@@ -63,6 +63,8 @@ export function activityKindLabel(
         return 'Wiki'
       case 'lesson':
         return 'Lesson'
+      case 'workshop':
+        return 'Workshop'
     }
   }
   switch (activity.kind) {
@@ -96,6 +98,8 @@ export function activityKindLabel(
       return 'Wiki'
     case 'lesson':
       return 'Pelajaran'
+    case 'workshop':
+      return 'Lokakarya'
   }
 }
 
@@ -244,6 +248,18 @@ export function lessonAttemptRoute(
   review = false,
 ): string {
   return `${activityRoute(lesson)}/lesson/attempts/${encodeURIComponent(attemptId)}${review ? '?review=1' : ''}`
+}
+
+export function workshopSubmissionRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/workshop/submission`
+}
+
+export function workshopAssessmentRoute(
+  courseId: string,
+  activityId: string,
+  assessmentId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/workshop/assessments/${encodeURIComponent(assessmentId)}`
 }
 
 const NUMBER_FORMATTERS = new Map<string, Intl.NumberFormat>()

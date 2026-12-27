@@ -290,6 +290,17 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'is not a page of this lesson': 'Halaman tujuan sudah tidak ada. Pilih halaman lain.',
   'has an id that is not a branch of the page':
     'Halaman ini sudah berubah di tempat lain. Muat ulang lalu coba lagi.',
+  // Workshop
+  'must be above 0 and at most 9999.99, with up to two decimals':
+    'Isi angka di atas 0 sampai 9999,99, maksimal dua desimal.',
+  'must be above 0 and at most 999.99, with up to two decimals':
+    'Isi angka di atas 0 sampai 999,99, maksimal dua desimal.',
+  'must be between 0 and the maximum score, with up to two decimals':
+    'Isi angka dari 0 sampai nilai maksimal, maksimal dua desimal.',
+  'must be between 1 and 20': 'Isi bilangan bulat antara 1 sampai 20.',
+  'must be after submission_start_at': 'Batas akhir pengumpulan harus lebih lambat daripada waktu mulai.',
+  'must be after assessment_start_at': 'Batas akhir penilaian harus lebih lambat daripada waktu mulai.',
+  'must be setup, submission, assessment, grading, or closed': 'Pilih fase lokakarya yang tersedia.',
 }
 
 const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
@@ -441,6 +452,17 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'is not a page of this lesson': 'The target page no longer exists. Choose another page.',
   'has an id that is not a branch of the page':
     'This page was changed elsewhere. Reload it and try again.',
+  // Workshop
+  'must be above 0 and at most 9999.99, with up to two decimals':
+    'Enter a number above 0 up to 9999.99, with up to two decimals.',
+  'must be above 0 and at most 999.99, with up to two decimals':
+    'Enter a number above 0 up to 999.99, with up to two decimals.',
+  'must be between 0 and the maximum score, with up to two decimals':
+    'Enter a number from 0 to the maximum score, with up to two decimals.',
+  'must be between 1 and 20': 'Enter a whole number between 1 and 20.',
+  'must be after submission_start_at': 'Submission deadline must be after the start time.',
+  'must be after assessment_start_at': 'Assessment deadline must be after the start time.',
+  'must be setup, submission, assessment, grading, or closed': 'Choose a valid workshop phase.',
 }
 
 function activeDocumentLocale(): SiteLocale {

@@ -75,6 +75,8 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Put("/api/v1/wikis/{activityId}/pages/{pageId}", echo)
 	limited.Post("/api/v1/lessons/{activityId}/attempts", echo)
 	limited.Post("/api/v1/lessons/{activityId}/attempts/{attemptId}/steps", echo)
+	limited.Put("/api/v1/workshops/{activityId}/submission", echo)
+	limited.Put("/api/v1/workshops/{activityId}/assessments/{assessmentId}", echo)
 	return router
 }
 
@@ -440,6 +442,40 @@ func TestRateLimitLesson(t *testing.T) {
 		}
 	}
 	assertRateLimited(t, post(t, handler, first+"/"+uuid.NewString()+"/steps", "198.51.100.7:4000", `{}`))
+}
+
+func TestRateLimitWorkshop(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // WorkshopSubmissionWrite = 1/min per workshop, WorkshopAssessmentWrite = 2/min per user
+	handler := limitedRouter(limits, uuid.New())
+
+	putReq := func(path string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, path, strings.NewReader(`{}`))
+		req.RemoteAddr = "198.51.100.7:4000"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	sub1 := "/api/v1/workshops/" + uuid.NewString() + "/submission"
+	sub2 := "/api/v1/workshops/" + uuid.NewString() + "/submission"
+	if rec := putReq(sub1); rec.Code != http.StatusOK {
+		t.Fatalf("first submission = %d", rec.Code)
+	}
+	assertRateLimited(t, putReq(sub1))
+	if rec := putReq(sub2); rec.Code != http.StatusOK {
+		t.Fatalf("second workshop submission = %d, want 200 (counted per workshop)", rec.Code)
+	}
+
+	assPath := func() string {
+		return "/api/v1/workshops/" + uuid.NewString() + "/assessments/" + uuid.NewString()
+	}
+	for range 2 {
+		if rec := putReq(assPath()); rec.Code != http.StatusOK {
+			t.Fatalf("workshop assessment submit = %d", rec.Code)
+		}
+	}
+	assertRateLimited(t, putReq(assPath()))
 }
 
 func TestRateLimitRegistration(t *testing.T) {

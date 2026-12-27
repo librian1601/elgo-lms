@@ -40,6 +40,7 @@ const (
 	ModuleTypeStickyNotes = "sticky_notes"
 	ModuleTypeWiki        = "wiki"
 	ModuleTypeLesson      = "lesson"
+	ModuleTypeWorkshop    = "workshop"
 )
 
 // ModuleDefinition describes one registered activity or resource module.
@@ -341,6 +342,17 @@ var defaultModules = []ModuleDefinition{
 		NameKey:            "activity.module.lesson.name",
 		DescriptionKey:     "activity.module.lesson.description",
 		TipsKey:            "activity.module.lesson.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeWorkshop,
+		Kind:               KindWorkshop,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       170,
+		NameKey:            "activity.module.workshop.name",
+		DescriptionKey:     "activity.module.workshop.description",
+		TipsKey:            "activity.module.workshop.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          true,
 	},

@@ -19,6 +19,8 @@ const SOURCE_TYPES: ReadonlySet<string> = new Set<GradeSourceType>([
   'assignment',
   'quiz',
   'lesson',
+  'workshop_submission',
+  'workshop_assessment',
   'manual',
 ])
 const LETTERS: ReadonlySet<string> = new Set<GradeLetter>(['A', 'B', 'C', 'D', 'E'])

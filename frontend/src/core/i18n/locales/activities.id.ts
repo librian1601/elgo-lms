@@ -17,6 +17,7 @@ export const activitiesIdMessages = {
   'activity.kind.sticky_notes': 'Papan Catatan',
   'activity.kind.wiki': 'Wiki',
   'activity.kind.lesson': 'Pelajaran',
+  'activity.kind.workshop': 'Lokakarya',
   'activity.loadingList': 'Memuat materi…',
   'activity.emptyTeacher': 'Belum ada materi, tugas, atau kuis di bagian ini.',
   'activity.emptyStudent': 'Belum ada materi di bagian ini.',
@@ -90,6 +91,9 @@ export const activitiesIdMessages = {
   'activity.create.optLessonLabel': 'Pelajaran',
   'activity.create.optLessonHint':
     'Materi dan soal bertahap yang alurnya bercabang mengikuti jawaban peserta.',
+  'activity.create.optWorkshopLabel': 'Lokakarya (Workshop)',
+  'activity.create.optWorkshopHint':
+    'Pengumpulan karya, penilaian sejawat berbasis rubrik, dan dua nilai terpisah di Buku Nilai.',
   'activity.create.submitFile': 'Unggah file',
   'activity.create.submitUrl': 'Tambah tautan',
   'activity.create.submitPage': 'Tambah halaman',
@@ -106,6 +110,7 @@ export const activitiesIdMessages = {
   'activity.create.submitStickyNotes': 'Buat papan catatan',
   'activity.create.submitWiki': 'Buat wiki',
   'activity.create.submitLesson': 'Buat pelajaran',
+  'activity.create.submitWorkshop': 'Buat lokakarya',
 
   'activity.edit.titleMaterial': 'Edit materi',
   'activity.edit.titleAssignment': 'Edit tugas',
@@ -117,6 +122,7 @@ export const activitiesIdMessages = {
   'activity.edit.titleStickyNotes': 'Edit papan catatan',
   'activity.edit.titleWiki': 'Edit wiki',
   'activity.edit.titleLesson': 'Edit pelajaran',
+  'activity.edit.titleWorkshop': 'Edit lokakarya',
   'activity.edit.loadingLatest': 'Memuat isi terbaru…',
   'activity.edit.forbidden': 'Anda tidak berwenang mengubah materi ini.',
   'activity.edit.fileImmutable':
@@ -134,6 +140,7 @@ export const activitiesIdMessages = {
   'activity.delete.titleStickyNotes': 'Hapus papan catatan',
   'activity.delete.titleWiki': 'Hapus wiki',
   'activity.delete.titleLesson': 'Hapus pelajaran',
+  'activity.delete.titleWorkshop': 'Hapus lokakarya',
   'activity.delete.forbidden': 'Anda tidak berwenang menghapus materi ini.',
   'activity.delete.bodyPrefix': 'Hapus',
   'activity.delete.bodySuffix': 'dari silabus?',
@@ -153,6 +160,8 @@ export const activitiesIdMessages = {
   'activity.delete.wikiNote': 'Seluruh halaman beserta riwayat versinya pada wiki ini tidak dapat lagi dibuka.',
   'activity.delete.lessonNote':
     'Seluruh halaman, hasil pengerjaan peserta, dan nilainya di Buku Nilai tidak dapat lagi dibuka.',
+  'activity.delete.workshopNote':
+    'Seluruh rubrik, karya peserta, penilaian sejawat, serta dua item nilainya di Buku Nilai tidak dapat lagi dibuka.',
 
   'activity.field.file': 'File materi',
   'activity.field.fileHint': 'Maksimal 25 MB.',
@@ -430,6 +439,14 @@ export const activitiesIdMessages = {
     'Modul Pelajaran menyajikan materi satu halaman demi satu halaman. Setiap tombol atau jawaban dapat menampilkan umpan balik lalu membawa peserta ke halaman berikutnya, kembali mengulang, melompat ke halaman tertentu, atau langsung selesai. Nilainya dihitung otomatis dan masuk ke Buku Nilai.',
   'activity.module.lesson.tips':
     'Cocok untuk pembelajaran mandiri, remedial, dan simulasi kasus. Arahkan jawaban yang salah ke halaman penjelasan sebelum peserta mencoba lagi.',
+
+  'activity.module.workshop.name': 'Lokakarya',
+  'activity.module.workshop.description':
+    'Penilaian sejawat multi-fase berbasis rubrik dengan dua nilai terpisah (karya & penilaian).',
+  'activity.module.workshop.info':
+    'Modul Lokakarya (Workshop) memandu kelas melalui 5 fase terstruktur: Pengaturan, Pengumpulan, Penilaian Sejawat, Evaluasi Nilai, dan Ditutup. Peserta mengumpulkan karya (teks kaya dan/atau berkas), menilai karya rekan secara anonim atau terbuka memakai rubrik berbobot, lalu menerima dua kolom nilai terpisah di Buku Nilai: nilai karya dan nilai kualitas penilaian.',
+  'activity.module.workshop.tips':
+    'Sangat efektif untuk ulasan makalah, kritik desain, proyek studio, atau praktikum menulis. Susun rubrik penilaian sebelum berpindah ke fase Penilaian Sejawat dan gunakan Alokasi Otomatis agar beban penilai seimbang.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'Area teks & media ini belum berisi konten.',
@@ -1384,6 +1401,241 @@ export const activitiesIdMessages = {
   'activity.lesson.resultHeading': 'Pelajaran selesai',
   'activity.lesson.scoreOfAttempt': 'Nilai percobaan ini',
   'activity.lesson.reviewHeading': 'Tinjau jawaban',
+
+  // Workshop (Peer Assessment)
+  'activity.workshop.loading': 'Memuat lokakarya…',
+  'activity.workshop.loadingAllocations': 'Memuat daftar karya dan alokasi penilai…',
+  'activity.workshop.loadingGrades': 'Memuat rekap nilai lokakarya…',
+  'activity.workshop.loadingAssessment': 'Memuat formulir penilaian sejawat…',
+  'activity.workshop.forbidden': 'Anda tidak berwenang mengelola lokakarya ini.',
+  'activity.workshop.submissionForbidden':
+    'Hanya peserta terdaftar yang dapat mengumpulkan karya pada lokakarya ini.',
+  'activity.workshop.assessmentForbidden':
+    'Anda tidak berwenang mengakses atau mengirim penilaian sejawat ini.',
+  'activity.workshop.backToWorkshop': 'Kembali ke lokakarya',
+
+  // Workshop settings form
+  'activity.workshop.settingsLegend': 'Pengaturan lokakarya',
+  'activity.workshop.submissionMaxScoreLabel': 'Nilai maks. karya',
+  'activity.workshop.submissionMaxScoreHint': 'Skala kolom nilai karya di Buku Nilai (mis. 80).',
+  'activity.workshop.assessmentMaxScoreLabel': 'Nilai maks. penilaian sejawat',
+  'activity.workshop.assessmentMaxScoreHint':
+    'Skala kolom nilai kualitas penilaian di Buku Nilai (mis. 20).',
+  'activity.workshop.peersPerSubmissionLabel': 'Penilai per karya',
+  'activity.workshop.peersPerSubmissionHint': 'Jumlah penilai sejawat yang dialokasikan (1–20).',
+  'activity.workshop.anonymousLabel': 'Penilaian sejawat anonim',
+  'activity.workshop.anonymousHint':
+    'Sembunyikan identitas penulis dan penilai dari sesama peserta (pengajar tetap melihat identitas penuh).',
+  'activity.workshop.allowLateLabel': 'Terima pengumpulan terlambat',
+  'activity.workshop.allowLateHint':
+    'Peserta tetap dapat mengumpulkan setelah batas waktu selama fase Pengumpulan masih aktif.',
+  'activity.workshop.submissionStartLabel': 'Mulai pengumpulan (opsional)',
+  'activity.workshop.submissionEndLabel': 'Batas akhir pengumpulan (opsional)',
+  'activity.workshop.assessmentStartLabel': 'Mulai penilaian sejawat (opsional)',
+  'activity.workshop.assessmentEndLabel': 'Batas akhir penilaian sejawat (opsional)',
+  'activity.workshop.instructionsLabel': 'Instruksi pengumpulan karya',
+  'activity.workshop.instructionsHint': 'Ditampilkan kepada peserta saat menulis atau mengunggah karya.',
+  'activity.workshop.instructionsPlaceholder':
+    'Jelaskan format karya, struktur yang diharapkan, dan hal penting yang perlu diperhatikan…',
+  'activity.workshop.assessmentInstructionsLabel': 'Instruksi penilaian sejawat',
+  'activity.workshop.assessmentInstructionsHint':
+    'Panduan bagi peserta saat memberi skor dan umpan balik kepada rekan.',
+  'activity.workshop.assessmentInstructionsPlaceholder':
+    'Jelaskan standar pemberian skor dan cara menulis umpan balik yang konstruktif…',
+  'activity.workshop.rubricAfterCreate':
+    'Kriteria rubrik penilaian dan alokasi penilai dapat diatur langsung di halaman lokakarya setelah dibuat.',
+
+  // Phase stepper & metadata
+  'activity.workshop.stepperAria': 'Tahapan fase lokakarya',
+  'activity.workshop.phaseCurrentLabel': 'Fase aktif',
+  'activity.workshop.phaseActiveBadge': 'Aktif',
+  'activity.workshop.phase_setup': 'Pengaturan',
+  'activity.workshop.phase_submission': 'Pengumpulan',
+  'activity.workshop.phase_assessment': 'Penilaian Sejawat',
+  'activity.workshop.phase_grading': 'Evaluasi Nilai',
+  'activity.workshop.phase_closed': 'Ditutup',
+  'activity.workshop.phaseHint_setup': 'Susun rubrik dan instruksi sebelum dibuka.',
+  'activity.workshop.phaseHint_submission': 'Peserta mengumpulkan dan merevisi karya.',
+  'activity.workshop.phaseHint_assessment': 'Peserta menilai karya rekan sesuai alokasi.',
+  'activity.workshop.phaseHint_grading': 'Hitung, tinjau, dan publikasikan dua nilai.',
+  'activity.workshop.phaseHint_closed': 'Nilai dan umpan balik tampil bagi peserta.',
+  'activity.workshop.metaDualMax': 'Karya maks. {sub} · Penilaian maks. {ass}',
+  'activity.workshop.metaPeers': '{count} penilai/karya',
+  'activity.workshop.metaAnonymous': 'Penilaian anonim',
+
+  // Teacher tabs
+  'activity.workshop.tabsAria': 'Bagian pengelolaan lokakarya',
+  'activity.workshop.tabRubric': 'Rubrik & Pengaturan ({count})',
+  'activity.workshop.tabAllocations': 'Pengumpulan & Alokasi ({submissions} · {allocations})',
+  'activity.workshop.tabGrading': 'Penilaian & Nilai ({done}/{total})',
+
+  // Rubric management
+  'activity.workshop.rubricHeading': 'Rubrik penilaian sejawat',
+  'activity.workshop.rubricDesc':
+    'Susun minimal satu kriteria sebelum membuka fase Penilaian Sejawat. Skor karya dihitung dari rata-rata berbobot seluruh kriteria.',
+  'activity.workshop.addCriterion': 'Tambah kriteria',
+  'activity.workshop.rubricEmpty':
+    'Belum ada kriteria rubrik. Tambahkan kriteria agar lokakarya dapat masuk ke fase Penilaian Sejawat.',
+  'activity.workshop.rubricLockedNotice':
+    'Sebagian kriteria sudah memiliki penilaian masuk sehingga poin maksimal dan penghapusannya dikunci untuk menjaga keadilan nilai.',
+  'activity.workshop.criterionLockedBadge': 'Terkunci',
+  'activity.workshop.criterionMaxPointsSummary': 'Maks. {points} poin',
+  'activity.workshop.criterionWeightSummary': 'Bobot {weight}',
+  'activity.workshop.moveUpAria': 'Naikkan kriteria {title}',
+  'activity.workshop.moveDownAria': 'Turunkan kriteria {title}',
+  'activity.workshop.editCriterionAria': 'Edit kriteria {title}',
+  'activity.workshop.deleteCriterionAria': 'Hapus kriteria {title}',
+  'activity.workshop.newCriterionTitle': 'Tambah kriteria rubrik',
+  'activity.workshop.editCriterionTitle': 'Edit kriteria rubrik',
+  'activity.workshop.criterionTitleLabel': 'Nama kriteria',
+  'activity.workshop.criterionDescLabel': 'Deskripsi / indikator (opsional)',
+  'activity.workshop.criterionMaxPointsLabel': 'Poin maksimal',
+  'activity.workshop.criterionWeightLabel': 'Bobot',
+  'activity.workshop.criterionScoreLockedHint':
+    'Poin maksimal tidak dapat diubah karena kriteria ini sudah memiliki skor penilaian.',
+  'activity.workshop.deleteCriterionTitle': 'Hapus kriteria rubrik',
+  'activity.workshop.deleteCriterionConfirm': 'Hapus kriteria “{title}” dari rubrik?',
+  'activity.workshop.criterionFallback': 'Kriteria',
+
+  // Submissions & allocations
+  'activity.workshop.submissionsHeading': 'Karya peserta ({count})',
+  'activity.workshop.submissionsDesc':
+    'Pratinjau karya yang sudah dikumpulkan dan unduh lampirannya.',
+  'activity.workshop.submissionsEmpty': 'Belum ada peserta yang mengumpulkan karya.',
+  'activity.workshop.colAuthor': 'Penulis',
+  'activity.workshop.colSubmission': 'Karya',
+  'activity.workshop.colAssessmentProgress': 'Penilaian',
+  'activity.workshop.reviewsProgress': '{done}/{total} selesai',
+  'activity.workshop.showPreview': 'Pratinjau',
+  'activity.workshop.hidePreview': 'Tutup',
+  'activity.workshop.noSubmissionText': 'Tidak ada isi teks tertulis.',
+  'activity.workshop.allocationsHeading': 'Alokasi penilai sejawat ({count})',
+  'activity.workshop.allocationsDesc':
+    'Bagikan {peers} penilai per karya secara seimbang tanpa menilai diri sendiri, atau tambahkan pasangan secara manual.',
+  'activity.workshop.autoAllocateBtn': 'Alokasi Otomatis',
+  'activity.workshop.autoAllocateSuccess':
+    'Alokasi selesai: {created} penugasan baru ditambahkan (total {total} alokasi).',
+  'activity.workshop.manualSubmissionLabel': 'Karya yang dinilai',
+  'activity.workshop.selectSubmissionPlaceholder': 'Pilih karya…',
+  'activity.workshop.manualReviewerLabel': 'Penilai sejawat',
+  'activity.workshop.selectReviewerPlaceholder': 'Pilih penilai…',
+  'activity.workshop.addAllocationBtn': 'Tambah alokasi',
+  'activity.workshop.manualAllocateSuccess': 'Alokasi penilai manual berhasil ditambahkan.',
+  'activity.workshop.allocationsEmpty':
+    'Belum ada alokasi penilai. Gunakan Alokasi Otomatis atau tambahkan pasangan penilai secara manual.',
+  'activity.workshop.colReviewer': 'Penilai',
+  'activity.workshop.colStatus': 'Status',
+  'activity.workshop.colScore': 'Skor diberikan',
+  'activity.workshop.assessmentStatusPending': 'Menunggu penilaian',
+  'activity.workshop.assessmentStatusSubmitted': 'Sudah dinilai',
+  'activity.workshop.deleteAllocationAria': 'Hapus alokasi {reviewer} untuk {submission}',
+  'activity.workshop.deleteAllocationTitle': 'Hapus alokasi penilai',
+  'activity.workshop.deleteAllocationConfirm':
+    'Hapus penugasan {reviewer} untuk menilai karya “{submission}”?',
+
+  // Grading & dual gradebook
+  'activity.workshop.gradingHeading': 'Evaluasi & publikasi dua nilai',
+  'activity.workshop.gradingDesc':
+    'Nilai karya (maks. {subMax}) dan nilai kualitas penilaian sejawat (maks. {assMax}) disinkronkan sebagai dua item terpisah di Buku Nilai kelas.',
+  'activity.workshop.calculateGradesBtn': 'Hitung & Publikasikan Nilai',
+  'activity.workshop.calculatePhaseHint':
+    'Pindah ke fase Evaluasi Nilai atau Ditutup untuk menghitung dan memublikasikan nilai.',
+  'activity.workshop.exportCsvBtn': 'Unduh CSV',
+  'activity.workshop.exportingCsv': 'Menyiapkan CSV…',
+  'activity.workshop.gradesPublishedNotice':
+    'Nilai karya dan nilai penilaian berhasil dihitung serta disinkronkan ke Buku Nilai kelas.',
+  'activity.workshop.lastCalculated': 'Terakhir dihitung: {date}',
+  'activity.workshop.gradesEmpty': 'Belum ada peserta aktif atau karya yang dapat dievaluasi.',
+  'activity.workshop.colParticipant': 'Peserta',
+  'activity.workshop.colSubmissionGrade': 'Nilai karya (/{max})',
+  'activity.workshop.colAssessmentGrade': 'Nilai penilaian (/{max})',
+  'activity.workshop.overriddenShort': 'Disesuaikan',
+  'activity.workshop.overrideBtn': 'Sesuaikan',
+  'activity.workshop.overrideHeading': 'Sesuaikan nilai — {student}',
+  'activity.workshop.overrideSubmissionLabel': 'Override nilai karya (0–{max})',
+  'activity.workshop.overrideAssessmentLabel': 'Override nilai penilaian (0–{max})',
+  'activity.workshop.overrideBlankHint':
+    'Kosongkan untuk kembali memakai hasil perhitungan otomatis.',
+  'activity.workshop.teacherFeedbackLabel': 'Catatan pengajar (opsional)',
+  'activity.workshop.overrideSavedNotice': 'Penyesuaian nilai berhasil disimpan.',
+
+  // Student view & forms
+  'activity.workshop.waitingForSubmissionPhase':
+    'Lokakarya masih dalam tahap Pengaturan oleh pengajar. Pengumpulan akan dibuka saat fase Pengumpulan dimulai.',
+  'activity.workshop.mySubmissionHeading': 'Karya Anda',
+  'activity.workshop.submissionDeadline': 'Batas pengumpulan: {date}',
+  'activity.workshop.submitWorkBtn': 'Kumpulkan karya',
+  'activity.workshop.editSubmissionBtn': 'Edit karya',
+  'activity.workshop.submittedAt': 'Dikumpulkan pada {date}',
+  'activity.workshop.noSubmissionYetOpen':
+    'Anda belum mengumpulkan karya. Klik tombol di atas untuk mulai menulis atau melampirkan berkas.',
+  'activity.workshop.noSubmissionYetClosed': 'Anda tidak mengumpulkan karya pada lokakarya ini.',
+  'activity.workshop.createSubmissionTitle': 'Kumpulkan karya lokakarya',
+  'activity.workshop.editSubmissionTitle': 'Edit karya lokakarya',
+  'activity.workshop.submissionFormDesc': 'Untuk lokakarya “{activity}”.',
+  'activity.workshop.submissionTitleLabel': 'Judul karya',
+  'activity.workshop.submissionBodyLabel': 'Isi karya',
+  'activity.workshop.submissionBodyPlaceholder': 'Tulis karya atau penjelasan Anda di sini…',
+  'activity.workshop.attachmentLabel': 'Lampiran berkas (opsional)',
+  'activity.workshop.attachmentHint': 'Satu berkas, maksimal {limit}.',
+  'activity.workshop.removeAttachmentBtn': 'Hapus lampiran',
+
+  'activity.workshop.peerReviewsHeading': 'Penilaian sejawat yang ditugaskan ({count})',
+  'activity.workshop.peerReviewsAnonymousHint':
+    'Identitas penulis disembunyikan untuk menjaga objektivitas penilaian.',
+  'activity.workshop.peerReviewsNamedHint': 'Nilai setiap karya berdasarkan kriteria rubrik di bawah.',
+  'activity.workshop.assessmentDeadline': 'Batas penilaian: {date}',
+  'activity.workshop.noAssignedReviews':
+    'Belum ada karya rekan yang dialokasikan kepada Anda untuk dinilai.',
+  'activity.workshop.anonymousAuthor': 'Penulis anonim',
+  'activity.workshop.anonymousReviewerNumber': 'Penilai anonim #{number}',
+  'activity.workshop.scoreGiven': 'Skor diberikan: {score} / {max}',
+  'activity.workshop.assessNowBtn': 'Nilai sekarang',
+  'activity.workshop.editAssessmentBtn': 'Ubah penilaian',
+  'activity.workshop.viewAssessmentBtn': 'Lihat penilaian',
+  'activity.workshop.assessPageTitle': 'Penilaian sejawat',
+  'activity.workshop.viewAssessmentTitle': 'Detail penilaian sejawat',
+  'activity.workshop.assessPageDesc': 'Lokakarya “{activity}”.',
+  'activity.workshop.rubricFormHeading': 'Penilaian berdasarkan rubrik',
+  'activity.workshop.pointsRangeLabel': 'Skor (0–{max})',
+  'activity.workshop.criterionCommentLabel': 'Komentar kriteria (opsional)',
+  'activity.workshop.overallFeedbackLabel': 'Umpan balik umum untuk penulis (opsional)',
+  'activity.workshop.weightedPreviewLabel': 'Pratinjau total skor berbobot',
+  'activity.workshop.submitAssessmentBtn': 'Kirim penilaian',
+
+  'activity.workshop.resultsHeading': 'Ringkasan nilai & umpan balik',
+  'activity.workshop.yourSubmissionGrade': 'Nilai karya Anda',
+  'activity.workshop.yourAssessmentGrade': 'Nilai penilaian sejawat Anda',
+  'activity.workshop.notGradedYet': 'Belum dipublikasikan',
+  'activity.workshop.receivedFeedbackHeading': 'Umpan balik sejawat yang diterima ({count})',
+
+  // Validation & conflict messages
+  'activity.workshop.errCriteriaRequired':
+    'Tambahkan minimal satu kriteria rubrik sebelum masuk ke fase Penilaian Sejawat.',
+  'activity.workshop.errCriterionLocked':
+    'Kriteria ini sudah memiliki penilaian masuk sehingga tidak dapat dihapus atau diubah poin maksimalnya.',
+  'activity.workshop.errCriterionTitleRequired': 'Nama kriteria wajib diisi.',
+  'activity.workshop.errCriterionMaxPoints':
+    'Poin maksimal harus lebih dari 0 sampai 9999,99 (maks. dua desimal).',
+  'activity.workshop.errCriterionWeight':
+    'Bobot harus lebih dari 0 sampai 999,99 (maks. dua desimal).',
+  'activity.workshop.errCriterionScoreRequired': 'Isi skor untuk setiap kriteria rubrik.',
+  'activity.workshop.errGradeRange': 'Isi nilai antara 0 sampai {max} (maks. dua desimal).',
+  'activity.workshop.errSubmissionTitleRequired': 'Judul karya wajib diisi.',
+  'activity.workshop.errAttachmentTooLarge': 'Ukuran berkas melebihi batas kelas ({limit}).',
+  'activity.workshop.errSubmissionNotOpen': 'Pengumpulan karya belum dibuka.',
+  'activity.workshop.errSubmissionClosed': 'Pengumpulan karya sudah ditutup.',
+  'activity.workshop.errAssessmentNotOpen': 'Penilaian sejawat belum dibuka.',
+  'activity.workshop.errAssessmentClosed': 'Penilaian sejawat sudah ditutup.',
+  'activity.workshop.errPhaseClosed': 'Lokakarya sudah ditutup dan tidak menerima perubahan lagi.',
+  'activity.workshop.errInsufficientSubmissions':
+    'Minimal diperlukan 2 karya masuk agar alokasi otomatis tanpa menilai diri sendiri dapat dilakukan.',
+  'activity.workshop.errSelfReview': 'Peserta tidak dapat ditugaskan menilai karyanya sendiri.',
+  'activity.workshop.errAllocationExists': 'Penilai tersebut sudah dialokasikan ke karya ini.',
+  'activity.workshop.errAssessmentSubmitted':
+    'Alokasi tidak dapat dihapus karena penilaiannya sudah dikirim.',
+  'activity.workshop.errCalculatePhase':
+    'Perhitungan dan publikasi nilai hanya dapat dijalankan pada fase Evaluasi Nilai atau Ditutup.',
 } as const
 
 export type ActivitiesTranslationKey = keyof typeof activitiesIdMessages

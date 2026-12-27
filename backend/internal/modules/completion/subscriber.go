@@ -17,6 +17,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 )
@@ -44,6 +45,9 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(stickynotes.EventNoteCreated, s.onStickyNoteCreated),
 		bus.Subscribe(wiki.EventPageSaved, s.onWikiPageSaved),
 		bus.Subscribe(lesson.EventLessonGraded, s.onLessonGraded),
+		bus.Subscribe(workshop.EventSubmissionSubmitted, s.onWorkshopSubmissionSubmitted),
+		bus.Subscribe(workshop.EventAssessmentSubmitted, s.onWorkshopAssessmentSubmitted),
+		bus.Subscribe(workshop.EventSubmissionGraded, s.onWorkshopSubmissionGraded),
 	}
 	return func() {
 		for _, remove := range removers {
@@ -170,6 +174,39 @@ func (s *Service) onLessonGraded(ctx context.Context, event eventbus.Event) erro
 	}
 	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
 		sig.Submitted = true
+		applyGradeSignal(sig, ev.Score, ev.MaxScore)
+	})
+}
+
+func (s *Service) onWorkshopSubmissionSubmitted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(workshop.SubmissionSubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onWorkshopAssessmentSubmitted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(workshop.AssessmentSubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	if !ev.AllCompleted {
+		return nil
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.ReviewerID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onWorkshopSubmissionGraded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(workshop.SubmissionGraded)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
 		applyGradeSignal(sig, ev.Score, ev.MaxScore)
 	})
 }

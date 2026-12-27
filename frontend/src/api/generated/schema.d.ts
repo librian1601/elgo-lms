@@ -4515,6 +4515,422 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/workshops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a workshop activity
+         * @description Requires `activity:manage` on the course.
+         */
+        post: operations["createWorkshop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** Get workshop settings, rubric, current phase, and caller state */
+        get: operations["getWorkshop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update workshop title, visibility, or settings
+         * @description Requires `activity:manage`.
+         */
+        patch: operations["updateWorkshop"];
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/phase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Transition the workshop to another phase
+         * @description Requires `activity:manage`. Entering `assessment` requires at least one rubric criterion (`409 workshop_criteria_required`).
+         */
+        put: operations["setWorkshopPhase"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a peer-assessment rubric criterion
+         * @description Requires `activity:manage`.
+         */
+        post: operations["createWorkshopCriterion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/criteria/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder workshop rubric criteria
+         * @description Requires `activity:manage`.
+         */
+        put: operations["reorderWorkshopCriteria"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/criteria/{criterionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a rubric criterion
+         * @description Requires `activity:manage`. Deleting a criterion that already has assessment scores returns `409 workshop_criterion_locked`.
+         */
+        delete: operations["deleteWorkshopCriterion"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a rubric criterion
+         * @description Requires `activity:manage`. Changing `max_points` or `weight` once assessment scores exist returns `409 workshop_criterion_locked`.
+         */
+        patch: operations["updateWorkshopCriterion"];
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Create or update the caller's workshop submission
+         * @description Requires active course enrolment during the `submission` phase (within submission window unless `allow_late_submissions` is enabled). Enforces the course `max_upload_bytes` limit on optional file attachments.
+         */
+        put: operations["upsertWorkshopSubmission"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List all workshop submissions (instructor view)
+         * @description Requires `activity:manage`.
+         */
+        get: operations["listWorkshopSubmissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/submissions/{submissionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * View one submission and its received assessments
+         * @description Instructors see full identities. Authors may view their own submission with peer reviewers anonymized when `anonymous_peer_review` is enabled.
+         */
+        get: operations["getWorkshopSubmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/submissions/{submissionId}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Override a submission grade and teacher feedback
+         * @description Requires `activity:manage`.
+         */
+        patch: operations["overrideWorkshopSubmissionGrade"];
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List peer-review allocations and candidate reviewers
+         * @description Requires `activity:manage`.
+         */
+        get: operations["listWorkshopAllocations"];
+        put?: never;
+        /**
+         * Manually assign a reviewer to a submission
+         * @description Requires `activity:manage`. Rejects self-review (`409 workshop_self_review`) and duplicate pairs (`409 workshop_allocation_exists`).
+         */
+        post: operations["createWorkshopAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/allocations/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Automatically allocate peer reviewers across submissions
+         * @description Requires `activity:manage`. Balances `peers_per_submission` reviewers per submission with zero self-reviews and zero duplicates.
+         */
+        post: operations["autoAllocateWorkshop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/allocations/{allocationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                allocationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a pending peer-review allocation
+         * @description Requires `activity:manage`. Rejects deleting an assessment that has already been submitted (`409 workshop_assessment_submitted`).
+         */
+        delete: operations["deleteWorkshopAllocation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/assessments/{assessmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                assessmentId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Load an allocated peer assessment and target submission
+         * @description Accessible to the assigned reviewer or an instructor (`activity:manage`). Omits author identity when `anonymous_peer_review` is true and the caller does not hold `activity:manage`.
+         */
+        get: operations["getWorkshopAssessment"];
+        /**
+         * Submit rubric scores and feedback for an allocated peer submission
+         * @description Accessible only to the assigned reviewer during the `assessment` phase within the assessment window.
+         */
+        put: operations["submitWorkshopAssessment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/grades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List per-participant submission and assessment grades
+         * @description Requires `activity:manage`.
+         */
+        get: operations["listWorkshopGrades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/grades/calculate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compute submission and assessment grades and publish them to the gradebook
+         * @description Requires `activity:manage`. Calculates `computed_grade` per submission and `grading_grade` per peer assessment, then publishes dual post-commit events (`workshop_submission` and `workshop_assessment`) to the course gradebook and completion service.
+         */
+        post: operations["calculateWorkshopGrades"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/reviewers/{reviewerId}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                reviewerId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Override a reviewer's assessment grade
+         * @description Requires `activity:manage`.
+         */
+        patch: operations["overrideWorkshopAssessmentGrade"];
+        trace?: never;
+    };
+    "/api/v1/workshops/{activityId}/grades/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export workshop submission and assessment grades as CSV
+         * @description Requires `activity:manage`. UTF-8 with BOM and OWASP formula-injection escaping on every cell.
+         */
+        get: operations["exportWorkshopGradesCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/announcements": {
         parameters: {
             query?: never;
@@ -6016,7 +6432,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson" | "workshop";
         /**
          * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
          * @enum {string}
@@ -8336,7 +8752,7 @@ export interface components {
          * @description Where the scores of a grade item come from.
          * @enum {string}
          */
-        GradeSourceType: "assignment" | "quiz" | "lesson" | "manual";
+        GradeSourceType: "assignment" | "quiz" | "lesson" | "workshop_submission" | "workshop_assessment" | "manual";
         /**
          * @description The letter of a final percentage: A from 85, B from 70, C from 55, D from 40, E below.
          * @enum {string}
@@ -9267,6 +9683,343 @@ export interface components {
             summary: components["schemas"]["ProctorSummaryCounts"];
             attempts: components["schemas"]["ProctorAttemptRow"][];
             recent_actions: components["schemas"]["ProctorActionRecord"][];
+        };
+        /** @enum {string} */
+        WorkshopPhase: "setup" | "submission" | "assessment" | "grading" | "closed";
+        /** @enum {string} */
+        WorkshopAssessmentStatus: "pending" | "submitted";
+        WorkshopPerson: {
+            /** Format: uuid */
+            id: string;
+            full_name: string;
+            email?: string;
+            avatar_url?: string;
+        };
+        WorkshopSettings: {
+            /** Format: uuid */
+            activity_id: string;
+            phase: components["schemas"]["WorkshopPhase"];
+            /** Format: double */
+            submission_max_score: number;
+            /** Format: double */
+            assessment_max_score: number;
+            peers_per_submission: number;
+            allow_late_submissions: boolean;
+            anonymous_peer_review: boolean;
+            /** Format: date-time */
+            submission_start_at?: string;
+            /** Format: date-time */
+            submission_end_at?: string;
+            /** Format: date-time */
+            assessment_start_at?: string;
+            /** Format: date-time */
+            assessment_end_at?: string;
+            instructions_html: string;
+            assessment_instructions_html: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkshopCriterion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            position: number;
+            title: string;
+            description: string;
+            /** Format: double */
+            max_points: number;
+            /** Format: double */
+            weight: number;
+            /** @description True once peer assessment scores reference this criterion. */
+            locked: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkshopCriterionList: {
+            items: components["schemas"]["WorkshopCriterion"][];
+        };
+        WorkshopCriterionInput: {
+            title: string;
+            description?: string;
+            /** Format: double */
+            max_points: number;
+            /** Format: double */
+            weight?: number;
+        };
+        ReorderWorkshopCriteriaRequest: {
+            criterion_ids: string[];
+        };
+        WorkshopAttachment: {
+            file_name: string;
+            /** Format: int64 */
+            file_size: number;
+            mime_type: string;
+            download_url: string;
+            /** Format: date-time */
+            download_expires_at: string;
+        };
+        WorkshopSubmission: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            author?: components["schemas"]["WorkshopPerson"];
+            title: string;
+            content_html: string;
+            attachment?: components["schemas"]["WorkshopAttachment"];
+            /** Format: date-time */
+            submitted_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: double */
+            computed_grade?: number;
+            /** Format: double */
+            override_grade?: number;
+            /** Format: double */
+            effective_grade?: number;
+            teacher_feedback?: string;
+            /** Format: date-time */
+            graded_at?: string;
+            reviews_received_count: number;
+            reviews_assigned_count: number;
+        };
+        WorkshopSubmissionList: {
+            items: components["schemas"]["WorkshopSubmission"][];
+        };
+        WorkshopAssessmentScore: {
+            /** Format: uuid */
+            criterion_id: string;
+            /** Format: double */
+            points: number;
+            comment: string;
+        };
+        WorkshopAssessmentSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            submission_id: string;
+            submission_title: string;
+            author?: components["schemas"]["WorkshopPerson"];
+            reviewer?: components["schemas"]["WorkshopPerson"];
+            status: components["schemas"]["WorkshopAssessmentStatus"];
+            overall_feedback: string;
+            /** Format: double */
+            total_score?: number;
+            /** Format: double */
+            grading_grade?: number;
+            /** Format: double */
+            override_grading_grade?: number;
+            /** Format: date-time */
+            submitted_at?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            scores?: components["schemas"]["WorkshopAssessmentScore"][];
+        };
+        WorkshopPeerSubmission: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            content_html: string;
+            attachment?: components["schemas"]["WorkshopAttachment"];
+            /** @description Omitted when anonymous peer review is enabled and caller is not an instructor. */
+            author?: components["schemas"]["WorkshopPerson"];
+            /** Format: date-time */
+            submitted_at: string;
+        };
+        WorkshopAssessmentDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            activity_id: string;
+            status: components["schemas"]["WorkshopAssessmentStatus"];
+            phase: components["schemas"]["WorkshopPhase"];
+            anonymous_peer_review: boolean;
+            can_edit: boolean;
+            /** Format: double */
+            submission_max_score: number;
+            reviewer?: components["schemas"]["WorkshopPerson"];
+            overall_feedback: string;
+            /** Format: double */
+            total_score?: number;
+            /** Format: double */
+            grading_grade?: number;
+            /** Format: date-time */
+            submitted_at?: string;
+            submission: components["schemas"]["WorkshopPeerSubmission"];
+            criteria: components["schemas"]["WorkshopCriterion"][];
+            scores: components["schemas"]["WorkshopAssessmentScore"][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WorkshopSubmissionDetail: {
+            submission: components["schemas"]["WorkshopSubmission"];
+            criteria: components["schemas"]["WorkshopCriterion"][];
+            assessments: components["schemas"]["WorkshopAssessmentSummary"][];
+        };
+        WorkshopStats: {
+            criteria_count: number;
+            submissions_count: number;
+            allocations_count: number;
+            assessments_submitted_count: number;
+            graded_submissions_count: number;
+        };
+        WorkshopDetail: {
+            activity: components["schemas"]["Activity"];
+            settings: components["schemas"]["WorkshopSettings"];
+            criteria: components["schemas"]["WorkshopCriterion"][];
+            stats: components["schemas"]["WorkshopStats"];
+            my_submission?: components["schemas"]["WorkshopSubmission"];
+            my_assessments: components["schemas"]["WorkshopAssessmentSummary"][];
+            received_assessments: components["schemas"]["WorkshopAssessmentSummary"][];
+            /** Format: double */
+            my_assessment_grade?: number;
+            can_manage: boolean;
+            can_submit: boolean;
+            can_assess: boolean;
+            /** Format: int64 */
+            max_upload_bytes: number;
+        };
+        CreateWorkshopRequest: {
+            title: string;
+            summary?: string;
+            is_visible?: boolean;
+            /** Format: double */
+            submission_max_score?: number;
+            /** Format: double */
+            assessment_max_score?: number;
+            peers_per_submission?: number;
+            allow_late_submissions?: boolean;
+            anonymous_peer_review?: boolean;
+            /** Format: date-time */
+            submission_start_at?: string;
+            /** Format: date-time */
+            submission_end_at?: string;
+            /** Format: date-time */
+            assessment_start_at?: string;
+            /** Format: date-time */
+            assessment_end_at?: string;
+            instructions_html?: string;
+            assessment_instructions_html?: string;
+        };
+        UpdateWorkshopRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            /** Format: double */
+            submission_max_score?: number;
+            /** Format: double */
+            assessment_max_score?: number;
+            peers_per_submission?: number;
+            allow_late_submissions?: boolean;
+            anonymous_peer_review?: boolean;
+            /** Format: date-time */
+            submission_start_at?: string | null;
+            /** Format: date-time */
+            submission_end_at?: string | null;
+            /** Format: date-time */
+            assessment_start_at?: string | null;
+            /** Format: date-time */
+            assessment_end_at?: string | null;
+            instructions_html?: string;
+            assessment_instructions_html?: string;
+        };
+        SetWorkshopPhaseRequest: {
+            phase: components["schemas"]["WorkshopPhase"];
+        };
+        UpsertWorkshopSubmissionRequest: {
+            title: string;
+            content_html?: string;
+            /** @description Set to "true" to remove the existing attachment without uploading a replacement. */
+            remove_attachment?: string;
+            /** Format: binary */
+            file?: string;
+        };
+        WorkshopAllocation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            submission_id: string;
+            submission_title: string;
+            author: components["schemas"]["WorkshopPerson"];
+            reviewer: components["schemas"]["WorkshopPerson"];
+            status: components["schemas"]["WorkshopAssessmentStatus"];
+            /** Format: double */
+            total_score?: number;
+            /** Format: date-time */
+            submitted_at?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WorkshopAllocationList: {
+            allocations: components["schemas"]["WorkshopAllocation"][];
+            submissions: components["schemas"]["WorkshopSubmission"][];
+            reviewers: components["schemas"]["WorkshopPerson"][];
+        };
+        CreateWorkshopAllocationRequest: {
+            /** Format: uuid */
+            submission_id: string;
+            /** Format: uuid */
+            reviewer_id: string;
+        };
+        WorkshopAutoAllocateResult: {
+            created_count: number;
+            total_allocations: number;
+            allocations: components["schemas"]["WorkshopAllocation"][];
+        };
+        SubmitWorkshopAssessmentRequest: {
+            overall_feedback?: string;
+            scores: components["schemas"]["WorkshopAssessmentScore"][];
+        };
+        OverrideWorkshopSubmissionGradeRequest: {
+            /** Format: double */
+            override_grade?: number | null;
+            teacher_feedback?: string | null;
+        };
+        OverrideWorkshopAssessmentGradeRequest: {
+            /** Format: double */
+            override_grade?: number | null;
+        };
+        WorkshopGradeRow: {
+            user: components["schemas"]["WorkshopPerson"];
+            /** Format: uuid */
+            submission_id?: string;
+            submission_title?: string;
+            /** Format: date-time */
+            submitted_at?: string;
+            reviews_received_count: number;
+            /** Format: double */
+            computed_submission_grade?: number;
+            /** Format: double */
+            override_submission_grade?: number;
+            /** Format: double */
+            effective_submission_grade?: number;
+            teacher_feedback?: string;
+            allocations_total: number;
+            allocations_completed: number;
+            /** Format: double */
+            computed_assessment_grade?: number;
+            /** Format: double */
+            override_assessment_grade?: number;
+            /** Format: double */
+            effective_assessment_grade?: number;
+        };
+        WorkshopGradeReport: {
+            /** Format: double */
+            submission_max_score: number;
+            /** Format: double */
+            assessment_max_score: number;
+            /** Format: date-time */
+            calculated_at?: string;
+            rows: components["schemas"]["WorkshopGradeRow"][];
         };
     };
     responses: {
@@ -17388,6 +18141,654 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkshopRequest"];
+            };
+        };
+        responses: {
+            /** @description Workshop created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workshop detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkshopRequest"];
+            };
+        };
+        responses: {
+            /** @description Workshop updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    setWorkshopPhase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWorkshopPhaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated workshop detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createWorkshopCriterion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopCriterionInput"];
+            };
+        };
+        responses: {
+            /** @description Criterion created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCriterion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reorderWorkshopCriteria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderWorkshopCriteriaRequest"];
+            };
+        };
+        responses: {
+            /** @description Reordered criteria */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCriterionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteWorkshopCriterion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Criterion deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateWorkshopCriterion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                criterionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkshopCriterionInput"];
+            };
+        };
+        responses: {
+            /** @description Updated criterion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCriterion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    upsertWorkshopSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UpsertWorkshopSubmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved submission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSubmission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listWorkshopSubmissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submission list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSubmissionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getWorkshopSubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submission detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSubmissionDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    overrideWorkshopSubmissionGrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                submissionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideWorkshopSubmissionGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated submission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopSubmission"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listWorkshopAllocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Allocation overview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAllocationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createWorkshopAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkshopAllocationRequest"];
+            };
+        };
+        responses: {
+            /** @description Allocation created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAllocation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    autoAllocateWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Auto-allocation summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAutoAllocateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteWorkshopAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                allocationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Allocation deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getWorkshopAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                assessmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assessment detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAssessmentDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    submitWorkshopAssessment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                assessmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitWorkshopAssessmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved peer assessment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAssessmentDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listWorkshopGrades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workshop grade report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopGradeReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    calculateWorkshopGrades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated workshop grade report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopGradeReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    overrideWorkshopAssessmentGrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                reviewerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideWorkshopAssessmentGradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated participant grade row */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopGradeRow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportWorkshopGradesCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
